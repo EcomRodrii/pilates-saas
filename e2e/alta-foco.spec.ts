@@ -23,12 +23,28 @@ test.describe.configure({ timeout: 120_000 });
 const titulo = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const seguir = (page: Page, name = 'Seguir') => page.getByRole('button', { name, exact: true });
 
+/**
+ * Nada que se lea o se pulse queda fuera a lo ancho. No vale el `scrollWidth` de `.al`: cuenta también la luz del
+ * fondo, que se mueve por fuera a propósito y está recortada.
+ */
 async function sinDesborde(page: Page) {
-  const sobra = await page.evaluate(() => {
-    const m = document.querySelector('.al')!;
-    return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const fuera = () => page.evaluate(() => {
+    const ancho = document.documentElement.clientWidth;
+    const malos = [...document.querySelectorAll<HTMLElement>('.al-cab *, .al-linea *, .al-engrande, .al-hoja *')].filter((e) => {
+      if (e.closest('[aria-hidden="true"], .sr-only')) return false;
+      const c = e.getBoundingClientRect();
+      return c.width > 0 && (c.left < -1 || c.right > ancho + 1);
+    }).map((e) => `${e.tagName.toLowerCase()}.${e.className}: ${e.textContent?.slice(0, 40)}`);
+    if (document.documentElement.scrollWidth > ancho) malos.push('la página entera');
+    return malos;
   });
-  expect(sobra, 'nada se sale a lo ancho').toBeLessThanOrEqual(0);
+  await expect.poll(fuera, { message: 'nada se sale a lo ancho', timeout: 5_000 }).toEqual([]);
+}
+
+/** El Calendario con «Tu primera clase» abierta. Se quita `?primera=1` nada más leerlo: mirar la dirección entera era una carrera. */
+async function enLaPrimeraClase(page: Page) {
+  await expect(page.getByRole('heading', { name: '¿Qué clase vas a dar?' })).toBeVisible({ timeout: 60_000 });
+  expect(new URL(page.url()).pathname).toBe('/calendario');
 }
 
 // La carpeta que el CI ya sube de cada PR (ci.yml): sin preview de Vercel, el diseño se revisa ahí. Datos inventados.
@@ -255,7 +271,7 @@ for (const tamanos of [[MOVIL], [...IPAD, ESCRITORIO]]) {
     await foto('7-sala');
     await seguir(page, 'Crear mi primera clase').click();
 
-    await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+    await enLaPrimeraClase(page);
     expect(escrito.salas).toHaveLength(1);
     expect(escrito.salas[0]).toMatchObject({ nombre: 'Sala Reformer', capacidad: 10 });
     expect(pet.patches.some((p) => 'bienvenida_vista_en' in p)).toBe(true);
@@ -283,7 +299,7 @@ test('si la segunda sala falla, reintentar no repite la primera', async ({ page 
   expect(escrito.salasIntentos).toBe(2);
   expect(pet.patches.some((p) => 'bienvenida_vista_en' in p), 'sin las salas, el alta no se da por terminada').toBe(false);
   await seguir(page, 'Crear mi primera clase').click();
-  await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+  await enLaPrimeraClase(page);
   expect(escrito.salas.map((s) => s.nombre)).toEqual(['Sala 1', 'Sala 2']);
 });
 
@@ -293,7 +309,7 @@ test('si la sala entró pero se perdió la respuesta, reintentar no crea otra', 
   await seguir(page, 'Crear mi primera clase').click();
   await expect(page.getByTestId('error-guardar')).toBeVisible({ timeout: 30_000 });
   await seguir(page, 'Crear mi primera clase').click();
-  await expect(page).toHaveURL(/\/calendario\?primera=1/, { timeout: 60_000 });
+  await enLaPrimeraClase(page);
   expect(escrito.salasIntentos, 'se intentó dos veces').toBeGreaterThanOrEqual(2);
   expect(escrito.salas).toHaveLength(1);
 });
@@ -309,6 +325,7 @@ test('un doble clic no contesta por la pantalla que acaba de llegar', async ({ p
       const c = boton().getBoundingClientRect();
       return boton().contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
     };
+    for (let i = 0; i < 300 && !alcanzable(); i++) await new Promise(requestAnimationFrame);
     const antes = alcanzable();
     boton().click();
     while (!document.querySelector('h1')!.textContent!.includes('primeros pasos')) await new Promise(requestAnimationFrame);

@@ -147,9 +147,9 @@ export function MarcoAlta({
             </button>
             {fiesta}
             {/* Mientras la pantalla se va ya no se contesta por ella, tampoco con Intro (el navegador lo
-                convierte en un clic del botón). El ratón, además, espera a que asiente la que llega: alta.css. */}
+                convierte en un clic del botón). El ratón, además, espera a que asiente la que llega (`data-quieta`). */}
             <main
-              className="al-hoja" ref={hoja} inert={grande}
+              className="al-hoja" ref={hoja} inert={grande} data-quieta={paso.fase === 'sale' || paso.asentando || undefined}
               onClickCapture={e => { if (paso.fase === 'sale') { e.preventDefault(); e.stopPropagation(); } }}
             >
               <div className="al-dentro" ref={dentro}>{children}</div>

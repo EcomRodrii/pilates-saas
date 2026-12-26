@@ -17,9 +17,15 @@ export interface Paso {
   dir: Sentido;
   /** Cuántas pantallas han pasado: alterna las animaciones que tienen que volver a empezar. */
   vuelta: number;
+  /**
+   * Recién llegada: el ratón todavía no la pulsa. Los botones principales caen en el mismo sitio de una pantalla
+   * a otra, y sin esta espera la segunda mitad de un doble clic contestaba por la nueva.
+   */
+  asentando?: boolean;
 }
 
 const SALIDA_MS = 120;
+const ASENTARSE_MS = 300;
 
 export function conMenosMovimiento(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,11 +64,12 @@ export function usePaso(inicial: Paso = { fase: '', dir: 1, vuelta: 0 }) {
       const pendientes = cola.current;
       cola.current = [];
       for (const f of pendientes) f();
-      setPaso(p => ({ fase: 'entra', dir, vuelta: p.vuelta + 1 }));
+      setPaso(p => ({ fase: 'entra', dir, vuelta: p.vuelta + 1, asentando: true }));
       luego(30, enfocarPantalla);
+      luego(ASENTARSE_MS, () => setPaso(p => (p.asentando ? { ...p, asentando: false } : p)));
     };
     if (conMenosMovimiento()) { llegar(); return; }
-    setPaso(p => ({ ...p, fase: 'sale', dir }));
+    setPaso(p => ({ ...p, fase: 'sale', dir, asentando: false }));
     luego(SALIDA_MS, llegar);
   }, [luego]);
 
