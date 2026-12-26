@@ -33,7 +33,7 @@ function AppleIcon({ size = 20 }: { size?: number }) {
 export function EstilosLoginNuevo() {
   return (
     <style>{`
-.ln-marco { position: relative; display: flex; justify-content: center; min-height: 100dvh; overflow: hidden; background: var(--t-ink-950); }
+.ln-marco { position: relative; display: flex; justify-content: center; min-height: 100vh; min-height: 100dvh; overflow: hidden; overflow: clip; background: var(--t-ink-950); }
 .ln-marco::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(60% 45% at 50% 0%, color-mix(in srgb, var(--t-blue-500) 16%, transparent), transparent 70%),
               radial-gradient(40% 35% at 88% 100%, color-mix(in srgb, var(--t-magenta-500) 10%, transparent), transparent 70%); }
@@ -43,7 +43,7 @@ export function EstilosLoginNuevo() {
   box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 30px 70px -24px rgb(0 0 0 / .7); }
 .ln-columna > .ln-logo { animation: ln-fundido .35s cubic-bezier(.25,.1,.25,1) both; }
 .ln-columna > :not(.ln-logo) { animation: ln-entra .4s cubic-bezier(.22,.8,.3,1) .03s both; }
-.ln-cajas { position: relative; margin: -4px; padding: 4px; overflow: hidden; contain: layout; transition: height .36s cubic-bezier(.32,.72,0,1); }
+.ln-cajas { position: relative; margin: -4px; padding: 4px; overflow: hidden; overflow: clip; contain: layout; transition: height .36s cubic-bezier(.32,.72,0,1); }
 .ln-panel { will-change: transform, opacity; transition: transform .36s cubic-bezier(.32,.72,0,1), opacity .16s cubic-bezier(.25,.1,.25,1); }
 .ln-panel:not([inert]) { transition: transform .36s cubic-bezier(.32,.72,0,1), opacity .24s cubic-bezier(.25,.1,.25,1) .08s; }
 .ln-panel[inert] { position: absolute; inset: 4px 4px auto 4px; opacity: 0; pointer-events: none; }
@@ -56,13 +56,18 @@ export function EstilosLoginNuevo() {
 @keyframes ln-entra { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes ln-sube { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @keyframes ln-aviso { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* En el móvil y la tableta la luz se apaga arriba y abajo: el marco sigue, liso, detrás de la hora y de la barra del navegador
+   (fondo-acceso.css). */
+@media (max-width: 640px), (pointer: coarse) {
+  .ln-marco::before { -webkit-mask-image: linear-gradient(transparent, #000 110px, #000 calc(100% - 110px), transparent); mask-image: linear-gradient(transparent, #000 110px, #000 calc(100% - 110px), transparent); }
+}
 @media (max-width: 640px) {
   .ln-marco { display: block; }
   .ln-columna { max-width: none; min-height: 100dvh; margin: 0; padding: 0; gap: 0; align-items: stretch; }
   .ln-columna > .ln-logo { margin: auto; padding: max(48px, env(safe-area-inset-top)) 0 40px; box-sizing: content-box; }
   .ln-hoja { flex: none; border-radius: 28px 28px 0 0; padding: 32px 24px calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 rgb(255 255 255 / .08); }
   .ln-columna > :not(.ln-logo) { animation-name: ln-sube; }
-  .ln-columna > :not(.ln-logo):not(.ln-hoja) { margin: 0 16px 24px; width: auto; }
+  .ln-columna > :not(.ln-logo):not(.ln-hoja) { margin: 16px 16px 24px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ln-columna > *, .ln-aviso { animation: none !important; }
@@ -145,9 +150,11 @@ export function LoginNuevoTarjeta(p: LoginNuevoProps) {
     return () => ro.disconnect();
   }, [activo]);
 
-  // El foco viaja al primer campo del panel que entra (no en la carga: ahí ya lo pone autoFocus).
+  // El foco viaja al primer campo del panel que entra (no en la carga: ahí ya lo pone autoFocus). Y la página vuelve arriba: quien
+  // había bajado hasta «Crear cuenta» veía el panel nuevo con el logo y el título cortados.
   useEffect(() => {
     if (primera.current) { primera.current = false; return; }
+    window.scrollTo(0, 0);
     const t = setTimeout(() => refs.current[activo]?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(t);
   }, [activo]);

@@ -75,6 +75,8 @@ const SPECS_WEBKIT = [
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.
   '**/widget-contacto.spec.ts',
+  // Login y alta: el color que Safari pinta detrás de la hora y de su barra. Cuatro tests cortos, sin nada que mockear.
+  '**/acceso-fondo.spec.ts',
   // Misma pantalla y mismo criterio que acoplar-widget: los parámetros del
   // snippet embebido los sufre la visitante de la web del estudio.
   '**/widget-config-params.spec.ts',
