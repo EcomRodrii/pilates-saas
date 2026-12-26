@@ -589,7 +589,7 @@ export async function leerEstadoNumero(token: string, phoneId: string): Promise<
       return {
         ok: false,
         sinPermiso: res.status === 401 || c === 190,
-        sinAcceso: c === 10 || (c >= 200 && c < 300) || (c === 100 && d?.error?.error_subcode === 33),
+        sinAcceso: c === 10 || c === 131005 || (c >= 200 && c < 300) || (c === 100 && d?.error?.error_subcode === 33),
       };
     }
     return { ok: true, estado: d.status ?? null, enApp: typeof d.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null };

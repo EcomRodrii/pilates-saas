@@ -72,7 +72,7 @@ before(async () => {
 });
 beforeEach(() => {
   peticiones = []; sincronizaciones = []; fallaEscritura = false; fallaLectura = false;
-  estadoDeNumero = () => Response.json({ error: { code: 100 } }, { status: 400 });
+  estadoDeNumero = () => Response.json({ error: { code: 100, error_subcode: 33 } }, { status: 400 });
   delete process.env.WHATSAPP_COEX_SYNC;
   respuestaSync = () => Response.json({ messaging_product: 'whatsapp', request_id: 'req-1' });
 });
@@ -282,4 +282,20 @@ test('una sede que no se puede leer no deja a la desconectada enviando', async (
   estadoDeNumero = () => sinAccesoEnMeta();
   assert.equal((await webhook('account_update', quitado('111'))).status, 503);
   assert.equal(!!(await descifrada(filas[0])).desconectadoMeta, true);
+});
+
+test('sede dada de alta sin coexistencia que Meta da por conectada: no cae por no estar en ningún móvil', async () => {
+  filas = dosSedes();
+  filas[1] = { ...conexion('est-b', '111', { conectadoEn: '1' }) };
+  filas[1].config = { ...filas[1].config, phoneId: '99222' };
+  estadoDeNumero = (id) => (id === '99222' ? Response.json({ status: 'CONNECTED', is_on_biz_app: false }) : sinAccesoEnMeta());
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [true, false]);
+});
+
+test('la otra sede ya se desconectó en Tentare: la que queda no cae sin preguntar', async () => {
+  filas = dosSedes().slice(1);
+  estadoDeNumero = conectadoEnMeta;
+  assert.equal((await webhook('account_update', quitado('111'))).status, 200);
+  assert.deepEqual(await marcadas(), [false]);
 });
