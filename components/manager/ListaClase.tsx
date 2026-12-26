@@ -20,13 +20,13 @@ import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { HojaAcciones, type AccionHoja } from './hojas';
-import { Cabecera, Esqueleto, Pantalla, Vacio } from './piezas';
+import { Abriendo, Cabecera, cuandoEs, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { AnadirPersona } from './AnadirPersona';
 import { QuienLaDa } from './QuienLaDa';
 import { SinPlaza } from './SinPlaza';
-import { EMPUJE } from './recorrido';
+import { adelantar, EMPUJE } from './recorrido';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { textoConfirmarCorreccion, textoTrasCancelar } from '@/lib/gestion/clase-reglas';
@@ -42,7 +42,6 @@ import {
   type EstadoFila,
 } from '@/lib/asistencia/lista-clase';
 import { horaEnZona, puedePasarLista, ventanaLista, type AlumnaEnLista, type ListaDeClase } from '@/lib/student/agenda-instructora';
-import { etiquetaDia } from '@/lib/student/formato';
 
 const TEXTO_ACCION: Record<AccionLista, string> = {
   asistio: 'Ha venido',
@@ -91,7 +90,7 @@ export function ListaClase() {
   const { data, estado, reintentar, refrescar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
 
   if (estado === 'loading' && !data) {
-    return <Pantalla><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></Pantalla>;
+    return <Abriendo titulo="Lista" filas={6} />;
   }
   if (!data) {
     return (
@@ -114,9 +113,9 @@ export function ListaClase() {
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
   // y manda las de una serie a «Más de esta clase»).
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
-  const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
+  const sub = cuandoEs(clase);
   const verFicha = sesion.capacidades.clientes
-    ? (socioId: string) => router.push(`/manager/clientes/${socioId}`, { transitionTypes: EMPUJE }) : null;
+    ? (socioId: string, nombre: string) => { adelantar(socioId, { titulo: nombre }); router.push(`/manager/clientes/${socioId}`, { transitionTypes: EMPUJE }); } : null;
   // Quitar a alguien libera su plaza (y entra la siguiente de la espera): solo antes de empezar y sin asistencia marcada.
   const puedeQuitar = (fila: EstadoFila) => puedeMover && fila === 'por-marcar';
   async function alHacer(r: Hecho) {
@@ -391,7 +390,7 @@ export function ListaClase() {
             peligro: accion === 'no-vino',
             alElegir: () => void tocar(hoja.alumna.reservaId, accion),
           })),
-          ...(verFicha && hoja.alumna.socioId ? [{ texto: 'Ver ficha', alElegir: () => { if (hoja.alumna.socioId) verFicha(hoja.alumna.socioId); } }] : []),
+          ...(verFicha && hoja.alumna.socioId ? [{ texto: 'Ver ficha', alElegir: () => { if (hoja.alumna.socioId) verFicha(hoja.alumna.socioId, hoja.alumna.nombre); } }] : []),
           ...(puedeQuitar(hoja.fila) ? [{ texto: 'Quitar de la clase', peligro: true, alElegir: () => setQuitar(hoja.alumna) }] : []),
         ]}
       />

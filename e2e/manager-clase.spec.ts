@@ -55,14 +55,20 @@ test('propietaria: «+» crea una clase puntual con lo elegido y dice lo que con
   const hoja = page.getByRole('dialog', { name: 'Nueva clase' });
   await expect(hoja).toBeVisible();
   const crear = hoja.getByRole('button', { name: 'Crear clase' });
-  await expect(crear, 'sin elegir nada no se puede crear').toBeDisabled();
+  // Sin elegir nada el botón no se apaga sin explicarse: dice qué falta, y no manda nada.
+  await crear.tap();
+  await expect(hoja.getByRole('alert')).toHaveText('Faltan la clase, la sala y la hora.');
+  await expect(hoja.getByLabel('Clase')).toHaveAttribute('aria-invalid', 'true');
+  await expect(hoja.getByLabel('Instructora'), 'si solo hay una persona, ya está elegida').toHaveValue('i1');
+  expect(peticiones).toHaveLength(0);
   await foto(page, 'f3a1-1-nueva-clase-vacia');
 
   await hoja.getByLabel('Clase').selectOption('t1');
   await hoja.getByLabel('Instructora').selectOption('i1');
   await hoja.getByLabel('Sala').selectOption('s2');
   await hoja.getByLabel('Hora').fill('10:30');
-  await expect(crear).toBeEnabled();
+  await expect(hoja.getByRole('alert')).toHaveCount(0);
+  await expect(hoja, 'la hora a la que acaba, a la vista').toContainText('10:30 – 11:25');
   await foto(page, 'f3a1-2-nueva-clase-rellena');
   await crear.tap();
 

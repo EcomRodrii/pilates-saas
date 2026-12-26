@@ -8,7 +8,7 @@ import { useCallback, useState } from 'react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
-import { EMPUJE } from './recorrido';
+import { adelantar, EMPUJE, loSabido } from './recorrido';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { useEnLinea } from './usos';
 import { ErrorGestion } from '@/lib/gestion/cliente';
@@ -42,7 +42,7 @@ export function MisClientes() {
               <Seccion etiqueta="Clientes" plana>
                 {vistas.map((a) => (
                   <li key={a.socioId}>
-                    <Link href={`/manager/clientes/${a.socioId}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton" data-testid="mi-cliente">
+                    <Link href={`/manager/clientes/${a.socioId}`} transitionTypes={EMPUJE} onClick={() => adelantar(a.socioId, { titulo: a.nombre })} className="gm-fila gm-fila-boton" data-testid="mi-cliente">
                       <Iniciales nombre={a.nombre} />
                       <span className="gm-fila-centro">
                         <span className="gm-fila-titulo">{a.nombre}</span>
@@ -84,7 +84,7 @@ export function MiCliente({ socioId }: { socioId: string }) {
 
   return (
     <Pantalla>
-      <Cabecera atras titulo={datos?.nombre ?? 'Cliente'} sub={datos?.primeraClase ? 'Aún no ha venido a ninguna clase del estudio' : null} />
+      <Cabecera atras titulo={datos?.nombre ?? loSabido(socioId)?.titulo ?? 'Cliente'} sub={datos?.primeraClase ? 'Aún no ha venido a ninguna clase del estudio' : null} />
       {error ? <Fallo error={error} reintentar={reintentar} />
         : datos === undefined ? <Esqueleto />
           : datos === null ? <Vacio titulo="No encontramos a este cliente" texto="Solo puedes ver a los clientes de tus clases de los últimos 30 días o de los próximos 30." />

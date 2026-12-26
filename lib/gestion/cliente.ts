@@ -25,7 +25,9 @@ import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agen
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
 import type { EstadoFila } from '@/lib/asistencia/lista-clase';
 import type { EstadoContratada } from '@/lib/membresias/contratadas';
+import { vaciarCache } from '@/lib/gestion/cache-lectura';
 import { pedirSinExpulsar, sesionViva } from '@/lib/gestion/respuesta-401';
+import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 
 export type { ClaseGestion };
 
@@ -123,7 +125,52 @@ async function conLimite<T>(ruta: string, init: RequestInit = {}, como = llamar)
   }
 }
 
+/** Para LEER. Lo que guarda algo va por `guardar`. */
 export const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+
+// Al abrir se enseña la última sesión guardada mientras el servidor la confirma (`ShellManager`). Leer no espera a eso;
+// guardar, sí: la sede o el papel pueden haber cambiado en otro sitio, y se escribiría donde no se está viendo.
+let duda: { firme: Promise<boolean>; resolver: (esLaQueSeVe: boolean) => void } | null = null;
+export const sesionEnDuda = () => duda !== null;
+export function dudarDeLaSesion(): void {
+  if (duda) return;
+  let resolver: (esLaQueSeVe: boolean) => void = () => {};
+  const firme = new Promise<boolean>((ok) => { resolver = ok; });
+  duda = { firme, resolver };
+}
+export function resolverDuda(esLaQueSeVe: boolean): void {
+  duda?.resolver(esLaQueSeVe);
+  duda = null;
+}
+const SIN_COMPROBAR = 'No se ha guardado: aún no hemos podido comprobar tu sesión. Vuelve a intentarlo.';
+const sesionFirme = (): Promise<boolean> | boolean =>
+  // Sin red no hay nada que esperar: al mandarlo ya se dice que no la hay.
+  (duda && navigator.onLine ? Promise.race([duda.firme, new Promise<boolean>((ok) => setTimeout(() => ok(false), ESPERA_MS))]) : true);
+
+/**
+ * `llamar`, para lo que guarda algo. Si la sesión no se confirma, o es otra, no se manda y se contesta como un «no» del
+ * servidor. ⚠️ Con un código que ninguna ruta usa: un 409, al aprobar una reserva, se lee como «ya no está pendiente».
+ */
+export async function llamarAlGuardar(ruta: string, init: RequestInit): Promise<Response> {
+  if (await sesionFirme()) return llamar(ruta, init);
+  return new Response(JSON.stringify({ error: SIN_COMPROBAR }), { status: 412, headers: { 'Content-Type': 'application/json' } });
+}
+export const guardar = (ruta: string, cuerpo: unknown) => llamarAlGuardar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+/** Lo mismo, para lo que se guarda directamente en la base. */
+export async function guardarEnLaBase(hacer: () => Promise<{ ok: true } | { ok: false; error: unknown }>): Promise<{ ok: true } | { ok: false; error: unknown }> {
+  try {
+    return await sesionFirme() ? await hacer() : { ok: false, error: new Error(SIN_COMPROBAR) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+/** Lo leído es de otra sede: Manager arranca de nuevo, sin la copia (con ella volvería a abrir la misma, una y otra vez). */
+export function arrancarEnOtraSede(): Promise<never> {
+  try { vaciarCache(window.localStorage); } catch { /* sin almacén no hay copia */ }
+  window.location.assign(INICIO_MANAGER);
+  return new Promise<never>(() => {});
+}
 
 export type EstadoSesionGestion =
   | { tipo: 'ok'; sesion: SesionGestion }
@@ -224,8 +271,8 @@ export async function marcarEnLista(
   let res: Response;
   try {
     res = s.capacidades.equipo
-      ? await post('/api/gestion/lista', { sesionId, reservaId, accion })
-      : await post('/api/portal/instructora/lista', { slug: s.slug, sesionId, reservaId, accion });
+      ? await guardar('/api/gestion/lista', { sesionId, reservaId, accion })
+      : await guardar('/api/portal/instructora/lista', { slug: s.slug, sesionId, reservaId, accion });
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: SIN_RED_AL_MARCAR };
@@ -367,7 +414,7 @@ export type ResultadoClase =
 async function escribirClase(cuerpo: Record<string, unknown>, ruta = '/api/gestion/clase'): Promise<ResultadoClase> {
   let res: Response;
   try {
-    res = await post(ruta, cuerpo);
+    res = await guardar(ruta, cuerpo);
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: SIN_RED_AL_MARCAR };
@@ -405,7 +452,7 @@ export type ResultadoCancelar =
 export async function cancelarClaseGestionCliente(c: { sesionId: string; confirmarCorreccion?: boolean }): Promise<ResultadoCancelar> {
   let res: Response;
   try {
-    res = await post('/api/gestion/clase', { accion: 'cancelar', ...c });
+    res = await guardar('/api/gestion/clase', { accion: 'cancelar', ...c });
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
     return { ok: false, error: SIN_RED_AL_MARCAR };
@@ -482,7 +529,7 @@ export async function apuntarEnClase(c: { sesionId: string; socioId: string; res
   Promise<{ ok: true; enEspera: boolean } | { ok: false; error: string; sesionCaducada?: boolean }> {
   let res: Response;
   try {
-    res = await post('/api/reservas/crear', { ...c, avisar: true, soloConCobertura: true });
+    res = await guardar('/api/reservas/crear', { ...c, avisar: true, soloConCobertura: true });
   } catch (e) {
     const caducada = e instanceof ErrorGestion && e.tipo === 'sin-sesion';
     return { ok: false, error: caducada ? SESION_CADUCADA : SIN_RED_AL_MARCAR, ...(caducada ? { sesionCaducada: true } : {}) };

@@ -5,7 +5,7 @@
 //
 // Sin respuesta no es «no»: la petición puede haber entrado. Se dice así y quien llama vuelve a leer la clase.
 
-import { ErrorGestion, post, comprobar } from '@/lib/gestion/cliente';
+import { ErrorGestion, guardar, post, comprobar } from '@/lib/gestion/cliente';
 import { mensajeSeguro } from '@/lib/errores';
 import { textoAlAsignar, textoAlQuitar, type RespuestaAlQuitar } from '@/lib/gestion/clase-reglas';
 import { resultadoDecisionReserva } from '@/lib/reservas-por-aprobar';
@@ -26,7 +26,7 @@ export async function escribir(
 ): Promise<Hecho> {
   let res: Response;
   try {
-    res = await post(ruta, cuerpo);
+    res = await guardar(ruta, cuerpo);
   } catch (e) {
     return e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? CADUCADA : { ok: false, error: sinConfirmar };
   }
@@ -54,7 +54,7 @@ export const asignarClase = (sesionId: string, quien: { id: string; nombre: stri
 export async function decidirReserva(reservaId: string, aprobar: boolean): Promise<Hecho> {
   let respuesta = { status: 0, body: null as unknown };
   try {
-    const res = await post('/api/reservas/resolver-pendiente', { reservaId, aprobar });
+    const res = await guardar('/api/reservas/resolver-pendiente', { reservaId, aprobar });
     if (res.status === 401) return CADUCADA;
     respuesta = { status: res.status, body: await res.json().catch(() => null) };
   } catch (e) {

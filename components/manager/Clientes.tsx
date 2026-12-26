@@ -14,7 +14,7 @@ import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
 import { NotasCliente } from './NotasCliente';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
-import { EMPUJE } from './recorrido';
+import { adelantar, EMPUJE, loSabido } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
@@ -61,7 +61,7 @@ function ClientesDelEquipo() {
               <Seccion etiqueta="Clientes" plana>
                 {datos.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/manager/clientes/${c.id}`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                    <Link href={`/manager/clientes/${c.id}`} transitionTypes={EMPUJE} onClick={() => adelantar(c.id, { titulo: c.nombre })} className="gm-fila gm-fila-boton">
                       <Iniciales nombre={c.nombre} />
                       <span className="gm-fila-centro"><span className="gm-fila-titulo">{c.nombre}</span></span>
                     </Link>
@@ -108,7 +108,7 @@ function FichaDelEquipo({ id }: { id: string }) {
     <Pantalla>
       <Cabecera
         atras
-        titulo={datos?.nombre ?? 'Cliente'}
+        titulo={datos?.nombre ?? loSabido(id)?.titulo ?? 'Cliente'}
         accion={datos && (
           <button type="button" className="gm-icono" aria-label="Editar" onClick={() => setEditando(true)}><Pencil aria-hidden size={20} /></button>
         )}

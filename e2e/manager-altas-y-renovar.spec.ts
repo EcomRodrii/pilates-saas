@@ -40,8 +40,13 @@ test('dar de alta: un corte no crea dos fichas, y al guardar se abre la suya', a
   const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
   const crear = hoja.getByRole('button', { name: 'Crear cliente' });
   await hoja.getByLabel('Nombre', { exact: true }).fill('Clara');
-  await expect(crear, 'este estudio pide apellidos').toBeDisabled();
+  await crear.tap();
+  await expect(hoja.getByRole('alert'), 'este estudio pide apellidos').toHaveText('Faltan los apellidos.');
+  expect(altas).toEqual([]);
   await hoja.getByLabel('Apellidos').fill('Nueva');
+  await hoja.getByLabel('Correo').fill('clara@');
+  await crear.tap();
+  await expect(hoja.getByRole('alert'), 'un correo a medias no se guarda').toHaveText('Revisa el correo: le falta algo.');
   await hoja.getByLabel('Correo').fill('clara@example.com');
   await hoja.getByLabel('Teléfono').fill('611111111');
   await sinDesbordar(page, 'nuevo cliente');

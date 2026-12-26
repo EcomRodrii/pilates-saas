@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle2, DoorOpen, Loader2, XCircle } from 'lucide-
 import Link from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
-import { Cabecera, Esqueleto, Vacio } from './piezas';
+import { Cabecera, Esqueleto, Pantalla, Vacio } from './piezas';
 import { INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { useEscaneoAcceso } from '@/components/acceso/use-escaneo-acceso';
 import { leerAgenda, transporteEscaneo, type ClaseGestion } from '@/lib/gestion/cliente';
@@ -185,10 +185,10 @@ export function PantallaEscanear() {
     cuerpo = <EscanerDeMiClase />;
   }
   return (
-    <main className="gm-pantalla">
+    <Pantalla>
       <Cabecera atras titulo="Escanear" sub={sesion.capacidades.equipo && sesion.qrAcceso ? 'Clases de ahora' : null} />
       {cuerpo}
-    </main>
+    </Pantalla>
   );
 }
 

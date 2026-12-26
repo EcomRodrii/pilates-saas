@@ -4,7 +4,7 @@
 // rutas que su parte de la app del estudio (`/api/portal/instructora/*`): sacan quién es del token y del
 // `slug`, y lo acotan a lo suyo en el servidor. Aquí solo cambia la sesión con la que se llama.
 
-import { comprobar, ErrorGestion, llamar, post, type SesionGestion } from '@/lib/gestion/cliente';
+import { comprobar, ErrorGestion, llamarAlGuardar, post, type SesionGestion } from '@/lib/gestion/cliente';
 import { mensajeSeguro } from '@/lib/errores';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { leerRespuestaFichaje, type RespuestaFichaje } from '@/lib/student/fichaje-respuesta';
@@ -33,7 +33,7 @@ async function leer(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo
 async function escribir(s: SesionGestion, nombre: Parameters<typeof ruta>[0], cuerpo: Record<string, unknown>, respaldo: string, method = 'POST'): Promise<Record<string, unknown>> {
   let res: Response;
   try {
-    res = await llamar(ruta(nombre), { method, body: JSON.stringify({ slug: s.slug, ...cuerpo }) });
+    res = await llamarAlGuardar(ruta(nombre), { method, body: JSON.stringify({ slug: s.slug, ...cuerpo }) });
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') throw e;
     throw new ErrorGestion('sin-red', 'Sin conexión: no se ha guardado.');
@@ -155,7 +155,7 @@ export async function subirFoto(s: SesionGestion, foto: File): Promise<string> {
   cuerpo.set('foto', foto);
   let res: Response;
   try {
-    res = await llamar(`/api/portal/instructora/foto?slug=${encodeURIComponent(s.slug)}`, { method: 'POST', body: cuerpo });
+    res = await llamarAlGuardar(`/api/portal/instructora/foto?slug=${encodeURIComponent(s.slug)}`, { method: 'POST', body: cuerpo });
   } catch (e) {
     if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') throw e;
     throw new ErrorGestion('sin-red', 'Sin conexión: la foto no se ha guardado.');
