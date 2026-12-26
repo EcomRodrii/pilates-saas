@@ -1,6 +1,6 @@
 # Tentare Editions 2027 — registro de verificación
 
-Repasado entero el **26-dic-2026** contra `main` (`769af93ea`). El contenido vive en `lib/editions/2027/contenido.ts`; aquí
+Repasado entero el **26-dic-2026** contra `main` (`769af93ea`) y revisado otra vez con `d00d826c3`, que no cambia ninguna novedad. El contenido vive en `lib/editions/2027/contenido.ts`; aquí
 queda con qué se comprobó cada novedad. **51 entradas: 50 novedades y una «Próximamente» (Wellhub), que no cuenta.**
 
 Cómo leerlo:
