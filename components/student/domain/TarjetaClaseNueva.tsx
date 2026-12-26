@@ -21,7 +21,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
   /** La clase ya pasó: la referencia pone un botón gris «Finalizada» a todo el ancho y ningún reservar. El chip «Terminada» sigue en el DOM (lectores y pruebas). */
   finalizada?: boolean;
   /** Ya es suya: arriba se llega a la reserva y el botón la cancela (con su confirmación, en Mis clases). */
-  reserva?: { href: string; onCancelar: () => void };
+  reserva?: { href: string; onCancelar?: () => void };
 }) {
   const href = usePortalHref();
   const ficha = destino ?? href('/reservar/' + clase.id);
@@ -60,7 +60,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
       </div>
       {finalizada ? (
         <Link href={ficha} transitionTypes={TRANSICION_ADELANTE} className="tap boton-suave boton-suave--finalizada" aria-label={`Finalizada: ${clase.nombre} a las ${clase.hora}`}>Finalizada</Link>
-      ) : reserva ? (
+      ) : reserva?.onCancelar ? (
         <button type="button" className="tap boton-suave boton-suave--cancelar" aria-label={`Cancelar reserva: ${clase.nombre} a las ${clase.hora}`} onClick={reserva.onCancelar}>
           Cancelar reserva
         </button>
@@ -71,7 +71,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
         </button>
       ) : (
         <Link
-          href={destinoBoton ?? ficha} transitionTypes={TRANSICION_ADELANTE}
+          href={reserva?.href ?? destinoBoton ?? ficha} transitionTypes={TRANSICION_ADELANTE}
           className={'tap boton-suave' + (texto === 'Reservar clase' ? ' boton-suave--fuerte' : '')}
           aria-label={destinoBoton ? `${texto}: ${clase.nombre} a las ${clase.hora}` : undefined}
         >

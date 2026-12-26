@@ -4,6 +4,7 @@
 import { loQueTengo } from './lo-que-tengo.ts';
 import { fechaCorta } from './formato.ts';
 import { topeDeCuota } from './mi-plan-vista.ts';
+import { plazaPorDelante } from './plaza.ts';
 import type { Bono, Clase, Reserva } from './tipos.ts';
 
 export interface CifraSocia {
@@ -102,10 +103,9 @@ export function cifrasDeLaSocia({
   // Sin ninguna cifra, UNA frase que dice la verdad.
   const fechaDe = new Map(clases.map((c) => [c.id, c]));
   const proxima = reservas
-    .filter((r) => r.estado === 'confirmada')
     .map((r) => ({ r, c: fechaDe.get(r.claseId) }))
     .filter((x): x is { r: typeof x.r; c: NonNullable<typeof x.c> } => Boolean(x.c))
-    .filter((x) => ahoraMs === null ? x.c.fecha >= hoy : Date.parse(x.c.fin) > ahoraMs)
+    .filter((x) => plazaPorDelante(x.r.estado, x.c, hoy, ahoraMs))
     .sort((a, b) => (a.c.fecha + a.c.hora).localeCompare(b.c.fecha + b.c.hora))[0];
   if (proxima) {
     return { cifras, sinCifras: { tipo: 'proxima', texto: `Tu próxima clase: ${fechaCorta(proxima.c.fecha)} · ${proxima.c.hora}`, destino: href(`/mis-reservas/${proxima.r.id}`) } };

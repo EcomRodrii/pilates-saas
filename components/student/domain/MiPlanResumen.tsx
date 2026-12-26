@@ -7,7 +7,7 @@ import type { LogroVista } from '@/lib/student/gamificacion';
 import { getHistorial } from '@/lib/student/historial';
 import { decimal, estadisticasRecientes, type ClaseDelHistorial } from '@/lib/student/estadisticas';
 import { etiquetaDia } from '@/lib/student/formato';
-import { yaTermino } from '@/lib/student/estado-clase';
+import { plazaPorDelante } from '@/lib/student/plaza';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { Icono } from '@/components/student/ui/Icono';
 import { Foto } from '@/components/student/ui/Foto';
@@ -33,16 +33,15 @@ function Cabecera({ id, titulo, href, enlace }: { id: string; titulo: string; hr
   );
 }
 
-/** Sus dos próximas clases confirmadas, con foto. «Ver todas» lleva a Actividad. */
+/** Las dos próximas clases en las que tiene plaza, con foto. «Ver todas» lleva a Actividad. */
 export function ProximasClases({ reservas, clases, instructoras, hoy, href, hrefTodas }: {
   reservas: Reserva[]; clases: Clase[]; instructoras: Instructora[]; hoy: string;
   href: (ruta: string) => string; hrefTodas: string;
 }) {
   const ahoraMs = useAhoraMs();
   const proximas = reservas
-    .filter((r) => r.estado === 'confirmada')
     .map((r) => ({ r, c: clases.find((c) => c.id === r.claseId) }))
-    .filter((x): x is { r: Reserva; c: Clase } => !!x.c && x.c.fecha >= hoy && !yaTermino(x.c, ahoraMs))
+    .filter((x): x is { r: Reserva; c: Clase } => !!x.c && plazaPorDelante(x.r.estado, x.c, hoy, ahoraMs))
     .sort((a, b) => (a.c.fecha + a.c.hora).localeCompare(b.c.fecha + b.c.hora))
     .slice(0, 2);
   if (proximas.length === 0) return null;

@@ -27,6 +27,7 @@ import { alCalendario } from '@/lib/student/calendario-dispositivo';
 import { Badge, EnCursoBadge } from '@/components/student/ui/Badge';
 import { useAhoraConPlazos } from '@/lib/student/use-ahora';
 import { estaEnCurso } from '@/lib/student/estado-clase';
+import { plazaPorDelante } from '@/lib/student/plaza';
 import { etiquetaHistorial } from '@/lib/student/etiqueta-historial';
 import { ConfirmationDialog } from '@/components/student/ui/ConfirmationDialog';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
@@ -125,12 +126,15 @@ export default function MisReservasPage() {
   //
   // Las pasadas no se pierden: caen al historial, que es donde se buscan.
   const hoy = hoyISO();
-  const activa = (e: string) => e === 'confirmada' || e === 'en-espera';
-  const proxTodas = items.filter((x) => activa(x.r.estado) && x.c.fecha >= hoy);
+  // Pasar lista antes o durante la clase no la manda al historial: sigue aquí, como «Has venido», hasta que termina.
+  const activa = ({ r, c }: (typeof items)[number]) => r.estado === 'asistida'
+    ? plazaPorDelante(r.estado, c, hoy, ahoraMs)
+    : (r.estado === 'confirmada' || r.estado === 'en-espera') && c.fecha >= hoy;
+  const proxTodas = items.filter(activa);
   // El motor reserva la clase fija con meses de antelación: se enseñan las
   // primeras y se dice cuántas más hay, en vez de una lista de medio año.
   const { visibles: prox, ocultas: fijasOcultas } = acotarFijasProximas(proxTodas);
-  const hist = items.filter((x) => !activa(x.r.estado) || x.c.fecha < hoy);
+  const hist = items.filter((x) => !activa(x));
   // P-5: la oferta vive hasta `ofertaExpiraEn` — pasado ese instante el cron
   // ya la ha caducado y el sitio no es suyo, aunque el catálogo todavía no se
   // haya recargado.
@@ -543,6 +547,7 @@ function Estado({ r, enCurso, esFija, c }: { r: Reserva; c: Clase; enCurso: bool
   // En curso manda sobre el estado de la reserva: si la clase está dándose,
   // «Lista de espera · 2ª» ya no es la noticia.
   if (enCurso) return <EnCursoBadge terminaA={horaFin(c.hora, c.duracionMin)} />;
+  if (r.estado === 'asistida') return <Badge tone="ok">Has venido ✓</Badge>;
   if (r.estado === 'en-espera') return <Badge tone="wait">{`Lista de espera${r.posicionEspera ? ` · ${r.posicionEspera}ª` : ''}`}</Badge>;
   if (esFija) return <Badge tone="ok">Tu clase fija ✓</Badge>;
   return <Badge tone="booked"><Check size={14} strokeWidth={2.4} aria-hidden />Reservada</Badge>;
@@ -624,7 +629,8 @@ function HeroProxima({ r, c, instructora, hrefDetalle, enCurso, esFija, puedeCan
             </span>
           </div>
         </Link>
-        <div style={{ display: 'flex', gap: 7, marginTop: 13, flexWrap: 'wrap' }}>
+        {/* Ya le han pasado lista: no queda nada que apuntar ni que cancelar. */}
+        {r.estado !== 'asistida' && <div style={{ display: 'flex', gap: 7, marginTop: 13, flexWrap: 'wrap' }}>
           {!espera && (
             <button type="button" onClick={onCalendario} className="btn btn--sm tap" style={{ height: 34, background: 'var(--on-dark)', color: 'var(--accent-deep)' }}>
               + Calendario
@@ -636,7 +642,7 @@ function HeroProxima({ r, c, instructora, hrefDetalle, enCurso, esFija, puedeCan
           >
             {espera ? 'Salir de la lista' : 'Cancelar'}
           </button>
-        </div>
+        </div>}
       </div>
     </section>
   );
@@ -669,13 +675,13 @@ function FilaAgenda({ r, c, instructora, hrefDetalle, primera, enCurso, esFija, 
           <span style={{ display: 'flex' }}><Estado r={r} c={c} enCurso={enCurso} esFija={esFija} /></span>
         </span>
       </Link>
-      <button
+      {r.estado !== 'asistida' && <button
         type="button" onClick={onCancelar} className="btn btn--sm tap"
         style={{ height: 30, flexShrink: 0, padding: '0 11px', background: 'transparent', color: 'var(--muted-foreground)', border: '1px solid var(--border)' }}
         disabled={!puedeCancelar} title={!puedeCancelar ? motivoNoCancelar : undefined}
       >
         {espera ? 'Salir de la lista' : 'Cancelar'}
-      </button>
+      </button>}
     </div>
   );
 }

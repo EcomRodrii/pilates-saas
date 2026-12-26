@@ -3,6 +3,7 @@
 
 import { addDias } from './formato.ts';
 import { estaEnCurso } from './estado-clase.ts';
+import { tienePlaza } from './plaza.ts';
 import type { Clase, Reserva } from './tipos.ts';
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -25,7 +26,7 @@ export function primerDiaConClases(
 ): { dia: string; saltado: boolean } {
   if (ahoraMs === null) return { dia: hoy, saltado: false };
   const porEmpezar = (c: Pick<Clase, 'inicio'>) => Date.parse(c.inicio) > ahoraMs;
-  const suyas = new Set(reservas.filter((r) => r.estado === 'confirmada').map((r) => r.claseId));
+  const suyas = new Set(reservas.filter((r) => tienePlaza(r.estado)).map((r) => r.claseId));
   const deHoy = clases.filter((c) => c.fecha === hoy);
   if (deHoy.some(porEmpezar) || deHoy.some((c) => suyas.has(c.id) && estaEnCurso(c, ahoraMs))) return { dia: hoy, saltado: false };
   for (let i = 1; i < dias; i += 1) {
@@ -67,12 +68,12 @@ export function diasConClases(clases: Pick<Clase, 'fecha'>[]): Set<string> {
   return new Set(clases.map((c) => c.fecha));
 }
 
-/** Los días con una reserva CONFIRMADA suya (lista de espera y pendiente no: aún no tiene plaza), el criterio del calendario. */
+/** Los días en que tiene plaza (lista de espera y pendiente no: aún no la tiene), el criterio del calendario. */
 export function diasConReserva(reservas: Pick<Reserva, 'claseId' | 'estado'>[], clases: Pick<Clase, 'id' | 'fecha'>[]): Set<string> {
   const fecha = new Map(clases.map((c) => [c.id, c.fecha]));
   const dias = new Set<string>();
   for (const r of reservas) {
-    if (r.estado !== 'confirmada') continue;
+    if (!tienePlaza(r.estado)) continue;
     const f = fecha.get(r.claseId);
     if (f) dias.add(f);
   }

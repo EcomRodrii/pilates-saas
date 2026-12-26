@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { ESTADOS_CLASE_COMPARTIDA } from '@/lib/social-companeras-reglas';
 import { errorInterno } from '@/lib/errores-servidor';
 import { escaparLike } from '@/lib/escapar-like';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
@@ -118,7 +119,7 @@ async function proximasClases(admin: NonNullable<ReturnType<typeof getSupabaseAd
   const ahora = new Date();
   const r = await admin.from('reservas')
     .select('studio_id, sesiones!inner(inicio, tipo_clase_id, instructor_id, cancelada)')
-    .in('socio_id', socioIds).eq('estado', 'CONFIRMADA').gt('sesiones.inicio', ahora.toISOString()).limit(500);
+    .in('socio_id', socioIds).in('estado', ESTADOS_CLASE_COMPARTIDA).gt('sesiones.inicio', ahora.toISOString()).limit(500);
   if (r.error) throw r.error;
   const filas = proximasDe((r.data ?? []) as unknown as ReservaConSesion[], ahora);
   const unicos = (v: (string | null)[]) => [...new Set(v.filter((x): x is string => !!x))];

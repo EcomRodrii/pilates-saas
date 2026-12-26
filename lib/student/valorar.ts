@@ -8,7 +8,7 @@ import { esRutaDeResenas, leerPremio, type PremioResena } from '@/lib/valoracion
 
 export interface EstadoValoracion {
   puedeValorar: boolean;
-  motivo: 'sin-reserva' | 'no-asistida' | null;
+  motivo: 'sin-reserva' | 'no-asistida' | 'sin-terminar' | null;
   valoracion: { puntuacion: number; comentario: string | null } | null;
 }
 

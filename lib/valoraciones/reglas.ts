@@ -5,17 +5,23 @@
 /** Estado de `reservas.estado` tal cual llega de la tabla. */
 export type ResultadoPuedeValorar =
   | { ok: true }
-  | { ok: false; motivo: 'sin-reserva' | 'no-asistida' };
+  | { ok: false; motivo: 'sin-reserva' | 'no-asistida' | 'sin-terminar' };
 
 /**
  * Solo se valora una clase a la que se ha ASISTIDO. Una reserva confirmada de
  * una clase que ya pasó no vale: el estudio marca la asistencia, y hasta
  * entonces no hay nada que valorar. Es la regla de producto, y va en el
  * servidor: la pantalla la refleja, no la decide.
+ *
+ * Con `fin`, además tiene que haber acabado: se pasa lista desde una hora antes
+ * de empezar, así que «asistida» no quiere decir que la clase se haya dado.
  */
-export function puedeValorarReserva(estado: string | null | undefined): ResultadoPuedeValorar {
+export function puedeValorarReserva(
+  estado: string | null | undefined, fin?: string | null, ahoraMs: number = Date.now(),
+): ResultadoPuedeValorar {
   if (!estado) return { ok: false, motivo: 'sin-reserva' };
   if (estado !== 'ASISTIDA') return { ok: false, motivo: 'no-asistida' };
+  if (fin && Date.parse(fin) > ahoraMs) return { ok: false, motivo: 'sin-terminar' };
   return { ok: true };
 }
 

@@ -2,6 +2,7 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { getClases, getReservas } from '@/lib/student/datos';
+import { tienePlaza } from '@/lib/student/plaza';
 import type {
   BajaConClase, ClaseQueDa, ClaseQueReserva, EstadoEnLista, ListaDeClase, OfertaSustitucion,
 } from '@/lib/student/agenda-instructora';
@@ -59,7 +60,7 @@ export async function getClasesComoAlumna(slug: string, desde: string, hasta: st
   const porId = new Map(clases.map((c) => [c.id, c]));
   const filas: ClaseQueReserva[] = [];
   for (const r of reservas) {
-    if (r.estado !== 'confirmada' && r.estado !== 'en-espera') continue;
+    if (!tienePlaza(r.estado) && r.estado !== 'en-espera') continue;
     const c = porId.get(r.claseId);
     if (!c || c.fecha < desde || c.fecha > hasta) continue;
     filas.push({

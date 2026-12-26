@@ -5,7 +5,7 @@ import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { AMIGAS_APAGADAS, amigasActivas, nombreUsuarioDe, sesionDeAlumna } from '@/lib/social/amigas-servidor';
 import { firmarEnlaceAmiga, leerEnlaceAmiga } from '@/lib/social/amigas-enlace';
 import { LATIDO_MS, conexionDe } from '@/lib/student/amigas-reglas';
-import { esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
+import { ESTADOS_CLASE_COMPARTIDA, esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
 import { emitirAmigaAvisa, emitirAmigaResponde, emitirAmigaSolicitud } from '@/lib/notifications/emit';
 import { decoracionDe } from '@/lib/social/decoracion-servidor';
 import { leerInvitaciones } from '@/lib/social/invitaciones-clase-servidor';
@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
   const conClases = aceptadas.map(otra).filter((id) => porId.get(id)?.amigas_ven_mis_clases === true);
   const { data: propias, error: ePropias } = await admin.from('reservas')
     .select('sesion_id, sesiones!inner(inicio, cancelada, tipos_clase(nombre))')
-    .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'CONFIRMADA')
+    .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ESTADOS_CLASE_COMPARTIDA)
     .gte('sesiones.inicio', new Date().toISOString()).eq('sesiones.cancelada', false).eq('sesiones.studio_id', studioId)
     .order('sesiones(inicio)', { ascending: true }).limit(10);
   if (ePropias) return fallo(ePropias);
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
   if (conClases.length > 0) {
     const { data, error } = await admin.from('reservas')
       .select('socio_id, sesion_id, sesiones!inner(inicio, cancelada, tipos_clase(nombre))')
-      .eq('studio_id', studioId).eq('estado', 'CONFIRMADA').in('socio_id', conClases)
+      .eq('studio_id', studioId).in('estado', ESTADOS_CLASE_COMPARTIDA).in('socio_id', conClases)
       .gte('sesiones.inicio', new Date().toISOString())
       .eq('sesiones.cancelada', false).eq('sesiones.studio_id', studioId)
       .order('sesiones(inicio)', { ascending: true }).limit(200);
@@ -257,7 +257,7 @@ export async function POST(req: NextRequest) {
     const c = clase as { inicio: string; cancelada: boolean | null } | null;
     if (!c || c.cancelada || new Date(c.inicio).getTime() < Date.now()) return errorPeticion('Esa clase ya no está disponible.', 404);
     const { data: reserva, error: eReserva } = await admin.from('reservas').select('id')
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('sesion_id', sesionId).eq('estado', 'CONFIRMADA').limit(1).maybeSingle();
+      .eq('studio_id', studioId).eq('socio_id', socioId).eq('sesion_id', sesionId).in('estado', ESTADOS_CLASE_COMPARTIDA).limit(1).maybeSingle();
     if (eReserva) return fallo(eReserva);
     if (!reserva) return errorPeticion('Reserva primero esta clase para invitar a una amiga.', 409);
     if (!(await amigasActivas(admin, studioId, amigaSocioId))) return errorPeticion('No se puede enviar esta invitación.', 403);
