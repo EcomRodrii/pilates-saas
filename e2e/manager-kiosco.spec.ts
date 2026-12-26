@@ -245,6 +245,23 @@ test('el segundo paso no se pide en la puerta: espera a quien salga con el PIN',
   await expect(page).toHaveURL(/\/verificar-acceso/);
 });
 
+test('encendido desde hace días, al volver a la app sigue en la puerta aunque falte el segundo paso', async ({ page }) => {
+  const opciones: Parameters<typeof montar>[1] = { rol: 'RECEPCION', qrAcceso: true };
+  await montar(page, opciones);
+  await sembrar(page, () => ({}));
+  await camaraQueEnsena(page, 'https://example.com/clases');
+  await encender(page);
+  // La copia de la sesión caduca a los tres días.
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('tentare-manager:v1:')) localStorage.removeItem(k); });
+  opciones.sesion = 'doble-factor';
+  const contestada = page.waitForResponse((r) => r.url().includes('/api/gestion/sesion'));
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await contestada;
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('button', { name: 'Salir del kiosco' })).toBeVisible();
+  expect(page.url()).not.toContain('/verificar-acceso');
+});
+
 test('con el PIN puesto antes de que conteste el servidor, el segundo paso se pide igual', async ({ page }) => {
   const opciones: Parameters<typeof montar>[1] = { rol: 'RECEPCION', qrAcceso: true };
   await montar(page, opciones);

@@ -17,7 +17,7 @@ import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { callarSinSesion } from '@/lib/app-manager/avisos';
 import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
-import { leerSesionGestion, leerSesionGuardada, type SesionGestion } from '@/lib/gestion/cliente';
+import { dudarDeLaSesion, leerSesionGestion, leerSesionGuardada, resolverDuda, sesionEnDuda, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { pantallaEnMovil } from '@/lib/gestion/direcciones';
 import { useRutaDeManager } from '@/lib/gestion/ruta-pintada';
@@ -59,6 +59,8 @@ function ultimaSesion(): SesionGestion | null {
 }
 /** La de este documento: al volver de una pantalla del panel, Manager sigue donde estaba y se comprueba por detrás. */
 let enMemoria: SesionGestion | null = null;
+/** La misma persona, sede y papel: lo que se ve y lo que se guarde siguen siendo de ahí. */
+const esLaMisma = (a: SesionGestion, b: SesionGestion) => a.userId === b.userId && a.studioId === b.studioId && a.rol === b.rol;
 /** Lo que se queda en pantalla que no se ha podido cerrar la sesión: en el kiosco puede no haber nadie que lo quite. */
 const SIN_CERRAR_MS = 20_000;
 /** Lo que se espera a saber cuál es el segundo paso que falta. Sin respuesta, se pide el código. */
@@ -77,20 +79,17 @@ let saliendo = false;
 function irAlLogin() {
   const login = `/login?destino=${encodeURIComponent(aqui())}`;
   saliendo = true;
+  vaciarCache(almacen());
   // La sesión que ya no vale se quita de este dispositivo: con una cuenta borrada, auth la deja guardada y el login, al
   // verla, devolvía aquí una y otra vez.
   const quitarla = Promise.allSettled([callarSinSesion(), supabase.auth.signOut({ scope: 'local' })]);
   void Promise.race([quitarla, new Promise((ok) => setTimeout(ok, 3_000))]).then(() => window.location.replace(login));
 }
-/** Lo que se ve es la última sesión guardada y el servidor aún no la ha confirmado. */
-let comprobando = false;
-/** Mientras tanto, a una pantalla le han dicho que la sesión no vale: si al final vale, se vuelve a leer todo. */
+/** Con la sesión en duda, a una pantalla le han dicho que no vale: si al final vale, se vuelve a leer todo. */
 let dudan = false;
-/** Lo que se ha guardado en esta sede mientras el servidor contestaba: su respuesta puede ser de antes. */
-let recienGuardado: Parameters<ContextoManager['cambiarSesion']>[0] = {};
 /** Lo llama la pantalla que se queda sin sesión. Sin comprobar aún puede ser que falte el segundo paso: a entrar solo manda `abrir`. */
 function alCaducar() {
-  if (comprobando) dudan = true; else irAlLogin();
+  if (sesionEnDuda()) dudan = true; else irAlLogin();
 }
 function irAlSegundoPaso(activar: boolean) {
   window.location.replace(`/verificar-acceso?${activar ? 'activar=1&' : ''}volver=${encodeURIComponent(aqui())}`);
@@ -107,13 +106,23 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   /** Cuenta las veces que hay que volver a leerlo todo aunque la sesión sea la misma (`dudan`). */
   const [relectura, setRelectura] = useState(0);
+  /** La que está en pantalla, sea la confirmada o la guardada. */
+  const vista = useRef<SesionGestion | null>(null);
   const abrir = useCallback(async () => {
+    dudarDeLaSesion();
     const releer = () => { if (dudan) { dudan = false; setRelectura((n) => n + 1); } };
     const conLoUltimo = (respaldo: 'sin-red' | 'error') => {
       releer();
       const copia = ultimaSesion();
-      setArranque((a) => (a.tipo === 'listo' && a.porComprobar ? { tipo: 'listo', sesion: a.sesion, sinRed: true }
-        : copia ? { tipo: 'listo', sesion: copia, sinRed: true } : { tipo: respaldo }));
+      // Sin red sigue por comprobar: se vuelve a probar solo. En la puerta se pregunta al salir del kiosco.
+      const porComprobar = respaldo === 'sin-red';
+      if (!porComprobar) resolverDuda(false);
+      setArranque((a) => {
+        // La que se ve va antes que la copia: en un kiosco que lleva días encendido, la copia ya ha caducado.
+        const sesion = a.tipo === 'listo' ? a.sesion : copia;
+        if (!sesion) return { tipo: respaldo };
+        return a.tipo === 'listo' && a.sinRed && a.porComprobar === porComprobar ? a : { tipo: 'listo', sesion, sinRed: true, porComprobar };
+      });
     };
     const copia = ultimaSesion();
     // El dispositivo ya sabe que no hay red: con la copia se abre sin esperar a que auth se canse de reintentar (~30 s).
@@ -128,13 +137,16 @@ export function ShellManager({ children }: { children: ReactNode }) {
     const enLaPuerta = () => leerMarca(almacen()?.getItem(CLAVE_KIOSCO) ?? null)?.userId === usuario;
     // Las dos cosas a la vez. Sin el segundo paso el servidor no da la sesión: si la da, no hay que esperar a la otra. Saber
     // cuál es el paso que falta es comodidad, no la cerradura.
-    recienGuardado = {};
     const preguntaPaso = pasoDobleFactorDelPanel(session.access_token);
     const r = await leerSesionGestion();
     if (saliendo) return;
     if (r.tipo === 'ok') {
       // Se acaba de confiar en este dispositivo: lo pedido antes de eso llegó vacío.
       void preguntaPaso.then((paso) => { if (paso === 'recargar' && !saliendo) window.location.reload(); });
+    } else if (r.tipo === 'sin-red') {
+      // Tampoco se sabe si falta el segundo paso: un dispositivo recordado, sin red, contesta que sí.
+      conLoUltimo('sin-red');
+      return;
     } else {
       const paso = await Promise.race([preguntaPaso, new Promise<'ok'>((listo) => setTimeout(() => listo('ok'), PASO_MS))]);
       if (saliendo) return;
@@ -152,8 +164,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
         return;
       }
       // Otra sede u otro papel desde la última vez: lo guardado de antes no se queda.
-      if (copia && (copia.studioId !== r.sesion.studioId || copia.rol !== r.sesion.rol)) vaciarCache(almacen());
-      const leida = { ...r.sesion, ...(copia?.studioId === r.sesion.studioId ? recienGuardado : {}) };
+      if (copia && !esLaMisma(copia, r.sesion)) vaciarCache(almacen());
+      const leida = r.sesion;
+      resolverDuda(!vista.current || esLaMisma(vista.current, leida));
       // Si es la que ya se estaba viendo se queda la misma, para que ninguna pantalla vuelva a leer lo que acaba de pedir.
       setArranque((a) => ({
         tipo: 'listo', sinRed: false,
@@ -163,14 +176,13 @@ export function ShellManager({ children }: { children: ReactNode }) {
       return;
     }
     if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
-    if (r.tipo === 'sin-red') { conLoUltimo('sin-red'); return; }
     if (enLaPuerta()) { conLoUltimo('error'); return; }
     if (r.tipo === 'doble-factor') { irAlSegundoPaso(false); return; }
     // Ya no lleva ningún estudio: lo que quedara guardado de él, fuera.
-    if (r.tipo === 'sin-acceso') vaciarCache(almacen());
-    // Un fallo del servidor no quita lo que ya se estaba viendo; si aún estaba por comprobar, se vuelve a probar.
+    if (r.tipo === 'sin-acceso') { vaciarCache(almacen()); resolverDuda(false); }
+    // Un fallo del servidor no quita lo que ya se estaba viendo: queda por comprobar y se vuelve a probar.
     const fallo = r.tipo;
-    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? a : { tipo: fallo }));
+    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? { ...a, porComprobar: true } : { tipo: fallo }));
   }, []);
   /** Uno a la vez: sin red puede tardar más que lo que se espera entre dos intentos. */
   const abriendo = useRef(false);
@@ -189,7 +201,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   const sesion = arranque.tipo === 'listo' ? arranque.sesion : null;
   const deCopia = arranque.tipo === 'listo' && arranque.sinRed;
-  useLayoutEffect(() => { comprobando = porComprobar; }, [porComprobar]);
+  useLayoutEffect(() => { vista.current = sesion; }, [sesion]);
   useEffect(() => { enMemoria = deCopia || porComprobar ? null : sesion; }, [sesion, deCopia, porComprobar]);
 
   const { cerrado, prueba } = useBloqueo(sesion);
@@ -233,15 +245,14 @@ export function ShellManager({ children }: { children: ReactNode }) {
     if (!sesion) return;
     let vivo = true;
     const comprobar = async () => {
-      if (document.visibilityState !== 'visible') return;
+      // Por comprobar, ya lo vuelve a preguntar el arranque.
+      if (document.visibilityState !== 'visible' || porComprobar) return;
       const r = await leerSesionGestion();
       if (!vivo) return;
       if (r.tipo === 'sin-sesion') { irAlLogin(); return; }
       // Le falta el segundo paso o ya no está en el equipo: lo atiende el arranque.
       if (r.tipo === 'doble-factor' || r.tipo === 'sin-acceso') { void arrancar(); return; }
-      const otra = r.tipo === 'ok'
-        && (r.sesion.userId !== sesion.userId || r.sesion.studioId !== sesion.studioId || r.sesion.rol !== sesion.rol);
-      if (otra) {
+      if (r.tipo === 'ok' && !esLaMisma(sesion, r.sesion)) {
         vaciarCache(almacen());
         window.location.assign(direccion(INICIO_MANAGER));
         return;
@@ -265,13 +276,15 @@ export function ShellManager({ children }: { children: ReactNode }) {
       window.removeEventListener('storage', alCambiarSede);
       subscription.unsubscribe();
     };
-  }, [sesion, deCopia, arrancar]);
+  }, [sesion, deCopia, porComprobar, arrancar]);
 
   useEffect(() => {
     if (!sinCerrar) return;
+    // Lo que se estuviera preguntando se dejó a medias al salir: se pregunta otra vez.
+    if (sesionEnDuda()) void arrancar();
     const id = setTimeout(() => setSinCerrar(false), SIN_CERRAR_MS);
     return () => clearTimeout(id);
-  }, [sinCerrar]);
+  }, [sinCerrar, arrancar]);
   const salir = useCallback(async () => {
     saliendo = true;
     // Como el panel: este dispositivo deja de recibir los avisos de la cuenta antes de cerrar.
@@ -289,13 +302,12 @@ export function ShellManager({ children }: { children: ReactNode }) {
   }, []);
 
   const cambiarSesion = useCallback<ContextoManager['cambiarSesion']>((cambios) => {
-    recienGuardado = { ...recienGuardado, ...cambios };
     setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, ...cambios } } : a));
   }, []);
 
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
-      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, porComprobar, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar, salir, cambiarSesion }
+      ? { sesion: arranque.sesion, sinRed: arranque.sinRed, porComprobar: porComprobar && !arranque.sinRed, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar, salir, cambiarSesion }
       : null),
     [arranque, porComprobar, enApp, prueba, cerrado, salir, cambiarSesion],
   );

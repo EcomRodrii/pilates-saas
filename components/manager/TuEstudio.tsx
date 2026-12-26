@@ -16,7 +16,7 @@ import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
 import { guardarHorarioEstudio } from '@/lib/db/horario-estudio';
 import { supabase } from '@/lib/db/supabase';
 import { mensajeDeFalloAlGuardar } from '@/lib/errores';
-import { ErrorGestion, llamar, post } from '@/lib/gestion/cliente';
+import { ErrorGestion, guardar as enviar, guardarEnLaBase, llamarAlGuardar } from '@/lib/gestion/cliente';
 import { camposTocados } from '@/lib/gestion/clientes-reglas';
 import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { fechaCorta } from '@/lib/student/formato';
@@ -156,7 +156,7 @@ function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (tex
     setError(null);
     // Solo lo tocado. En blanco, la web se guarda como «no la ha puesto» (igual que en el panel).
     const columnas = { ...tocados, ...('sitio_web' in tocados ? { sitio_web: campos.sitio_web.trim() || null } : {}) };
-    const r = await actualizarFilaStudio(supabase, sesion.studioId, columnas).catch((e: unknown) => ({ ok: false as const, error: e }));
+    const r = await guardarEnLaBase(() => actualizarFilaStudio(supabase, sesion.studioId, columnas));
     setGuardando(false);
     if (!r.ok) { setError(mensajeDeFalloAlGuardar(r.error)); return; }
     if (tocados.nombre) cambiarSesion({ estudio: campos.nombre });
@@ -207,7 +207,7 @@ function SemanaDelEstudio({ guardada, alGuardar }: { guardada: FormHorario; alGu
     if (bloqueo) return;
     setGuardando(true);
     setError(null);
-    const r = await guardarHorarioEstudio(supabase, studioId, formAHorario(semana)).catch((e: unknown) => ({ ok: false as const, error: e }));
+    const r = await guardarEnLaBase(() => guardarHorarioEstudio(supabase, studioId, formAHorario(semana)));
     setGuardando(false);
     if (r.ok) alGuardar('Horario guardado'); else setError(mensajeDeFalloAlGuardar(r.error));
   };
@@ -294,11 +294,11 @@ function Cierres() {
     setEnMarcha(null);
   };
 
-  const cerrarCentro = () => pedir('cerrar', () => post('/api/cierres', { desde, hasta, motivo, studioId: sesion.studioId }), (d) => {
+  const cerrarCentro = () => pedir('cerrar', () => enviar('/api/cierres', { desde, hasta, motivo, studioId: sesion.studioId }), (d) => {
     setDesde(''); setHasta(''); setMotivo(''); setIntentado(false);
     return d ? textoTrasCerrar(d) : 'Centro cerrado esos días';
   });
-  const quitarCierre = (c: CierreGuardado, hecho: string) => pedir(c.id, () => llamar('/api/cierres', {
+  const quitarCierre = (c: CierreGuardado, hecho: string) => pedir(c.id, () => llamarAlGuardar('/api/cierres', {
     method: 'DELETE', body: JSON.stringify({ id: c.id, desde: c.desde, hasta: c.hasta }),
   }), () => hecho);
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { capacidades, clase, json, montar, STUDIO, UID } from './manager-sembrado';
+import { capacidades, clase, json, montar, STORAGE_KEY, STUDIO, UID } from './manager-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Manager: cómo se siente al usarlo con el dedo.
@@ -8,17 +8,27 @@ import { capacidades, clase, json, montar, STUDIO, UID } from './manager-sembrad
 //   2. Cada pantalla llena el alto y es opaca: al entrar tapa a la de antes, sin que asome.
 //   3. Se entra en una ficha con el nombre ya puesto, no con «Cliente» mientras carga.
 //   4. Quien ya entró en este dispositivo ve su pantalla sin esperar al servidor. Y el servidor sigue mandando: sin
-//      sesión, sin el segundo paso, sin acceso o con otro papel, se atiende en cuanto contesta.
+//      sesión, sin el segundo paso, sin acceso, en otra sede o con otro papel, se atiende en cuanto contesta, y lo que se
+//      guarde antes espera a esa respuesta.
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
+/** En un teléfono las direcciones son las del panel; con el navegador del ordenador, las de Manager. */
+const HOY = /\/(manager\/hoy|dashboard)$/;
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Secciones' });
 const aroDelFoco = (page: Page) => page.evaluate(() => {
   const e = document.activeElement;
   return e && e !== document.body ? getComputedStyle(e).outlineStyle : 'sin foco';
 });
+
+/** Lo que contesta el servidor a quien ya está dentro. */
+const suSesion = (rol: 'PROPIETARIO' | 'RECEPCION', extra: Record<string, unknown> = {}) => ({
+  rol, studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(rol),
+  qrAcceso: false, creaClases: true, alta: null, ...extra,
+});
+const EN_NORTE = { studioId: 'studio-norte', slug: 'pilates-norte', estudio: 'Pilates Norte' };
 
 const opcionesDeClase = (page: Page) => page.route((u) => u.pathname === '/api/gestion/clase', (r) => json(r, {
   tipos: [{ id: 't1', nombre: 'Reformer', duracionMin: 50 }], salas: [{ id: 'sa1', nombre: 'Sala 1' }], instructoras: [{ id: 'i1', nombre: 'Ana Ferrer' }],
@@ -57,7 +67,7 @@ test('cada pantalla llena el alto y es opaca', async ({ page }) => {
     await page.goto(`/manager/${ruta}`);
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
     const { alto, fondo } = await page.locator('main.gm-pantalla').evaluate((e) => ({ alto: e.getBoundingClientRect().height, fondo: getComputedStyle(e).backgroundColor }));
-    expect(alto, ruta).toBeGreaterThanOrEqual(844);
+    expect(Math.round(alto), ruta).toBeGreaterThanOrEqual(844);
     expect(fondo, `${ruta}: sin transparencia`).toMatch(/^rgb\(/);
   }
 });
@@ -73,7 +83,7 @@ test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {
   });
   await page.goto('/manager/clientes');
   await page.getByRole('link', { name: 'Laura Mena' }).tap({ timeout: 60_000 });
-  await expect(page).toHaveURL(/\/clientes\/s1$/, { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/(manager\/clientes|clientas)\/s1$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 1 }), 'aún no ha llegado la ficha').toHaveText('Laura Mena');
   await expect(page.getByRole('link', { name: /Llamar/ })).toHaveCount(0);
   suelta.resolve();
@@ -82,8 +92,9 @@ test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {
 
 test.describe('al volver a abrirla', () => {
   /** Se entra una vez y se vuelve a abrir con el servidor todavía sin contestar. */
-  async function reabrir(page: Page, ruta: string) {
+  async function reabrir(page: Page, ruta: string, sembrar?: () => Promise<void>) {
     const montado = await montar(page, { rol: 'PROPIETARIO' });
+    await sembrar?.();
     await page.goto(`/manager/${ruta}`);
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
     const sesion = await sesionEnEspera(page);
@@ -100,25 +111,125 @@ test.describe('al volver a abrirla', () => {
     const antes = registro.llamadas.filter((l) => l === 'agenda:gestion').length;
     contestar((r) => r.fallback());
     await expect.poll(() => registro.llamadas.filter((l) => l === 'sesion').length).toBe(2);
+    await page.waitForTimeout(500); // lo que tardaría en volver a pedirlo
     await expect(page.getByTestId('resumen-dia')).toContainText('12 de 24');
     expect(registro.llamadas.filter((l) => l === 'agenda:gestion').length).toBe(antes);
   });
 
   test('ahora es recepción: pierde lo que ya no es suyo', async ({ page }) => {
     const { contestar } = await reabrir(page, 'informes');
-    contestar((r) => json(r, {
-      rol: 'RECEPCION', studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín',
-      capacidades: capacidades('RECEPCION'), qrAcceso: false, creaClases: true, alta: null,
-    }));
-    await expect(page).toHaveURL(/\/manager\/hoy$/);
+    contestar((r) => json(r, suSesion('RECEPCION')));
+    await expect(page).toHaveURL(HOY);
     await expect(barra(page).getByRole('link', { name: 'Llegadas' })).toBeVisible();
   });
 
   test('le falta el segundo paso: a verificarlo, aunque una pantalla diga antes que no hay sesión', async ({ page }) => {
+    await montar(page, { rol: 'PROPIETARIO' });
+    await page.goto('/manager/agenda');
+    await expect(barra(page)).toBeVisible({ timeout: 60_000 });
+    const falta = (r: Route) => json(r, { error: 'doble_factor_requerido' }, 403);
     await page.route((u) => u.pathname === '/api/gestion/agenda', (r) => json(r, { error: 'No autorizado' }, 401));
-    const { contestar } = await reabrir(page, 'agenda');
-    contestar((r) => json(r, { error: 'doble_factor_requerido' }, 403));
+    // La primera es la del arranque y espera; las demás las hace la pantalla para saber si su 401 va en serio.
+    const arranque = Promise.withResolvers<void>();
+    const pregunto = Promise.withResolvers<void>();
+    let veces = 0;
+    await page.route((u) => u.pathname === '/api/gestion/sesion', async (r) => {
+      if (++veces === 1) await arranque.promise;
+      await falta(r);
+      if (veces > 1) pregunto.resolve();
+    });
+    await page.reload();
+    await pregunto.promise;
+    await page.waitForTimeout(500);
+    await expect(page, 'aún no se sabe: no se cierra la sesión').toHaveURL(/\/(manager\/agenda|calendario)$/);
+    arranque.resolve();
     await expect(page).toHaveURL(/\/verificar-acceso\?volver=/);
+  });
+
+  test('en el ordenador se ha cambiado de sede: lo que se guarda antes de saberlo no va a la otra', async ({ page }) => {
+    const altas: unknown[] = [];
+    const { contestar, registro } = await reabrir(page, 'clientes', async () => {
+      await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { clientes: [] }));
+      await page.route((u) => u.pathname === '/api/gestion/cliente', (r) => {
+        const b = r.request().postDataJSON() as { accion: string };
+        if (b.accion !== 'opciones') altas.push(b);
+        return json(r, b.accion === 'opciones' ? { pideApellidos: false, pideMayoriaDeEdad: false } : { ok: true });
+      });
+    });
+    await page.getByRole('button', { name: 'Nuevo cliente' }).tap();
+    const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
+    await hoja.getByLabel('Nombre', { exact: true }).fill('Clara');
+    await hoja.getByRole('button', { name: 'Crear cliente' }).tap();
+    await page.waitForTimeout(500);
+    expect(altas, 'espera a saber en qué sede está').toEqual([]);
+    contestar((r) => json(r, suSesion('PROPIETARIO', EN_NORTE)));
+    await expect(hoja).toBeHidden();
+    await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('Pilates Norte');
+    expect(altas).toEqual([]);
+    expect(registro.sinSembrar).toEqual([]);
+  });
+
+  test('el servidor no llega a contestar: aprobar no se manda, se dice, y la reserva sigue ahí', async ({ page }) => {
+    const decididas: unknown[] = [];
+    await page.clock.install();
+    await reabrir(page, 'por-aprobar', async () => {
+      await page.route((u) => u.pathname === '/api/gestion/lista', (r) => json(r, { porAprobar: [{ reservaId: 'p0', sesionId: 'c-futura', nombre: 'Marta L.', clase: 'Reformer', inicio: clase('c-futura', 180).inicio }] }));
+      await page.route((u) => u.pathname === '/api/reservas/resolver-pendiente', (r) => { decididas.push(r.request().postDataJSON()); return json(r, { ok: true, estado: 'CONFIRMADA' }); });
+    });
+    const aprobar = page.getByRole('button', { name: 'Aprobar a Marta L.' });
+    await aprobar.tap();
+    await page.waitForTimeout(500);
+    await page.clock.fastForward(16_000);
+    await expect(page.getByText('aún no hemos podido comprobar tu sesión')).toBeVisible();
+    await expect(page.getByTestId('por-aprobar')).toHaveCount(1);
+    // Y sigue sin confirmarse: el segundo intento tampoco se manda.
+    await aprobar.tap();
+    await page.waitForTimeout(500);
+    expect(decididas).toEqual([]);
+  });
+
+  test('las cifras ya son de otra sede y la sesión no contesta: no se queda recargando', async ({ page }) => {
+    await montar(page, { rol: 'PROPIETARIO' });
+    await page.goto('/manager/hoy');
+    await expect(barra(page)).toBeVisible({ timeout: 60_000 });
+    await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => json(r, { studioId: 'studio-norte' }));
+    await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => json(r, { error: 'caído' }, 500));
+    await page.reload();
+    await expect(page.getByText('No hemos podido abrir tu estudio')).toBeVisible();
+    await page.waitForTimeout(1_000);
+    await expect(page.getByText('No hemos podido abrir tu estudio'), 'y ahí se queda').toBeVisible();
+  });
+
+  test('el segundo paso caduca con la app abierta: al volver, a verificarlo', async ({ page }) => {
+    const opciones: Parameters<typeof montar>[1] = { rol: 'PROPIETARIO' };
+    await montar(page, opciones);
+    await page.goto('/manager/hoy');
+    await expect(barra(page)).toBeVisible({ timeout: 60_000 });
+    opciones.sesion = 'doble-factor';
+    await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await expect(page).toHaveURL(/\/verificar-acceso\?volver=/);
+  });
+
+  test('con mala cobertura no se manda a verificar nada: sin saber si falta, se queda donde estaba', async ({ page }) => {
+    await montar(page, { rol: 'PROPIETARIO' });
+    // Una cuenta con la verificación en dos pasos puesta: sin red no se puede saber si este dispositivo ya la pasó.
+    await page.addInitScript((k) => {
+      const parte = (d: object) => btoa(JSON.stringify(d)).replace(/=+$/, '');
+      const s = JSON.parse(localStorage.getItem(k)!) as { user: object };
+      localStorage.setItem(k, JSON.stringify({
+        ...s, access_token: `${parte({ alg: 'HS256', typ: 'JWT' })}.${parte({ aal: 'aal1', exp: 4102444800 })}.eHg`,
+        user: { ...s.user, factors: [{ id: 'f1', factor_type: 'totp', status: 'verified' }] },
+      }));
+    }, STORAGE_KEY);
+    await page.goto('/manager/hoy');
+    await expect(barra(page)).toBeVisible({ timeout: 60_000 });
+    await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => r.abort('internetdisconnected'));
+    const cortada = page.waitForRequest((r) => r.url().includes('/api/gestion/sesion'));
+    await page.reload();
+    await cortada;
+    await page.waitForTimeout(1_000);
+    await expect(barra(page)).toBeVisible();
+    await expect(page).toHaveURL(HOY);
   });
 
   test('ya no está en el equipo: se dice, y de ese estudio no queda nada guardado', async ({ page }) => {
@@ -130,14 +241,15 @@ test.describe('al volver a abrirla', () => {
     expect(await guardado(page)).toEqual([]);
   });
 
-  test('lo que se guarda mientras tanto no lo pisa una respuesta de antes', async ({ page }) => {
-    const { contestar } = await reabrir(page, 'ajustes');
+  test('lo que se guarda mientras tanto espera a la respuesta, y no lo pisa', async ({ page }) => {
+    const { contestar, registro } = await reabrir(page, 'ajustes');
     const qr = page.getByRole('switch', { name: 'Control de acceso con QR' });
     await expect(qr).not.toBeChecked();
     await qr.tap();
-    await expect(qr).toBeChecked();
-    await expect(page.getByRole('link', { name: 'Escanear QR' })).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(registro.delEstudio, 'aún puede no ser suya').toEqual([]);
     contestar((r) => r.fallback());
+    await expect(qr).toBeChecked();
     await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('"qrAcceso":true');
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toBeVisible();
   });

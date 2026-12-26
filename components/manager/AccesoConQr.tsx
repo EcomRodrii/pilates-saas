@@ -5,6 +5,7 @@ import { QrCode } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
 import { supabase } from '@/lib/db/supabase';
+import { guardarEnLaBase } from '@/lib/gestion/cliente';
 import { useManager } from './contexto';
 
 /** El mismo ajuste que «Control de acceso con QR» en la Configuración del panel: sin él no se escanea en ningún sitio. */
@@ -18,7 +19,7 @@ export function AccesoConQr() {
     setGuardando(true);
     setFallo(false);
     // Solo se mueve cuando ya está guardado: con cero filas cambiadas, la base no lo ha dejado.
-    const r = await actualizarFilaStudio(supabase, sesion.studioId, { control_acceso_qr: qrAcceso }).catch(() => ({ ok: false }));
+    const r = await guardarEnLaBase(() => actualizarFilaStudio(supabase, sesion.studioId, { control_acceso_qr: qrAcceso }));
     if (r.ok) cambiarSesion({ qrAcceso }); else setFallo(true);
     setGuardando(false);
   };
