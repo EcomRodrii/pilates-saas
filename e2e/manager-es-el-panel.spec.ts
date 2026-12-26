@@ -92,7 +92,7 @@ test('lo que Manager no tiene lo pone el panel con la misma barra, y se vuelve p
   // A la conversación, no a la pestaña de notificaciones.
   await expect(page).toHaveURL(/\/mensajeria\?tab=conversaciones$/, { timeout: 60_000 });
   await expect(panelDeAntes(page)).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('tab', { name: 'Conversaciones' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: /^Conversaciones/ })).toHaveAttribute('aria-selected', 'true');
   const barra = page.getByRole('navigation', { name: 'Secciones' });
   await expect(barra).toHaveCount(1);
   await expect(barra).toBeVisible();

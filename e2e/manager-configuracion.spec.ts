@@ -37,6 +37,8 @@ for (const [rol, filas] of Object.entries(FILAS) as Array<[Exclude<Rol, 'INSTRUC
       for (const ancho of [768, 390, 320]) {
         await page.setViewportSize({ width: ancho, height: 844 });
         await cabeDeLado(page, `${texto} a ${ancho}`);
+        const [titulo, boton] = await Promise.all(['.gm-hoja-titulo', '.gm-hoja-barra-accion'].map((q) => hoja.locator(q).first().boundingBox()));
+        expect(titulo!.x + titulo!.width, `${texto} a ${ancho}: el botón no tapa el título`).toBeLessThanOrEqual(boton!.x);
       }
       await hoja.getByRole('button', { name: /^(Cancelar|Cerrar)$/ }).tap();
       await expect(hoja).toBeHidden();
