@@ -38,6 +38,8 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   altaMeta?: boolean;
   /** El estudio sigue contestando desde su móvil: sin el menú de reservas (que sabe callar), el bot no contesta. */
   enElMovil?: boolean;
+  /** Ver `leerSilencio`. */
+  silencio?: HorarioSilencio | null;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
   plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } };
   /**
@@ -55,6 +57,17 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   reservasMenu: boolean;
   /** Tope de mensajes de servicio entregados al mes desde este número; al llegar, contesta una persona. */
   topeServicio: number;
+}
+
+/** Horas (de Madrid) en las que no se mandan recordatorios atrasados por WhatsApp. `desde` > `hasta` cruza la medianoche. */
+export interface HorarioSilencio { desde: number; hasta: number }
+export const SILENCIO_POR_DEFECTO: HorarioSilencio = { desde: 22, hasta: 8 };
+
+/** Lo elegido en el cajón: `null` = sin horario de silencio; `undefined` = nada elegido (o ilegible), vale el de serie. */
+function leerSilencio(c: Record<string, string>): HorarioSilencio | null | undefined {
+  if (c.silencio === 'no') return null;
+  const [desde, hasta] = [c.silencioDesde, c.silencioHasta].map((v) => (/^([01]?\d|2[0-3])$/.test(v ?? '') ? Number(v) : NaN));
+  return Number.isNaN(desde) || Number.isNaN(hasta) ? undefined : { desde, hasta };
 }
 
 /**
@@ -84,6 +97,7 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     ...(config.registroPendiente ? { registroPendiente: true } : {}),
     ...(config.conectadoEn ? { altaMeta: true } : {}),
+    ...(leerSilencio(config) !== undefined ? { silencio: leerSilencio(config) } : {}),
     ...(conectadoEnCoexistencia(config) ? { enElMovil: true } : {}),
     plantilla: (tipo) => ({
       nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase,

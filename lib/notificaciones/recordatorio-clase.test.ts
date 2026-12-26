@@ -8,6 +8,7 @@ import {
   textoAntelacion, textoFaltan, antelacionDeFila, puedeEsperarALaManana,
   type EntradaCanalesRecordatorio, type EnviarEmail, type PuertosRecordatorio, type ReservaParaRecordar,
 } from './recordatorio-clase.ts';
+import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
 import { fechaLargaEstudio } from '../utils.ts';
 import { ANTELACION_POR_DEFECTO } from './antelacion-recordatorio.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
@@ -817,3 +818,28 @@ for (const [noche, clase, puede] of [
     assert.equal(puedeEsperarALaManana(clase, Date.parse(noche), ANTELACION_POR_DEFECTO), puede);
   });
 }
+
+// I106: cada estudio elige sus horas sin mensajes. Sin elegir nada, 22:00–08:00 como siempre. Fechas en horario de invierno (UTC+1).
+for (const [caso, ahora, clase, silencio, puede] of [
+  ['de serie a las 22:30', '2027-01-10T21:30:00.000Z', '2027-01-11T17:00:00.000Z', undefined, true],
+  ['silencio desde las 21 y son las 21:30', '2027-01-10T20:30:00.000Z', '2027-01-11T17:00:00.000Z', { desde: 21, hasta: 9 }, true],
+  ['el mismo momento con el horario de serie', '2027-01-10T20:30:00.000Z', '2027-01-11T17:00:00.000Z', undefined, false],
+  ['sin horario de silencio', '2027-01-10T23:00:00.000Z', '2027-01-11T17:00:00.000Z', null, false],
+  ['siesta de 14 a 16', '2027-01-10T13:30:00.000Z', '2027-01-10T20:00:00.000Z', { desde: 14, hasta: 16 }, true],
+  ['fuera de la siesta', '2027-01-10T16:00:00.000Z', '2027-01-10T22:00:00.000Z', { desde: 14, hasta: 16 }, false],
+  ['por la mañana ya no llegaría: sale ya', '2027-01-10T22:00:00.000Z', '2027-01-11T09:30:00.000Z', { desde: 22, hasta: 10 }, false],
+] as const) {
+  test(`horario de silencio, ${caso}: ${puede ? 'espera' : 'sale ya'}`, () => {
+    assert.equal(puedeEsperarALaManana(clase, Date.parse(ahora), ANTELACION_POR_DEFECTO, silencio), puede);
+  });
+}
+
+test('el horario guardado en la conexión se lee; uno ilegible o a medias deja el de serie', () => {
+  const leer = (c: Record<string, string>) => whatsappDelEstudio({ activo: true, config: { token: 't', phoneId: 'p', ...c } })!.silencio;
+  assert.equal(leer({}), undefined);
+  assert.deepEqual(leer({ silencioDesde: '21', silencioHasta: '9' }), { desde: 21, hasta: 9 });
+  assert.equal(leer({ silencio: 'no', silencioDesde: '21', silencioHasta: '9' }), null);
+  for (const mala of [{ silencioDesde: '25', silencioHasta: '9' }, { silencioDesde: '21' }, { silencioDesde: 'x', silencioHasta: '9' }]) {
+    assert.equal(leer(mala as Record<string, string>), undefined);
+  }
+});
