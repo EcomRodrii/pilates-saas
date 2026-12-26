@@ -38,8 +38,8 @@ export type PermisoDeCierre =
   | { tipo: 'sin-vinculo' }
   /** Avisada hace 48 h o más. */
   | { tipo: 'cumplido' }
-  /** Aún no: `hasta` es desde cuándo se puede cerrar; `null` si el aviso no ha salido. */
-  | { tipo: 'espera'; hasta: Date | null }
+  /** Aún no: `hasta` es lo antes que se puede cerrar. Sin aviso enviado, el plazo contado desde ahora. */
+  | { tipo: 'espera'; hasta: Date }
   | { tipo: 'revision' };
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
@@ -68,12 +68,14 @@ export async function permisoDeCierre(
     puedeAvisar: boolean;
   },
 ): Promise<PermisoDeCierre> {
-  const sinEnviar: PermisoDeCierre = { tipo: 'espera', hasta: null };
+  // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
+  let horas = HORAS_AVISO_CIERRE;
+  const sinEnviar = (): PermisoDeCierre => ({ tipo: 'espera', hasta: new Date(p.ahora.getTime() + horas * 3_600_000) });
   const noSePuede = (que: string, error?: { message: string } | null): PermisoDeCierre => {
     Sentry.captureMessage(`[aviso-cierre-vinculo] no se cierra: ${que}`, {
       level: 'warning', tags: { area: 'billing' }, extra: { studioId: p.studioId, error: error?.message ?? null },
     });
-    return sinEnviar;
+    return sinEnviar();
   };
 
   let propios = [p.studioId];
@@ -84,7 +86,7 @@ export async function permisoDeCierre(
     propios = [...new Set([p.studioId, ...((data ?? []) as { id: string }[]).map(s => s.id)])];
   }
   const vinculados = await leerVinculadosGratis(admin, propios);
-  if (!vinculados) return sinEnviar;
+  if (!vinculados) return sinEnviar();
   if (vinculados.length === 0) return { tipo: 'sin-vinculo' };
 
   const { data: links, error: eLinks } = await admin.from('vinculos_cuentas_gratis')
@@ -94,8 +96,6 @@ export async function permisoDeCierre(
   const vivos = ((links ?? []) as { vinculado_id: string; motivo: string; revisado_en: string | null }[])
     .filter(l => vinculados.includes(l.vinculado_id));
   const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
-  // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
-  let horas = HORAS_AVISO_CIERRE;
   if (!firme) {
     const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
     if (error) return noSePuede('no se ha podido leer su uso', error);
@@ -106,7 +106,7 @@ export async function permisoDeCierre(
     return { tipo: 'revision' };
     }
   }
-  if (!p.puedeAvisar) return sinEnviar;
+  if (!p.puedeAvisar) return sinEnviar();
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
   const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl };
@@ -134,14 +134,14 @@ export async function permisoDeCierre(
   const reclamado_en = p.ahora.toISOString();
   if (!fila) {
     const { error } = await admin.from('avisos_cierre_vinculo').insert({ ...clave, studio_id: p.studioId, horas, reclamado_en });
-    if (error) return error.code === '23505' ? sinEnviar : noSePuede('no se ha podido apuntar el aviso', error);
+    if (error) return error.code === '23505' ? sinEnviar() : noSePuede('no se ha podido apuntar el aviso', error);
   } else {
-    if (p.ahora.getTime() - Date.parse(fila.reclamado_en) < MINUTOS_PARA_RETOMAR * 60_000) return sinEnviar;
+    if (p.ahora.getTime() - Date.parse(fila.reclamado_en) < MINUTOS_PARA_RETOMAR * 60_000) return sinEnviar();
     const { data, error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en })
       .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el)
       .eq('reclamado_en', fila.reclamado_en).is('enviado_en', null).select('studio_id');
     if (error) return noSePuede('no se ha podido retomar el aviso', error);
-    if (!(data as unknown[] | null)?.length) return sinEnviar;
+    if (!(data as unknown[] | null)?.length) return sinEnviar();
   }
 
   const r = await conLimite((p.enviar ?? enviarAvisoCierreVinculo)({

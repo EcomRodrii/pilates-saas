@@ -209,3 +209,10 @@ test('con Stripe diciendo que paga o sin contestar, ni aviso ni cierre', async (
     assert.deepEqual([r.bloqueado, enviados, cerradaEnBase(b)], [false, 0, false]);
   }
 });
+
+test('si el envío falla con el margen casi agotado, la pantalla no sigue prometiendo la fecha heredada', async () => {
+  const b = vinculada('stripe', {}, '2026-12-21'); // margen de 7 días: acaba el 28, mañana
+  const r = await panel(b, AHORA, { falla: true });
+  assert.deepEqual([r.bloqueado, r.gratis?.avisoDeCierre, r.gratis?.cierraEl], [false, true, '2026-12-29']);
+  assert.equal(b.tablas.uso_plan_gratis[0].excedido_desde, '2026-12-21', 'la gracia no se toca');
+});

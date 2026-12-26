@@ -10,7 +10,7 @@ import {
   ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, LIMITE_RESERVAS_MES, esPlanGratis, margenDe, sedeAdmiteGratis, type EstadoGratisApi,
 } from './plan-gratis.ts';
 import { leerUsoGratis } from './uso-gratis-servidor.ts';
-import { DIAS_PARA_AVISAR, HORAS_AVISO_CIERRE, permisoDeCierre, type EnviarAvisoCierre } from './aviso-cierre-vinculo.ts';
+import { DIAS_PARA_AVISAR, permisoDeCierre, type EnviarAvisoCierre } from './aviso-cierre-vinculo.ts';
 import {
   COLUMNAS_PARA_GRATIS, avisarUnaVezAlDia, cerrarPlanGratis, convertirAGratisSiToca, leerCadenaParaGratis, preguntarAStripe,
   type FilaParaGratis, type OpcionesConversion, type RespuestaDeStripe, type ResultadoConversion,
@@ -157,8 +157,8 @@ export async function estadoDelPanel(
           estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
         } else if (puedeAvisar && permiso.tipo === 'espera'
           // Acabado el margen heredado, o con el cierre real más tarde que él: se enseña la fecha de verdad.
-          && (estado.fase === 'CERRADO' || (permiso.hasta !== null && hoyEnEstudio(permiso.hasta) > estado.cierraEl!))) {
-          const hasta = permiso.hasta ?? new Date(ahora.getTime() + HORAS_AVISO_CIERRE * 3_600_000);
+          && (estado.fase === 'CERRADO' || hoyEnEstudio(permiso.hasta) > estado.cierraEl!)) {
+          const { hasta } = permiso;
           estado = {
             ...estado, fase: 'MARGEN', cierraEl: hoyEnEstudio(hasta), avisoDeCierre: true,
             diasRestantes: Math.max(1, Math.ceil((hasta.getTime() - ahora.getTime()) / 86_400_000)),

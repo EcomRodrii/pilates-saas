@@ -32,7 +32,7 @@ export function mensajeGratis(g: EstadoGratisApi): { titulo: string; texto: stri
     return { titulo: 'Estamos revisando tu cuenta', texto: 'Puede ser del mismo negocio que otra cuenta. Mientras lo revisamos, tu panel sigue abierto. Si no lo es, escríbenos a soporte@tentare.app.', tono: 'aviso' };
   }
   if (g.avisoDeCierre) {
-    return { titulo: 'Tu panel va a cerrarse', texto: `Se acabó el margen del plan gratis. El panel no se cerrará antes del ${fechaLarga(g.cierraEl!)}. Para seguir usándolo, pásate a ${DESTINO}. ${AL_PAGAR_FOUNDING}`, tono: 'problema' };
+    return { titulo: 'Tu panel va a cerrarse', texto: `El panel no se cerrará antes del ${fechaLarga(g.cierraEl!)}. Para seguir usándolo, pásate a ${DESTINO}. ${AL_PAGAR_FOUNDING}`, tono: 'problema' };
   }
   switch (g.fase) {
     case 'DENTRO':
