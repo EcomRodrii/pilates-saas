@@ -91,6 +91,7 @@ export function PreguntaCuando({ clase, paso, id, onAtras, onSeguir }: PropsPreg
   const { form, dias } = clase;
   const elegido = dias.find(d => d.fecha === form.fecha);
   const fin = finConDuracion(form.hora, form.duracion);
+  const malDia = clase.ver('fecha');
   return (
     <Pantalla paso={paso} onSeguir={onSeguir}>
       <Titulo sub="El día y la hora de la primera. Si se repite, lo dejamos listo.">¿Cuándo es?</Titulo>
@@ -100,13 +101,16 @@ export function PreguntaCuando({ clase, paso, id, onAtras, onSeguir }: PropsPreg
           {dias.map(d => (
             <button
               key={d.fecha} type="button" role="radio" className="al-dia al-fecha" aria-checked={d.fecha === form.fecha} aria-label={d.etiqueta}
-              id={d.fecha === form.fecha ? id('fecha') : undefined} onClick={() => clase.cambiar({ fecha: d.fecha })}
+              id={d.fecha === form.fecha ? id('fecha') : undefined} aria-describedby={d.fecha === form.fecha ? `${id('fecha')}-e ${id('fecha')}-s` : undefined}
+              onClick={() => clase.cambiar({ fecha: d.fecha })}
             >
               <span>{letraDe(d.fecha)}</span><b>{Number(d.fecha.slice(8))}</b>
             </button>
           ))}
         </div>
-        {clase.ver('fecha') ? <Aviso id={id('fecha-e')} error={clase.ver('fecha')} /> : <p className="al-pista">{elegido?.etiqueta}</p>}
+        <Aviso id={`${id('fecha')}-e`} error={malDia} />
+        <DelServidor clase={clase} id={id} campo="fecha" />
+        {!malDia && clase.errorEn !== 'fecha' && <p className="al-pista">{elegido?.etiqueta}</p>}
       </div>
       <Campos
         clase={clase} id={id} campo="hora" rotulo="Hora" valor={form.hora} onCambio={hora => clase.cambiar({ hora })} type="time" step={300} className="al-gr"

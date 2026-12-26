@@ -110,7 +110,8 @@ export function PrimeraClaseFoco({ studio, onCerrar, onPublicada, onTerminar }: 
   function seguir() {
     if (pregunta === 'publicar') { void clase.publicar(corregir); return; }
     const deAqui = EN_ORDEN.filter(c => PANTALLA_DE[c] === pregunta);
-    const mal = deAqui.filter(c => (c === 'nombrePropio' ? clase.errorNombrePropio : clase.errores[c as CampoPrimeraClase]));
+    const errores = clase.revisar();
+    const mal = deAqui.filter(c => (c === 'nombrePropio' ? clase.errorNombrePropio : errores[c as CampoPrimeraClase]));
     if (mal.length) {
       for (const c of mal) clase.tocar(c);
       document.getElementById(id(mal[0]))?.focus();

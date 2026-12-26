@@ -85,6 +85,14 @@ async function hastaPublicar(page: Page) {
   await expect(titulo(page, 'Revisa y publica')).toBeVisible();
 }
 
+/** «Seguir» por las pantallas que se dicen, comprobando que llega a cada una. */
+async function pasarPor(page: Page, ...titulos: string[]) {
+  for (const t of titulos) {
+    await seguir(page).click();
+    await expect(titulo(page, t)).toBeVisible();
+  }
+}
+
 const publicar = (page: Page) => seguir(page, 'Publicar mi primera clase');
 const listo = (page: Page) => titulo(page, /^¡Listo! Tu clase «.+» ya está publicada$/);
 
@@ -92,7 +100,7 @@ for (const [donde, tamanos] of [['iPhone', [MOVIL]], ['iPad y escritorio', [...I
   test(`de la primera pregunta a «¡Listo!», en ${donde}`, async ({ page }) => {
     const [, ancho, alto] = enEsteNavegador([...tamanos]).at(-1)!;
     await page.setViewportSize({ width: ancho, height: alto });
-    const publicado = await abrir(page, { ...SI, espera: 600 });
+    const publicado = await abrir(page, { ...SI, espera: 2_000 });
     const foto = (n: string) => fotos(page, n, [...tamanos]);
     const capa = page.getByRole('dialog', { name: 'Tu primera clase' });
     await expect(capa).toBeVisible();
@@ -108,6 +116,7 @@ for (const [donde, tamanos] of [['iPhone', [MOVIL]], ['iPad y escritorio', [...I
     await expect(dias).toHaveCount(14);
     await dias.nth(4).click();
     await expect(dias.nth(4)).toHaveAttribute('aria-checked', 'true');
+    const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(Date.now() + 4 * 86_400_000);
     await page.getByLabel('Hora').fill('10:00');
     await expect(page.getByText('Termina a las 10:55.')).toBeVisible();
     await expect(page.getByRole('switch', { name: /Repetir cada semana/ })).toHaveAttribute('aria-checked', 'true');
@@ -123,6 +132,8 @@ for (const [donde, tamanos] of [['iPhone', [MOVIL]], ['iPad y escritorio', [...I
     const plazas = Number(await page.getByTestId('plazas').textContent());
     await page.getByRole('button', { name: 'Una plaza menos' }).click();
     await expect(page.getByTestId('plazas')).toHaveText(String(plazas - 1));
+    const sala = await page.getByLabel('Sala', { exact: true }).inputValue();
+    expect(sala).not.toBe('');
     await foto('clase-3-donde');
     await seguir(page).click();
 
@@ -155,14 +166,17 @@ for (const [donde, tamanos] of [['iPhone', [MOVIL]], ['iPad y escritorio', [...I
     await expect(page.locator('iframe[name="tentare-solo-mirar"]')).toHaveAttribute('src', '/portal/studio-carmen');
     await foto('clase-7-lista');
     expect(publicado).toHaveLength(1);
-    expect(publicado[0].form).toMatchObject({ tipo: 'Mat', nombre: 'Mat suave', hora: '10:00', semanal: true, quien: 'yo', plazas: plazas - 1, precio: '20', cobro: 'estudio' });
+    expect(publicado[0].form).toEqual({
+      tipo: 'Mat', nombre: 'Mat suave', duracion: 55, fecha, hora: '10:00', semanal: true, quien: 'yo', otraPersona: '', sala, plazas: plazas - 1,
+      venta: 'suelta', precio: '20', bonoClases: '10', gratis: false, cobro: 'estudio',
+    });
 
     await page.getByRole('button', { name: 'Código QR' }).click();
     await expect(page.getByRole('dialog', { name: 'Código QR · App de tus clientes' })).toBeVisible();
     await page.keyboard.press('Escape');
     await seguir(page, 'Ir a mi panel').click();
     await expect(page.getByTestId('primera-clase-en-calendario')).toHaveCount(0);
-    await expect.poll(() => new URL(page.url()).pathname, { timeout: 60_000 }).not.toBe('/calendario');
+    await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
   });
 }
 
@@ -213,6 +227,30 @@ test('gratis no pregunta cómo te pagan, ni a la ida ni a la vuelta', async ({ p
   expect(publicado[0].form.gratis).toBe(true);
 });
 
+test('un bono que da otra persona: pide su nombre y cuántas clases trae', async ({ page }) => {
+  const publicado = await abrir(page);
+  await pasarPor(page, '¿Cuándo es?', '¿Quién la da y dónde?');
+  await page.getByRole('radio', { name: 'Otra persona' }).click();
+  await seguir(page).click();
+  await expect(page.getByText('Escribe el nombre de quien la da.')).toBeVisible();
+  await expect(page.getByLabel('Nombre de quien la da')).toBeFocused();
+  await page.getByLabel('Nombre de quien la da').fill('Marta');
+  await pasarPor(page, '¿Cuánto cuesta?');
+  await page.getByRole('radio', { name: 'Bono' }).click();
+  await page.getByLabel('Precio del bono').fill('150');
+  await page.getByLabel('Clases del bono').fill('');
+  await seguir(page).click();
+  await expect(page.getByText('Escribe cuántas clases trae el bono, por ejemplo 10.')).toBeVisible();
+  await expect(page.getByLabel('Clases del bono')).toBeFocused();
+  await page.getByLabel('Clases del bono').fill('5');
+  await pasarPor(page, '¿Cómo te pagan?', 'Revisa y publica');
+  await expect(page.getByTestId('resumen-primera-clase')).toContainText('Bono 5 clases');
+  await publicar(page).click();
+  await expect(listo(page)).toBeVisible();
+  expect(publicado).toHaveLength(1);
+  expect(publicado[0].form).toMatchObject({ quien: 'otra', otraPersona: 'Marta', venta: 'bono', precio: '150', bonoClases: '5', gratis: false });
+});
+
 test('un doble clic publica una sola vez', async ({ page }) => {
   const publicado = await abrir(page, { ...SI, espera: 400 });
   await hastaPublicar(page);
@@ -230,14 +268,45 @@ test('si a esa hora la sala está ocupada, vuelve a la hora, lo dice y no se ha 
   await expect(page.getByLabel('Hora')).toBeFocused();
   await page.getByLabel('Hora').fill('12:00');
   await expect(page.getByTestId('error-guardar')).toHaveCount(0);
-  for (const t of ['¿Quién la da y dónde?', '¿Cuánto cuesta?', '¿Cómo te pagan?', 'Revisa y publica']) {
-    await seguir(page).click();
-    await expect(titulo(page, t)).toBeVisible();
-  }
+  await pasarPor(page, '¿Quién la da y dónde?', '¿Cuánto cuesta?', '¿Cómo te pagan?', 'Revisa y publica');
   await publicar(page).click();
   await expect(listo(page)).toBeVisible();
   expect(publicado.map((p) => p.form.hora)).toEqual([expect.any(String), '12:00']);
   expect(publicado[1].intentoId).not.toBe(publicado[0].intentoId);
+});
+
+test('si la hora pasa mientras la rellena, vuelve a ella y dice por qué', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-10T10:00:00+01:00'));
+  const publicado = await abrir(page);
+  await pasarPor(page, '¿Cuándo es?');
+  await page.getByRole('radiogroup', { name: 'Día' }).getByRole('radio').first().click();
+  await page.getByLabel('Hora').fill('10:05');
+  await pasarPor(page, '¿Quién la da y dónde?');
+  await page.getByLabel('Cómo te llamas').fill('Lucía');
+  await pasarPor(page, '¿Cuánto cuesta?');
+  await page.getByLabel('Precio por clase').fill('20');
+  await pasarPor(page, '¿Cómo te pagan?', 'Revisa y publica');
+
+  await page.clock.setFixedTime(new Date('2026-11-10T10:06:00+01:00'));
+  await publicar(page).click();
+  await expect(titulo(page, '¿Cuándo es?')).toBeVisible();
+  await expect(page.getByText('Esa hora ya ha pasado hoy. Elige otra hora u otro día.')).toBeVisible();
+  await expect(page.getByLabel('Hora')).toBeFocused();
+  // Y no deja seguir con ella.
+  await seguir(page).click();
+  await expect(titulo(page, '¿Cuándo es?')).toBeVisible();
+  expect(publicado).toHaveLength(0);
+});
+
+test('si el servidor rechaza el día, vuelve al día y lo dice', async ({ page }) => {
+  const publicado = await abrir(page, { status: 400, body: { error: 'Ese día ya ha pasado. Elige otro.', campo: 'fecha' } });
+  await hastaPublicar(page);
+  await publicar(page).click();
+  await expect(titulo(page, '¿Cuándo es?')).toBeVisible();
+  await expect(page.getByTestId('error-guardar')).toHaveText('Ese día ya ha pasado. Elige otro.');
+  await page.getByRole('radiogroup', { name: 'Día' }).getByRole('radio').nth(3).click();
+  await expect(page.getByTestId('error-guardar')).toHaveCount(0);
+  expect(publicado).toHaveLength(1);
 });
 
 test('sin conexión lo dice, sigue donde está y al reintentar no crea dos', async ({ page }) => {
@@ -253,7 +322,7 @@ test('sin conexión lo dice, sigue donde está y al reintentar no crea dos', asy
 });
 
 test('«Cerrar» y Escape la cierran sin crear nada; publicando, no', async ({ page }) => {
-  const publicado = await abrir(page, { ...SI, espera: 1_500 });
+  const publicado = await abrir(page, { ...SI, espera: 4_000 });
   await seguir(page).click();
   await expect(titulo(page, '¿Cuándo es?')).toBeVisible();
   await page.getByRole('button', { name: 'Cerrar sin crear la clase' }).click();

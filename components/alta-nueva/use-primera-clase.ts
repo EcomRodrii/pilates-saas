@@ -117,7 +117,15 @@ export function usePrimeraClase({ studio, onPublicada, saliendo = false }: {
       : instructores.find(i => i.activo !== false && clave(i.nombre) === clave(form.otraPersona))?.id ?? null,
   }), [sesiones, salas, instructores, fichaPropia, form.sala, form.quien, form.otraPersona]);
 
-  const errores = useMemo(() => validarPrimeraClase(form, new Date(), choques), [form, choques]);
+  // La hora con la que se valida. Con la pantalla abierta un rato, la elegida puede haber pasado: se mira otra vez al
+  // seguir y al publicar, y lo que se enseña sale de esa misma cuenta (si no, devolvería a la hora sin decir por qué).
+  const [ahora, setAhora] = useState(() => new Date());
+  const errores = useMemo(() => validarPrimeraClase(form, ahora, choques), [form, ahora, choques]);
+  function revisar() {
+    const t = new Date();
+    setAhora(t);
+    return validarPrimeraClase(form, t, choques);
+  }
   const errorNombrePropio = pideNombre && !nombrePropio.trim() ? 'Escribe tu nombre: así sale en tu ficha y en tu app.' : null;
   const sinStripe = avisoVentaOnline({ stripeAccountId: studio.stripeAccountId, reservaExigirPlan: true, numPlanesActivos: 1 }) !== null;
 
@@ -125,6 +133,7 @@ export function usePrimeraClase({ studio, onPublicada, saliendo = false }: {
   function cambiarCon(f: (antes: FormPrimeraClase) => FormPrimeraClase) {
     intento.current = null;
     setError(null);
+    setAhora(new Date());
     setForm(f);
   }
 
@@ -133,7 +142,7 @@ export function usePrimeraClase({ studio, onPublicada, saliendo = false }: {
     // El cerrojo antes que nada: un doble toque no manda dos peticiones.
     if (enviandoRef.current || saliendo) return;
     setIntentado(true);
-    const primero: Campo | null = primerError(validarPrimeraClase(form, new Date(), choques)) ?? (errorNombrePropio ? 'nombrePropio' : null);
+    const primero: Campo | null = primerError(revisar()) ?? (errorNombrePropio ? 'nombrePropio' : null);
     if (primero) { enfocar(primero); return; }
     enviandoRef.current = true;
     setEnviando(true);
@@ -200,7 +209,7 @@ export function usePrimeraClase({ studio, onPublicada, saliendo = false }: {
     ver: (c: Campo) => (intentado || tocados.has(c)
       ? (c === 'nombrePropio' ? errorNombrePropio : errores[c]) ?? null
       : null),
-    setIntentado, publicar,
+    setIntentado, revisar, publicar,
   };
 }
 
