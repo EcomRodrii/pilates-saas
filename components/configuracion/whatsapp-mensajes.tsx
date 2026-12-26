@@ -69,7 +69,8 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
     setReintentando(false);
     if (!r) return setFallo(true);
     setEstados(r.estados);
-    setDetenida(!!r.detenida);
+    // Si sigue sin crearse, el aviso no desaparece como si se hubiera arreglado.
+    setDetenida(!!r.detenida || Object.values(r.estados).includes('SIN_CREAR'));
   }
 
   if (!activado) {
@@ -98,7 +99,7 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
       </div>
       {detenida && (
         <div role="alert" className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-destructive text-pretty">Meta ha rechazado varias veces crear algún mensaje y hemos dejado de intentarlo.</p>
+          <p className="text-sm font-medium text-destructive text-pretty">No se ha podido crear algún mensaje tras varios intentos y hemos dejado de probar.</p>
           <button type="button" onClick={() => { void reintentar(); }} disabled={reintentando} className={`${btnSecondary} self-start`}>
             {reintentando ? 'Intentando…' : 'Volver a intentar'}
           </button>

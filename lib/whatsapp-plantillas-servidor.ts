@@ -33,6 +33,10 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
   const fallos = Number(config.plantillasFallos) || 0;
   const creacionFallos = reintentar ? 0 : Number(config.plantillasCreacionFallos) || 0;
   const tocaba = reintentar || (config.plantillasRevisarEn ?? '') <= new Date().toISOString();
+  // Antes de que toque (abrir la pantalla) se mira cómo están, sin crear ni mover la próxima revisión.
+  const siguiente = (estados: EstadoPlantilla[]) => tocaba
+    ? proximaRevision(estados, fallos, Date.now())
+    : { revisarEn: config.plantillasRevisarEn ?? '', fallos: config.plantillasFallos ?? '' };
   const textos = (c: Record<string, string>) => PLANTILLAS.map((p) => c[p.claveTexto] ?? '').join('\n');
   // Si entre medias han cambiado un texto, se queda para revisar ya.
   const guardar = (cambios: Record<string, string>, revision: { revisarEn: string; fallos: string }, creacion = String(creacionFallos)) =>
@@ -45,7 +49,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
 
   const remotas = await listarPlantillasWhatsApp(token, wabaId);
   if (!Array.isArray(remotas)) {
-    await guardar({}, proximaRevision([], fallos, Date.now()));
+    await guardar({}, siguiente([]));
     // La revisión periódica es también la que se entera, sin que nadie pruebe, de que Meta retiró el acceso.
     if (remotas === 'sin-permiso') {
       const admin = getSupabaseAdmin();
@@ -56,7 +60,7 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
   }
 
   const plan = planificarPlantillas(config, remotas);
-  const intentar = creacionFallos < MAX_FALLOS_PLANTILLAS;
+  const intentar = tocaba && creacionFallos < MAX_FALLOS_PLANTILLAS;
   let fallida = false;
   for (const { tipo, plantilla } of intentar ? plan.crear : []) {
     const r = await crearPlantillaWhatsApp(token, wabaId, plantilla);
@@ -68,11 +72,10 @@ export async function sincronizarPlantillas(studioId: string, { activar = false,
       });
     }
   }
-  // Abrir la pantalla antes de que toque no gasta intentos.
-  const nuevos = !plan.crear.length ? 0 : !intentar ? creacionFallos : fallida ? creacionFallos + (tocaba ? 1 : 0) : 0;
+  const nuevos = !plan.crear.length ? 0 : !intentar ? creacionFallos : fallida ? creacionFallos + 1 : 0;
   const guardado = await guardar(
     { ...plan.cambios, [CLAVE_ESTADOS]: JSON.stringify(plan.estados) },
-    proximaRevision(Object.values(plan.estados), fallos, Date.now()), String(nuevos),
+    siguiente(Object.values(plan.estados)), String(nuevos),
   );
   const detenida = plan.crear.length > 0 && nuevos >= MAX_FALLOS_PLANTILLAS;
   return guardado ? { ok: true, activado: true, estados: plan.estados, ...(detenida ? { detenida } : {}) } : { ok: false, error: 'No se ha podido guardar.' };

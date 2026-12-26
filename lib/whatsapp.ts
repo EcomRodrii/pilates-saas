@@ -560,7 +560,8 @@ const comprobadas = new Map<string, { estado: 'si' | 'desconocido' | 'sin-permis
 export async function comprobarPlantilla(
   token: string, v: { wabaId: string; categoria: string }, p: { nombre: string; idioma: string },
 ): Promise<'si' | 'no' | 'desconocido' | 'sin-permiso'> {
-  const clave = `${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
+  // Con el token: dos sedes de una misma cuenta no comparten respuesta (una puede haber perdido el permiso y la otra no).
+  const clave = `${token}:${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
   const recordada = comprobadas.get(clave);
   if (recordada && recordada.hasta > Date.now()) return recordada.estado;
   const lista = await listarPlantillasWhatsApp(token, v.wabaId, p.nombre);

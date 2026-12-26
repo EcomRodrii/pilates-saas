@@ -7,6 +7,7 @@ type Remota = { name: string; language: string; status: string; category: string
 let filas: Fila[] = [];
 let paginas: Remota[][] = [];
 let meta: string[] = [];
+let sinPermisoAhora = false;
 const fetchReal = globalThis.fetch;
 const VARIABLES = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'INTEGRACIONES_CLAVE_CIFRADO', 'NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS'];
 const previas = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
@@ -136,3 +137,24 @@ test('I114: la revisión periódica anota que Meta retiró el acceso, sin que na
   await conMeta((_u, m) => (m === 'GET' ? fallo(403, 200) : null), async () => { await servidor.sincronizarPlantillasPendientes(); });
   assert.match(String((filas[0] as Record<string, unknown>).ultimo_error), /Vuelve a conectar|volver a conectar/i);
 });
+
+test('abrir la pantalla antes de que toque no crea ni aplaza la revisión automática', async () => {
+  const despues = new Date(Date.now() + 3_600_000).toISOString();
+  filas = [activada({ plantillasRevisarEn: despues, plantillasFallos: '2' })];
+  await servidor.sincronizarPlantillas('nueva');
+  assert.equal(meta.filter((m) => m.startsWith('POST')).length, 0);
+  assert.deepEqual([filas[0].config.plantillasRevisarEn, filas[0].config.plantillasFallos], [despues, '2']);
+});
+
+test('una sede sin permiso no contagia su respuesta a otra de la misma cuenta', async () => {
+  const p = { nombre: 'recordatorio_clase', idioma: 'es' };
+  const v = { wabaId: 'cuenta-comun', categoria: 'UTILITY' };
+  paginas = [[{ name: p.nombre, language: 'es', status: 'APPROVED', category: 'UTILITY' }]];
+  await conMeta((u, m) => (m === 'GET' && u.pathname.includes('cuenta-comun') && sinPermisoAhora ? fallo(403, 200) : null), async () => {
+    sinPermisoAhora = true;
+    assert.equal(await whatsapp.comprobarPlantilla('token-sin-permiso', v, p), 'sin-permiso');
+    sinPermisoAhora = false;
+    assert.equal(await whatsapp.comprobarPlantilla('token-sano', v, p), 'si');
+  });
+});
+
