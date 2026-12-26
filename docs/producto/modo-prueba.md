@@ -51,4 +51,5 @@ Sustituye a la sección actual «Probar un pago» (dos cargos fijos de 59 €).
   webhook: hasta que esté desplegado y configurado, queda «Sin confirmar».
 - Los cobros SEPA por remesa y los pagos en efectivo no pasan por Stripe y el modo no los toca.
 - Con el modo activo se para el plazo de los pagos por confirmar; al apagarlo vuelve a contar entero (7 días).
-- Pendiente: aviso visible fuera de Configuración. Hoy solo se ve en Tentare Payments.
+- Con el modo activo, un aviso fijo en el panel (`banner-modo-prueba.tsx`) lo dice a todo el equipo; no se puede cerrar.
+  El editor de apariencia a pantalla completa no lo lleva.

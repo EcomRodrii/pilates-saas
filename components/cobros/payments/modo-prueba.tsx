@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { EVENTO_MODO_PRUEBA } from "@/components/layout/banner-modo-prueba";
 
 interface Estado { activo: boolean; motivo: string | null; puedeCambiar: boolean }
 
@@ -33,6 +34,7 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
       });
       setEstado({ ...estado!, activo: r.activo });
       setAviso(r.activo ? "Modo de prueba activado." : "Modo de prueba desactivado.");
+      window.dispatchEvent(new Event(EVENTO_MODO_PRUEBA));
     } catch (e) {
       setMarcado(estado!.activo);
       setAviso(e instanceof Error ? e.message : "No se pudo guardar.");
