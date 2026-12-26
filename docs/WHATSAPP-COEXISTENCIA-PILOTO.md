@@ -113,3 +113,7 @@ Se crean en la cuenta del estudio al conectar. Sin aprobación, o si Meta cambia
 
 ## Pruebas
 Hechas con Meta simulada (`lib/whatsapp-chat/coexistencia.test.ts`): desconexión y repetición, avisos viejos, conexiones ajenas intactas, descarte de contactos e historial, sincronización apagada, una sola vez y plazo, estado y token caducado. Falta todo lo que requiere un número real: alta, QR, ecos, sincronización y desconexión desde el móvil.
+
+## Seguimiento de envíos en conexiones anteriores (I118)
+
+El webhook reconoce el estudio por la columna `integraciones.phone_number_id`. Una conexión guardada antes de que se rellenara no la tiene, así que los avisos de entrega de Meta se descartan. «Probar conexión» (o volver a guardar) la rellena. No hay relleno masivo: haría falta SQL en producción. Además, Meta solo envía esos avisos si la cuenta está suscrita a la app; las conexiones pegadas a mano sin el chat de reservas pueden no estarlo y eso no cambia.

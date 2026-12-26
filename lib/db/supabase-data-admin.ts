@@ -9663,3 +9663,15 @@ async function mensajeLimiteMensual(admin: SupabaseClient, studioId: string, soc
     return generico;
   }
 }
+
+/**
+ * El webhook reconoce el estudio por `integraciones.phone_number_id`, que las conexiones de WhatsApp guardadas antes de tener
+ * esa columna no traen. Solo se rellena si está vacía. Si el número ya es de otra fila, el índice único lo impide y se anota.
+ */
+export async function dbRellenarNumeroWhatsapp(studioId: string, phoneId: string): Promise<void> {
+  const admin = getSupabaseAdmin();
+  if (!admin) return;
+  const { error } = await admin.from('integraciones').update({ phone_number_id: phoneId })
+    .eq('studio_id', studioId).eq('tipo', 'WHATSAPP').is('phone_number_id', null);
+  if (error) reportDbError('[dbRellenarNumeroWhatsapp]', error);
+}

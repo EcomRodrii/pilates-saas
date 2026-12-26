@@ -19,6 +19,7 @@ const fetchReal = globalThis.fetch;
 let config: Record<string, string>;
 let escrituras: Record<string, unknown>[] = [];
 let lecturasDeEstado = 0;
+let rellenos: string[] = [];
 let estado: () => Response;
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
@@ -39,13 +40,17 @@ before(async () => {
       return meta({ id: '222', verified_name: 'Estudio ficticio' })();
     }
     assert.equal(url.hostname, 'prueba.invalid', 'esta prueba no sale a la red');
-    if (metodo === 'PATCH') escrituras.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    if (metodo === 'PATCH') {
+      const cuerpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      escrituras.push(cuerpo);
+      if ('phone_number_id' in cuerpo) rellenos.push(`${String(cuerpo.phone_number_id)} ${url.searchParams.get('phone_number_id')} ${url.searchParams.get('studio_id')}`);
+    }
     return meta([{ activo: true, id: 'intg-1', actualizado_en: 'v0', config }])();
   }) as typeof fetch;
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/probar/route.ts')) as never);
 });
-beforeEach(() => { escrituras = []; lecturasDeEstado = 0; });
+beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; });
 after(() => {
   globalThis.fetch = fetchReal;
   for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
@@ -102,4 +107,16 @@ test('conexión pegada a mano (anterior): sigue como antes, sin mirar el estado'
 test('PIN de dos pasos: el aviso trae el botón de volver a conectar', () => {
   const c = porMeta({ registroPendiente: '222|0', registroBloqueado: 'pin' });
   assert.equal(problemaDeConexion(c, { estado: 'SIN_PROBAR', error: null, desde: null })?.reconectar, true);
+});
+
+test('conexión anterior sin la columna del número: probarla la rellena, solo si está vacía y solo la de su estudio', async () => {
+  config = { token: 'token-ficticio', phoneId: '222' }; estado = meta({ status: 'CONNECTED' });
+  assert.equal((await probar()).ok, true);
+  assert.deepEqual(rellenos, ['222 is.null eq.est-a']);
+});
+
+test('si la prueba falla no se apunta el número', async () => {
+  config = porMeta(); estado = meta({ status: 'DISCONNECTED' });
+  assert.equal((await probar()).ok, false);
+  assert.deepEqual(rellenos, []);
 });

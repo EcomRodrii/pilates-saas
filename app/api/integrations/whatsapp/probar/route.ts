@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
-import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
+import { dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { leerEstadoNumero, probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
   if (!r.ok) return NextResponse.json(r, { status: 400 });
+  // I118: Meta acaba de contestar por ese número con este token, así que se puede apuntar sin reconectar.
+  await dbRellenarNumeroWhatsapp(sesion.studioId, phoneId);
   // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
   // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
   const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);
