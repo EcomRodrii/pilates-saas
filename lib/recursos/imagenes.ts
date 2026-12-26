@@ -24,6 +24,8 @@ export interface ImagenBlog {
   /** Raíz del nombre del fichero: minúsculas, sin acentos y con guiones. Describe lo que se ve. */
   archivo: string;
   uso: UsoImagen;
+  /** Fotografía con el fondo hecho con IA, no una imagen creada entera: se dice qué es y no se le pone autor, porque no consta. */
+  compuesta?: true;
   /** Medidas del original. Ningún derivado lo amplía. */
   ancho: number;
   alto: number;
@@ -62,7 +64,7 @@ export interface FotoColocada {
 
 /** La portada de cada guía, por slug. */
 export const PORTADAS: Readonly<Record<string, FotoColocada>> = {
-  'como-abrir-un-estudio-de-pilates': { imagen: 'reformer-pilates-madera' },
+  'como-abrir-un-estudio-de-pilates': { imagen: 'dos-amigas-rien-abrir-estudio' },
   'como-gestionar-un-estudio-de-pilates': { imagen: 'cinco-piezas-cristal-equilibrio' },
   'rentabilidad-estudio-de-pilates': { imagen: 'monedas-reloj-de-arena' },
   'mejor-software-para-estudios-de-pilates': { imagen: 'movil-pelota-pilates-bloque-yoga-zapatillas-barre' },
@@ -212,12 +214,16 @@ export function imagenBlogLd(i: FotoResuelta, principal = false) {
     caption: i.pie ?? i.alt,
     description: i.descripcion,
     inLanguage: 'es-ES',
-    creator: { '@type': 'Organization', '@id': `${LEGAL.url}/#organizacion`, name: LEGAL.marca },
-    creditText: LEGAL.marca,
-    copyrightNotice: `© 2026 ${LEGAL.marca}`,
-    license: `${LEGAL.url}/legal`,
-    acquireLicensePage: `${LEGAL.url}/legal`,
-    digitalSourceType: 'https://schema.org/TrainedAlgorithmicMediaDigitalSource',
+    ...(i.compuesta ? {
+      digitalSourceType: 'https://schema.org/CompositeWithTrainedAlgorithmicMediaDigitalSource',
+    } : {
+      creator: { '@type': 'Organization', '@id': `${LEGAL.url}/#organizacion`, name: LEGAL.marca },
+      creditText: LEGAL.marca,
+      copyrightNotice: `© 2026 ${LEGAL.marca}`,
+      license: `${LEGAL.url}/legal`,
+      acquireLicensePage: `${LEGAL.url}/legal`,
+      digitalSourceType: 'https://schema.org/TrainedAlgorithmicMediaDigitalSource',
+    }),
     ...(principal ? { representativeOfPage: true } : {}),
   };
 }

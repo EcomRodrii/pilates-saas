@@ -3,17 +3,18 @@
 //
 // Las hizo el fundador con IA para Tentare (26-dic-2026). Ningún texto puede venderlas como una foto real: el `alt` empieza por
 // «Ilustración 3D» o «Escena ilustrativa» (lo comprueba lib/recursos/imagenes.test.ts).
+// La excepción es la que lleva `compuesta`: una fotografía que dio el fundador, con el fondo hecho con IA. Lo dicen sus datos.
 
 import type { ImagenBlog } from './imagenes.ts';
 
 export const IMAGENES_BLOG: readonly ImagenBlog[] = [
   {
-    archivo: 'reformer-pilates-madera', uso: 'portada', ancho: 2496, alto: 1664, foco: '50% 93%', social: 230,
-    titulo: 'Reformer de pilates de madera',
-    alt: 'Ilustración 3D: un reformer de pilates de madera con carro negro, barra para los pies, muelles y correas',
-    pie: 'Primero el concepto y los números. El reformer se elige después, con el local ya decidido.',
-    descripcion: 'Reformer de pilates completo sobre un fondo de fucsia a violeta. Acompaña a la guía para abrir un estudio de pilates en España, donde el equipamiento es uno de los pasos.',
-    claves: ['reformer', 'pilates', 'abrir un estudio de pilates'],
+    archivo: 'dos-amigas-rien-abrir-estudio', uso: 'portada', compuesta: true, ancho: 1536, alto: 1024, foco: '50% 88%', social: 195,
+    titulo: 'Dos amigas se ríen al salir de clase',
+    alt: 'Dos amigas en ropa deportiva caminan del brazo riéndose, sobre un fondo de fucsia a violeta',
+    pie: 'Antes que las máquinas, las personas: decide primero para quién abres y haz los números.',
+    descripcion: 'Dos amigas en ropa deportiva caminan del brazo y se ríen. Abre la guía de Tentare para montar un estudio de pilates en España, que empieza por el concepto y los números.',
+    claves: ['abrir un estudio de pilates', 'pilates', 'ropa deportiva'],
   },
   {
     archivo: 'cinco-piezas-cristal-equilibrio', uso: 'portada', ancho: 2496, alto: 1664, social: 'ancha',

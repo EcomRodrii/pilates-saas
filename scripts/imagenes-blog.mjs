@@ -42,12 +42,12 @@ const xmp = (i) => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""
  xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"
  xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
- photoshop:Headline="${esc(i.titulo)}" photoshop:Credit="Tentare" photoshop:Source="Tentare"
- xmpRights:Marked="True" xmpRights:WebStatement="https://www.tentare.app/legal"
- Iptc4xmpExt:AISystemUsed="Google Generative AI"
- Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia">
-${enIdiomas('dc:title', i.titulo)}${enIdiomas('dc:description', `${i.descripcion} Imagen creada con IA.`)}${enIdiomas('dc:rights', '© 2026 Tentare')}
-<dc:creator><rdf:Seq><rdf:li>Tentare</rdf:li></rdf:Seq></dc:creator>
+ photoshop:Headline="${esc(i.titulo)}"${i.compuesta ? '' : ` photoshop:Credit="Tentare" photoshop:Source="Tentare"
+ xmpRights:Marked="True" xmpRights:WebStatement="https://www.tentare.app/legal"`}
+ Iptc4xmpExt:AISystemUsed="${i.compuesta ? 'OpenAI' : 'Google Generative AI'}"
+ Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/${i.compuesta ? 'compositeWithTrainedAlgorithmicMedia' : 'trainedAlgorithmicMedia'}">
+${enIdiomas('dc:title', i.titulo)}${enIdiomas('dc:description', `${i.descripcion} ${i.compuesta ? 'Fotografía con el fondo creado con IA.' : 'Imagen creada con IA.'}`)}${i.compuesta ? '' : `${enIdiomas('dc:rights', '© 2026 Tentare')}
+<dc:creator><rdf:Seq><rdf:li>Tentare</rdf:li></rdf:Seq></dc:creator>`}
 <dc:subject><rdf:Bag>${i.claves.map((c) => `<rdf:li>${esc(c)}</rdf:li>`).join('')}</rdf:Bag></dc:subject>
 ${enIdiomas('Iptc4xmpCore:AltTextAccessibility', i.alt)}
 </rdf:Description></rdf:RDF></x:xmpmeta>
