@@ -32,6 +32,7 @@ import type { DatosClaseEmail } from '../emails/send-server.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
 import type { NotificationEvent } from '../notifications/types.ts';
 import { enviarWhatsAppTexto, enviarWhatsAppPlantilla, comprobarPlantilla } from '../whatsapp.ts';
+import { MENSAJE_SIN_PERMISO } from '../whatsapp-coexistencia.ts';
 import { whatsappDelEstudio, type WhatsAppDelEstudio } from '../whatsapp-estudio.ts';
 import { acumuladorSalud } from '../integraciones/salud.ts';
 import { clavesDelEntorno } from '../integraciones/cifrado-credenciales.ts';
@@ -139,6 +140,19 @@ export function ventanaBarrido(
 function limitesFranja(franja: FranjaPush, ahoraMs: number, a: AntelacionRecordatorio = ANTELACION_POR_DEFECTO) {
   const { centroH, margenH } = franjasDe(a)[franja];
   return { desdeMs: ahoraMs + (centroH - margenH) * HORA_MS, hastaMs: ahoraMs + (centroH + margenH) * HORA_MS };
+}
+
+const HORA_EN_MADRID = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+/**
+ * ¿Puede lo atrasado esperar a las 08:00? Solo de 22:00 a 08:00 y solo si por la mañana AÚN estaría en plazo (con una hora de
+ * margen): si no, sale ya, que puede ser el único canal de esa persona.
+ */
+export function puedeEsperarALaManana(inicio: string, ahoraMs: number, a: AntelacionRecordatorio): boolean {
+  const [h, m] = HORA_EN_MADRID.format(ahoraMs).split(':').map(Number);
+  if (h >= 8 && h < 22) return false;
+  const faltan = (((8 - h + 24) % 24) * 60 - m) * 60_000;
+  return franjaRecordatorio(inicio, ahoraMs + faltan + HORA_MS, a) === 'tardia';
 }
 
 // ── Canales ──────────────────────────────────────────────────────────────────
@@ -315,6 +329,9 @@ export async function enviarWhatsAppRecordatorio(
         envio.whatsapp, envio.telefono,
         `Recordatorio · ${estudio}\nTienes ${d.claseNombre} el ${d.fecha} a las ${d.hora}${d.sala ? ` en ${d.sala}` : ''}.`,
       );
+  // Sin permiso, Meta no ha aceptado nada: en las altas nuevas se suelta, para que salga al volver a conectar mientras dure
+  // la ventana. Las conexiones anteriores conservan el reclamo (C-6).
+  if (!res.ok && w.altaMeta && res.error === MENSAJE_SIN_PERMISO) await soltar(admin, envio.sesionId, envio.socioId, 'WHATSAPP');
   return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
@@ -659,7 +676,10 @@ export async function barrerRecordatoriosClase(
       exenta: exentas.has(socioId),
       preferencias: ficha?.auth_user_id ? prefsPorAuth.get(ficha.auth_user_id) ?? null : null,
       plantillaEmailEncendida: !plantillaApagada.has(ses.studio_id),
-      whatsapp: whatsappPorStudio.get(ses.studio_id) ?? null,
+      // Solo en altas hechas con Meta, y sin reclamar: se manda por la mañana. Las conexiones anteriores salen como siempre.
+      whatsapp: franja === 'tardia' && whatsappPorStudio.get(ses.studio_id)?.altaMeta
+        && puedeEsperarALaManana(ses.inicio, ahoraMs, antelacionDe(ses.studio_id))
+        ? null : whatsappPorStudio.get(ses.studio_id) ?? null,
       yaReclamado: franja === 'tardia' ? yaReclamado(r) : null,
       antelacion: antelacionDe(ses.studio_id),
     };

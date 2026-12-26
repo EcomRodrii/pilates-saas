@@ -194,6 +194,8 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/glosario', label: 'Glosario' },
       { href: '/academy', label: 'Academy' },
       { href: '/ayuda', label: 'Centro de Ayuda' },
+      // El pie solo la pinta mientras la edición está publicada (`enlazable`, lib/editions/publicacion.ts).
+      { href: '/editions/2027', label: 'Tentare Editions 2027' },
       { href: '/edicion/invierno-26', label: 'Tentare Edición Invierno 26' },
     ],
   },

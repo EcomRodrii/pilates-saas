@@ -16,6 +16,7 @@
 
 import { leerTope } from './whatsapp-chat/contador.ts';
 import type { WhatsAppCredenciales } from './whatsapp.ts';
+import { conectadoEnCoexistencia } from './whatsapp-coexistencia.ts';
 import { definicion, type TipoPlantilla } from './whatsapp-plantillas.ts';
 
 /** La fila de `integraciones` tal cual, en lo que a esto le importa. */
@@ -33,6 +34,10 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   plantillaSustitucion: boolean;
   /** El número aún no está activado en Meta: los recordatorios esperan. */
   registroPendiente?: boolean;
+  /** Alta hecha conectando con Meta: lo atrasado puede esperar a la mañana. */
+  altaMeta?: boolean;
+  /** El estudio sigue contestando desde su móvil: sin el menú de reservas (que sabe callar), el bot no contesta. */
+  enElMovil?: boolean;
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
   plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } };
   /**
@@ -66,7 +71,8 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
   const config = fila.config ?? {};
   const token = config.token;
   const phoneId = config.phoneId;
-  if (!token || !phoneId) return null;
+  // Meta avisó de que se desconectó: ni se envía ni se contesta.
+  if (!token || !phoneId || config.desconectadoMeta) return null;
   return {
     token,
     phoneId,
@@ -77,6 +83,8 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     ...(config.registroPendiente ? { registroPendiente: true } : {}),
+    ...(config.conectadoEn ? { altaMeta: true } : {}),
+    ...(conectadoEnCoexistencia(config) ? { enElMovil: true } : {}),
     plantilla: (tipo) => ({
       nombre: config[definicion(tipo).claveNombre] || definicion(tipo).nombreBase,
       idioma: 'es',

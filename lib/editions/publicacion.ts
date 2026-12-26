@@ -75,3 +75,12 @@ export function rutaGestionada(pathname: string, lista: readonly EdicionRegistra
 export function rutaPublica(ruta: RutaGestionada, ahora: number, aprobadas: Set<string>, lista: readonly EdicionRegistrada[] = EDICIONES): boolean {
   return ruta.tipo === 'archivo' ? archivoPublicado(ahora, aprobadas, lista) : estaPublicada(ruta.edicion, ahora, aprobadas);
 }
+
+/**
+ * ¿Se puede enlazar esta ruta? Todo lo que la puerta no guarda, y las ediciones solo cuando ya las ve cualquiera. La usan
+ * el sitemap y el pie de la web: así, al aprobar o retirar una edición, sus enlaces entran o salen con ella.
+ */
+export function enlazable(pathname: string, ahora: number, aprobadas: Set<string>): boolean {
+  const ruta = rutaGestionada(pathname);
+  return !ruta || rutaPublica(ruta, ahora, aprobadas);
+}

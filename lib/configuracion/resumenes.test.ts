@@ -984,3 +984,11 @@ test('plataformas sin conexión todavía (ClassPass, Wellhub): «Próximamente»
   // Urban Sports Club (conexión disponible) nunca es «Próximamente».
   assert.equal(resumenPlataformaVenta({ activa: false, conexionDisponible: true, conectada: false, proximamente: false }).estado?.etiqueta, 'Sin conectar');
 });
+
+test('WhatsApp sin terminar: el aviso general no lo da por bueno aunque el último envío saliera', () => {
+  const integraciones = [{ tipo: 'WHATSAPP' as const, activo: true, ultimoOkEn: '2026-12-26T10:00:00Z', ultimoError: null, ultimoErrorEn: null }];
+  const datos = { studio: {}, numSalas: 1, numTiposClase: 1, numPlanesActivos: 1, integraciones, stripeDisponible: false, colorPropio: null, panel: null } as never;
+  const con = avisosDeConfiguracion({ ...(datos as object), whatsapp: { etiqueta: 'Sin terminar', texto: 'Falta sincronizar' } } as never);
+  assert.deepEqual(con.filter((a) => a.id === 'integracion-whatsapp').map((a) => a.etiqueta), ['Sin terminar']);
+  assert.deepEqual(avisosDeConfiguracion(datos).filter((a) => a.id === 'integracion-whatsapp'), []);
+});

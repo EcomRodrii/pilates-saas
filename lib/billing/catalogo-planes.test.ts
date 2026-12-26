@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CATEGORIAS, PARA_QUIEN, novedadesFrenteAlAnterior, resumenCorto, textoComplemento, textoGratisYComplemento, valorFoundingGratis } from './catalogo-planes.ts';
 import { ADDONS, ENTITLEMENTS_GRATIS, LISTA_ADDONS, PLANES, PLAN_ENTITLEMENTS, addonDeFeature, type Plan } from './entitlements.ts';
 
@@ -127,4 +128,21 @@ test('la columna Founding Studio de la web no llama «incluido» a lo que de pag
   }
   // Los tres complementos tienen su fila en la tabla.
   assert.deepEqual([...vistos].sort(), [...LISTA_ADDONS].sort());
+});
+
+test('la tarjeta de Estudio dice cada función en pocas palabras, sin nombres propios', () => {
+  const nombres = novedadesFrenteAlAnterior('ESTUDIO', 'BASE');
+  const venta = novedadesFrenteAlAnterior('ESTUDIO', 'BASE', [], true);
+  assert.equal(venta.length, nombres.length);
+  assert.deepEqual(venta.filter((v) => nombres.includes(v)), [], 'función nueva sin su frase de venta');
+  assert.deepEqual(venta.filter((v) => v.length > 36), [], 'se tiene que entender de un vistazo');
+  assert.ok(venta.includes(`Asistente: ${PLAN_ENTITLEMENTS.ESTUDIO.consultasAsistenteMes} preguntas al mes`));
+});
+
+test('en /precios, solo el plan gratis promete «gratis» en su botón', () => {
+  const fuente = readFileSync(new URL('../../components/precios/tarjetas-precios.tsx', import.meta.url), 'utf8');
+  const boton = (plan: string) => new RegExp(`^  ${plan}: \\{ gancho.*cta: (.+) \\},$`, 'm').exec(fuente)?.[1];
+  assert.equal(boton('BASE'), 'CTA_ALTA');
+  assert.equal(boton('ESTUDIO'), "'Elegir Estudio'");
+  assert.equal(boton('CADENA'), "'Hablar con nosotros'");
 });

@@ -78,6 +78,8 @@ export interface DatosConfiguracion {
   /** Tarifas ACTIVAS, con precio o sin él: lo que mira la reserva pública. */
   numPlanesActivos: number | null;
   integraciones: readonly IntegracionResumible[] | null;
+  /** Lo que impide decir que WhatsApp está conectado (`problemaDeConexion`), para no contradecir su fila. */
+  whatsapp?: { etiqueta: string; texto: string } | null;
   /**
    * ¿Tentare tiene puesta la conexión con Stripe? Sin ella no hay nada que la
    * propietaria pueda conectar (`NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID`, el mismo
@@ -245,7 +247,7 @@ export function avisosDeConfiguracion(d: DatosConfiguracion): AvisoConfiguracion
 
   // 2. Una conexión que falló la última vez que se usó (lib/integraciones/salud.ts).
   for (const i of d.integraciones ?? []) {
-    if (salud(i).estado !== 'FALLANDO') continue;
+    if (salud(i).estado !== 'FALLANDO' || (i.tipo === 'WHATSAPP' && d.whatsapp)) continue;
     // Un tipo que esta versión no conoce no tiene dónde arreglarse.
     const ancla = TARJETA_DE_INTEGRACION[i.tipo] as TarjetaId | undefined;
     if (!ancla) continue;
@@ -256,6 +258,10 @@ export function avisosDeConfiguracion(d: DatosConfiguracion): AvisoConfiguracion
       tono: 'problema',
       ...en(ancla),
     });
+  }
+
+  if (d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) {
+    avisos.push({ id: 'integracion-whatsapp', texto: `WhatsApp: ${d.whatsapp.texto}`, etiqueta: d.whatsapp.etiqueta, tono: 'problema', ...en('integracion-whatsapp') });
   }
 
   // 3. Pide bono para reservar, tiene tarifas y no hay Stripe: una alumna nueva
@@ -367,7 +373,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
       // por eso nunca se dice «nada conectado» ni se da un total.
       const nombres: string[] = [];
       if (s.stripeAccountId) nombres.push('Stripe');
-      if (d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) nombres.push('WhatsApp');
+      if (!d.whatsapp && d.integraciones?.some(i => i.tipo === 'WHATSAPP' && i.activo)) nombres.push('WhatsApp');
       if (s.googleCalendarEmail) nombres.push('Google Calendar');
       if (s.zoomEmail) nombres.push('Zoom');
       if (s.klaviyoAccountName) nombres.push('Klaviyo');
@@ -1015,7 +1021,8 @@ export function resumenRegla(
  * WhatsApp según su salud (lib/integraciones/salud.ts). Recién guardado y sin
  * usar NO es «Conectado»: es justo la mentira que la salud vino a quitar.
  */
-export function resumenWhatsapp(s: SaludIntegracion): ResumenFila {
+export function resumenWhatsapp(s: SaludIntegracion, problema: { etiqueta: string; texto: string } | null = null): ResumenFila {
+  if (problema && s.estado !== 'APAGADA') return { valor: problema.texto, estado: { tono: 'problema', etiqueta: problema.etiqueta } };
   switch (s.estado) {
     case 'APAGADA':
       return { valor: 'Conéctalo para mandar recordatorios por WhatsApp', estado: { tono: 'neutro', etiqueta: 'Sin conectar' } };

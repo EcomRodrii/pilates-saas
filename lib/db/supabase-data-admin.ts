@@ -9337,40 +9337,47 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
     if (errorLeer) break;
     const configAnterior = existente ? descifrarConfigDeFila(studioId, 'WHATSAPP', existente.config) : {};
     const mismaCuenta = configAnterior.wabaId === datos.wabaId;
+    const config: Record<string, string> = {
+      ...configAnterior,
+      token: datos.token,
+      phoneId: datos.phoneNumberId,
+      wabaId: datos.wabaId,
+      businessId: datos.businessId ?? '',
+      displayPhoneNumber: datos.displayPhoneNumber ?? '',
+      verifiedName: datos.verifiedName ?? '',
+      ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
+      // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
+      // El historial de registros es del límite de Meta: no se borra nunca.
+      ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.filter((c) => c !== 'registroHistorial').map((c) => [c, '']))),
+      plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
+      // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
+      mensajesAutomaticos: 'true',
+      // Cada conexión empieza limpia: los avisos de Meta anteriores a ella no la tocan.
+      conectadoEn: String(Date.now()),
+      sincContactos: '',
+      sincHistorial: '',
+      // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
+      registroIntentos: '',
+      // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).
+      plantillasRevisarEn: '',
+      plantillasFallos: '',
+      registroBloqueado: '',
+      registroDiscrepancia: datos.discrepancia ? 'true' : '',
+      // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
+      ...(datos.coexistencia === 'si' && !datos.discrepancia ? { registroPendiente: '' }
+        : mismaCuenta && configAnterior.registrado === datos.phoneNumberId && !datos.discrepancia ? {}
+          : configAnterior.registroPendiente?.startsWith(`${datos.phoneNumberId}|`) ? {}
+            : { registroPendiente: `${datos.phoneNumberId}|0`, registrado: '' }),
+    };
+    // La clave no existe mientras la conexión vale: la salud se filtra por «es nulo» (registrar-salud.ts).
+    delete config.desconectadoMeta;
     const row = {
       id: existente?.id ?? `intg-whatsapp-${uid()}`,
       studio_id: studioId,
       tipo: 'WHATSAPP',
       activo: true,
       phone_number_id: datos.phoneNumberId,
-      config: cifrarConfigIntegracion(studioId, 'WHATSAPP', {
-        ...configAnterior,
-        token: datos.token,
-        phoneId: datos.phoneNumberId,
-        wabaId: datos.wabaId,
-        businessId: datos.businessId ?? '',
-        displayPhoneNumber: datos.displayPhoneNumber ?? '',
-        verifiedName: datos.verifiedName ?? '',
-        ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
-        // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
-        // El historial de registros es del límite de Meta: no se borra nunca.
-        ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.filter((c) => c !== 'registroHistorial').map((c) => [c, '']))),
-        plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
-        // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
-        mensajesAutomaticos: 'true',
-        // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
-        registroIntentos: '',
-        // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).
-        plantillasRevisarEn: '',
-        plantillasFallos: '',
-        registroBloqueado: '',
-        registroDiscrepancia: datos.discrepancia ? 'true' : '',
-        // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
-        ...(datos.coexistencia === 'si' && !datos.discrepancia ? { registroPendiente: '' }
-          : mismaCuenta && configAnterior.registrado === datos.phoneNumberId && !datos.discrepancia ? {}
-            : configAnterior.registroPendiente?.startsWith(`${datos.phoneNumberId}|`) ? {}
-              : { registroPendiente: `${datos.phoneNumberId}|0`, registrado: '' }),
-      }, claves).config,
+      config: cifrarConfigIntegracion(studioId, 'WHATSAPP', config, claves).config,
       actualizado_en: new Date().toISOString(),
       // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo
       // criterio en dbUpsertIntegracion). Quien llama marca el éxito real con
