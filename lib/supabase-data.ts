@@ -913,6 +913,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     plazaFijaRespetaLimiteMensual: r.plaza_fija_respeta_limite_mensual ?? false,
     ...(r.plaza_fija_con_reparto ? { plazaFijaConReparto: true } : {}),
     activo: r.activo,
+    ...(r.venta_interna ? { ventaInterna: true } : {}),
     archivadoEn: r.archivado_en ?? null,
     ofertaHasta: r.oferta_hasta ?? null,
     // `?? 1` y `?? 0`: la BD los trae NOT NULL con default, pero los tipos
@@ -1693,6 +1694,7 @@ const COLUMNAS_PLAN = {
   maxAltasActivas: 'max_altas_activas',
   bajaPreavisoDias: 'baja_preaviso_dias',
   controlaCapacidad: 'controla_capacidad',
+  ventaInterna: 'venta_interna',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
 
@@ -1711,6 +1713,9 @@ export function planTarifaToDb(plan: PlanTarifa) {
   // El formulario solo emite algunos en cuotas, así que un bono o una clase suelta no se podían crear.
   db.es_prueba = plan.esPrueba === true;
   db.controla_capacidad = plan.controlaCapacidad === true;
+  // Como la clase fija: solo se manda encendido, así el alta no depende de que la columna ya exista.
+  if (plan.ventaInterna === true) db.venta_interna = true;
+  else delete db.venta_interna;
   db.cancelacion_tardia_gasta_clase = plan.cancelacionTardiaGastaClase === true;
   db.plaza_fija_respeta_limite_mensual = plan.plazaFijaRespetaLimiteMensual === true;
   // Solo se manda encendido: apagado es el default de la base, y así el alta no depende de que la columna ya exista.

@@ -115,8 +115,8 @@ export async function POST(req: NextRequest) {
   });
   if (errRpc) {
     // La tarifa nueva tiene un máximo de altas y está completa: no se ha tocado nada.
-    if (errRpc.message.includes('CUPO_ALTAS_LLENO')) {
-      return NextResponse.json({ error: 'Esa cuota está completa de momento. Elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
+    if (errRpc.message.includes('CUPO_ALTAS_LLENO') || errRpc.message.includes('CAPACIDAD_LLENA')) {
+      return NextResponse.json({ error: 'Esa cuota está completa de momento. En la tarifa verás por qué; elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
     }
     // P0001/P0002: la función dice «no» con una regla (la cuota cambió entre
     // medias). Nada se escribió. Cualquier otro error: tampoco (todo o nada).

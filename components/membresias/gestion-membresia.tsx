@@ -22,6 +22,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { XCircle } from 'lucide-react';
+import { asignableEnPanel } from '@/lib/planes/asignable';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeMoverDinero, puedeGestionarClientas, puedeDarCortesia } from '@/lib/permisos';
 import type { PlanTarifa, Suscripcion } from '@/lib/types';
@@ -469,7 +470,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok,
   };
 
-  const planesALaVenta = planesTarifa.filter(p => p.activo);
+  const planesALaVenta = planesTarifa.filter(asignableEnPanel);
 
   // Las dos formas simuladas de cambiar sin empezar un ciclo nuevo (ver `simularCambiosA`).
   const simDif = cambioDiferencia?.conDiferencia ?? null;
@@ -623,7 +624,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                 }}
               >
                 <div>
-                  <p className="font-bold text-foreground">{p.nombre}</p>
+                  <p className="font-bold text-foreground">{p.nombre}{!p.activo && <span className="ml-1.5 text-xs font-medium text-muted-foreground">· no está a la venta</span>}</p>
                   <p className="text-xs font-medium text-muted-foreground">
                     {p.precio} € {p.tipo === 'MENSUAL' ? `/ ${nombrePeriodo(p)}` : p.sesiones ? `· ${p.sesiones} sesiones` : ''}
                   </p>
