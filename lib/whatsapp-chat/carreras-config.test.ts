@@ -149,3 +149,25 @@ test('I103: desconectar borra la conexión pero no el historial de registros', a
   assert.equal(r.status, 200);
   assert.deepEqual(guardada(), { registroHistorial: historial });
 });
+
+// I106: el cajón devuelve TODO lo guardado (menos el token). Tras un alta con Meta son muchas claves: el horario tiene que caber.
+test('I106: tras un alta con Meta, con todos los ajustes, el horario de silencio se guarda y sobrevive a reconectar', async () => {
+  const { CLAVES_DEL_SERVIDOR, PLANTILLAS } = await import('../whatsapp-plantillas.ts');
+  const delServidor = Object.fromEntries(CLAVES_DEL_SERVIDOR.map((c) => [c, '']));
+  const delAlta = { phoneId: '222', wabaId: '111', businessId: '1', displayPhoneNumber: '+34', verifiedName: 'x', coexistencia: 'si' };
+  const preferencias = {
+    ...Object.fromEntries(PLANTILLAS.map((p) => [p.claveTexto, ''])),
+    chatReservas: 'true', reservasMenu: 'false', topeServicio: '1000', saludoNuevas: 'Hola',
+    silencio: '', silencioDesde: '21', silencioHasta: '9',
+  };
+  fila = conectada({ ...delServidor, ...delAlta, conectadoEn: '1' });
+  const r = await PUT(new Peticion('https://prueba.invalid/api/integrations/config', {
+    method: 'PUT', body: JSON.stringify({ tipo: 'WHATSAPP', activo: true, config: { ...delServidor, ...delAlta, ...preferencias } }),
+  }) as never);
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.equal(guardada().silencioDesde, '21');
+  await admin.dbGuardarConexionWhatsappEmbeddedSignup('est-a', {
+    token: 't2', phoneNumberId: '222', wabaId: '111', businessId: null, displayPhoneNumber: null, verifiedName: null,
+  });
+  assert.equal(guardada().silencioDesde, '21');
+});

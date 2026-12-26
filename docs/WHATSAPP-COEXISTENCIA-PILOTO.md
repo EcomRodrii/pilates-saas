@@ -117,3 +117,10 @@ Hechas con Meta simulada (`lib/whatsapp-chat/coexistencia.test.ts`): desconexió
 ## Seguimiento de envíos en conexiones anteriores (I118)
 
 El webhook reconoce el estudio por la columna `integraciones.phone_number_id`. Una conexión guardada antes de que se rellenara no la tiene, así que los avisos de entrega de Meta se descartan. «Probar conexión» (o volver a guardar) la rellena. No hay relleno masivo: haría falta SQL en producción. Además, Meta solo envía esos avisos si la cuenta está suscrita a la app; las conexiones pegadas a mano sin el chat de reservas pueden no estarlo y eso no cambia.
+
+## Horario de silencio de los recordatorios (I106)
+
+- Solo altas hechas con Meta y solo el WhatsApp de un recordatorio **atrasado** (la reserva llegó tarde o no se pudo mandar a su hora). El que sale a su hora, el correo, el aviso al móvil y los demás mensajes de WhatsApp no cambian.
+- Por defecto de 22:00 a 08:00 (hora de Madrid). Cada estudio cambia las horas o lo quita en el cajón de WhatsApp. Con la misma hora de inicio y fin no hay silencio.
+- **Excepción por urgencia:** si al acabar el silencio el recordatorio ya no llegaría con al menos una hora de margen, se envía en el momento, aunque sea de noche.
+

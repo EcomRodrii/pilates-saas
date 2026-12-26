@@ -794,6 +794,26 @@ for (const [caso, alta, correoApagado] of [['anterior', false, false], ['nueva',
   });
 }
 
+// I106: el barrido completo respeta las horas elegidas por el estudio, y solo mueve el WhatsApp.
+for (const [caso, config, deNoche] of [
+  ['desde las 21', { silencioDesde: '21', silencioHasta: '9' }, 0], ['quitado', { silencio: 'no' }, 1], ['de serie', {}, 1],
+] as const) {
+  test(`atrasado a las 21:30 para mañana a las 18:00, horario ${caso}`, async () => {
+    const tablas = tablasBase();
+    tablas.sesiones[0].inicio = '2026-09-16T16:00:00.000Z';
+    tablas.integraciones.push({ ...WHATSAPP_CONECTADO, config: { ...WHATSAPP_CONECTADO.config, conectadoEn: '1', ...config } });
+    const m = montar({ tablas });
+    try {
+      await barrerRecordatoriosClase(m.admin, m.puertos, Date.parse('2026-09-15T19:30:00.000Z'));
+      assert.equal(m.llamadasMeta.length, deNoche);
+      assert.equal(m.llamadasResend.length, 1);
+      await barrerRecordatoriosClase(m.admin, m.puertos, Date.parse('2026-09-16T07:05:00.000Z'));
+      assert.equal(m.llamadasMeta.length, 1);
+      assert.equal(m.llamadasResend.length, 1);
+    } finally { m.desmontar(); }
+  });
+}
+
 // I104: con el permiso caducado, el alta nueva no da el WhatsApp por gastado; la anterior sigue como antes (C-6).
 for (const [caso, alta, intentos] of [['anterior', false, 1], ['nueva', true, 2]] as const) {
   test(`permiso caducado, conexión ${caso}: ${intentos} intento(s) en dos pasadas y el correo sale una vez`, async () => {

@@ -75,7 +75,8 @@ const CAMPO = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
 function configValida(config: unknown): config is Record<string, string> {
   if (!config || typeof config !== 'object' || Array.isArray(config)) return false;
   const entradas = Object.entries(config);
-  return entradas.length <= 30 && entradas.every(([k, v]) => CAMPO.test(k) && typeof v === 'string' && v.length <= 4000);
+  // Solo un tope contra cuerpos absurdos: el cajón de WhatsApp devuelve todo lo guardado, y tras el alta con Meta pasa de 30.
+  return entradas.length <= 60 && entradas.every(([k, v]) => CAMPO.test(k) && typeof v === 'string' && v.length <= 4000);
 }
 
 // WhatsApp: la conexión (token, número y cuenta) solo la escribe el alta con Meta. Desde aquí se guardan las preferencias
