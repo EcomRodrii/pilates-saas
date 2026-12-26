@@ -5,7 +5,7 @@ import type { Page, Route } from '@playwright/test';
 // Lo que no está sembrado contesta 404 y se apunta en `registro.sinSembrar`: un test que pasa con la
 // pantalla vacía porque «no lo mockeé» no vale (ver e2e/panel-sembrado.ts).
 //
-// Lo usan `manager.spec.ts` (también en WebKit) y `manager-escaner.spec.ts` (solo Chromium, como los
+// Lo usan los `manager*.spec.ts`: varios corren también en WebKit; `manager-escaner.spec.ts`, solo en Chromium (como los
 // otros lectores de QR: la cámara falsa es un lienzo).
 
 export const STORAGE_KEY = 'sb-example-auth-token';
