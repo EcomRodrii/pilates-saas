@@ -38,10 +38,10 @@ const escenario = (reservas: Fila[], extra: Record<string, Fila[]> = {}) => ({
   ...extra,
 });
 
-async function barrer(tablas: Record<string, Fila[]>, falla?: string) {
+async function barrer(tablas: Record<string, Fila[]>, falla?: string, alCancelar?: () => void) {
   const canceladas: string[] = [];
   const r = await cancelarSesionesPorMinimoNoAlcanzado({
-    admin: base(tablas, falla), cancelar: async ({ sesionId }) => { canceladas.push(sesionId); },
+    admin: base(tablas, falla), cancelar: async ({ sesionId }) => { canceladas.push(sesionId); alCancelar?.(); },
   });
   assert.equal(r.canceladas, canceladas.length);
   return canceladas;
@@ -68,6 +68,14 @@ test('por debajo del mínimo, pero con alguien ya en la sala: no se cancela sola
   const dos = escenario([reserva('r1', 'ASISTIDA'), reserva('r2', 'CONFIRMADA', 'c2')]);
   dos.sesiones.push({ ...dos.sesiones[0], id: 'c2' });
   assert.deepEqual(await barrer(dos), ['c2']);
+});
+
+test('lo que cambia mientras se cancelan las anteriores se ve: «Vino» o la reserva que faltaba salvan la clase', async () => {
+  for (const llega of [reserva('r9', 'ASISTIDA', 'c2'), reserva('r9', 'CONFIRMADA', 'c2')]) {
+    const dos = escenario([reserva('r1', 'CONFIRMADA'), reserva('r2', 'CONFIRMADA', 'c2'), reserva('r3', 'CONFIRMADA', 'c2')]);
+    dos.sesiones.push({ ...dos.sesiones[0], id: 'c2' });
+    assert.deepEqual(await barrer(dos, undefined, () => { dos.reservas.push(llega); }), ['c1'], String(llega.estado));
+  }
 });
 
 test('si no se pueden leer las reservas, no se cancela ninguna clase: falla y se reintenta en el siguiente barrido', async () => {

@@ -1677,7 +1677,8 @@ export async function cancelarReservasDeSesion(
     /**
      * Cancelar una clase FUTURA con asistencias ya registradas (ASISTIDA/NO_ASISTIO): además de las reservas activas, esas
      * también pasan a CANCELADA, recuperan su bono y su penalización de no-show se anula (o se señala si no se puede).
-     * Solo lo pide la cancelación del estudio con confirmación: el cierre, las sustituciones y el cron no lo usan.
+     * Solo lo pide la cancelación del estudio con confirmación: el cierre, las sustituciones y el cron no lo usan. El
+     * mínimo de asistentes corrige igualmente si alguien ha llegado mientras se cancelaba (ver `alguienSeHaColado`).
      */
     corregirAsistencias?: boolean;
     /** Solo con `corregirAsistencias`: ¿quien cancela puede mover dinero? Solo entonces se anula el recibo de una penalización sin rastro de cobro. */
@@ -1697,7 +1698,16 @@ export async function cancelarReservasDeSesion(
   let filas = llamada.canceladas;
   const correccion: CancelacionDeSesion['correccion'] = { asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, sinCorregir: 0, filas: [] };
   let correccionFallida = false;
-  if (p.corregirAsistencias) {
+  // El mínimo de asistentes no cancela con alguien ya en la sala, pero un «Vino» puede entrar entre su última lectura y
+  // esta cancelación. Quien se cuele no se queda «asistida» en una clase que no se da: se corrige como las demás.
+  let alguienSeHaColado = false;
+  if (p.motivo === 'minimo_asistentes' && !p.corregirAsistencias) {
+    const { data, error } = await admin.from('reservas').select('id')
+      .eq('sesion_id', p.sesionId).eq('studio_id', p.studioId).eq('estado', 'ASISTIDA').limit(1);
+    if (error) reportDbError('[cancelarReservasDeSesion:colados]', error);
+    alguienSeHaColado = (data?.length ?? 0) > 0;
+  }
+  if (p.corregirAsistencias || alguienSeHaColado) {
     // Después de cancelar las activas: un check-in que se colara entre medias ya es ASISTIDA y entra aquí.
     // ⚠️ Las activas YA están canceladas y liberadas (transacción aparte, ya confirmada): si esta corrección falla (error de
     // la base, o la función aún sin aplicar) NO se tiran sus filas — perderían su correo y la señal del bono —, se sigue con
@@ -5475,8 +5485,12 @@ export async function cancelarReservaPublica(params: {
     return { error: 'El estudio ya ha anotado que has venido a esta clase. Si es un error, díselo en recepción.' as const };
   }
   if (reservaRow?.sesion_id) {
-    const { data: sesionRow } = await admin.from('sesiones')
+    const { data: sesionRow, error: errSesion } = await admin.from('sesiones')
       .select('inicio').eq('id', reservaRow.sesion_id as string).maybeSingle();
+    if (errSesion) {
+      reportDbError('[cancelarReservaPublica] no se pudo leer la clase', errSesion);
+      return { error: 'No hemos podido comprobar tu reserva. Vuelve a intentarlo.' as const };
+    }
     if (sesionRow?.inicio && new Date(sesionRow.inicio as string).getTime() <= Date.now()) {
       return { error: 'Esta clase ya ha empezado: habla con el estudio si necesitas anularla.' as const };
     }

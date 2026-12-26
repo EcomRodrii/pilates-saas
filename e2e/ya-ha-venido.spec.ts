@@ -45,7 +45,7 @@ test('web de reservas: su clase sale como reservada y no se puede cancelar', asy
   await conVino(page);
   await page.goto(`/reservar/${SLUG}?tab=clases`);
   await page.locator('#horario').waitFor({ timeout: 150_000 });
-  await page.getByRole('button', { name: /Reformer/ }).first().click();
+  await page.getByRole('button', { name: /Reformer a las/ }).first().click();
   await expect(page.getByText('Tu estudio ya ha anotado que has venido.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: /^(Reservar|Cancelar reserva)/ })).toHaveCount(0);
 });
