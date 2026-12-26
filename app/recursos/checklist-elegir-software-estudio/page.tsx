@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArticleShell } from '@/components/recursos/ArticleShell';
-import { fechaModificada, guia } from '@/lib/recursos/guias';
+import { ArticleShell, CajaEmpieza, FotosDeSeccion } from '@/components/recursos/ArticleShell';
+import { imagenesOpenGraph } from '@/lib/recursos/imagenes';
+import { guia } from '@/lib/recursos/guias';
 import { openGraphGuia } from '@/lib/recursos/schema';
 import { ArticleFaq } from '@/components/recursos/ArticleFaq';
 import { PageShell } from '@/components/recursos/PageShell';
 import { ArticleStructuredData, FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
-import { Callout, Checklist, CtaBlock, RelatedLinks, StatBlock } from '@/components/recursos/ArticlePrimitives';
+import { Callout, Checklist, StatBlock } from '@/components/recursos/ArticlePrimitives';
 import { urlDe, paginaDe } from '@/lib/seo/paginas';
 
 const GUIA = guia('checklist-elegir-software-estudio');
@@ -27,6 +28,7 @@ export const metadata: Metadata = {
     url: urlDe('/recursos/checklist-elegir-software-estudio'),
     ...openGraphGuia(GUIA.slug),
   },
+  twitter: { card: 'summary_large_image', images: imagenesOpenGraph(GUIA.slug) },
 };
 
 const TOC = [
@@ -85,16 +87,19 @@ export default function ChecklistSoftwarePage() {
       />
       <FaqStructuredData items={FAQ} />
       <ArticleShell
-        category={GUIA.seccion}
+        slug={GUIA.slug}
         title="Cómo elegir el software de tu estudio de yoga o pilates: checklist"
         intro="Cambiar de software una vez ya duele. Cambiarlo dos veces por no haber preguntado lo correcto en la demo, duele el doble. Esto es lo que ya han encontrado miles de reseñas públicas — antes de que tengas que descubrirlo tú."
         readTime={`${GUIA.lectura} min de lectura`}
-        actualizado={fechaModificada(GUIA)}
         toc={TOC}
+        cta={{ titulo: 'Sin permanencia y con ayuda para traer tus datos', texto: 'Tentare no ata con contrato anual ni cobra comisión sobre tus cobros. Y si te vas, tus datos son tuyos — los exportas cuando quieras.' }}
       >
-        <p style={{ fontSize: 19, lineHeight: 1.6, color: '#1A1A1A' }}>
+        <section aria-label="En resumen"><p className="art-lead">
           Elegir el software de tu estudio no es como elegir una app de notas: tus reservas, tus cobros y el historial de tus clientes van a vivir ahí, normalmente durante años. Antes de pedir una demo, merece la pena leer lo que miles de propietarios ya han escrito sobre sus propios errores.
-        </p>
+        </p></section>
+
+        <FotosDeSeccion slug={GUIA.slug} seccion="inicio" />
+        <CajaEmpieza />
 
         <h2 id="s1">Por qué esta decisión pesa más de lo que parece</h2>
         <p>
@@ -131,23 +136,13 @@ export default function ChecklistSoftwarePage() {
         <p>
           Antes de comparar programas, decide qué tiene que resolver el tuyo. Estos son los diez criterios que más pesan en un estudio de yoga o pilates, con la pregunta que conviene hacer en cada caso.
         </p>
-        <div style={{ overflowX: 'auto', border: '1px solid #E7E7E0', borderRadius: 16, background: '#fff', margin: '22px 0' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 560 }}>
+        <div className="art-tabla-marco" style={{ margin: '32px 0 40px' }}>
+          <table className="art-tabla">
             <thead>
-              <tr style={{ background: '#F5F5F1' }}>
-                {['Criterio', 'Por qué importa', 'Qué preguntar'].map((c) => (
-                  <th key={c} scope="col" style={{ textAlign: 'left', padding: '11px 14px', fontSize: 12, fontWeight: 700, color: '#5A5A52', borderBottom: '1px solid #E7E7E0' }}>{c}</th>
-                ))}
-              </tr>
+              <tr>{['Criterio', 'Por qué importa', 'Qué preguntar'].map((c) => <th key={c} scope="col">{c}</th>)}</tr>
             </thead>
             <tbody>
-              {CRITERIOS.map(([c, porque, pregunta]) => (
-                <tr key={c} style={{ borderBottom: '1px solid #EDEDE6' }}>
-                  <td style={{ padding: '11px 14px', verticalAlign: 'top', fontWeight: 600 }}>{c}</td>
-                  <td style={{ padding: '11px 14px', verticalAlign: 'top', lineHeight: 1.45, color: '#3A3A34' }}>{porque}</td>
-                  <td style={{ padding: '11px 14px', verticalAlign: 'top', lineHeight: 1.45, color: '#3A3A34' }}>{pregunta}</td>
-                </tr>
-              ))}
+              {CRITERIOS.map(([c, porque, pregunta]) => <tr key={c}><td>{c}</td><td>{porque}</td><td>{pregunta}</td></tr>)}
             </tbody>
           </table>
         </div>
@@ -190,22 +185,12 @@ export default function ChecklistSoftwarePage() {
           ]}
         />
 
-        <h2 id="s6">Preguntas frecuentes</h2>
-        <ArticleFaq items={FAQ} />
+        <section className="art-faq" aria-labelledby="s6">
+          <h2 id="s6">Preguntas frecuentes</h2>
+          <ArticleFaq items={FAQ} abiertas />
+        </section>
 
-        <CtaBlock
-          title="Sin permanencia y con ayuda para traer tus datos"
-          body="Tentare no ata con contrato anual ni cobra comisión sobre tus cobros. Y si te vas, tus datos son tuyos — los exportas cuando quieras."
-        />
 
-        <RelatedLinks
-          items={[
-            { href: '/recursos/mejor-software-para-estudios-de-pilates', category: 'Elegir software', categoryColor: '#6E7650', title: 'Mejor software para Pilates, yoga y barre: 13 programas comparados' },
-            { href: '/precios', category: 'Precios', categoryColor: '#6E7650', title: 'Planes y precios, con Founding Studio gratis' },
-            { href: '/soluciones/cambiar-de-software', category: 'Cambiarte de software', categoryColor: '#4E9E7F', title: 'Cambiarte a Tentare sin perder nada' },
-            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#3E7C86', title: 'Cómo cubrir una baja de instructor sin hacer una llamada' },
-          ]}
-        />
       </ArticleShell>
     </PageShell>
   );

@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LEGAL } from '@/lib/legal-info';
+import { ArticleFaq } from '@/components/recursos/ArticleFaq';
+import { FaqStructuredData, PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
+import { FAQ_SOPORTE } from '@/lib/seo/faq-hubs';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
 // La URL de soporte que pide el App Store (y que cualquiera puede abrir sin cuenta).
@@ -13,12 +17,14 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
-  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
+  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH), images: [IMAGEN_COMPARTIR] },
 };
 
 export default function Soporte() {
   return (
     <>
+      <PageBreadcrumb path={PATH} name="Soporte" />
+      <PaginaStructuredData path={PATH} tipo="ContactPage" sobre="empresa" />
       <h1>Soporte</h1>
       <p className="lead">Te ayudamos a encontrar a la persona adecuada y a resolver el problema con los datos necesarios.</p>
 
@@ -70,6 +76,10 @@ export default function Soporte() {
         puedes escribir a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. Para poder investigarlo, indica el
         nombre del estudio, el correo de acceso y los pasos que reprodujeron el problema.
       </p>
+
+      <h2 id="preguntas-frecuentes">Preguntas frecuentes</h2>
+      <FaqStructuredData items={FAQ_SOPORTE} />
+      <ArticleFaq items={FAQ_SOPORTE} abiertas />
     </>
   );
 }

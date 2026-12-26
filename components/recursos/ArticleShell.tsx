@@ -1,146 +1,199 @@
-'use client';
-
+import Image from 'next/image';
 import Link from 'next/link';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
+import { WhatsAppIcon } from '@/components/icons/brand-icons';
+import { ArticulosRelacionados } from '@/components/recursos/ArticulosRelacionados';
+import { BarraBlog } from '@/components/recursos/BarraBlog';
+import { DescargaAlLlegar } from '@/components/recursos/DescargaAlLlegar';
+import { FotoBlog } from '@/components/recursos/FotoBlog';
+import { IndiceArticulo, type TocItem } from '@/components/recursos/IndiceArticulo';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
-import { mesCorto } from '@/lib/recursos/guias';
+import { captchaDeServidorListo } from '@/lib/auth/captcha-servidor';
+import { CTA_ALTA, GRATIS_CON_LIMITES, LIMITES_GRATIS } from '@/lib/landing/founding-gratis';
+import { LEGAL } from '@/lib/legal-info';
+import { elegirRelacionados, relacionadasDeProducto } from '@/lib/recursos/articulos/relacionados';
+import { RECURSOS_DESCARGABLES, type SlugDescarga } from '@/lib/recursos/descargas';
+import { fechaCorta, type CategoriaRecursos } from '@/lib/recursos/guias';
+import { FOTO_DESCARGA, FRANJA, fotosDeSeccion, imagenBlog, portadaDeGuia } from '@/lib/recursos/imagenes';
+import { FIRMA_GUIAS } from '@/lib/recursos/schema';
+import { TARJETAS, tarjeta } from '@/lib/recursos/tarjetas';
+import { PAGINAS } from '@/lib/seo/paginas';
+import './blog.css';
 
-export type TocItem = { id: string; label: string };
+// El armazón de una guía del blog (rediseño del 26-dic-2026, a la manera del blog de Shopify; las medidas, en blog.css):
+// barra del blog, franja de alta, titular, portada, tres columnas (índice, texto y lateral), «Sigue leyendo», la descarga
+// del pie y la llamada final. Lo usan los artículos escritos como datos (ArticuloDatos) y las cinco guías con página propia.
+//
+// Con el slug basta para la portada, la fecha, la sección y las relacionadas: salen de lib/recursos.
 
-export function ArticleShell({
-  category,
-  title,
-  intro,
-  readTime,
-  actualizado,
-  children,
-}: {
-  category: string;
-  /** Ya no se pinta: se mantiene para no romper a quien lo pasa. */
-  kind?: string;
-  /** Ya no se pinta (1-oct-2026, el fundador: «quita los fondos de colores»). */
-  coverGradient?: string;
+/** Lo que se ofrece al lado del texto según de qué va la guía. Ninguna guía se ofrece a sí misma. */
+const DE_APOYO: Record<CategoriaRecursos, { slug: string; titulo: string; texto: string; boton: string }> = {
+  abrir: { slug: 'rentabilidad-estudio-de-pilates', titulo: 'El modelo de tu estudio a 12 meses', texto: 'Tu año mes a mes, en Excel, con la ocupación que necesitas para cubrir costes.', boton: 'Ver el modelo' },
+  rentabilidad: { slug: 'bonos-de-pilates', titulo: 'La calculadora de bonos', texto: 'Cuánto sale cada sesión según el descuento, y si algún bono queda por debajo de tu coste.', boton: 'Abrir la calculadora' },
+  operacion: { slug: 'como-gestionar-un-estudio-de-pilates', titulo: 'El checklist del cierre de mes', texto: 'Lo que revisar cada mes en clientes, clases, equipo, dinero y local.', boton: 'Ver el checklist' },
+  sustituciones: { slug: 'cubrir-baja-instructora', titulo: 'Cubrir una baja, paso a paso', texto: 'A quién avisar, en qué orden y qué decir a los clientes.', boton: 'Leer la guía' },
+  software: { slug: 'mejor-software-para-estudios-de-pilates', titulo: '13 programas, comparados', texto: 'Precio, permanencia y qué hace bien cada uno, para Pilates, yoga y barre.', boton: 'Ver la comparativa' },
+  espana: { slug: 'iva-clases-de-pilates', titulo: 'El IVA de tus clases', texto: 'Qué tipo se aplica a cada clase y qué cambia si eres autónomo o sociedad.', boton: 'Leer la guía' },
+};
+
+const SIZES_PORTADA = '(max-width: 1420px) calc(100vw - 32px), 1388px';
+const SIZES_INTERIOR = '(max-width: 706px) calc(100vw - 32px), 674px';
+
+/** Las fotos que van en una sección de la guía, con el pie que dice por qué están ahí. */
+export function FotosDeSeccion({ slug, seccion }: { slug: string; seccion: string }) {
+  return fotosDeSeccion(slug, seccion).map((f) => (
+    <figure key={f.archivo}>
+      <FotoBlog foto={f} sizes={SIZES_INTERIOR} />
+      {f.pie && <figcaption>{f.pie}</figcaption>}
+    </figure>
+  ));
+}
+
+/** «Pon en marcha tu estudio»: la llamada de debajo de la entrada. */
+export function CajaEmpieza() {
+  return (
+    <div className="blg-caja">
+      <p style={{ margin: 0, fontSize: 24, lineHeight: 1.33, color: 'var(--b-tinta)' }}>Pon en marcha tu estudio con Tentare</p>
+      <p>Reservas, bonos, cobros y la app de tu estudio con tu marca, en un solo sitio.</p>
+      <Link href="/crear-estudio" className="blg-boton">{CTA_ALTA}</Link>
+      <p className="blg-letra-chica">{GRATIS_CON_LIMITES}.</p>
+    </div>
+  );
+}
+
+export function ArticleShell({ slug, title, intro, readTime, toc, cta, descargas = [], children }: {
+  slug: string;
   title: string;
   intro: string;
   readTime: string;
-  /**
-   * Última fecha del contenido (AAAA-MM-DD). Las guías de /recursos la pasan
-   * desde su registro (lib/recursos/guias.ts), la misma que su JSON-LD. Sin
-   * ella se queda el texto que llevaba antes (la comparativa de Glofox).
-   */
-  actualizado?: string;
-  /** Ya no se pinta un índice lateral; los anclajes de cada sección siguen. */
-  toc?: TocItem[];
-  /** Ya no se pinta: la isla (components/web/IslaWeb.tsx) no lleva «volver». */
-  backHref?: string;
-  /** Ya no se pinta, como `backHref`. */
-  backLabel?: string;
+  toc: TocItem[];
+  /** La llamada final. Sin `enlace`, lleva al alta. */
+  cta: { titulo: string; texto?: string; enlace?: { href: string; texto: string } };
+  /** Las descargas que la guía ya ofrece dentro del texto: la del pie será otra. */
+  descargas?: string[];
   children: React.ReactNode;
 }) {
-  // Diseño editorial (1-oct-2026). El fundador: los fondos de colores por
-  // categoría y la estructura de «web hecha con IA» (cabecera de color con
-  // destello, etiquetas en máquina de escribir, índice lateral fijo, cajas de
-  // colores) fuera. Ahora es un artículo de blog normal: título y autor sobre el
-  // fondo de la página, la foto y una sola columna de texto.
+  const guia = tarjeta(slug);
+  const portada = portadaDeGuia(slug);
+  const apoyo = DE_APOYO[guia.categoria].slug === slug ? DE_APOYO.software : DE_APOYO[guia.categoria];
+  const url = `${LEGAL.url}/recursos/${slug}`;
+  const deProducto = relacionadasDeProducto(guia, TARJETAS)
+    .map((href) => ({ href, etiqueta: PAGINAS.find((p) => p.path === href)?.etiqueta ?? href }));
+  const delPie: SlugDescarga = descargas.includes('mensajes-llenar-clases-recuperar-alumnas') ? 'checklist-mensual-estudio-de-pilates' : 'mensajes-llenar-clases-recuperar-alumnas';
+  const descarga = RECURSOS_DESCARGABLES[delPie];
+
   return (
-    <>
-      {/* Todas las páginas que usan este armazón (9 guías de /recursos + la
-          comparativa larga de Glofox) llevaban Article/Breadcrumb propios pero
-          ninguna Organization/WebSite — auditoría SEO 2026-08-18. Un único
-          punto, no 10 imports repetidos. */}
+    <div className="blg">
       <OrganizationStructuredData />
       <IslaWeb />
+      <BarraBlog actual={guia.categoria} />
 
-      <header className="art-head">
-        {/* Migas visibles (fase 3, 20-oct-2026): las mismas tres del BreadcrumbList
-            del JSON-LD (Inicio › Recursos › el artículo). Ninguna de las tres
-            referencias las tiene en el blog. */}
-        <nav aria-label="Migas de pan" className="art-migas">
-          <ol>
-            <li><Link href="/">Inicio</Link></li>
-            <li><Link href="/recursos">Recursos</Link></li>
-            <li aria-current="page"><span>{title}</span></li>
-          </ol>
-        </nav>
-        <p className="art-kicker"><Link href="/recursos">{category}</Link></p>
-        <h1>{title}</h1>
-        <p className="art-dek">{intro}</p>
-        {/* Autor visible con nombre real (no "Equipo Tentare") — señal de
-            E-E-A-T explícita, auditoría GEO 2026-08-20. Mismo nombre que ya
-            consta en /legal (Marcos Roca Rodríguez), en su forma pública. */}
-        <p className="art-byline">
-          {/* El nombre lleva a la página del autor (nov-2026), que a su vez enlaza a cómo se
-              escriben y se comprueban las guías (/sobre-tentare#como-escribimos). */}
-          Por <Link href="/blog/marcos-roca" className="art-autor" rel="author"><strong>Marcos Roca Rodríguez</strong></Link>, fundador de Tentare · {readTime} · Actualizado {actualizado ? <time dateTime={actualizado}>{mesCorto(actualizado)}</time> : 'jul 2026'} · <Link href="/sobre-tentare#como-escribimos" className="art-autor">Cómo escribimos</Link>
-        </p>
-      </header>
+      <aside className="blg-franja" aria-label="Empieza con Tentare">
+        {FRANJA.map((f) => <FotoBlog key={f} foto={imagenBlog(f)} sizes="160px" decorativa />)}
+        <p className="blg-franja-titulo">Empieza hoy con Tentare</p>
+        <p>Pon en marcha las reservas de tu estudio hoy mismo y usa estas guías para abrir, llenar las clases y cobrar sin perseguir a nadie.</p>
+        <div className="blg-franja-botones">
+          <Link href="/crear-estudio" className="blg-boton">{CTA_ALTA}</Link>
+          <Link href="/precios" className="blg-boton blg-boton--linea">Ver precios</Link>
+        </div>
+      </aside>
 
-      <article className="art-body">{children}</article>
+      <main>
+        <header className="art-head">
+          <nav aria-label="Migas de pan" className="art-migas">
+            <ol>
+              <li><Link href="/recursos">Blog</Link></li>
+              <li><Link href={`/recursos#${guia.categoria}`}>{guia.seccion}</Link></li>
+            </ol>
+          </nav>
+          <h1 className="blg-t1">{title}</h1>
+          <p className="art-dek">{intro}</p>
+        </header>
+
+        {portada && (
+          <figure className="art-portada blg-ancho">
+            <FotoBlog foto={portada} sizes={SIZES_PORTADA} prioritaria />
+            {portada.pie && <figcaption>{portada.pie}</figcaption>}
+          </figure>
+        )}
+
+        <div className="blg-ancho art-columnas">
+          <p className="art-byline">
+            Por {FIRMA_GUIAS}
+            <span>
+              {guia.actualizado ? 'Actualizado el' : 'Publicado el'} <time dateTime={guia.fecha}>{fechaCorta(guia.fecha)}</time> · {readTime}
+            </span>
+          </p>
+
+          <div className="art-izquierda">
+            <div className="art-izquierda-fija">
+              <IndiceArticulo items={toc} />
+              <Link href="/crear-estudio" className="blg-menta">
+                <span>Tu estudio, con las reservas en marcha. <b>Gratis.</b></span>
+                <em>{CTA_ALTA} <span aria-hidden>↗</span></em>
+              </Link>
+            </div>
+          </div>
+
+          <article className="art-body">
+            {children}
+            <footer className="art-fin">
+              <p>
+                Por {FIRMA_GUIAS}
+                <span>Publicado el <time dateTime={guia.publicado}>{fechaCorta(guia.publicado)}</time> · <Link href="/sobre-tentare#como-escribimos">Cómo escribimos las guías</Link></span>
+              </p>
+              <div className="art-compartir">
+                Compartir
+                <ul>
+                  <li><a href={`https://wa.me/?text=${encodeURIComponent(`${title} ${url}`)}`} target="_blank" rel="noopener noreferrer" aria-label="Compartir por WhatsApp"><WhatsAppIcon size={20} /></a></li>
+                  <li><a href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" aria-label="Compartir en LinkedIn"><span aria-hidden>in</span></a></li>
+                  <li><a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer" aria-label="Compartir en Facebook"><span aria-hidden>f</span></a></li>
+                </ul>
+              </div>
+            </footer>
+          </article>
+
+          <aside className="art-lateral" aria-label="También te puede servir">
+            <div className="blg-aparte">
+              <p>{apoyo.titulo}</p>
+              <p>{apoyo.texto}</p>
+              <Link href={`/recursos/${apoyo.slug}`} className="blg-boton blg-boton--linea">{apoyo.boton}</Link>
+            </div>
+            <div className="blg-app">
+              <Image src="/producto/portadas/movil-app-estudio-pilates.webp" alt="" width={880} height={440} sizes="253px" />
+              <p>La app de tu estudio, con tu marca</p>
+              <Link href="/funcionalidades/app-para-alumnas" className="blg-boton">Ver la app</Link>
+            </div>
+            <div className="blg-aparte">
+              <p>¿Vienes de otro programa?</p>
+              <p>Cámbiate a Tentare sin perder clientes, bonos ni historial.</p>
+              <Link href="/soluciones/cambiar-de-software" className="blg-boton blg-boton--linea">Cambiar de software</Link>
+            </div>
+          </aside>
+        </div>
+
+        <ArticulosRelacionados guias={elegirRelacionados(slug, TARJETAS)} deProducto={deProducto} />
+
+        {/* Sin captcha de servidor, la ruta de descargas responde 503 a todo: mejor no enseñar un formulario que siempre falla. */}
+        {captchaDeServidorListo() && (
+          <aside className="blg-oscura" aria-label="Descarga gratuita">
+            <FotoBlog foto={imagenBlog(FOTO_DESCARGA)} sizes="(max-width: 760px) 100vw, 50vw" />
+            <div className="blg-oscura-texto">
+              <DescargaAlLlegar recurso={delPie} formato={descarga.formato} llamada={descarga.llamada} promesa={descarga.promesa} />
+            </div>
+          </aside>
+        )}
+
+        <section className="blg-cierre" aria-labelledby="empieza">
+          <h2 id="empieza" className="blg-t1">{cta.titulo}</h2>
+          {cta.texto && <p>{cta.texto}</p>}
+          <Link href={cta.enlace?.href ?? '/crear-estudio'} className="blg-boton blg-boton--grande">{cta.enlace?.texto ?? CTA_ALTA}</Link>
+          {!cta.enlace && !cta.texto?.includes(LIMITES_GRATIS) && <p className="blg-letra-chica">{GRATIS_CON_LIMITES}, sin permanencia.</p>}
+        </section>
+      </main>
 
       <PieWeb />
-
-      <style>{`
-        .art-head { max-width: calc(var(--w-lectura) + 48px); margin: 0 auto; padding: clamp(40px,6vw,72px) clamp(20px,4vw,24px) 8px; }
-        /* Migas: una línea, la última cortada con puntos si no cabe. */
-        .art-migas ol { list-style: none; display: flex; align-items: center; gap: 0; margin: 0 0 22px; padding: 0; font-size: var(--w-fs-mini); color: var(--w-texto-3); min-width: 0; }
-        .art-migas li { display: flex; align-items: center; white-space: nowrap; }
-        .art-migas li + li::before { content: '›'; margin: 0 8px; color: var(--w-texto-3); }
-        .art-migas li:last-child { min-width: 0; }
-        .art-migas li:last-child span { overflow: hidden; text-overflow: ellipsis; }
-        .art-migas a { color: var(--w-texto-2); text-decoration: none; }
-        .art-migas a:hover { text-decoration: underline; text-underline-offset: 3px; }
-        .art-kicker { margin: 0 0 14px; font-size: 14px; font-weight: 600; }
-        .art-kicker a { color: var(--w-olive); text-decoration: none; }
-        .art-kicker a:hover { text-decoration: underline; text-underline-offset: 3px; }
-        .art-head h1 { font-weight: var(--w-peso-titular); font-size: clamp(32px,4.4vw,48px); line-height: var(--w-alto-titular); letter-spacing: var(--w-track-h1); color: var(--w-texto); margin: 0 0 18px; text-wrap: balance; }
-        .art-dek { font-size: clamp(18px,1.7vw,20px); line-height: 1.55; color: var(--w-texto-2); margin: 0 0 22px; }
-        .art-byline { font-size: var(--w-fs-pequeno); color: var(--w-texto-3); margin: 0; padding-bottom: 28px; border-bottom: 1px solid var(--w-linea); }
-        .art-byline strong { color: var(--w-texto); font-weight: 600; }
-        .art-byline .art-autor { color: inherit; text-decoration: underline; text-decoration-color: var(--w-linea-fuerte); text-underline-offset: 3px; }
-        .art-byline .art-autor:hover { text-decoration-color: currentColor; }
-        .art-body { max-width: calc(var(--w-lectura) + 48px); margin: 0 auto; padding: 28px clamp(20px,4vw,24px) clamp(60px,8vw,96px); }
-        .art-body h2 { font-weight: var(--w-peso-titular); font-size: clamp(24px,3vw,32px); line-height: 1.15; letter-spacing: var(--w-track-h2); color: var(--w-texto); margin: 48px 0 14px; scroll-margin-top: 96px; }
-        .art-body h3 { font-weight: var(--w-peso-titular); font-size: 20px; letter-spacing: var(--w-track-h3); color: var(--w-texto); margin: 28px 0 8px; }
-        .art-body p { font-size: 18px; line-height: 1.7; color: var(--w-texto); margin: 0 0 20px; }
-        .art-body li { font-size: 18px; line-height: 1.65; color: var(--w-texto); }
-        .art-body strong { color: var(--w-texto); font-weight: 600; }
-        .art-body a { color: var(--w-olive); text-decoration: underline; text-underline-offset: 3px; }
-        .art-lead { font-size: 20px !important; line-height: 1.6 !important; color: var(--w-texto) !important; }
-        .art-cta2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-        .art-related-card { transition: transform .2s, box-shadow .2s; }
-        .art-related-card:hover { transform: translateY(-4px); box-shadow: 0 26px 50px -30px rgba(26,26,26,.3); }
-        @media (max-width: 900px) { .art-cta2 { grid-template-columns: 1fr; } }
-        /* Llamada a mitad de texto hacia un recurso: un filete a la izquierda,
-           como las notas. Sin caja ni color de fondo. */
-        .art-body .art-recurso { border-left: 3px solid var(--w-olive); padding: 2px 0 2px 18px; margin: 26px 0; }
-        .art-body .art-recurso p { margin: 0; font-size: 17px; line-height: 1.65; }
-        .art-body .art-recurso a { font-weight: 700; }
-        /* «Sigue leyendo» (ArticulosRelacionados): tarjetas sencillas, una bajo
-           otra, sin color por categoría ni letra de máquina de escribir. */
-        .art-body .art-rel { margin-top: 56px; }
-        .art-body .art-rel h2 { margin: 0 0 16px; }
-        .art-body .art-rel-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-        .art-body a.art-rel-tarjeta { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border: 1px solid var(--w-linea); border-radius: 16px; background: var(--w-papel); color: var(--w-texto); text-decoration: none; }
-        .art-body a.art-rel-tarjeta:hover .art-rel-titulo { text-decoration: underline; text-underline-offset: 3px; }
-        .art-rel-cat, .art-rel-min { font-size: var(--w-fs-mini); line-height: 1.4; color: var(--w-texto-3); }
-        .art-rel-cat { font-weight: 600; }
-        .art-rel-titulo { font-size: 17px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
-        .art-body .art-rel-mas { margin: 18px 0 0; font-size: 15px; line-height: 1.8; color: var(--w-texto-2); }
-        /* Tablas de más de tres columnas (ArticuloDatos): en escritorio, con su
-           ancho mínimo; en el móvil, una tarjeta por fila con la etiqueta de
-           cada columna, en vez de deslizar la tabla de lado. */
-        .art-tabla--ancha { min-width: 560px; }
-        @media (max-width: 600px) {
-          .art-tabla--ancha { min-width: 0; }
-          .art-tabla--ancha thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-          .art-tabla--ancha, .art-tabla--ancha tbody, .art-tabla--ancha tr, .art-tabla--ancha td { display: block; width: 100%; }
-          .art-tabla--ancha tr { padding: 12px 16px; }
-          .art-tabla--ancha td { padding: 2px 0 !important; font-size: 14.5px; }
-          .art-tabla--ancha td:first-child { font-size: 15.5px; margin-bottom: 6px; }
-          .art-tabla--ancha td[data-columna]:not(:first-child)::before { content: attr(data-columna); display: block; margin-top: 6px; font-size: var(--w-fs-mini); font-weight: 600; color: var(--w-texto-3); }
-        }
-      `}</style>
-    </>
+    </div>
   );
 }

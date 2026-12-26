@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { PORTADAS, SOLUCIONES, portadaDe } from '../../components/funcionalidades/portadas.ts';
+import { ANCHOS_ENTERA, ENTERAS, PORTADAS, SOLUCIONES, portadaDe, rutaEntera } from '../../components/funcionalidades/portadas.ts';
 import { PAGINAS } from '../seo/paginas.ts';
 
 const SLUGS = PAGINAS.filter((p) => p.path.startsWith('/funcionalidades/')).map((p) => p.path.split('/')[2]);
@@ -19,6 +19,7 @@ test('las imágenes de las portadas existen y ninguna se repite', () => {
   for (const [slug, { imagen }] of [...Object.entries(PORTADAS), ...Object.entries(SOLUCIONES)]) {
     if (!imagen) continue;
     const ficheros = imagen.tipo === 'objeto' ? [imagen.src] : [480, 900].flatMap((w) => ['avif', 'webp'].map((e) => `/producto/portadas/${imagen.archivo}-${w}.${e}`));
+    if (imagen.tipo === 'foto' && imagen.archivo in ENTERAS) ficheros.push(...ANCHOS_ENTERA.flatMap((w) => (['avif', 'webp'] as const).map((e) => rutaEntera(imagen.archivo, w, e))));
     for (const f of ficheros) {
       assert.ok(existsSync(`public${f}`), `${slug}: falta ${f}`);
       assert.ok(!vistas.has(f), `${slug}: ${f} ya abre otra página`);

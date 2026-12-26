@@ -17,10 +17,16 @@
 // apagadas o sin contrato (ClassPass, Wellhub, Urban Sports Club, Gmail) ni
 // funciones congeladas. `faq-hubs.test.ts` lo vigila, con su control.
 //
+// Desde el 26-dic-2026 están aquí también las de las páginas sueltas (seguridad, ayuda, soporte, desarrolladores y
+// estudios), con la misma regla. No la llevan las legales (el documento es el que manda, y un resumen al lado se
+// contradice en cuanto cambia), ni el glosario (cada término ya es una pregunta con su respuesta: `DefinedTermSet`),
+// ni las novedades y las ediciones, que son listas de cambios.
+//
 // Puro y con extensiones `.ts` explícitas: lo importa `npm test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { PLAN_INFO } from '../billing/entitlements.ts';
+import { LEGAL } from '../legal-info.ts';
 import { COMPLEMENTOS_DE_PAGO, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO } from '../landing/founding-gratis.ts';
 import type { PreguntaFaq } from './faq-jsonld.ts';
 
@@ -110,5 +116,127 @@ export const FAQ_SOLUCIONES: PreguntaFaq[] = [
     // Fuente: /funcionalidades/multi-centro (preguntas 1, 2 y 4) y /precios.
     q: '¿Y si tengo más de una sede?',
     a: `Con el plan Cadena, que cubre varios centros bajo la misma suscripción (${PRECIO_CADENA} €/mes) y un solo acceso. Trabajas en una sede cada vez y los datos de los clientes de cada sede están separados; no hay un panel que sume las cifras de todos los centros.`,
+  },
+];
+
+export const FAQ_SEGURIDAD: PreguntaFaq[] = [
+  {
+    // Fuente: PILLARS de app/seguridad/page.tsx («Datos en Europa, RGPD») y la tabla de proveedores de /privacidad.
+    q: '¿Dónde se guardan los datos de mi estudio?',
+    a: 'En la Unión Europea: la base de datos está en Fráncfort. Algunos proveedores que usamos pueden tratar datos fuera de la UE; están todos en la política de privacidad, cada uno con su ubicación.',
+  },
+  {
+    // Fuente: «Cada estudio, aislado» y «Acceso protegido».
+    q: '¿Puede otro estudio ver a mis clientes?',
+    a: 'No. Cada estudio accede solo a sus propios datos, y esa barrera está en la base de datos, no solo en la pantalla. Dentro de tu equipo, cada persona ve lo que le corresponde por su rol.',
+  },
+  {
+    // Fuente: «Pagos que no tocan tu servidor» y NEVER.
+    q: '¿Guarda Tentare los números de tarjeta de mis clientes?',
+    a: 'No. Los cobros con tarjeta se procesan con Stripe, que es quien guarda esos datos. En los servidores de Tentare no hay ningún número de tarjeta.',
+  },
+  {
+    // Fuente: «Datos de salud, con consentimiento».
+    q: '¿Cómo se tratan las lesiones y los datos de salud?',
+    a: 'Con consentimiento explícito del cliente y acceso limitado según el rol. Son datos de categoría especial en el RGPD, así que la ficha de salud va aparte del resto de sus datos.',
+  },
+  {
+    // Fuente: «Copias de seguridad».
+    q: '¿Hay copias de seguridad?',
+    a: 'Sí, una copia diaria que se guarda fuera de la propia base de datos. La restauración desde el panel está desactivada temporalmente: si necesitas recuperar algo, lo hacemos contigo desde soporte.',
+  },
+  {
+    // Fuente: «Tus datos son tuyos».
+    q: '¿Me llevo mis datos si dejo Tentare?',
+    a: 'Sí. No hay permanencia y puedes exportar tus clientes, tu historial y tus facturas cuando quieras. Si te vas, te llevas tus clientes, sus reservas, sus cobros y tus facturas.',
+  },
+];
+
+export const FAQ_AYUDA: PreguntaFaq[] = [
+  {
+    // Fuente: empezar/crear-tu-cuenta.
+    q: '¿Qué necesito para empezar con Tentare?',
+    a: `Tu email y el nombre de tu estudio, nada más: no se pide tarjeta. Te llega un código de 6 cifras al correo, lo escribes y entras en tu panel. Empiezas en Founding Studio, gratis ${LIMITES_GRATIS}.`,
+  },
+  {
+    // Fuente: clientes/importar-clientes.
+    q: '¿Cómo paso mis clientes desde otro programa?',
+    a: 'Exporta tus clientes a un CSV o un Excel y súbelo desde Clientes, Importar clientes. La única columna imprescindible es el nombre. Las filas con un email mal escrito o repetido se marcan antes de importar. Los bonos y las clases fijas tienen su propio importador.',
+  },
+  {
+    // Fuente: widget/que-es-el-widget y widget/instalar-en-wordpress.
+    q: '¿Puedo poner las reservas en la web que ya tengo?',
+    a: 'Sí. En Configuración, Mi web, eliges qué quieres enseñar (el horario, los precios, la clase de prueba…), copias el código y lo pegas en tu web. En WordPress basta con un bloque de HTML personalizado, sin instalar ningún plugin.',
+  },
+  {
+    // Fuente: portal/acceso-de-una-clienta y portal/descargar-la-app.
+    q: '¿Cómo entran mis clientes en la app?',
+    a: 'Con el correo que tienen en su ficha y un código de 6 cifras que les llega al momento: no tienes que crearles un usuario. En iPhone, la app Tentare está en el App Store; en Android abren tu enlace en el navegador y pueden añadirlo a la pantalla de inicio.',
+  },
+  {
+    // Fuente: pagos/conectar-stripe.
+    q: '¿Qué hace falta para cobrar con tarjeta?',
+    a: 'Conectar tu cuenta de Stripe desde Configuración, Integraciones. Desde ese momento tus clientes pueden guardar su tarjeta y las cuotas se cobran solas. Sin Stripe puedes seguir apuntando los cobros en efectivo o por transferencia.',
+  },
+];
+
+export const FAQ_SOPORTE: PreguntaFaq[] = [
+  {
+    // Fuente: la propia página de soporte.
+    q: '¿Cómo contacto con el soporte de Tentare?',
+    a: `Escribe a ${LEGAL.email} con el correo de tu cuenta, el nombre del estudio y lo que estabas intentando hacer. Si es un fallo de la app, añade el modelo de teléfono y la hora aproximada.`,
+  },
+  {
+    q: '¿Puede Tentare cambiarme una reserva o devolverme una clase?',
+    a: 'No: las reservas, los bonos y los pagos los gestiona tu estudio. Escríbele desde Ayuda, en la app, y tendrás ahí sus datos de contacto.',
+  },
+  {
+    q: '¿Cómo borro mi cuenta de Tentare?',
+    a: 'Desde la app, en Perfil, Privacidad y datos, Borrar mi cuenta de Tentare. Se borra al momento. Tu estudio conserva lo que la ley le obliga a guardar, como las facturas y los pagos.',
+  },
+  {
+    q: '¿Dónde están las instrucciones para mi estudio?',
+    a: 'En el Centro de Ayuda, con cada tarea paso a paso, y en Novedades, con lo último que ha cambiado. Desde el panel también puedes abrir soporte directamente.',
+  },
+];
+
+export const FAQ_DESARROLLADORES: PreguntaFaq[] = [
+  {
+    // Fuente de todas: el texto de app/desarrolladores/page.tsx, que describe el contrato OpenAPI que sirve la API.
+    q: '¿Tiene Tentare una API pública?',
+    a: 'Sí, la API v1. La documentación y la especificación OpenAPI 3.1 son públicas; los datos de clientes, reservas y cobros piden una credencial del estudio.',
+  },
+  {
+    q: '¿Cómo consigo una clave de la API?',
+    a: 'La crea el propietario del estudio en Configuración, Integraciones. Las claves de API son de lectura. Las aplicaciones que se conectan con OAuth usan los permisos que el estudio les ha concedido.',
+  },
+  {
+    q: '¿Cuántos resultados devuelve cada petición?',
+    a: 'Cincuenta por defecto y 200 como máximo, con el parámetro limite. Para seguir, usa el valor de X-Siguiente-Cursor mientras la cabecera X-Hay-Mas sea true.',
+  },
+  {
+    q: '¿Puedo conectar un agente de IA a Tentare?',
+    a: 'Sí, con la API v1 y las mismas credenciales y permisos que cualquier otra integración. Hoy no hay un servicio aparte para agentes: la base es el contrato OpenAPI.',
+  },
+];
+
+export const FAQ_ESTUDIOS: PreguntaFaq[] = [
+  {
+    // Fuente: QUE_PUEDES y DESDE_LA_APP de components/web/estudios/PortalEstudios.tsx.
+    q: '¿Cómo encuentro un estudio de Pilates, yoga o barre cerca de mí?',
+    a: 'Busca por ciudad o provincia y por el tipo de clase que quieres. Cada estudio tiene su ficha, con la dirección, el horario, los precios que publica y el botón para reservar.',
+  },
+  {
+    q: '¿Puedo reservar una clase sin llamar al estudio?',
+    a: 'Sí. Miras el horario, eliges día y hora y reservas tu plaza online. Si la clase está completa y el estudio tiene lista de espera, puedes apuntarte.',
+  },
+  {
+    q: '¿A quién le pago la clase, a Tentare o al estudio?',
+    a: 'Al estudio. Tentare es el programa con el que gestiona sus clases: los precios, las cancelaciones y las devoluciones los decide cada estudio.',
+  },
+  {
+    // Fuente: portal/descargar-la-app y portal/acceso-de-una-clienta.
+    q: '¿Hay una app para reservar?',
+    a: 'Sí. En iPhone, la app Tentare está en el App Store y se entra con el correo que usas en tu estudio. En Android, abre el enlace de tu estudio en el navegador y añádelo a la pantalla de inicio.',
   },
 ];

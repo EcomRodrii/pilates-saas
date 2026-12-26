@@ -404,7 +404,7 @@ export const PAGINAS: PaginaSeo[] = [
     titulo: 'API de Tentare: documentación para desarrolladores',
     descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
     grupo: 'software', etiqueta: 'API y desarrolladores',
-    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-26',
     relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
   },
   {
@@ -707,7 +707,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Tu horario, tus reservas y tu app, listos antes de la primera clase.',
     prioridad: 0.7,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-20',
+    actualizado: '2026-12-26',
     // Sin guías: la página ya las lista enteras; aquí, el producto.
     relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/app-para-alumnas', '/funcionalidades/bonos-y-membresias', '/precios'],
   },
@@ -889,7 +889,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Aislamiento por estudio, RGPD y base de datos en la UE.',
     prioridad: 0.6,
     changeFrequency: 'monthly',
-    actualizado: '2026-08-13',
+    actualizado: '2026-12-26',
     relacionadas: ['/funcionalidades/ficha-de-clienta', '/comparativa', '/sobre-tentare'],
   },
 
@@ -920,7 +920,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Documentación oficial de Tentare, paso a paso.',
     prioridad: 0.8,
     changeFrequency: 'weekly',
-    actualizado: '2026-12-06',
+    actualizado: '2026-12-26',
   },
   {
     path: '/edicion/invierno-26',
@@ -994,7 +994,7 @@ export const PAGINAS: PaginaSeo[] = [
     etiqueta,
     prioridad: 0.3,
     changeFrequency: 'yearly',
-    actualizado: path === '/soporte' ? '2026-12-06' : '2026-08-13',
+    actualizado: path === '/soporte' ? '2026-12-26' : '2026-08-13',
   })),
 ];
 

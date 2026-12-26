@@ -253,13 +253,18 @@ export const PORTADAS: Record<string, Portada> = {
   },
 };
 
+/** Las fotos que en su página van enteras, sin caja y con el fondo transparente (scripts/funcionalidades-portadas.mjs, `entera`). */
+export const ANCHOS_ENTERA = [640, 960, 1400] as const;
+export const ENTERAS: Record<string, { ancho: number; alto: number }> = { 'dos-amigas-rien-despues-de-entrenar': { ancho: 1400, alto: 933 } };
+export const rutaEntera = (archivo: string, ancho: number, ext: 'avif' | 'webp') => `/producto/portadas/${archivo}-entera-${ancho}.${ext}`;
+
 /** Las páginas de soluciones: su foto y la del cierre. La pieza de encima la escribe cada página (`avisos`). */
 export const SOLUCIONES: Record<string, { imagen: ReturnType<typeof foto>; cierre: Portada['cierre'] }> = {
   'programa-de-gestion-para-estudio-de-pilates': { imagen: foto(DISCIPLINAS.pilates.archivo, DISCIPLINAS.pilates.alt), cierre: 'alumna3' },
   'estudio-de-pilates-reformer': { imagen: foto('clienta-ejercicio-brazos-reformer', 'Una clienta trabaja los brazos tumbada en un reformer'), cierre: 'retrato' },
   'estudio-de-yoga': { imagen: foto(DISCIPLINAS.yoga.archivo, DISCIPLINAS.yoga.alt), cierre: 'postura' },
   'estudio-de-barre': { imagen: foto(DISCIPLINAS.barre.archivo, DISCIPLINAS.barre.alt), cierre: 'retrato' },
-  'abrir-un-estudio': { imagen: foto('cartel-abierto-puerta-estudio-pilates-yoga-barre', 'Una persona cuelga el cartel de «Abierto» en la puerta de su estudio de Pilates, yoga y barre'), cierre: 'meditacion' },
+  'abrir-un-estudio': { imagen: foto('dos-amigas-rien-despues-de-entrenar', 'Dos amigas en ropa deportiva caminan del brazo riéndose, sobre un fondo magenta y violeta'), cierre: 'meditacion' },
   'cambiar-de-software': { imagen: foto('brindis-botellas-despues-de-entrenar', 'Dos personas brindan con sus botellas después de entrenar'), cierre: 'meditacion' },
 };
 

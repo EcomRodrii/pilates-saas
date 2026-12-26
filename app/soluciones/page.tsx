@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Check, CircleHelp, CircleDollarSign, Layers, Percent, Store } from 'lucide-react';
 import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { CierreHub, Etiqueta, FaqHub, HeroHub, HubShell } from '@/components/web/hub/Hub';
 import { DISCIPLINAS, disciplinaDe, type Disciplina } from '@/components/soluciones/disciplinas/fotos';
@@ -61,6 +61,7 @@ export default function SolucionesPage() {
     <HubShell fija="soluciones">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Soluciones" />
+      <PaginaStructuredData path={PATH} tipo="CollectionPage" />
 
       <HeroHub
         etiqueta={<Etiqueta icono={<Store size={16} strokeWidth={1.6} />}>Soluciones</Etiqueta>}

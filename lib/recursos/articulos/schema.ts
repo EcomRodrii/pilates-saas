@@ -4,18 +4,10 @@
 // Sin alias `@/`: mismo motivo que tipos.ts.
 
 import { LEGAL } from '../../legal-info.ts';
-import { AUTOR, ID_BLOG, PUBLISHER, TAMANO_OG } from '../schema.ts';
+import { AUTOR_GUIAS, ID_BLOG, PUBLISHER, imagenesGuia } from '../schema.ts';
 import { fechaArticulo, urlArticulo } from './index.ts';
 import { contarPalabras } from './validar.ts';
 import type { Articulo } from './tipos.ts';
-import { altoPortada, anchosPortada, rutaPortada, type PortadaRecursos } from '../guias.ts';
-import { portadaArticulo } from './portadas.ts';
-
-/** La portada en su derivado mayor (1200 px), como ImageObject absoluto. */
-export function imagenPortadaArticulo(p: PortadaRecursos) {
-  const ancho = Math.max(...anchosPortada(p));
-  return { '@type': 'ImageObject', url: `${LEGAL.url}${rutaPortada(p, ancho, 'webp')}`, width: ancho, height: altoPortada(p, ancho) };
-}
 
 /** Quita el marcado mínimo (**negrita**, [enlace](url)) para los textos del JSON-LD. */
 export function textoPlano(t: string): string {
@@ -31,18 +23,14 @@ export function articuloLd(a: Articulo) {
     description: a.descripcion,
     abstract: textoPlano(a.respuesta),
     url,
-    // La foto primero (es lo que se ve arriba del artículo) y la OG detrás.
-    image: [
-      ...(portadaArticulo(a.slug) ? [imagenPortadaArticulo(portadaArticulo(a.slug)!)] : []),
-      { '@type': 'ImageObject', url: `${url}/opengraph-image`, ...TAMANO_OG },
-    ],
+    image: imagenesGuia(a.slug),
     datePublished: a.publicado,
     dateModified: fechaArticulo(a),
     inLanguage: 'es-ES',
     articleSection: a.seccion,
     wordCount: contarPalabras(a),
     keywords: [a.consultaPrincipal, ...a.consultas].join(', '),
-    author: AUTOR,
+    author: AUTOR_GUIAS,
     publisher: PUBLISHER,
     mainEntityOfPage: { '@type': 'WebPage', '@id': url },
     isPartOf: { '@type': 'Blog', '@id': ID_BLOG },
@@ -70,7 +58,7 @@ export function migasLd(a: Articulo) {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Recursos', item: `${LEGAL.url}/recursos` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${LEGAL.url}/recursos` },
       { '@type': 'ListItem', position: 3, name: a.titulo, item: `${LEGAL.url}${urlArticulo(a.slug)}` },
     ],
   };

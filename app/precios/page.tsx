@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { HubShell } from '@/components/web/hub/Hub';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { CierreCta, FeatureFaq } from '@/components/funcionalidades/bloques';
 import { MiniaturaFuncion } from '@/components/funcionalidades/PortadaFuncion';
@@ -82,6 +82,7 @@ export default function PreciosPage() {
     <HubShell fija="precios">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Precios" />
+      <PaginaStructuredData path={PATH} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ofertaLd).replace(/</g, '\\u003c') }} />
 
       <header className="hx-hero pre-cab">

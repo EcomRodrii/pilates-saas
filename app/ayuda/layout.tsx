@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { urlDe } from '@/lib/seo/paginas';
 
-// app/ayuda/page.tsx es 'use client' (buscador interactivo), así que la
-// metadata de la home del Centro de Ayuda vive aquí — mismo motivo que
-// app/recursos/layout.tsx.
+// La metadata de la portada del Centro de Ayuda, que heredan sus categorías y
+// artículos si no escriben la suya.
 export const metadata: Metadata = {
   title: 'Centro de Ayuda — Documentación de Tentare',
   description:

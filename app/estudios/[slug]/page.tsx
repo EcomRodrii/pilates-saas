@@ -46,8 +46,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     alternates: { canonical: url },
     robots: { index: indexable, follow: true },
-    twitter: { card: x.ficha.estudio.foto ? 'summary_large_image' : 'summary', title, description, ...(x.ficha.estudio.foto ? { images: [x.ficha.estudio.foto] } : {}) },
-    openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title, description, url, ...(x.ficha.estudio.foto ? { images: [x.ficha.estudio.foto] } : {}) },
+    twitter: { card: 'summary_large_image', title, description, images: [x.ficha.estudio.foto || '/estudios/opengraph-image'] },
+    openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title, description, url, images: [x.ficha.estudio.foto || '/estudios/opengraph-image'] },
   };
 }
 

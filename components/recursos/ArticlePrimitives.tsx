@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Check } from 'lucide-react';
 import { ACC } from '@/components/landing/theme';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
@@ -8,7 +7,7 @@ export function StatBlock({ eyebrow, stats, note }: { eyebrow: string; eyebrowCo
   return (
     <div style={{ borderTop: '1px solid var(--w-linea)', borderBottom: '1px solid var(--w-linea)', padding: '20px 0', margin: '26px 0' }}>
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--w-texto)', marginBottom: 12 }}>{eyebrow}</div>
-      <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '20px 28px' }}>
         {stats.map((s) => (
           <div key={s.label}>
             <div style={{ fontSize: 28, fontWeight: 600, letterSpacing: '-.03em', color: 'var(--w-texto)' }}>{s.value}</div>
@@ -75,30 +74,5 @@ export function CtaBlock({ title, body, href = '/crear-estudio', cta = CTA_ALTA 
         <a href={href} className="hover:-translate-y-0.5 transition-transform" style={{ display: 'inline-block', fontSize: 16, fontWeight: 700, color: ACC, background: '#fff', padding: '15px 30px', borderRadius: 999 }}>{cta}</a>
       </div>
     </div>
-  );
-}
-
-/**
- * «Sigue leyendo» de las guías con carpeta propia: la MISMA forma que el de los
- * artículos de datos (ArticulosRelacionados, estilos `.art-rel*` en ArticleShell).
- * `categoryColor` ya no se pinta (#2458: sin colores por categoría); se queda en
- * el tipo para no tocar a quien lo pasa.
- */
-export function RelatedLinks({ items }: { items: { href: string; category: string; categoryColor?: string; title: string }[] }) {
-  return (
-    <section aria-labelledby="sigue-leyendo" className="art-rel">
-      <h2 id="sigue-leyendo">Sigue leyendo</h2>
-      <ul className="art-rel-lista">
-        {items.map((it) => (
-          <li key={it.href}>
-            <Link href={it.href} className="art-rel-tarjeta">
-              <span className="art-rel-cat">{it.category}</span>
-              <span className="art-rel-titulo">{it.title}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <p className="art-rel-mas"><Link href="/recursos">Ver todas las guías para tu estudio →</Link></p>
-    </section>
   );
 }

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { LEGAL } from '@/lib/legal-info';
 import { PreferenciasPublicidad } from '@/components/analitica/meta-pixel';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
 const PATH = '/cookies';
@@ -10,12 +12,14 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
-  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
+  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH), images: [IMAGEN_COMPARTIR] },
 };
 
 export default function Cookies() {
   return (
     <>
+      <PageBreadcrumb path={PATH} name="Política de cookies" />
+      <PaginaStructuredData path={PATH} sobre="empresa" />
       <h1>Política de cookies</h1>
       <p className="lead">Qué cookies y tecnologías similares utiliza {LEGAL.dominio} y cómo puedes gestionarlas.</p>
 

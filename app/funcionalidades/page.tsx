@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CalendarDays, CircleDollarSign, CircleHelp, Compass, LayoutGrid, Smartphone, Users } from 'lucide-react';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { AreaHub, CierreHub, Etiqueta, FaqHub, HeroHub, HubShell, type FilaFuncion } from '@/components/web/hub/Hub';
 import { EscenaCobros, EscenaEquipo, EscenaInformes, EscenaAlumnas, EscenaReservas } from '@/components/web/hub/fragmentos';
@@ -106,6 +106,7 @@ export default function FuncionalidadesPage() {
     <HubShell fija="producto">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Funcionalidades" />
+      <PaginaStructuredData path={PATH} tipo="CollectionPage" />
 
       <HeroHub
         etiqueta={<Etiqueta icono={<Compass size={16} strokeWidth={1.6} />}>Producto</Etiqueta>}

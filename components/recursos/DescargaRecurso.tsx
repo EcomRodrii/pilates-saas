@@ -7,13 +7,14 @@ import { captchaGastado } from '@/lib/auth/captcha-usado';
 import { CAMPO_TRAMPA } from '@/lib/auth/trampa-bots';
 import { EMAIL_VALIDO, TEXTO_CONSENTIMIENTO_NOVEDADES } from '@/lib/recursos/descargas';
 import { capturarEvento } from '@/lib/posthog-cliente';
-import { ACC } from '@/components/landing/theme';
 
 // El recuadro «descárgala a cambio del email» de una guía (lib/recursos/descargas.ts).
 //
 // ⚠️ La casilla de novedades va SIN marcar y aparte del botón: descargar no es
 // consentir. Su texto sale de la misma constante que guarda el servidor, para
 // que lo guardado sea exactamente lo que se enseñó.
+//
+// Sus estilos (`.blg-descarga`) están en blog.css. `enBanda` es la versión sin caja del pie de las guías y del listado.
 
 type Estado =
   | { tipo: 'libre' }
@@ -23,7 +24,7 @@ type Estado =
 
 const FALLO_RED = 'No hemos podido enviártela. Revisa tu conexión y vuelve a intentarlo.';
 
-export function DescargaRecurso(props: { recurso: string; formato: string; llamada: string; promesa: string }) {
+export function DescargaRecurso(props: { recurso: string; formato: string; llamada: string; promesa: string; enBanda?: boolean }) {
   const id = useId();
   const { widget: captcha, pedirToken } = useCaptcha();
   const [email, setEmail] = useState('');
@@ -79,56 +80,28 @@ export function DescargaRecurso(props: { recurso: string; formato: string; llama
   const enviando = estado.tipo === 'enviando';
 
   return (
-    <section
-      aria-labelledby={`${id}-t`}
-      style={{ background: '#fff', border: '1px solid #E0E5D0', borderRadius: 20, padding: 'clamp(18px,3vw,26px)', margin: '26px 0' }}
-    >
-      <p style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 600, color: 'var(--w-texto-3)' }}>
-        Plantilla en {props.formato}
-      </p>
-      <h3 id={`${id}-t`} style={{ margin: '0 0 6px', fontSize: 19, fontWeight: 600, letterSpacing: '-.02em' }}>{props.llamada}</h3>
+    <section aria-labelledby={`${id}-t`} className={props.enBanda ? 'blg-descarga blg-descarga--banda' : 'blg-descarga'}>
+      <p className="blg-descarga-formato">Plantilla en {props.formato}</p>
+      <h3 id={`${id}-t`}>{props.llamada}</h3>
 
       {estado.tipo === 'enviado' ? (
-        <div role="status" style={{ marginTop: 12 }}>
-          <p style={{ margin: '0 0 6px', fontSize: 15, lineHeight: 1.55 }}>
+        <div role="status">
+          <p>
             Te la hemos enviado a <strong>{estado.email}</strong>. Si no la ves en unos minutos, mira en spam o en promociones.
           </p>
-          {estado.novedades && (
-            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, color: '#5A5A52' }}>
-              Si es la primera vez que pides las novedades, confírmalas con el botón del correo.
-            </p>
-          )}
+          {estado.novedades && <p>Si es la primera vez que pides las novedades, confírmalas con el botón del correo.</p>}
         </div>
       ) : (
-        <form onSubmit={enviar} noValidate style={{ marginTop: 6 }}>
-          <p style={{ margin: '0 0 16px', fontSize: 14.5, lineHeight: 1.55, color: '#5A5A52' }}>{props.promesa}</p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
-            <label htmlFor={`${id}-email`} style={{ display: 'block' }}>
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, marginBottom: 6 }}>Tu email</span>
-              <input
-                id={`${id}-email`}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                style={{ width: '100%', fontSize: 16, padding: '10px 12px', borderRadius: 12, border: '1px solid #D6D6CE', background: '#FAFAF7' }}
-              />
+        <form onSubmit={enviar} noValidate>
+          <p>{props.promesa}</p>
+          <div className="blg-descarga-campos">
+            <label htmlFor={`${id}-email`}>
+              Tu email
+              <input id={`${id}-email`} type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <label htmlFor={`${id}-estudio`} style={{ display: 'block' }}>
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, marginBottom: 6 }}>
-                Nombre de tu estudio <span style={{ fontWeight: 400, color: '#6B6B63' }}>(opcional)</span>
-              </span>
-              <input
-                id={`${id}-estudio`}
-                type="text"
-                autoComplete="organization"
-                maxLength={120}
-                value={estudio}
-                onChange={(e) => setEstudio(e.target.value)}
-                style={{ width: '100%', fontSize: 16, padding: '10px 12px', borderRadius: 12, border: '1px solid #D6D6CE', background: '#FAFAF7' }}
-              />
+            <label htmlFor={`${id}-estudio`}>
+              Nombre de tu estudio <i>(opcional)</i>
+              <input id={`${id}-estudio`} type="text" autoComplete="organization" maxLength={120} value={estudio} onChange={(e) => setEstudio(e.target.value)} />
             </label>
           </div>
 
@@ -140,36 +113,21 @@ export function DescargaRecurso(props: { recurso: string; formato: string; llama
             </label>
           </div>
 
-          <label htmlFor={`${id}-novedades`} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 14, fontSize: 14, lineHeight: 1.5, cursor: 'pointer' }}>
-            <input
-              id={`${id}-novedades`}
-              type="checkbox"
-              checked={novedades}
-              onChange={(e) => setNovedades(e.target.checked)}
-              style={{ marginTop: 3, width: 18, height: 18, flex: '0 0 auto', accentColor: ACC }}
-            />
+          <label htmlFor={`${id}-novedades`} className="blg-descarga-novedades">
+            <input id={`${id}-novedades`} type="checkbox" checked={novedades} onChange={(e) => setNovedades(e.target.checked)} />
             <span>{TEXTO_CONSENTIMIENTO_NOVEDADES}</span>
           </label>
 
           {captcha}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', marginTop: 16 }}>
-            <button
-              type="submit"
-              disabled={enviando}
-              style={{ background: ACC, color: '#fff', border: 0, borderRadius: 999, padding: '12px 22px', fontSize: 15, fontWeight: 700, cursor: enviando ? 'wait' : 'pointer', opacity: enviando ? 0.75 : 1 }}
-            >
-              {enviando ? 'Enviando…' : 'Enviármela'}
-            </button>
-            <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: '#6B6B63' }}>
-              Usamos tu email para enviarte la plantilla. Más información en la{' '}
-              <Link href="/privacidad" style={{ color: ACC }}>política de privacidad</Link>.
+          <div className="blg-descarga-pie">
+            <button type="submit" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviármela'}</button>
+            <p>
+              Usamos tu email para enviarte la plantilla. Más información en la <Link href="/privacidad">política de privacidad</Link>.
             </p>
           </div>
 
-          {estado.tipo === 'error' && (
-            <p role="alert" style={{ margin: '12px 0 0', fontSize: 14, color: '#A13A2A' }}>{estado.mensaje}</p>
-          )}
+          {estado.tipo === 'error' && <p role="alert" className="blg-descarga-error">{estado.mensaje}</p>}
         </form>
       )}
     </section>

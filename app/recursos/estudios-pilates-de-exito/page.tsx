@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
-import { ArticleShell } from '@/components/recursos/ArticleShell';
-import { fechaModificada, guia } from '@/lib/recursos/guias';
+import { ArticleShell, CajaEmpieza, FotosDeSeccion } from '@/components/recursos/ArticleShell';
+import { imagenesOpenGraph } from '@/lib/recursos/imagenes';
+import { guia } from '@/lib/recursos/guias';
 import { openGraphGuia } from '@/lib/recursos/schema';
 import { ArticleFaq } from '@/components/recursos/ArticleFaq';
 import { PageShell } from '@/components/recursos/PageShell';
-import { Callout, Checklist, CtaBlock, RelatedLinks, StatBlock } from '@/components/recursos/ArticlePrimitives';
+import { Callout, Checklist, StatBlock } from '@/components/recursos/ArticlePrimitives';
 import { ArticleStructuredData, FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { urlDe, paginaDe } from '@/lib/seo/paginas';
 
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
     url: urlDe('/recursos/estudios-pilates-de-exito'),
     ...openGraphGuia(GUIA.slug),
   },
+  twitter: { card: 'summary_large_image', images: imagenesOpenGraph(GUIA.slug) },
 };
 
 const TOC = [
@@ -63,16 +65,19 @@ export default function EstudiosPilatesExitoPage() {
       />
       <FaqStructuredData items={FAQ} />
       <ArticleShell
-        category={GUIA.seccion}
+        slug={GUIA.slug}
         title="Qué puedes aprender de los estudios de pilates que más crecen"
         intro="Con datos reales de las cadenas que más facturan en EE. UU. y del mercado español: qué hacen distinto — y qué puede aplicar mañana un estudio con dos salas y un equipo de cuatro personas."
         readTime={`${GUIA.lectura} min de lectura`}
-        actualizado={fechaModificada(GUIA)}
         toc={TOC}
+        cta={{ titulo: 'La gestión que protege tu retención, sin el presupuesto de una cadena', texto: 'Tentare cubre reservas, cobros y equipo — y busca quién cubre una baja de instructor sin que tengas que hacer una sola llamada.' }}
       >
-        <p style={{ fontSize: 19, lineHeight: 1.6, color: '#1A1A1A' }}>
+        <section aria-label="En resumen"><p className="art-lead">
           El pilates ha dejado de ser el hobby discreto de unos pocos clientes fieles. Se ha convertido en un negocio que atrae inversión, se consolida como cualquier sector maduro y compite por los mismos clientes con presupuestos muy distintos. Esta guía reúne datos públicos de las cadenas más grandes del mundo y del mercado español para sacar lecciones que sirven igual a un estudio de dos salas que a una franquicia de setecientas.
-        </p>
+        </p></section>
+
+        <FotosDeSeccion slug={GUIA.slug} seccion="inicio" />
+        <CajaEmpieza />
 
         <h2 id="s1">Un sector que atrae capital de verdad</h2>
         <p>
@@ -161,20 +166,12 @@ export default function EstudiosPilatesExitoPage() {
           ]}
         />
 
-        <h2 id="s7">Preguntas frecuentes</h2>
-        <ArticleFaq items={FAQ} />
+        <section className="art-faq" aria-labelledby="s7">
+          <h2 id="s7">Preguntas frecuentes</h2>
+          <ArticleFaq items={FAQ} abiertas />
+        </section>
 
-        <CtaBlock
-          title="La gestión que protege tu retención, sin el presupuesto de una cadena"
-          body="Tentare cubre reservas, cobros y equipo — y busca quién cubre una baja de instructor sin que tengas que hacer una sola llamada."
-        />
 
-        <RelatedLinks
-          items={[
-            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#4E9E7F', title: 'Cómo cubrir una baja de instructor sin hacer una llamada' },
-            { href: '/recursos/precios-reformer-mat', category: 'Rentabilidad', categoryColor: '#3E7C86', title: 'Reformer vs. mat: cómo poner precio a cada clase' },
-          ]}
-        />
       </ArticleShell>
     </PageShell>
   );

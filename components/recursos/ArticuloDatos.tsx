@@ -1,32 +1,28 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
-import { ArticleShell, type TocItem } from '@/components/recursos/ArticleShell';
+import { ArticleShell, CajaEmpieza, FotosDeSeccion } from '@/components/recursos/ArticleShell';
+import type { TocItem } from '@/components/recursos/IndiceArticulo';
 import { PageShell } from '@/components/recursos/PageShell';
 import { ArticleFaq } from '@/components/recursos/ArticleFaq';
-import { Callout, CtaBlock, StatBlock } from '@/components/recursos/ArticlePrimitives';
-import { ArticulosRelacionados } from '@/components/recursos/ArticulosRelacionados';
+import { Callout, StatBlock } from '@/components/recursos/ArticlePrimitives';
 import { TextoMarcado } from '@/components/recursos/TextoMarcado';
-import { PortadaCabecera } from '@/components/recursos/PortadaCabecera';
-import { portadaArticulo } from '@/lib/recursos/articulos/portadas';
 import { CalculadoraRentabilidad } from '@/components/recursos/CalculadoraRentabilidad';
 import { CalculadoraBonos } from '@/components/recursos/CalculadoraBonos';
 import { PreparadorPruebaSoftware } from '@/components/recursos/PreparadorPruebaSoftware';
 import { DescargaRecurso } from '@/components/recursos/DescargaRecurso';
 import { RECURSOS_DESCARGABLES } from '@/lib/recursos/descargas';
 import { captchaDeServidorListo } from '@/lib/auth/captcha-servidor';
-import { fechaArticulo, minutosLectura } from '@/lib/recursos/articulos';
+import { minutosLectura } from '@/lib/recursos/articulos';
 import { articuloLd, faqLd, migasLd, textoPlano } from '@/lib/recursos/articulos/schema';
 import { contarPalabras } from '@/lib/recursos/articulos/validar';
-import { ARTICULOS_META } from '@/lib/recursos/articulos/meta';
-import { elegirRelacionados, relacionadasDeProducto } from '@/lib/recursos/articulos/relacionados';
 import { recursoIntermedio, seccionDeLaLlamada } from '@/lib/recursos/articulos/recursos-intermedios';
-import { PAGINAS, urlDe } from '@/lib/seo/paginas';
+import { urlDe } from '@/lib/seo/paginas';
 import type { Articulo, Bloque } from '@/lib/recursos/articulos/tipos';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
 
 // Pinta un artículo de /recursos escrito como datos (lib/recursos/articulos).
-// Todo lo que no es contenido —JSON-LD, índice, «En resumen», FAQ, fuentes,
-// enlaces relacionados y llamada a la acción— sale de aquí, igual en todos.
+// Todo lo que no es contenido —JSON-LD, índice, «En resumen», fotos, FAQ,
+// fuentes y llamada a la acción— sale de aquí y de ArticleShell, igual en todos.
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const fechaLarga = (f: string) => { const [a, m, d] = f.split('-'); return `${Number(d)} de ${MESES[Number(m) - 1]} de ${a}`; };
@@ -42,65 +38,61 @@ function BloqueArticulo({ b }: { b: Bloque }) {
     case 'lista': {
       const Lista = b.ordenada ? 'ol' : 'ul';
       return (
-        <Lista style={{ paddingLeft: 22, margin: '14px 0 20px', lineHeight: 1.6 }}>
-          {b.items.map((it, i) => <li key={i} style={{ margin: '6px 0' }}><TextoMarcado texto={it} /></li>)}
+        <Lista>
+          {b.items.map((it, i) => <li key={i}><TextoMarcado texto={it} /></li>)}
         </Lista>
       );
     }
     case 'pasos':
       return (
-        <ol style={{ paddingLeft: 22, margin: '14px 0 22px' }}>
+        <ol>
           {b.items.map((it, i) => (
-            <li key={i} style={{ margin: '0 0 12px' }}>
+            <li key={i}>
               <strong>{it.titulo}.</strong> <TextoMarcado texto={it.texto} />
             </li>
           ))}
         </ol>
       );
     case 'tabla': {
-      // Con más de tres columnas, en el móvil cada fila pasa a ser una tarjeta
-      // con la etiqueta de su columna (ArticleShell, `.art-tabla--ancha`): una
-      // tabla que se desliza de lado no se lee en un teléfono. Los `role`
-      // explícitos conservan la tabla para un lector de pantalla aunque el CSS
-      // cambie su `display`.
-      const ancha = b.cabecera.length > 3;
+      // Con más de tres columnas, en el móvil cada fila pasa a ser una tarjeta con la etiqueta de su columna (blog.css,
+      // `.art-tabla--ancha`): una tabla que se desliza de lado no se lee en un teléfono. Los `role` explícitos conservan la
+      // tabla para un lector de pantalla aunque el CSS cambie su `display`.
       return (
-        <figure style={{ margin: '22px 0' }}>
-          <div className="art-tabla-marco" style={{ overflowX: 'auto', border: '1px solid var(--w-linea)', borderRadius: 16, background: 'var(--w-papel)' }}>
-            <table role="table" className={ancha ? 'art-tabla art-tabla--ancha' : 'art-tabla'} style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+        <figure>
+          <div className="art-tabla-marco">
+            <table role="table" className={b.cabecera.length > 3 ? 'art-tabla art-tabla--ancha' : 'art-tabla'}>
               <thead role="rowgroup">
-                <tr role="row" style={{ background: 'var(--w-cream)' }}>
-                  {b.cabecera.map((c) => (
-                    <th key={c} role="columnheader" scope="col" style={{ textAlign: 'left', padding: '11px 14px', fontSize: 13, color: 'var(--w-texto-2)', fontWeight: 600, borderBottom: '1px solid var(--w-linea)' }}>{c}</th>
-                  ))}
-                </tr>
+                <tr role="row">{b.cabecera.map((c) => <th key={c} role="columnheader" scope="col">{c}</th>)}</tr>
               </thead>
               <tbody role="rowgroup">
                 {b.filas.map((f, i) => (
-                  <tr key={i} role="row" style={{ borderBottom: i < b.filas.length - 1 ? '1px solid var(--w-linea)' : undefined }}>
-                    {f.map((c, j) => (
-                      <td key={j} role="cell" data-columna={b.cabecera[j] || undefined} style={{ padding: '11px 14px', verticalAlign: 'top', lineHeight: 1.45, fontWeight: j === 0 ? 600 : 400, color: 'var(--w-texto)' }}><TextoMarcado texto={c} /></td>
-                    ))}
+                  <tr key={i} role="row">
+                    {f.map((c, j) => <td key={j} role="cell" data-columna={b.cabecera[j] || undefined}><TextoMarcado texto={c} /></td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          {b.nota && <figcaption style={{ fontSize: 13, color: 'var(--w-texto-3)', marginTop: 8, lineHeight: 1.5 }}><TextoMarcado texto={b.nota} /></figcaption>}
+          {b.nota && <figcaption><TextoMarcado texto={b.nota} /></figcaption>}
         </figure>
       );
     }
     case 'nota':
       return <Callout title={b.titulo}><TextoMarcado texto={b.texto} /></Callout>;
     case 'producto':
-      return <CtaBlock title={b.titulo} body={textoPlano(b.texto)} cta={`${CTA_ALTA} →`} />;
+      return (
+        <div className="blg-caja">
+          <h3>{b.titulo}</h3>
+          <p>{textoPlano(b.texto)}</p>
+          <Link href="/crear-estudio" className="blg-boton">{CTA_ALTA}</Link>
+        </div>
+      );
     case 'llamada':
       return (
-        <aside style={{ borderLeft: '3px solid var(--w-olive)', padding: '2px 0 2px 18px', margin: '26px 0' }}>
-          <p style={{ margin: 0, fontSize: 17, lineHeight: 1.65, color: 'var(--w-texto)' }}>
+        <aside className="art-recurso">
+          <p>
             <TextoMarcado texto={b.texto} />{' '}
-            <Link href="/crear-estudio" style={{ color: 'var(--w-olive)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>Empieza gratis con Tentare</Link>
-            {' '}o <Link href="/precios" style={{ color: 'var(--w-olive)', textDecoration: 'underline', textUnderlineOffset: 3 }}>mira los precios</Link>.
+            <Link href="/crear-estudio">Empieza gratis con Tentare</Link> o <Link href="/precios">mira los precios</Link>.
           </p>
         </aside>
       );
@@ -128,13 +120,6 @@ export function ArticuloDatos({ a }: { a: Articulo }) {
     { id: 'preguntas-frecuentes', label: 'Preguntas frecuentes' },
     ...(a.fuentes.length ? [{ id: 'fuentes', label: 'Fuentes' }] : []),
   ];
-  // «Sigue leyendo»: tres artículos (relacionados.ts) y, aparte, las páginas de
-  // producto que el artículo ya enlazaba en `relacionadas`.
-  const relacionados = elegirRelacionados(a.slug, ARTICULOS_META);
-  const deProducto = relacionadasDeProducto(a, ARTICULOS_META).map((href) => ({
-    href,
-    etiqueta: PAGINAS.find((x) => x.path === href)?.etiqueta ?? href,
-  }));
   // La llamada a mitad de texto, solo donde hay un recurso relevante (recursos-intermedios.ts).
   const recurso = recursoIntermedio(a.slug);
   const trasSeccion = recurso ? seccionDeLaLlamada(a) : -1;
@@ -145,26 +130,33 @@ export function ArticuloDatos({ a }: { a: Articulo }) {
       <Ld data={articuloLd(a)} />
       <Ld data={faqLd(a)} />
       <ArticleShell
-        category={a.seccion}
+        slug={a.slug}
         title={a.titulo}
         intro={textoPlano(a.entradilla)}
         readTime={`${minutosLectura(contarPalabras(a))} min de lectura`}
-        actualizado={fechaArticulo(a)}
         toc={toc}
+        cta={{ ...a.cta, texto: textoPlano(a.cta.texto) }}
+        descargas={a.secciones.flatMap((s) => s.bloques).flatMap((b) => (b.t === 'descarga' ? [b.recurso] : []))}
       >
-        {portadaArticulo(a.slug) && <PortadaCabecera portada={portadaArticulo(a.slug)!} titulo={a.titulo} />}
-
         {/* La respuesta directa, arriba del todo: es lo que citan los fragmentos
             destacados y las IA. Sin caja ni etiqueta: un primer párrafo. */}
         <section aria-label="En resumen">
           <p className="art-lead"><TextoMarcado texto={a.respuesta} /></p>
         </section>
+        <FotosDeSeccion slug={a.slug} seccion="inicio" />
+        <CajaEmpieza />
 
         {a.secciones.map((s, n) => (
           <Fragment key={s.id}>
             <section aria-labelledby={s.id}>
               <h2 id={s.id}>{s.titulo}</h2>
-              {s.bloques.map((b, i) => <BloqueArticulo key={i} b={b} />)}
+              {/* La foto de una sección va detrás de su primer bloque: junto al texto del que habla. */}
+              {s.bloques.map((b, i) => (
+                <Fragment key={i}>
+                  <BloqueArticulo b={b} />
+                  {i === 0 && <FotosDeSeccion slug={a.slug} seccion={s.id} />}
+                </Fragment>
+              ))}
             </section>
             {recurso && n === trasSeccion && (
               <aside className="art-recurso">
@@ -177,27 +169,21 @@ export function ArticuloDatos({ a }: { a: Articulo }) {
           </Fragment>
         ))}
 
-        <h2 id="preguntas-frecuentes">Preguntas frecuentes</h2>
-        <ArticleFaq items={a.faq.map((f) => ({ q: textoPlano(f.q), a: textoPlano(f.a) }))} />
+        <section className="art-faq" aria-labelledby="preguntas-frecuentes">
+          <h2 id="preguntas-frecuentes">Preguntas frecuentes</h2>
+          <ArticleFaq items={a.faq.map((f) => ({ q: textoPlano(f.q), a: textoPlano(f.a) }))} abiertas />
+        </section>
 
         {a.fuentes.length > 0 && (
-          <>
+          <section className="art-fuentes" aria-labelledby="fuentes">
             <h2 id="fuentes">Fuentes</h2>
-            <ol style={{ paddingLeft: 22, fontSize: 14, lineHeight: 1.55, color: 'var(--w-texto-2)' }}>
+            <ol>
               {a.fuentes.map((f) => (
-                <li key={f.url} style={{ margin: '6px 0' }}>
-                  <a href={f.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--w-texto-2)', textDecoration: 'underline', textUnderlineOffset: 3 }}>{f.titulo}</a>
-                  <span style={{ color: 'var(--w-texto-3)' }}> · consultada el {fechaLarga(f.consultada)}</span>
-                </li>
+                <li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer">{f.titulo}</a> · consultada el {fechaLarga(f.consultada)}</li>
               ))}
             </ol>
-          </>
+          </section>
         )}
-
-        {a.cta.enlace
-          ? <CtaBlock title={a.cta.titulo} body={textoPlano(a.cta.texto)} href={a.cta.enlace.href} cta={a.cta.enlace.texto} />
-          : <CtaBlock title={a.cta.titulo} body={textoPlano(a.cta.texto)} cta={`${CTA_ALTA} →`} />}
-        <ArticulosRelacionados articulos={relacionados} deProducto={deProducto} />
       </ArticleShell>
     </PageShell>
   );
