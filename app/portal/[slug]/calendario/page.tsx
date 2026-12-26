@@ -9,6 +9,7 @@ import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { getBonos, getClases, getInstructoras, getReservas } from '@/lib/student/datos';
 import { bonoParaClase } from '@/lib/student/bono-cubre';
 import { disponibilidad } from '@/lib/student/maquina-reserva';
+import { tienePlaza } from '@/lib/student/plaza';
 import { etiquetaDia, hoyISO } from '@/lib/student/formato';
 import { Calendar } from '@/components/student/domain/Calendar';
 import { ClassCard } from '@/components/student/domain/ClassCard';
@@ -36,7 +37,7 @@ export default function CalendarioPage() {
   useAforoEnVivoPortal(estudio.slug, estudio.id, refrescar);
 
   const reservadas = (data?.reservas ?? [])
-    .filter((r) => r.estado === 'confirmada')
+    .filter((r) => tienePlaza(r.estado))
     .map((r) => data?.clases.find((c) => c.id === r.claseId)?.fecha)
     .filter((f): f is string => Boolean(f));
 

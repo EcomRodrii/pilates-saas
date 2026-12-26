@@ -30,6 +30,7 @@ import { enVistaPreviaDelPanel, useEnVistaPreviaDelPanel } from '@/lib/student/v
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
 import { clasesConPlazaProximas, esRecienLlegada } from '@/lib/student/momento-inicio';
+import { plazaPorDelante } from '@/lib/student/plaza';
 import { PrimeraClaseCard } from '@/components/student/domain/PrimeraClaseCard';
 import { QueTalLaClase } from '@/components/student/domain/QueTalLaClase';
 import { InicioNuevo } from '@/components/student/domain/InicioNuevo';
@@ -98,7 +99,7 @@ export default function InicioPage() {
   // mensual gana» y el bono que el servidor gastaría primero, con su saldo de `saldoBono`.
   const loTengo = data ? loQueTengo({ bonos: data.bonos, plazas: data.plazaFija.plazas, recuperaciones: data.plazaFija.recuperaciones }) : null;
 
-  // La próxima: de sus reservas confirmadas, la primera que aún no ha pasado.
+  // La próxima: de las clases en las que tiene plaza, la primera que aún no ha pasado.
   // El paquete no filtra por fecha porque sus datos de ejemplo son siempre
   // futuros; con datos reales, sin ese filtro «tu próxima clase» sería la
   // primera de su historial.
@@ -113,11 +114,9 @@ export default function InicioPage() {
   // mirar el reloj, así que antes de hidratar (`ahoraMs === null`) la tarjeta
   // sigue saliendo igual que siempre en vez de desaparecer.
   const proxima = data?.reservas
-    .filter((r) => r.estado === 'confirmada')
     .map((r) => ({ r, c: data.clases.find((c) => c.id === r.claseId) }))
     .filter((x): x is { r: (typeof x)['r']; c: NonNullable<(typeof x)['c']> } => Boolean(x.c))
-    .filter((x) => x.c.fecha >= hoy)
-    .filter((x) => !yaTermino(x.c, ahoraMs))
+    .filter((x) => plazaPorDelante(x.r.estado, x.c, hoy, ahoraMs))
     .sort((a, b) => (a.c.fecha + a.c.hora).localeCompare(b.c.fecha + b.c.hora))[0];
 
   // El widget de iOS «Mi próxima clase» (en la web no hace nada): con lo que Inicio ya cargó.

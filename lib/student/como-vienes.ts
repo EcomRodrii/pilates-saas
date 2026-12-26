@@ -11,6 +11,7 @@ import { euros } from './formato.ts';
 import { textoSaldoBono, textoTopes } from './saldo-bono.ts';
 import { hayALaVentaQueCubra, type PlanTienda } from './tienda.ts';
 import { precioDeCuota, type ComoVieneSinBono, type TonoPago } from './como-se-paga.ts';
+import { tienePlaza } from './plaza.ts';
 import type { Bono, Clase, Disponibilidad, Reserva } from './tipos.ts';
 
 import { esReservaPlazaFija } from '../reservas/plaza-fija-id.ts';
@@ -49,10 +50,10 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
   recuperaciones?: number;
 }): ComoVienesVista | null {
   // La suya, con el mismo criterio que `disponibilidad()` (estados proyectados, en minúscula).
-  const mia = reservas.find((r) => r.claseId === clase.id && (r.estado === 'confirmada' || r.estado === 'en-espera'));
+  const mia = reservas.find((r) => r.claseId === clase.id && (tienePlaza(r.estado) || r.estado === 'en-espera'));
   const pagaria = bonoParaClase(bonos, clase.tipoClaseId);
 
-  if (mia?.estado === 'confirmada') {
+  if (mia && tienePlaza(mia.estado)) {
     // De una reserva YA hecha solo se sabe con certeza con qué viene si es de su clase fija. «Incluida en tu cuota»,
     // solo si hay una cuota que la cubre: sin ella, el barrido nocturno cancela las `res-pf-` (no se promete nada).
     if (esReservaPlazaFija(mia.id)) {

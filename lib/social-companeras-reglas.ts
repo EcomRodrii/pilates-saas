@@ -18,7 +18,8 @@ export function esIdSociaValido(id: unknown): id is string {
 
 // "Compartir clase": las dos con reserva CONFIRMADA (futura o en curso) o
 // ASISTIDA en la misma sesión. Es el mismo criterio que `social/clase/[sesionId]`
-// (reservas CONFIRMADA de la sesión), más las pasadas a las que fueron de verdad.
+// (que usa esta misma lista: a quien ya le pasaron lista sigue yendo a la clase),
+// más las pasadas a las que fueron de verdad.
 // NO_ASISTIO, CANCELADA, LISTA_ESPERA y PENDIENTE_APROBACION no cuentan: nunca
 // coincidieron en la sala.
 export const ESTADOS_CLASE_COMPARTIDA = ['CONFIRMADA', 'ASISTIDA'] as const;

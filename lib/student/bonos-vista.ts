@@ -9,6 +9,7 @@ import { euros, fechaCorta } from './formato.ts';
 import { cubreTipo, esCuota } from './bono-cubre.ts';
 import { saldoBono } from './saldo-bono.ts';
 import { pagosPendientes } from './pagos-agrupados.ts';
+import { plazaPorDelante } from './plaza.ts';
 import type { Bono, Clase, Pago, Reserva } from './tipos.ts';
 import type { ProductoTienda } from './tienda.ts';
 
@@ -29,7 +30,7 @@ export function esBonoDeSesiones(b: Bono): boolean {
 }
 
 /**
- * Sus próximas clases YA pagadas con ESTE bono: confirmadas, sin terminar y con `bonoId` igual (lo escribe
+ * Sus próximas clases YA pagadas con ESTE bono: con plaza, sin terminar y con `bonoId` igual (lo escribe
  * `reservar_plaza` en `reservas.bono_suscripcion_id`). Una reserva sin ese dato (importada, anterior al rastreo) no se
  * atribuye a ningún bono. Ya están descontadas del saldo: se dicen para que no las cuente dos veces.
  */
@@ -40,10 +41,9 @@ export function reservadasConBono(
 ): Pick<Clase, 'id' | 'fecha' | 'hora' | 'inicio' | 'fin'>[] {
   const porId = new Map(clases.map((c) => [c.id, c]));
   return reservas
-    .filter((r) => r.estado === 'confirmada' && r.bonoId === bonoId)
-    .map((r) => porId.get(r.claseId))
+    .filter((r) => r.bonoId === bonoId)
+    .map((r) => { const c = porId.get(r.claseId); return c && plazaPorDelante(r.estado, c, hoy, ahoraMs) ? c : undefined; })
     .filter((c): c is NonNullable<typeof c> => !!c)
-    .filter((c) => (ahoraMs === null ? c.fecha >= hoy : Date.parse(c.fin) > ahoraMs))
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { ESTADOS_CLASE_COMPARTIDA } from '@/lib/social-companeras-reglas';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     .from('reservas')
     .select('socio_id')
     .eq('sesion_id', sesionId)
-    .eq('estado', 'CONFIRMADA');
+    .in('estado', ESTADOS_CLASE_COMPARTIDA);
   if (errorReservas) {
     return errorInterno('public/social/clase:GET', errorReservas, 'No se ha podido cargar quién va a esta clase.');
   }
