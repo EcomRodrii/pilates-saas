@@ -179,5 +179,5 @@ export function leerEstados(config: Record<string, string>): Partial<Record<Tipo
 
 /** Claves que solo escribe el servidor en una conexión hecha por Meta: lo que mande el navegador no las pisa. */
 export const CLAVES_DEL_SERVIDOR: readonly string[] = [
-  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos',
+  ...PLANTILLAS.flatMap((p) => [p.claveAprobada, p.claveNombre]), CLAVE_ESTADOS, 'registrado', 'registroPendiente', 'registroIntentos', 'registroHistorial', 'registroBloqueado', 'registroDiscrepancia', 'mensajesAutomaticos', 'plantillasRevisarEn', 'plantillasFallos',
 ];

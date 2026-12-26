@@ -127,7 +127,11 @@ export async function PUT(req: NextRequest) {
   let config = cuerpo.config;
   let verificada: boolean | undefined;
   if (tipo === 'WHATSAPP') {
-    if (!cuerpo.activo) config = {};
+    if (!cuerpo.activo) {
+      // El historial de registros sobrevive a desconectar: el límite de Meta también.
+      const { registroHistorial } = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
+      config = registroHistorial ? { registroHistorial } : {};
+    }
     else return guardarPreferenciasWhatsapp(sesion.studioId, config, cuerpo.reiniciarSalud === true);
   }
   if (tipo === 'URBAN_SPORTS_CLUB') {

@@ -99,7 +99,8 @@ for (const [caso, enLaApp, esperados] of [['número solo de la API', false, 1], 
       if (url.pathname.endsWith('/register')) { registros.push(JSON.parse(String(init?.body))); return json({ success: true }); }
       if (url.pathname.endsWith('/subscribed_apps')) return json({ data: [{ whatsapp_business_api_data: { id: 'app-1' } }], success: true });
       if (url.pathname.endsWith('/phone_numbers')) return json({ data: [{ id: '222' }] });
-      return json({ id: 'x', verified_name: 'Estudio ficticio', is_on_biz_app: enLaApp });
+      // El número nace PENDING y pasa a CONNECTED al registrarlo.
+      return json({ id: 'x', verified_name: 'Estudio ficticio', is_on_biz_app: enLaApp, status: registros.length ? 'CONNECTED' : 'PENDING' });
     }) as typeof fetch;
     try {
       await POST(new Peticion('https://prueba.invalid/api/integrations/whatsapp/embedded-signup', {

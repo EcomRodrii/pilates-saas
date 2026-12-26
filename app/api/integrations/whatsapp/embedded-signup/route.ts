@@ -5,8 +5,9 @@ import {
 } from '@/lib/whatsapp';
 import { sincronizarPlantillas } from '@/lib/whatsapp-plantillas-servidor';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
+import { textoPendiente } from '@/lib/whatsapp-registro';
 import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
-import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
+import { dbGuardarConexionWhatsappEmbeddedSignup, dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
@@ -97,14 +98,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'No hemos cambiado tu conexión actual: Meta no ha confirmado la nueva. Vuelve a intentarlo.' }, { status: 409 });
     }
   }
+  // Si el alta dijo coexistencia y Meta no lo confirma, manda la prudencia: no se sabe, y no se registra.
+  const discrepancia = body?.coexistencia === true && verificacion.coexistencia !== 'si';
+  const coexistencia = discrepancia ? 'desconocida' as const : verificacion.coexistencia;
   const guardado = await dbGuardarConexionWhatsappEmbeddedSignup(sesion.studioId, {
+    discrepancia,
     token: cambio.token,
     phoneNumberId,
     wabaId,
     businessId: body?.businessId?.trim() || null,
     displayPhoneNumber: validacion.displayPhoneNumber,
     verifiedName: validacion.verifiedName,
-    coexistencia: verificacion.coexistencia,
+    coexistencia,
   });
   if (!guardado.ok) {
     // 409 solo para el conflicto real (número ya conectado a otro estudio);
@@ -114,16 +119,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: guardado.error }, { status: guardado.conflict ? 409 : 500 });
   }
 
-  // Registrar el número, para que pueda enviar sin que nadie entre en Meta. Solo si Meta confirma que NO está también en la app
-  // WhatsApp Business del móvil (ahí ya está registrado y registrarlo de nuevo se la quitaría).
-  let avisoRegistro: string | null = null;
-  if (verificacion.conectado && verificacion.coexistencia === 'no' && body?.coexistencia !== true
-    && (await asegurarRegistro(sesion.studioId, { alConectar: true })) === 'pendiente') {
-    avisoRegistro = 'WhatsApp está guardado, pero el número aún no está activado para enviar. Se volverá a intentar solo; si ya tenía un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.';
-  }
-  if (verificacion.conectado && verificacion.coexistencia === 'desconocida' && body?.coexistencia !== true) {
-    avisoRegistro = 'WhatsApp está guardado, pero Meta no ha dicho si el número puede enviar ya. Pulsa «Probar conexión» o vuelve a conectar.';
-  }
+  // Registrar el número (o confirmar que ya lo está), para que pueda enviar sin que nadie entre en Meta.
+  const registro = verificacion.conectado ? await asegurarRegistro(sesion.studioId, { alConectar: true }) : 'no-aplica';
+  const avisoRegistro = registro === 'pendiente'
+    ? textoPendiente((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {})
+    : null;
   // Las plantillas se crean solas en su cuenta. Si falla, se reintenta al abrir WhatsApp en Configuración.
   if (verificacion.conectado) await sincronizarPlantillas(sesion.studioId);
 
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
     ok: true,
     connected: verificacion.conectado && !avisoRegistro,
     aviso,
-    coexistencia: verificacion.coexistencia,
+    coexistencia,
     displayPhoneNumber: validacion.displayPhoneNumber,
     verifiedName: validacion.verifiedName,
   });

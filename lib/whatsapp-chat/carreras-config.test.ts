@@ -139,3 +139,13 @@ test('dos callbacks a la vez: solo uno se queda con el registro del número', as
   const r = await Promise.all([reclamar(), reclamar()]);
   assert.deepEqual(r.sort(), [false, true]);
 });
+
+test('I103: desconectar borra la conexión pero no el historial de registros', async () => {
+  const historial = JSON.stringify({ 222: [Date.now()] });
+  fila = conectada({ registroHistorial: historial });
+  const r = await PUT(new Peticion('https://prueba.invalid/api/integrations/config', {
+    method: 'PUT', body: JSON.stringify({ tipo: 'WHATSAPP', activo: false, config: {} }),
+  }) as never);
+  assert.equal(r.status, 200);
+  assert.deepEqual(guardada(), { registroHistorial: historial });
+});

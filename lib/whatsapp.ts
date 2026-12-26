@@ -472,7 +472,7 @@ function sinSecretos(texto: string, token: string): string {
   return texto.split(token).join('[token]').replace(/\bEAA[A-Za-z0-9]{20,}/g, '[token]').replace(/(pin"?[:= ]+"?)\d{6}/gi, '$1[pin]');
 }
 
-async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<{ ok: true } | { ok: false; error: string; codigo?: number }> {
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${ruta}`, {
       method: 'POST',
@@ -480,8 +480,8 @@ async function postGraph(token: string, ruta: string, cuerpo: unknown): Promise<
       body: JSON.stringify(cuerpo),
     });
     if (res.ok) return { ok: true };
-    const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-    return { ok: false, error: sinSecretos(data?.error?.message ?? `WhatsApp API ${res.status}`, token) };
+    const data = (await res.json().catch(() => null)) as { error?: { message?: string; code?: number } } | null;
+    return { ok: false, error: sinSecretos(data?.error?.message ?? `WhatsApp API ${res.status}`, token), codigo: data?.error?.code };
   } catch (e) {
     return { ok: false, error: sinSecretos((e as Error).message, token) };
   }
@@ -545,15 +545,21 @@ export async function comprobarPlantilla(
   return vale ? 'si' : 'no';
 }
 
-/** Registrado en la API de Cloud según Meta. `desconocido` = no ha contestado. */
-export async function numeroRegistradoEnMeta(token: string, phoneId: string): Promise<'si' | 'no' | 'desconocido'> {
+export type EstadoNumero =
+  | { ok: true; estado: string | null; enApp: boolean | null }
+  | { ok: false; sinPermiso: boolean };
+
+/**
+ * `status` del número (Meta: solo `CONNECTED` envía y recibe) y si sigue en la app del móvil. `platform_type` NO prueba que
+ * esté registrado. https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers.md
+ */
+export async function leerEstadoNumero(token: string, phoneId: string): Promise<EstadoNumero> {
   try {
-    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}?fields=platform_type`, {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${phoneId}?fields=status,is_on_biz_app`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) return 'desconocido';
-    const d = (await res.json().catch(() => null)) as { platform_type?: string } | null;
-    if (!d) return 'desconocido';
-    return d.platform_type === 'CLOUD_API' ? 'si' : 'no';
-  } catch { return 'desconocido'; }
+    const d = (await res.json().catch(() => null)) as { status?: string; is_on_biz_app?: boolean; error?: { code?: number } } | null;
+    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190 };
+    return { ok: true, estado: d.status ?? null, enApp: typeof d.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null };
+  } catch { return { ok: false, sinPermiso: false }; }
 }

@@ -64,9 +64,11 @@ export async function sincronizarPlantillasPendientes(): Promise<void> {
   const ahora = new Date().toISOString();
   const conectados = await dbWhatsappPorMeta();
   // Números a medio activar: se reconcilian con Meta (asegurarRegistro decide si toca).
-  for (const { studioId } of conectados.filter((c) => !!c.config.registroPendiente).slice(0, 20)) await asegurarRegistro(studioId);
+  const aMedias = conectados.filter((c) => !!c.config.registroPendiente && !c.config.registroBloqueado);
+  // Al azar: los que no avanzan no pueden quedarse siempre delante.
+  for (const { studioId } of aMedias.sort(() => Math.random() - 0.5).slice(0, 20)) await asegurarRegistro(studioId);
   const pendientes = conectados
-    .filter(({ studioId, config }) => config.mensajesAutomaticos === 'true' && altaWhatsappAutorizada(studioId)
+    .filter(({ studioId, config }) => config.mensajesAutomaticos === 'true' && altaWhatsappAutorizada(studioId) && config.registroBloqueado !== 'permiso'
       && (config.plantillasRevisarEn ?? '') <= ahora)
     .sort((a, b) => (a.config.plantillasRevisarEn ?? '').localeCompare(b.config.plantillasRevisarEn ?? ''));
   for (const { studioId } of pendientes.slice(0, 20)) await sincronizarPlantillas(studioId);

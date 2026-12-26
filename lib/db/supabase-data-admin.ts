@@ -9313,6 +9313,8 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
     businessId: string | null;
     displayPhoneNumber: string | null;
     verifiedName: string | null;
+    /** El alta dijo que va en coexistencia y Meta no lo confirma: no se registra. */
+    discrepancia?: boolean;
     /** Si el número sigue también en la app WhatsApp Business del móvil (verificado contra Meta). */
     coexistencia?: 'si' | 'no' | 'desconocida';
   },
@@ -9351,16 +9353,20 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
         verifiedName: datos.verifiedName ?? '',
         ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
         // Lo aprobado y registrado es de UNA cuenta de WhatsApp: si es otra, se empieza de cero.
-        ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.map((c) => [c, '']))),
+        // El historial de registros es del límite de Meta: no se borra nunca.
+        ...(mismaCuenta ? {} : Object.fromEntries(CLAVES_DEL_SERVIDOR.filter((c) => c !== 'registroHistorial').map((c) => [c, '']))),
         plantillaAprobada: mismaCuenta ? configAnterior.plantillaAprobada ?? 'false' : 'false',
         // Conectar con Meta es pedirlo: a esta conexión Tentare le gestiona los mensajes.
         mensajesAutomaticos: 'true',
-        // Volver a conectar permite intentar el registro otra vez.
+        // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
         registroIntentos: '',
-        // Un registro a medias es de UN número: con otro, o si ahora va en coexistencia, ya no aplica.
-        ...(datos.coexistencia === 'si' || configAnterior.phoneId !== datos.phoneNumberId ? { registroPendiente: '' } : {}),
-        plantillasRevisarEn: '',
-        plantillasFallos: '',
+        registroBloqueado: '',
+        registroDiscrepancia: datos.discrepancia ? 'true' : '',
+        // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
+        ...(datos.coexistencia === 'si' && !datos.discrepancia ? { registroPendiente: '' }
+          : mismaCuenta && configAnterior.registrado === datos.phoneNumberId && !datos.discrepancia ? {}
+            : configAnterior.registroPendiente?.startsWith(`${datos.phoneNumberId}|`) ? {}
+              : { registroPendiente: `${datos.phoneNumberId}|0`, registrado: '' }),
       }, claves).config,
       actualizado_en: new Date().toISOString(),
       // Credenciales nuevas: la salud del token anterior ya no vale (ver mismo

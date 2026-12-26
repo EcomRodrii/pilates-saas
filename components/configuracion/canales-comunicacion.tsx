@@ -1,5 +1,6 @@
 'use client';
 
+import { textoPendiente } from '@/lib/whatsapp-registro';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -490,10 +491,8 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
         {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
-            {guardadas.registroPendiente || (guardadas.coexistencia === 'desconocida' && guardadas.registrado !== guardadas.phoneId) ? (
-              <p role="status" className="text-sm font-medium text-destructive text-pretty">
-                Sin confirmar que el número pueda enviar. Tentare lo vuelve a comprobar solo; si tu número tiene un PIN de verificación en dos pasos, quítalo en WhatsApp Manager y vuelve a conectar.
-              </p>
+            {guardadas.registroPendiente ? (
+              <p role="status" className="text-sm font-medium text-destructive text-pretty">{textoPendiente(guardadas)}</p>
             ) : (
               <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>
             )}
