@@ -239,3 +239,10 @@ test('caducada y con la red lenta: no se vuelve hasta haber pedido el cierre al 
   assert.deepEqual(n.escrito, []);
   n.fin();
 });
+
+// `signOut` puede tardar en volver (espera a pedir el cierre): lo guardado se borra con el aviso de `SIGNED_OUT`, no después.
+test('los datos de quien sale se borran con la sesión, sin esperar al servidor', () => {
+  const trozo = (f: string, desde: string) => { const s = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'); return s.slice(s.indexOf(desde), s.indexOf("signOut({ scope: 'local' })", s.indexOf(desde))); };
+  assert.match(trozo('components/manager/ShellManager.tsx', 'let cerrada = false;'), /'SIGNED_OUT'\) \{[^}]*limpiar\(\)/);
+  assert.match(trozo('lib/auth-context.tsx', 'async function signOut()'), /'SIGNED_OUT'\) limpiar\(\)/);
+});

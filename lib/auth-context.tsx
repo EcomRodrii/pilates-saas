@@ -418,14 +418,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     await soltarDispositivoEnServidor(cabeceras);
     await soltarAvisosDeLaApp(cabeceras);
+    const limpiar = () => {
+      // Multi-tenancy: don't let the next session (anonymous browsing, or a
+      // different account signing in on this device) inherit this user's
+      // resolved studio id. Empty sentinel = matches no tenant.
+      setCurrentStudioId('');
+      // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
+      try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
+    };
+    // Se borra en cuanto la sesión se va, sin esperar a que `signOut` vuelva: puede tardar (lib/db/cerrar-aqui.ts).
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') limpiar(); });
     // Cerrar sesión cierra ESTE dispositivo (lib/auth/cerrar-sesion-local.test.ts).
     await supabase.auth.signOut({ scope: 'local' });
-    // Multi-tenancy: don't let the next session (anonymous browsing, or a
-    // different account signing in on this device) inherit this user's
-    // resolved studio id. Empty sentinel = matches no tenant.
-    setCurrentStudioId('');
-    // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
-    try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
+    subscription.unsubscribe();
+    limpiar();
   }
 
   // Fase 1 del perfil de la propietaria (sin fila en `instructores`, que es

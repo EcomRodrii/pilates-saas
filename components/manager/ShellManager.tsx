@@ -294,13 +294,14 @@ export function ShellManager({ children }: { children: ReactNode }) {
     await callarDispositivo();
     // ⚠️ Solo su aviso dice que la sesión ya no está en este dispositivo (lib/db/cerrar-aqui.ts la quita también sin red): si
     // se apagara el kiosco sin él, bastaría recargar para entrar en la app sin PIN ni contraseña.
+    // Se borra con ese aviso, no al volver: `signOut` puede tardar, y quien cierre la app entretanto dejaría sus datos.
     let cerrada = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') cerrada = true; });
+    const limpiar = () => { vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') { cerrada = true; limpiar(); } });
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     subscription.unsubscribe();
     if (!cerrada) { saliendo = false; setSinCerrar(true); return; }
-    vaciarCache(almacen());
-    almacen()?.removeItem(CLAVE_KIOSCO);
+    limpiar();
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 
