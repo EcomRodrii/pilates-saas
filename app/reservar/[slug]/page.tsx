@@ -2,6 +2,7 @@
 import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
+import { leerRetornoDelBanco, MENSAJE_BANCO_RECHAZADO, type RetornoDelBanco } from '@/lib/reservar/retorno-del-banco';
 import { origenDeVisita } from '@/lib/reservar/origen-sesion';
 import { origenDeLlegada } from '@/lib/reservar/origen-llegada';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
@@ -1327,7 +1328,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // flujo de confirmación con estado que ya no está, solo se dice la verdad:
   // si el banco confirmó, la reserva llega por email en cuanto el webhook (o
   // el conciliador) la procese.
-  const [avisoPagoRetorno, setAvisoPagoRetorno] = useState(false);
+  const [avisoPagoRetorno, setAvisoPagoRetorno] = useState<RetornoDelBanco | null>(null);
   // Un pago que se quedó cobrándose (cerró sesión, recargó) es solo de quien lo
   // hizo (lib/reservar/pago-a-medias.ts): a otra persona, ni este aviso ni el de
   // la vuelta del banco.
@@ -1343,7 +1344,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   }, [sesionCargando, errorSesion, autenticado]);
   const mensajeDePagoEsSuyo = pagoPendiente !== undefined && pagoPendiente !== 'ajeno';
   // Volvió del banco o de Stripe: ya se le dice, y no hace falta repetírselo otro día.
-  const haVuelto = avisoPagoRetorno || pagoAviso !== null;
+  const haVuelto = avisoPagoRetorno !== null || pagoAviso !== null;
   useEffect(() => {
     if (haVuelto && pagoPendiente === 'suyo') conNotaDePago(olvidarPagoEnMarcha);
   }, [haVuelto, pagoPendiente]);
@@ -1355,18 +1356,17 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setPagoPendiente(null);
   }
   function cerrarAvisoPago() {
-    setAvisoPagoRetorno(false); setPagoPendiente(null);
+    setAvisoPagoRetorno(null); setPagoPendiente(null);
     conNotaDePago(olvidarPagoEnMarcha);
   }
   // El banco aún no ha confirmado el cobro (`processing`): no se le llama «recibido».
   const [pagoEnProceso, setPagoEnProceso] = useState(false);
   useEffect(() => {
-    if (searchParams.get('tentare_pago') !== 'retorno') return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
-    setAvisoPagoRetorno(true);
     const limpio = new URLSearchParams(searchParams.toString());
-    // Lo que añade Stripe al volver lleva el secreto del cobro: fuera de la dirección.
-    for (const p of ['tentare_pago', 'payment_intent', 'payment_intent_client_secret', 'redirect_status']) limpio.delete(p);
+    const retorno = leerRetornoDelBanco(limpio);
+    if (!retorno) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Lee el parámetro de retorno una sola vez y limpia la URL a continuación; depende de la URL, no de props ni estado.
+    setAvisoPagoRetorno(retorno);
     router.replace(`/reservar/${slug}${limpio.toString() ? `?${limpio.toString()}` : ''}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -3776,11 +3776,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             style={{ border: '1px solid', borderRadius: 14, padding: '10px 16px', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
           >
             <span role="status">
-              {pagoPendiente === 'suyo' && !avisoPagoRetorno
+              {avisoPagoRetorno === 'rechazado' ? MENSAJE_BANCO_RECHAZADO : pagoPendiente === 'suyo' && !avisoPagoRetorno
                 ? 'Empezaste un pago y no sabemos si llegó a completarse. Si tu banco lo aceptó, te llegará por email. Compruébalo antes de volver a pagar.'
                 : 'Si has confirmado el pago con tu banco, en unos segundos verás tu reserva por email.'}
               {/* Sin cuenta no hay reservas que enseñar: su confirmación es el email. */}
-              {pagoPendiente === 'suyo' && !!socia && !embedMode && (
+              {avisoPagoRetorno !== 'rechazado' && pagoPendiente === 'suyo' && !!socia && !embedMode && (
                 <button type="button" onClick={() => { recargarPublico(); setFichaSesionId(null); setTab('misreservas'); }} className="font-semibold underline" style={{ marginLeft: 8 }}>Ver mis reservas</button>
               )}
             </span>
