@@ -196,12 +196,20 @@ test('I100: el alta guarda el número como pendiente y, con discrepancia, no se 
   assert.equal(registros(), 0);
 });
 
-test('I105/I106: el texto dice por qué está pendiente y de noche no sale lo atrasado', async () => {
+test('I105: el texto dice por qué está pendiente', async () => {
   const { textoPendiente } = await import('../whatsapp-registro.ts');
   assert.match(textoPendiente({ registroBloqueado: 'pin' }), /PIN/);
   assert.match(textoPendiente({ registroBloqueado: 'permiso' }), /caducado/);
   assert.match(textoPendiente({ phoneId: '222', registroHistorial: JSON.stringify({ 222: Array(10).fill(Date.now()) }) }), /72 horas/);
-  assert.equal(recordatorio.esDeNoche(Date.parse('2026-12-26T02:00:00Z')), true); // 03:00 en Madrid
-  assert.equal(recordatorio.esDeNoche(Date.parse('2026-12-26T21:30:00Z')), true); // 22:30
-  assert.equal(recordatorio.esDeNoche(Date.parse('2026-12-26T09:00:00Z')), false); // 10:00
+});
+
+test('I108: volver a conectar reinicia los fallos de plantillas y no el límite de registros', async () => {
+  const guardar = (await import('../db/supabase-data-admin.ts')).dbGuardarConexionWhatsappEmbeddedSignup;
+  const historial = JSON.stringify({ 222: [Date.now()] });
+  fila = conectada({ plantillasFallos: '6', plantillasRevisarEn: '2999-01-01', registroHistorial: historial });
+  await guardar('est-a', { token: 'nuevo', phoneNumberId: '222', wabaId: '111', businessId: null, displayPhoneNumber: null, verifiedName: null, coexistencia: 'no' });
+  const { descifrarConfigIntegracion } = await import('../integraciones/config-cifrada.ts');
+  const { clavesDelEntorno } = await import('../integraciones/cifrado-credenciales.ts');
+  const c = descifrarConfigIntegracion('est-a', 'WHATSAPP', fila.config, clavesDelEntorno()).config;
+  assert.deepEqual([c.plantillasFallos, c.plantillasRevisarEn, c.registroHistorial], ['', '', historial]);
 });

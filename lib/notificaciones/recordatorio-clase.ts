@@ -141,12 +141,6 @@ function limitesFranja(franja: FranjaPush, ahoraMs: number, a: AntelacionRecorda
   return { desdeMs: ahoraMs + (centroH - margenH) * HORA_MS, hastaMs: ahoraMs + (centroH + margenH) * HORA_MS };
 }
 
-/** De 22:00 a 08:00 en el estudio. */
-export function esDeNoche(ahoraMs: number): boolean {
-  const hora = Number(horaEstudio(new Date(ahoraMs)).slice(0, 2));
-  return hora >= 22 || hora < 8;
-}
-
 // ── Canales ──────────────────────────────────────────────────────────────────
 
 export interface EntradaCanalesRecordatorio {
@@ -665,8 +659,7 @@ export async function barrerRecordatoriosClase(
       exenta: exentas.has(socioId),
       preferencias: ficha?.auth_user_id ? prefsPorAuth.get(ficha.auth_user_id) ?? null : null,
       plantillaEmailEncendida: !plantillaApagada.has(ses.studio_id),
-      // La franja tardía recoge también lo que quedó pendiente: por WhatsApp no sale de noche (sin reclamar, se manda por la mañana).
-      whatsapp: franja === 'tardia' && esDeNoche(ahoraMs) ? null : whatsappPorStudio.get(ses.studio_id) ?? null,
+      whatsapp: whatsappPorStudio.get(ses.studio_id) ?? null,
       yaReclamado: franja === 'tardia' ? yaReclamado(r) : null,
       antelacion: antelacionDe(ses.studio_id),
     };

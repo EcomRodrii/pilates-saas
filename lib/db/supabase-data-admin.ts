@@ -9360,6 +9360,9 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
         mensajesAutomaticos: 'true',
         // Volver a conectar permite intentar el registro otra vez (dentro del límite de Meta).
         registroIntentos: '',
+        // Y vuelve a probar las plantillas desde cero (el historial de registros, no: es el límite de Meta).
+        plantillasRevisarEn: '',
+        plantillasFallos: '',
         registroBloqueado: '',
         registroDiscrepancia: datos.discrepancia ? 'true' : '',
         // Fuera de coexistencia, un número queda por confirmar hasta que Meta diga CONNECTED. No pisa una reserva en curso.
