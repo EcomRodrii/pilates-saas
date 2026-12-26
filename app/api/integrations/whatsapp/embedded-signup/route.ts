@@ -7,6 +7,7 @@ import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
 import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
+import { altaWhatsappAutorizada } from '@/lib/whatsapp-chat/interruptor';
 import * as Sentry from '@sentry/nextjs';
 
 // Callback de Meta WhatsApp Embedded Signup v4 (ver WHATSAPP_AUDIT.md,
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
   // propietaria conecta/reconecta el WhatsApp del estudio.
   if (sesion.rol !== 'PROPIETARIO') {
     return NextResponse.json({ error: 'Solo el propietario puede conectar WhatsApp' }, { status: 403 });
+  }
+
+  if (!altaWhatsappAutorizada(sesion.studioId)) {
+    return NextResponse.json({ ok: false, error: 'La conexión con Meta aún no está disponible para tu estudio' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as

@@ -12,7 +12,7 @@ registerHooks({
   },
 });
 
-const VARIABLES = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'META_APP_ID', 'META_APP_SECRET'];
+const VARIABLES = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'META_APP_ID', 'META_APP_SECRET', 'NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS'];
 const previas = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
 const fetchReal = globalThis.fetch;
 let actual: 'activa' | 'ilegible' = 'activa';
@@ -24,7 +24,7 @@ let Peticion: new (url: string, init: RequestInit) => unknown;
 before(async () => {
   Object.assign(process.env, {
     NEXT_PUBLIC_SUPABASE_URL: 'https://prueba.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio',
-    META_APP_ID: 'app-1', META_APP_SECRET: 'secreto-de-prueba',
+    META_APP_ID: 'app-1', META_APP_SECRET: 'secreto-de-prueba', NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS: 'estudios:est-a',
   });
   globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
@@ -61,3 +61,15 @@ for (const [caso, estado] of [['conexión actual activa', 'activa'], ['no se pue
     assert.deepEqual(escrituras, []);
   });
 }
+
+test('estudio fuera de la lista (o lista sin poner): 403 sin llamar a Meta ni escribir', async () => {
+  for (const valor of ['estudios:est-b', '']) {
+    process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS = valor; escrituras = []; lecturas = 0;
+    const res = await POST(new Peticion('https://prueba.invalid/api/integrations/whatsapp/embedded-signup', {
+      method: 'POST', body: JSON.stringify({ code: 'codigo', wabaId: '111', phoneNumberId: '222' }),
+    }) as never);
+    assert.equal(res.status, 403);
+    assert.equal(lecturas, 0);
+    assert.deepEqual(escrituras, []);
+  }
+});
