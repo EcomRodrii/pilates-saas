@@ -15,6 +15,13 @@ test('sin reserva de esa clase → sin-reserva, no no-asistida', () => {
   assert.deepEqual(puedeValorarReserva(''), { ok: false, motivo: 'sin-reserva' });
 });
 
+test('con la lista pasada antes de acabar todavía no se valora; al terminar, sí', () => {
+  const fin = '2026-12-28T17:55:00Z';
+  assert.deepEqual(puedeValorarReserva('ASISTIDA', fin, Date.parse('2026-12-28T16:40:00Z')), { ok: false, motivo: 'sin-terminar' });
+  assert.deepEqual(puedeValorarReserva('ASISTIDA', fin, Date.parse(fin)), { ok: true });
+  assert.deepEqual(puedeValorarReserva('CONFIRMADA', fin, Date.parse(fin)), { ok: false, motivo: 'no-asistida' });
+});
+
 test('la nota es un entero 1-5; todo lo demás se rechaza', () => {
   assert.equal(normalizarValoracion(0, null), null);
   assert.equal(normalizarValoracion(6, null), null);

@@ -62,11 +62,14 @@ export function decidirOrdenAviso(
 ): { tipo: 'aceptar'; reservaId: string } | { tipo: 'confirmar-cancelar'; reservaId: string } | { tipo: 'aviso'; texto: string } {
   const suyas = reservas.filter((r) => r.claseId === orden.sesionId);
   const confirmada = suyas.find((r) => r.estado === 'confirmada');
+  const asistida = suyas.some((r) => r.estado === 'asistida');
   if (orden.tipo === 'no-puedo-ir') {
-    return confirmada ? { tipo: 'confirmar-cancelar', reservaId: confirmada.id } : { tipo: 'aviso', texto: 'Ya no tienes reserva en esa clase.' };
+    if (confirmada) return { tipo: 'confirmar-cancelar', reservaId: confirmada.id };
+    // Ya le han pasado lista: la reserva sigue siendo suya, pero ya no se cancela desde aquí.
+    return { tipo: 'aviso', texto: asistida ? 'El estudio ya ha anotado que has venido a esa clase.' : 'Ya no tienes reserva en esa clase.' };
   }
   const oferta = suyas.find((r) => r.estado === 'en-espera' && !!r.ofertaExpiraEn && new Date(r.ofertaExpiraEn).getTime() > ahoraMs);
   if (oferta) return orden.tipo === 'aceptar-oferta' ? { tipo: 'aceptar', reservaId: oferta.id } : { tipo: 'confirmar-cancelar', reservaId: oferta.id };
-  if (confirmada) return { tipo: 'aviso', texto: 'Ya tienes plaza en esa clase.' };
+  if (confirmada || asistida) return { tipo: 'aviso', texto: 'Ya tienes plaza en esa clase.' };
   return { tipo: 'aviso', texto: 'Esa plaza ya no está disponible.' };
 }

@@ -172,9 +172,10 @@ export default function DetalleReservaPage() {
 
         {invitar && premio && <InvitarAClaseFila clase={c} socioId={socia?.socioId ?? null} premio={premio} />}
 
-        {/* Solo tras asistir. El servidor lo vuelve a comprobar: la tarjeta
-            no se pinta si él dice que no. */}
-        {res.estado === 'asistida' && estudio.pideValoracion !== false && (
+        {/* Solo tras asistir, y con la clase acabada (se pasa lista desde una hora
+            antes). El servidor lo vuelve a comprobar: la tarjeta no se pinta si
+            él dice que no. */}
+        {res.estado === 'asistida' && yaTermino(c, ahoraMs) && estudio.pideValoracion !== false && (
           <ValorarClase studioId={estudio.id} sesionId={c.id} instructora={i?.nombre} />
         )}
       </div>

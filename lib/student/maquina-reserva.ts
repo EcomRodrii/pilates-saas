@@ -15,6 +15,7 @@
 //     studios.cancelacion_ventana_horas`, no un número global.
 
 import type { BookingState, Clase, Disponibilidad, Reserva } from './tipos';
+import { tienePlaza } from './plaza.ts';
 import { instanteEnEstudio } from '../utils.ts';
 
 /** Disponibilidad visible de una clase PARA ESTA alumna. */
@@ -25,9 +26,8 @@ export function disponibilidad(c: Clase, reservas: Reserva[], soportaEspera: boo
   // para volver a ofrecer lista de espera donde el servidor la rechaza — y el
   // que se olvide será el próximo, no ninguno de estos seis.
   const admiteEspera = c.permiteListaEspera ?? soportaEspera;
-  const mia = reservas.find((r) => r.claseId === c.id && (r.estado === 'confirmada' || r.estado === 'en-espera'));
-  if (mia?.estado === 'confirmada') return 'reservada';
-  if (mia?.estado === 'en-espera') return 'lista-espera';
+  const mia = reservas.find((r) => r.claseId === c.id && (tienePlaza(r.estado) || r.estado === 'en-espera'));
+  if (mia) return mia.estado === 'en-espera' ? 'lista-espera' : 'reservada';
   if (c.plazasLibres <= 0) return admiteEspera ? 'completa' : 'no-disponible';
   if (c.plazasLibres <= 2) return 'pocas';
   return 'disponible';

@@ -11,9 +11,9 @@ const clase = (id: string, desdeHoras: number, extra: Record<string, string> = {
 const instructoras = [{ id: 'i1', nombre: 'Ana' }];
 const conf = (claseId: string) => ({ claseId, estado: 'confirmada' as const });
 
-test('solo reservas confirmadas que no han terminado, de la más próxima a la más lejana', () => {
+test('solo clases con plaza que no han terminado, de la más próxima a la más lejana', () => {
   const out = clasesParaElWidget({
-    reservas: [conf('c3'), conf('c1'), conf('c2'), { claseId: 'c4', estado: 'cancelada' }, { claseId: 'c5', estado: 'en-espera' }, { claseId: 'c6', estado: 'asistida' }],
+    reservas: [conf('c3'), conf('c1'), conf('c2'), { claseId: 'c4', estado: 'cancelada' }, { claseId: 'c5', estado: 'en-espera' }, { claseId: 'c6', estado: 'no-asistida' }],
     clases: [clase('c1', 2), clase('c2', 5), clase('c3', 30), clase('c4', 3), clase('c5', 4), clase('c6', 6)],
     instructoras, estudio: 'Estudio Aurora', ahoraMs: AHORA,
   });
@@ -27,6 +27,16 @@ test('la clase que se está dando se queda; la ya terminada, no', () => {
     instructoras, estudio: 'E', ahoraMs: AHORA,
   });
   assert.deepEqual(out.map((c) => c.id), ['ahora']);
+});
+
+test('con la lista ya pasada, la clase sigue en el widget hasta que termina', () => {
+  const vino = (claseId: string) => ({ claseId, estado: 'asistida' as const });
+  const out = clasesParaElWidget({
+    reservas: [vino('en-20-min'), vino('ahora'), vino('pasada')],
+    clases: [clase('en-20-min', 0.33), clase('ahora', -0.5), clase('pasada', -3)],
+    instructoras, estudio: 'E', ahoraMs: AHORA,
+  });
+  assert.deepEqual(out.map((c) => c.id), ['ahora', 'en-20-min']);
 });
 
 test('máximo 3 por defecto, y una clase repetida en dos reservas cuenta una vez', () => {

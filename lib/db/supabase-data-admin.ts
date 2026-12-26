@@ -5451,8 +5451,13 @@ export async function cancelarReservaPublica(params: {
   // es el camino común de las dos. Mismo criterio que la guardia de crear, que
   // también vive en la capa pública y no en `reservar_plaza`.
   const { data: reservaRow } = await admin.from('reservas')
-    .select('sesion_id').eq('id', params.reservaId).eq('studio_id', params.studioId)
+    .select('sesion_id, estado').eq('id', params.reservaId).eq('studio_id', params.studioId)
     .eq('socio_id', params.socioId).maybeSingle();
+  // Se pasa lista desde una hora antes de empezar: con «Vino» ya puesto, cancelar borraba la asistencia y le devolvía la
+  // sesión a quien estaba en la sala. `cancelar_reserva_plaza` lo admite porque recepción sí puede necesitarlo.
+  if (reservaRow?.estado === 'ASISTIDA') {
+    return { error: 'El estudio ya ha anotado que has venido a esta clase. Si es un error, díselo en recepción.' as const };
+  }
   if (reservaRow?.sesion_id) {
     const { data: sesionRow } = await admin.from('sesiones')
       .select('inicio').eq('id', reservaRow.sesion_id as string).maybeSingle();

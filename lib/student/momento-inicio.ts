@@ -1,5 +1,6 @@
 import type { Clase, HuellaSocia, Reserva } from './tipos.ts';
 import { addDias, horaFin, seReservaSinNadaQueCobrar } from './formato.ts';
+import { plazaPorDelante, tienePlaza } from './plaza.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Inicio según el momento (maquetas aprobadas por el fundador, oct-2026).
@@ -38,7 +39,7 @@ function juntar(reservas: Reserva[], clases: Clase[]) {
 }
 
 /**
- * La clase que manda en Inicio: su próxima reserva CONFIRMADA que no ha
+ * La clase que manda en Inicio: la próxima en la que tiene plaza y que no ha
  * terminado, si es de hoy o de mañana. La misma que «Tu próxima clase» (mismo
  * orden, mismo filtro), así que nunca enseñan dos clases distintas.
  */
@@ -47,9 +48,7 @@ export function claseDelMomento(
 ): ClaseDelMomento | null {
   const manana = addDias(hoy, 1);
   const proxima = juntar(reservas, clases)
-    .filter((x) => x.r.estado === 'confirmada')
-    .filter((x) => x.c.fecha >= hoy)
-    .filter((x) => ahoraMs === null || ahoraMs < new Date(x.c.fin).getTime())
+    .filter((x) => plazaPorDelante(x.r.estado, x.c, hoy, ahoraMs))
     .sort((a, b) => (a.c.fecha + a.c.hora).localeCompare(b.c.fecha + b.c.hora))[0];
   if (!proxima) return null;
   if (proxima.c.fecha !== hoy && proxima.c.fecha !== manana) return null;
@@ -121,7 +120,7 @@ export function clasesConPlazaProximas(
   ahoraMs: number | null,
 ): { total: number; soloConBono: boolean } {
   const hasta = addDias(hoy, 6);
-  const suyas = new Set(reservas.filter((r) => r.estado === 'confirmada' || r.estado === 'en-espera').map((r) => r.claseId));
+  const suyas = new Set(reservas.filter((r) => tienePlaza(r.estado) || r.estado === 'en-espera').map((r) => r.claseId));
   const validas = clases.filter((c) => {
     if (c.fecha < hoy || c.fecha > hasta) return false;
     if (suyas.has(c.id) || c.plazasLibres <= 0) return false;
