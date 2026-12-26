@@ -5,6 +5,11 @@ import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 import { fetchPublicStudioData } from '../../lib/db/supabase-data-admin.ts';
 
+// La app lee estas variables; apuntan al Supabase LOCAL (nunca a producción).
+process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_LOCAL_URL;
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_LOCAL_ANON_KEY;
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY;
+
 // El cliente del servidor guarda `fetch` al crearse (primera lectura), así que el interceptor se pone antes.
 let fallar = false;
 const fetchReal = globalThis.fetch;
