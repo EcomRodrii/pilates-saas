@@ -17,12 +17,12 @@ import { adelantar, EMPUJE, FUNDIDO, loSabido, vieneDeVuelta, volver } from './r
 import type { Pestana } from './pestanas';
 import type { ClaseGestion } from '@/lib/gestion/cliente';
 
-/** Una pantalla. Con `EMPUJE` llega desde la derecha y la de antes se aparta; con `FUNDIDO` aflora sobre ella; lo demás cambia en seco. */
+/** Una pantalla. Con `EMPUJE` llega desde la derecha y la de antes se aparta; con `FUNDIDO` aflora en su sitio; lo demás cambia en seco. */
 export function Pantalla({ children, clase }: { children: ReactNode; clase?: string }) {
   const [vuelve] = useState(vieneDeVuelta);
   return (
     <ViewTransition
-      enter={{ [EMPUJE[0]]: 'gm-entra', [FUNDIDO[0]]: 'gm-aflora', default: 'none' }}
+      enter={{ [EMPUJE[0]]: 'gm-entra', [FUNDIDO[0]]: clase === 'gm-menu' ? 'gm-asoma' : 'gm-aflora', default: 'none' }}
       exit={{ [EMPUJE[0]]: 'gm-sale', [FUNDIDO[0]]: 'gm-se-funde', default: 'none' }}
       default="none"
     >

@@ -22,7 +22,7 @@ export const loSabido = (id: string): Sabido | undefined => sabido.get(id);
 
 /** Entrar en una clase, una ficha o una pantalla de dentro: empuja desde la derecha (marco.css, `gm-entra`). */
 export const EMPUJE = ['gm-empuje'];
-/** De una pestaña a otra, abrir el menú y saltar desde él: la nueva aflora sobre la de antes. */
+/** De una pestaña a otra, abrir el menú y saltar desde él: la de antes se quita y la nueva aflora. */
 export const FUNDIDO = ['gm-fundido'];
 
 // Volver con el historial no pasa por las transiciones de React: esta se lleva a mano sobre la página entera. La

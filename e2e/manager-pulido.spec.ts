@@ -141,20 +141,24 @@ test.describe('al volver a abrirla', () => {
   });
 
   test('cierran el estudio por no pagar: no queda nada guardado, conteste quien conteste antes', async ({ page }) => {
-    const montado = { bloqueado: false };
-    await montar(page, { rol: 'PROPIETARIO' });
-    await page.route((u) => u.pathname === '/api/billing/status', (r) => (montado.bloqueado
+    let bloqueado = false;
+    // Con otro estudio no se le manda fuera: se queda en esta página, que es donde la sesión llega después.
+    await montar(page, { rol: 'PROPIETARIO', sedes: [{ id: STUDIO, nombre: 'Pilates Centro', rol: 'PROPIETARIO' }, { id: 'studio-norte', nombre: 'Pilates Norte', rol: 'PROPIETARIO' }] });
+    await page.route((u) => u.pathname === '/api/billing/status', (r) => (bloqueado
       ? json(r, { bloqueado: true, esPropietaria: true, estudioId: STUDIO, plan: 'BASE', activo: false, configurado: true, subscriptionStatus: null }) : r.fallback()));
     await page.goto('/manager/hoy');
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
-    montado.bloqueado = true;
+    bloqueado = true;
     const { contestar } = await sesionEnEspera(page);
     await page.reload();
-    await expect(barra(page), 'se cierra antes de que conteste la sesión').toHaveCount(0);
+    const cerrado = page.getByRole('heading', { name: 'Pilates Centro está cerrado en Tentare' });
+    await expect(cerrado, 'se cierra antes de que conteste la sesión').toBeVisible();
     const contestada = page.waitForResponse((r) => r.url().includes('/api/gestion/sesion'));
     contestar((r) => r.fallback());
     await contestada;
-    await expect.poll(() => guardado(page)).toEqual([]);
+    await page.waitForTimeout(500);
+    expect(await guardado(page)).toEqual([]);
+    await expect(cerrado).toBeVisible();
   });
 
   test('la sesión se cerró en otro sitio: al login', async ({ page }) => {

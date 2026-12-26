@@ -352,6 +352,7 @@ test('el instructor no tiene kiosco; el equipo, solo si el estudio usa el QR', a
 
   // La propietaria lo encuentra en «Más», en Configuración y buscándolo, y lo activa sin salir de ahí.
   await montar(page, { rol: 'PROPIETARIO', qrAcceso: false });
+  await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { clientes: [] }));
   await page.goto('/manager/ajustes');
   await expect(page.getByRole('link', { name: 'Modo kiosco' })).toBeVisible({ timeout: 60_000 });
   await page.goto('/manager/buscar');

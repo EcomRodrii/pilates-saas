@@ -199,7 +199,7 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 @keyframes gm-se-va { to { transform: translateX(100%); } }
 @keyframes gm-regresa { from { transform: translateX(-30%); } }
 @keyframes gm-aflora { from { opacity: 0; } }
-@keyframes gm-se-funde { to { opacity: 0; } }
+@keyframes gm-asoma { from { opacity: 0; transform: translateY(0.75rem); } }
 
 html:has(.gm)::view-transition { pointer-events: none; }
 @media (max-width: 767.98px) { html:has(.gm-marco)::view-transition { pointer-events: none; } }
@@ -207,29 +207,31 @@ html:has(.gm)::view-transition { pointer-events: none; }
 /* Entrar en una clase o una ficha: llega desde la derecha y la de antes se aparta (`EMPUJE`, recorrido.ts). */
 ::view-transition-new(.gm-entra) { animation: gm-entra 380ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
 ::view-transition-old(.gm-sale) { animation: gm-sale 380ms var(--gm-empuje) both; }
-/* De una pestaña a otra y el menú (`FUNDIDO`): lo nuevo aflora sobre lo de antes, que no se mueve. */
-::view-transition-new(.gm-aflora) { animation: gm-aflora 160ms linear both; }
-::view-transition-old(.gm-se-funde) { animation: none; }
+/* De una pestaña a otra (`FUNDIDO`): lo de antes se quita de golpe y lo nuevo aflora sobre su lienzo. Con las dos a la vista se
+   leían las dos a la vez, mezcladas. El menú, además, sube un poco. */
+::view-transition-old(.gm-se-funde) { display: none; }
+::view-transition-new(.gm-aflora) { animation: gm-aflora 140ms ease-out both; }
+::view-transition-new(.gm-asoma) { animation: gm-asoma 260ms var(--gm-empuje) both; }
 /* El lienzo, igual: por defecto el navegador lo funde con el de antes y el negro y el blanco se mezclan en gris. */
 html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
 html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-new(root) { animation: gm-aflora 160ms linear both; mix-blend-mode: normal; }
 
 /* «Atrás» es lo mismo al revés, sobre la página entera (`volver`, recorrido.ts): la que dejas sale por la derecha, por
-   encima, y la de antes vuelve a su sitio. Cerrar el menú lo funde. */
+   encima, y la de antes vuelve a su sitio. Al cerrar el menú aflora sobre su propio lienzo. */
 html[data-gm-vuelta]::view-transition-image-pair(root) { isolation: auto; }
 html[data-gm-vuelta]::view-transition-old(root), html[data-gm-vuelta]::view-transition-new(root) { mix-blend-mode: normal; }
 html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 360ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
 html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 360ms var(--gm-empuje) both; }
-html[data-gm-vuelta='fundido']::view-transition-old(root) { animation: none; }
-html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aflora 160ms linear both; }
+html[data-gm-vuelta='fundido']::view-transition { background-color: inherit; }
+html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; }
+html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aflora 180ms ease-out both; }
 
 /* La barra. Mientras dura, es una foto: el cristal se le pone a su hueco. La pieza que está antes y después no se funde
-   consigo misma (se veía doble); la que solo está en una de las dos aparece o se va. */
+   consigo misma (se veía doble); la que solo está en una de las dos se quita de golpe o aflora. */
 ::view-transition-group(.gm-cristal) { z-index: 10; border-radius: 999px; animation-duration: 200ms; -webkit-backdrop-filter: blur(14px) saturate(190%); backdrop-filter: blur(14px) saturate(190%); }
 ::view-transition-group(gm-barra-fondo) { z-index: 9; animation-duration: 200ms; }
 ::view-transition-old(.gm-cristal), ::view-transition-old(gm-barra-fondo) { display: none; }
 ::view-transition-new(.gm-cristal), ::view-transition-new(gm-barra-fondo) { animation: none; }
-::view-transition-old(.gm-cristal):only-child { display: block; animation: gm-se-funde 160ms linear both; }
 ::view-transition-new(.gm-cristal):only-child { animation: gm-aflora 160ms linear both; }
 
 /* ── En las pantallas del panel ──────────────────────────────────────────── */
@@ -240,6 +242,6 @@ html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aflora
 
 @media (prefers-reduced-motion: reduce) {
   .gm-marco *, .gm-marco *::before, .gm-marco *::after { animation: none !important; transition: none !important; }
-  ::view-transition-group(.gm-cristal), ::view-transition-new(.gm-entra), ::view-transition-old(.gm-sale), ::view-transition-new(.gm-aflora) { animation-duration: 1ms !important; }
+  ::view-transition-group(.gm-cristal), ::view-transition-new(.gm-entra), ::view-transition-old(.gm-sale), ::view-transition-new(.gm-aflora), ::view-transition-new(.gm-asoma) { animation-duration: 1ms !important; }
   html:has(.gm)::view-transition-new(root) { animation-duration: 1ms !important; }
 }
