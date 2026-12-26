@@ -5,10 +5,11 @@ import { Resend } from 'resend';
 import {
   barrerRecordatoriosClase, canalesRecordatorio, claveIdempotenciaRecordatorio, datosClaseRecordatorio,
   enviarEmailRecordatorio, enviarRecordatorioClase, franjaRecordatorio, ventanaBarrido, ventanaFranja,
-  textoAntelacion, textoFaltan, antelacionDeFila,
+  textoAntelacion, textoFaltan, antelacionDeFila, puedeEsperarALaManana,
   type EntradaCanalesRecordatorio, type EnviarEmail, type PuertosRecordatorio, type ReservaParaRecordar,
 } from './recordatorio-clase.ts';
 import { fechaLargaEstudio } from '../utils.ts';
+import { ANTELACION_POR_DEFECTO } from './antelacion-recordatorio.ts';
 import { EVENTOS } from '../notifications/catalog.ts';
 import type { NotificationEvent } from '../notifications/types.ts';
 
@@ -206,6 +207,8 @@ function montar(opciones: {
   resend?: number[];
   /** Tablas cuya lectura devuelve 500. */
   caidas?: Set<string>;
+  /** Respuesta de Meta al enviar, en vez de aceptar. */
+  meta?: () => Response;
 } = {}) {
   const tablas = opciones.tablas ?? tablasBase();
   const peticiones: Peticion[] = [];
@@ -227,6 +230,7 @@ function montar(opciones: {
     }
     if (url.hostname === 'graph.facebook.com') {
       llamadasMeta.push(cuerpo);
+      if (opciones.meta) return opciones.meta();
       return json({ messages: [{ id: 'wamid.1' }] });
     }
 
@@ -786,5 +790,30 @@ for (const [caso, alta, correoApagado] of [['anterior', false, false], ['nueva',
       await barrerRecordatoriosClase(m.admin, m.puertos, Date.parse('2026-09-16T06:05:00.000Z'));
       assert.equal(m.llamadasMeta.length, 1);
     } finally { m.desmontar(); }
+  });
+}
+
+// I104: con el permiso caducado, el alta nueva no da el WhatsApp por gastado; la anterior sigue como antes (C-6).
+for (const [caso, alta, intentos] of [['anterior', false, 1], ['nueva', true, 2]] as const) {
+  test(`permiso caducado, conexión ${caso}: ${intentos} intento(s) en dos pasadas y el correo sale una vez`, async () => {
+    const tablas = tablasBase();
+    tablas.integraciones.push({ ...WHATSAPP_CONECTADO, config: { ...WHATSAPP_CONECTADO.config, ...(alta ? { conectadoEn: '1' } : {}) } });
+    const m = montar({ tablas, meta: () => Response.json({ error: { code: 190, message: 'caducado' } }, { status: 401 }) });
+    try {
+      await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+      await barrerRecordatoriosClase(m.admin, m.puertos, AHORA);
+      assert.equal(m.llamadasMeta.length, intentos);
+      assert.equal(m.llamadasResend.length, 1);
+    } finally { m.desmontar(); }
+  });
+}
+
+// I106: los dos cambios de hora. Con la clase por la tarde puede esperar; a primera hora, no.
+for (const [noche, clase, puede] of [
+  ['2027-03-27T22:00:00.000Z', '2027-03-28T16:00:00.000Z', true], ['2027-03-27T22:00:00.000Z', '2027-03-28T06:30:00.000Z', false],
+  ['2027-10-30T21:00:00.000Z', '2027-10-31T17:00:00.000Z', true], ['2027-10-30T21:00:00.000Z', '2027-10-31T07:30:00.000Z', false],
+] as const) {
+  test(`cambio de hora: avisado el ${noche} para ${clase}, ${puede ? 'espera' : 'sale ya'}`, () => {
+    assert.equal(puedeEsperarALaManana(clase, Date.parse(noche), ANTELACION_POR_DEFECTO), puede);
   });
 }

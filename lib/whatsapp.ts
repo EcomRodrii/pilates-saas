@@ -11,6 +11,7 @@
 // WHATSAPP_AUDIT.md §0). Si algún día vuelve a hacer falta un canal de
 // plataforma, es una decisión nueva — no un hueco pendiente.
 
+import { MENSAJE_SIN_PERMISO } from './whatsapp-coexistencia.ts';
 import { fetchExterno } from './fetch-externo.ts';
 import { telefonoE164 } from './decision/mensajes-socia.ts';
 import { clasificarFalloWhatsApp, type ClaseFallo } from './marketing/clasificar-fallo.ts';
@@ -57,7 +58,7 @@ function receptor(to: string | null | undefined): { to: string } | { recipient: 
 
 /** El 190 es un token caducado o revocado: se dice qué hacer en vez del texto de Meta. */
 const errorDeMeta = (codigo: number | undefined, texto: string) =>
-  codigo === 190 ? 'Meta ya no autoriza esta conexión. Vuelve a conectar WhatsApp.' : texto;
+  codigo === 190 ? MENSAJE_SIN_PERMISO : texto;
 
 /** Envía un mensaje de texto simple por WhatsApp. `to` en cualquier formato: se normaliza. */
 export async function enviarWhatsAppTexto(
@@ -569,7 +570,7 @@ export async function comprobarPlantilla(
 
 export type EstadoNumero =
   | { ok: true; estado: string | null; enApp: boolean | null }
-  | { ok: false; sinPermiso: boolean };
+  | { ok: false; sinPermiso: boolean; contesto?: boolean };
 
 /**
  * `status` del número (Meta: solo `CONNECTED` envía y recibe) y si sigue en la app del móvil. `platform_type` NO prueba que
@@ -581,7 +582,8 @@ export async function leerEstadoNumero(token: string, phoneId: string): Promise<
       headers: { Authorization: `Bearer ${token}` },
     });
     const d = (await res.json().catch(() => null)) as { status?: string; is_on_biz_app?: boolean; error?: { code?: number } } | null;
-    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190 };
+    // `contesto`: Meta ha respondido que no (un 4xx que no es de límite de peticiones), no es una caída.
+    if (!res.ok || !d) return { ok: false, sinPermiso: res.status === 401 || d?.error?.code === 190, contesto: res.status >= 400 && res.status < 500 && res.status !== 429 };
     return { ok: true, estado: d.status ?? null, enApp: typeof d.is_on_biz_app === 'boolean' ? d.is_on_biz_app : null };
   } catch { return { ok: false, sinPermiso: false }; }
 }
