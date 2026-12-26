@@ -97,6 +97,7 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.RESERVA_LISTA_ESPERA]:  { category: 'reservas', priority: 'MEDIA',  canales: [],       audiencia: 'socia-del-evento' },
   [EVENTOS.RESERVA_PLAZA_LIBERADA]:{ category: 'reservas', priority: 'ALTA',   canales: ['PUSH'], audiencia: 'socia-del-evento' },
   [EVENTOS.RESERVA_CANCELADA]:     { category: 'reservas', priority: 'BAJA',   canales: [],       audiencia: 'socia-del-evento' },
+  [EVENTOS.RESERVA_CANCELADA_BAJA]:{ category: 'reservas', priority: 'MEDIA',  canales: ['PUSH'], audiencia: 'socia-del-evento' },
   // MEDIA + PUSH: informativo (no hay plazo que cumplir), pero merece
   // notarse — es la feature premium "tu reformer fijo" fallando en silencio
   // si no se avisa, y la socia puede reservar manualmente en su lugar.
@@ -665,6 +666,11 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.RESERVA_CANCELADA}#SOCIA`]: {
     title: 'Reserva cancelada',
     body: 'Se ha cancelado tu reserva de {clase} del {cuando}.{motivoTexto}',
+  },
+  [`${EVENTOS.RESERVA_CANCELADA_BAJA}#SOCIA`]: {
+    title: 'Reserva cancelada',
+    body: 'Se ha cancelado tu reserva de {clase} del {cuando}.{motivoTexto}',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas`,
   },
   // {claseTexto}: la clase concreta si la había ("tu plaza en {clase}"), o
   // vacío para el camino de compra de plan cancelada en Stripe (sin sesión

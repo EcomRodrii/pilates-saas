@@ -60,6 +60,7 @@ const POR_EVENTO: Record<string, TipoAviso> = {
 
   // Salió mal, o le cuesta dinero.
   'reserva.cancelada': 'atencion',
+  'reserva.cancelada_baja': 'atencion',
   'reserva.abandonada': 'atencion',
   'reserva.plaza_fija_no_materializada': 'atencion',
   'clase.cancelada': 'atencion',
