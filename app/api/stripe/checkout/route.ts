@@ -1267,7 +1267,13 @@ export async function POST(req: NextRequest) {
               return null;
             });
             if (resto === 'libre') { session = actual; break; }
-            await sesiones.caducar(session.id).catch(() => null);
+            const cerrada = await sesiones.caducar(session.id).then(() => true, () => false);
+            // La creó esta petición y lleva la marca de matrícula gratis: su plaza vuelve con la clave de la sesión
+            // (aquí, o con el aviso de caducada si no se cerró), no con la suelta sin clave de abajo.
+            if (creadaAqui) {
+              if (cerrada) await devolverMatriculaDeSesion(session.id);
+              cupoMatriculaReservado = null;
+            }
             if (resto) { actual = resto.pagada; repetida = 'pagada'; } else repetida = 'no-se-sabe';
           }
         }

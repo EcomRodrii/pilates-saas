@@ -384,14 +384,21 @@ test('2aa · Bizum de una clase: tras 5 sesiones ya cerradas del mismo intento, 
 });
 
 /** Bizum de una clase con un Stripe que recuerda: misma clave → la sesión de antes; su estado, el de ahora. */
-async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string; conFicha?: boolean } = {}) {
-  const { planId = 'plan-suelta', conFicha = true } = compra;
+async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string; conFicha?: boolean; matriculaGratis?: boolean } = {}) {
+  const { planId = 'plan-suelta', conFicha = true, matriculaGratis = false } = compra;
+  // Cada vez que se devuelve una plaza de matrícula gratis: con la clave de una sesión o sin clave.
+  const devueltas: string[] = [];
   const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
   const db = baseEstudio({
-    planes_tarifa: [...PLANES, { ...PLANES[2], id: 'plan-puntual', tipo: 'PUNTUAL' }],
+    planes_tarifa: [...PLANES, { ...PLANES[2], id: 'plan-puntual', tipo: 'PUNTUAL' }].map(x => (matriculaGratis ? { ...x, matricula: 30 } : x)),
     sesiones: [{ id: claseId, studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
     plan_tipos_clase: [],
-  }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
+  }, {}, {
+    evaluar_reserva: evaluarSinPlanConSitio,
+    reservar_matricula: () => ({ data: 0, error: null }),
+    liberar_cupo_matricula: () => { devueltas.push('sin clave'); return { data: null, error: null }; },
+    liberar_cupo_matricula_una_vez: (a: Record<string, unknown>) => { devueltas.push(String(Object.values(a).find(v => String(v).startsWith('cs_')))); return { data: true, error: null }; },
+  });
   preparar(db);
   retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
   const porClave = new Map<string, string>();
@@ -439,7 +446,7 @@ async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string
   };
   const cerrarAbiertas = () => { for (const [s, e] of estados) if (e === 'open') estados.set(s, 'expired'); };
   const abiertas = () => [...estados.values()].filter(e => e === 'open').length;
-  return { db, pedir, cerradas, cerrarAbiertas, abiertas, estados, creadas, lista, alCrear };
+  return { db, pedir, cerradas, cerrarAbiertas, abiertas, estados, creadas, lista, alCrear, devueltas };
 }
 
 test('2ab · dos peticiones a la vez tras 6 sesiones cerradas: la misma sesión nueva, una sola abierta', { skip: omitir }, async () => {
@@ -542,6 +549,17 @@ test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no 
   const r = await s.pedir();
   assert.equal(r.status, 409, contexto(r, s.db));
   assert.equal(s.abiertas(), 0);
+});
+
+test('2aj · matrícula gratis y la sesión nueva se descarta: su plaza vuelve una sola vez, con la clave de esa sesión', { skip: omitir }, async () => {
+  const s = await bizumDeClaseConMemoria('ses-arnes-14', { planId: 'plan-puntual', matriculaGratis: true });
+  await s.cerradas(20);
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  s.devueltas.length = 0;
+  const r = await s.pedir();
+  assert.equal(r.status, 409, contexto(r, s.db));
+  assert.equal(s.creadas.get('cs_test_ArnesG21')?.metadata.cupoMatriculaReservado, '1');
+  assert.deepEqual(s.devueltas, ['cs_test_ArnesG21']);
 });
 
 // I-051: la pestaña de planes pedía Bizum sin que nadie lo eligiera, y un estudio sin Bizum no vendía.
