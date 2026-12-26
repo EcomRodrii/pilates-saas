@@ -2,7 +2,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 // Rutas relativas: lo carga estado-panel, que prueba `node --test`.
-import { ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, LIMITE_RESERVAS_MES } from './plan-gratis.ts';
+import { ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, LIMITE_RESERVAS_MES, margenDe } from './plan-gratis.ts';
+import { hoyEnEstudio } from '../utils.ts';
 import { leerVinculadosGratis } from './vinculos-gratis-servidor.ts';
 import { avisarUnaVezAlDia } from './convertir-a-gratis.ts';
 import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso-cierre-vinculo-server.ts';
@@ -15,7 +16,8 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 //   segundo margen, solo no se cierra antes de 48 h desde el aviso ENVIADO.
 // · Si el vínculo es dudoso (solo clientes en común, sin la misma cuenta de
 //   Stripe), no se cierra hasta que alguien lo confirme en /interno. Salvo que sus
-//   estudios pasen el límite ellos solos: ahí el vínculo no decide, y solo va el aviso.
+//   estudios pasen el límite ellos solos: se avisa, pero la fecha heredada de un
+//   vínculo dudoso no vale y tienen desde el aviso su margen entero (7 o 30 días).
 // · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
@@ -91,15 +93,18 @@ export async function permisoDeCierre(
   if (eLinks) return noSePuede('no se ha podido leer el vínculo', eLinks);
   const vivos = ((links ?? []) as { vinculado_id: string; motivo: string; revisado_en: string | null }[])
     .filter(l => vinculados.includes(l.vinculado_id));
-  let firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
+  const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
+  // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
+  let horas = HORAS_AVISO_CIERRE;
   if (!firme) {
     const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
     if (error) return noSePuede('no se ha podido leer su uso', error);
-    firme = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
-  }
-  if (!firme) {
+    const solos = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
+    if (solos) horas = margenDe(hoyEnEstudio(p.ahora)) * 24;
+    else {
     avisarUnaVezAlDia('[aviso-cierre-vinculo] vínculo dudoso con el plazo acabado: revisar en /interno', { studioId: p.studioId });
     return { tipo: 'revision' };
+    }
   }
   if (!p.puedeAvisar) return sinEnviar;
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
@@ -108,7 +113,7 @@ export async function permisoDeCierre(
   const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, reclamado_en, enviado_en')
     .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).maybeSingle();
   const desde = (enviado: string): PermisoDeCierre => {
-    const hasta = new Date(Date.parse(enviado) + HORAS_AVISO_CIERRE * 3_600_000);
+    const hasta = new Date(Date.parse(enviado) + horas * 3_600_000);
     return p.ahora >= hasta ? { tipo: 'cumplido' } : { tipo: 'espera', hasta };
   };
 
@@ -138,7 +143,7 @@ export async function permisoDeCierre(
   }
 
   const r = await conLimite((p.enviar ?? enviarAvisoCierreVinculo)({
-    to: email, estudioNombre: nombre ?? 'tu estudio', idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}`,
+    to: email, estudioNombre: nombre ?? 'tu estudio', horas, idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}`,
   }));
   if (!r.ok) return noSePuede('el correo no salió', r.error ? { message: r.error } : null);
   const { error: eMarca } = await admin.from('avisos_cierre_vinculo').update({ enviado_en: p.ahora.toISOString() })

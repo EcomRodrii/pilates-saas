@@ -163,10 +163,10 @@ test('lo ya cerrado sigue cerrado', async () => {
 });
 
 test('el aviso dice 48 horas, sin fechas, para que un reintento mande el mismo correo', () => {
-  const c = correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion' });
+  const c = correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion', horas: 48 });
   assert.match(c.asunto, /48 horas/);
   assert.match(c.html, /no se cerrará antes de 48 horas/);
-  assert.equal(c.html, correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion' }).html);
+  assert.equal(c.html, correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion', horas: 48 }).html);
 });
 
 test('con el cobro forzoso apagado no se avisa ni se deja escrita cerrada una cuenta vinculada', async () => {
@@ -178,13 +178,14 @@ test('con el cobro forzoso apagado no se avisa ni se deja escrita cerrada una cu
   } finally { process.env.BILLING_ENFORCED = 'true'; }
 });
 
-test('vínculo dudoso pero pasa el límite él solo: no le libra de cerrar, con aviso', async () => {
+test('vínculo dudoso pero pasa el límite él solo: se cierra, pero con su margen entero y no con la fecha del otro', async () => {
   const b = vinculada('alumnas');
   b.tablas.uso_plan_gratis[0].reservas_30_dias = 400;
   const r = await panel(b);
   assert.deepEqual([r.bloqueado, r.enviados.length], [false, 1]);
-  assert.equal(r.gratis?.avisoDeCierre, true);
-  assert.equal((await panel(b, mas(48))).bloqueado, true);
+  assert.deepEqual([r.gratis?.avisoDeCierre, r.gratis?.cierraEl], [true, '2027-01-03']);
+  assert.equal((await panel(b, mas(48))).bloqueado, false, '48 h no bastan');
+  assert.equal((await panel(b, mas(7 * 24))).bloqueado, true);
 });
 
 test('si falla apuntar el aviso o marcarlo como enviado, no se cierra', async () => {
@@ -193,4 +194,16 @@ test('si falla apuntar el aviso o marcarlo como enviado, no se cierra', async ()
   const b = base(vinculada('stripe').tablas, ['avisos_cierre_vinculo.update']);
   await panel(b);
   assert.equal((await panel(b, mas(500))).bloqueado, false);
+});
+
+test('con Stripe diciendo que paga o sin contestar, ni aviso ni cierre', async () => {
+  for (const respuesta of [{ data: [{ id: 'sub_1', status: 'active' }] }, new Error('sin red')]) {
+    const b = vinculada('stripe');
+    b.tablas.studios[0].stripe_customer_id = 'cus_1';
+    const stripe = { subscriptions: { list: async () => { if (respuesta instanceof Error) throw respuesta; return respuesta; } }, checkout: { sessions: { list: async () => ({ data: [] }) } } };
+    const fila = { ...(b.tablas.studios[0] as object), plan: 'BASE', subscription_id: null, cadena_id: null, supresion_pedida_en: null, trial_ends_at: null } as unknown as FilaEstadoPanel;
+    let enviados = 0;
+    const r = await estadoDelPanel(b.admin, fila, AHORA, { entorno: {}, stripe: stripe as never, enviarAvisoCierre: async () => { enviados++; return { ok: true }; } });
+    assert.deepEqual([r.bloqueado, enviados, cerradaEnBase(b)], [false, 0, false]);
+  }
 });

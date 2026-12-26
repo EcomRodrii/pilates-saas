@@ -155,7 +155,9 @@ export async function estadoDelPanel(
         retener = permiso.tipo === 'espera' || permiso.tipo === 'revision';
         if (puedeAvisar && permiso.tipo === 'revision') {
           estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
-        } else if (puedeAvisar && estado.fase === 'CERRADO' && permiso.tipo === 'espera') {
+        } else if (puedeAvisar && permiso.tipo === 'espera'
+          // Acabado el margen heredado, o con el cierre real más tarde que él: se enseña la fecha de verdad.
+          && (estado.fase === 'CERRADO' || (permiso.hasta !== null && hoyEnEstudio(permiso.hasta) > estado.cierraEl!))) {
           const hasta = permiso.hasta ?? new Date(ahora.getTime() + HORAS_AVISO_CIERRE * 3_600_000);
           estado = {
             ...estado, fase: 'MARGEN', cierraEl: hoyEnEstudio(hasta), avisoDeCierre: true,
