@@ -1432,3 +1432,48 @@ test('7f · De la Tienda al webhook: payment_intent.succeeded con la metadata RE
   assert.equal(db.tablas.suscripciones?.length ?? 0, suscripciones, 'una reentrega no duplica la suscripción/bono');
   assert.equal(db.tablas.recibos?.length ?? 0, recibos);
 });
+
+/** Lo que Stripe dice que se ha devuelto de la primera sesión del enlace, ya pagada. */
+function conDevolucion(reembolsos: () => { status: string; amount: number }[] | 'caida') {
+  const conPago = (x: { id: string }) => ({ ...x, payment_intent: `pi_de_${x.id}`, amount_total: 1500 });
+  retocar((p, j) => {
+    if (p.ruta === '/v1/refunds') {
+      const r = reembolsos();
+      if (r === 'caida') return { __estado: 400, error: { type: 'invalid_request_error', message: 'no disponible' } };
+      return { ...j, data: p.params.get('payment_intent') === 'pi_de_cs_test_ArnesW1' ? r.map((x, i) => ({ id: `re_${i}`, ...x })) : [] };
+    }
+    if (!p.ruta.startsWith('/v1/checkout/sessions') || p.ruta.endsWith('/expire')) return undefined;
+    return Array.isArray(j.data) ? { ...j, data: (j.data as { id: string }[]).map(conPago) } : { ...j, ...conPago(j as { id: string }) };
+  });
+}
+
+test('2an · enlace de clase: una compra devuelta entera no impide comprar otra vez, y no deja dos pagables', { skip: omitir }, async () => {
+  const e = await enlaceDeClase();
+  conDevolucion(() => [{ status: 'succeeded', amount: 1500 }]);
+  await e.pedir();
+  e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+  const otra = await e.pedir();
+  assert.equal(otra.status, 200, contexto(otra, e.db));
+  assert.notEqual(otra.json.url, 'https://checkout.stripe.com/cs_test_ArnesW1');
+  assert.equal((await e.pedir()).json.url, otra.json.url, 'dos peticiones, la misma sesión');
+  assert.equal(e.abiertas().length, 1);
+});
+
+test('2ao · enlace de clase: con la devolución parcial o sin confirmar no se abre otro pago', { skip: omitir }, async () => {
+  for (const [nombre, reembolsos, estadoEsperado] of [
+    ['parcial', () => [{ status: 'succeeded', amount: 500 }], 409],
+    ['en marcha', () => [{ status: 'pending', amount: 1500 }], 503],
+    ['fallida', () => [{ status: 'failed', amount: 1500 }], 409],
+    ['sin poder mirar', () => 'caida' as const, 503],
+  ] as const) {
+    reiniciar();
+    const e = await enlaceDeClase();
+    conDevolucion(reembolsos);
+    await e.pedir();
+    e.sesiones.get('cs_test_ArnesW1')!.status = 'complete';
+    const r = await e.pedir();
+    assert.equal(r.status, estadoEsperado, `${nombre}: ${contexto(r, e.db)}`);
+    if (estadoEsperado === 503) assert.doesNotMatch(r.json.error as string, /has pagado|no se te ha cobrado/i, nombre);
+    assert.deepEqual(e.abiertas(), [], nombre);
+  }
+});

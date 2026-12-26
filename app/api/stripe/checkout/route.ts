@@ -35,6 +35,7 @@ import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
 import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupoMatriculaUnaVez, esRespuestaRepetida } from '@/lib/billing/matricula-online';
 import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
+import { devolucionDelPago, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
   asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
@@ -828,7 +829,16 @@ export async function POST(req: NextRequest) {
   // Sin sesión queda fuera: un correo escrito sin más dejaría caducar el pago de otra persona.
   const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
+  // Una compra anterior devuelta entera no cuenta como pagada; si no se puede confirmar, no se abre otra ni se afirma nada.
+  let devolucionSinConfirmar = false;
+  const devolucion = async (s: { payment_intent?: string | { id?: string } | null; amount_total?: number | null }) => {
+    const d = await devolucionDelPago(stripe, studio.stripe_account_id!, s);
+    if (d === 'no-se-sabe') devolucionSinConfirmar = true;
+    return d;
+  };
+  const sinComprobar = () => (devolucionSinConfirmar ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_SESION_PREVIA_SIN_COMPROBAR);
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
+    devolucion,
     soloEstePlan: esCobroDeBono,
     cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
     emailVerificado: emailConfirmadoDeCuota, cobroActual: sesionActual,
@@ -836,7 +846,7 @@ export async function POST(req: NextRequest) {
   });
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
-    : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
+    : NextResponse.json({ error: sinComprobar() }, { status: 503 }));
   if (unSoloCobro) {
     const previo = await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
@@ -1231,6 +1241,7 @@ export async function POST(req: NextRequest) {
       listar: (filtro: Stripe.Checkout.SessionListParams) => stripe.checkout.sessions.list(filtro, enCuenta),
       caducar: (id: string) => stripe.checkout.sessions.expire(id, undefined, enCuenta),
       mirar: (id: string) => stripe.checkout.sessions.retrieve(id, undefined, enCuenta),
+      devolucion,
     };
     // I-087: el correo de la ficha cambió desde que el enlace abrió su pago. Ese intento necesita otra clave (la misma para
     // dos pestañas); las de antes se cierran más abajo.
@@ -1255,6 +1266,11 @@ export async function POST(req: NextRequest) {
         console.error('[stripe/checkout] no se pudo mirar la sesión repetida', session.id, errActual);
       }
       let repetida = queHacerConSesionRepetida(actual);
+      // La de esta clave se pagó y ya se devolvió entera: este intento es otra compra y necesita otra sesión.
+      if (repetida === 'pagada' && !body.reciboId && actual) {
+        const d = await devolucion(actual);
+        if (d !== 'vigente') repetida = d === 'devuelto' ? 'nueva' : 'no-se-sabe';
+      }
       if (repetida === 'usar' && actual) { session = actual; break; }
       if (repetida === 'nueva' && vuelta < MAX_VUELTAS - 1) {
         // Caducada: este mismo intento necesita otra, con una clave que no la repita.
@@ -1266,7 +1282,7 @@ export async function POST(req: NextRequest) {
       // Más sesiones cerradas que vueltas (I-082), con clase: en vez de rendirse, la clave sale de todas las cerradas
       // de esta compra. Si no se pueden ver, se contesta como con cualquier sesión que no se sabe.
       if (repetida === 'nueva' && claveSesion && !body.reciboId && compra) {
-        const salida = await salidaDeCadenaLarga<Stripe.Checkout.Session>(sesiones.listar, { ...compra, clave: claveSesion }).catch(errLista => {
+        const salida = await salidaDeCadenaLarga<Stripe.Checkout.Session>(sesiones.listar, { ...compra, clave: claveSesion }, Date.now(), devolucion).catch(errLista => {
           console.error('[stripe/checkout] no se pudieron listar las sesiones cerradas', session.id, errLista);
           return null;
         });
@@ -1309,7 +1325,7 @@ export async function POST(req: NextRequest) {
       }
       return conCorsWidget(req, repetida === 'pagada'
         ? NextResponse.json({ error: body.reciboId ? MENSAJE_RECIBO_YA_PAGADO_ONLINE : MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
-        : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
+        : NextResponse.json({ error: sinComprobar() }, { status: 503 }));
     }
 
     // I-087: por enlace, la sesión solo se entrega si es la única pagable de la compra. Siempre, no solo con el correo
@@ -1326,7 +1342,7 @@ export async function POST(req: NextRequest) {
         else if (!creadaAqui && cupoMatriculaReservado) await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
         return conCorsWidget(req, resto
           ? NextResponse.json({ error: await mensajeDeClasePagadaPorSesion(admin, resto.pagada, body.studioId), codigo: 'ya-pagado' }, { status: 409 })
-          : NextResponse.json({ error: MENSAJE_SESION_PREVIA_SIN_COMPROBAR }, { status: 503 }));
+          : NextResponse.json({ error: sinComprobar() }, { status: 503 }));
       }
     }
 

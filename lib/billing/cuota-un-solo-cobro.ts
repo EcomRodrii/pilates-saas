@@ -25,6 +25,7 @@ import { CODIGO_PAGO_EN_CURSO } from './pago-en-curso.ts';
 import { MENSAJE_PAGO_DE_CLASE_EN_CURSO } from './pago-de-clase.ts';
 import { MENSAJE_PAGO_SIN_COMPROBAR } from './pago-anterior.ts';
 import { MENSAJE_COMPRA_EN_CURSO } from './compra-plan-abierta.ts';
+import type { Devolucion } from './devolucion-del-pago.ts';
 
 export type CobroPrevio = 'libre' | 'ya-pagada' | 'no-se-sabe';
 
@@ -37,7 +38,7 @@ export interface SesionDeCuota {
   metadata?: Record<string, string> | null;
   amount_total?: number | null;
   /** Objeto solo si se pide expandido; con su cargo se sabe si ya se devolvió. */
-  payment_intent?: string | { latest_charge?: string | { refunded?: boolean } | null } | null;
+  payment_intent?: string | { id?: string; latest_charge?: string | { refunded?: boolean } | null } | null;
 }
 
 export interface SesionesStripe {
@@ -169,6 +170,8 @@ export async function cerrarCobrosAnterioresDeCuota(
     ahoraMs?: number;
     /** Bono: «el mismo cobro» es solo el de `planId`, no el de cualquier cuota. */
     soloEstePlan?: boolean;
+    /** ¿Se devolvió entero? Una compra sin entregar y ya devuelta no corta la siguiente. */
+    devolucion?: (s: SesionDeCuota) => Promise<Devolucion>;
     /** Recibe el pago que hace contestar `ya-pagada`. */
     alEncontrarPagado?: (pagado: CobroPagado) => void;
   },
@@ -228,6 +231,9 @@ export async function cerrarCobrosAnterioresDeCuota(
         .eq('id', idsDe(s.id).reciboId).eq('studio_id', p.studioId).maybeSingle();
       if (error) return 'no-se-sabe';
       if (!data) {
+        const devuelto = await p.devolucion?.(s);
+        if (devuelto === 'devuelto') continue;
+        if (devuelto === 'no-se-sabe') return 'no-se-sabe';
         p.alEncontrarPagado?.({ canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created ?? null, cobrado: true });
         return 'ya-pagada';
       }
