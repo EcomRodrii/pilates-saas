@@ -157,7 +157,7 @@ export async function iniciarCompra(
       cuotaFrase: typeof cuerpo.cuotaFrase === 'string' ? cuerpo.cuotaFrase : null,
     };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión — no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
   }
 }
 
@@ -214,7 +214,7 @@ export async function comprarConBizum(
     (window.top ?? window).location.href = cuerpo.url;
     return { ok: true };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión — no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
   }
 }
 

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs bsport',
-    description: 'Cuánto cuesta cada uno, permanencia, aforo por sala y app con tu marca — comparados con lo que consta en la web pública de bsport.',
+    description: 'Cuánto cuesta cada uno, permanencia, aforo por sala y app con tu marca, comparados con lo que consta en la web pública de bsport.',
     url: urlDe(PATH),
   },
 };
@@ -77,7 +77,7 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: '¿Cuánto cuesta bsport en 2026?',
     cuerpo: (
       <>
-        <p>bsport no publica cifras. Su página de precios describe varios planes con funciones distintas —la app propia del estudio, por ejemplo, va en los superiores— y para conocer el precio hay que pedir una propuesta. Para varias sedes o franquicias tiene un plan a medida, también sin precio público.</p>
+        <p>bsport no publica cifras. Su página de precios describe varios planes con funciones distintas (la app propia del estudio, por ejemplo, va en los superiores) y para conocer el precio hay que pedir una propuesta. Para varias sedes o franquicias tiene un plan a medida, también sin precio público.</p>
         <p>Para comparar el coste del primer año, suma el alta, la migración, doce cuotas mensuales y los complementos. Si hay comisión por pago, aplica la tarifa de cada proveedor al mismo volumen de cobros. Pide ambos presupuestos con el mismo tratamiento del IVA.</p>
         <p>En la demo, pide que una alumna reserve desde su móvil. Comprueba qué nombre busca en la tienda, cómo accede a tu centro y qué ocurre si cancela. En Tentare puedes probar el <Link href="/funcionalidades/app-para-alumnas">portal con la marca del estudio</Link> y la app Tentare para iPhone. Son dos formas distintas de acceder.</p>
         <p><a href="https://pro.bsport.io/es/precios">Planes y presupuesto de bsport</a> · <Link href="/precios">Planes de Tentare</Link></p>

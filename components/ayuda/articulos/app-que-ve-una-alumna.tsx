@@ -18,7 +18,7 @@ export default function Contenido() {
       </ul>
 
       <AyudaResultado>
-        Es el mismo portal para reservar y para gestionar su cuenta — no hay una app aparte con menos funciones.
+        Es el mismo portal para reservar y para gestionar su cuenta: no hay una app aparte con menos funciones.
       </AyudaResultado>
     </>
   );

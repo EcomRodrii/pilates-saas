@@ -364,8 +364,7 @@ function BadgeNuevoMenu() {
       </div>
       <p className="mt-1 text-[12.5px] text-muted-foreground">
         La entrada que elijas sale con un distintivo <strong>NUEVO</strong> en el menú de
-        todos los propietarios. Se queda ahí hasta que la quites tú aquí abajo — no
-        caduca ni se apaga sola.
+        todos los propietarios. Se queda ahí hasta que la quites tú aquí abajo: no caduca ni se apaga sola.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

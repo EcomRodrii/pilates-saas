@@ -13,13 +13,13 @@ export default function Contenido() {
         'El número guardado tiene un error, o le falta el prefijo de país.',
         'La persona ha bloqueado o silenciado el número de WhatsApp de tu estudio.',
         'El cliente ha desactivado WhatsApp en sus preferencias.',
-        'Tu WhatsApp no está conectado — sin él, esos avisos van solo por email.',
+        'Tu WhatsApp no está conectado: sin él, esos avisos van solo por email.',
         'Un fallo puntual del envío por el lado del proveedor.',
       ]} />
 
       <ComoSolucionarlo>
         <p style={{ margin: '0 0 12px' }}>Comprueba el número en la ficha de la persona, con el prefijo de país incluido.</p>
-        <p style={{ margin: 0 }}>Si nunca le llega ningún WhatsApp desde Tentare, comprueba en Configuración &gt; Integraciones que tu WhatsApp está conectado — si no lo está, esos avisos se envían solo por email.</p>
+        <p style={{ margin: 0 }}>Si nunca le llega ningún WhatsApp desde Tentare, comprueba en Configuración &gt; Integraciones que tu WhatsApp está conectado: si no lo está, esos avisos se envían solo por email.</p>
       </ComoSolucionarlo>
 
       <AyudaResultado>

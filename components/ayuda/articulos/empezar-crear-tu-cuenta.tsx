@@ -13,19 +13,19 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        No hace falta tarjeta de crédito ni permanencia. Solo tu email y el nombre de tu estudio — empiezas gratis en{' '}
+        No hace falta tarjeta de crédito ni permanencia. Solo tu email y el nombre de tu estudio: empiezas gratis en{' '}
         {PLAN_INFO.BASE.nombre}, con todo menos varias sedes (ver <Link href="/ayuda/pagos/prueba-de-7-dias" style={{ color: 'inherit', textDecoration: 'underline' }}>cómo funciona {PLAN_INFO.BASE.nombre} gratis</Link>).
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Entra en tentare.app/crear-estudio">
         <p style={{ margin: '0 0 12px' }}>
           Escribe el nombre de tu estudio (es el que verán tus clientes) y, si quieres, tu ciudad y cómo conociste
-          Tentare — los dos últimos son opcionales y no bloquean el alta.
+          Tentare: los dos últimos son opcionales y no bloquean el alta.
         </p>
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-1.png"
           alt="Formulario de alta de estudio, paso 1 de 3: nombre del estudio, ciudad y cómo conociste Tentare"
-          caption="Paso 1 de 3 — datos de tu estudio."
+          caption="Paso 1 de 3: datos de tu estudio."
         />
       </AyudaPaso>
 
@@ -39,7 +39,7 @@ export default function Contenido() {
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-2.png"
           alt="Paso 2 del alta: Founding Studio, gratis, con lo que incluye, sus límites y qué pasa si el estudio crece"
-          caption="Paso 2 de 3 — empiezas gratis, en Founding Studio."
+          caption="Paso 2 de 3: empiezas gratis, en Founding Studio."
         />
       </AyudaPaso>
 
@@ -48,7 +48,7 @@ export default function Contenido() {
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-3.png"
           alt="Formulario de acceso, paso 3 de 3: nombre, email y contraseña"
-          caption="Paso 3 de 3 — tu acceso."
+          caption="Paso 3 de 3: tu acceso."
         />
       </AyudaPaso>
 

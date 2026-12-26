@@ -100,17 +100,17 @@ export async function renderPlantillaMuestra(
         subject: asuntoOverride ?? `¡Bienvenida a ${estudioNombre}!`,
       };
     case 'reserva':
-      return { html: correoReserva({ ...conClaseEstudio, direccion: 'Calle de ejemplo 12, Madrid', politica: 'Cancelación gratis hasta 12 h antes' }), subject: asuntoOverride ?? `Reserva confirmada — ${CLASE_MUESTRA}` };
+      return { html: correoReserva({ ...conClaseEstudio, direccion: 'Calle de ejemplo 12, Madrid', politica: 'Cancelación gratis hasta 12 h antes' }), subject: asuntoOverride ?? `Reserva confirmada: ${CLASE_MUESTRA}` };
     case 'recordatorio':
-      return { html: correoRecordatorio(conClaseEstudio), subject: asuntoOverride ?? `Recordatorio — ${CLASE_MUESTRA}` };
+      return { html: correoRecordatorio(conClaseEstudio), subject: asuntoOverride ?? `Recordatorio: ${CLASE_MUESTRA}` };
     case 'cancelacion':
-      return { html: correoCancelacionClase({ ...conClaseEstudio, bonoDevuelto: true }), subject: asuntoOverride ?? `Clase cancelada — ${CLASE_MUESTRA}` };
+      return { html: correoCancelacionClase({ ...conClaseEstudio, bonoDevuelto: true }), subject: asuntoOverride ?? `Clase cancelada: ${CLASE_MUESTRA}` };
     case 'promocion':
-      return { html: correoPlazaLiberada(conClaseEstudio), subject: asuntoOverride ?? `Se ha liberado tu plaza — ${CLASE_MUESTRA}` };
+      return { html: correoPlazaLiberada(conClaseEstudio), subject: asuntoOverride ?? `Se ha liberado tu plaza: ${CLASE_MUESTRA}` };
     case 'impago':
       return {
         html: correoImpago({ socioNombre: SOCIA_MUESTRA, intro, personalizacion, marca: marcaCorreo, concepto: 'Cuota de agosto', importe: 45, definitivo: false }),
-        subject: asuntoOverride ?? 'Problema con tu pago — Cuota de agosto',
+        subject: asuntoOverride ?? 'Problema con tu pago: Cuota de agosto',
       };
   }
 }

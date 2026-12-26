@@ -27,8 +27,7 @@ export default function Contenido() {
         Puede hacerlo el propietario y la gerencia de esa sede.
       </p>
       <p>
-        Un cierre tiene tres campos: <strong>«Desde»</strong>, <strong>«Hasta (incluido)»</strong> —el último día
-        también está cerrado— y un <strong>motivo</strong> opcional, para que dentro de seis meses sepas por qué
+        Un cierre tiene tres campos: <strong>«Desde»</strong>, <strong>«Hasta (incluido)»</strong> (el último día también está cerrado) y un <strong>motivo</strong> opcional, para que dentro de seis meses sepas por qué
         cerraste esa semana.
       </p>
 
@@ -51,8 +50,8 @@ export default function Contenido() {
         </li>
       </ul>
       <p>
-        Los días se suman <strong>una sola vez</strong>. Si vuelves a cerrar unas fechas que ya habías cerrado —o
-        amplías un cierre existente—, a los bonos no se les regala dos veces: Tentare lleva la cuenta de qué días ya
+        Los días se suman <strong>una sola vez</strong>. Si vuelves a cerrar unas fechas que ya habías cerrado, o
+        amplías un cierre existente, a los bonos no se les regala dos veces: Tentare lleva la cuenta de qué días ya
         se prorrogaron y te lo dice en el resultado.
       </p>
       <p>
@@ -88,7 +87,7 @@ export default function Contenido() {
         Al{' '}
         <Link href="/ayuda/reservas/clases-que-se-repiten" style={enlace}>renovar una serie</Link>, las fechas que
         caen en un cierre <strong>no se crean</strong>, y se te dice antes de confirmar: «el centro está cerrado ese
-        día». Si la serie se renueva sola y el cierre le come fechas, tampoco lo hace en silencio — te avisa para que
+        día». Si la serie se renueva sola y el cierre le come fechas, tampoco lo hace en silencio: te avisa para que
         la mires.
       </p>
 
@@ -112,7 +111,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Si solo quieres regalar días de bono sin cerrar —una compensación, un detalle con un grupo—, eso es otra
+        Si solo quieres regalar días de bono sin cerrar (una compensación, un detalle con un grupo), eso es otra
         cosa: se hace desde{' '}
         <Link href="/ayuda/bonos/ampliar-caducidades-en-lote" style={enlace}>Clientes, ampliando la caducidad</Link>{' '}
         a quien tú elijas. El cierre es para cuando de verdad no hay clases.

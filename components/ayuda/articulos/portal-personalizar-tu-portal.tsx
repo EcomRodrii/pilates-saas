@@ -14,7 +14,7 @@ export default function Contenido() {
       </p>
 
       <AyudaPaso numero={1} titulo="Elige un estilo">
-        Ocho: Crema, Luz, Arena, Rubor, Piedra, Bosque, Niebla y Carbón —este último, de fondo oscuro—. Cambian el
+        Ocho: Crema, Luz, Arena, Rubor, Piedra, Bosque, Niebla y Carbón (este último, de fondo oscuro). Cambian el
         fondo, las tarjetas y la forma de las esquinas y los botones, y todos se leen bien con cualquier color.
       </AyudaPaso>
       <AyudaPaso numero={2} titulo="Pon tu color">

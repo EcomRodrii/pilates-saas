@@ -193,7 +193,7 @@ function DetalleSesiones({ sesiones, margenes, nombres }: { sesiones: SesionDelI
               <td className="py-1 text-foreground">{nombres.instructora(s.instructorId) ?? '—'}</td>
               <td className="py-1 text-right tabular-nums">{m?.asistentes ?? '—'}</td>
               <td className="py-1 text-right tabular-nums">{m ? <Euros n={m.ingresoImputado} /> : '—'}</td>
-              <td className="py-1 text-right tabular-nums">{m?.costeInstructora == null ? '— (sin tarifa)' : <Euros n={m.costeInstructora} />}</td>
+              <td className="py-1 text-right tabular-nums">{m?.costeInstructora == null ? 'Sin tarifa' : <Euros n={m.costeInstructora} />}</td>
               <td className={cn('py-1 text-right font-semibold tabular-nums', m?.margen == null ? 'text-muted-foreground' : m.margen < 0 ? 'text-destructive' : 'text-foreground')}>
                 {m?.margen == null ? '—' : <Euros n={m.margen} />}
               </td>

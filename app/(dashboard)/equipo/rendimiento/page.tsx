@@ -58,7 +58,7 @@ export default function RendimientoInstructorasPage() {
     <div className="space-y-5">
       <PageHeader
         title="Rendimiento del equipo"
-        description="Retención, conversión de primerizas y red social — últimos 90 días. No cambia nada de la liquidación, solo mide."
+        description="Retención, conversión de primerizas y red social: últimos 90 días. No cambia nada de la liquidación, solo mide."
         back={{ href: '/equipo', label: 'Volver a Equipo' }}
       />
 

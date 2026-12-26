@@ -5,26 +5,31 @@ import { join } from 'node:path';
 import { PAGINAS } from '../../seo/paginas.ts';
 import { ARTICULOS } from './index.ts';
 import { ARTICULOS_META } from './meta.ts';
-import { urlArticulo, type ArticuloMeta } from './util.ts';
+import { TARJETAS } from '../tarjetas.ts';
+import { fechaArticulo, urlArticulo, type ArticuloMeta } from './util.ts';
 import { NUM_RELACIONADOS, elegirRelacionados, relacionadasDeProducto } from './relacionados.ts';
 import { RECURSOS_INTERMEDIOS, RECURSO_POR_ARTICULO, recursoIntermedio, seccionDeLaLlamada } from './recursos-intermedios.ts';
 
-// La plantilla del artículo de /recursos (ronda 2B, 19-oct-2026): «Sigue
-// leyendo» con tres artículos, fecha de actualización real y una llamada a mitad
+// La plantilla de las guías de /recursos (rediseño del 26-dic-2026): «Sigue
+// leyendo» con cuatro guías, fecha de actualización real y una llamada a mitad
 // de texto solo donde hay un recurso. Lo que NO puede volver (#2458): colores por
 // categoría, cajas de colores, letra de máquina de escribir, degradados.
 
 const RAIZ = join(import.meta.dirname, '..', '..', '..');
 const leer = (f: string) => readFileSync(join(RAIZ, f), 'utf8');
 const RUTAS = new Set(PAGINAS.map((p) => p.path));
+/** Los colores escritos fuera de las variables de blog.css: blanco, el verde del blog y sus grises, y los dos de «ha fallado». */
+const COLORES_SUELTOS = new Set(['#fff', '#0a2014', '#1d4a33', '#93a69a', '#a6e9c3', '#bfcdc4', '#a3342a', '#ffc9c2']);
 
-test('cada artículo tiene exactamente tres relacionados, distintos de sí mismo y entre sí', () => {
-  for (const a of ARTICULOS) {
-    const rel = elegirRelacionados(a.slug, ARTICULOS_META);
+test('cada guía tiene exactamente cuatro relacionadas, distintas de sí misma y entre sí', () => {
+  assert.equal(NUM_RELACIONADOS, 4);
+  // Las tarjetas son todas las guías: los artículos de datos y las que tienen página propia.
+  for (const a of TARJETAS) {
+    const rel = elegirRelacionados(a.slug, TARJETAS);
     assert.equal(rel.length, NUM_RELACIONADOS, a.slug);
     const slugs = rel.map((m) => m.slug);
-    assert.ok(!slugs.includes(a.slug), `${a.slug} se recomienda a sí mismo`);
-    assert.equal(new Set(slugs).size, slugs.length, `${a.slug}: relacionados repetidos`);
+    assert.ok(!slugs.includes(a.slug), `${a.slug} se recomienda a sí misma`);
+    assert.equal(new Set(slugs).size, slugs.length, `${a.slug}: relacionadas repetidas`);
   }
 });
 
@@ -59,9 +64,10 @@ test('si a un artículo no le quedan relacionadas, el más reciente de su catego
     slug: s, titulo: s, tituloSeo: s, descripcion: s, resumen: s, seccion: 'x',
     categoria: s === 'e' ? 'software' : 'abrir', publicado: `2026-09-0${i + 1}`, relacionadas: [], palabras: 1100,
   }));
-  assert.deepEqual(elegirRelacionados('a', metas).map((m) => m.slug), ['d', 'c', 'b']);
-  // Con una categoría de dos, completa con el más reciente de las demás.
-  assert.deepEqual(elegirRelacionados('e', metas).map((m) => m.slug), ['d', 'c', 'b']);
+  // Los tres de su categoría y, para la cuarta, el más reciente de las demás.
+  assert.deepEqual(elegirRelacionados('a', metas).map((m) => m.slug), ['d', 'c', 'b', 'e']);
+  // Sola en su categoría: todas salen de las demás, por fecha.
+  assert.deepEqual(elegirRelacionados('e', metas).map((m) => m.slug), ['d', 'c', 'b', 'a']);
   assert.deepEqual(elegirRelacionados('no-existe', metas), []);
 });
 
@@ -81,10 +87,10 @@ test('ningún artículo sin fecha de actualización real, ni anterior a su publi
   }
 });
 
-test('la cabecera enseña la fecha de actualización del artículo en una etiqueta <time>', () => {
+test('la firma enseña la fecha real de la guía en una etiqueta <time>, y dice si es de revisión o de publicación', () => {
   const shell = leer('components/recursos/ArticleShell.tsx');
-  assert.match(shell, /Actualizado \{actualizado \? <time dateTime=\{actualizado\}>/);
-  assert.match(leer('components/recursos/ArticuloDatos.tsx'), /actualizado=\{fechaArticulo\(a\)\}/);
+  assert.match(shell, /\{guia\.actualizado \? 'Actualizado el' : 'Publicado el'\} <time dateTime=\{guia\.fecha\}>/);
+  for (const t of TARJETAS) assert.equal(t.fecha, fechaArticulo(t), `${t.slug}: la fecha de la tarjeta no es la última`);
 });
 
 test('la llamada a mitad de texto solo existe donde hay un recurso, y lleva a una página que existe', () => {
@@ -131,24 +137,24 @@ test('no se repite el recurso que el artículo ya lleva dentro, ni se pinta junt
   for (const k of Object.keys(RECURSOS_INTERMEDIOS)) assert.ok(usadas.has(k as keyof typeof RECURSOS_INTERMEDIOS), `recurso sin ningún artículo: ${k}`);
 });
 
-test('el artículo pinta UNA llamada final y la llamada intermedia no es una segunda', () => {
-  const src = leer('components/recursos/ArticuloDatos.tsx');
-  assert.equal(src.match(/<CtaBlock/g)?.length, 3, 'CtaBlock: la del bloque `producto` y las dos ramas de la final (una u otra)');
-  assert.equal(src.match(/a\.cta\.enlace/g)?.length, 3, 'la llamada final se decide en un solo ternario');
-  assert.equal(src.match(/className="art-recurso"/g)?.length, 1);
+test('la guía pinta UNA llamada final, y la llamada intermedia no es una segunda', () => {
+  const datos = leer('components/recursos/ArticuloDatos.tsx');
+  assert.equal(datos.match(/<CtaBlock/g), null, 'la llamada final la pinta ArticleShell');
+  assert.equal(datos.match(/<CajaEmpieza \/>/g)?.length, 1);
+  assert.equal(datos.match(/<aside className="art-recurso">/g)?.length, 2, 'la de `llamada` (escrita en el artículo) y la del recurso intermedio');
+  const shell = leer('components/recursos/ArticleShell.tsx');
+  assert.equal(shell.match(/className="blg-cierre"/g)?.length, 1);
 });
 
-test('nada de colores por categoría, cajas de colores, letra de máquina de escribir ni degradados en lo nuevo (#2458)', () => {
-  const tarjetas = leer('components/recursos/ArticulosRelacionados.tsx');
-  assert.ok(!/lp-mono|categoryColor|gradient|style=\{|background|boxShadow/i.test(tarjetas), 'ArticulosRelacionados: estilos de más');
-  const datos = leer('components/recursos/ArticuloDatos.tsx');
-  assert.ok(!/RelatedLinks|categoryColor|lp-mono|gradient/i.test(datos), 'ArticuloDatos vuelve a los relacionados con color por categoría');
-  const shell = leer('components/recursos/ArticleShell.tsx');
-  const bloque = shell.slice(shell.indexOf('.art-recurso'), shell.indexOf('Tablas de más de tres columnas'));
-  assert.ok(bloque.includes('.art-rel-tarjeta'), 'no se encuentra el CSS de los relacionados');
-  assert.ok(!/gradient|box-shadow|monospace|text-transform|letter-spacing: \.1|@keyframes/i.test(bloque), 'el CSS nuevo lleva sombra, degradado o mayúsculas');
-  // Los únicos colores son los neutros que ya usa la página (nada de un color por categoría).
-  const colores = [...bloque.matchAll(/#[0-9A-Fa-f]{3,8}\b/g)].map((m) => m[0].toUpperCase());
-  const permitidos = new Set(['#E1E1D9', '#FFF', '#1A1A1A', '#6B6B63', '#4A4A44']);
-  for (const c of colores) assert.ok(permitidos.has(c), `color nuevo en el CSS de los relacionados: ${c}`);
+test('nada de colores por categoría, cajas de colores, letra de máquina de escribir ni degradados (#2458)', () => {
+  for (const f of ['ArticulosRelacionados', 'ArticuloDatos', 'ArticleShell', 'TarjetaGuia', 'BarraBlog', 'ResultadosBlog', 'IndiceArticulo']) {
+    const src = leer(`components/recursos/${f}.tsx`);
+    assert.ok(!/lp-mono|categoryColor|gradient|boxShadow|background:/i.test(src), `${f}: estilos de más`);
+  }
+  const css = leer('components/recursos/blog.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/gradient|box-shadow|monospace|@keyframes/i.test(css), 'el CSS del blog lleva sombra, degradado o letra de máquina');
+  // Los colores salen de las variables de arriba: fuera de ellas, ninguno suelto que pueda acabar siendo «el de una categoría».
+  const variables = css.slice(css.indexOf('--b-'), css.indexOf('}', css.indexOf('--b-')));
+  const sueltos = [...css.replace(variables, '').matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => m[0].toLowerCase());
+  assert.deepEqual([...new Set(sueltos)].filter((c) => !COLORES_SUELTOS.has(c)), []);
 });

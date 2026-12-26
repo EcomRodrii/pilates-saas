@@ -20,7 +20,7 @@ export function ResumenSustitucion() {
         Quién puede dar esa clase, a esa hora, sin chocar con otra suya.
       </PasoVertical>
       <PasoVertical tono="oscuro" indice="3" titulo="Se contacta y se escala">
-        Con tu visto bueno —o sola, en autónomo—: email primero y, si no contesta, recordatorio.
+        Con tu visto bueno (o sola, en autónomo): email primero y, si no contesta, recordatorio.
       </PasoVertical>
       <PasoVertical tono="oscuro" indice="4" titulo="Lucía acepta" ultimo>
         La clase se reasigna sola, sus horas cuentan en la liquidación y, con el aviso activado, los clientes saben quién se la da.
@@ -30,7 +30,7 @@ export function ResumenSustitucion() {
 }
 
 const ELEGIBILIDAD = [
-  { t: 'Cubre la franja', d: 'Su disponibilidad semanal incluye esa hora — o tiene una excepción de tipo «extra» ese día.' },
+  { t: 'Cubre la franja', d: 'Su disponibilidad semanal incluye esa hora, o tiene una excepción de tipo «extra» ese día.' },
   { t: 'No está bloqueada', d: 'Sin bloqueo esa fecha. Las vacaciones y las bajas médicas se materializan como bloqueos diarios.' },
   { t: 'No choca con otra clase', d: 'No tiene ya otra sesión suya solapando ese hueco.' },
 ];
@@ -46,11 +46,11 @@ export function ComoSeEligeLaCandidata() {
   return (
     <PanelClaro
       titulo="Cómo se elige a quién avisar"
-      nota="El propietario nunca ve una puntuación. Ve el motivo escrito: «ya ha dado esta clase 4 veces — los clientes lo conocen», «este mes va holgado de horas». Un número sin respaldo no ayuda a decidir."
+      nota="El propietario nunca ve una puntuación. Ve el motivo escrito: «ya ha dado esta clase 4 veces, los clientes lo conocen», «este mes va holgado de horas». Un número sin respaldo no ayuda a decidir."
     >
       <div style={{ display: 'grid', gap: 22 }}>
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#C2503A', marginBottom: 10 }}>Primero, quién PUEDE — tres comprobaciones, todas obligatorias</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#C2503A', marginBottom: 10 }}>Primero, quién PUEDE: tres comprobaciones, todas obligatorias</div>
           <div style={{ display: 'grid', gap: 9 }}>
             {ELEGIBILIDAD.map((e, i) => (
               <div key={e.t} style={{ display: 'flex', gap: 12, background: '#F4F9F6', border: '1px solid #E3EEE8', borderRadius: 12, padding: '13px 15px' }}>
@@ -65,7 +65,7 @@ export function ComoSeEligeLaCandidata() {
         </div>
 
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#4E9E7F', marginBottom: 10 }}>Después, a quién CONVIENE avisar antes — cuatro pesos</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#4E9E7F', marginBottom: 10 }}>Después, a quién CONVIENE avisar antes: cuatro pesos</div>
           <div style={{ display: 'grid', gap: 9 }}>
             {PESOS.map((p) => (
               <div key={p.t} style={{ display: 'flex', gap: 12, background: '#F4F8F5', border: '1px solid #DFEBE3', borderRadius: 12, padding: '13px 15px' }}>
@@ -126,7 +126,7 @@ const MODOS = [
 export function NivelesDeAutonomia() {
   return (
     <PanelClaro
-      titulo="Cuánto le dejas decidir — cuatro niveles"
+      titulo="Cuánto le dejas decidir: cuatro niveles"
       nota="El nivel es del estudio y se cambia cuando quieras. Si un estudio baja de plan con el modo autónomo puesto, el motor cae a asistido en vez de seguir operando una función que ya no está contratada."
     >
       <div className="sust-modos" style={{ display: 'grid', gap: 12 }}>

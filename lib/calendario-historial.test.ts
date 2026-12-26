@@ -15,7 +15,7 @@ test('sustitución abierta sin resolver: un solo evento, "sin instructor"', () =
     resolver,
   );
   assert.equal(ev.length, 1);
-  assert.equal(ev[0].texto, 'Sin instructor — Gripe');
+  assert.equal(ev[0].texto, 'Sin instructor: Gripe');
 });
 
 test('sin motivo, texto genérico sin guion colgando', () => {
@@ -36,7 +36,7 @@ test('sustitución confirmada: dos eventos (abierta + resuelta con nombre)', () 
   );
   assert.equal(ev.length, 2);
   assert.equal(ev[0].texto, 'Cubierta con Aina'); // más reciente primero
-  assert.equal(ev[1].texto, 'Sin instructor — Gripe');
+  assert.equal(ev[1].texto, 'Sin instructor: Gripe');
 });
 
 test('sustituta_final_id sin nombre resoluble: texto genérico, no revienta', () => {

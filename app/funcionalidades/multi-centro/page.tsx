@@ -34,7 +34,7 @@ const FAQ = [
   },
   {
     q: '¿Y si abro una tercera sede más adelante?',
-    a: 'Se añade sin tocar las existentes. Lo que ya esté configurado a nivel de cadena —el menú, la pantalla de inicio— lo hereda; lo que es de sede se configura desde cero, que es lo esperable en un centro nuevo.',
+    a: 'Se añade sin tocar las existentes. Lo que ya esté configurado a nivel de cadena (el menú, la pantalla de inicio) lo hereda; lo que es de sede se configura desde cero, que es lo esperable en un centro nuevo.',
   },
 ];
 
@@ -44,7 +44,7 @@ export default function MultiCentroPage() {
       path={PATH}
       busqueda="Software para varios centros de Pilates"
       h1={<>Varias sedes, un solo acceso.</>}
-      intro={<>Cada centro con sus clientes, su horario y su facturación separados — y tu equipo entrando una sola vez, con el rol que le toca en cada sitio.</>}
+      intro={<>Cada centro con sus clientes, su horario y su facturación separados, y tu equipo entrando una sola vez, con el rol que le toca en cada sitio.</>}
       chips={['Datos aislados por sede', 'Rol distinto en cada centro', 'Una sola suscripción']}
       visual={<SelectorDeSede />}
     >
@@ -56,7 +56,7 @@ export default function MultiCentroPage() {
         </Entradilla>
         <p>
           Lo que hace falta es una línea bien puesta: lo que es de cada sede se queda en su sede, y lo que es de la marca se
-          configura una vez. Y sobre todo, que en ningún momento tengas dudas de en qué centro estás actuando — cancelar
+          configura una vez. Y sobre todo, que en ningún momento tengas dudas de en qué centro estás actuando: cancelar
           una clase o cobrar creyendo que estabas en el otro es el error caro de una cadena.
         </p>
       </Seccion>
@@ -69,8 +69,7 @@ export default function MultiCentroPage() {
           mismo mecanismo que separa a un estudio de otro, aplicado dentro de tu propia cadena.
         </p>
         <p>
-          Y a la vista: el nombre de la sede activa aparece siempre en el panel. Con un solo centro no se pinta nada —no
-          hay ambigüedad que resolver— pero en cuanto hay dos, está permanentemente delante.
+          Y a la vista: el nombre de la sede activa aparece siempre en el panel. Con un solo centro no se pinta nada (no hay ambigüedad que resolver), pero en cuanto hay dos, está permanentemente delante.
         </p>
       </Seccion>
 
@@ -82,13 +81,12 @@ export default function MultiCentroPage() {
         <InstructoraEnDosSedes />
         <p>
           Cada sede tiene su propia ficha de esa persona, con su rol, su tarifa y su disponibilidad. Lo único que las une es
-          su cuenta, para que entre una sola vez y cambie de centro desde su propio selector —viendo el rol que tiene en
+          su cuenta, para que entre una sola vez y cambie de centro desde su propio selector, viendo el rol que tiene en
           cada uno, para que no le sorprenda un cambio de permisos.
         </p>
         <p>
           Y hay una consecuencia práctica: <strong>las sustituciones no cruzan de sede</strong>. Cuando alguien no puede dar
-          una clase en Gràcia, se buscan candidatas de Gràcia. Es lo correcto —la disponibilidad y los desplazamientos son
-          reales— y sale gratis: el motor de <Link href="/funcionalidades/sustituciones">sustituciones</Link> trabaja con la
+          una clase en Gràcia, se buscan candidatas de Gràcia. Es lo correcto (la disponibilidad y los desplazamientos son reales) y sale gratis: el motor de <Link href="/funcionalidades/sustituciones">sustituciones</Link> trabaja con la
           ficha de esa sede.
         </p>
       </Seccion>
@@ -112,8 +110,7 @@ export default function MultiCentroPage() {
         </Limite>
         <p>
           Tampoco hay traspaso de clientes entre centros ni bonos que sirvan en varias sedes: cada centro es una base
-          independiente. Y las recomendaciones de Rendimiento se calculan por sede, con los datos de esa sede — no
-          hay un análisis de cadena que compare unos centros con otros.
+          independiente. Y las recomendaciones de Rendimiento se calculan por sede, con los datos de esa sede: no hay un análisis de cadena que compare unos centros con otros.
         </p>
         <p>
           Nada de esto es un impedimento para operar dos o tres centros; es la diferencia entre gestionar varias sedes con

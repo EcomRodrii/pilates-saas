@@ -141,7 +141,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
       setDirty(true);
       return;
     }
-    showToast('Este día ya está completo (00:00-23:00) — no hay hueco libre para una franja nueva.');
+    showToast('Este día ya está completo (00:00-23:00): no hay hueco libre para una franja nueva.');
   }, [draft, showToast]);
 
   const updateFranja = useCallback((dow: number, idx: number, campo: 'horaInicio' | 'horaFin', valor: string) => {

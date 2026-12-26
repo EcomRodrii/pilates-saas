@@ -74,7 +74,7 @@ export function ExportarRegistrosVerifactu() {
         <span className="font-medium text-foreground">
           {total === 1 ? '1 registro de facturación' : `${total} registros de facturación`}
         </span>
-        {' '}— para tu gestoría o para guardarlos. En CSV se abren en Excel; en XML, cada registro va tal y como se genera para la AEAT.
+        {' '}para tu gestoría o para guardarlos. En CSV se abren en Excel; en XML, cada registro va tal y como se genera para la AEAT.
       </p>
       <div className="flex flex-wrap gap-2">
         {boton('csv', 'CSV')}

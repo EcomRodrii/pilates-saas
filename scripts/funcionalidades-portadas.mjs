@@ -32,10 +32,33 @@ const FOTOS = {
   'gestion-estudio-pilates-reformer': { fichero: 'disciplinas/gestion-estudio-pilates-reformer.png', x: .5, y: .5 },
   'gestion-estudio-yoga': { fichero: 'disciplinas/gestion-estudio-yoga.png', x: .5, y: .5 },
   'gestion-estudio-barre': { fichero: 'disciplinas/gestion-estudio-barre.png', x: .5, y: .5 },
-  'cartel-abierto-puerta-estudio-pilates-yoga-barre': { fichero: 'puerta.jpg', x: .57, y: .5 },
+  // La dio el fundador (26-dic-2026): foto de dos personas con el fondo cambiado con IA. `xmp`: se dice qué es y no se le pone autor, porque no consta.
+  'dos-amigas-rien-despues-de-entrenar': { fichero: 'dos-amigas-rien-despues-de-entrenar-cuadrada.png', x: .5, y: .5, entera: 'dos-amigas-rien-despues-de-entrenar-entera.png', xmp: {
+    titulo: 'Abrir un estudio de Pilates, yoga o barre',
+    descripcion: 'Dos amigas en ropa deportiva caminan del brazo y se ríen. Acompaña a la página de Tentare para quien abre su estudio. Fotografía con el fondo creado con IA.',
+    alt: 'Dos amigas en ropa deportiva caminan del brazo riéndose, sobre un fondo magenta y violeta',
+    claves: ['abrir un estudio', 'Pilates', 'yoga', 'barre', 'ropa deportiva'],
+    origen: 'compositeWithTrainedAlgorithmicMedia', ia: 'OpenAI',
+  } },
   'brindis-botellas-despues-de-entrenar': { fichero: '8.jpg', x: .5, y: .5 },
 };
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const enIdiomas = (t, v) => `<${t}><rdf:Alt><rdf:li xml:lang="x-default">${esc(v)}</rdf:li><rdf:li xml:lang="es">${esc(v)}</rdf:li></rdf:Alt></${t}>`;
+/** IPTC en XMP: título, descripción, alt, palabras clave y procedencia. */
+const xmp = (d) => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about=""
+ xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+ xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
+ photoshop:Headline="${esc(d.titulo)}" Iptc4xmpExt:AISystemUsed="${esc(d.ia)}"
+ Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/${d.origen}">
+${enIdiomas('dc:title', d.titulo)}${enIdiomas('dc:description', d.descripcion)}
+<dc:subject><rdf:Bag>${d.claves.map((c) => `<rdf:li>${esc(c)}</rdf:li>`).join('')}</rdf:Bag></dc:subject>
+${enIdiomas('Iptc4xmpCore:AltTextAccessibility', d.alt)}
+</rdf:Description></rdf:RDF></x:xmpmeta>
+<?xpacket end="w"?>`;
 const ANCHOS = [480, 900];
+/** `entera`: la misma foto sin recortar y con el fondo transparente, para la portada de su página (`ENTERAS` en portadas.ts). */
+const ANCHOS_ENTERA = [640, 960, 1400];
 const entre = (v, max) => Math.round(Math.min(Math.max(v, 0), max));
 
 const solo = process.argv.slice(3);
@@ -47,9 +70,15 @@ await Promise.all(Object.entries(FOTOS).filter(([n]) => !solo.length || solo.inc
   const lado = Math.round(Math.min(w, h) * (f.zoom ?? 1));
   const cuadro = sharp(giro).extract({ left: entre(w * f.x - lado / 2, w - lado), top: entre(h * f.y - lado / 2, h - lado), width: lado, height: lado });
   for (const ancho of ANCHOS) {
-    const img = cuadro.clone().resize({ width: ancho, withoutEnlargement: true });
+    let img = cuadro.clone().resize({ width: ancho, withoutEnlargement: true });
+    if (f.xmp) img = img.withXmp(xmp(f.xmp));
     await img.clone().avif({ quality: 52 }).toFile(join(SALIDA, `${nombre}-${ancho}.avif`));
     await img.clone().webp({ quality: 78 }).toFile(join(SALIDA, `${nombre}-${ancho}.webp`));
   }
+  if (f.entera) await Promise.all(ANCHOS_ENTERA.map(async (ancho) => {
+    const img = sharp(join(origen, f.entera)).resize({ width: ancho }).withXmp(xmp(f.xmp));
+    await img.clone().avif({ quality: 60 }).toFile(join(SALIDA, `${nombre}-entera-${ancho}.avif`));
+    await img.clone().webp({ quality: ancho > 1000 ? 70 : 82, alphaQuality: 80 }).toFile(join(SALIDA, `${nombre}-entera-${ancho}.webp`));
+  }));
   console.log('✓', nombre, `${w}×${h}`);
 }));

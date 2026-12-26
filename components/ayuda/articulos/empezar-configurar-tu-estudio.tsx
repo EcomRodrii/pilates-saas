@@ -11,7 +11,7 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Datos fiscales</h2>
       <p>
-        Nombre fiscal, NIF y dirección — son los que aparecen en cada factura que genera un cobro. El nombre fiscal y el
+        Nombre fiscal, NIF y dirección: son los que aparecen en cada factura que genera un cobro. El nombre fiscal y el
         NIF están en Cobros y facturas, en «Datos fiscales e IVA». Merece la pena revisarlos antes de tu primer cobro
         real, porque cambiarlos después no corrige facturas ya emitidas.
       </p>
@@ -21,12 +21,12 @@ export default function Contenido() {
         El logo y el color están en Configuración &gt; Mi app, en «Tu marca y tus textos»: el logo lo subes en «Tu logo
         y tu icono», que se guarda al elegir el archivo, y el color lo pruebas en «Color y estilo» (se abre «Apariencia
         de tu app») antes de pulsar «Publicar».
-        Los dos los ven tus clientes en tu página de reservas y en su app — es lo
+        Los dos los ven tus clientes en tu página de reservas y en su app: es lo
         primero que distingue tu estudio del de cualquier otro propietario de Tentare.
       </p>
 
       <AyudaResultado>
-        Ninguno de estos datos es obligatorio para empezar a usar Tentare — puedes completarlos poco a poco. Lo
+        Ninguno de estos datos es obligatorio para empezar a usar Tentare: puedes completarlos poco a poco. Lo
         único que conviene tener listo antes de tu primer cobro es el NIF y la dirección fiscal. Sigue con{' '}
         <Link href="/ayuda/empezar/primera-semana-de-clases" style={{ color: 'inherit', textDecoration: 'underline' }}>preparar tu primera semana de clases</Link>.
       </AyudaResultado>

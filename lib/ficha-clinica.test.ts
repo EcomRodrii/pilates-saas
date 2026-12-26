@@ -98,14 +98,14 @@ test('alertaPreClase compone nombre + condición principal + restricciones + rev
     cond({ id: 'c2', etiqueta: 'Molestia leve', severidad: 'LEVE' }),
   ];
   const alerta = alertaPreClase('Ana', condiciones, HOY);
-  assert.match(alerta!, /^Ana — Lesión lumbar\./);       // toma la de mayor severidad
+  assert.match(alerta!, /^Ana: Lesión lumbar\./);       // toma la de mayor severidad
   assert.match(alerta!, /Evitar flexión\./);
   assert.match(alerta!, /Revisión vencida hace 20 d\./);
 });
 
 test('adaptacionPreClase es la misma alerta sin el nombre (la fila del cliente ya lo lleva)', () => {
   const condiciones = [cond({ id: 'c1', etiqueta: 'Lesión lumbar', severidad: 'ALTA', restricciones: ['EVITAR_FLEXION'], revisarEn: '2026-06-22' })];
-  assert.equal(`Ana — ${adaptacionPreClase(condiciones, HOY)}`, alertaPreClase('Ana', condiciones, HOY));
+  assert.equal(`Ana: ${adaptacionPreClase(condiciones, HOY)}`, alertaPreClase('Ana', condiciones, HOY));
   assert.equal(adaptacionPreClase([], HOY), null);
 });
 

@@ -171,7 +171,7 @@ export function Cambio() {
         <dl>
           <div>
             <dt>{CAMBIO.llevas}</dt>
-            {SE_LLEVA.map(x => <dd key={x}><Check size={17} strokeWidth={2.2} aria-hidden="true" />{x.replace(' — ', ', ')}</dd>)}
+            {SE_LLEVA.map(x => <dd key={x}><Check size={17} strokeWidth={2.2} aria-hidden="true" />{x}</dd>)}
           </div>
           <div>
             <dt>{CAMBIO.noLlevas}</dt>

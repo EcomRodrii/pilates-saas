@@ -86,7 +86,7 @@ export function CampanasYAtribucion({ slug, showToast, edicion, onEdicion }: {
   return (
     <div className="flex flex-col gap-6">
       <section aria-labelledby="campanas-titulo" className="flex flex-col gap-4">
-        <TituloBloque id="campanas-titulo" sub="Un enlace y un QR para cada acción —un post, un flyer, una colaboración— y cuántos clientes te trae. Tentare no envía nada: tú lo compartes donde quieras.">Campañas</TituloBloque>
+        <TituloBloque id="campanas-titulo" sub="Un enlace y un QR para cada acción (un post, un flyer, una colaboración) y cuántos clientes te trae. Tentare no envía nada: tú lo compartes donde quieras.">Campañas</TituloBloque>
 
         {edicion && (
           <FormularioCampana

@@ -259,7 +259,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return 'Conectar cuentas no está disponible ahora mismo. Prueba de nuevo en unos minutos.';
     }
     if (m.includes('unlink_identity_not_allowed') || m.includes('single identity')) {
-      return 'No puedes desconectar tu único método de acceso — añade otro antes de quitar este.';
+      return 'No puedes desconectar tu único método de acceso: añade otro antes de quitar este.';
     }
     if (m.includes('provider is not enabled') || m.includes('unsupported provider')) {
       return 'Iniciar sesión con Google no está disponible ahora mismo.';

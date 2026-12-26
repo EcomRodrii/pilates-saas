@@ -101,7 +101,7 @@ export function CampoImagen({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={enPantalla}
-              alt={propia ? etiqueta : `${etiqueta} — foto por defecto`}
+              alt={propia ? etiqueta : `${etiqueta}: foto por defecto`}
               className={`w-full h-full ${AJUSTE[ajuste]}`}
               onError={respaldo ? alFallarImagen(respaldo) : undefined}
             />

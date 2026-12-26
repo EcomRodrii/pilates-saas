@@ -172,7 +172,7 @@ export async function POST(req: NextRequest) {
     const tipoId = tipoIdPorNombre.get(norm(f.clase ?? ''));
     if (!tipoId) {
       sinSesion++;
-      errores.push({ fila: i + 1, motivo: `No existe la clase "${f.clase}" — importa antes el horario` });
+      errores.push({ fila: i + 1, motivo: `No existe la clase "${f.clase}": importa antes el horario` });
       return;
     }
     if (!f.fecha || !f.horaInicio) {

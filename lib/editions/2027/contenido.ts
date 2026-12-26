@@ -143,7 +143,7 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'buscador-de-estudios',
         titulo: 'Un buscador de estudios dentro de la app',
-        texto: 'Buscan por nombre, por zona o por disciplina —Reformer, Mat, Yoga…—, con las palabras en el orden que quieran y sin preocuparse por las tildes. Y llegan a tu ficha, con tus clases.',
+        texto: 'Buscan por nombre, por zona o por disciplina (Reformer, Mat, Yoga…), con las palabras en el orden que quieran y sin preocuparse por las tildes. Y llegan a tu ficha, con tus clases.',
         puntos: [
           'Solo salen estudios con dirección, equipo y clases: nada de fichas vacías.',
           'Viene encendido: lo apagas en Configuración → Mi app → Salir en el buscador de la app.',
@@ -195,7 +195,7 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'constancia',
         titulo: 'La constancia, por fin a la vista',
-        texto: 'Cada clase a la que va suma: a su nivel —con títulos que se desbloquean, como «Sunday Reset» o «In My Era»—, a su objetivo personal y al reto de constancia del mes. Venir se convierte en un hábito que se ve.',
+        texto: 'Cada clase a la que va suma: a su nivel (con títulos que se desbloquean, como «Sunday Reset» o «In My Era»), a su objetivo personal y al reto de constancia del mes. Venir se convierte en un hábito que se ve.',
         disponibilidad: { tipo: 'todos' },
         nota: 'La clasificación del reto es voluntaria: solo sale quien se apunta, y tu estudio puede apagarla con «Amigas en la app».',
         visual: 'constancia',
@@ -355,7 +355,7 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'campanas-y-autopilot',
         titulo: 'Campañas medidas y un Autopilot que pide permiso',
-        texto: 'Cada campaña es un enlace y un QR, y ves las visitas, reservas y clientes nuevos que trae. Autopilot escribe a tus clientes dentro de los límites que pones tú —con tu aprobación o en automático—, y deja los días que tú decidas antes de volver a escribir a la misma persona. Los descuentos automáticos vienen apagados.',
+        texto: 'Cada campaña es un enlace y un QR, y ves las visitas, reservas y clientes nuevos que trae. Autopilot escribe a tus clientes dentro de los límites que pones tú, con tu aprobación o en automático, y deja los días que tú decidas antes de volver a escribir a la misma persona. Los descuentos automáticos vienen apagados.',
         disponibilidad: { tipo: 'activa', donde: 'Configuración → Mi web → Widgets para tu web; Autopilot viene apagado' },
         visual: 'demo-autopilot',
         fuente: 'Crecimiento F2 y F3 · 8752a0fe0 · 92ce207ab · 518e38a6a',
@@ -413,14 +413,14 @@ export const CAPITULOS_2027: Capitulo[] = [
       {
         id: 'apps-e-integraciones',
         titulo: 'Apps e integraciones, en un solo sitio',
-        texto: 'Los complementos, las conexiones —Stripe, WhatsApp, Google Calendar, Zoom y más— y la API, para todos los estudios.',
+        texto: 'Los complementos, las conexiones (Stripe, WhatsApp, Google Calendar, Zoom y más) y la API, para todos los estudios.',
         disponibilidad: { tipo: 'todos' },
         fuente: 'Changelog 1.20',
       },
       {
         id: 'wellhub-y-urban-sports',
         titulo: 'Wellhub y Urban Sports Club, sin sorpresas',
-        texto: 'Antes de conectarlos ves en pantalla —y te llegan por correo— los requisitos de cada plataforma.',
+        texto: 'Antes de conectarlos ves en pantalla, y te llegan por correo, los requisitos de cada plataforma.',
         disponibilidad: { tipo: 'activa', donde: 'En Apps e integraciones → Integraciones de terceros' },
         fuente: 'e45305520',
       },

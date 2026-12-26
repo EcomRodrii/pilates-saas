@@ -131,7 +131,7 @@ function reglaC3(s: SnapshotEstudio, now: Date): Candidata | null {
 
   const pctHabitual = Math.round(prior * 100);
   const pctReciente = Math.round(prediccion.probabilidad * 100);
-  const motivoMotor = `Normalmente ${pctHabitual}% de quienes empiezan a pagar en tu web terminan la reserva, pero en los últimos ${14} días ha bajado a ${pctReciente}% (${prediccion.base}). Algo en el paso de pago está frenando a gente que ya había decidido apuntarse — merece la pena revisarlo.`;
+  const motivoMotor = `Normalmente ${pctHabitual}% de quienes empiezan a pagar en tu web terminan la reserva, pero en los últimos ${14} días ha bajado a ${pctReciente}% (${prediccion.base}). Algo en el paso de pago está frenando a gente que ya había decidido apuntarse: merece la pena revisarlo.`;
 
   return {
     especialista: 'CAPTACION',

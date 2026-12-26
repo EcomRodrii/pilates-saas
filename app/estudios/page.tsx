@@ -2,8 +2,11 @@ import type { Metadata } from 'next';
 import * as Sentry from '@sentry/nextjs';
 import { variablesEstudios } from '@/app/_fuentes/fuentes-estudios';
 import { MarcoEstudios } from '@/components/web/estudios/MarcoEstudios';
-import { ANCHO, DesdeLaApp, EstudiosEnTuCiudad, Heroe, LaApp, ProbarAlgoNuevo, PublicaTuEstudio, QuePuedesHacer, Resultados, TodosLosEstudios } from '@/components/web/estudios/PortalEstudios';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { ANCHO, DesdeLaApp, EstudiosEnTuCiudad, H2, Heroe, LaApp, ProbarAlgoNuevo, PublicaTuEstudio, QuePuedesHacer, Resultados, TodosLosEstudios } from '@/components/web/estudios/PortalEstudios';
+import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
+import { ArticleFaq } from '@/components/recursos/ArticleFaq';
+import { FaqStructuredData, PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { FAQ_ESTUDIOS } from '@/lib/seo/faq-hubs';
 import { directorioDeEstudios, type EstudioEnDirectorio } from '@/lib/descubrir/servidor';
 import { disciplinasQueSeDan, filtrarDirectorio, hayFiltro, leerFiltro } from '@/lib/descubrir/portal';
 import { PROVINCIAS } from '@/lib/geo/provincias';
@@ -55,7 +58,9 @@ export default async function PaginaEstudios({ searchParams }: { searchParams: P
   return (
     <div className={`${variablesEstudios} [--font-titular:var(--fe-bricolage-latin),var(--fe-bricolage-ext),var(--font-figtree)]`}>
       <MarcoEstudios portada busqueda={{ donde: filtro.donde, que: filtro.que || disciplinas.find((c) => c.id === filtro.disciplina)?.nombre }}>
+        <OrganizationStructuredData />
         <PageBreadcrumb path="/estudios" name="Estudios" />
+        <PaginaStructuredData path="/estudios" tipo="CollectionPage" />
         {lista && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(lista).replace(/</g, '\\u003c') }} />}
         <Heroe filtro={filtro} disciplinas={disciplinas} lugares={lugares} />
         {/* El ancla está siempre: «Buscar» con los campos vacíos también baja a la lista. */}
@@ -74,6 +79,11 @@ export default async function PaginaEstudios({ searchParams }: { searchParams: P
             <ProbarAlgoNuevo disciplinas={disciplinas} lugares={lugares} conFoto={fotos.slice(0, 2)} />
             <DesdeLaApp />
             <LaApp estudio={fotos[2] ?? fotos[0]} />
+            <section className={`${ANCHO} py-[60px]`} aria-labelledby="preguntas-frecuentes">
+              <h2 id="preguntas-frecuentes" className={H2}>Preguntas frecuentes</h2>
+              <FaqStructuredData items={FAQ_ESTUDIOS} />
+              <div className="max-w-[820px] pt-4"><ArticleFaq items={FAQ_ESTUDIOS} /></div>
+            </section>
           </>
         )}
       </MarcoEstudios>

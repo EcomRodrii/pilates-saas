@@ -591,8 +591,8 @@ export function FormAlCancelarCuota({ onGuardado }: PropsFormularioCajon) {
     <>
       <div className="space-y-5 pb-6">
         <p className="text-sm text-muted-foreground text-pretty">
-          Al cancelar una cuota —la cancelas tú, cambia de plan, termina tras darse de baja o se cancela porque no se pudo
-          cobrar— nunca se generan cobros nuevos de esa cuota. Aquí eliges qué pasa con el recibo que ya estaba pendiente.
+          Al cancelar una cuota (la cancelas tú, cambia de plan, termina tras darse de baja o se cancela porque no se pudo
+          cobrar) nunca se generan cobros nuevos de esa cuota. Aquí eliges qué pasa con el recibo que ya estaba pendiente.
           Los que fallaron o se devolvieron no cambian.
         </p>
         <fieldset className="space-y-2">
@@ -685,7 +685,7 @@ function confirmacionFacturacion(ahora: ModoFacturacion, antes: ModoFacturacion,
   if (ahora === 'facturas' && antes === 'sin_facturas') {
     return {
       titulo: '¿Empezar a emitir facturas?',
-      descripcion: 'Desde ahora, cada cobro —salvo en efectivo— genera su factura con número correlativo. No se envía a la AEAT. Las facturas emitidas no se borran: se corrigen con una rectificativa.',
+      descripcion: 'Desde ahora, cada cobro, salvo en efectivo, genera su factura con número correlativo. No se envía a la AEAT. Las facturas emitidas no se borran: se corrigen con una rectificativa.',
       textoConfirmar: 'Sí, emitir facturas',
     };
   }
@@ -886,7 +886,7 @@ export function FormFacturacion({ onGuardado }: PropsFormularioCajon) {
           <Link href="/verifactu/declaracion-responsable" className="font-medium text-foreground underline underline-offset-2">
             Declaración responsable del sistema de facturación
           </Link>
-          {' '}— para verla o descargarla en PDF.
+          {' '}(para verla o descargarla en PDF).
         </p>
       )}
       <ExportarRegistrosVerifactu />

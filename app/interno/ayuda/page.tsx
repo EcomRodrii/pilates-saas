@@ -56,7 +56,7 @@ function SeccionValoraciones() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-[13px] text-muted-foreground">Lo que valoran de verdad quienes leen /ayuda — para saber qué artículo reescribir primero.{(resumen.desactualizadas ?? 0) > 0 && <> <strong className="text-foreground">{resumen.desactualizadas} aviso{resumen.desactualizadas === 1 ? '' : 's'} de «desactualizada».</strong></>}</p>
+      <p className="text-[13px] text-muted-foreground">Lo que valoran de verdad quienes leen /ayuda, para saber qué artículo reescribir primero.{(resumen.desactualizadas ?? 0) > 0 && <> <strong className="text-foreground">{resumen.desactualizadas} aviso{resumen.desactualizadas === 1 ? '' : 's'} de «desactualizada».</strong></>}</p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Tarjeta label="Total valoraciones" valor={String(resumen.total)} />

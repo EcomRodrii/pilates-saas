@@ -751,7 +751,7 @@ function Dashboard() {
           // entraba en la caja ni en el desglose. Mismo botón que la ficha.
           <BotonCobrarConMetodo
             sinEspecificar={false}
-            detalle={<>Todo lo pendiente del estudio: {cobrarTodos.n} {cobrarTodos.n === 1 ? 'recibo' : 'recibos'} — <span className="font-semibold text-foreground">{formatEuro(cobrarTodos.importe)}</span></>}
+            detalle={<>Todo lo pendiente del estudio: {cobrarTodos.n} {cobrarTodos.n === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(cobrarTodos.importe)}</span></>}
             onCobrar={metodo => {
               if (cobrandoTodos) return;
               setCobrandoTodos(true);
@@ -790,7 +790,7 @@ function Dashboard() {
                 {r.importe} €
               </CifraPrivada>
               <BotonCobrarConMetodo
-                detalle={<>{r.socio!.nombre} {r.socio!.apellidos} — <span className="font-semibold text-foreground">{r.importe} €</span></>}
+                detalle={<>{r.socio!.nombre} {r.socio!.apellidos} · <span className="font-semibold text-foreground">{r.importe} €</span></>}
                 onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
                   if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
                   // La renovación completándose sola es un aviso, no un fallo: en verde.
@@ -1063,10 +1063,10 @@ function Dashboard() {
                   // Solo afirma lo que cuenta —las automatizaciones—, no «nada
                   // pendiente» en general: dos secciones más arriba la bandeja
                   // puede estar contando reservas o cobros por decidir.
-                  <p className="text-[13px] font-medium">Sistema autónomo — ninguna automatización espera tu visto bueno</p>
+                  <p className="text-[13px] font-medium">Sistema autónomo: ninguna automatización espera tu visto bueno</p>
                 ) : (
                   <p className="text-[13px] font-medium">
-                    Sistema autónomo —{' '}
+                    Sistema autónomo:{' '}
                     <span className="text-amber-300 dark:text-amber-800">{esperando} caso{esperando > 1 ? 's' : ''} requiere{esperando > 1 ? 'n' : ''} tu atención</span>
                   </p>
                 )}
@@ -1127,7 +1127,7 @@ function Dashboard() {
                 {ingresosMes === 0 && ingresosMTDPrev === 0 ? (
                   'Aún no has cobrado nada este mes.'
                 ) : ingresosMTDPrev === 0 ? (
-                  <>Es tu primer mes con cobros — todavía no hay mes anterior con el que compararlo.</>
+                  <>Es tu primer mes con cobros: todavía no hay mes anterior con el que compararlo.</>
                 ) : (
                   <>
                     {pctChange > 0 ? 'Vas por delante' : pctChange < 0 ? 'Vas por detrás' : 'Vas igual'} del mismo día del mes pasado

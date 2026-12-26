@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
-// El listado /recursos (app/recursos/page.tsx) es 'use client' — un Client
-// Component no puede exportar `metadata`, así que vive aquí. Cada guía bajo
-// /recursos/<slug> tiene su propio `export const metadata` más específico,
-// que Next.js fusiona por encima de este (gana el campo del hijo).
+// Los metadatos del blog. Cada guía bajo /recursos/<slug> tiene los suyos, más específicos, que Next.js fusiona por
+// encima de estos (gana el campo del hijo).
 // Título y descripción, del registro (lib/seo/paginas.ts): una sola frase en un solo sitio.
 const pagina = paginaDe('/recursos')!;
 
@@ -17,8 +15,9 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: 'Tentare',
     type: 'website',
-    title: 'Centro de Recursos — Tentare',
-    description: 'Guías prácticas para propietarios de estudios de Pilates.',
+    locale: 'es_ES',
+    title: 'El blog de Tentare',
+    description: 'Guías para gestionar un estudio de Pilates, yoga y barre: abrir, llenar las clases, cobrar y elegir software.',
     url: urlDe('/recursos'),
     images: [{ url: '/recursos/opengraph-image' }],
   },

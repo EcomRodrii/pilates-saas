@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ARTICULOS } from '../lib/recursos/articulos/index.ts';
+import { fotosDeGuia, imagenCanonica } from '../lib/recursos/imagenes.ts';
+import { TARJETAS } from '../lib/recursos/tarjetas.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los artículos de /recursos escritos como datos (lib/recursos/articulos):
@@ -110,4 +112,60 @@ test('en el móvil, una tabla de más de tres columnas se lee como tarjetas, sin
   await expect(tabla.locator('td[data-columna="Con el aviso estudiado"]').first()).toBeAttached();
   // El lector de pantalla sigue viendo una tabla con sus celdas.
   await expect(page.getByRole('table').first()).toBeVisible();
+});
+
+// ─── El blog con fotos (26-dic-2026) ─────────────────────────────────────────
+
+const ANCHOS = [['móvil', 390, 844], ['tableta', 834, 1112], ['escritorio', 1440, 900]] as const;
+
+for (const [nombre, ancho, alto] of ANCHOS) {
+  test(`${nombre}: el listado y una guía no se salen de ancho, y sus fotos cargan`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    for (const ruta of ['/recursos', '/recursos/como-abrir-un-estudio-de-yoga']) {
+      await page.goto(ruta, { waitUntil: 'domcontentloaded' });
+      // Cada foto carga al llegar a ella, y ninguna se queda rota.
+      const fotos = page.locator('main picture img');
+      const cuantas = await fotos.count();
+      expect(cuantas, ruta).toBeGreaterThan(4);
+      for (let i = 0; i < cuantas; i++) {
+        const foto = fotos.nth(i);
+        if (!(await foto.isVisible())) continue;
+        await foto.scrollIntoViewIfNeeded();
+        await expect.poll(() => foto.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { message: `${ruta}: foto ${i + 1} sin cargar`, timeout: 30_000 }).toBe(true);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), ruta).toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test('las fotos salen en el HTML con su alt, sus medidas y varios anchos, y la portada no espera', async ({ request }) => {
+  const slug = 'como-abrir-un-estudio-de-yoga';
+  const html = await (await request.get(`/recursos/${slug}`)).text();
+  for (const f of fotosDeGuia(slug)) {
+    const { ruta } = imagenCanonica(f);
+    const img = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(ruta));
+    expect(img, `${ruta} no está en el HTML`).toBeTruthy();
+    expect(img).toContain(`alt="${f.alt}"`);
+    expect(img).toMatch(/width="\d+"/);
+    expect(img).toMatch(/height="\d+"/);
+    if (f.pie) expect(html).toContain(f.pie);
+  }
+  expect(html).toMatch(/<source[^>]*type="image\/avif"[^>]*480w[^>]*1440w/i);
+  const portada = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]).find((t) => t.includes(imagenCanonica(fotosDeGuia(slug)[0]).ruta))!;
+  expect(portada).not.toContain('loading="lazy"');
+  expect(portada).toMatch(/fetchpriority="high"/i);
+});
+
+test('el buscador del blog encuentra sin acentos, filtra por sección y dice cuándo no hay nada', async ({ page }) => {
+  await page.goto('/recursos?q=ocupacion', { waitUntil: 'domcontentloaded' });
+  // Dentro de los resultados: la portada sigue en el HTML, oculta, con sus propios enlaces a las mismas guías.
+  const resultados = page.locator('.blg-resultados');
+  await expect(resultados.locator('a[href="/recursos/ocupacion-clases-valle"]').first()).toBeVisible({ timeout: 60_000 });
+  await page.goto('/recursos?categoria=espana', { waitUntil: 'domcontentloaded' });
+  for (const t of TARJETAS.filter((x) => x.categoria === 'espana')) {
+    await expect(resultados.locator(`a[href="/recursos/${t.slug}"]`).first()).toBeVisible({ timeout: 60_000 });
+  }
+  await page.goto('/recursos?q=zzzzqqqq', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main')).toContainText('zzzzqqqq', { timeout: 60_000 });
+  await expect(page.locator('main').getByRole('link', { name: 'Volver al blog' })).toBeVisible();
 });

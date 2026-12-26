@@ -34,7 +34,7 @@ export interface CobroAprobado {
 }
 
 const TEXTO_SIN_PERSISTIR =
-  'Cobro ejecutado en Stripe, pero el recibo NO se ha podido marcar como cobrado — compruébalo antes de volver a cobrarlo.';
+  'Cobro ejecutado en Stripe, pero el recibo NO se ha podido marcar como cobrado: compruébalo antes de volver a cobrarlo.';
 
 /**
  * Lee el aviso de una respuesta 2xx del servidor. `null` = cobro cerrado.

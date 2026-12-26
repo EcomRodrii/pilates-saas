@@ -515,7 +515,7 @@ export function consecuenciaRegla(tarjeta: TarjetaReglasId, r: ReglasReserva): s
 
 /** Lo que se lee arriba del cajón: cuándo se aplica y qué no cambia nunca. */
 export const EXPLICACION_PLAZA_FIJA_SIN_CUOTA =
-  'Cuando la cuota de un cliente con clase fija deja de estar activa —la cancelas, la pausas, termina tras darse de baja o se cancela porque no se pudo cobrar— su clase fija sigue guardada y no se le reservan clases nuevas. Aquí eliges qué pasa con las que ya tenía reservadas. Mientras la renovación solo esté pendiente de cobro, su cuota sigue activa. Las clases que ya pasaron no se tocan nunca.';
+  'Cuando la cuota de un cliente con clase fija deja de estar activa (la cancelas, la pausas, termina tras darse de baja o se cancela porque no se pudo cobrar) su clase fija sigue guardada y no se le reservan clases nuevas. Aquí eliges qué pasa con las que ya tenía reservadas. Mientras la renovación solo esté pendiente de cobro, su cuota sigue activa. Las clases que ya pasaron no se tocan nunca.';
 
 export const OPCIONES_PLAZA_FIJA_SIN_CUOTA: readonly { valor: PoliticaPlazaFijaSinCuota; titulo: string; detalle: string }[] = [
   {

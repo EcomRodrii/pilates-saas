@@ -10,14 +10,14 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Un instructor puede avisar de que no puede dar su clase desde Tentare Manager — no tiene que buscar
+        Un instructor puede avisar de que no puede dar su clase desde Tentare Manager: no tiene que buscar
         sustituta ella misma ni escribirte para que lo hagas tú.
       </AyudaAntesDeEmpezar>
 
       <p>
         En cuanto avisa, Tentare busca candidatas entre el resto de tu equipo según su disponibilidad y su afinidad
         con ese tipo de clase (quién suele dar clases similares, a horas parecidas) y las ordena. Según el modo,
-        las contacta ella sola —y si una no responde a tiempo, pasa a la siguiente— o espera tu visto bueno para
+        las contacta ella sola (y si una no responde a tiempo, pasa a la siguiente) o espera tu visto bueno para
         avisar a cada una, y si una no contesta o dice que no, te lo cuenta para que elijas a la siguiente.
       </p>
 
@@ -40,7 +40,7 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Qué le llega al cliente</h2>
       <p>
         Si se cubre la clase, a ti te llega «Clase cubierta» y los clientes con reserva reciben un aviso del cambio
-        por email y en su app — la clase sigue en pie, no se cancela. Ese aviso viene encendido y se cambia en
+        por email y en su app: la clase sigue en pie, no se cancela. Ese aviso viene encendido y se cambia en
         Configuración &gt; Cómo reservan mis clientes, donde también ves qué pasa con todo lo demás. Si no queda
         nadie de tu equipo, puedes volver a buscar, reprogramar o cancelar.
       </p>

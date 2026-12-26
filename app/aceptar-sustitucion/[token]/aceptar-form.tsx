@@ -54,7 +54,7 @@ export function AceptarForm({
       // Reabrir/reenviar la petición tras haber contestado ya (dos pestañas,
       // doble tap): el servidor manda la última respuesta REAL, no lo que
       // este formulario cree que acaba de pasar.
-      ya_rechazaste: { icono: ThumbsUp, tono: 'neutro' as const, titulo: 'Ya nos contestaste', texto: 'Nos dijiste que esta no podías cubrirla. Estamos buscando a otra persona — no tienes que hacer nada más.' },
+      ya_rechazaste: { icono: ThumbsUp, tono: 'neutro' as const, titulo: 'Ya nos contestaste', texto: 'Nos dijiste que esta no podías cubrirla. Estamos buscando a otra persona: no tienes que hacer nada más.' },
       ya_aceptaste: { icono: PartyPopper, tono: 'exito' as const, titulo: 'Esta clase ya es tuya', texto: 'Confirmaste que la cubres. La tienes en tu calendario.' },
     }[estado];
     return (

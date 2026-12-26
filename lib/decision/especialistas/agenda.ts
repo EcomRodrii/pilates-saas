@@ -112,7 +112,7 @@ function reglaA3(clave: string, franja: FranjaRecurrente, franjas: Map<string, F
   const precioMedio = precioMedioSesion(s, idx);
   const valor = redondear2(plazasVacias * precioMedio * 4.33);
 
-  const motivoMotor = `Tu ${tipo?.nombre ?? 'clase'} del ${aqui.diaSemana} a las ${aqui.hora} va medio vacía, pero la del ${alli.diaSemana} a las ${alli.hora} se llena (${Math.round(alternativa.media * 100)}%).${fraseTendencia(franja, ocurrenciasVaciasA3)} La demanda está ahí — a lo mejor el problema es la hora, no la clase. Probaría a moverla a una franja parecida a la que sí funciona.`;
+  const motivoMotor = `Tu ${tipo?.nombre ?? 'clase'} del ${aqui.diaSemana} a las ${aqui.hora} va medio vacía, pero la del ${alli.diaSemana} a las ${alli.hora} se llena (${Math.round(alternativa.media * 100)}%).${fraseTendencia(franja, ocurrenciasVaciasA3)} La demanda está ahí: a lo mejor el problema es la hora, no la clase. Probaría a moverla a una franja parecida a la que sí funciona.`;
 
   return {
     especialista: 'AGENDA',
@@ -176,7 +176,7 @@ function reglaA1(clave: string, franja: FranjaRecurrente, s: SnapshotEstudio, id
   // Coste de oportunidad mensual de las plazas que quedan sin vender en la franja.
   const valor = redondear2(plazasVacias * precioMedio * 4.33);
 
-  const motivoMotor = `Lleva ${ocurrenciasVacias} semanas con una media de ${asistentesMedios} personas (de ${referencia.aforoMaximo} plazas).${fraseTendencia(franja, ocurrenciasVacias)} O la promocionamos o la fusionamos con otra — así no pagas sala e instructor para media clase.`;
+  const motivoMotor = `Lleva ${ocurrenciasVacias} semanas con una media de ${asistentesMedios} personas (de ${referencia.aforoMaximo} plazas).${fraseTendencia(franja, ocurrenciasVacias)} O la promocionamos o la fusionamos con otra, así no pagas sala e instructor para media clase.`;
 
   return {
     especialista: 'AGENDA',
@@ -243,7 +243,7 @@ function reglaA2(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata | 
   const plazasVaciasPorSemana = plazasVaciasEnVacias / (A2_DIAS / 7);
   const valor = redondear2(plazasVaciasPorSemana * precioMedio * 4.33);
 
-  const motivoMotor = `En las últimas ${A2_DIAS / 7} semanas, ${nVacias} de tus ${pasadas.length} clases fueron con la sala a menos del 30% de ocupación. Estás pagando sala e instructor para clases casi vacías — o reagrupas el horario en menos clases más llenas, o promocionas esas franjas.`;
+  const motivoMotor = `En las últimas ${A2_DIAS / 7} semanas, ${nVacias} de tus ${pasadas.length} clases fueron con la sala a menos del 30% de ocupación. Estás pagando sala e instructor para clases casi vacías: o reagrupas el horario en menos clases más llenas, o promocionas esas franjas.`;
 
   return {
     especialista: 'AGENDA',
@@ -333,7 +333,7 @@ function reglaA4(
     ? ` Probabilidad de que se llene: ${nivelPrediccion(prediccion.probabilidad).toLowerCase()} (${prediccion.base}).`
     : '';
   const fraseCandidatas = candidatas.length > 0
-    ? ` Tengo ${candidatas.length} ${candidatas.length === 1 ? 'cliente compatible' : 'clientes compatibles'} a las que ofrecérsela — la primera, ${candidatas[0].nombre}, ${candidatas[0].motivo}.`
+    ? ` Tengo ${candidatas.length} ${candidatas.length === 1 ? 'cliente compatible' : 'clientes compatibles'} a las que ofrecérsela: la primera, ${candidatas[0].nombre}, ${candidatas[0].motivo}.`
     : ' No encuentro clientes compatibles con plan en vigor a las que ofrecérsela, así que aquí toca promoción, no avisos.';
 
   const motivoMotor = `Lleva ${p.reservasAhora} de ${p.aforo} plazas a ${dias} ${dias === 1 ? 'día' : 'días'} vista, cuando a estas alturas suele llevar ${redondear1(p.referenciaHabitual)}. Al ritmo normal acabaría sobre ${redondear1(p.ocupacionPrevista)}, así que se quedarían ${plazasLibresPrevistas} plazas sin vender.${frasePronostico}${fraseCandidatas}`;

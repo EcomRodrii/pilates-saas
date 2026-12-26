@@ -20,7 +20,7 @@
 
 /** Los tipos de dato que el importador mueve (mismo orden y etiquetas que en la página). */
 export const SE_LLEVA: string[] = [
-  'Clientes — con su historial de bonos y asistencia',
+  'Clientes, con su historial de bonos y asistencia',
   'Bonos y membresías',
   'Clases y horario',
   'Reservas',

@@ -34,7 +34,7 @@ export function normalizarUrlImagen(texto: string | null | undefined): UrlImagen
   }
 
   if (url.protocol !== 'https:') {
-    return { error: 'El enlace tiene que empezar por https:// — si no, el navegador no llega a pintar la imagen.' };
+    return { error: 'El enlace tiene que empezar por https://. Si no, el navegador no llega a pintar la imagen.' };
   }
   return { url: url.toString() };
 }

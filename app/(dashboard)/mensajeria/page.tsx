@@ -349,7 +349,7 @@ function Compositor({ socios }: { socios: SocioParaBroadcast[] }) {
             ? 'Nadie coincide con este filtro todavía.'
             : esUnaPersona
               ? `Se lo mandas solo a ${destinatarias[0].nombre}.`
-              : `Llega a ${destinatarias.length} cliente${destinatarias.length === 1 ? '' : 's'}${canal === 'WHATSAPP' ? ' con teléfono' : ''} — menos las que no hayan dado su consentimiento de marketing.`}
+              : `Llega a ${destinatarias.length} cliente${destinatarias.length === 1 ? '' : 's'}${canal === 'WHATSAPP' ? ' con teléfono' : ''}, menos las que no hayan dado su consentimiento de marketing.`}
         </p>
       </div>
 

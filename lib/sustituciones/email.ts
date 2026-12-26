@@ -31,8 +31,8 @@ export async function enviarEmailContactoSustituta(params: Marca & {
   // Firma Tentare: `logoUrl`/`colorPrimario` se aceptan pero ya no pintan.
   const html = correoContactoSustituta({ toName, estudioNombre, claseNombre, cuando, url, recordatorio });
   const asunto = recordatorio
-    ? `Recordatorio: ¿puedes cubrir ${claseNombre}? — ${estudioNombre}`
-    : `¿Puedes cubrir ${claseNombre}? — ${estudioNombre}`;
+    ? `Recordatorio: ¿puedes cubrir ${claseNombre}? · ${estudioNombre}`
+    : `¿Puedes cubrir ${claseNombre}? · ${estudioNombre}`;
   return enviar(to, asunto, html, 'Tentare');
 }
 
@@ -56,12 +56,12 @@ export async function enviarEmailAlertaPropietaria(params: Marca & {
   const sinSustituta = tipo === 'sin_sustituta';
   const html = correoAlertaPropietaria({ estudioNombre, claseNombre, cuando, tipo, candidataNombre, urlPanel, yaContactando, nNetwork });
   const asunto = baja
-    ? `${candidataNombre ?? 'Un instructor'} no puede dar ${claseNombre} — ya estamos en ello`
+    ? `${candidataNombre ?? 'Un instructor'} no puede dar ${claseNombre}, ya estamos en ello`
     : agotada
-      ? `⚠️ Sin sustituta para ${claseNombre} — necesita tu decisión`
+      ? `⚠️ Sin sustituta para ${claseNombre}: necesita tu decisión`
       : sinSustituta
         ? `⚠️ ${claseNombre} se quedó sin cubrir`
-        : `${candidataNombre ?? 'La candidata'} no responde — ${claseNombre}`;
+        : `${candidataNombre ?? 'La candidata'} no responde: ${claseNombre}`;
   return enviar(to, asunto, html, 'Tentare Manager');
 }
 

@@ -7,8 +7,8 @@ import { remitentePorMarca } from '@/lib/emails/remitente';
 // estudio paga a Tentare, nunca lo que sus alumnas pagan al estudio. Best-effort: quien
 // llama decide qué hacer si no sale (el aviso se «libera» y el siguiente tic lo reintenta).
 const ASUNTOS = {
-  primero: (plan: string) => `No hemos podido cobrar tu suscripción — plan ${plan}`,
-  recordatorio: (plan: string) => `Tu suscripción sigue sin cobrarse — plan ${plan}`,
+  primero: (plan: string) => `No hemos podido cobrar tu suscripción: plan ${plan}`,
+  recordatorio: (plan: string) => `Tu suscripción sigue sin cobrarse: plan ${plan}`,
   restriccion: () => 'Tu cuenta podría restringirse si el pago no se completa',
   recuperado: () => 'Tu suscripción está al día',
 } as const;

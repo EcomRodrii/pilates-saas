@@ -194,7 +194,7 @@ export default function FacturacionInterna() {
         <Atencion titulo={`${f.pruebasQueAcaban.length} prueba(s) acaban esta semana`} tono="ambar">
           {f.pruebasQueAcaban.map(l => (
             <p key={l.id}>
-              <strong className="text-foreground">{l.nombre}</strong> —{' '}
+              <strong className="text-foreground">{l.nombre}</strong>:{' '}
               {l.diasDePrueba !== null && l.diasDePrueba <= 0 ? 'acaba hoy' : `quedan ${l.diasDePrueba} día(s)`}
               {l.eurosMes > 0 && ` · pasaría a ${eur(l.eurosMes)}/mes`}
             </p>
@@ -206,7 +206,7 @@ export default function FacturacionInterna() {
         <Atencion titulo={`${impagos.length} impago(s)`} tono="rojo">
           {impagos.map(l => (
             <p key={l.id}>
-              <strong className="text-foreground">{l.nombre}</strong> — {l.motivoDescuadre}
+              <strong className="text-foreground">{l.nombre}</strong>: {l.motivoDescuadre}
             </p>
           ))}
         </Atencion>
@@ -216,12 +216,12 @@ export default function FacturacionInterna() {
         <Atencion titulo={`${descuadres.length} cuenta(s) no cuadran`} tono="ambar">
           <p className="text-[12px]">
             Les estamos dando el producto y Stripe no lo respalda. Puede ser
-            deliberado (cortesía, piloto) o un cobro que se perdió — esto no lo
+            deliberado (cortesía, piloto) o un cobro que se perdió: esto no lo
             adivina el panel.
           </p>
           {descuadres.map(l => (
             <p key={l.id}>
-              <strong className="text-foreground">{l.nombre}</strong> — {l.motivoDescuadre}
+              <strong className="text-foreground">{l.nombre}</strong>: {l.motivoDescuadre}
             </p>
           ))}
         </Atencion>

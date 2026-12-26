@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
       numeroFactura?: string; estudioNombre?: string;
     };
     html = correoRecibo({ socioNombre: toName, ...d, marca: marcaCorreoDesde(marca, d.estudioNombre ?? nombreEstudio ?? 'Tu estudio') });
-    subject = `Pago confirmado — ${d.concepto}`;
+    subject = `Pago confirmado: ${d.concepto}`;
   } else if (tipo === 'bienvenida') {
     const d = datos as { planNombre?: string; estudioNombre?: string };
     // Enlace de acceso directo al portal: antes la bienvenida no decía cómo
@@ -225,7 +225,7 @@ export async function POST(req: NextRequest) {
   } else if (tipo === 'reserva') {
     const d = datos as DatosClase;
     html = correoReserva({ socioNombre: toName, intro: introCustom, personalizacion, ...d, ...claseEstudio(d) });
-    subject = asuntoCustom ?? `Reserva confirmada — ${d.claseNombre}`;
+    subject = asuntoCustom ?? `Reserva confirmada: ${d.claseNombre}`;
   } else if (tipo === 'automatizacion') {
     const d = datos as { titulo: string; mensaje: string; estudioNombre?: string };
     html = correoAutomatizacion({ socioNombre: toName, titulo: d.titulo, mensaje: d.mensaje, marca: marcaCorreoDesde(marca, d.estudioNombre ?? nombreEstudio ?? 'Tu estudio') });
@@ -233,22 +233,22 @@ export async function POST(req: NextRequest) {
   } else if (tipo === 'promocion') {
     const d = datos as DatosClase;
     html = correoPlazaLiberada({ socioNombre: toName, intro: introCustom, personalizacion, ...d, ...claseEstudio(d) });
-    subject = asuntoCustom ?? `Se ha liberado tu plaza — ${d.claseNombre}`;
+    subject = asuntoCustom ?? `Se ha liberado tu plaza: ${d.claseNombre}`;
   } else if (tipo === 'cancelacion') {
     const d = datos as DatosClase;
     html = correoCancelacionClase({ socioNombre: toName, intro: introCustom, personalizacion, ...d, ...claseEstudio(d) });
-    subject = asuntoCustom ?? `Clase cancelada — ${d.claseNombre}`;
+    subject = asuntoCustom ?? `Clase cancelada: ${d.claseNombre}`;
   } else if (tipo === 'cambio') {
     const d = datos as DatosClase & { cambioHora?: boolean; cambioSala?: boolean };
     html = correoCambioClase({ socioNombre: toName, intro: introCustom, ...d, marca: marcaCorreoDesde(marca, d.estudioNombre ?? nombreEstudio ?? 'Tu estudio') });
     // Asunto según qué cambió de verdad — antes siempre decía "instructora"
     // aunque el motivo fuera mover la clase de hora/sala.
     const motivoAsunto = d.cambioHora || d.cambioSala ? 'Cambio de horario' : 'Cambio de instructor';
-    subject = asuntoCustom ?? `${motivoAsunto} — ${d.claseNombre}`;
+    subject = asuntoCustom ?? `${motivoAsunto}: ${d.claseNombre}`;
   } else {
     const d = datos as DatosClase;
     html = correoRecordatorio({ socioNombre: toName, intro: introCustom, personalizacion, ...d, ...claseEstudio(d) });
-    subject = asuntoCustom ?? `Recordatorio — ${d.claseNombre}`;
+    subject = asuntoCustom ?? `Recordatorio: ${d.claseNombre}`;
   }
 
   // La cancelación de una reserva se avisa una sola vez: reintentar el borrado de la clase o la serie no repite el

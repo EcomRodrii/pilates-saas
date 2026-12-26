@@ -32,7 +32,7 @@ function aFormulario(s: Studio | null): DatosFiscalesForm {
   };
 }
 
-const TIPOS_IVA = [['21', '21 % — General'], ['10', '10 % — Reducido'], ['4', '4 % — Superreducido'], ['0', '0 % — Exento']] as const;
+const TIPOS_IVA = [['21', '21 % · General'], ['10', '10 % · Reducido'], ['4', '4 % · Superreducido'], ['0', '0 % · Exento']] as const;
 
 export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajon) {
   const { form, setForm, base, hayCambios, guardar, descartar } = useFormularioEstudio(aFormulario, showToast);

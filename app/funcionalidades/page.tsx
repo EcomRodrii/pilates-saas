@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CalendarDays, CircleDollarSign, CircleHelp, Compass, LayoutGrid, Smartphone, Users } from 'lucide-react';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { AreaHub, CierreHub, Etiqueta, FaqHub, HeroHub, HubShell, type FilaFuncion } from '@/components/web/hub/Hub';
 import { EscenaCobros, EscenaEquipo, EscenaInformes, EscenaAlumnas, EscenaReservas } from '@/components/web/hub/fragmentos';
@@ -106,6 +106,7 @@ export default function FuncionalidadesPage() {
     <HubShell fija="producto">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Funcionalidades" />
+      <PaginaStructuredData path={PATH} tipo="CollectionPage" />
 
       <HeroHub
         etiqueta={<Etiqueta icono={<Compass size={16} strokeWidth={1.6} />}>Producto</Etiqueta>}
@@ -146,8 +147,8 @@ export default function FuncionalidadesPage() {
             <Etiqueta icono={<CircleHelp size={15} strokeWidth={1.6} />}>Con franqueza</Etiqueta>
             <h2 id="hx-limites-t">Y lo que todavía no hacemos</h2>
             <p>
-              No hay una app con el nombre de tu estudio en las tiendas —tus clientes usan la de Tentare en App Store o la instalan desde el
-              navegador—, ni herramienta de campañas de email marketing, ni pantalla de kiosko para fichar en tablet. Está en la <Link href="/comparativa">comparativa</Link>, sin rodeos.
+              No hay una app con el nombre de tu estudio en las tiendas (tus clientes usan la de Tentare en App Store o la instalan desde el
+              navegador), ni herramienta de campañas de email marketing, ni pantalla de kiosko para fichar en tablet. Está en la <Link href="/comparativa">comparativa</Link>, sin rodeos.
             </p>
           </div>
           <ul className="hx-limites-chips" aria-label="Lo que todavía no hay">

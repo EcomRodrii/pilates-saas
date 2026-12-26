@@ -5,7 +5,9 @@ import { Boton, HubShell } from '@/components/web/hub/Hub';
 import { CierreCta } from '@/components/funcionalidades/bloques';
 import { PortadaFuncion } from '@/components/funcionalidades/PortadaFuncion';
 import { CTA_ALTA, GRATIS_CON_LIMITES } from '@/lib/landing/founding-gratis';
-import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
+import { ArticleFaq } from '@/components/recursos/ArticleFaq';
+import { FaqStructuredData, PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { FAQ_SEGURIDAD } from '@/lib/seo/faq-hubs';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import '@/components/funcionalidades/funcion.css';
@@ -47,7 +49,7 @@ const PILLARS = [
   },
   {
     title: 'Pagos que no tocan tu servidor',
-    body: 'Los cobros se procesan con Stripe. Tentare no almacena los números de tarjeta de tus clientes — los gestiona el proveedor de pagos certificado.',
+    body: 'Los cobros se procesan con Stripe. Tentare no almacena los números de tarjeta de tus clientes: los gestiona el proveedor de pagos certificado.',
   },
   {
     title: 'Copias de seguridad',
@@ -74,6 +76,7 @@ export default function SeguridadPage() {
     <HubShell fija="otra">
       <OrganizationStructuredData />
       <PageBreadcrumb path={PATH} name="Seguridad" />
+      <PaginaStructuredData path={PATH} />
 
       <header className="ft-hero">
         <div className="ft-hero-in">
@@ -145,6 +148,14 @@ export default function SeguridadPage() {
             <p className="pg-nota">
               ¿Necesitas detalles para tu asesoría? Escríbenos a <a href="mailto:soporte@tentare.app">soporte@tentare.app</a>.
             </p>
+          </div>
+        </section>
+
+        <section className="ft-sec" aria-labelledby="preguntas-frecuentes">
+          <h2 id="preguntas-frecuentes">Preguntas frecuentes sobre tus datos</h2>
+          <div className="ft-sec-c">
+            <FaqStructuredData items={FAQ_SEGURIDAD} />
+            <ArticleFaq items={FAQ_SEGURIDAD} />
           </div>
         </section>
 

@@ -101,7 +101,7 @@ test('relacionar a mano la columna de salud no deja importar', async ({ page }) 
   await boton.click({ force: true });
   expect(importadas).toHaveLength(0);
 
-  await page.getByLabel('Etiquetas').selectOption({ label: '— Sin asignar —' });
+  await page.getByLabel('Etiquetas').selectOption({ label: 'Sin asignar' });
   await expect(boton).toBeEnabled();
 });
 

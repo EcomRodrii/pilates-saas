@@ -25,8 +25,8 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Veri*Factu</h2>
       <p>
-        Con Veri*Factu activado, cada factura lleva además de su número una huella que la encadena con la anterior — el mecanismo que
-        exige Veri*Factu para que nadie pueda editar o borrar una factura después sin que se note — y su registro se
+        Con Veri*Factu activado, cada factura lleva además de su número una huella que la encadena con la anterior (el mecanismo que
+        exige Veri*Factu para que nadie pueda editar o borrar una factura después sin que se note), y su registro se
         envía a la AEAT. Eso se hace solo, en cuanto se cobra. El código QR de verificación se imprime en la factura
         cuando la AEAT ya tiene su registro: un QR que la AEAT no puede cotejar le diría a tu cliente que su factura
         no consta.
@@ -35,11 +35,11 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Datos fiscales</h2>
       <p>
         Los datos que aparecen en tus facturas (nombre fiscal, NIF, dirección) salen de lo que tengas configurado en
-        Configuración &gt; Cobros y facturas, en «Datos fiscales e IVA» — revísalos antes de tu primer cobro real.
+        Configuración &gt; Cobros y facturas, en «Datos fiscales e IVA»: revísalos antes de tu primer cobro real.
       </p>
 
       <AyudaResultado>
-        Al cierre de año, tus facturas ya están listas para pasárselas a tu gestoría — no hace falta ninguna
+        Al cierre de año, tus facturas ya están listas para pasárselas a tu gestoría: no hace falta ninguna
         exportación especial.
       </AyudaResultado>
     </>

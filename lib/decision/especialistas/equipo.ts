@@ -38,8 +38,8 @@ function reglaE2(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata[] 
     const original = sus.instructorOriginalId ? instructorPorId.get(sus.instructorOriginalId) : undefined;
     const horas = Math.round(antiguedadMs / MS_HORA);
     const motivoMotor = original
-      ? `La clase de ${original.nombre} sigue buscando quién la cubra desde hace ${horas}h. El motor automático no lo ha resuelto solo — puede que necesite que alguien mire el panel de sustituciones.`
-      : `Hay una sustitución sin resolver desde hace ${horas}h. El motor automático no lo ha resuelto solo — revisa el panel de sustituciones.`;
+      ? `La clase de ${original.nombre} sigue buscando quién la cubra desde hace ${horas}h. El motor automático no lo ha resuelto solo: puede que necesite que alguien mire el panel de sustituciones.`
+      : `Hay una sustitución sin resolver desde hace ${horas}h. El motor automático no lo ha resuelto solo: revisa el panel de sustituciones.`;
 
     // Informe de producto (22-sep-2026): sin impacto, `impactoNorm` cae al
     // suelo (PESOS.impactoSinDato) y esta situación nunca puede subir de

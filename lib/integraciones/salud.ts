@@ -87,7 +87,7 @@ export function textoSalud(
     case 'APAGADA':
       return null;
     case 'SIN_PROBAR':
-      return { tono: 'neutro', texto: 'Guardada, pero aún sin usar — pulsa «Probar conexión»' };
+      return { tono: 'neutro', texto: 'Guardada, pero aún sin usar: pulsa «Probar conexión»' };
     case 'FUNCIONA':
       return { tono: 'ok', texto: `Funcionando · última vez el ${cuando(salud.desde)}` };
     case 'FALLANDO':

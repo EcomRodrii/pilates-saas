@@ -46,7 +46,7 @@ export const IMAGEN_COMPARTIR_POR_DEFECTO = '/por-defecto/estudio-hero.webp';
 /** El título que se genera solo cuando el estudio no ha escrito el suyo. */
 export function tituloAutomatico(estudio: EstudioParaSeo): string {
   const enCiudad = estudio.ciudad ? ` en ${estudio.ciudad}` : '';
-  return `${estudio.nombre} — Reserva tu clase de Pilates${enCiudad}`;
+  return `${estudio.nombre}: reserva tu clase de Pilates${enCiudad}`;
 }
 
 /** La descripción que se genera sola cuando el estudio no ha escrito la suya. */

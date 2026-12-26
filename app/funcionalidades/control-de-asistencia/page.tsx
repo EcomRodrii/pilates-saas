@@ -26,7 +26,7 @@ const FAQ = [
   },
   {
     q: '¿El lector de QR funciona en un iPad?',
-    a: 'Sí. Donde el navegador trae lector nativo se usa ese, y donde no —Safari no lo implementa en ninguna versión— entra un lector propio que hace el mismo trabajo. No hay pantalla de «tu navegador no es compatible».',
+    a: 'Sí. Donde el navegador trae lector nativo se usa ese, y donde no (Safari no lo implementa en ninguna versión), entra un lector propio que hace el mismo trabajo. No hay pantalla de «tu navegador no es compatible».',
   },
   {
     q: '¿Puede alguien colarse con una captura del QR de otra?',
@@ -68,7 +68,7 @@ export default function AsistenciaPage() {
         <CuatroFormasDeMarcar />
         <p>
           La cuarta merece un párrafo porque es la que resuelve el problema de arriba. Si activas el modo sin check-in,
-          quien reservó y no canceló cuenta como asistida <strong>cuando la clase termina</strong> — no cuando reserva. La
+          quien reservó y no canceló cuenta como asistida <strong>cuando la clase termina</strong>, no cuando reserva. La
           diferencia no es cosmética: marcarla al reservar rompería la cancelación normal y permitiría sumar racha y
           recompensas sin pisar la sala nunca.
         </p>
@@ -107,7 +107,7 @@ export default function AsistenciaPage() {
         <RiesgoDePlanton />
         <p>
           Este dato no castiga a nadie por su cuenta: alimenta los avisos del sistema y te sirve para decidir. Si quieres
-          que además tenga consecuencias —perder la sesión, un cargo—, eso se configura aparte, en{' '}
+          que además tenga consecuencias (perder la sesión, un cargo), eso se configura aparte, en{' '}
           <Link href="/funcionalidades/cancelaciones-y-politicas">cancelaciones y no-shows</Link>.
         </p>
       </Seccion>
@@ -115,12 +115,12 @@ export default function AsistenciaPage() {
       <Seccion id="limites" titulo="Lo que no vas a encontrar aquí">
         <Limite titulo="No hay pantalla de kiosko en tablet">
           La que ficha es la persona del mostrador leyendo el QR, no el cliente en un iPad de la entrada. Si tu operativa
-          depende de que la gente fiche sola al entrar, esto no la cubre hoy — y es mejor saberlo antes que descubrirlo el
+          depende de que la gente fiche sola al entrar, esto no la cubre hoy, y es mejor saberlo antes que descubrirlo el
           primer lunes.
         </Limite>
         <p>
           Tampoco es un control de accesos completo: la apertura de puerta funciona a través de una cerradura conectada de
-          terceros, no de un lector propio. Y la asistencia registrada tampoco es un control horario de tu equipo — las
+          terceros, no de un lector propio. Y la asistencia registrada tampoco es un control horario de tu equipo: las
           horas de los instructores salen de las clases impartidas, en{' '}
           <Link href="/funcionalidades/gestion-de-instructoras">gestión de instructores</Link>.
         </p>
@@ -129,7 +129,7 @@ export default function AsistenciaPage() {
       <Seccion id="faq" titulo="Preguntas frecuentes">
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
-          Lo que hace con esta información el resto del producto —ocupación real, retención, margen por clase— está en{' '}
+          Lo que hace con esta información el resto del producto (ocupación real, retención, margen por clase) está en{' '}
           <Link href="/funcionalidades/informes-y-rentabilidad">informes y rentabilidad</Link>.
         </p>
       </Seccion>

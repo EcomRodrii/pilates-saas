@@ -58,7 +58,7 @@ const TITULOS_PUBLICADAS = [
   'Antes y después: 90 días',
 ];
 const TITULOS_PROGRAMADAS = [
-  'Reto de movilidad — Día 1',
+  'Reto de movilidad: Día 1',
   'Receta post-entreno en 5 min',
   'Tour por nuestras instalaciones',
   'Testimonio real de un cliente',

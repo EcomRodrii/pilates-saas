@@ -231,7 +231,7 @@ export function EditorZip({ id }: { id: string }) {
         <div className="text-center space-y-3 max-w-sm">
           <AlertTriangle className="size-6 mx-auto text-amber-600" />
           <p className="text-[15px] font-semibold text-foreground">
-            Este tema no se pudo importar en modo estático — no se puede editar.
+            Este tema no se pudo importar en modo estático: no se puede editar.
           </p>
           <Link href={RUTA_APARIENCIA} className="text-[13px] text-brand-medio underline">Volver a Apariencia</Link>
         </div>

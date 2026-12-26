@@ -240,7 +240,7 @@ export const T = {
   info: (p: { estudio: string; proximas: Clase[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }) =>
     [
       `*${p.estudio}*`,
-      p.proximas.length ? `*Próximas clases*\n${p.proximas.map((c) => `· ${c.tipo} — ${cuandoCorto(c.inicioISO)}`).join('\n')}` : '',
+      p.proximas.length ? `*Próximas clases*\n${p.proximas.map((c) => `· ${c.tipo}: ${cuandoCorto(c.inicioISO)}`).join('\n')}` : '',
       p.tarifas.length ? `*Tarifas*\n${p.tarifas.map((t) => `· ${t.nombre}${t.detalle ? ` (${t.detalle})` : ''}: ${t.precio}`).join('\n')}` : '',
       p.enlace ? `Todo el horario y las tarifas: ${p.enlace}` : '',
     ].filter(Boolean).join('\n\n'),

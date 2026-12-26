@@ -6,8 +6,8 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Dar de alta a un instructor crea su ficha en tu equipo. Su acceso lo crea ella —con la invitación por
-        email o entrando con ese mismo correo—, así que no comparte usuario contigo ni con el resto del equipo.
+        Dar de alta a un instructor crea su ficha en tu equipo. Su acceso lo crea ella, con la invitación por
+        email o entrando con ese mismo correo, así que no comparte usuario contigo ni con el resto del equipo.
         La invitación solo vale con el correo de su ficha: si prefiere entrar con otro, cámbialo en su ficha y
         reenvíale la invitación. Cada reenvío deja sin valor el enlace anterior.
       </AyudaAntesDeEmpezar>
@@ -24,7 +24,7 @@ export default function Contenido() {
       <AyudaPaso numero={2} titulo="Si ya trabaja en otra sede de tu cadena">
         <p style={{ margin: 0 }}>
           Con más de una sede, si esa persona ya tiene ficha activa en otra sede de tu misma cadena, se vincula a su
-          cuenta existente directamente — no crea un usuario duplicado, y ella verá ambas sedes en su selector con el
+          cuenta existente directamente (no crea un usuario duplicado) y ella verá ambas sedes en su selector con el
           rol que le corresponda en cada una.
         </p>
       </AyudaPaso>

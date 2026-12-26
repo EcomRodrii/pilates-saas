@@ -81,9 +81,9 @@ export type AvisoAlumna =
 /** El asunto vive junto al cuerpo: son la misma pieza de copy. */
 export function asuntoAvisoAlumna(aviso: AvisoAlumna, claseNombre: string): string {
   switch (aviso.tipo) {
-    case 'cubierta': return `Tu clase sigue en pie — ${claseNombre}`;
-    case 'reprogramada': return `Cambio de horario — ${claseNombre}`;
-    case 'cancelada': return `Clase cancelada — ${claseNombre}`;
+    case 'cubierta': return `Tu clase sigue en pie: ${claseNombre}`;
+    case 'reprogramada': return `Cambio de horario: ${claseNombre}`;
+    case 'cancelada': return `Clase cancelada: ${claseNombre}`;
   }
 }
 
@@ -120,7 +120,7 @@ export function correoAvisoSustitucion(p: PropsAvisoSustitucion): string {
           { label: 'Antes', value: p.cuando, tachado: true },
           { label: 'Ahora', value: p.aviso.cuandoNuevo },
         ] },
-        parrafos: [`Hola ${p.toName}, tu clase cambia de horario. Tu plaza se mantiene — si el nuevo horario no te viene bien, puedes cancelarla desde tu app como siempre.`],
+        parrafos: [`Hola ${p.toName}, tu clase cambia de horario. Tu plaza se mantiene: si el nuevo horario no te viene bien, puedes cancelarla desde tu app como siempre.`],
       });
     case 'cancelada':
       return correoEstudio({
@@ -129,7 +129,7 @@ export function correoAvisoSustitucion(p: PropsAvisoSustitucion): string {
         preheader: `${p.claseNombre} se cancela`,
         titular: 'Clase cancelada',
         detalle: { titulo: p.claseNombre, filas: [{ label: 'Cuándo', value: p.cuando, tachado: true }] },
-        parrafos: [`Hola ${p.toName}, sentimos avisarte de que tu clase del ${p.cuando} se cancela. Disculpa las molestias — te esperamos en la próxima.`],
+        parrafos: [`Hola ${p.toName}, sentimos avisarte de que tu clase del ${p.cuando} se cancela. Disculpa las molestias: te esperamos en la próxima.`],
       });
   }
 }
@@ -171,7 +171,7 @@ export function correoRecordatorioConfirmacion(p: PropsConfirmacion): string {
   // Reconoce que ya se avisó antes: repetir el mensaje como si fuera la primera
   // vez es lo que hace que el segundo correo se ignore igual que el primero.
   return confirmacion(p, '¿Nos falta tu confirmación?', `Todavía no hemos sabido de ti para ${p.claseNombre}`,
-    'te escribimos ayer y todavía no hemos sabido de ti — por si se te pasó. ¿Sigues viniendo?');
+    'te escribimos ayer y todavía no hemos sabido de ti, por si se te pasó. ¿Sigues viniendo?');
 }
 
 export function correoPlazaLiberadaSinConfirmar(p: PropsConfirmacion): string {

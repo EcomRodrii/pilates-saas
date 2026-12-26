@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { LEGAL } from '@/lib/legal-info';
+import { PageBreadcrumb, PaginaStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { IMAGEN_COMPARTIR } from '@/lib/seo/compartir';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
 const PATH = '/legal';
@@ -9,12 +11,14 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
-  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
+  openGraph: { siteName: 'Tentare', type: 'website', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH), images: [IMAGEN_COMPARTIR] },
 };
 
 export default function AvisoLegal() {
   return (
     <>
+      <PageBreadcrumb path={PATH} name="Aviso legal" />
+      <PaginaStructuredData path={PATH} sobre="empresa" />
       <h1>Aviso legal</h1>
       <p className="lead">
         Información exigida por la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la

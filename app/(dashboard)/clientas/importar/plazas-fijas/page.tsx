@@ -191,7 +191,7 @@ export default function ImportarPlazasFijasPage() {
                   </label>
                   <select id={`${uid}-${campo}`} value={mapeo[campo]} onChange={(e) => setMapeo((m) => ({ ...m, [campo]: Number(e.target.value) }))}
                     className="w-full text-[13px] bg-background border border-border rounded-lg px-3 py-2 focus:outline-none focus:border-muted-foreground transition-colors">
-                    <option value={-1}>— Sin asignar —</option>
+                    <option value={-1}>Sin asignar</option>
                     {parsed.headers.map((h, i) => (<option key={i} value={i}>{h || `Columna ${i + 1}`}</option>))}
                   </select>
                 </div>

@@ -33,7 +33,7 @@ export async function enviarEmailFalloPagoSaas(params: {
       // recompone el nombre visible sobre la dirección verificada.
       from: remitentePorMarca('Tentare'),
       to: [params.to],
-      subject: params.alta ? `El primer pago no ha salido — plan ${params.plan}` : `No hemos podido cobrar tu suscripción — plan ${params.plan}`,
+      subject: params.alta ? `El primer pago no ha salido: plan ${params.plan}` : `No hemos podido cobrar tu suscripción: plan ${params.plan}`,
       html,
     });
     if (error) { console.error('[fallo-pago-saas-server]', error); return { ok: false, error: error.message }; }

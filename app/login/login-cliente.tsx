@@ -628,7 +628,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             <h2 className="text-[16px] font-semibold text-[#1A1A1A] mb-1.5">Esta cuenta es de Tentare Network</h2>
             <p className="text-[13.5px] leading-relaxed text-[#6C6C64] mb-5">
               El email y la contraseña son correctos, pero esta cuenta pertenece a Tentare Network, no a Tentare
-              Software — son dos productos independientes. Para gestionar un estudio necesitas una cuenta de
+              Software: son dos productos independientes. Para gestionar un estudio necesitas una cuenta de
               Software.
             </p>
             {/* En la app Manager no se abre Network: solo queda entrar con otra cuenta. */}

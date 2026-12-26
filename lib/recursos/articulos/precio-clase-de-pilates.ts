@@ -38,7 +38,7 @@ const articulo: Articulo = {
           ],
           nota: `Precio de la clase suelta. ${NOTA_MUESTRA}`,
         },
-        { t: 'p', texto: 'La suelta es la opción más cara por sesión. Casi todos los estudios empujan hacia la cuota mensual —31 de los 32 publican alguna— y ahí el precio por sesión baja. Así queda con cuota o con bono:' },
+        { t: 'p', texto: 'La suelta es la opción más cara por sesión. Casi todos los estudios empujan hacia la cuota mensual, 31 de los 32 publican alguna, y ahí el precio por sesión baja. Así queda con cuota o con bono:' },
         {
           t: 'tabla',
           cabecera: ['Formato', 'Cuota de 1 clase a la semana', 'Por sesión, 1 clase a la semana', 'Por sesión, 2 clases a la semana', 'Por sesión, bono de 10'],
@@ -56,7 +56,7 @@ const articulo: Articulo = {
       id: 'precio-clase-pilates-reformer',
       titulo: 'Precio de una clase de pilates reformer',
       bloques: [
-        { t: 'p', texto: 'El reformer —junto con las demás máquinas: torre, cadillac, silla— es el formato con más oferta: 26 de los 32 estudios lo venden en grupo. La clase suelta va de 17 a 35 € y dos de cada tres estudios cobran entre 25 y 30 €. En cuota mensual, una clase a la semana cuesta **75 € de mediana** y dos clases, **130 €** (de 105 a 200 €).' },
+        { t: 'p', texto: 'El reformer (junto con las demás máquinas: torre, cadillac, silla) es el formato con más oferta: 26 de los 32 estudios lo venden en grupo. La clase suelta va de 17 a 35 € y dos de cada tres estudios cobran entre 25 y 30 €. En cuota mensual, una clase a la semana cuesta **75 € de mediana** y dos clases, **130 €** (de 105 a 200 €).' },
         { t: 'p', texto: 'El tamaño del grupo cambia mucho de un estudio a otro: los hay con un máximo de 4 personas por clase y uno con hasta 12 reformers por sesión. Y el precio no sigue una regla fija con el tamaño: solo entre los estudios con grupos de 4 o 5 personas hay cuotas de 70 y de 133 € al mes por una clase semanal.' },
         { t: 'p', texto: 'Los bonos de 10 sesiones de reformer cuestan entre 179 y 280 € (mediana: 211 €), es decir, entre 17,90 y 28 € la sesión. Comparado con la clase suelta del mismo estudio, el bono de 10 ahorra entre un 7 % y un 33 % (mediana: 21 %). Si estás montando los tuyos, en [cómo diseñar bonos de pilates](/recursos/bonos-de-pilates) tienes la escalera completa y las caducidades que usan estos estudios.' },
         { t: 'p', texto: 'Algunos estudios venden además tarifa ilimitada de reformer: en la muestra, 185, 195 y 250 € al mes.' },

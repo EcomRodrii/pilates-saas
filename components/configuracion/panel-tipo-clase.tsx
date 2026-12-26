@@ -177,7 +177,7 @@ export function PanelTipoClase({
   const duracionInvalida = !form.duracionMinutos.trim() || !Number.isFinite(duracion) || duracion < 5;
   const ventanaImposible = hayVentanaImposible(form);
 
-  const errorNombre = intentado && nombreVacio ? 'Ponle un nombre a la clase — es lo primero que ve tu cliente.' : null;
+  const errorNombre = intentado && nombreVacio ? 'Ponle un nombre a la clase: es lo primero que ve tu cliente.' : null;
   const errorDuracion = intentado && duracionInvalida ? 'Dinos cuánto dura: al menos 5 minutos.' : null;
 
   async function intentarGuardar(otra = false) {
@@ -471,7 +471,7 @@ export function PanelTipoClase({
                     <>
                       <Campo
                         label="Logo"
-                        ayuda="El icono cuadrado que acompaña a esta clase en el horario de tus clientes. Si no pones ninguno, la fila se queda sin icono — mejor eso que el mismo dibujo repetido en todas."
+                        ayuda="El icono cuadrado que acompaña a esta clase en el horario de tus clientes. Si no pones ninguno, la fila se queda sin icono: mejor eso que el mismo dibujo repetido en todas."
                       >
                         <CampoImagen
                           etiqueta={`logo de ${form.nombre || 'la clase'}`}

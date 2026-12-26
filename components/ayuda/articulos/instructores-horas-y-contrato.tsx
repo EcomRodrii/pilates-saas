@@ -15,7 +15,7 @@ export default function Contenido() {
       <h2 style={{ ...h2, marginTop: 4 }}>Apunta sus horas de contrato</h2>
       <p>
         En <strong>Equipo</strong>, edita al instructor y rellena «Horas semanales de contrato». Está justo
-        debajo de su tarifa por hora, y como ella, solo la ven los roles que gestionan equipo — no aparece en la
+        debajo de su tarifa por hora, y como ella, solo la ven los roles que gestionan equipo: no aparece en la
         rejilla ni la ve el resto de compañeras.
       </p>
       <p>
@@ -29,16 +29,16 @@ export default function Contenido() {
         cuarta línea con la diferencia:
       </p>
       <ul style={{ paddingLeft: 20, lineHeight: 1.7 }}>
-        <li><strong>Asignadas</strong> — todo lo que tiene en el calendario ese mes, haya pasado o no.</li>
-        <li><strong>Ya realizadas</strong> — lo que ya ocurrió a día de hoy.</li>
-        <li><strong>Clases</strong> — cuántas son.</li>
-        <li><strong>Contrato</strong> — sus horas semanales y su equivalente al mes, con cuánto le falta o le sobra.</li>
+        <li><strong>Asignadas</strong>: todo lo que tiene en el calendario ese mes, haya pasado o no.</li>
+        <li><strong>Ya realizadas</strong>: lo que ya ocurrió a día de hoy.</li>
+        <li><strong>Clases</strong>: cuántas son.</li>
+        <li><strong>Contrato</strong>: sus horas semanales y su equivalente al mes, con cuánto le falta o le sobra.</li>
       </ul>
 
       <h2 style={h2}>Por qué 12 h/semana no son 48 h al mes</h2>
       <p>
         Un mes no son cuatro semanas justas. La equivalencia mensual se calcula con la convención de nómina de
-        siempre —52 semanas repartidas en 12 meses—, así que 12 h/semana salen unas <strong>52 h al mes</strong>,
+        siempre (52 semanas repartidas en 12 meses), así que 12 h/semana salen unas <strong>52 h al mes</strong>,
         no 48. Lo verás escrito debajo de la cifra para que cuadre con lo que espera tu gestoría.
       </p>
       <p>

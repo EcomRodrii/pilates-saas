@@ -35,7 +35,7 @@ export default function PanelError({ error, reset }: { error: Error & { digest?:
         <img src="/ilustraciones/error.svg" alt="" className="mx-auto w-36 h-36 mb-4" />
         <h1 className="text-[16px] font-bold text-foreground">Algo ha ido mal</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          No hemos podido cargar esta pantalla. Tus datos están a salvo — inténtalo de nuevo.
+          No hemos podido cargar esta pantalla. Tus datos están a salvo: inténtalo de nuevo.
         </p>
         <button
           type="button"

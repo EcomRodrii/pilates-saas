@@ -234,7 +234,7 @@ export default function CrecimientoInterno() {
                 className="text-left text-[12.5px] text-muted-foreground hover:underline"
               >
                 <strong className="text-foreground">{lead.nombre ?? lead.email}</strong>
-                {lead.estudio && ` · ${lead.estudio}`} — {motivo}
+                {lead.estudio && ` · ${lead.estudio}`}: {motivo}
                 {lead.proximoPaso && <span className="italic"> · {lead.proximoPaso}</span>}
               </button>
             ))}
@@ -422,7 +422,7 @@ export default function CrecimientoInterno() {
               <AlertTriangle className="mt-0.5 size-3 shrink-0 text-amber-600" aria-hidden />
               <span>
                 Solo {vista.origen.respondieron} de {vista.origen.respondieron + vista.origen.sinResponder} estudios
-                lo han contestado — la pregunta es opcional en el alta. Con tan pocas respuestas
+                lo han contestado: la pregunta es opcional en el alta. Con tan pocas respuestas
                 esto no es un reparto de canales, es una anécdota.
               </span>
             </p>

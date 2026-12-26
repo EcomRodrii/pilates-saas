@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FAQ_FUNCIONALIDADES, FAQ_MAX, FAQ_MIN, FAQ_SOLUCIONES } from './faq-hubs.ts';
+import {
+  FAQ_AYUDA, FAQ_DESARROLLADORES, FAQ_ESTUDIOS, FAQ_FUNCIONALIDADES, FAQ_MAX, FAQ_MIN, FAQ_SEGURIDAD, FAQ_SOLUCIONES, FAQ_SOPORTE,
+} from './faq-hubs.ts';
 import { faqPageLd, type PreguntaFaq } from './faq-jsonld.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -57,6 +59,12 @@ export function problemasDeFaq(items: readonly PreguntaFaq[]): string[] {
 const HUBS = [
   { nombre: '/funcionalidades', items: FAQ_FUNCIONALIDADES, fuente: join('app', 'funcionalidades', 'page.tsx'), constante: 'FAQ_FUNCIONALIDADES' },
   { nombre: '/soluciones', items: FAQ_SOLUCIONES, fuente: join('app', 'soluciones', 'page.tsx'), constante: 'FAQ_SOLUCIONES' },
+  // Las páginas sueltas, desde el 26-dic-2026.
+  { nombre: '/seguridad', items: FAQ_SEGURIDAD, fuente: join('app', 'seguridad', 'page.tsx'), constante: 'FAQ_SEGURIDAD' },
+  { nombre: '/ayuda', items: FAQ_AYUDA, fuente: join('app', 'ayuda', 'page.tsx'), constante: 'FAQ_AYUDA' },
+  { nombre: '/soporte', items: FAQ_SOPORTE, fuente: join('app', '(legal)', 'soporte', 'page.tsx'), constante: 'FAQ_SOPORTE' },
+  { nombre: '/desarrolladores', items: FAQ_DESARROLLADORES, fuente: join('app', 'desarrolladores', 'page.tsx'), constante: 'FAQ_DESARROLLADORES' },
+  { nombre: '/estudios', items: FAQ_ESTUDIOS, fuente: join('app', 'estudios', 'page.tsx'), constante: 'FAQ_ESTUDIOS' },
 ];
 
 for (const hub of HUBS) {

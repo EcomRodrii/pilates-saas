@@ -97,7 +97,7 @@ export async function analizarArchivos(archivos: ArchivoEntrada[], ctx: Contexto
       // Sin derivadas: si ni la principal es fiable, no toca proponer una segunda.
       if (ev.obligatoriosCubiertos && ev.tasaOk > 0) {
         const analisis = construirAnalisis(archivo.nombre, headers, rows, ia.entidad, 'ia', ia.mapeo, ev.validadas, ctx);
-        analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas pasan la validación con este mapeo — revísalo a mano antes de ejecutar.`);
+        analisis.avisos.unshift(`Solo ${Math.round(analisis.confianza * 100)}% de las filas pasan la validación con este mapeo: revísalo a mano antes de ejecutar.`);
         resultados.push(analisis);
         continue;
       }

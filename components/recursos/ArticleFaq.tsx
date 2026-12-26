@@ -10,7 +10,10 @@ import { ACC, ACC_SOFT } from '@/components/landing/theme';
 // Contenido marcado que no está en la página es justo lo que Google pide no
 // hacer. Ahora la respuesta va siempre en el HTML y el navegador la pliega; sin
 // JavaScript también se abre.
-export function ArticleFaq({ items }: { items: { q: string; a: string }[] }) {
+//
+// `abiertas` es la forma del blog: cada pregunta con su respuesta a la vista, sin plegar (estilos en blog.css, `.art-faq`).
+export function ArticleFaq({ items, abiertas = false }: { items: { q: string; a: string }[]; abiertas?: boolean }) {
+  if (abiertas) return items.map((item) => <div key={item.q}><h3>{item.q}</h3><p>{item.a}</p></div>);
   return (
     <div className="afaq">
       {items.map((item) => (

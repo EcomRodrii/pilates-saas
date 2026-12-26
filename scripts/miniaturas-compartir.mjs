@@ -17,7 +17,7 @@ await Promise.all(ficheros.map(async (f) => {
   const objeto = !f.endsWith('-900.webp');
   const img = objeto
     ? sharp({ create: { width: 630, height: 630, channels: 3, background: '#f1f1f1' } }).composite([{ input: await sharp(`${ORIGEN}/${f}`).resize(520, 520, { fit: 'inside' }).toBuffer() }])
-    : sharp(`${ORIGEN}/${f}`).resize(630, 630);
+    : sharp(`${ORIGEN}/${f}`).keepXmp().resize(630, 630);
   await img.jpeg({ quality: 76, mozjpeg: true }).toFile(`${SALIDA}/${nombre}.jpg`);
 }));
 console.log('✓', ficheros.length, 'fotos en', SALIDA);

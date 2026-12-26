@@ -1,6 +1,7 @@
 import { LEGAL } from '@/lib/legal-info';
 import { blogLd, blogPostingLd } from '@/lib/recursos/schema';
 import { faqPageLd } from '@/lib/seo/faq-jsonld';
+import { paginaLd } from '@/lib/seo/imagenes-web';
 
 // BreadcrumbList + BlogPosting JSON-LD para una guía de /recursos.
 // Separado del listado (RecursosBreadcrumb y RecursosBlogStructuredData, más
@@ -26,7 +27,7 @@ export function ArticleStructuredData({
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Recursos', item: `${LEGAL.url}/recursos` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${LEGAL.url}/recursos` },
       { '@type': 'ListItem', position: 3, name: title, item: url },
     ],
   };
@@ -57,14 +58,14 @@ export function FaqStructuredData({ items }: { items: { q: string; a: string }[]
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd).replace(/</g, '\\u003c') }} />;
 }
 
-// BreadcrumbList del listado /recursos (un nivel: Inicio > Recursos).
+// BreadcrumbList del listado /recursos (un nivel: Inicio > Blog).
 export function RecursosBreadcrumb() {
   const breadcrumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Recursos', item: `${LEGAL.url}/recursos` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${LEGAL.url}/recursos` },
     ],
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />;
@@ -85,16 +86,27 @@ export function ComparativaBreadcrumb({ slug, name }: { slug: string; name: stri
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />;
 }
 
-// BreadcrumbList genérico de un nivel (Inicio > página) para páginas sueltas
-// como /comparativa o /seguridad, que no cuelgan de /recursos.
-export function PageBreadcrumb({ path, name }: { path: string; name: string }) {
+// BreadcrumbList genérico para páginas sueltas como /comparativa o /seguridad (Inicio > página), que no cuelgan de
+// /recursos. Con `padre`, un nivel más (Inicio > Centro de Ayuda > Novedades).
+export function PageBreadcrumb({ path, name, padre }: { path: string; name: string; padre?: { path: string; name: string } }) {
   const breadcrumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name, item: `${LEGAL.url}${path}` },
-    ],
+    itemListElement: [{ path: '', name: 'Inicio' }, ...(padre ? [padre] : []), { path, name }]
+      .map((n, i) => ({ '@type': 'ListItem', position: i + 1, name: n.name, item: `${LEGAL.url}${n.path}` })),
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />;
+}
+
+// El nodo de la propia página (nombre, descripción, fecha e imágenes, del registro), para las que no tienen otro que las
+// describa: los índices y las páginas sueltas. `tipo` es el que les toca en schema.org: un índice es una CollectionPage;
+// soporte, una ContactPage. Las legales hablan de la empresa y no del producto: `sobre="empresa"`.
+export function PaginaStructuredData({ path, tipo = 'WebPage', sobre = 'producto' }: {
+  path: string;
+  tipo?: 'WebPage' | 'CollectionPage' | 'ContactPage';
+  sobre?: 'producto' | 'empresa';
+}) {
+  const ld = paginaLd(path, { '@type': tipo, ...(sobre === 'empresa' ? { about: { '@id': `${LEGAL.url}/#organizacion` } } : {}) });
+  if (!ld) return null;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />;
 }

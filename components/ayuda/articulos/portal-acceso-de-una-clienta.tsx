@@ -33,7 +33,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         El cliente entra a su portal sin que tú tengas que enviarle nada a mano ni crearle un usuario. Lo único que
-        puede fallar es que el código no le llegue — mira{' '}
+        puede fallar es que el código no le llegue: mira{' '}
         <Link href="/ayuda/problemas/una-clienta-no-puede-entrar" style={{ color: 'inherit', textDecoration: 'underline' }}>
           un cliente no puede entrar al portal
         </Link>.

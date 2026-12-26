@@ -138,7 +138,7 @@ export function resumenDia(d: DiaMes): string {
 export function etiquetaDia(d: DiaMes): string {
   const fecha = new Date(`${d.fecha}T12:00:00`)
     .toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
-  return `${fecha} — ${resumenDia(d)}`;
+  return `${fecha}: ${resumenDia(d)}`;
 }
 
 /** «agosto de 2026», para la cabecera del navegador de mes. */

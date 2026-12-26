@@ -1,12 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { BookOpen, Check, Scale, ShieldCheck, Tag } from 'lucide-react';
-import { PortadaRecursos } from '@/components/recursos/PortadaRecursos';
-import { GUIAS } from '@/lib/recursos/guias';
-import { portadaArticulo } from '@/lib/recursos/articulos/portadas';
+import { FotoBlog } from '@/components/recursos/FotoBlog';
+import { portadaDeGuia } from '@/lib/recursos/imagenes';
 import { relacionadasDe } from '@/lib/seo/paginas';
 import { paginaDe } from '@/lib/seo/paginas';
-import { ANCHOS_PORTADA, portadaDe, rutaPortadaFuncion, slugDe, solucionDe, type Pieza, type Portada } from './portadas';
+import { ANCHOS_ENTERA, ANCHOS_PORTADA, ENTERAS, portadaDe, rutaEntera, rutaPortadaFuncion, slugDe, solucionDe, type Pieza, type Portada } from './portadas';
 
 /** La foto cuadrada de una página (scripts/funcionalidades-portadas.mjs). */
 export function FotoCuadrada({ archivo, alt, titulo, encuadre, sizes, prioridad }: { archivo: string; alt: string; titulo?: string; encuadre?: string; sizes: string; prioridad?: boolean }) {
@@ -16,6 +15,19 @@ export function FotoCuadrada({ archivo, alt, titulo, encuadre, sizes, prioridad 
       <source type="image/avif" srcSet={srcset('avif')} sizes={sizes} />
       <img src={rutaPortadaFuncion(archivo, 900, 'webp')} srcSet={srcset('webp')} sizes={sizes} alt={alt} title={titulo} width={900} height={900}
         loading={prioridad ? 'eager' : 'lazy'} fetchPriority={prioridad ? 'high' : undefined} decoding="async" style={encuadre ? { objectPosition: encuadre } : undefined} />
+    </picture>
+  );
+}
+
+/** La foto sin recortar y con el fondo transparente: su color se funde con el de la página. */
+function FotoEntera({ archivo, alt, titulo }: { archivo: string; alt: string; titulo?: string }) {
+  const { ancho, alto } = ENTERAS[archivo];
+  const srcset = (ext: 'avif' | 'webp') => ANCHOS_ENTERA.map((w) => `${rutaEntera(archivo, w, ext)} ${w}w`).join(', ');
+  const sizes = '(max-width: 1000px) 112vw, 700px';
+  return (
+    <picture>
+      <source type="image/avif" srcSet={srcset('avif')} sizes={sizes} />
+      <img src={rutaEntera(archivo, 960, 'webp')} srcSet={srcset('webp')} sizes={sizes} alt={alt} title={titulo} width={ancho} height={alto} fetchPriority="high" decoding="async" />
     </picture>
   );
 }
@@ -47,11 +59,13 @@ function PiezaPortada({ pieza }: { pieza: Pieza }) {
 
 /** La imagen de la portada con la pieza del producto encima. */
 export function PortadaFuncion({ path, imagen, pieza, descripcion }: { path: string } & Pick<Portada, 'imagen' | 'pieza' | 'descripcion'>) {
-  const tipo = imagen?.tipo ?? 'sola';
+  const entera = imagen?.tipo === 'foto' && imagen.archivo in ENTERAS;
+  const tipo = entera ? 'entera' : imagen?.tipo ?? 'sola';
   const titulo = paginaDe(path)?.etiqueta;
   return (
     <figure className={`ft-portada ft-portada--${tipo}`} style={imagen?.tipo === 'objeto' ? { background: imagen.fondo } : undefined}>
-      {imagen?.tipo === 'foto' && <FotoCuadrada archivo={imagen.archivo} alt={imagen.alt} titulo={titulo} encuadre={imagen.encuadre} sizes="(max-width: 1000px) 94vw, 600px" prioridad />}
+      {entera && <FotoEntera archivo={imagen.archivo} alt={imagen.alt} titulo={titulo} />}
+      {!entera && imagen?.tipo === 'foto' && <FotoCuadrada archivo={imagen.archivo} alt={imagen.alt} titulo={titulo} encuadre={imagen.encuadre} sizes="(max-width: 1000px) 94vw, 600px" prioridad />}
       {imagen?.tipo === 'objeto' && <Image src={imagen.src} alt={imagen.alt} title={titulo} width={880} height={440} sizes="(max-width: 1000px) 94vw, 620px" priority />}
       <div aria-hidden><PiezaPortada pieza={pieza} /></div>
       <figcaption className="hx-oculto">{descripcion}</figcaption>
@@ -75,13 +89,13 @@ export function MiniaturaFuncion({ path, sizes = '(max-width: 720px) 90vw, 320px
   const imagen = (portadaDe(path) ?? solucionDe(path))?.imagen;
   const slug = slugDe(path);
   const slugGuia = GUIA_DE[path] ?? (path.startsWith('/recursos/') ? slug : undefined);
-  const guia = slugGuia ? GUIAS.find((g) => g.slug === slugGuia)?.portada ?? portadaArticulo(slugGuia) : undefined;
+  const guia = slugGuia ? portadaDeGuia(slugGuia) : undefined;
   const Icono = ICONO[path] ?? BookOpen;
   return (
     <span className="ft-mini" aria-hidden="true" style={imagen?.tipo === 'objeto' ? { background: imagen.fondo } : undefined}>
       {imagen?.tipo === 'foto' ? <FotoCuadrada archivo={imagen.archivo} alt={imagen.alt} encuadre={imagen.encuadre} sizes={sizes} />
         : imagen ? <Image src={imagen.src} alt={imagen.alt} width={880} height={440} sizes={sizes} />
-        : guia ? <PortadaRecursos portada={guia} sizes={sizes} decorativa />
+        : guia ? <FotoBlog foto={guia} sizes={sizes} decorativa />
         : <Icono size={44} strokeWidth={1.3} aria-hidden />}
     </span>
   );

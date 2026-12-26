@@ -28,8 +28,9 @@ async function abrir(page: Page, responder: (route: Route) => Promise<void>) {
   // (CPU compartida) el clic llegaba antes de hidratar, el formulario se enviaba
   // a la antigua —recarga, sin petición— y el test caía sin que el producto
   // fallara: pasaba en local con un solo worker y fallaba con cuatro.
+  // En la página hay más formularios (el buscador del blog, la descarga del pie): se mira el de este recuadro.
   await page.waitForFunction(() => {
-    const form = document.querySelector('form');
+    const form = document.querySelector('.blg-descarga:not(.blg-descarga--banda) form');
     return !!form && Object.keys(form).some((k) => k.startsWith('__reactProps'));
   });
   return { recuadro, peticiones };

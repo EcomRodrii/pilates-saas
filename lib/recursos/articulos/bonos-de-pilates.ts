@@ -141,7 +141,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**24 horas:** Tout Suite (Zaragoza) —si no, «la clase se descuenta del bono»—, True Pilates (Zaragoza) y Body Mechanics (Barcelona), que deja recuperar la sesión si avisas a tiempo.',
+            '**24 horas:** Tout Suite (Zaragoza; si no, «la clase se descuenta del bono»), True Pilates (Zaragoza) y Body Mechanics (Barcelona), que deja recuperar la sesión si avisas a tiempo.',
             '**12 horas:** Estación Pilates (Madrid): «Si avisas con al menos 12 horas de antelación, la clase no se descuenta».',
             '**6 horas:** Olimpia (Madrid), para sus clientes; 12 para quien no lo es.',
             '**3 o 4 horas:** Corestudio (Sevilla), 3 en grupo (12 en privadas), y Pilates Estudio (Madrid), 4, con recuperación hasta 6 meses después.',

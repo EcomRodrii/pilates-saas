@@ -34,7 +34,7 @@ export async function enviarEmailPedirValoracion(params: {
       from: remitentePorMarca(estudioNombre || 'Tentare'),
       ...(params.replyTo ? { replyTo: params.replyTo } : {}),
       to: [params.to],
-      subject: `¿Qué tal tu clase de ${claseNombre}? — ${estudioNombre}`,
+      subject: `¿Qué tal tu clase de ${claseNombre}? · ${estudioNombre}`,
       html,
     });
     if (error) { console.error('[valoraciones/email]', error); return { ok: false, error: error.message }; }

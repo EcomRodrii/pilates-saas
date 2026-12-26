@@ -164,7 +164,7 @@ export function FormularioAccesoWidget({
   if (autenticado) {
     return (
       <div style={contenedorEstilo}>
-        <p style={{ margin: 0, fontSize: 14, color: t.ink, fontWeight: 600 }}>Ya casi está — solo un par de datos</p>
+        <p style={{ margin: 0, fontSize: 14, color: t.ink, fontWeight: 600 }}>Ya casi está, solo un par de datos</p>
         <input style={inputStyle(t)} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" autoComplete="name" />
         <input style={inputStyle(t)} value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder={altaMinima ? 'Teléfono (opcional)' : 'Tu teléfono'} type="tel" autoComplete="tel" />
         {contratoTexto && (
@@ -231,7 +231,7 @@ export function FormularioAccesoWidget({
             {enviando ? 'Entrando…' : 'Entrar'}
           </button>
           <button type="button" onClick={() => { setError(null); setSinVentana(null); setCuentaDeEquipo(false); setModo('magic-link'); }} style={botonTexto()}>
-            No tengo contraseña — enviarme un enlace
+            No tengo contraseña: enviarme un enlace
           </button>
         </>
       ) : (

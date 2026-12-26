@@ -23,7 +23,7 @@ export default function ExplorarFuncionesPage() {
       <PageHeader
         back={{ href: '/primeros-pasos', label: 'Volver a primeros pasos' }}
         title="Explorar todas las funciones"
-        description="Todo lo que hace Tentare, organizado por lo que resuelve — no hace falta que lo hayas configurado para echar un vistazo."
+        description="Todo lo que hace Tentare, organizado por lo que resuelve: no hace falta que lo hayas configurado para echar un vistazo."
       />
 
       <div className="space-y-4">

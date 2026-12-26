@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Momence',
-    description: 'Precio, funciones y marketplace — comparados con lo que consta en la web pública de Momence.',
+    description: 'Precio, funciones y marketplace, comparados con lo que consta en la web pública de Momence.',
     url: urlDe(PATH),
   },
 };

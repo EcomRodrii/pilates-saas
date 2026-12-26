@@ -64,7 +64,7 @@ export async function enviarEmailReciboWebhook(
       // igual, sin el botón.
       url: marca.slug ? `${appUrl()}/portal/${marca.slug}/pagos` : undefined,
     });
-    const subject = `Pago confirmado — ${concepto}`;
+    const subject = `Pago confirmado: ${concepto}`;
 
     // Idempotencia de Resend (auditoría 2026-09-21). Los efectos de BD de este
     // webhook son compare-and-set y aguantan un reproceso, pero este envío no

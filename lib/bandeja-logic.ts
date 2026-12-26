@@ -200,7 +200,7 @@ function averiaOverflow(e: EntradaBandeja, nombreSala: (id: string) => string): 
       categoria: 'AVERIA',
       urgencia: Math.max(72, 100 - horas * 0.4), // inminente y no cabe → arriba del todo
       titulo: `Avería: ${plural(sobra, 'reserva sin sitio', 'reservas sin sitio')}`,
-      detalle: `${nombreSala(s.salaId)} · ${fechaHoraCorta(s.inicio)} — caben ${efectivo}, hay ${confirmadas} confirmadas.`,
+      detalle: `${nombreSala(s.salaId)} · ${fechaHoraCorta(s.inicio)}: caben ${efectivo}, hay ${confirmadas} confirmadas.`,
       socioId: null,
       href: '/calendario',
       cta: 'Ver calendario',

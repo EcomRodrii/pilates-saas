@@ -256,7 +256,7 @@ export function HojaCobro({
       if (Date.now() >= limite) {
         // Se agotó la espera. NO se afirma que no se cobró: se dice
         // exactamente lo que sabemos, que es nada, y qué hacer.
-        setFase({ f: 'fallo', mensaje: 'Se ha agotado el tiempo de espera. Si la tarjeta llegó a pasarse, la venta aparecerá cobrada en unos segundos — compruébalo antes de volver a cobrar.' });
+        setFase({ f: 'fallo', mensaje: 'Se ha agotado el tiempo de espera. Si la tarjeta llegó a pasarse, la venta aparecerá cobrada en unos segundos: compruébalo antes de volver a cobrar.' });
         return;
       }
       setFase((prev) => (prev.f === 'esperando' && prev.estado !== r.pagoEstado

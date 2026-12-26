@@ -1882,12 +1882,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // salía en la lista y un segundo «Crear» hacía otra igual.
       const quedo: PlanTarifa = { ...nuevo, tiposClaseIds: undefined, limitePorTipo: undefined, activo: res.desactivada ? false : nuevo.activo };
       setPlanesTarifa(prev => [...prev, quedo]);
-      addActividadReciente('PLAN_CREADO', `${actorNombre ?? 'Alguien'} creó el plan "${fields.nombre}" — ${fields.precio} €`);
+      addActividadReciente('PLAN_CREADO', `${actorNombre ?? 'Alguien'} creó el plan "${fields.nombre}": ${fields.precio} €`);
       return res;
     }
     if (!res.ok) return res;
     setPlanesTarifa(prev => [...prev, nuevo]);
-    addActividadReciente('PLAN_CREADO', `${actorNombre ?? 'Alguien'} creó el plan "${fields.nombre}" — ${fields.precio} €`);
+    addActividadReciente('PLAN_CREADO', `${actorNombre ?? 'Alguien'} creó el plan "${fields.nombre}": ${fields.precio} €`);
     return res;
   }
   async function updatePlan(id: string, changes: Partial<Omit<PlanTarifa, 'id' | 'studioId'>>): Promise<ResultadoTarifa> {
@@ -4254,7 +4254,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       toastAviso.show(`Bono agotado: ${nombreSocio} ha consumido su última sesión de ${plan.nombre}.`);
       addActividadReciente(
         'PAGO_PENDIENTE',
-        `Bono agotado — ${nombreSocio} puede querer renovar ${plan.nombre}`,
+        `Bono agotado: ${nombreSocio} puede querer renovar ${plan.nombre}`,
         socioId,
         `/socios/${socioId}`,
       );
@@ -4683,7 +4683,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
           return;
         }
         setRecibos(prev => prev.some(r => r.id === reciboVencido.id) ? prev : [reciboVencido, ...prev]);
-        toastAviso.show(`Plan mensual caducado: ${nombreSocio} — ${plan.nombre} venció el ${sus.fechaFin}. Se ha generado recibo de renovación.`);
+        toastAviso.show(`Plan mensual caducado: ${nombreSocio}, ${plan.nombre} venció el ${sus.fechaFin}. Se ha generado recibo de renovación.`);
       })();
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
