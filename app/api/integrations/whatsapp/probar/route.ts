@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
-import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
+import { dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
-import { probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
+import { leerEstadoNumero, probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
-import { estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
+import { diagnosticoDeNumero, estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
 import { sincronizarCoexistencia } from '@/lib/whatsapp-coexistencia-servidor';
 import { textoPendiente } from '@/lib/whatsapp-registro';
 import { suscribirParaChat } from '@/lib/whatsapp-chat/suscripcion';
@@ -30,10 +30,18 @@ export async function POST(req: NextRequest) {
   const phoneId = intg?.config.phoneId?.trim();
   if (!token || !phoneId) return NextResponse.json({ ok: false, error: 'Falta el token o el ID de número de teléfono' }, { status: 400 });
 
-  let r = await probarWhatsApp({ token, phoneId });
+  let r: { ok: true } | { ok: false; error: string; reconectar?: boolean } = await probarWhatsApp({ token, phoneId });
   // Que Meta conteste por el número no basta: sin confirmarlo como conectado no se dice que funciona.
   if (r.ok && intg?.config.registroPendiente && (await asegurarRegistro(sesion.studioId)) !== 'confirmado') {
     r = { ok: false, error: textoPendiente((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? intg.config) };
+  }
+  // En un alta hecha con Meta, contestar por el número no es estar conectado: se mira su estado. Una ya marcada como
+  // desconectada o a medio activar tiene su propio texto.
+  const config = intg?.config ?? {};
+  if ((config.wabaId || config.conectadoEn) && !config.desconectadoMeta && !config.registroPendiente) {
+    const diagnostico = diagnosticoDeNumero(config, await leerEstadoNumero(token, phoneId));
+    // El «sin permiso» del primer intento también se arregla reconectando: se dice igual.
+    if (diagnostico) r = { ok: false, ...diagnostico };
   }
   if (r.ok) {
     await sincronizarCoexistencia(sesion.studioId);
@@ -46,6 +54,8 @@ export async function POST(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
   if (!r.ok) return NextResponse.json(r, { status: 400 });
+  // I118: Meta acaba de contestar por ese número con este token, así que se puede apuntar sin reconectar.
+  await dbRellenarNumeroWhatsapp(sesion.studioId, config.phoneId);
   // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
   // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
   const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);

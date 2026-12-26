@@ -3,9 +3,13 @@
 import { reservasWhatsappAutorizadas } from './whatsapp-chat/interruptor.ts';
 import { textoPendiente } from './whatsapp-registro.ts';
 import type { SaludIntegracion } from './integraciones/salud.ts';
+import type { EstadoNumero } from './whatsapp.ts';
 
 /** Meta retiró el acceso (token caducado o revocado, error 190). Se guarda como salud y se reconoce por este texto. */
 export const MENSAJE_SIN_PERMISO = 'Meta ya no autoriza esta conexión. Vuelve a conectar WhatsApp.';
+
+export const MENSAJE_SIN_CONEXION = 'Meta no da este número por conectado: los mensajes pueden no salir. Vuelve a conectar WhatsApp.';
+export const MENSAJE_FUERA_DEL_MOVIL = 'Tu número ya no está en la app WhatsApp Business de tu móvil. Vuelve a conectar WhatsApp.';
 
 /** Meta da 24 h para pedir contactos e historial; pasado el plazo hay que dar de baja y repetir el alta. */
 export const PLAZO_SINCRONIZACION_MS = 24 * 3_600_000;
@@ -79,6 +83,25 @@ export function estadoCoexistencia(c: Record<string, string>, ahoraMs = Date.now
   };
 }
 
+/**
+ * Lo que dice Meta del número de un alta hecha con Meta (con `wabaId`), al comprobarlo. `null` = está bien. Solo informa: no desconecta nada
+ * (eso lo hace el aviso de Meta). Una caída o un límite de peticiones no son una respuesta: no se manda reconectar.
+ */
+export function diagnosticoDeNumero(c: Record<string, string>, n: EstadoNumero): { error: string; reconectar: boolean } | null {
+  const sinSaber = { error: 'No se ha podido comprobar el número con Meta. Prueba en unos minutos.', reconectar: false };
+  if (!n.ok) return n.sinPermiso || n.sinAcceso ? { error: MENSAJE_SIN_PERMISO, reconectar: true } : sinSaber;
+  // Número limitado o sancionado por Meta: sigue siendo suyo y reconectar no lo arregla.
+  if (n.estado && ['FLAGGED', 'RATE_LIMITED', 'RESTRICTED', 'BANNED'].includes(n.estado)) {
+    return { error: 'Meta tiene limitado este número: los mensajes pueden no salir. Revísalo en WhatsApp Manager.', reconectar: false };
+  }
+  // Solo estos dicen que no está conectado; sin estado, `UNKNOWN` o uno que no conocemos no es una respuesta.
+  if (n.estado && ['DISCONNECTED', 'DELETED', 'MIGRATED', 'PENDING', 'UNVERIFIED'].includes(n.estado)) {
+    return { error: MENSAJE_SIN_CONEXION, reconectar: true };
+  }
+  if (n.estado !== 'CONNECTED') return sinSaber;
+  return c.coexistencia === 'si' && n.enApp === false ? { error: MENSAJE_FUERA_DEL_MOVIL, reconectar: true } : null;
+}
+
 export interface ProblemaDeConexion extends EstadoConexion { reconectar: boolean }
 
 /**
@@ -87,8 +110,11 @@ export interface ProblemaDeConexion extends EstadoConexion { reconectar: boolean
  */
 export function problemaDeConexion(c: Record<string, string>, salud: SaludIntegracion, ahoraMs = Date.now()): ProblemaDeConexion | null {
   if (c.desconectadoMeta) return { ...estadoCoexistencia(c, ahoraMs)!, reconectar: true };
-  if (c.registroBloqueado === 'permiso' || (c.wabaId && salud.estado === 'FALLANDO' && salud.error === MENSAJE_SIN_PERMISO)) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
+  const fallo = c.wabaId && salud.estado === 'FALLANDO' ? salud.error : null;
+  if (c.registroBloqueado === 'permiso' || fallo === MENSAJE_SIN_PERMISO) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
+  if (fallo === MENSAJE_SIN_CONEXION || fallo === MENSAJE_FUERA_DEL_MOVIL) return { etiqueta: 'Sin conexión', texto: fallo, reconectar: true };
   const sincronizacion = estadoCoexistencia(c, ahoraMs);
   if (sincronizacion) return { ...sincronizacion, reconectar: false };
-  return c.registroPendiente ? { etiqueta: 'Sin terminar', texto: textoPendiente(c), reconectar: false } : null;
+  // Con el PIN bloqueando, lo único que lo arregla es volver a conectar.
+  return c.registroPendiente ? { etiqueta: 'Sin terminar', texto: textoPendiente(c), reconectar: c.registroBloqueado === 'pin' } : null;
 }

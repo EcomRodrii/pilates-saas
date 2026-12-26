@@ -1,6 +1,7 @@
 'use client';
 
 import { problemaDeConexion } from '@/lib/whatsapp-coexistencia';
+import { SILENCIO_POR_DEFECTO } from '@/lib/whatsapp-estudio';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -366,6 +367,39 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
   );
 }
 
+const HORAS = Array.from({ length: 24 }, (_, h) => String(h));
+
+/** Sin nada elegido vale 22:00–08:00 (`SILENCIO_POR_DEFECTO`). Solo afecta a los recordatorios atrasados por WhatsApp. */
+function HorarioDeSilencio({ form, setForm }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void }) {
+  const activo = form.silencio !== 'no';
+  const hora = (clave: 'silencioDesde' | 'silencioHasta', etiqueta: string, serie: number) => (
+    <Campo label={etiqueta}>
+      {id => (
+        <select id={id} className={inputCls} value={form[clave] || String(serie)} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, silencioDesde: f.silencioDesde || String(SILENCIO_POR_DEFECTO.desde), silencioHasta: f.silencioHasta || String(SILENCIO_POR_DEFECTO.hasta), [clave]: v })); }}>
+          {HORAS.map(h => <option key={h} value={h}>{h.padStart(2, '0')}:00</option>)}
+        </select>
+      )}
+    </Campo>
+  );
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold text-foreground">Horario de silencio</h3>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+        <input type="checkbox" className="size-5 shrink-0 accent-[var(--brand)]" checked={activo}
+          onChange={e => { const v = e.target.checked ? '' : 'no'; setForm(f => ({ ...f, silencio: v })); }} />
+        No mandar recordatorios atrasados de noche
+      </label>
+      {activo && (
+        <div className="flex flex-col gap-2 @sm/config:flex-row">
+          {hora('silencioDesde', 'Desde', SILENCIO_POR_DEFECTO.desde)}
+          {hora('silencioHasta', 'Hasta', SILENCIO_POR_DEFECTO.hasta)}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground text-pretty">Hora de Madrid. Excepción: si la clase empieza menos de unas 2 horas y cuarto después de acabar el silencio (con el aviso corto de 1 hora), el recordatorio se envía en el momento, aunque sea de noche. Con la misma hora en «Desde» y «Hasta» no hay silencio. El correo y los avisos de la app no cambian.</p>
+    </section>
+  );
+}
+
 type Pausada = { id: string; contacto: string };
 type Contador = { usados: number; tope: number; avisar: boolean; agotado: boolean };
 
@@ -454,13 +488,15 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   const [desconectando, setDesconectando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enVuelo = useRef(false);
+  const [perdida, setPerdida] = useState<string | null>(null);
 
   if (!guardadas) return <EsperandoCredenciales carga={carga as 'cargando' | 'error'} que="tus datos de WhatsApp" />;
 
   // `wabaId` solo lo rellena el callback de Embedded Signup: conectado por Meta,
   // no hay token que enseñar ni que sobrescribir con uno vacío.
   const porMeta = !!guardadas.wabaId;
-  const problema = problemaDeConexion(guardadas, w.salud);
+  // El panel solo lee las integraciones al arrancar: lo que descubra «Probar conexión» se enseña con su botón sin recargar.
+  const problema = perdida ? { texto: perdida, reconectar: true } : problemaDeConexion(guardadas, w.salud);
   const fallo = w.salud.estado === 'FALLANDO' ? w.salud.error : null;
 
   async function probar() {
@@ -469,7 +505,8 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
     setProbando(true);
     try {
       const res = await fetch('/api/integrations/whatsapp/probar', { method: 'POST', headers: await authHeader() });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; aviso?: string; chatListo?: boolean };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; aviso?: string; chatListo?: boolean; reconectar?: boolean };
+      setPerdida(data.reconectar ? data.error ?? null : null);
       if (res.ok && data.ok && data.aviso) showToast(data.aviso, { variant: 'error' });
       else if (res.ok && data.ok) showToast(data.chatListo ? 'Conexión correcta: el chat de reservas ya recibe mensajes' : 'Conexión con WhatsApp correcta');
       else showToast(`No funciona: ${data.error ?? 'no se ha podido conectar'}`, { variant: 'error' });
@@ -544,6 +581,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             {!problema && !fallo && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
             <CamposChat form={form} setForm={setForm} />
             <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
+            {guardadas.conectadoEn && <HorarioDeSilencio form={form} setForm={setForm} />}
           </>
         ) : (
           <>
