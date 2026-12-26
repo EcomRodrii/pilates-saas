@@ -234,6 +234,45 @@ export function queHacerConSesionRepetida(actual: { status: string | null } | nu
  */
 export const claveTrasSesion = (clave: string, sesionMuerta: string) => claveTras(clave, sesionMuerta);
 
+// I-082: cuando un intento acumula más sesiones cerradas que las vueltas que se recorren, la clave siguiente sale de
+// TODAS ellas. Dos peticiones a la vez ven las mismas y sacan la misma clave; al cerrarse otra, cambia.
+// Stripe recuerda una clave al menos 24 h: se mira el doble. Con más sesiones que el techo no se puede saber.
+const VENTANA_CERRADAS_S = 48 * 3600;
+const TECHO_SESIONES_MIRADAS = 500;
+
+interface SesionListada {
+  id: string;
+  metadata?: Record<string, string> | null;
+  customer_email?: string | null;
+}
+
+export async function salidaDeCadenaLarga<S extends SesionListada>(
+  listar: (filtro: { status: 'expired' | 'complete'; created: { gte: number }; limit: number }) => AsyncIterable<S>,
+  intento: { clave: string; studioId: string; sesionId: string; planId: string; socioId: string | null; correo: string | null },
+  ahoraMs: number = Date.now(),
+): Promise<{ pagada: S } | { clave: string } | null> {
+  const correo = intento.correo?.toLowerCase() ?? null;
+  const esDelIntento = (s: S) => {
+    const m = s.metadata ?? {};
+    if (m.studioId !== intento.studioId || m.sesionId !== intento.sesionId || m.planId !== intento.planId || m.reciboId) return false;
+    return intento.socioId ? m.socioId === intento.socioId : !m.socioId && !!correo && s.customer_email?.toLowerCase() === correo;
+  };
+  const created = { gte: Math.floor(ahoraMs / 1000) - VENTANA_CERRADAS_S };
+  const cerradas: string[] = [];
+  // Primero las cerradas: la que se pague entre medias sale después en la lista de completadas.
+  for (const status of ['expired', 'complete'] as const) {
+    let vistas = 0;
+    for await (const s of listar({ status, created, limit: 100 })) {
+      if (++vistas > TECHO_SESIONES_MIRADAS) return null;
+      if (!esDelIntento(s)) continue;
+      if (status === 'complete') return { pagada: s };
+      cerradas.push(s.id);
+    }
+  }
+  if (cerradas.length === 0) return null;
+  return { clave: claveTras(intento.clave, `cerradas:${cerradas.sort().join(',')}`) };
+}
+
 const ID_SESION_SEGURO = /^cs_[A-Za-z0-9_]+$/;
 
 interface ConFiltrosSesion<Q> {

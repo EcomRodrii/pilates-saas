@@ -395,14 +395,27 @@ async function bizumDeClaseConMemoria(claseId: string) {
   retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
   const porClave = new Map<string, string>();
   const estados = new Map<string, 'open' | 'expired' | 'complete'>();
+  // Lo que Stripe enseña al LISTAR: la metadata y el correo con los que se creó cada sesión.
+  const creadas = new Map<string, { metadata: Record<string, string>; customer_email: string | null }>();
+  const lista = { vacia: false };
   retocar((p, j) => {
+    if (p.metodo === 'GET' && p.ruta === '/v1/checkout/sessions') {
+      const status = p.params.get('status');
+      const data = lista.vacia ? [] : [...estados].filter(([, e]) => e === status)
+        .map(([id]) => ({ id, object: 'checkout.session', status, payment_status: status === 'complete' ? 'paid' : 'unpaid', ...creadas.get(id) }));
+      return { ...j, data, has_more: false };
+    }
     const id = p.ruta.split('/')[4];
     if (p.metodo === 'GET' && id && estados.has(id)) return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: estados.get(id), payment_status: estados.get(id) === 'complete' ? 'paid' : 'unpaid' };
     if (p.metodo !== 'POST' || p.ruta !== '/v1/checkout/sessions') return undefined;
     const antes = porClave.get(p.idempotencia!);
     const sesion = antes ?? `cs_test_ArnesG${porClave.size + 1}`;
     porClave.set(p.idempotencia!, sesion);
-    if (!antes) estados.set(sesion, 'open');
+    if (!antes) {
+      estados.set(sesion, 'open');
+      const metadata = Object.fromEntries([...p.params].flatMap(([k, v]) => (/^metadata\[(.+)\]$/.test(k) ? [[k.slice(9, -1), v]] : [])));
+      creadas.set(sesion, { metadata, customer_email: p.params.get('customer_email') });
+    }
     return { ...j, id: sesion, status: 'open', url: `https://checkout.stripe.com/${sesion}`, ...(antes ? { __repetida: true } : {}) };
   });
   const { POST } = await import('../../app/api/stripe/checkout/route.ts');
@@ -417,7 +430,8 @@ async function bizumDeClaseConMemoria(claseId: string) {
       for (const [s, e] of estados) if (e === 'open') estados.set(s, 'expired');
     }
   };
-  return { db, pedir, cerradas, estados };
+  const cerrarAbiertas = () => { for (const [s, e] of estados) if (e === 'open') estados.set(s, 'expired'); };
+  return { db, pedir, cerradas, cerrarAbiertas, estados, creadas, lista };
 }
 
 test('2ab · dos peticiones a la vez tras 6 sesiones cerradas: la misma sesión nueva, una sola abierta', { skip: omitir }, async () => {
@@ -442,16 +456,55 @@ test('2ac · el pago ya se completó, tras 6 sesiones cerradas: 409 y no se crea
   assert.equal(s.estados.size, 7, contexto([a, b], s.db));
 });
 
-// El límite que queda (I-082): cada sesión cerrada cuesta dos llamadas, y a la vigésima la ruta se rinde sin crear nada.
-test('2ad · con 20 sesiones cerradas del mismo intento: 503, sin sesión nueva y con un coste acotado', { skip: omitir }, async () => {
+// I-082: cada sesión cerrada cuesta dos llamadas. A la vigésima ya no se recorre más: la clave sale de todas las cerradas.
+test('2ad · con 20 sesiones cerradas y sin poder verlas en la lista: 503, sin sesión nueva y con un coste acotado', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-8');
   await s.cerradas(20);
+  s.lista.vacia = true;
   const antes = peticiones('POST', '/v1/checkout/sessions').length + peticiones('GET', /^\/v1\/checkout\/sessions\/cs_/).length;
   const r = await s.pedir();
   assert.equal(r.status, 503, contexto(r, s.db));
   assert.equal(s.estados.size, 20);
   const llamadas = peticiones('POST', '/v1/checkout/sessions').length + peticiones('GET', /^\/v1\/checkout\/sessions\/cs_/).length - antes;
   assert.equal(llamadas, 40, 'veinte creaciones repetidas y veinte consultas');
+});
+
+test('2ae · con 20 sesiones cerradas o más no hay tope: dos a la vez dan la misma sesión nueva, y otra cuando esa se cierra', { skip: omitir }, async () => {
+  const s = await bizumDeClaseConMemoria('ses-arnes-9');
+  await s.cerradas(20);
+  const [a, b] = await Promise.all([s.pedir(), s.pedir()]);
+  sinRechazos([a, b], s.db);
+  assert.deepEqual([a.status, b.status], [200, 200], contexto([a, b], s.db));
+  assert.equal(a.json.url, b.json.url);
+  assert.equal(s.estados.size, 21, 'entre las dos solo se crea una');
+  assert.equal((await s.pedir()).json.url, a.json.url, 'abierta: se devuelve la misma');
+  assert.equal(s.estados.size, 21);
+  for (let i = 0; i < 3; i++) {
+    s.cerrarAbiertas();
+    const r = await s.pedir();
+    assert.equal(r.status, 200, contexto(r, s.db));
+    assert.equal(s.estados.size, 22 + i);
+    assert.deepEqual([...s.estados.values()].filter(e => e !== 'expired'), ['open']);
+  }
+});
+
+test('2af · con 20 sesiones cerradas y otra posterior ya pagada: 409, y no se crea ninguna más', { skip: omitir }, async () => {
+  const s = await bizumDeClaseConMemoria('ses-arnes-10');
+  await s.cerradas(20);
+  assert.equal((await s.pedir()).status, 200);
+  s.estados.set('cs_test_ArnesG21', 'complete');
+  const [a, b] = await Promise.all([s.pedir(), s.pedir()]);
+  assert.deepEqual([a.status, b.status], [409, 409], contexto([a, b], s.db));
+  assert.equal(s.estados.size, 21, contexto([a, b], s.db));
+});
+
+test('2ag · las sesiones cerradas de otra persona o de otra clase no sirven para saltar el tope', { skip: omitir }, async () => {
+  const s = await bizumDeClaseConMemoria('ses-arnes-11');
+  await s.cerradas(20);
+  for (const c of s.creadas.values()) c.metadata.sesionId = 'ses-de-otra';
+  const r = await s.pedir();
+  assert.equal(r.status, 503, contexto(r, s.db));
+  assert.equal(s.estados.size, 20);
 });
 
 // I-051: la pestaña de planes pedía Bizum sin que nadie lo eligiera, y un estudio sin Bizum no vendía.
