@@ -66,7 +66,7 @@ import { diaSemanaLocal, esHoraHHMM } from '@/lib/citas/slots';
 import { TARJETAS_REGLAS, queCambiaElTipo, reglasGuardadas } from '@/lib/configuracion/reglas-reserva';
 import { instante, lineaDeTiempoReserva, reglasEfectivasDeTipo } from '@/lib/configuracion/linea-de-tiempo-reserva';
 import { puedeAbrirEnConfiguracion } from '@/lib/configuracion/destino';
-import { queImparten } from '@/lib/equipo';
+import { nombreEnLista, queImparten } from '@/lib/equipo';
 import { estaArchivado, tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
 import { cn, horaEstudio, masDias, uid as nuevoId } from '@/lib/utils';
 import type { AusenciaInstructora } from '@/lib/api-client';
@@ -855,7 +855,7 @@ export function FormularioNuevaClase({
                                       <select className={selectCls} value={x.instructorId} onChange={e => ajustar(x.fecha, { instructorId: e.target.value })}>
                                         <option value="">Sin instructor</option>
                                         {opcionesInstructora.map(i => (
-                                          <option key={i.id} value={i.id}>{i.nombre}{sufijoAusencia(ausenciaEnFecha(ausencias, i.id, mediodia(x.fecha)))}</option>
+                                          <option key={i.id} value={i.id}>{nombreEnLista(i, opcionesInstructora)}{sufijoAusencia(ausenciaEnFecha(ausencias, i.id, mediodia(x.fecha)))}</option>
                                         ))}
                                       </select>
                                     </FormField>
@@ -933,7 +933,7 @@ export function FormularioNuevaClase({
                       <option value="">Sin instructor (la asignas después)</option>
                       {opcionesInstructora.map(i => {
                         const au = fecha ? ausenciaEnFecha(ausencias, i.id, mediodia(fecha)) : null;
-                        return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
+                        return <option key={i.id} value={i.id}>{nombreEnLista(i, opcionesInstructora)}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
                       })}
                     </select>
                   </FormField>

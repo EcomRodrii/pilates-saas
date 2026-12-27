@@ -21,6 +21,8 @@ export const SINCRONIZACIONES = [['smb_app_state_sync', 'sincContactos'], ['hist
 export const sincronizacionAutorizada = (studioId: string) => reservasWhatsappAutorizadas(process.env.WHATSAPP_COEX_SYNC, studioId);
 
 /** Solo las altas hechas con esta versión (`conectadoEn`) y en las que el móvil puede seguir usándose. */
+/** Alta hecha con el botón de Meta: deja cuenta (`wabaId`) y, desde #3389, fecha. Un único criterio para probar, silencio y pantalla. */
+export const esAltaConMeta = (c: Record<string, string>) => !!(c.wabaId || c.conectadoEn);
 export const conectadoEnCoexistencia = (c: Record<string, string>) => !!c.conectadoEn && (c.coexistencia === 'si' || c.coexistencia === 'desconocida');
 
 export interface AvisoDeCuenta { evento: 'PARTNER_REMOVED' | 'ACCOUNT_OFFBOARDED'; wabaId: string; motivo: string; ocurridoMs: number }
@@ -111,7 +113,8 @@ export interface ProblemaDeConexion extends EstadoConexion { reconectar: boolean
 export function problemaDeConexion(c: Record<string, string>, salud: SaludIntegracion, ahoraMs = Date.now()): ProblemaDeConexion | null {
   if (c.desconectadoMeta) return { ...estadoCoexistencia(c, ahoraMs)!, reconectar: true };
   const fallo = c.wabaId && salud.estado === 'FALLANDO' ? salud.error : null;
-  if (c.registroBloqueado === 'permiso' || fallo === MENSAJE_SIN_PERMISO) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
+  // `permisoRetirado` es de la conexión: un aviso de entrega rezagado que ponga la salud en verde no lo borra.
+  if (c.registroBloqueado === 'permiso' || c.permisoRetirado || fallo === MENSAJE_SIN_PERMISO) return { etiqueta: 'Sin permiso', texto: MENSAJE_SIN_PERMISO, reconectar: true };
   if (fallo === MENSAJE_SIN_CONEXION || fallo === MENSAJE_FUERA_DEL_MOVIL) return { etiqueta: 'Sin conexión', texto: fallo, reconectar: true };
   const sincronizacion = estadoCoexistencia(c, ahoraMs);
   if (sincronizacion) return { ...sincronizacion, reconectar: false };

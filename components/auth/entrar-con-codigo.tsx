@@ -19,8 +19,8 @@ export function EntrarConCodigo({ crearCuenta = false, correoEsperado, antesDeEn
   /** El correo tapado de la invitación: evita mandar el código a una dirección mal escrita.
    *  No autoriza nada: quién puede unirse lo decide el servidor con el correo verificado. */
   correoEsperado?: string | null;
-  /** Lo que el servidor tiene que hacer antes de mandar el código. Si devuelve un error, no se manda. */
-  antesDeEnviar?: () => Promise<string | null>;
+  /** Lo que el servidor tiene que hacer antes de mandar el código a ese correo. Si devuelve un error, no se manda. */
+  antesDeEnviar?: (correo: string) => Promise<string | null>;
   onCodigoEnviado?: () => void;
   onEntrado: () => void;
 }) {
@@ -32,7 +32,7 @@ export function EntrarConCodigo({ crearCuenta = false, correoEsperado, antesDeEn
   const [error, setError] = useState('');
 
   async function mandarCodigo(): Promise<{ error: string | null }> {
-    const fallo = antesDeEnviar ? await antesDeEnviar() : null;
+    const fallo = antesDeEnviar ? await antesDeEnviar(email.trim()) : null;
     if (fallo) return { error: fallo };
     const token = await pedirToken();
     if (token === null) return { error: ERROR_CAPTCHA };

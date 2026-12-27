@@ -271,7 +271,10 @@ export function ShellManager({ children }: { children: ReactNode }) {
     window.addEventListener('online', comprobar);
     window.addEventListener('storage', alCambiarSede);
     const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => {
-      if (evento === 'SIGNED_OUT' && !saliendo) { vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); irAlLogin(); }
+      if (evento !== 'SIGNED_OUT' || saliendo) return;
+      // Una pestaña dormida se entera tarde, con otra persona ya dentro: su sesión no se cierra, se empieza de nuevo con ella.
+      if (usuarioDeLaSesion(almacen())) { window.location.reload(); return; }
+      vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); irAlLogin();
     });
     return () => {
       vivo = false;
@@ -293,15 +296,17 @@ export function ShellManager({ children }: { children: ReactNode }) {
     saliendo = true;
     // Como el panel: este dispositivo deja de recibir los avisos de la cuenta antes de cerrar.
     await callarDispositivo();
-    // ⚠️ Con el token caducado y sin red, `signOut` falla SIN quitar la sesión. Solo su aviso dice que ya no está: si
+    // ⚠️ Solo su aviso dice que la sesión ya no está en este dispositivo (lib/db/cerrar-aqui.ts la quita también sin red): si
     // se apagara el kiosco sin él, bastaría recargar para entrar en la app sin PIN ni contraseña.
+    // Se borra con ese aviso, no al volver: `signOut` puede tardar, y quien cierre la app entretanto dejaría sus datos.
     let cerrada = false;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') cerrada = true; });
+    const limpiar = () => { vaciarCache(almacen()); almacen()?.removeItem(CLAVE_KIOSCO); };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') { cerrada = true; limpiar(); } });
     await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     subscription.unsubscribe();
     if (!cerrada) { saliendo = false; setSinCerrar(true); return; }
-    vaciarCache(almacen());
-    almacen()?.removeItem(CLAVE_KIOSCO);
+    // Repaso por lo que una pantalla guardara mientras tanto; si ya ha entrado otra cuenta, lo de aquí es suyo.
+    if (!usuarioDeLaSesion(almacen())) limpiar();
     window.location.replace(`/login?destino=${encodeURIComponent(INICIO_MANAGER)}`);
   }, []);
 

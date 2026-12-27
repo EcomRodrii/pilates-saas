@@ -1,5 +1,7 @@
 import { AuthClient } from '@supabase/auth-js';
 import { almacenSesionPortal } from '@/lib/db/portal-almacen-sesion';
+import { alQuitarSesion, cerrarAqui } from '@/lib/db/cerrar-aqui';
+import { soltarSinSesion } from '@/lib/notifications/push-dueno';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -24,7 +26,8 @@ const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 // (mismo número de versión siempre). Al subir `@supabase/supabase-js`, sube
 // también esta.
 export const supabasePortal = {
-  auth: new AuthClient({
+  // Cerrar sesión no espera al servidor (lib/db/cerrar-aqui.ts).
+  auth: cerrarAqui(new AuthClient({
     url: new URL('auth/v1', url).href,
     headers: {
       Authorization: `Bearer ${anon}`,
@@ -61,7 +64,7 @@ export const supabasePortal = {
     // leyera esa URL, guardaría la sesión del widget encima de la de la alumna.
     detectSessionInUrl: !esRetornoAuthStaff(typeof window !== 'undefined' ? window.location.pathname : null)
       && !(typeof window !== 'undefined' && window.location.pathname === '/widget-auth-retorno'),
-  }),
+  })),
 };
 
 /**
@@ -81,3 +84,6 @@ export function crearClienteAuxiliarPortal() {
     detectSessionInUrl: false,
   });
 }
+
+// La sesión que se quita de este navegador, como sea, se lleva sus avisos.
+alQuitarSesion(supabasePortal.auth, (cerrada) => { void soltarSinSesion('alumna', cerrada); });

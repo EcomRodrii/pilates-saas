@@ -65,12 +65,20 @@ test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async 
 
 test('cada pantalla llena el alto y es opaca', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  // Sin esto «Clientes» se mediría con su aviso de error.
+  await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { clientes: [{ id: 's1', nombre: 'Laura Mena' }] }));
   for (const ruta of ['hoy', 'agenda', 'clientes', 'buscar', 'mas', 'membresias', 'equipo', 'equipo/m1', 'informes', 'ajustes', 'clase/c-futura']) {
     await page.goto(`/manager/${ruta}`);
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
-    const { alto, fondo } = await page.locator('main.gm-pantalla').evaluate((e) => ({ alto: e.getBoundingClientRect().height, fondo: getComputedStyle(e).backgroundColor }));
-    expect(Math.round(alto), ruta).toBeGreaterThanOrEqual(844);
-    expect(fondo, `${ruta}: sin transparencia`).toMatch(/^rgb\(/);
+    // Se mide la pantalla cargada, no su esqueleto, que también llena el alto. `:visible`: los de las hojas cerradas no cuentan.
+    const pantalla = page.locator('main.gm-pantalla');
+    await expect(pantalla).toBeVisible({ timeout: 60_000 });
+    await expect(pantalla.locator('.gm-esqueleto:visible, .gm-cargando:visible'), `${ruta}: sigue cargando`).toHaveCount(0, { timeout: 60_000 });
+    if (ruta === 'clientes') await expect(page.getByRole('link', { name: 'Laura Mena' })).toBeVisible({ timeout: 60_000 });
+    if (ruta === 'clase/c-futura') await expect(page.getByTestId('resumen-lista')).toBeVisible({ timeout: 60_000 });
+    // Se reintenta: medir un `<main>` que la carga acaba de quitar da 0.
+    await expect.poll(() => pantalla.evaluate((e) => Math.round(e.getBoundingClientRect().height)), { message: ruta }).toBeGreaterThanOrEqual(844);
+    await expect(pantalla, `${ruta}: sin transparencia`).toHaveCSS('background-color', /^rgb\(/);
   }
 });
 

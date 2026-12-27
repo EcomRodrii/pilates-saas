@@ -320,9 +320,14 @@ export async function enviarWhatsAppRecordatorio(
 ): Promise<ResultadoWhatsApp | 'pendiente' | null> {
   const w = envio.whatsapp;
   if (w.registroPendiente) return 'pendiente';
+  // Permanente: cuenta como fallo, sin reclamar y sin llamar a Meta. Sale al reconectar si aún está en plazo.
+  if (w.sinPermiso) return { ok: false, error: MENSAJE_SIN_PERMISO };
   if (w.plantillaRecordatorio) {
     const p = w.plantilla('recordatorio');
-    if (p.verificar && (await comprobarPlantilla(w.token, p.verificar, p)) === 'desconocido') return 'pendiente';
+    const estado = p.verificar ? await comprobarPlantilla(w.token, p.verificar, p) : 'si';
+    if (estado === 'desconocido') return 'pendiente';
+    // Sin permiso no hay reintento que valga: cuenta como fallo y, sin reclamo, sale al volver a conectar si aún está en plazo.
+    if (estado === 'sin-permiso') return { ok: false, error: MENSAJE_SIN_PERMISO };
   }
   if (!(await reclamar(admin, envio.sesionId, envio.socioId, 'WHATSAPP'))) return null;
   const d = envio.data;
@@ -373,6 +378,8 @@ export interface PuertosRecordatorio {
     pagina: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
   ) => Promise<{ data: T[]; error: { message: string } | null }>;
   registrarSalud: (admin: SupabaseClient, studioId: string, tipo: string, resultado: ResultadoWhatsApp) => Promise<void>;
+  /** Apunta en la conexión (solo si sigue con ese token) que Meta retiró el permiso. */
+  marcarSinPermiso?: (studioId: string, token: string) => Promise<unknown>;
 }
 
 export interface ResultadoRecordatorio {
@@ -703,6 +710,11 @@ export async function barrerRecordatoriosClase(
         acc.anota({ ok: false, error: 'WhatsApp pendiente: el recordatorio se reintentará antes de la clase.' });
       }
       if (typeof res.whatsapp === 'object') {
+        const w = whatsappPorStudio.get(ses.studio_id);
+        if (!res.whatsapp.ok && res.whatsapp.error === MENSAJE_SIN_PERMISO && w?.altaMeta && !w.sinPermiso) {
+          w.sinPermiso = true; // en esta misma pasada tampoco se insiste
+          await puertos.marcarSinPermiso?.(ses.studio_id, w.token);
+        }
         let acc = saludPorStudio.get(ses.studio_id);
         if (!acc) { acc = acumuladorSalud(); saludPorStudio.set(ses.studio_id, acc); }
         acc.anota(res.whatsapp);

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { authHeader } from '@/lib/api-client';
 import { btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import {
-  MAX_TEXTO_PLANTILLA, PLANTILLAS, PLANTILLAS_ACTIVAS, errorDeTexto, leerEstados, type EstadoPlantilla, type TipoPlantilla,
+  MAX_TEXTO_PLANTILLA, PLANTILLAS, PLANTILLAS_ACTIVAS, avisoDePlantillas, errorDeTexto, leerEstados, type EstadoPlantilla, type TipoPlantilla,
 } from '@/lib/whatsapp-plantillas';
 
 const ETIQUETA: Record<EstadoPlantilla, string> = {
@@ -16,18 +16,18 @@ const ETIQUETA: Record<EstadoPlantilla, string> = {
   SIN_CREAR: 'Todavía no está en tu cuenta de Meta',
 };
 
-type Respuesta = { activado: boolean; estados: Partial<Record<TipoPlantilla, EstadoPlantilla>> };
+type Respuesta = { activado: boolean; estados: Partial<Record<TipoPlantilla, EstadoPlantilla>>; detenida?: boolean };
 
-/** Pregunta a Meta cómo está cada mensaje (y crea los que falten si está activado). `null` = no se ha podido. */
-async function sincronizarMensajesWhatsapp(activar: boolean): Promise<Respuesta | null> {
+/** Pregunta a Meta cómo está cada mensaje (y crea los que falten si está activado). `error` = no se ha podido, y por qué. */
+async function sincronizarMensajesWhatsapp(activar: boolean, reintentar = false): Promise<Respuesta | { error: string }> {
   try {
     const res = await fetch('/api/integrations/whatsapp/plantillas', {
-      method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ activar }),
+      method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify({ activar, reintentar }),
     });
-    const data = (await res.json().catch(() => ({}))) as { ok?: boolean } & Respuesta;
-    return res.ok && data.ok ? data : null;
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Respuesta;
+    return res.ok && data.ok ? data : { error: data.error ?? 'No se ha podido. Vuelve a intentarlo.' };
   } catch {
-    return null;
+    return { error: 'No hemos podido hablar con el servidor.' };
   }
 }
 
@@ -41,12 +41,15 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
   const [activado, setActivado] = useState(guardadas.mensajesAutomaticos === 'true');
   const [activando, setActivando] = useState(false);
   const [fallo, setFallo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [errorReintento, setErrorReintento] = useState<string | null>(null);
+  const [reintentando, setReintentando] = useState(false);
   // Al abrir y después de guardar otro texto, se vuelve a preguntar a Meta.
   const textosGuardados = PLANTILLAS.map((p) => guardadas[p.claveTexto] ?? '').join('\n');
   useEffect(() => {
     if (!activado) return;
     let vivo = true;
-    void sincronizarMensajesWhatsapp(false).then((r) => { if (vivo && r) setEstados(r.estados); });
+    void sincronizarMensajesWhatsapp(false).then((r) => { if (vivo && !('error' in r)) { setEstados(r.estados); setAviso(avisoDePlantillas(r, false)); } });
     return () => { vivo = false; };
   }, [textosGuardados, activado]);
 
@@ -55,9 +58,19 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
     setFallo(false);
     const r = await sincronizarMensajesWhatsapp(true);
     setActivando(false);
-    if (!r) return setFallo(true);
+    if ('error' in r) return setFallo(true);
     setEstados(r.estados);
     setActivado(true);
+  }
+
+  async function reintentar() {
+    setReintentando(true);
+    setErrorReintento(null);
+    const r = await sincronizarMensajesWhatsapp(false, true);
+    setReintentando(false);
+    if ('error' in r) return setErrorReintento(r.error);
+    setEstados(r.estados);
+    setAviso(avisoDePlantillas(r, true));
   }
 
   if (!activado) {
@@ -84,6 +97,15 @@ export function MensajesAutomaticos({ form, guardadas, onCambio }: {
           Meta revisa cada texto antes de dejar que se envíe.
         </p>
       </div>
+      {aviso && (
+        <div role="alert" className="flex flex-col gap-2">
+          <p className="text-sm font-medium text-destructive text-pretty">{aviso}</p>
+          <button type="button" onClick={() => { void reintentar(); }} disabled={reintentando} className={`${btnSecondary} self-start`}>
+            {reintentando ? 'Intentando…' : 'Volver a intentar'}
+          </button>
+          {errorReintento && <p className="text-sm font-medium text-destructive text-pretty">{errorReintento}</p>}
+        </div>
+      )}
       {PLANTILLAS_ACTIVAS.map((p) => {
         const valor = form[p.claveTexto] || p.textoPorDefecto;
         const error = errorDeTexto(p.tipo, valor);

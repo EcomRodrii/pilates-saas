@@ -22,6 +22,8 @@ function escenario(cobros: Stripe.PaymentIntent[], filas: string[], errorFilas: 
         return c;
       },
     },
+    // Un cargo devuelto solo cuenta con su reembolso completado.
+    refunds: { list: async () => ({ data: [{ status: 'succeeded', amount: 5000 }] }) },
   } as unknown as Stripe;
   const consulta = {
     select: () => consulta, order: () => consulta,
@@ -44,7 +46,7 @@ test('otra pantalla ya lo pagó (o lo está pagando): no se abre otro cobro', as
 test('nadie lo ha pagado, o se devolvió entero: se puede volver a cobrar', async () => {
   assert.equal(await escenario([pi('pi_1', 'canceled')], ['pi_1'])(), 'no');
   assert.equal(await escenario([pi('pi_1', 'canceled'), pi('pi_2', 'requires_payment_method')], ['pi_2'])(), 'no');
-  const devuelto = pi('pi_2', 'succeeded', { latest_charge: { refunded: true } as Stripe.Charge });
+  const devuelto = pi('pi_2', 'succeeded', { latest_charge: { refunded: true, amount: 5000 } as Stripe.Charge });
   assert.equal(await escenario([pi('pi_1', 'canceled'), devuelto], ['pi_2'])(), 'no');
 });
 

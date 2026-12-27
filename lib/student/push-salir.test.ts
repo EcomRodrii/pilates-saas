@@ -9,7 +9,7 @@ const DOBLES: Record<string, string> = {
   '@/lib/nativo/puente': falso(`export const esAppNativa = () => globalThis.nativa;`),
   '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => { globalThis.pasos?.push('cabecera-que-avisa'); return {}; };`),
   '@/lib/db/supabase-portal': falso(`export const supabasePortal = { auth: { getSession: async () => ({ data: { session: { access_token: 'a.eyJzdWIiOiJ5byJ9.c' } } }) } };`),
-  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, suscripcionRegistradaEnServidor = 0, urlBase64ToUint8Array = 0;
+  '@/lib/notifications/push-client': falso(`export const confirmarSuscripcion = 0, esIOS = 0, esStandalone = 0, estadoPermiso = 0, pushSoportado = 0, suscripcionRegistradaEnServidor = 0, urlBase64ToUint8Array = 0, altaSeguida = 0, antesDelAlta = 0;
     export const soltarDispositivoEnServidor = (_h, _a, plazoMs) => { globalThis.plazoBaja = plazoMs; return globalThis.bajaWeb(); };`),
   '@/lib/student/push-estado': falso(`export const tocaRenovarPush = 0;`),
   '@/lib/student/push-nativo': falso(`export const activarPushNativo = 0, contextoPushNativo = 0, desactivarPushNativo = 0, renovarPushNativo = 0;

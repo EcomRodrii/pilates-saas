@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearMarca, leerMarca, NO_ES_TU_QR, pinValido, probarPin, textoKiosco, textoPuerta, type MarcaKiosco } from './kiosco-reglas.ts';
+import { crearMarca, kioscoDe, leerMarca, NO_ES_TU_QR, pinValido, probarPin, textoKiosco, textoPuerta, type MarcaKiosco } from './kiosco-reglas.ts';
 import type { RespuestaEscaneo } from '../acceso/escanear-servidor.ts';
 
 const CLASE = { id: 'c1', inicio: '2026-01-15T17:30:00Z', fin: '2026-01-15T18:25:00Z', cancelada: false, nombre: 'Reformer', sala: 'Sala 1', instructora: 'Ana' };
@@ -82,4 +82,12 @@ test('una marca rota o a medias no cuenta', async () => {
   for (const crudo of [null, '', '{', 'null', '{"userId":"u1"}']) assert.equal(leerMarca(crudo), null);
   const m = await crearMarca('u1', '0420');
   assert.deepEqual(leerMarca(JSON.stringify(m)), m);
+});
+
+test('el kiosco es de quien lo encendió: el de otra cuenta no cuenta, y sin saber quién está dentro se da por puesto', async () => {
+  const marca = await crearMarca('u-ana', '0420');
+  assert.equal(kioscoDe(marca, 'u-ana'), true);
+  assert.equal(kioscoDe(marca, 'u-eva'), false);
+  assert.equal(kioscoDe(marca, null), true);
+  assert.equal(kioscoDe(null, 'u-ana'), false);
 });

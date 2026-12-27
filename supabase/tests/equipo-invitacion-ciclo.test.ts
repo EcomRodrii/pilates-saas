@@ -71,9 +71,9 @@ async function ver(token: string) {
   return { status: r.status, body: await r.json() as { yaVinculada?: boolean } };
 }
 
-async function pedirCodigo(token: string) {
+async function pedirCodigo(token: string, correoEscrito?: string) {
   const r = await preparar.POST(new NextRequest('http://localhost/api/equipo/preparar-acceso', {
-    method: 'POST', headers: cabeceras({ 'Content-Type': 'application/json' }), body: JSON.stringify({ token }),
+    method: 'POST', headers: cabeceras({ 'Content-Type': 'application/json' }), body: JSON.stringify({ token, correo: correoEscrito }),
   }));
   return r.status;
 }
@@ -110,6 +110,16 @@ test('vigente: se enseña y deja pedir el código', async () => {
   assert.equal(await pedirCodigo(token), 200);
 });
 
+test('con una errata en el correo no se manda código ni se abre ninguna cuenta', async () => {
+  const f = await ficha();
+  const token = await invitar(f.id);
+  // Las dos primeras letras y el dominio coinciden: es lo único que la pantalla puede comparar.
+  const errata = f.email.replace('@', 'x@');
+  assert.equal(await pedirCodigo(token, errata), 400);
+  for (const email of [errata, f.email]) assert.equal((await admin.rpc('plataforma_uid_por_email', { p_email: email })).data ?? null, null);
+  assert.equal(await pedirCodigo(token, ` ${f.email.toUpperCase()} `), 200);
+});
+
 test('caducada: no se enseña, no deja pedir código y no une', async () => {
   const f = await ficha();
   const token = await invitacionDe(f.id, Date.now() - 8 * DIA);
@@ -141,6 +151,8 @@ test('canjeada: quien ya está unido puede pedir código otra vez, y el enlace n
   const vista = await ver(token);
   assert.equal(vista.body.yaVinculada, true);
   assert.equal(await pedirCodigo(token), 200);
+  // Un enlace ya usado no confirma ni desmiente ningún correo.
+  assert.equal(await pedirCodigo(token, correo()), 200);
   assert.equal((await reclamar(token, s.jwt)).yaEra, true);
   const otra = await sesionDe(correo());
   await rechazado(reclamar(token, otra.jwt));

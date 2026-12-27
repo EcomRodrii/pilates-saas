@@ -58,7 +58,7 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { BotonVivo, PantallaVacia, colorDeOcupacion } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/vivo-seccion';
 import { CifrasEquipo, SemanaDelEquipo } from '@/components/equipo/resumen-equipo';
-import { fichaConEseCorreo, imparteClases, queImparten } from '@/lib/equipo';
+import { fichaConEseCorreo, imparteClases, nombreEnLista, queImparten } from '@/lib/equipo';
 
 type FiltroEstadoEquipo = FiltroEstado;
 
@@ -1676,7 +1676,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
               <select id="reasig-destino" className={inputCls} value={destinoId} disabled={enviando}
                 onChange={e => setDestinoId(e.target.value)}>
                 <option value="">Elige a alguien…</option>
-                {destinos.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                {destinos.map(i => <option key={i.id} value={i.id}>{nombreEnLista(i, destinos)}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-3">

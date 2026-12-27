@@ -11,8 +11,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Solo el propietario puede gestionar WhatsApp' }, { status: 403 });
   }
   // `activar`: la propietaria pide que Tentare gestione sus mensajes. Sin eso, a una conexión que no lo tenía no se le toca nada.
-  const body = (await req.json().catch(() => null)) as { activar?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { activar?: unknown; reintentar?: unknown } | null;
   await asegurarRegistro(sesion.studioId);
-  const r = await sincronizarPlantillas(sesion.studioId, { activar: body?.activar === true });
+  const r = await sincronizarPlantillas(sesion.studioId, { activar: body?.activar === true, reintentar: body?.reintentar === true });
   return NextResponse.json(r, { status: r.ok ? 200 : 502 });
 }

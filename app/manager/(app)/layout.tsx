@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { RecuperarAvisos } from '@/components/manager/recuperar-avisos';
 import { ShellManager } from '@/components/manager/ShellManager';
 import './manager.css';
 
@@ -18,5 +19,5 @@ export const viewport: Viewport = {
 };
 
 export default function ManagerLayout({ children }: { children: React.ReactNode }) {
-  return <ShellManager>{children}</ShellManager>;
+  return <ShellManager><RecuperarAvisos />{children}</ShellManager>;
 }
