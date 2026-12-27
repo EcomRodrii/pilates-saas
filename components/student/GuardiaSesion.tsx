@@ -9,6 +9,7 @@ import { debeElegirComoEntrar, hayInvitacionParaEstaSesion, useSesionInstructora
 import { alFaltarPreguntas, getPreguntasAlta, type EstadoPreguntasAltaRemoto } from '@/lib/student/preguntas-alta';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
 import { FirmaAcuerdos } from '@/components/student/FirmaAcuerdos';
+import { CondicionesPendientes } from '@/components/student/CondicionesPendientes';
 import { alFaltarFirma } from '@/lib/student/firma-acuerdos';
 import { enVistaPreviaDelPanel, useEnMarcoSoloMirar, useEnVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
 import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
@@ -74,7 +75,7 @@ export function GuardiaSesion({ children, vistaPrevia = false }: { children: Rea
   }
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   if (firma) return <FirmaAcuerdos sesionId={firma.sesionId} onCerrar={() => setFirma(null)} />;
-  return <>{children}</>;
+  return <>{children}<CondicionesPendientes /></>;
 }
 
 /** Lo que se ve mientras la guardia resuelve: tres tarjetas, como cualquier lista del diseño. */

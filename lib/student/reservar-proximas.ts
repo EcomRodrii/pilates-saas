@@ -4,6 +4,7 @@
 // escritura de la alumna: nunca lanza, no manda `socioId` (sale del JWT) y solo invalida el catálogo si el servidor dice que sí.
 // ⚠️ Lo que se pinta sale de SU respuesta, nunca del toque: ni «reservadas» ni «descontadas» antes de que lo diga.
 
+import { condicionesAceptadas, MENSAJE_CONDICIONES } from '@/lib/student/condiciones-pendientes';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
@@ -50,6 +51,7 @@ export const previsualizarProximas = (studioId: string, sesionId: string, n: num
 
 /** Reserva las N. El `intentoId` hace que un reintento del MISMO intento no duplique nada (ver `nuevoIntento`). */
 export async function reservarProximas(slug: string, studioId: string, sesionId: string, n: number, intentoId: string): Promise<ResultadoProximas> {
+  if (!(await condicionesAceptadas())) return { ok: false, error: MENSAJE_CONDICIONES };
   const r = await enviar({ accion: 'reservar', studioId, sesionId, n, intentoId });
   // Reservó algo, o no se sabe: lo que la app tenía cacheado ya no vale.
   if (r.ok || r.sinConexion) invalidarCatalogo(slug);

@@ -1,0 +1,61 @@
+// Identidades ficticias. La regla y la puerta de las condiciones pendientes en la app.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { aceptarCondiciones, fetchConCondiciones, registrarPuertaCondiciones, sinAceptar } from './condiciones-pendientes.ts';
+
+const studio = { politicaPrivacidad: 'P', terminosServicio: 'T' };
+const ana = { socia: { socio: { id: 'soc-ana', nombre: 'Ana Ficticia' } }, studio };
+
+test('ficha sin aceptación: se le piden, con los textos del estudio', () => {
+  assert.deepEqual(sinAceptar(ana), { id: 'soc-ana', nombre: 'Ana Ficticia', privacidad: 'P', terminos: 'T' });
+});
+
+test('ya aceptadas, sin ficha o sin sesión: no se le piden', () => {
+  assert.equal(sinAceptar({ socia: { socio: { id: 'soc-ana', aceptacionContrato: { fecha: '2026-01-01' } } }, studio }), null);
+  assert.equal(sinAceptar({ socia: null, studio }), null);
+  assert.equal(sinAceptar(null), null);
+});
+
+test('la petición solo sale sin nada pendiente o al aceptar; si cierra, no sale', async (t) => {
+  const llamadas: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => { llamadas.push(url); return new Response('{}'); });
+  await fetchConCondiciones('/sin-puerta', {});
+  let respuesta = false;
+  const quitar = registrarPuertaCondiciones(async () => respuesta);
+  const r = await fetchConCondiciones('/cerrada', {});
+  assert.equal(r.status, 422);
+  respuesta = true;
+  await fetchConCondiciones('/aceptada', {});
+  quitar();
+  assert.deepEqual(llamadas, ['/sin-puerta', '/aceptada']);
+});
+
+test('no se graba la aceptación si la sesión cambió a otra cuenta o se cerró', async () => {
+  const visto = sinAceptar(ana)!;
+  let guardados = 0;
+  const guardar = async () => { guardados += 1; return { ok: true }; };
+  for (const ahora of [{ ...visto, id: 'soc-bea' }, null]) {
+    assert.equal(await aceptarCondiciones(visto, { leer: async () => ahora, guardar }), 'otra-cuenta');
+  }
+  assert.equal(guardados, 0);
+  assert.deepEqual(await aceptarCondiciones(visto, { leer: async () => visto, guardar }), { ok: true });
+  assert.equal(guardados, 1);
+});
+
+test('cada camino de reservar o comprar de la app pasa por la puerta, y la hoja está montada', () => {
+  const leer = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const caminos: [string, string][] = [
+    ['./reservar.ts', 'confirmarReserva'], ['./pagar-clase.ts', 'iniciarPagoDeClase'], ['./pagar-clase.ts', 'reservarPruebaGratis'],
+    ['./reservas-acciones.ts', 'aceptarOfertaEspera'], ['./reservas-acciones.ts', 'cogerPlazaDesdeEspera'],
+    ['./reservar-proximas.ts', 'reservarProximas'], ['./plaza-fija-peticion.ts', 'pedirPlazaFija'],
+    ['./comprar.ts', 'iniciarCompra'], ['./comprar.ts', 'comprarConBizum'],
+  ];
+  for (const [fichero, nombre] of caminos) {
+    const s = leer(fichero);
+    const i = s.search(new RegExp(`(function|const) ${nombre}\\b`));
+    const fin = s.indexOf('\nexport ', i);
+    assert.match(s.slice(i, fin < 0 ? s.length : fin), /fetchConCondiciones\(|condicionesAceptadas\(\)/, `${fichero} ${nombre}`);
+  }
+  assert.match(leer('../../components/student/GuardiaSesion.tsx'), /<CondicionesPendientes \/>/);
+});

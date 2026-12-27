@@ -7,6 +7,7 @@
 // —no lo calcula—, y el pase devuelve un token firmado que caduca en dos
 // minutos, no una imagen que podamos guardar.
 
+import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 
@@ -113,7 +114,7 @@ export async function aceptarOfertaEspera(
 
   try {
     const auth = await portalAuthHeader();
-    const res = await fetch('/api/public/aceptar-oferta-espera', {
+    const res = await fetchConCondiciones('/api/public/aceptar-oferta-espera', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, reservaId }),
@@ -143,7 +144,7 @@ export async function cogerPlazaDesdeEspera(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const auth = await portalAuthHeader();
-    const res = await fetch('/api/public/coger-plaza-espera', {
+    const res = await fetchConCondiciones('/api/public/coger-plaza-espera', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, reservaId }),
