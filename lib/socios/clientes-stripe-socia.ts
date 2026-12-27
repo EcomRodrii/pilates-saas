@@ -61,3 +61,11 @@ export function unirPendientes(previos: readonly TerceroPendiente[], nuevos: rea
   for (const p of [...nuevos, ...previos]) todos.set(clave(p), p);
   return [...todos.values()];
 }
+
+/** Solo hay evidencia si la supresión se ejecutó, se comprobaron los terceros y no queda ninguno. */
+export function supresionConEvidencia(
+  fila: { ejecutada_en?: unknown; terceros_verificados_en?: unknown; terceros_pendientes?: unknown } | null | undefined,
+): boolean {
+  return !!fila?.ejecutada_en && !!fila.terceros_verificados_en
+    && Array.isArray(fila.terceros_pendientes) && fila.terceros_pendientes.length === 0;
+}

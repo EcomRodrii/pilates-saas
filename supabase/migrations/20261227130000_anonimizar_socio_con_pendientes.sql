@@ -5,7 +5,11 @@
 -- Este envoltorio lee los identificadores que `anonimizar_socio` pone a NULL, la llama y anota los pendientes; si
 -- algo falla, no queda ni supresión ni fila. La marca sin `ref` solo la quita la ruta al acabar de comprobar Stripe.
 --
--- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Solo añade una función.
+-- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Añade una columna y una función.
+
+-- Una lista vacía no prueba nada (las filas anteriores nunca miraron Stripe): la ruta pone esta fecha solo cuando ha
+-- terminado de comprobar y no queda nada. Sin ella la solicitud de supresión no se puede dar por resuelta.
+alter table public.supresiones add column if not exists terceros_verificados_en timestamptz;
 
 create or replace function public.anonimizar_socio_con_pendientes(
   p_studio_id text,
@@ -44,7 +48,8 @@ begin
   end if;
 
   update public.supresiones sp
-     set terceros_pendientes = sp.terceros_pendientes || coalesce((
+     set terceros_verificados_en = null,
+         terceros_pendientes = sp.terceros_pendientes || coalesce((
            select jsonb_agg(n.v)
              from jsonb_array_elements(v_nuevos) as n(v)
             where not exists (

@@ -262,7 +262,7 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
 async function guardarPendientes(admin: SupabaseClient, studioId: string, socioId: string, pendientes: TerceroPendiente[]) {
   const { error } = await admin
     .from('supresiones')
-    .update({ terceros_pendientes: pendientes })
+    .update({ terceros_pendientes: pendientes, terceros_verificados_en: pendientes.length === 0 ? new Date().toISOString() : null })
     .eq('studio_id', studioId)
     .eq('socio_id', socioId);
   // No se oculta al panel: la respuesta ya lleva los pendientes. Pero sin la

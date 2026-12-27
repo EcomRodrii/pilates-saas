@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clientesDeSusPagos, unirPendientes, type DepsClientesStripe } from './clientes-stripe-socia.ts';
+import { clientesDeSusPagos, supresionConEvidencia, unirPendientes, type DepsClientesStripe } from './clientes-stripe-socia.ts';
 import type { TerceroPendiente } from './terceros-supresion.ts';
 
 const noExiste = () => Object.assign(new Error('no such'), { code: 'resource_missing' });
@@ -43,4 +43,12 @@ test('lo anotado antes no se pierde al volver a anotar', () => {
   const p = (ref: string, cuenta: string | null): TerceroPendiente => ({ tercero: 'stripe_customer', ref, cuenta, motivo: 'm', en: 'e' });
   const union = unirPendientes([p('cus_a', 'acct_actual')], [p('cus_a', null), p('cus_b', null)]);
   assert.deepEqual(union.map(x => `${x.ref}:${x.cuenta}`).sort(), ['cus_a:acct_actual', 'cus_b:null']);
+});
+
+test('una lista vacía antigua no es evidencia: hace falta supresión, comprobación y nada pendiente', () => {
+  const bien = { ejecutada_en: 'e', terceros_verificados_en: 'v', terceros_pendientes: [] };
+  assert.ok(supresionConEvidencia(bien));
+  for (const fila of [null, { ...bien, ejecutada_en: null }, { ...bien, terceros_verificados_en: null }, { ...bien, terceros_pendientes: [{}] }]) {
+    assert.ok(!supresionConEvidencia(fila));
+  }
 });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { supresionConEvidencia } from '@/lib/socios/clientes-stripe-socia';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
@@ -95,11 +96,11 @@ export async function PATCH(req: NextRequest) {
 
   // Una supresión con terceros sin borrar no está atendida: no se puede dar por resuelta.
   if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
-    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en')
+    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en, terceros_verificados_en')
       .eq('studio_id', sesion.studioId).eq('socio_id', solicitud.socioId).maybeSingle();
     if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
     // Sin constancia de la supresión no se resuelve; para retención legal está «rechazar», con su nota.
-    if (!supresion?.ejecutada_en || !Array.isArray(supresion.terceros_pendientes) || supresion.terceros_pendientes.length > 0) {
+    if (!supresionConEvidencia(supresion)) {
       return NextResponse.json({ error: 'No consta que su supresión esté terminada. Repite la eliminación o revísalo antes de cerrar la solicitud.' }, { status: 409 });
     }
   }
