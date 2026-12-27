@@ -12,6 +12,7 @@ import {
 } from "@/lib/payments/lectura";
 import { transaccionStripe, type ReciboPayments } from "@/lib/payments/modelo";
 import { claveSandbox } from "@/lib/payments/sandbox";
+import { datosDeCuenta } from "@/lib/payments/estado-cuenta";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function GET(req: NextRequest) {
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     q = req.nextUrl.searchParams;
   const { data: studio, error } = await admin
     .from("studios")
-    .select("stripe_account_id")
+    .select("stripe_account_id, pagos_modo_prueba")
     .eq("id", sesion.studioId)
     .maybeSingle();
   if (error)
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
           metodos: [],
           puedeConfigurar: sesion.rol === "PROPIETARIO",
           sandboxDisponible: !!claveSandbox(),
+          modoPrueba: studio?.pagos_modo_prueba === true,
         });
       if (!stripe)
         return respuestaPayments(
@@ -58,16 +60,9 @@ export async function GET(req: NextRequest) {
       const a = await stripe.accounts.retrieve(cuenta);
       return respuestaPayments({
         conectada: true,
-        cobrosActivos: a.charges_enabled,
+        modoPrueba: studio?.pagos_modo_prueba === true,
+        ...datosDeCuenta(a),
         ingresosActivos: a.payouts_enabled,
-        faltan: [
-          ...new Set([
-            ...(a.requirements?.currently_due ?? []),
-            ...(a.requirements?.past_due ?? []),
-          ]),
-        ],
-        pendienteVerificacion: a.requirements?.pending_verification ?? [],
-        motivo: a.requirements?.disabled_reason ?? null,
         metodos: [
           {
             nombre: "Tarjeta",

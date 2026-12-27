@@ -6,7 +6,7 @@ import { EVENTO_MODO_PRUEBA } from "@/components/layout/banner-modo-prueba";
 interface Estado { activo: boolean; motivo: string | null; puedeCambiar: boolean }
 
 // «Modo de prueba», como en Shopify: una casilla y Guardar, dentro de la tarjeta de Tentare Payments.
-export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T> }) {
+export function ModoPrueba({ pedir, onGuardado }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T>; onGuardado?: (activo: boolean) => void }) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [marcado, setMarcado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
         body: JSON.stringify({ activo: marcado }),
       });
       setEstado({ ...estado!, activo: r.activo });
+      onGuardado?.(r.activo);
       setAviso(r.activo ? "Modo de prueba activado." : "Modo de prueba desactivado.");
       window.dispatchEvent(new Event(EVENTO_MODO_PRUEBA));
     } catch (e) {
@@ -44,7 +45,7 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
   }
 
   return (
-    <div className="mt-4 space-y-3 rounded-2xl border border-border bg-card p-5">
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
       <h3 className="font-medium">Modo de prueba</h3>
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <input

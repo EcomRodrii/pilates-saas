@@ -45,6 +45,7 @@ import type {
   EstadoCuentaPayments,
 } from "@/lib/payments/modelo";
 import { ModoPrueba } from "@/components/cobros/payments/modo-prueba";
+import { estadoDeCuenta } from "@/lib/payments/estado-cuenta";
 
 type Vista = "transacciones" | "ingresos" | "config";
 type Pagina = {
@@ -234,6 +235,7 @@ export function PanelPayments() {
         );
   }
   const cobro = useCobroConTarjeta(setAviso);
+  const anotarModoPrueba = (modoPrueba: boolean) => setCuenta((c) => c && { ...c, modoPrueba });
   const permitido = puedeVerFinanzas(rol),
     propietario = rol === "PROPIETARIO";
   const cargar = useCallback(async () => {
@@ -444,7 +446,8 @@ export function PanelPayments() {
       setPrueba(null);
     }
   }
-  if (!permitido) return null;
+  if (!permitido) return <p className="text-sm text-muted-foreground">Tu usuario no puede ver los pagos del estudio.</p>;
+  const vistaCuenta = cuenta ? estadoDeCuenta(cuenta) : null;
   const t = detalle?.transaccion ?? seleccion;
   const existente = detalle?.solicitudes.find((s) => s.id === operacion);
   const centimos = /^\d+(?:[.,]\d{1,2})?$/.test(importe.trim())
@@ -769,8 +772,7 @@ export function PanelPayments() {
         </>
       )}
       {/* Fuera de la tarjeta de Stripe: se tiene que poder apagar aunque Stripe no responda. */}
-      {vista === "config" && <ModoPrueba pedir={consultar} />}
-      {vista === "config" && cuenta && (
+      {vista === "config" && cuenta && vistaCuenta && (
         <div className="space-y-10 pt-4">
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -785,17 +787,7 @@ export function PanelPayments() {
                   Más información
                 </a>
                 {propietario &&
-                  (cuenta.conectada ? (
-                    <button
-                      type="button"
-                      className={PILDORA_NEGRA}
-                      onClick={() => setTipoStripe("account-onboarding")}
-                    >
-                      {cuenta.cobrosActivos
-                        ? "Revisar verificación"
-                        : "Completar configuración"}
-                    </button>
-                  ) : (
+                  (vistaCuenta.accion === "conectar" ? (
                     <button
                       type="button"
                       className={PILDORA_NEGRA}
@@ -804,19 +796,29 @@ export function PanelPayments() {
                     >
                       {cobro.conectando ? "Abriendo Stripe…" : "Conectar Stripe"}
                     </button>
+                  ) : vistaCuenta.accion === "stripe" ? (
+                    <a href="https://dashboard.stripe.com/account" target="_blank" rel="noopener noreferrer" className={PILDORA_NEGRA}>
+                      Abrir Stripe
+                    </a>
+                  ) : (
+                    <button type="button" className={PILDORA_NEGRA} onClick={() => setTipoStripe("account-onboarding")}>
+                      {vistaCuenta.accion === "revisar" ? "Revisar verificación" : "Completar configuración"}
+                    </button>
                   ))}
               </div>
             </div>
             <div className={`${TARJETA} space-y-5 p-5`}>
-              <p className="text-sm text-muted-foreground">
-                {!cuenta.conectada
-                  ? "Sin conectar"
-                  : cuenta.cobrosActivos
-                    ? "Puedes aceptar pagos"
-                    : "Completa la verificación para aceptar pagos"}
-                {" · "}Ingresos al banco{" "}
-                {cuenta.ingresosActivos ? "habilitados" : "pendientes de habilitar"}
-              </p>
+              <div data-testid="estado-cuenta">
+                <p className={`text-base font-semibold ${{ ok: "text-success", aviso: "text-foreground", error: "text-destructive", neutro: "text-foreground" }[vistaCuenta.tono]}`}>
+                  {vistaCuenta.titulo}
+                </p>
+                {vistaCuenta.detalle && <p className="mt-1 text-sm text-muted-foreground">{vistaCuenta.detalle}</p>}
+                {cuenta.conectada && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Ingresos al banco {cuenta.ingresosActivos ? "habilitados" : "pendientes de habilitar"}
+                  </p>
+                )}
+              </div>
               <div className="rounded-xl bg-muted/50 p-4 text-sm">
                 <p className="font-semibold">
                   Cobra a tus clientes desde Tentare, en tu propia cuenta de Stripe
@@ -959,6 +961,22 @@ export function PanelPayments() {
                     <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
                   </Link>
                 ))}
+            </div>
+          </section>
+        </div>
+      )}
+      {/* Probar es secundario: va al final, y aparte de la cuenta real. */}
+      {vista === "config" && (cuenta || error) && (
+        <section className="space-y-4 border-t border-border pt-8">
+          <div>
+            <h2 className="text-lg font-semibold">Probar sin cobrar</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Opcional. No hace falta para cobrar de verdad, y nada de lo que pruebes aquí mueve dinero.
+            </p>
+          </div>
+          <ModoPrueba pedir={consultar} onGuardado={anotarModoPrueba} />
+          {cuenta && (
+            <div className={`${TARJETA} overflow-hidden`}>
               <button
                 type="button"
                 className={FILA_PAGOS}
@@ -1006,8 +1024,8 @@ export function PanelPayments() {
                 </div>
               )}
             </div>
-          </section>
-        </div>
+          )}
+        </section>
       )}
       <Dialog
         open={!!seleccion}

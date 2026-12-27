@@ -64,6 +64,8 @@ export interface EstadoCuentaPayments {
   metodos: { nombre: string; estado: string }[];
   puedeConfigurar: boolean;
   sandboxDisponible: boolean;
+  /** Viaja con la cuenta: sin saberlo no se puede decir que se aceptan pagos. */
+  modoPrueba: boolean;
 }
 export interface ReciboPayments {
   id: string;
