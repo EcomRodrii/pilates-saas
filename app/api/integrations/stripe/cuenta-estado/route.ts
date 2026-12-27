@@ -5,6 +5,7 @@ import { puedeVerFinanzas } from "@/lib/permisos-reglas";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { clientePayments, respuestaPayments } from "@/lib/payments/servidor";
 import { datosDeCuenta, estadoDeCuenta } from "@/lib/payments/estado-cuenta";
+import { paymentsActivo } from "@/lib/payments/estudios";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,9 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return respuestaPayments({ error: "No autorizado" }, 401);
   if (!puedeVerFinanzas(sesion.rol)) return respuestaPayments({ error: "Tu rol no puede ver los pagos" }, 403);
+  // Los estudios con Payments tienen su propia lectura, que sí conoce el modo de prueba: aquí se diría «aceptas
+  // pagos» con los cobros parados.
+  if (paymentsActivo(sesion.studioId)) return respuestaPayments({ error: "Mira el estado en Tentare Payments." }, 409);
   const limitado = await enforceRateLimit(req, "stripe-cuenta-estado", { max: 20, windowSeconds: 60 });
   if (limitado) return limitado;
   const admin = getSupabaseAdmin();
@@ -26,7 +30,7 @@ export async function GET(req: NextRequest) {
   try {
     const a = await clientePayments().accounts.retrieve(studio.stripe_account_id);
     // Solo la frase ya decidida: ni identificadores, ni lo que Stripe pide, ni sus motivos.
-    // Fuera de Payments no hay modo de prueba: los cobros de estos estudios no se paran nunca por él.
+    // Aquí solo llegan estudios sin Payments, donde no hay modo de prueba que pare los cobros.
     const { tono, titulo, detalle, accion } = estadoDeCuenta({ conectada: true, modoPrueba: false, ...datosDeCuenta(a) });
     return respuestaPayments({ tono, titulo, detalle, accion });
   } catch {

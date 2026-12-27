@@ -27,6 +27,8 @@ let quien = '';
 let ficha: string | null = null; // rol en su estudio; null = propietaria
 let sedeGuardada: string | null = null;
 let sinEstudio = false;
+let estudio = 'propio';
+let factores: { factor_type: string; status: string }[] = [];
 let cuentaGuardada: string | null = 'acct_propio';
 let fallaBase = false;
 let estudiosLeidos: string[] = [];
@@ -36,18 +38,18 @@ mock.method(globalThis, 'fetch', async (entrada: string | URL | Request) => {
   const url = new URL(entrada instanceof Request ? entrada.url : entrada);
   const exige = url.searchParams.has('exigir_doble_factor') || url.searchParams.has('studios.exigir_doble_factor');
   switch (url.pathname) {
-    case '/auth/v1/user': return Response.json({ id: quien, email: `${quien}@prueba.test`, aud: 'authenticated' });
-    case '/rest/v1/rpc/factores_mfa_de': return Response.json([]);
+    case '/auth/v1/user': return Response.json({ id: quien, email: `${quien}@prueba.test`, aud: 'authenticated', factors: factores });
+    case '/rest/v1/rpc/factores_mfa_de': return Response.json(factores);
     case '/rest/v1/sesion_activa': return Response.json(sedeGuardada ? [{ studio_id: sedeGuardada }] : []);
     case '/rest/v1/instructores':
-      return Response.json(!exige && ficha ? [{ studio_id: 'propio', rol: ficha, nombre: 'Marta', activo: true }] : []);
+      return Response.json(!exige && ficha ? [{ studio_id: estudio, rol: ficha, nombre: 'Marta', activo: true }] : []);
     case '/rest/v1/studios': {
       if (url.searchParams.get('select') !== 'stripe_account_id')
-        return Response.json(!exige && !ficha && !sinEstudio ? [{ id: 'propio', nombre: 'Estudio' }] : []);
+        return Response.json(!exige && !ficha && !sinEstudio ? [{ id: estudio, nombre: 'Estudio' }] : []);
       const id = url.searchParams.get('id')!.replace('eq.', '');
       estudiosLeidos.push(id);
       if (fallaBase) return Response.json({ message: 'no' }, { status: 400 });
-      return Response.json([{ stripe_account_id: id === 'propio' ? cuentaGuardada : CUENTAS[id] }]);
+      return Response.json([{ stripe_account_id: id === estudio ? cuentaGuardada : CUENTAS[id] }]);
     }
     default: throw new Error(`Petición inesperada: ${url}`);
   }
@@ -77,7 +79,7 @@ async function pedir({ ruta = '', cabeceras = {}, sinToken = false } = {}) {
 let n = 0;
 beforeEach(() => {
   quien = `cuenta-${++n}`; // la caché de equipo va por usuario
-  ficha = null; sedeGuardada = null; sinEstudio = false; cuentaGuardada = 'acct_propio'; fallaBase = false;
+  ficha = null; sedeGuardada = null; sinEstudio = false; estudio = 'propio'; factores = []; cuentaGuardada = 'acct_propio'; fallaBase = false;
   estudiosLeidos = []; consultadas = []; respuestaStripe = ACTIVA;
 });
 
@@ -90,9 +92,24 @@ test('sin sesión, o sin ningún estudio: 401 y no se lee nada', async () => {
   nadaLeido();
 });
 
-test('una instructora: 403 y no se lee nada', async () => {
-  ficha = 'INSTRUCTOR';
-  assert.equal((await pedir()).estado, 403);
+for (const rol of ['INSTRUCTOR', 'MANAGER'])
+  test(`rol ${rol}: 403 y no se lee nada`, async () => {
+    ficha = rol;
+    assert.equal((await pedir()).estado, 403);
+    nadaLeido();
+  });
+
+test('con segundo factor activado y sin pasarlo: 401 y no se lee nada', async () => {
+  factores = [{ factor_type: 'totp', status: 'verified' }];
+  assert.equal((await pedir()).estado, 401);
+  nadaLeido();
+});
+
+test('un estudio con Payments no usa esta lectura, que no conoce su modo de prueba', async () => {
+  estudio = 'studio-1';
+  const { estado, cuerpo } = await pedir();
+  assert.equal(estado, 409);
+  assert.deepEqual(Object.keys(cuerpo), ['error']);
   nadaLeido();
 });
 
@@ -118,18 +135,20 @@ test('pedir otro estudio por la dirección, las cabeceras o la sede guardada no 
   assert.deepEqual([estudiosLeidos, consultadas], [['propio'], ['acct_propio']]);
 });
 
-for (const [nombre, cuenta] of [
-  ['pendiente', { charges_enabled: false, requirements: { currently_due: ['individual.id_number'] } }],
-  ['cargos sí pero tarjeta inactiva', { charges_enabled: true, capabilities: { card_payments: 'inactive' } }],
-  ['sin saber nada de la tarjeta', { charges_enabled: true }],
-  ['rechazada', { charges_enabled: true, capabilities: { card_payments: 'active' }, requirements: { disabled_reason: 'rejected.other' } }],
+const SIN_COBRAR = 'Stripe conectado, pero todavía no aceptas pagos';
+const RESTRINGIDA = 'Stripe conectado, pero los pagos están restringidos';
+for (const [nombre, cuenta, titulo] of [
+  ['pendiente', { charges_enabled: false, requirements: { currently_due: ['individual.id_number'] } }, SIN_COBRAR],
+  ['cargos sí pero tarjeta inactiva', { charges_enabled: true, capabilities: { card_payments: 'inactive' } }, RESTRINGIDA],
+  ['sin saber nada de la tarjeta', { charges_enabled: true }, RESTRINGIDA],
+  ['rechazada', { charges_enabled: true, capabilities: { card_payments: 'active' }, requirements: { disabled_reason: 'rejected.other' } }, 'Stripe ha rechazado la cuenta: no aceptas pagos'],
 ] as const)
   test(`${nombre}: no dice que aceptas pagos`, async () => {
     respuestaStripe = cuenta;
     const { estado, cuerpo } = await pedir();
     assert.equal(estado, 200);
-    assert.doesNotMatch(String(cuerpo.titulo), /· Aceptas pagos/);
-    assert.notEqual(cuerpo.tono, 'success');
+    assert.equal(cuerpo.titulo, titulo);
+    assert.notEqual(cuerpo.tono, 'ok');
     assert.doesNotMatch(JSON.stringify(cuerpo), /id_number|rejected/);
   });
 
