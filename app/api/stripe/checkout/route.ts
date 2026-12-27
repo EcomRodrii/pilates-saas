@@ -1246,10 +1246,15 @@ export async function POST(req: NextRequest) {
         // vuelto a reservar necesita otra sesión, no la caducada.
         ? (plaza ? claveStripe(clavePlan, plaza.intento) : clavePlan)
         : null;
-    const crearSesion = (clave: string | null) => stripe.checkout.sessions.create(parametrosSesion, {
-      stripeAccount: studio.stripe_account_id,
-      ...(clave ? { idempotencyKey: clave } : {}),
-    });
+    // Cada sesión que se obtiene (nueva o repetida) se anota al momento: así vale también en las salidas «ya pagado».
+    const crearSesion = async (clave: string | null) => {
+      const nueva = await stripe.checkout.sessions.create(parametrosSesion, {
+        stripeAccount: studio.stripe_account_id,
+        ...(clave ? { idempotencyKey: clave } : {}),
+      });
+      if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId!, clave: registroInvitada, referencia: nueva.id });
+      return nueva;
+    };
     // Las sesiones de ESTA compra (clase, plan y persona) en la cuenta del estudio.
     const enCuenta = { stripeAccount: studio.stripe_account_id! };
     const compra = body.sesionId && body.planId
@@ -1544,7 +1549,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId, clave: registroInvitada, referencia: session.id });
     return responderSesion(session);
   } catch (err) {
     // Stripe ya tiene una sesión con ESTA clave y otros parámetros: el mismo

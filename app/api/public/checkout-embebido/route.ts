@@ -1131,9 +1131,14 @@ export async function POST(req: NextRequest) {
   // las pestañas usan la misma; si la ocupa el cobro cancelado, la repetición lo
   // dice y el camino 'nuevo' deriva la siguiente igual para todas.
   const claveBase = plaza ? claveStripe(idemKey, plaza.intento) : idemKey;
+  // Cada cobro que se obtiene (nuevo o repetido) se anota al momento: así vale también en las salidas «ya pagado».
+  const anotarCobro = async (cobro: Stripe.PaymentIntent) => {
+    if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId!, clave: registroInvitada, referencia: cobro.id });
+    return cobro;
+  };
   const crearCobro = async (clave: string): Promise<Stripe.PaymentIntent> => {
     try {
-      return await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave });
+      return await anotarCobro(await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave }));
     } catch (e) {
       // El Customer guardado en la ficha es de OTRA cuenta de Stripe (el estudio reconectó la
       // suya): el cobro no puede llevarlo. Se olvida (solo si sigue siendo ese) y se cobra sin
@@ -1146,7 +1151,7 @@ export async function POST(req: NextRequest) {
         const { customer: _sinCliente, ...resto } = parametros;
         void _sinCliente;
         parametros = resto;
-        return await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` });
+        return await anotarCobro(await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` }));
       }
       throw e;
     }
@@ -1378,7 +1383,6 @@ export async function POST(req: NextRequest) {
     const descartado = await descartarSiHayOtroCobroDeCuota(paymentIntent.id, pagoClase
       ? { canal: 'clase', id: pagoClase.id } : compraPlan ? { canal: 'compra', id: compraPlan.id } : null);
     if (descartado) return descartado;
-    if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId, clave: registroInvitada, referencia: paymentIntent.id });
     // El Customer del COBRO (no el de la ficha: si era de otra cuenta, se cobró sin él).
     const sesionTarjetas = await sesionDeTarjetas(req, stripe, stripeAccount, {
       socioId, customerId: typeof paymentIntent.customer === 'string' ? paymentIntent.customer : (paymentIntent.customer?.id ?? null),
