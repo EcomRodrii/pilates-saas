@@ -294,7 +294,7 @@ export async function sellarCargoRetenido(
   if (!c.paymentIntentId) return false;
   try {
     // Modo B conserva su metadata; el de una sesión de Checkout nace sin ella.
-    const metadata = c.metadata?.studioId ? { ...c.metadata, reciboId: c.reciboId } : { reciboId: c.reciboId, origen: 'plan_web', studioId: c.studioId };
+    const metadata: Record<string, string> = c.metadata?.studioId ? { ...c.metadata, reciboId: c.reciboId } : { reciboId: c.reciboId, origen: 'plan_web', studioId: c.studioId };
     await stripe.paymentIntents.update(c.paymentIntentId, { metadata }, { stripeAccount: cuenta });
     return true;
   } catch (e) {
