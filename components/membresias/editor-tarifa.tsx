@@ -6,6 +6,8 @@
 import { useState, useId, useEffect, useRef } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { authHeader } from '@/lib/api-client';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { consultarApagado, textoApagado, type Afectadas } from './aviso-apagar-clase-fija';
 import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
 import type { Ejemplo } from '@/lib/ayuda/ejemplos';
 import type { PlanTarifa, TipoPlan } from '@/lib/types';
@@ -456,6 +458,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // El estado llega un render tarde: con un doble clic, el segundo veía
   // `guardando` en falso. El ref corta en el acto (mismo criterio que BarraGuardar).
   const enVuelo = useRef(false);
+  /** Apagar la clase fija afecta a reservas ya hechas: hasta que se confirme no se guarda nada. */
+  const [porConfirmar, setPorConfirmar] = useState<Afectadas | null>(null);
   const [inicial] = useState<FormularioPlan>(() => {
     const base = initial ? planAFormulario(initial) : { ...planVacio(), tipo: tipoInicial ?? 'MENSUAL' };
     // Una clase suelta es UNA sesión y aquí ya no se pregunta, así que el campo
@@ -531,15 +535,33 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
       }
       return;
     }
+    const apagaClaseFija = !!initial?.plazaFijaConReparto && conReparto && !form.plazaFijaConReparto;
+    void enviar(apagaClaseFija ? initial.id : null);
+  }
+
+  /** `planApagado`: la tarifa cuya clase fija se apaga; `huella`: lo que el estudio acaba de confirmar. */
+  async function enviar(planApagado: string | null, huella?: string) {
     if (enVuelo.current) return;
     enVuelo.current = true;
     setGuardando(true);
     setErrorGuardar(null);
-    void onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form)
-      .then(error => { if (error) setErrorGuardar(error); })
+    try {
+      if (planApagado) {
+        let r = await consultarApagado(planApagado, huella);
+        // Sin reservas afectadas no hay nada que preguntar: se apaga revalidando en el servidor.
+        if (!('error' in r) && !huella && !r.apagada && r.reservas === 0) r = await consultarApagado(planApagado, r.huella);
+        if ('error' in r) { setErrorGuardar(r.error); return; }
+        if (!r.apagada) { setPorConfirmar(r); return; }
+      }
+      const error = await onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form);
+      if (error) setErrorGuardar(error);
+    } catch {
       // Una promesa rota no puede dejar el botón en «Guardando…» para siempre.
-      .catch(() => setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.'))
-      .finally(() => { enVuelo.current = false; setGuardando(false); });
+      setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.');
+    } finally {
+      enVuelo.current = false;
+      setGuardando(false);
+    }
   }
 
   const esBono = form.tipo === 'BONO';
@@ -1090,6 +1112,16 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 )}
               </Bloque>
               )}
+      <ConfirmDialog
+        open={!!porConfirmar}
+        onOpenChange={v => { if (!v) setPorConfirmar(null); }}
+        titulo="¿Apagar la clase fija?"
+        descripcion={porConfirmar ? textoApagado(porConfirmar) : undefined}
+        textoConfirmar="Apagar y guardar"
+        textoCancelar="Cancelar"
+        destructivo
+        onConfirm={() => { if (initial && porConfirmar) void enviar(initial.id, porConfirmar.huella); }}
+      />
     </PaginaEdicion>
   );
 }
