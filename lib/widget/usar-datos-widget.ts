@@ -98,7 +98,7 @@ const VACIO: DatosCrudos = {
 // que ellas: se pinta en el mismo commit, nunca después.
 export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosSlots, opciones?: { estilo?: boolean }) {
   const pedirEstilo = opciones?.estilo === true;
-  const { socia, usuarioEmail, autenticado, isLoading: sesionCargando, segundoPaso, refrescar: refrescarSesion } = useSesionWidget(slug, baseUrl);
+  const { socia, usuarioEmail, autenticado, isLoading: sesionCargando, segundoPaso, refrescar: refrescarSesion, relevo } = useSesionWidget(slug, baseUrl);
   const [datos, setDatos] = useState<DatosCrudos>(VACIO);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -229,6 +229,11 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     recargarRef.current({ silencioso: true });
   }, [sesionCargando, datos.studioId, socioId, cargadoPara]);
   const suscripciones = esSuyo ? datos.suscripciones : VACIO.suscripciones;
+  // Sus tarifas sin publicar van mezcladas con las del estudio: si los datos son de otra persona, fuera las que tiene.
+  const ajenos = cargadoPara !== null && !esSuyo;
+  const planesTarifa = useMemo(
+    () => (ajenos ? datos.planesTarifa.filter(p => !datos.suscripciones.some(s => s.planId === p.id)) : datos.planesTarifa),
+    [ajenos, datos]);
 
   // `Date.now()` es impuro — no puede llamarse dentro del cuerpo de un
   // `useMemo` (regla de pureza de React Compiler) ni siquiera en un
@@ -257,9 +262,9 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     sesiones: datos.sesiones, tiposClase: datos.tiposClase, salas: datos.salas, instructores: datos.instructores,
     reservas: datos.reservas, apartadas: apartadasPorSesion(datos.aforoApartadas),
     spots: datos.spots, sustitucionesConfirmadas: datos.sustitucionesConfirmadas,
-    suscripciones, planesTarifa: datos.planesTarifa, socia,
+    suscripciones, planesTarifa, socia,
     nowMs, filtros, apertura: datos.apertura,
-  }), [datos, suscripciones, socia, filtros, nowMs]);
+  }), [datos, suscripciones, planesTarifa, socia, filtros, nowMs]);
 
   const onReservar = useCallback(async (slot: ReservaSlot, spotId: string | null): Promise<ResultadoReserva> => {
     if (!socia?.socioId) return { ok: false, error: 'Inicia sesión para reservar.' };
@@ -365,14 +370,14 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
   }, [socia, datos.studioId, baseUrl]);
 
   return {
-    slots, cargando, error, paginaOculta, socia, usuarioEmail, autenticado, sesionCargando, segundoPaso, refrescarSesion,
+    slots, cargando, error, paginaOculta, socia, usuarioEmail, autenticado, sesionCargando, segundoPaso, refrescarSesion, relevo,
     consultarCobertura,
     studioId: datos.studioId || null,
     politicaPrivacidad: datos.politicaPrivacidad, terminosServicio: datos.terminosServicio, nombreEstudio: datos.nombreEstudio,
     sesiones: datos.sesiones, tiposClase: datos.tiposClase, salas: datos.salas, instructores: datos.instructores,
     misReservas: esSuyo ? datos.misReservas : VACIO.misReservas,
     misSesionesPasadas: esSuyo ? datos.misSesionesPasadas : VACIO.misSesionesPasadas,
-    suscripciones, planesTarifa: datos.planesTarifa, socio: esSuyo ? datos.socio : null,
+    suscripciones, planesTarifa, socio: esSuyo ? datos.socio : null,
     stripeAccountId: datos.stripeAccountId,
     colorEstudio: datos.colorEstudio,
     cancelacionVentanaHoras: datos.cancelacionVentanaHoras, devolverBonoTardia: datos.devolverBonoTardia,

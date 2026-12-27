@@ -123,12 +123,16 @@ test('sin marco: una plaza ofrecida dice «Plaza para ti» y hasta cuándo', asy
 test('sin marco: si en el mismo navegador entra otra alumna, no ve nada de la anterior', async ({ page }) => {
   await enSuWeb(page);
   const deAna = page.getByRole('article').filter({ hasText: 'Hoy · 10:00' });
+  const hoja = page.getByRole('heading', { level: 2, name: 'Mi cuenta' });
   await expect(deAna).toBeVisible();
 
-  // Lo de Berta tarda: mientras no llegue, nada de Ana puede seguir a la vista.
+  // El servidor tarda en contestar por Berta, tanto en «quién eres» como en sus datos.
   let soltar!: () => void;
   const espera = new Promise<void>(r => { soltar = r; });
-  await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: 'socio-berta', nombre: 'Berta Segunda', email: 'berta@example.com' }));
+  await page.route(`${TENTARE}/api/public/session**`, async r => {
+    if (r.request().method() !== 'OPTIONS') await espera;
+    return responder(r, { socioId: 'socio-berta', nombre: 'Berta Segunda', email: 'berta@example.com' });
+  });
   await page.route(`${TENTARE}/api/public/studio-data**`, async r => {
     if (r.request().method() !== 'OPTIONS') await espera;
     const base = fx();
@@ -143,9 +147,12 @@ test('sin marco: si en el mismo navegador entra otra alumna, no ve nada de la an
     localStorage.setItem('sb-portal-auth', JSON.stringify(sesion));
     new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session: sesion });
   });
+  // Sin esperar al servidor: su hoja se cierra y no queda nada suyo.
+  await expect(hoja).toHaveCount(0);
   await expect(deAna).toHaveCount(0);
 
   soltar();
-  await expect(page.getByRole('heading', { level: 2, name: 'Mi cuenta' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mi cuenta' }).click();
+  await expect(hoja).toBeVisible();
   await expect(deAna).toHaveCount(0);
 });
