@@ -127,8 +127,9 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     for (const c of [A, B]) await c`set lock_timeout = '15s'`;
 
     // Materializa primero: la edición espera, cuenta la reserva nueva y no guarda.
+    // Sin reservas afectadas la función guarda sin más y no devuelve recuento.
     await comoDuena(); const antes = await guardar(null); await B`rollback`;
-    assert.equal(antes.reservas, 0);
+    assert.equal(antes.guardado, true);
     await A`begin`; assert.equal(await materializar(), 2);
     await comoDuena();
     const b = await esperando(pidB, () => guardar(null));
