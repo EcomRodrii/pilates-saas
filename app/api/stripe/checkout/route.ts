@@ -55,7 +55,7 @@ import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
-import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPoderDecidir, MENSAJE_POLITICA_NO_DISPONIBLE } from '@/lib/politica-datos';
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
@@ -275,6 +275,10 @@ export async function POST(req: NextRequest) {
   const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
     ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
   if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
+  // Sin poder leer la política no se abre ningún pago que pueda acabar en un alta que el estudio no admite.
+  if (!body.socioId && !body.reciboId && altaSinPoderDecidir(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date())) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_POLITICA_NO_DISPONIBLE, codigo: 'POLITICA_NO_DISPONIBLE' }, { status: 503 }));
+  }
   // La misma regla que el pago incrustado: con la autorización del tutor exigida, ningún pago online da de alta a
   // una menor (no puede recoger esa declaración; la da de alta el estudio). Antes de cualquier escritura en Stripe.
   if (!decidirAltaDeMenor(politicaAlta, body.fechaNacimiento, null, new Date()).ok) {

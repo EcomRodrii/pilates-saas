@@ -89,4 +89,18 @@ export function comprobarEdadAlta(
   return exigirDeclaracion ? 'EDAD_NO_DECLARADA' : 'OK';
 }
 
+/**
+ * La política no se ha podido leer y el pago podría dar de alta a alguien que el estudio no admite: solo se sigue si
+ * consta que es adulta (por su fecha, o por su declaración cuando no hay fecha). Quien ya tiene ficha no pasa por aquí.
+ */
+export function altaSinPoderDecidir(
+  p: PoliticaDatos, d: { fechaNacimiento?: unknown; mayorDeEdad?: unknown }, hoy: Date | string,
+): boolean {
+  if (p !== POLITICA_SI_FALLA_LA_LECTURA) return false;
+  const edad = edadEnFecha(d.fechaNacimiento, hoy);
+  return edad !== null ? edad < EDAD_MINIMA_ALTA : d.mayorDeEdad !== true;
+}
+
+export const MENSAJE_POLITICA_NO_DISPONIBLE = 'Ahora mismo no podemos completar este pago. Vuelve a intentarlo en unos minutos.';
+
 export const MENSAJE_EDAD_NO_DECLARADA = 'Para darte de alta confirma que tienes 18 años o más.';

@@ -1555,3 +1555,87 @@ for (const [ruta, extra] of [
     });
   }
 }
+
+// Sin poder leer la política no se sabe si el alta está permitida: no se abre ningún pago salvo que sea seguro.
+for (const [ruta, extra] of [['checkout-embebido', {}], ['checkout', { bizum: true }]] as const) {
+  for (const [caso, datos, cobra] of [
+    ['invitada sin edad declarada', {}, false],
+    ['invitada menor por su fecha', { fechaNacimiento: `${new Date().getFullYear() - 12}-01-01` }, false],
+    ['invitada adulta por su fecha', { fechaNacimiento: '1990-01-01' }, true],
+    ['socia con su sesión', { socioId: SOCIA }, true],
+    ['socia con su sesión, sin mandar su ficha', { conSesion: true }, true],
+  ] as const) {
+    // La ruta redirigida no resuelve la ficha por el token (sin `socioId` es invitada): ese caso no le aplica.
+    if (ruta === 'checkout' && 'conSesion' in datos) continue;
+    test(`política ilegible · ${ruta} · ${caso}: ${cobra ? 'puede pagar' : 'no se inicia el pago'}`, { skip: omitir }, async () => {
+      const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      const db = baseEstudio({
+        planes_tarifa: PLANES,
+        sesiones: [{ id: 'ses-ilegible', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+        plan_tipos_clase: [],
+      }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
+      const cliente = db.cliente as { from: (t: string) => Record<string, (...a: unknown[]) => unknown> };
+      const original = cliente.from.bind(cliente);
+      const rota: Record<string, unknown> = { eq: () => rota, maybeSingle: async () => ({ data: null, error: { message: 'fixture: lectura rota' } }) };
+      cliente.from = (t) => {
+        const q = original(t);
+        return t !== 'studios' ? q : new Proxy(q, {
+          get: (o, k: string) => (k === 'select' ? (cols: unknown, ...r: unknown[]) => (String(cols).includes('politica_') ? rota : o.select(cols, ...r)) : o[k]),
+        });
+      };
+      preparar(db);
+      retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
+      const { POST } = ruta === 'checkout'
+        ? await import('../../app/api/stripe/checkout/route.ts')
+        : await import('../../app/api/public/checkout-embebido/route.ts');
+      const invitada = !('socioId' in datos) && !('conSesion' in datos);
+      const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+        method: 'POST', headers: invitada ? {} : BEARER, body: {
+          studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-ilegible', socioEmail: invitada ? 'nueva@example.com' : USUARIO.email,
+          socioNombre: 'Alumna Ficticia', socioTelefono: '600000000', aceptaCondiciones: true, ...datos, ...extra,
+        },
+      });
+      if (cobra) {
+        assert.equal(r.status, 200, contexto(r, db));
+      } else {
+        assert.equal(r.status, 503, contexto(r, db));
+        assert.equal(r.json.codigo, 'POLITICA_NO_DISPONIBLE', contexto(r, db));
+        assert.deepEqual(peticiones('POST', /.*/).map(p => p.ruta), [], 'nada escrito en Stripe');
+      }
+    });
+  }
+}
+
+// Cobrado y la política del estudio no admite el alta: ambas ramas del webhook lo retienen para revisión.
+for (const tipo of ['checkout.session.completed', 'payment_intent.succeeded'] as const) {
+  test(`webhook ${tipo} · menor sin autorización: recibo para revisar, sin ficha ni entrega, también al repetirse`, { skip: omitir }, async () => {
+    const db = baseEstudio({ planes_tarifa: PLANES });
+    db.tablas.studios[0].politica_autorizacion_tutor = true;
+    // El doble no filtra por correo: sin más fichas, para que la compra sea de alguien sin ella.
+    db.tablas.socios = [];
+    preparar(db);
+    const metadata = { studioId: STUDIO, planId: 'plan-suelta', fechaNacimiento: `${new Date().getFullYear() - 12}-01-01`, socioEmail: 'nueva@example.com', socioNombre: 'Alumna Ficticia' };
+    const evento = tipo === 'checkout.session.completed'
+      ? {
+        ...(await objetoDeStripeMock('/v1/checkout/sessions/cs_test_ArnesMenor')), id: 'cs_test_ArnesMenor000000000000', mode: 'payment', status: 'complete', payment_status: 'paid',
+        amount_total: 1500, customer: null, payment_intent: 'pi_ArnesMenor', setup_intent: null, customer_email: 'nueva@example.com', customer_details: null, metadata,
+      }
+      : {
+        ...(await objetoDeStripeMock('/v1/payment_intents/pi_ArnesMenor')), id: 'pi_ArnesMenor00000000000000', status: 'succeeded', amount: 1500, amount_received: 1500,
+        customer: null, payment_method: null, metadata: { ...metadata, origen: 'plan_web_embebido' },
+      };
+    for (const politica of [true, false]) {
+      // La segunda vez el ajuste ya está apagado: lo retenido no se entrega solo.
+      db.tablas.studios[0].politica_autorizacion_tutor = politica;
+      const r = await entregarEvento(tipo, evento as Record<string, unknown>);
+      assert.equal(r.status, 200, contexto(r, db));
+      assert.equal(db.tablas.socios.length, 0, contexto(r, db));
+      assert.equal((db.tablas.suscripciones ?? []).length, 0);
+      assert.equal(db.tablas.recibos.length, 1, contexto(r, db));
+      assert.deepEqual([db.tablas.recibos[0].socio_id, db.tablas.recibos[0].estado, db.tablas.recibos[0].importe], [null, 'COBRADO', 15]);
+    }
+    assert.deepEqual(peticiones('POST', '/v1/refunds'), [], 'nunca se devuelve solo');
+    const sellado = peticiones('POST', /^\/v1\/payment_intents\/pi_/);
+    assert.ok(sellado.length >= 1 && sellado.every(p => parametrosDe(p).metadata !== undefined), contexto(sellado, db));
+  });
+}
