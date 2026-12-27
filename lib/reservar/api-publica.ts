@@ -1,3 +1,4 @@
+import type { EstadoReserva } from '@/lib/types';
 import { mensajeDeFalloAlGuardar, type ResultadoEscritura } from '@/lib/errores';
 import { portalAuthHeader } from '@/lib/api-client';
 
@@ -36,6 +37,15 @@ function conQueryCors(url: string, opciones: OpcionesPostPublicoWidget): string 
   if (opciones.origenCors === 'query-slug' && opciones.slug) u.searchParams.set('slug', opciones.slug);
   else u.searchParams.set('studioId', opciones.studioId);
   return u.toString();
+}
+
+// Una escritura de reserva solo cuenta como hecha con el `estado` que devuelve el servidor: un 200 vacío o con el
+// cuerpo roto no dice si hay plaza.
+export const RESERVA_SIN_COMPROBAR = 'No hemos podido comprobar si tu reserva ha quedado hecha. Mira «Mis reservas» antes de volver a intentarlo.';
+
+export function estadoDeRespuesta(datos: unknown): EstadoReserva | null {
+  const estado = (datos as { estado?: unknown } | null)?.estado;
+  return typeof estado === 'string' && estado ? estado as EstadoReserva : null;
 }
 
 export async function postPublicoWidget(

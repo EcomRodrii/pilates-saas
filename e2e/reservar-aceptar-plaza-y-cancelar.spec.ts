@@ -110,7 +110,7 @@ test('una plaza ofrecida se acepta desde «Mis reservas»; si el servidor dice q
   await expect(tarjeta.getByText('Plaza para ti', { exact: true })).toBeVisible();
   await expect(aceptar).toBeEnabled();
 
-  responder = { status: 200, cuerpo: { ok: true } };
+  responder = { status: 200, cuerpo: { ok: true, estado: 'CONFIRMADA' } };
   await aceptar.click();
   await expect.poll(() => intentos).toBe(2);
   await expect(tarjeta.getByRole('alert')).toHaveCount(0);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cargarDatosPublicos } from '@/lib/api-client';
-import { postPublicoWidget } from '@/lib/reservar/api-publica';
+import { estadoDeRespuesta, postPublicoWidget, RESERVA_SIN_COMPROBAR } from '@/lib/reservar/api-publica';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apartadasPorSesion, type AforoApartado } from '@/lib/booking-logic';
 import { construirSlots, type FiltrosSlots } from '@/lib/reservar/construir-slots';
@@ -282,8 +282,8 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     // incluida la de perfil: mi-perfil.tsx pinta «Guardado.» tras el await.
     recargar({ silencioso: true });
     if (!r.ok) return { ok: false, error: r.error };
-    const estado = (r.datos as { estado?: string } | null)?.estado;
-    return { ok: true, estado: estado === 'LISTA_ESPERA' ? 'LISTA_ESPERA' : 'CONFIRMADA' };
+    const estado = estadoDeRespuesta(r.datos);
+    return estado ? { ok: true, estado } : { ok: false, error: RESERVA_SIN_COMPROBAR };
   }, [socia, datos.studioId, recargar, baseUrl]);
 
   const consultarCobertura = useCallback(
@@ -307,6 +307,7 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
       studioId: datos.studioId, reservaId,
     }, { studioId: datos.studioId });
     recargar({ silencioso: true }); // mismo motivo que en onReservar
+    if (r.ok && estadoDeRespuesta(r.datos) !== 'CONFIRMADA') return { ok: false as const, error: RESERVA_SIN_COMPROBAR };
     return r;
   }, [socia, datos.studioId, recargar, baseUrl]);
 

@@ -1947,6 +1947,7 @@ function BookingSheet({
       {cobertura.revisar && <Banner t={t} tipo="warn" texto="Revisa cómo vienes y vuelve a confirmar." />}
       {resultado === 'CONFIRMADA' && <Banner t={t} tipo="ok" texto="¡Reserva confirmada! Te esperamos en clase." />}
       {resultado === 'LISTA_ESPERA' && <Banner t={t} tipo="warn" texto={`Estás en lista de espera. ${avisoApuntada ?? 'Te avisaremos si se libera una plaza.'}`} />}
+      {resultado === 'PENDIENTE_APROBACION' && <Banner t={t} tipo="warn" texto="Solicitud enviada: queda pendiente de que el estudio la apruebe." />}
       {resultado === 'CANCELADA' && <Banner t={t} tipo="warn" texto="Reserva cancelada." />}
       {!resultado && yaReservada && <Banner t={t} tipo="ok" texto={slot.yaHaVenido ? 'Tu estudio ya ha anotado que has venido.' : 'Ya tienes esta clase reservada.'} />}
       {!resultado && enEspera && !hayOferta && <Banner t={t} tipo="warn" texto="Estás en lista de espera para esta clase." />}
