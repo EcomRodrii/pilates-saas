@@ -197,7 +197,7 @@ const cache = new Map<string, Entrada>();
 const enVuelo = new Map<string, Promise<Payload | null>>();
 
 /** Quién está dentro, leído del almacén (sin red). `null` = anónima. */
-async function identidad(): Promise<string | null> {
+export async function identidad(): Promise<string | null> {
   try {
     const { data: { session } } = await supabasePortal.auth.getSession();
     const persona = session?.user?.id ?? null;

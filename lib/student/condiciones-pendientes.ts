@@ -3,7 +3,7 @@
 
 export interface SinAceptar { id: string; nombre: string; privacidad: string; terminos: string }
 
-export const MENSAJE_CONDICIONES = 'Para continuar tienes que aceptar las condiciones del estudio.';
+export const MENSAJE_CONDICIONES = 'Para continuar hay que comprobar que has aceptado las condiciones del estudio. Inténtalo de nuevo.';
 
 type Puerta = () => Promise<boolean>;
 let puerta: Puerta | null = null;
@@ -41,12 +41,32 @@ export function sinAceptar(d: {
   return { id: s.id, nombre: s.nombre ?? '', privacidad: d?.studio?.politicaPrivacidad ?? '', terminos: d?.studio?.terminosServicio ?? '' };
 }
 
+type Catalogo = Parameters<typeof sinAceptar>[0];
+
+/** Lee quién tiene que aceptar. Ante la duda (sin sesión, fallo, o la cuenta cambia mientras se lee): `'desconocido'`. */
+export async function leerCondiciones(deps: {
+  quien: () => Promise<string | null>;
+  catalogo: (forzar: boolean) => Promise<Catalogo>;
+}): Promise<SinAceptar | null | 'desconocido'> {
+  try {
+    const antes = await deps.quien();
+    if (!antes) return 'desconocido';
+    let d = await deps.catalogo(false);
+    // Sin ficha a la vista se vuelve a preguntar: lo guardado puede ser de antes de tenerla.
+    if (!d?.socia?.socio?.id) d = await deps.catalogo(true);
+    if (!d || (await deps.quien()) !== antes) return 'desconocido';
+    return sinAceptar(d);
+  } catch {
+    return 'desconocido';
+  }
+}
+
 /** Graba la aceptación solo si la sesión sigue siendo la de quien leyó las condiciones. */
 export async function aceptarCondiciones<R extends { ok: boolean }>(
   visto: SinAceptar,
-  deps: { leer: () => Promise<SinAceptar | null>; guardar: () => Promise<R> },
+  deps: { leer: () => Promise<SinAceptar | null | 'desconocido'>; guardar: () => Promise<R> },
 ): Promise<R | 'otra-cuenta'> {
   const ahora = await deps.leer();
-  if (ahora?.id !== visto.id) return 'otra-cuenta';
+  if (!ahora || ahora === 'desconocido' || ahora.id !== visto.id) return 'otra-cuenta';
   return deps.guardar();
 }

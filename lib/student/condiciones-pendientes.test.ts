@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { aceptarCondiciones, condicionesAceptadas, fetchConCondiciones, registrarPuertaCondiciones, sinAceptar } from './condiciones-pendientes.ts';
+import { aceptarCondiciones, condicionesAceptadas, leerCondiciones, fetchConCondiciones, registrarPuertaCondiciones, sinAceptar } from './condiciones-pendientes.ts';
 
 const studio = { politicaPrivacidad: 'P', terminosServicio: 'T' };
 const ana = { socia: { socio: { id: 'soc-ana', nombre: 'Ana Ficticia' } }, studio };
@@ -42,9 +42,41 @@ test('dos preguntas a la vez abren una sola hoja y reciben la misma respuesta', 
   quitar();
 });
 
+test('carrera: mientras se lee la ficha no sale el pago, y si resulta pendiente no sale nunca', async (t) => {
+  const llamadas: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => { llamadas.push(url); return new Response('{}'); });
+  let llega: (d: typeof ana) => void = () => {};
+  const lectura = new Promise<typeof ana>((r) => { llega = r; });
+  const quitar = registrarPuertaCondiciones(async () => (await leerCondiciones({ quien: async () => 'u-ana', catalogo: () => lectura })) === null);
+  const pago = fetchConCondiciones('/pagar', {});
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(llamadas, []);
+  llega(ana);
+  assert.equal((await pago).status, 422);
+  assert.deepEqual(llamadas, []);
+  quitar();
+});
+
+test('desconocido cierra: sin sesión, fallo de lectura, sin catálogo o cambio de cuenta a mitad', async () => {
+  const aceptada = { socia: { socio: { id: 'soc-ana', aceptacionContrato: { fecha: '2026-01-01' } } }, studio };
+  assert.equal(await leerCondiciones({ quien: async () => 'u-ana', catalogo: async () => aceptada }), null);
+  assert.equal(await leerCondiciones({ quien: async () => null, catalogo: async () => aceptada }), 'desconocido');
+  assert.equal(await leerCondiciones({ quien: async () => 'u-ana', catalogo: async () => { throw new Error('red'); } }), 'desconocido');
+  assert.equal(await leerCondiciones({ quien: async () => 'u-ana', catalogo: async () => null }), 'desconocido');
+  const quienes = ['u-ana', 'u-bea'];
+  assert.equal(await leerCondiciones({ quien: async () => quienes.shift()!, catalogo: async () => aceptada }), 'desconocido');
+});
+
+test('sin ficha a la vista se vuelve a leer antes de dejar pasar', async () => {
+  const forzadas: boolean[] = [];
+  const r = await leerCondiciones({ quien: async () => 'u-ana', catalogo: async (forzar) => { forzadas.push(forzar); return forzar ? ana : { socia: null, studio }; } });
+  assert.deepEqual(forzadas, [false, true]);
+  assert.equal(typeof r === 'object' && r?.id, 'soc-ana');
+});
+
 test('salir de la pantalla mientras se leen no deja la pregunta colgada', () => {
   const s = readFileSync(new URL('../../components/student/CondicionesPendientes.tsx', import.meta.url), 'utf8');
-  assert.match(s, /await leer\(\);[^]{0,200}if \(!vivo\) return false;/);
+  assert.match(s, /await leer\(\);[^]{0,200}if \(!vivo \|\| pendiente === 'desconocido'\) return false;/);
   assert.match(s, /return \(\) => \{ vivo = false; quitar\(\);/);
 });
 

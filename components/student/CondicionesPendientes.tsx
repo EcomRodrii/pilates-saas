@@ -5,16 +5,18 @@ import { Button } from '@/components/student/ui/Button';
 import { Input } from '@/components/student/ui/Input';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { useEstudio } from '@/components/student/contexto';
-import { catalogo } from '@/lib/student/catalogo';
+import { catalogo, identidad } from '@/lib/student/catalogo';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
 import { textoLegalCompleto } from '@/lib/legal-textos';
-import { aceptarCondiciones, condicionesAceptadas, registrarPuertaCondiciones, sinAceptar, type SinAceptar } from '@/lib/student/condiciones-pendientes';
+import { aceptarCondiciones, condicionesAceptadas, leerCondiciones, registrarPuertaCondiciones, type SinAceptar } from '@/lib/student/condiciones-pendientes';
 
 /** Para las hojas de pago: se piden al abrirlas, antes de que un cobro tape la pantalla o abra la cartera. */
-export function useCondicionesAlAbrir(alRechazar: () => void): void {
+export function useCondicionesAlAbrir(alRechazar: () => void): boolean {
+  const [listas, setListas] = useState(false);
   const rechazar = useRef(alRechazar);
   useEffect(() => { rechazar.current = alRechazar; });
-  useEffect(() => { void condicionesAceptadas().then((ok) => { if (!ok) rechazar.current(); }); }, []);
+  useEffect(() => { void condicionesAceptadas().then((ok) => { if (ok) setListas(true); else rechazar.current(); }); }, []);
+  return listas;
 }
 
 /** Hoja que se abre encima de la pantalla cuando se va a reservar o comprar sin haber aceptado las condiciones. */
@@ -27,7 +29,7 @@ export function CondicionesPendientes() {
   const [guardando, setGuardando] = useState(false);
   const responder = useRef<((ok: boolean) => void) | null>(null);
 
-  const leer = useCallback(async () => sinAceptar(await catalogo(slug).catch(() => null)), [slug]);
+  const leer = useCallback(() => leerCondiciones({ quien: identidad, catalogo: (forzar) => catalogo(slug, { forzar }) }), [slug]);
 
   const cerrar = useCallback((ok: boolean) => {
     responder.current?.(ok);
@@ -40,7 +42,7 @@ export function CondicionesPendientes() {
     const quitar = registrarPuertaCondiciones(async () => {
       const pendiente = await leer();
       // Se fue de la pantalla mientras se leía: no hay quien conteste, y la pregunta no puede quedar colgada.
-      if (!vivo) return false;
+      if (!vivo || pendiente === 'desconocido') return false;
       if (!pendiente) return true;
       setNombre(''); setAcepto(false); setError(''); setGuardando(false);
       setVisto(pendiente);
