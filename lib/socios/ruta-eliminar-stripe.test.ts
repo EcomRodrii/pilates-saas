@@ -249,3 +249,10 @@ test('caso inequívoco (todo suyo identificado) queda verificado; una compra aje
   assert.deepEqual([r.estado, r.completa], ['VERIFICADA', true]);
   compraSinFicha = false;
 });
+
+// Sin resolver: un plan comprado SIN clase por una invitada no deja fila en la base (`prepararCompraDePlan` solo corre
+// con `socioId`). Pagable o cobrado sin entregar, no hay de dónde saber que existe, ni con su mismo correo.
+test('plan de invitada con su correo, sin rastro en la base: no debería quedar verificada', { todo: 'falta una fuente que lo anote' }, async () => {
+  const r = await borrar(limpio());
+  assert.equal(r.estado, 'INDETERMINADA');
+});
