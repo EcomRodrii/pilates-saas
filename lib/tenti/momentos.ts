@@ -405,16 +405,6 @@ export const MAPA: Record<string, SitioDeTenti> = {
     funcion: null, literales: ['hecho'], estados: ['reposo', 'hecho'], emociones: [],
     motivo: 'el servidor confirma que un cliente nuevo ya puede reservar: un hito, con celebración',
   },
-  'components/onboarding/estudio-listo.tsx': {
-    sitio: 'Bienvenida › «tu estudio ya está en marcha»',
-    funcion: null, literales: ['hecho'], estados: ['reposo', 'hecho'], emociones: [],
-    motivo: 'el alta termina y el estudio queda montado: un hito, con celebración (fundador, 7-oct-2026)',
-  },
-  'components/onboarding/pantallas-valor.tsx': {
-    sitio: 'Bienvenida › el logo',
-    funcion: null, literales: [], estados: ['reposo'], emociones: ['feliz'],
-    motivo: 'el logo ha quedado guardado',
-  },
   'components/calendario/adaptaciones-clase.tsx': {
     sitio: '«Preparar clase con IA»', funcion: null, literales: ['pensando'], estados: ['reposo', 'pensando'], emociones: [],
     motivo: 'una petición a un modelo en vuelo',
@@ -428,8 +418,8 @@ export const MAPA: Record<string, SitioDeTenti> = {
     motivo: 'una petición a un modelo en vuelo',
   },
   'components/tenti/tenti.tsx': {
-    sitio: 'Cualquier Tenti tocable, al tocarlo', funcion: null, literales: ['mareado'], estados: ['mareado'], emociones: ['molesto'],
-    motivo: 'solo lo pone `tocar()`: se molesta al segundo toque y se marea si insistes',
+    sitio: 'Cualquier Tenti tocable, al tocarlo', funcion: null, literales: ['mareado'], estados: ['mareado'], emociones: ['molesto', 'feliz'],
+    motivo: 'solo lo pone `tocar()`: se molesta al segundo toque y se marea si insistes; «feliz» es la cara del saludo',
   },
 };
 

@@ -104,7 +104,6 @@ export function PrimeraClaseEnCalendario({ onCerrar, onCreada }: {
       <main className="mx-auto w-full max-w-[1180px] px-5 pb-12 pt-3 sm:px-8">
         <PrimeraClase
           studio={studio}
-          enCalendario
           onAtras={onCerrar}
           onPublicada={r => { setPublicada(r); onCreada(); recargarEstadoAlta(); }}
         />

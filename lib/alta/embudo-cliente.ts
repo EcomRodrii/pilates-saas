@@ -29,11 +29,11 @@ export function apuntarEnlaceCompartido(canal: DetalleEmbudo): void {
 }
 
 /**
- * Pide apuntar que terminó «Tu estudio» (paso 3 del alta nueva). Se llama DESPUÉS
- * de que la base de datos haya confirmado lo guardado, y aun así la ruta lo
+ * Pide apuntar que terminó el alta y entra al panel. Se llama DESPUÉS
+ * de que la base de datos haya confirmado el sello, y aun así la ruta lo
  * vuelve a mirar allí antes de apuntarlo.
  */
-export function apuntarTuEstudio(): void {
+export function apuntarAltaTerminada(): void {
   pedir({ paso: 'config_completada' });
 }
 

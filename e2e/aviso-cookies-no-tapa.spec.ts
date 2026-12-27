@@ -40,7 +40,7 @@ async function abrir(page: Page) {
   await page.addInitScript(() => localStorage.removeItem('tentare-cookies-publicidad'));
   await page.goto(urlAlta());
   await expect(aviso(page)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar con el correo' })).toBeVisible();
 }
 
 test('en un iPhone con barras (390×664), al bajar del todo el botón «Continuar» queda por encima del aviso', async ({ page }) => {

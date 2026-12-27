@@ -308,7 +308,6 @@ export function montadoTrasConfigurar(
 export const OPCIONES_SALAS = ['1 sala', '2 salas', '3 salas', '4 o más'] as const;
 export const OPCIONES_AFORO = ['4 plazas', '6 plazas', '8 plazas', '10 plazas', '12 o más'] as const;
 export const OPCIONES_DURACION = ['45 minutos', '50 minutos', '55 minutos', '60 minutos'] as const;
-export const OPCIONES_COBRO = ['Bonos de sesiones', 'Cuota mensual', 'Clase suelta'] as const;
 export const OPCIONES_IMPARTE = ['Sí, yo doy clases', 'No, solo gestiono'] as const;
 
 /** Franjas de clase. La etiqueta LLEVA las horas y las horas viven en la misma

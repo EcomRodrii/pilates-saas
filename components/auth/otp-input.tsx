@@ -16,7 +16,7 @@ export interface OtpInputProps {
    * `--destructive`) en vez de los grises fijos del panel: la app tiene ocho
    * estilos y modo oscuro, y un fondo blanco a mano se vería como un agujero.
    *
-   * `alta`: el alta de Tentare (components/alta-nueva/foco/alta.css). El dibujo
+   * `alta`: el alta de Tentare (components/alta/bienvenida/bienvenida.css). El dibujo
    * entero va por CSS según `estado`, sin estilos en línea.
    */
   apariencia?: 'panel' | 'app' | 'alta';
@@ -109,7 +109,7 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
 
   return (
     <div
-      className={enAlta ? 'al-cel' : enApp ? undefined : 'flex items-center justify-center gap-2 sm:gap-2.5'}
+      className={enAlta ? 'bz-casillas' : enApp ? undefined : 'flex items-center justify-center gap-2 sm:gap-2.5'}
       data-estado={enAlta ? estado : undefined}
       // En la app, las seis ocupan el ancho del formulario (44×54 en un móvil
       // de 390, como la maqueta) y nunca lo desbordan en uno de 320.
@@ -134,13 +134,13 @@ export function OtpInput({ valor, onCambiar, disabled, error, autoFocus, aparien
           // Ya pasa de 16 px: la regla del panel con el dedo (app/globals.css) no lo encoge.
           data-campo-grande=""
           data-testid={i === 0 ? testIdPrimera : undefined}
-          data-al-primero={enAlta && autoFocus && i === 0 ? '' : undefined}
+          data-bz-primero={enAlta && autoFocus && i === 0 ? '' : undefined}
           onChange={e => escribirEn(i, e.target.value)}
           onPaste={e => alPegar(i, e)}
           onKeyDown={e => alTeclaAbajo(i, e)}
           onFocus={e => e.target.select()}
-          className={enAlta ? 'al-c' : enApp ? undefined : 'h-12 w-10 sm:h-14 sm:w-12 rounded-xl border text-center text-[20px] sm:text-[22px] font-bold tabular-nums outline-none transition-all disabled:opacity-60'}
-          style={enAlta ? ({ '--al-n': i } as React.CSSProperties) : {
+          className={enAlta ? 'bz-casilla' : enApp ? undefined : 'h-12 w-10 sm:h-14 sm:w-12 rounded-xl border text-center text-[20px] sm:text-[22px] font-bold tabular-nums outline-none transition-all disabled:opacity-60'}
+          style={enAlta ? ({ '--n': i } as React.CSSProperties) : {
             ...(enApp ? {
               flex: '0 1 44px', minWidth: 0, height: 54, borderRadius: 12, border: '1.5px solid', padding: 0,
               textAlign: 'center', fontSize: 24, fontWeight: 800, fontVariantNumeric: 'tabular-nums', outline: 'none',

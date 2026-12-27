@@ -880,6 +880,13 @@ html[data-vt-ampliar='reducir']::view-transition-new(panel-barra) {
 .panel-dialogo[data-closed] { animation: panel-dialogo-sale 100ms var(--motion-ease-ventana) both; }
 .panel-velo[data-open] { animation: panel-velo-entra var(--motion-slow) var(--motion-ease-ventana) backwards; }
 .panel-velo[data-closed] { animation: panel-velo-sale 100ms var(--motion-ease-ventana) both; }
+/* La hoja de planes, en el teléfono, sube desde abajo (components/billing/cambiar-plan.tsx). */
+@keyframes hoja-planes-sube { from { transform: translateY(100%); } }
+@keyframes hoja-planes-baja { to { transform: translateY(100%); } }
+@media (max-width: 639px) {
+  .hoja-planes[data-open] { animation: hoja-planes-sube 420ms var(--pn-ease-out-soft) backwards; }
+  .hoja-planes[data-closed] { animation: hoja-planes-baja 180ms ease-in both; }
+}
 /* Las hojas (DashboardSheet) solo animan la entrada: se desmontan al cerrarse y
    quien las usa suele vaciar su contenido en el mismo instante; una salida
    animada enseñaba una caja vacía encogiéndose. */
@@ -894,6 +901,7 @@ html[data-vt-ampliar='reducir']::view-transition-new(panel-barra) {
   .ventana-plegable-dentro { transition: none; }
   .ventana-contenido { animation: none; }
   .panel-dialogo[data-open], .panel-dialogo[data-closed],
+  .hoja-planes[data-open], .hoja-planes[data-closed],
   .panel-velo[data-open], .panel-velo[data-closed],
   .panel-hoja, .panel-hoja-velo { animation-duration: 1ms; }
   ::view-transition-group(.panel-seccion),

@@ -1,103 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  ENTRADA_PRIMERA_CLASE, LINEA_DE_PASOS, PANTALLAS_ALTA, PANTALLAS_FOCO, PASO_DE_PANTALLA, PRIMEROS_PASOS_DEL_ALTA, PROGRAMAS, PROGRAMAS_RECONOCIDOS,
-  anteriorPantalla, clavePantallaAlta, deSuPrograma, esRutaDelAlta, leerPantallaGuardada, pidePrimeraClase, listaReconocidos, nacioConAltaNueva,
-  ordenDeVias, origenDeSoftware, pantallaParaGuardar, primerosPasosConLoSuyo, queExportar, siguientePantalla, softwareAnteriorDe, viaRecomendada,
-} from './bienvenida-nueva.ts';
+import { ENTRADA_PRIMERA_CLASE, PROGRAMAS, PROGRAMAS_RECONOCIDOS, nacioConAltaNueva, origenDeSoftware, viaRecomendada } from './bienvenida-nueva.ts';
 import { VERSIONES_ALTA } from './embudo.ts';
 import { OPCIONES_SOFTWARE } from '../onboarding/asistente-rapido.ts';
 import { analizarDeterminista } from '../migracion/clasificador.ts';
 import { EJEMPLOS } from '../migracion/ejemplos.ts';
-
-// La bienvenida del alta nueva en el panel (pasos 3, 4 y 5): la línea, el
-// orden de las pantallas, reanudar, quién la ve y el paso «Importar».
-
-test('la línea son los cinco pasos del alta; obligatorios 1, 2 y 3', () => {
-  // La maqueta tenía siete: «Primera clase» y «Publicar» salieron del alta (fundador, 21-oct-2026,
-  // «lo de crear la clase durante el onboarding, descartado») y son tareas de «Pon en marcha tu estudio».
-  assert.deepEqual(LINEA_DE_PASOS.map(p => `${p.num} ${p.nombre}`), [
-    '01 Cuenta', '02 Código', '03 Tu estudio', '04 Tus datos', '05 Tu marca',
-  ]);
-  assert.deepEqual(LINEA_DE_PASOS.filter(p => !p.opcional).map(p => p.num), ['01', '02', '03']);
-});
-
-test('«Tus primeros pasos» cuenta las tareas que vienen, con los nombres de «Pon en marcha tu estudio»', () => {
-  assert.deepEqual(PRIMEROS_PASOS_DEL_ALTA.map(p => p.titulo), [
-    'Crea tu primera clase', 'Comparte el enlace de tu app', 'Trae a tus clientes', 'Recibe tu primera reserva',
-  ]);
-  // La primera clase lo crea todo: lo que faltaba (sala, quién la da, precio) se dice.
-  const clase = PRIMEROS_PASOS_DEL_ALTA[0].que;
-  for (const palabra of ['quién la da', 'sala', 'precio']) assert.ok(clase.includes(palabra), palabra);
-});
-
-test('las pantallas van en orden; el alta acaba en «Tus primeros pasos», tras la marca', () => {
-  assert.deepEqual([...PANTALLAS_ALTA], ['estudio', 'horario', 'importar', 'marca', 'foco', 'pasos']);
-  assert.deepEqual(PANTALLAS_ALTA.map(p => PASO_DE_PANTALLA[p]), [3, 3, 4, 5, 6, 6]);
-  assert.equal(siguientePantalla('estudio'), 'horario');
-  // Fundador, 21-oct: tras la marca, nunca el Calendario vacío; primero lo que viene.
-  assert.equal(siguientePantalla('marca'), 'foco', 'después de la marca, «¿En qué te ayudamos?» (opcional)');
-  assert.equal(siguientePantalla('foco'), 'pasos', 'y luego «Tus primeros pasos»');
-  assert.equal(siguientePantalla('pasos'), null, 'y ahí se sale al panel');
-  assert.equal(anteriorPantalla('estudio'), null);
-  assert.equal(anteriorPantalla('importar'), 'horario');
-  assert.equal(anteriorPantalla('pasos'), 'foco');
-  assert.equal(anteriorPantalla('foco'), 'marca');
-  assert.equal(ENTRADA_PRIMERA_CLASE, '/calendario?primera=1');
-  assert.equal(pidePrimeraClase('?primera=1'), true);
-  assert.equal(pidePrimeraClase('?nueva=1'), false);
-  assert.equal(pidePrimeraClase(null), false);
-});
-
-test('quien se quedó en «Tu primera clase» o «¡Listo!» (cuando eran del alta) sigue por «Tus primeros pasos»', () => {
-  assert.equal(leerPantallaGuardada('{"pantalla":"clase"}'), 'pasos');
-  assert.equal(leerPantallaGuardada('{"pantalla":"publicada","clase":"Reformer"}'), 'pasos');
-});
-
-test('reanudar: vuelve a la pantalla guardada; lo que no se entiende, a la primera', () => {
-  for (const p of PANTALLAS_ALTA) assert.equal(leerPantallaGuardada(pantallaParaGuardar(p)), p);
-  for (const raro of [null, undefined, '', 'basura', '{"pantalla":"publicar"}', '{"pantalla":3}', '[]']) {
-    assert.equal(leerPantallaGuardada(raro), 'estudio', String(raro));
-  }
-  assert.equal(clavePantallaAlta('s1'), 'tentare-alta-nueva:s1', 'por estudio: dos cuentas en el mismo navegador no se pisan');
-});
-
-test('la piel nueva: tras la marca, felicidades, primeros pasos y la sala, que va antes que la clase', () => {
-  assert.deepEqual([...PANTALLAS_FOCO], ['estudio', 'horario', 'importar', 'marca', 'felicidades', 'pasos', 'sala']);
-  assert.equal(siguientePantalla('marca', PANTALLAS_FOCO), 'felicidades');
-  assert.equal(siguientePantalla('sala', PANTALLAS_FOCO), null, 'de la sala se sale, a la primera clase');
-  assert.equal(anteriorPantalla('estudio', PANTALLAS_FOCO), null);
-  for (const p of PANTALLAS_FOCO) assert.ok(PASO_DE_PANTALLA[p] >= 3, `sin paso: ${p}`);
-});
-
-test('reanudar con la otra piel: lo que esa no tiene sigue por «Tus primeros pasos», nunca desde el principio', () => {
-  for (const p of ['foco', 'clase', 'publicada']) assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_FOCO), 'pasos', p);
-  for (const p of ['felicidades', 'sala']) {
-    assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_FOCO), p);
-    assert.equal(leerPantallaGuardada(JSON.stringify({ pantalla: p }), PANTALLAS_ALTA), 'pasos', p);
-  }
-  assert.equal(leerPantallaGuardada('{"pantalla":"inventada"}', PANTALLAS_FOCO), 'estudio');
-});
-
-test('los primeros pasos de la piel nueva: los de «Pon en marcha tu estudio», con lo que ya se sabe', async () => {
-  const { TAREAS_ALTA_NUEVA } = await import('../guia/primeros-pasos.ts');
-  const cero = primerosPasosConLoSuyo({ origen: 'cero', programa: null, sinDireccion: false });
-  assert.deepEqual(cero.map(p => p.titulo), TAREAS_ALTA_NUEVA.filter(t => t.id !== 'cuenta').map(t => t.titulo), 'mismos títulos y mismo orden que el panel');
-  assert.ok(cero.findIndex(p => p.titulo === 'Crea tu sala') < cero.findIndex(p => p.titulo === 'Crea tu primera clase'));
-
-  const timp = primerosPasosConLoSuyo({ origen: 'programa', programa: PROGRAMAS.find(p => /timp/i.test(p.etiqueta))!.valor, sinDireccion: true });
-  assert.ok(timp.some(p => p.titulo === 'Trae a tus clientes de TIMP'), timp.map(p => p.titulo).join(' · '));
-  assert.ok(timp.some(p => p.titulo === 'Pon tu dirección'), 'la dejó para luego: se le recuerda');
-  assert.ok(!cero.some(p => p.titulo === 'Pon tu dirección'));
-});
-
-test('«de TIMP» solo si se sabe de qué programa: nunca «de Otro»', () => {
-  const otro = PROGRAMAS.find(p => /otro/i.test(p.etiqueta));
-  if (otro) assert.equal(deSuPrograma('programa', otro.valor), '');
-  assert.equal(deSuPrograma('excel', PROGRAMAS[0].valor), '');
-  assert.equal(deSuPrograma('programa', null), '');
-  assert.equal(deSuPrograma('programa', PROGRAMAS[0].valor), ` de ${PROGRAMAS[0].etiqueta}`);
-});
 
 test('la ve quien se registró con el alta nueva (v2 o la de prueba), nunca una sede creada después', () => {
   assert.equal(nacioConAltaNueva('v2', null), true);
@@ -109,28 +16,6 @@ test('la ve quien se registró con el alta nueva (v2 o la de prueba), nunca una 
   for (const v of ['v2', 'v2_prueba']) assert.ok((VERSIONES_ALTA as readonly string[]).includes(v), v);
 });
 
-test('las rutas a las que se va sin salir del alta: las tres formas de traer datos, y nada más', () => {
-  for (const r of ['/migracion', '/clientas/importar', '/clientas/importar/membresias', '/calendario/importar', '/calendario/importar/']) {
-    assert.equal(esRutaDelAlta(r), true, r);
-  }
-  for (const r of ['/dashboard', '/clientas', '/calendario', '/migracionx', '/configuracion', '', null]) {
-    assert.equal(esRutaDelAlta(r), false, String(r));
-  }
-});
-
-test('«¿Con qué lo llevas ahora?» se guarda con la grafía del asistente de siempre', () => {
-  assert.equal(softwareAnteriorDe('cero', ''), 'Todavía ninguno');
-  assert.equal(softwareAnteriorDe('hoja', ''), 'Excel o Google Sheets');
-  assert.equal(softwareAnteriorDe('papel', ''), 'Papel o libreta');
-  assert.equal(softwareAnteriorDe('programa', 'momence'), 'Momence');
-  assert.equal(softwareAnteriorDe('programa', 'Bsport'), 'Bsport');
-  assert.equal(softwareAnteriorDe('programa', 'uno raro'), 'Otro');
-  // Cada programa de la lista existe en la del asistente: /interno los cuenta juntos.
-  for (const p of PROGRAMAS) assert.ok((OPCIONES_SOFTWARE as readonly string[]).includes(p.valor), p.valor);
-  assert.ok((OPCIONES_SOFTWARE as readonly string[]).includes(softwareAnteriorDe('cero', '')));
-  assert.ok((OPCIONES_SOFTWARE as readonly string[]).includes(softwareAnteriorDe('hoja', '')));
-});
-
 test('al volver, lo contestado sale marcado (también lo del asistente de siempre)', () => {
   assert.equal(origenDeSoftware(null), null);
   assert.deepEqual(origenDeSoftware('Todavía ninguno')?.origen, 'cero');
@@ -138,26 +23,6 @@ test('al volver, lo contestado sale marcado (también lo del asistente de siempr
   assert.deepEqual(origenDeSoftware('Papel o libreta')?.origen, 'papel');
   assert.deepEqual(origenDeSoftware('Eversports'), { origen: 'programa', programa: 'Eversports' });
   assert.deepEqual(origenDeSoftware('Bonsai'), { origen: 'programa', programa: 'Otro' });
-});
-
-test('la vía que le toca pasa delante y se marca; empezar de cero no recomienda ninguna', () => {
-  assert.deepEqual(ordenDeVias(null), ['programa', 'magia', 'plantilla']);
-  assert.deepEqual(ordenDeVias('programa'), ['programa', 'magia', 'plantilla']);
-  assert.deepEqual(ordenDeVias('hoja'), ['magia', 'programa', 'plantilla']);
-  assert.deepEqual(ordenDeVias('papel'), ['plantilla', 'programa', 'magia']);
-  assert.equal(viaRecomendada('cero'), null);
-  assert.equal(viaRecomendada(null), null);
-});
-
-test('«Qué exportar»: sin rutas de menú inventadas, y «reconocemos» solo donde es verdad', () => {
-  for (const p of PROGRAMAS) {
-    const t = queExportar(p.valor);
-    assert.match(t, /exportar tus clientes a CSV o Excel/);
-    assert.doesNotMatch(t, /›|>|menú|Ajustes|Configuración/i, `${p.valor}: nada de rutas de menú`);
-    const dice = /las reconocemos solas/.test(t);
-    assert.equal(dice, (PROGRAMAS_RECONOCIDOS as readonly string[]).includes(p.valor), p.valor);
-  }
-  assert.equal(listaReconocidos(), 'Momence, Eversports y Mindbody');
 });
 
 test('⚠️ cada programa que decimos reconocer tiene un export con sus columnas que el clasificador lee solo', () => {
@@ -177,4 +42,20 @@ test('⚠️ cada programa que decimos reconocer tiene un export con sus columna
     const plan = analizarDeterminista(archivos[programa]);
     assert.ok(plan.archivos.some(a => a.entidad === 'socias' && a.origen === 'auto' && a.ok > 0), `${programa}: no se reconocen sus clientes`);
   }
+});
+
+test('la vía que le toca según con qué lo lleva; empezar de cero no recomienda ninguna', () => {
+  assert.equal(viaRecomendada('programa'), 'programa');
+  assert.equal(viaRecomendada('hoja'), 'magia');
+  assert.equal(viaRecomendada('papel'), 'plantilla');
+  assert.equal(viaRecomendada('cero'), null);
+  assert.equal(viaRecomendada(null), null);
+});
+
+test('cada programa de la lista existe en la del asistente: /interno los cuenta juntos', () => {
+  for (const p of PROGRAMAS) assert.ok((OPCIONES_SOFTWARE as readonly string[]).includes(p.valor), p.valor);
+});
+
+test('la dirección de la primera clase no cambia: la llevan correos ya enviados', () => {
+  assert.equal(ENTRADA_PRIMERA_CLASE, '/calendario?primera=1');
 });

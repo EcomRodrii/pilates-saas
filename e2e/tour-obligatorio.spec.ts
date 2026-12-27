@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { STUDIO_ID, json, montarAlta, saltarLogo } from './onboarding-andamio';
+import { STUDIO_ID, json, montarAlta } from './onboarding-andamio';
 import { CAPITULOS } from '../lib/tour/capitulos.ts';
 
 // La visita guiada por capítulos (lib/tour/, components/tour/).
@@ -323,7 +323,7 @@ test.describe('La visita guiada por capítulos', () => {
     await expect(tarjeta(page, 'Tu Resumen')).toBeVisible({ timeout: 30_000 });
   });
 
-  test('el camino real de un estudio nuevo: alta → «Configurar luego» → empieza la visita (sin encimarse a la bienvenida)', async ({ page }) => {
+  test('el camino real de un estudio nuevo: alta → «Omitir» → empieza la visita (sin encimarse a la bienvenida)', async ({ page }) => {
     test.slow();
     let bienvenida: string | null = null;
     await montarAlta(page, {
@@ -344,9 +344,9 @@ test.describe('La visita guiada por capítulos', () => {
       },
     });
     // Mientras la bienvenida no se haya visto, la visita NO aparece (no se encima).
-    await saltarLogo(page);
+    await expect(page.getByRole('heading', { name: '¿Cómo podemos ayudarte?' })).toBeVisible({ timeout: 45_000 });
     await expect(inicio(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Configurar luego' }).click();
+    await page.getByRole('button', { name: 'Omitir', exact: true }).click();
     await expect.poll(() => bienvenida).not.toBeNull();
     // Ya sellada: la visita empieza.
     await expect(inicio(page)).toBeVisible({ timeout: 60_000 });

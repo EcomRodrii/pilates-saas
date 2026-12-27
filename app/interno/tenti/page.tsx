@@ -131,48 +131,9 @@ export default function TentiPagina() {
           Sin insignia, decorativo y sin sonido; en el panel, además, se dejan tocar.
         </p>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <MaquetaBienvenida />
           <MaquetaListo />
         </div>
       </section>
-    </div>
-  );
-}
-
-// La bienvenida de la pantalla del logo. Siempre en claro: en el panel se monta
-// fuera del proveedor del tema. Saluda una vez, la primera vez que se ve, y se
-// alegra solo cuando el logo ha quedado guardado de verdad. Esta es la de
-// escritorio; por debajo de 860 px va a 64 px a la derecha de «Montar mi
-// estudio» (components/onboarding/pantallas-valor.tsx).
-function MaquetaBienvenida() {
-  const tenti = useRef<TentiControl>(null);
-  return (
-    <div className="rounded-2xl border border-border bg-card p-5">
-      <p className="text-[11.5px] font-semibold text-muted-foreground">Bienvenida · el logo · 104 px (64 px junto al botón en el móvil) · reposo</p>
-      <div className="mt-3 grid gap-4 rounded-xl bg-background p-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,220px)]">
-        <div>
-          <h3 className="text-[22px] font-bold leading-tight tracking-tight text-foreground">Ponle tu logo y ya es tuyo</h3>
-          <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
-            Es lo único que te pedimos ahora. Tu color y tus textos los cambias cuando quieras desde Configuración.
-          </p>
-          <div className="mt-4 flex items-center gap-3">
-            <span className="text-[13px] font-semibold text-muted-foreground">Saltar</span>
-            <span className="rounded-full bg-brand px-4 py-2 text-[13px] font-bold text-brand-foreground">Montar mi estudio</span>
-          </div>
-        </div>
-        <div className="flex flex-col items-center gap-2.5">
-          <div className="grid w-full place-items-center rounded-xl border border-dashed border-border bg-card px-3 py-6 text-[13px] font-semibold text-foreground">
-            Elige tu logo
-          </div>
-          <div className="self-end" style={{ pointerEvents: 'none' }}>
-            <Tenti ref={tenti} estado="reposo" tamano={104} />
-          </div>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={boton} onClick={() => tenti.current?.saludar()}>Primera vez que se ve: saluda</button>
-        <button type="button" className={boton} onClick={() => tenti.current?.emocion('feliz')}>Logo guardado: feliz</button>
-      </div>
     </div>
   );
 }

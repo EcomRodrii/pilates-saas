@@ -79,11 +79,12 @@ export const PASOS_RUTA: readonly PasoRuta[] = [
     hecho: 'Estudio creado',
   },
   {
-    id: 'datos-basicos', icono: 'estudio', titulo: 'Nombre y dirección', saltable: false, nivel: 'obligatoria', requiere: ['estudio-creado'],
+    id: 'datos-basicos', icono: 'estudio', titulo: 'Nombre y dirección', saltable: true, nivel: 'recomendada', requiere: ['estudio-creado'],
     que: 'El nombre y la dirección con los que te encuentran tus clientes.',
     porque: 'Salen en tu página de reservas y en los avisos que reciben tus clientes.',
-    como: ['Se rellenan al darte de alta.', 'Puedes cambiarlos cuando quieras en Configuración.'],
+    como: ['El nombre lo pusiste al darte de alta; la dirección es opcional.', 'Puedes cambiarlos cuando quieras en Configuración.'],
     boton: { label: 'Revisar mis datos', href: '/configuracion?tab=estudio' },
+    siSaltas: 'Tus clientes reservan igual, pero no verán dónde estás hasta que la pongas.',
     hecho: 'Nombre y dirección puestos',
   },
   {

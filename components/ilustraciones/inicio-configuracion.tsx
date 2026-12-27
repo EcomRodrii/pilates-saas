@@ -64,6 +64,11 @@ export const Persona = ({ x, y, color, s = 1 }: { x: number; y: number; color: s
 );
 
 export const ESCENAS: Record<IdTarjetaInicio, () => ReactNode> = {
+  // La dirección: un plano con sus calles y la chincheta que cae en su sitio.
+  'datos-basicos': () => (<>
+    <Capa dx={-5} dy={4} rot={-2}><Baldosa x={72} y={30} w={142} h={88} discontinuo={false} /><path d="M72 84h142M112 30v88M168 30v54" stroke={GRIS} strokeWidth={7} /><rect x={121} y={40} width={36} height={32} rx={5} fill={SALVIA} fillOpacity=".55" /><rect x={178} y={40} width={26} height={32} rx={5} fill={ARENA} /><rect x={82} y={94} width={20} height={16} rx={4} fill={ARENA} /><rect x={124} y={94} width={70} height={16} rx={4} fill={AZUL_S} /></Capa>
+    <Capa dx={2} dy={-10} esc={0.06}><path d="M140 88c-14-16-21-26-21-37a21 21 0 0 1 42 0c0 11-7 21-21 37z" fill={MAG} /><circle cx={140} cy={51} r={8} fill={PAPEL} /></Capa>
+  </>),
   // Datos del estudio: una hoja con líneas, un reloj y una etiqueta.
   estudio: () => (<>
     <Capa dx={-7} dy={5} rot={-4}><Baldosa x={64} y={26} w={86} h={92} /><rect x={78} y={42} width={40} height={6} rx={3} fill={TINTA} /><rect x={78} y={56} width={58} height={5} rx={2.5} fill={GRIS} /><rect x={78} y={67} width={50} height={5} rx={2.5} fill={GRIS} /><rect x={78} y={78} width={58} height={5} rx={2.5} fill={GRIS} /><rect x={78} y={96} width={26} height={10} rx={5} fill={AZUL_S} /></Capa>

@@ -22,8 +22,8 @@
 
 export const EVENTOS_NAVEGADOR = {
   // ── Alta del estudio (/crear-estudio; /login la recupera) ─────────────────
-  // `version`: el alta nueva ('v2'/'v2_prueba', app/crear-estudio/alta-nueva.tsx);
-  // sin ella, la de siempre. La misma marca que `altas_estudio.version`.
+  // `version`: el alta nueva ('v2'/'v2_prueba', app/crear-estudio/alta.tsx);
+  // sin ella, la que hubo hasta el 27-dic-2026. La misma marca que `altas_estudio.version`.
   // `origen_ia`: el asistente de IA que trajo la visita (lib/landing/origen-ia.ts), si lo hubo.
   // `desde` y `version` también en cuenta_creada / email_confirmado / creada: PostHog no guarda nada en el dispositivo (`persistence: 'memory'`),
   // así que cada recarga del alta (volver del correo) es otra persona anónima y el embudo por origen no se puede unir por id.

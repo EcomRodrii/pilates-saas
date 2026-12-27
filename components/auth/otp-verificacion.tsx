@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { OtpInput } from '@/components/auth/otp-input';
+import { Boton } from '@/components/alta/bienvenida/boton';
 import { Input } from '@/components/ui/input';
 import { buzonDe } from '@/lib/alta/buzon';
 import { codigoCompleto, formatearCuentaAtras, LONGITUD_OTP } from '@/lib/otp-utils';
@@ -36,17 +37,15 @@ export interface OtpVerificacionProps {
   verificarAlCompletar?: boolean;
   /** La contraseña elegida ya no está en memoria (se recargó): se vuelve a pedir, para que siga siendo la suya. */
   pedirContrasena?: boolean;
-  /** `alta`: el dibujo del alta de Tentare (components/alta-nueva/foco/alta.css). Mismo comportamiento, otra piel:
+  /** `alta`: el dibujo del alta de Tentare (components/alta/bienvenida/bienvenida.css). Mismo comportamiento, otra piel:
    *  la pantalla que lo incrusta ya pone el título, el email y «Cambiar email». */
   apariencia?: 'panel' | 'alta';
-  /** Cuántas cifras lleva: el alta va llenando su línea de pasos. */
-  onCifras?: (n: number) => void;
 }
 
 type Estado = 'rellenando' | 'verificando' | 'exito' | 'error';
 
 export function OtpVerificacion({
-  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar, pedirContrasena, apariencia = 'panel', onCifras,
+  email, onVerificar, onReenviar, onCambiarEmail, onVerificado, sinTarjeta, sinCabecera, verificarAlCompletar, pedirContrasena, apariencia = 'panel',
 }: OtpVerificacionProps) {
   const [contrasena, setContrasena] = useState('');
   const idContrasena = useId();
@@ -82,7 +81,6 @@ export function OtpVerificacion({
 
   function vaciar() {
     setDigitos(Array(LONGITUD_OTP).fill(''));
-    onCifras?.(0);
   }
 
   async function verificar(codigoAVerificar: string) {
@@ -104,7 +102,7 @@ export function OtpVerificacion({
       // sin tener que limpiar 6 recuadros a mano.
       vaciar();
       // Las casillas estaban deshabilitadas mientras se comprobaba, así que el foco se había perdido.
-      if (apariencia === 'alta') setTimeout(() => document.querySelector<HTMLElement>('.al-cel input')?.focus(), 60);
+      if (apariencia === 'alta') setTimeout(() => document.querySelector<HTMLElement>('.bz-casillas input')?.focus(), 60);
     }
   }
 
@@ -143,7 +141,6 @@ export function OtpVerificacion({
 
   function alCambiar(d: string[]) {
     setDigitos(d);
-    onCifras?.(d.filter(Boolean).length);
     if (estado === 'error') { setEstado('rellenando'); setErrorMsg(''); }
     // Con la sexta cifra se comprueba sola. Solo cuando se COMPLETA
     // en este cambio (no si ya lo estaba), y nunca bloqueado ni con
@@ -157,51 +154,54 @@ export function OtpVerificacion({
   const ocupado = estado === 'verificando' || estado === 'exito';
 
   if (apariencia === 'alta') {
+    const buzon = buzonDe(email);
+    const mal = bloqueado || !!errorMsg;
     const aviso = bloqueado
-      ? 'Demasiados intentos. Pide un código nuevo o vuelve a probar en 15 minutos.'
+      ? 'Demasiados intentos. Pide otro código o vuelve a probar en 15 minutos.'
       : errorMsg
         || (estado === 'verificando' ? 'Comprobando…'
           : estado === 'exito' ? 'Código correcto.'
           : avisoReenvio || (faltaContrasena ? 'Escribe tu contraseña y después el código.' : 'Escríbelo o pégalo: entra solo al completarlo.'));
-    const buzon = buzonDe(email);
     return (
       <>
-        <form className="al-grupo" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
           {pedirContrasena && (
-            <div className="al-campo">
-              <label htmlFor={idContrasena}>Tu contraseña</label>
-              <input
-                id={idContrasena} type="password" autoComplete="new-password" className="al-ent" value={contrasena} data-al-primero="" autoFocus
-                onChange={(e) => setContrasena(e.target.value)} disabled={ocupado}
-              />
-              <p className="al-pista">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe otra que sea segura; si luego no entra, créala desde «¿Olvidaste tu contraseña?».</p>
+            <div style={{ marginBottom: 16 }}>
+              <label className="bz-campo" htmlFor={idContrasena}>
+                <input
+                  id={idContrasena} type="password" autoComplete="new-password" placeholder=" " value={contrasena} data-bz-primero="" autoFocus
+                  onChange={(e) => setContrasena(e.target.value)} disabled={ocupado}
+                />
+                <span>Tu contraseña</span>
+              </label>
+              <p className="bz-nota">La que acabas de elegir (8 caracteres o más). Si no la recuerdas, escribe otra que sea segura; si luego no entra, créala desde «¿Olvidaste tu contraseña?».</p>
             </div>
           )}
-          <div className="al-junto">
-            <OtpInput
-              apariencia="alta" estado={bloqueado ? 'error' : estado} valor={digitos} onCambiar={alCambiar}
-              disabled={ocupado || bloqueado} error={estado === 'error'} autoFocus={!pedirContrasena}
-            />
-            {/* La cuenta atrás, fuera de la zona viva: un lector de pantalla la leería cada segundo. */}
-            <p className={`al-pista${bloqueado || errorMsg ? ' al-err' : ''}`}>
-              <span role="status">{aviso}</span>
-              {bloqueado && <> <span role="timer">Quedan {formatearCuentaAtras(segundosBloqueo)}.</span></>}
-            </p>
-          </div>
-          <button type="submit" className="al-btn al-negro al-lleno" disabled={!codigo || faltaContrasena || ocupado || bloqueado}>
-            {estado === 'verificando' && <span className="al-rueda" aria-hidden />}
-            {estado === 'verificando' ? 'Verificando…' : estado === 'exito' ? 'Verificado' : 'Verificar correo'}
-          </button>
+          <OtpInput
+            apariencia="alta" estado={bloqueado ? 'error' : estado} valor={digitos} onCambiar={alCambiar}
+            disabled={ocupado || bloqueado} error={estado === 'error'} autoFocus={!pedirContrasena}
+          />
+          {/* La cuenta atrás, fuera de la zona viva: un lector de pantalla la leería cada segundo. */}
+          <p className="bz-estado" data-mal={mal || undefined}>
+            <span role="status">{aviso}</span>
+            {bloqueado && <> <span role="timer">Quedan {formatearCuentaAtras(segundosBloqueo)}.</span></>}
+          </p>
+          <Boton
+            type="submit" estado={estado === 'verificando' ? 'gira' : estado === 'exito' ? 'listo' : 'quieto'}
+            disabled={!codigo || faltaContrasena || bloqueado}
+          >
+            Continuar
+          </Boton>
         </form>
         {buzon && (
-          <a className="al-btn al-claro al-lleno" href={buzon.url} target="_blank" rel="noopener noreferrer">Abrir {buzon.nombre}</a>
+          <a className="bz-claro" style={{ marginTop: 10, height: 48, borderRadius: 24 }} href={buzon.url} target="_blank" rel="noopener noreferrer">Abrir {buzon.nombre}</a>
         )}
-        <div>
-          <p className="al-pista">¿No lo ves? Mira en Promociones o en Spam. Caduca en 10 minutos.</p>
-          <button type="button" className="al-txt al-txt-margen" disabled={cooldown > 0 || reenviando || estado === 'exito'} onClick={() => void handleReenviar()}>
-            {reenviando ? 'Enviando…' : cooldown > 0 ? `Reenviar el código en ${formatearCuentaAtras(cooldown)}` : 'Reenviar el código'}
+        <p className="bz-reenvio">
+          ¿No te llega? Mira en Spam o{' '}
+          <button type="button" className="bz-enlace" disabled={cooldown > 0 || reenviando || estado === 'exito'} onClick={() => void handleReenviar()}>
+            {reenviando ? 'enviando otro…' : cooldown > 0 ? `pide otro en ${formatearCuentaAtras(cooldown)}` : 'pide otro código'}
           </button>
-        </div>
+        </p>
       </>
     );
   }

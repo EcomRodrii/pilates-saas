@@ -168,16 +168,18 @@ test('cada paso tiene su texto, distinto de los demás', () => {
   const pasos = ['email_sin_confirmar', 'estudio_sin_crear', 'error_estudio', 'formulario_plan'] as const;
   const asuntos = pasos.map((p) => contenidoRecordatorio(p, alta(), BASE).asunto);
   assert.equal(new Set(asuntos).size, pasos.length);
-  assert.match(contenidoRecordatorio('formulario_plan', alta(), BASE).titular, /plan/);
   assert.match(contenidoRecordatorio('error_estudio', alta(), BASE).parrafos.join(' '), /fallo nuestro/);
   assert.match(contenidoRecordatorio('estudio_sin_crear', alta(), BASE).parrafos.join(' '), /Confirmaste tu email/);
 });
 
-test('el fallo al montar se cuenta distinto si entró con cuenta (no hay pending_studio que lo monte solo)', () => {
-  const registro = contenidoRecordatorio('error_estudio', alta(), BASE).parrafos.join(' ');
-  const conSesion = contenidoRecordatorio('error_estudio', alta({ origen: 'con_sesion' }), BASE).parrafos.join(' ');
-  assert.match(registro, /solos/);
-  assert.match(conSesion, /dos pasos/);
+test('ningún correo promete montar el estudio con datos que aún no se han pedido', () => {
+  // El nombre del estudio se pregunta después del código: a quien se quedó antes no se le puede decir que ya lo contó.
+  for (const p of ['email_sin_confirmar', 'estudio_sin_crear', 'error_estudio', 'formulario_plan'] as const) {
+    const c = contenidoRecordatorio(p, alta({ estudioNombre: null }), BASE);
+    const todo = [c.asunto, c.preheader, c.titular, ...c.parrafos].join(' ');
+    assert.doesNotMatch(todo, /ya nos contaste|nada otra vez|solos/i, p);
+    assert.match(todo, /nombre de tu estudio/, p);
+  }
 });
 
 test('el botón retoma por /login (sirve en cualquier dispositivo) y sin barra doble', () => {
@@ -230,19 +232,14 @@ test('leerEventoProgreso: la versión del alta y la de los textos legales, solo 
   }
 });
 
-test('al alta nueva no se le habla de elegir plan ni de «dos pasos»', () => {
-  for (const version of ['v2', 'v2_prueba'] as const) {
-    for (const foundingGratis of [true, false]) {
-      for (const [paso, origen] of [['formulario_plan', 'con_sesion'], ['error_estudio', 'con_sesion'], ['error_estudio', 'registro'], ['email_sin_confirmar', 'registro'], ['estudio_sin_crear', 'registro']] as const) {
-        const c = contenidoRecordatorio(paso, alta({ origen, version }), BASE, { foundingGratis });
-        const todo = [c.asunto, c.preheader, c.titular, ...c.parrafos, c.boton.texto].join(' ');
-        assert.doesNotMatch(todo, /plan|dos pasos/i, `${version} · ${paso} · ${origen} · gratis=${foundingGratis}: ${todo}`);
-      }
+test('ningún correo habla de elegir plan ni de «dos pasos»: el alta no los tiene', () => {
+  for (const foundingGratis of [true, false]) {
+    for (const paso of ['formulario_plan', 'error_estudio', 'email_sin_confirmar', 'estudio_sin_crear'] as const) {
+      const c = contenidoRecordatorio(paso, alta(), BASE, { foundingGratis });
+      const todo = [c.asunto, c.preheader, c.titular, ...c.parrafos, c.boton.texto].join(' ');
+      assert.doesNotMatch(todo, /plan|dos pasos/i, `${paso} · gratis=${foundingGratis}: ${todo}`);
     }
   }
-  // El alta de siempre sigue igual.
-  assert.match(contenidoRecordatorio('formulario_plan', alta({ origen: 'con_sesion' }), BASE).titular, /elegir tu plan/);
-  assert.match(contenidoRecordatorio('error_estudio', alta({ origen: 'con_sesion' }), BASE).parrafos.join(' '), /dos pasos/);
 });
 
 test('la versión se lee de la fila, y lo que no se reconoce es el alta de siempre', () => {

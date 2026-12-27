@@ -4,15 +4,18 @@
 // instructor tiene además lo de su trabajo, su sede y su cuenta (el equipo, la sede y la cuenta las tiene en «Hoy»).
 
 import { useState } from 'react';
-import { CalendarOff, CalendarCheck, Check, Clock3, LogOut, Settings, type LucideIcon } from 'lucide-react';
+import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
+import { HojaAcciones } from './hojas';
 import { Iniciales, Pantalla } from './piezas';
 import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
+import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
+import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 
 const TRABAJO = [
   { href: '/manager/fichar', texto: 'Fichar', Icono: Clock3 },
@@ -45,8 +48,35 @@ export function Mas() {
           {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         </ul>
       </nav>
-      {sesion.rol === 'INSTRUCTOR' && <DelInstructor />}
+      {sesion.rol === 'INSTRUCTOR' ? <DelInstructor /> : <Ayuda />}
     </Pantalla>
+  );
+}
+
+/** La misma ayuda que tiene el panel en el ordenador: una persona por WhatsApp, las guías y las novedades. Para quien lleva el estudio. */
+function Ayuda() {
+  const { sesion } = useManager();
+  const [abierta, setAbierta] = useState(false);
+  const whatsapp = enlaceWhatsApp(SOPORTE_WHATSAPP, `Hola, soy de ${sesion.estudio || 'mi estudio'} y tengo una duda con Tentare:`);
+  const abrir = (href: string) => { window.open(href, '_blank', 'noopener,noreferrer'); };
+  return (
+    <section className="gm-seccion" aria-label="Ayuda">
+      <button type="button" className="gm-menu-fila" aria-haspopup="dialog" onClick={() => setAbierta(true)}>
+        <CircleHelp aria-hidden size={20} /><span className="gm-menu-texto">Ayuda</span>
+      </button>
+      <HojaAcciones
+        abierta={abierta}
+        titulo="¿Te echamos una mano?"
+        sub="Por WhatsApp te responde una persona del equipo."
+        alCerrar={() => setAbierta(false)}
+        textoCerrar="Cerrar"
+        acciones={[
+          ...(whatsapp ? [{ texto: 'Escríbenos por WhatsApp', alElegir: () => abrir(whatsapp) }] : []),
+          { texto: 'Centro de ayuda', alElegir: () => abrir('/ayuda') },
+          { texto: 'Novedades', alElegir: () => abrir('/ayuda/novedades') },
+        ]}
+      />
+    </section>
   );
 }
 

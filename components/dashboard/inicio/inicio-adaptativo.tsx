@@ -23,7 +23,7 @@ import { puedeMoverDinero, useRol } from '@/lib/permisos';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { useRutaDelEstudio } from '@/components/guia/use-guia-paso-a-paso';
 import { useModulosQueEsperan } from '@/components/modulos/use-modulos-que-esperan';
-import { tarjetasDeConfiguracion, type TarjetaInicio } from '@/lib/inicio/tarjetas-configuracion';
+import { ordenarPorNecesidades, tarjetasDeConfiguracion, type TarjetaInicio } from '@/lib/inicio/tarjetas-configuracion';
 import {
   momentoDelEstudio, tarjetasVisibles, titularInicio, type Accion, type Hechos, type TarjetaContextual,
 } from '@/lib/inicio/motor';
@@ -139,10 +139,12 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   // Lo hecho o saltado desaparece. Con el estudio ya en marcha, las «reglas de serie por revisar» no son
   // una tarea pendiente; y «abrir reservas» lo cubren las tarjetas de arriba, que miran al servidor.
   // «Primeros pasos» ocultados se quedan ocultados.
-  const configurar = !listo || !ruta || ocultada ? [] : tarjetasDeConfiguracion(ruta).filter(t =>
-    t.estado !== 'hecha' && t.estado !== 'saltada' && t.id !== 'lanzamiento' && !(momento === 'en-marcha' && t.id === 'reglas')
+  const porHacer = !listo || !ruta || ocultada ? [] : tarjetasDeConfiguracion(ruta).filter(t =>
+    t.estado !== 'hecha' && t.id !== 'lanzamiento' && !(momento === 'en-marcha' && t.id === 'reglas')
     && (!('href' in t.boton) || abre(t.boton.href)));
-  configurar.sort((a, b) => Number(b.estado === 'ahora') - Number(a.estado === 'ahora') || Number(a.estado === 'bloqueada') - Number(b.estado === 'bloqueada'));
+  // Delante, lo que contestó en «¿Cómo podemos ayudarte?» del alta. Lo saltado no se pierde: se vuelve a ver desde la sección.
+  const configurar = ordenarPorNecesidades(porHacer.filter(t => t.estado !== 'saltada'), studio?.onbPrioridad);
+  const saltadas = porHacer.filter(t => t.estado === 'saltada');
 
   const nombre = studio?.nombre?.trim() || 'Tu estudio';
   const titular = titularInicio(momento ?? 'en-marcha', nombre, p.saludo);
@@ -151,7 +153,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   const abierta = puedeReservar?.estado === 'SI';
   const estado = !momento ? null : abierta ? 'Listo para reservar' : puedeReservar ? 'Todavía no se puede reservar' : null;
   // El botón grande bajo la vista previa: compartir si ya se puede reservar; si no, el siguiente paso.
-  const siguiente = configurar[0];
+  const siguiente = configurar.find(t => t.estado === 'ahora') ?? configurar[0];
   const principal = !preparando ? null : abierta
     ? <button type="button" onClick={() => setCompartir(true)} className={BOTON_PRINCIPAL}>Comparte tu enlace</button>
     : siguiente && 'href' in siguiente.boton ? <Link href={siguiente.boton.href} className={BOTON_PRINCIPAL}>{siguiente.boton.label}</Link> : null;
@@ -196,7 +198,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
 
       {recomendada && <BannerRecomendacion tarjeta={recomendada} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />}
 
-      {configurar.length > 0 && <Configurar tarjetas={configurar} onSaltar={rol === 'PROPIETARIO' ? saltar : null} onCompartir={() => setCompartir(true)} />}
+      {(configurar.length > 0 || (preparando && saltadas.length > 0)) && <Configurar tarjetas={configurar} saltadas={saltadas} onSaltar={rol === 'PROPIETARIO' ? saltar : null} onCompartir={() => setCompartir(true)} />}
 
       {hechas.length > 0 && <YaListo tarjetas={hechas} onOcultar={dirige ? () => aparcar('listo', 'descartar') : null} />}
 
@@ -293,8 +295,8 @@ function YaListo({ tarjetas, onOcultar }: { tarjetas: TarjetaInicio[]; onOcultar
   );
 }
 
-function Seccion({ titulo, total, abierta, onAlternar, maximo, rejilla, children }: {
-  titulo: string; total: number; maximo: number; abierta: boolean; onAlternar: () => void; rejilla?: boolean; children: ReactNode;
+function Seccion({ titulo, total, abierta, onAlternar, maximo, rejilla, pie, children }: {
+  titulo: string; total: number; maximo: number; abierta: boolean; onAlternar: () => void; rejilla?: boolean; pie?: ReactNode; children: ReactNode;
 }) {
   return (
     <section aria-label={titulo} className="flex flex-col gap-3">
@@ -307,6 +309,7 @@ function Seccion({ titulo, total, abierta, onAlternar, maximo, rejilla, children
         )}
       </div>
       <ul className={rejilla ? 'grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3' : cn('divide-y divide-border overflow-hidden rounded-[16px] bg-card', SOMBRA)}>{children}</ul>
+      {pie}
     </section>
   );
 }
@@ -355,11 +358,20 @@ function Contextuales({ titulo, tarjetas, onAparcar, onCompartir }: {
   );
 }
 
-function Configurar({ tarjetas, onSaltar, onCompartir }: { tarjetas: TarjetaInicio[]; onSaltar: ((id: string) => void) | null; onCompartir: () => void }) {
+function Configurar({ tarjetas, saltadas, onSaltar, onCompartir }: {
+  tarjetas: TarjetaInicio[]; saltadas: TarjetaInicio[]; onSaltar: ((id: string) => void) | null; onCompartir: () => void;
+}) {
   const [abierta, setAbierta] = useState(false);
+  const [conSaltadas, setConSaltadas] = useState(false);
+  const visibles = [...(abierta ? tarjetas : tarjetas.slice(0, VISIBLES_CONFIGURAR)), ...(conSaltadas ? saltadas : [])];
   return (
-    <Seccion rejilla titulo="Continúa preparando tu estudio" total={tarjetas.length} maximo={VISIBLES_CONFIGURAR} abierta={abierta} onAlternar={() => setAbierta(v => !v)}>
-      {(abierta ? tarjetas : tarjetas.slice(0, VISIBLES_CONFIGURAR)).map(t => (
+    <Seccion rejilla titulo="Continúa preparando tu estudio" total={tarjetas.length} maximo={VISIBLES_CONFIGURAR} abierta={abierta} onAlternar={() => setAbierta(v => !v)}
+      pie={saltadas.length > 0 && (
+        <button type="button" onClick={() => setConSaltadas(v => !v)} aria-expanded={conSaltadas} className="zona-tactil self-start px-0.5 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+          {conSaltadas ? 'Esconder lo que saltaste' : `Ver lo que saltaste (${saltadas.length})`}
+        </button>
+      )}>
+      {visibles.map(t => (
         <li key={t.id} data-tarjeta-inicio={t.id} className={cn('ic-tarjeta group relative flex min-w-0 flex-col rounded-[20px] bg-card p-[7px]', SOMBRA)}>
           {IMAGEN_DE_TARJETA[t.id] ? <Imagen nombre={IMAGEN_DE_TARJETA[t.id]!} /> : <IlustracionInicio id={t.id} />}
           {t.tareas && (
@@ -368,7 +380,7 @@ function Configurar({ tarjetas, onSaltar, onCompartir }: { tarjetas: TarjetaInic
               Tareas completadas: {t.tareas.hechas} de {t.tareas.total}
             </span>
           )}
-          {onSaltar && t.saltables.length > 0 && (
+          {onSaltar && t.saltables.length > 0 && t.estado !== 'saltada' && (
             <button type="button" onClick={() => t.saltables.forEach(onSaltar)} aria-label={t.id === 'reglas' ? 'Me valen las reglas de serie' : `Saltar: ${t.titulo}`} className="zona-tactil absolute right-4 top-4 inline-flex size-6 items-center justify-center rounded-full bg-white/85 text-[#1b1b1b]/70 shadow-[0_2px_8px_#0000001f]">
               <X size={14} aria-hidden />
             </button>

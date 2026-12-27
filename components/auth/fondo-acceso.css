@@ -7,6 +7,5 @@
    Cada marco dice aquí su color. `:has()` y no una clase: la pantalla cambia de marco sin cambiar de dirección («Entrar con un
    código» es claro) y el color tiene que ir con ella, también mientras carga. */
 html:has(.ln-marco), html:has(.ln-marco) body { background-color: var(--t-ink-950); }
-html:has(.al[data-screen='crear-estudio']), html:has(.al[data-screen='crear-estudio']) body { background-color: #0a0a0a; }
 /* El de la invitación y el correo por confirmar ya pone el de `html` (marco-acceso.css). */
 html:has(.panel-app.marco-acceso[data-shell-nuevo]) body { background-color: #f7f7f7; }

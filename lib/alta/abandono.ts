@@ -21,11 +21,7 @@ import { VERSIONES_ALTA, type VersionAlta } from './embudo.ts';
 
 export type OrigenAlta = 'registro' | 'con_sesion';
 
-/**
- * ¿Es el alta nueva (registro en una pantalla, sin elegir plan)? Su correo no
- * puede hablar de «elegir el plan» ni de «dos pasos, el nombre y el plan»: en
- * esa alta no existen. 'v1' (o desconocida) = el alta de siempre.
- */
+/** ¿Nació con el alta de una sola pantalla? 'v1' (o desconocida) = la que hubo hasta el 21-oct-2026. */
 export function esAltaNueva(version: string | null | undefined): boolean {
   return version === 'v2' || version === 'v2_prueba';
 }
@@ -37,8 +33,8 @@ export function versionDeFila(v: unknown): VersionAlta {
 
 /** Dónde está cada alta, en el orden en que se recorre el alta. */
 export const PASOS_ABANDONO = [
-  'formulario_estudio', // con sesión, en el paso 1: aún no ha escrito el nombre
-  'formulario_plan', // con sesión, pasó al paso del plan y no pulsó «Empezar»
+  'formulario_estudio', // con sesión (Google, Apple): aún no ha escrito el nombre de su estudio
+  'formulario_plan', // con sesión, pulsó con el nombre puesto y no llegó a crearse
   'email_sin_confirmar', // cuenta creada, el código de 6 cifras sin escribir
   'estudio_sin_crear', // email confirmado, el estudio no llegó a montarse
   'error_estudio', // pulsó para montarlo y falló
@@ -47,11 +43,11 @@ export const PASOS_ABANDONO = [
 export type PasoAbandono = (typeof PASOS_ABANDONO)[number];
 
 export const ETIQUETA_PASO: Record<PasoAbandono, string> = {
-  formulario_estudio: 'Paso 1: nombre del estudio',
-  formulario_plan: 'Paso 2: elegir plan',
+  formulario_estudio: 'Entró con su cuenta, sin decir su estudio',
+  formulario_plan: 'Escribió su estudio, sin crearse',
   email_sin_confirmar: 'Código del email sin escribir',
-  estudio_sin_crear: 'Email confirmado, estudio sin montar',
-  error_estudio: 'Falló al montar el estudio',
+  estudio_sin_crear: 'Email confirmado, sin crear el estudio',
+  error_estudio: 'Falló al crear el estudio',
   terminada: 'Terminada',
 };
 
@@ -74,7 +70,7 @@ export interface AltaEstudio {
   recordatorioPaso: string | null;
   recordatorioIntentos: number;
   recordatorioDescartado: string | null;
-  /** Con qué alta empezó (`altas_estudio.version`): cambia lo que se le puede decir. */
+  /** Con qué alta empezó (`altas_estudio.version`). */
   version: VersionAlta;
 }
 
@@ -172,39 +168,36 @@ export interface ContenidoRecordatorio {
  * Todos los botones van a /login, y es a propósito: es la única puerta que
  * retoma el alta en CUALQUIER dispositivo. Con el email sin confirmar enseña
  * la pantalla del código con «Reenviar código» (el de ayer caducó a los
- * minutos); confirmado, monta el estudio solo con `pending_studio`; y sin
- * estudio ni `pending_studio` (Google) manda a /crear-estudio con la sesión
+ * minutos); confirmado y sin estudio, lleva a «Tu estudio» con la sesión
  * abierta. /crear-estudio a pelo obligaría a rellenar todo otra vez en otro
  * móvil, y una contraseña nueva ahí NO cambia la de una cuenta sin confirmar.
+ *
+ * El nombre del estudio se pregunta DESPUÉS del código (27-dic-2026): ningún
+ * texto dice que «se monta solo con lo que ya nos contaste», porque a quien se
+ * quedó en el código todavía no se le ha preguntado nada.
  */
 export function contenidoRecordatorio(
   paso: Exclude<PasoAbandono, 'terminada' | 'formulario_estudio'>,
-  alta: Pick<AltaEstudio, 'estudioNombre' | 'origen'> & { version?: VersionAlta | null },
+  alta: Pick<AltaEstudio, 'estudioNombre'>,
   baseUrl: string,
   /** Founding Studio gratis para las altas nuevas (lib/alta/founding-gratis-alta.ts):
-   *  ya no hay prueba ni plan que elegir, se empieza gratis. */
+   *  no hay prueba, se empieza gratis. */
   { foundingGratis = false }: { foundingGratis?: boolean } = {},
 ): ContenidoRecordatorio {
   const estudio = alta.estudioNombre?.trim() || 'tu estudio';
   const href = `${baseUrl.replace(/\/+$/, '')}/login`;
   const nota = 'Es el único correo que te mandamos sobre esto. Si no fuiste tú, ignóralo.';
-  // El alta nueva (PR-2) no tiene paso del plan: es una pantalla con el nombre,
-  // el email y la contraseña. Con la sesión ya abierta, ni eso: solo el nombre.
-  // Así que a quien empezó por ella no se le habla de «elegir el plan» ni de
-  // «dos pasos». Tampoco se le cuentan pasos: con el interruptor en «prueba»,
-  // /login la puede llevar al alta de siempre, que sí tiene dos.
-  const nueva = esAltaNueva(alta.version);
-  const terminarlo = 'Entra con tu cuenta y te llevamos al alta para terminarlo.';
+  const seguir = 'Entra con tu cuenta y sigues donde lo dejaste: el nombre de tu estudio y poco más. Es menos de un minuto.';
 
   switch (paso) {
     case 'email_sin_confirmar':
       return {
         asunto: `Te falta un código para abrir ${estudio}`,
-        preheader: 'Pide un código nuevo y tu estudio queda montado con lo que ya nos contaste.',
+        preheader: 'Pide un código nuevo y sigue donde lo dejaste: es menos de un minuto.',
         titular: 'Te falta confirmar tu email',
         parrafos: [
           `Empezaste a dar de alta ${estudio} en Tentare y te mandamos un código de 6 cifras para confirmar tu email. Ese código caduca a los pocos minutos, así que lo más fácil es pedir uno nuevo.`,
-          'Entra con tu email y la contraseña que elegiste, pulsa «Reenviar código» y, al escribirlo, montamos tu estudio con lo que ya nos contaste. No tienes que rellenar nada otra vez.',
+          'Entra con tu email y la contraseña que elegiste, pulsa «Reenviar código» y escríbelo. Después solo queda el nombre de tu estudio y poco más.',
         ],
         boton: { href, texto: 'Pedir un código nuevo' },
         nota: 'Es el único correo que te mandamos sobre esto. Si no fuiste tú, ignóralo: sin el código, la cuenta no se activa.',
@@ -212,69 +205,32 @@ export function contenidoRecordatorio(
     case 'estudio_sin_crear':
       return {
         asunto: `${estudio} está a un paso de estar listo`,
-        preheader: 'Tu email ya está confirmado: entra y lo terminamos solos.',
+        preheader: 'Tu email ya está confirmado: queda menos de un minuto.',
         titular: 'Tu estudio está a un paso',
-        parrafos: [
-          `Confirmaste tu email, pero ${estudio} no llegó a montarse.`,
-          'Entra con tu cuenta y lo terminamos solos, con lo que ya nos contaste: no tienes que rellenar nada otra vez.',
-        ],
+        parrafos: [`Confirmaste tu email, pero ${estudio} no llegó a crearse.`, seguir],
         boton: { href, texto: 'Entrar y terminarlo' },
         nota,
       };
     case 'error_estudio':
       return {
-        asunto: `No pudimos montar ${estudio}: ya puedes terminarlo`,
+        asunto: `No pudimos crear ${estudio}: ya puedes terminarlo`,
         preheader: 'Fue un fallo nuestro, no tuyo. Entra y lo terminamos.',
-        titular: 'Algo falló al montar tu estudio',
-        parrafos: [
-          `Pulsaste para montar ${estudio} y algo falló de nuestro lado. Fue un fallo nuestro, no tuyo.`,
-          alta.origen === 'registro'
-            ? 'Entra con tu cuenta y lo intentamos de nuevo solos, con lo que ya nos contaste: no tienes que rellenar nada otra vez.'
-            : nueva ? terminarlo : 'Entra con tu cuenta y te llevamos al alta: son dos pasos, el nombre y el plan.',
-        ],
+        titular: 'Algo falló al crear tu estudio',
+        parrafos: [`Pulsaste para crear ${estudio} y algo falló de nuestro lado. Fue un fallo nuestro, no tuyo.`, seguir],
         boton: { href, texto: 'Entrar y terminarlo' },
         nota,
       };
     case 'formulario_plan':
-      if (nueva) {
-        // Con la sesión abierta pulsó «Crear mi estudio» y no llegó a montarse
-        // (cerró antes de que terminara). Ni plan ni pasos que contar.
-        return {
-          asunto: `Te falta un paso para montar ${estudio}`,
-          preheader: foundingGratis ? 'Empiezas gratis, sin tarjeta.' : `Son ${TRIAL_DIAS} días gratis, sin tarjeta.`,
-          titular: 'Te falta un paso',
-          parrafos: [
-            `Empezaste a montar ${estudio} en Tentare, pero no llegaste a terminar el alta.`,
-            foundingGratis
-              ? `Empiezas gratis, con todo menos varias sedes, sin tarjeta y sin permanencia. ${terminarlo}`
-              : `Son ${TRIAL_DIAS} días gratis, sin tarjeta y sin permanencia. ${terminarlo}`,
-          ],
-          boton: { href, texto: 'Terminar el alta' },
-          nota,
-        };
-      }
-      if (foundingGratis) {
-        return {
-          asunto: `Te falta un paso para montar ${estudio}`,
-          preheader: 'Empiezas gratis, sin tarjeta.',
-          titular: 'Te falta un paso',
-          parrafos: [
-            `Empezaste a montar ${estudio} en Tentare, pero no llegaste a terminar el alta.`,
-            'Empiezas gratis, con todo menos varias sedes, sin tarjeta y sin permanencia. Entra con tu cuenta y te llevamos al alta: son dos pasos, el nombre y el plan.',
-          ],
-          boton: { href, texto: 'Terminar el alta' },
-          nota,
-        };
-      }
+      // Con la sesión ya abierta pulsó para crearlo y no llegó a terminar.
       return {
-        asunto: `Te falta elegir plan para ${estudio}`,
-        preheader: `Son ${TRIAL_DIAS} días gratis, sin tarjeta.`,
-        titular: 'Te falta elegir tu plan',
+        asunto: `Te falta un paso para crear ${estudio}`,
+        preheader: foundingGratis ? 'Empiezas gratis, sin tarjeta.' : `Son ${TRIAL_DIAS} días gratis, sin tarjeta.`,
+        titular: 'Te falta un paso',
         parrafos: [
-          `Empezaste a montar ${estudio} en Tentare, pero no llegaste a elegir el plan de prueba.`,
-          `Son ${TRIAL_DIAS} días gratis, sin tarjeta y sin permanencia, y puedes cambiar de plan cuando quieras. Entra con tu cuenta y te llevamos al alta: son dos pasos, el nombre y el plan.`,
+          `Empezaste a crear ${estudio} en Tentare, pero no llegaste a terminar el alta.`,
+          `${foundingGratis ? 'Empiezas gratis, con todo menos varias sedes, sin tarjeta y sin permanencia.' : `Son ${TRIAL_DIAS} días gratis, sin tarjeta y sin permanencia.`} ${seguir}`,
         ],
-        boton: { href, texto: 'Elegir mi plan' },
+        boton: { href, texto: 'Terminar el alta' },
         nota,
       };
   }

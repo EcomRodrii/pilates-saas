@@ -38,9 +38,10 @@ test('las 39 secciones del OS original están completas, ordenadas y con hash í
   }
 });
 
-test('las 138 referencias detectadas antes del cambio siguen existiendo y apuntan al índice compatible', () => {
+// Eran 138: el alta nueva (27-dic-2026) borró tres pruebas que la citaban y las sustituyen dos.
+test('las 137 referencias detectadas antes del cambio siguen existiendo y apuntan al índice compatible', () => {
   const baseline = JSON.parse(read('docs/agent-knowledge/references-v1.json')) as { files: string[] };
-  assert.equal(baseline.files.length, 138);
+  assert.equal(baseline.files.length, 137);
   for (const path of baseline.files) {
     const content = read(path);
     assert.match(content, /tentare-os\.md|CLAUDE\.md|AGENTS\.md|\.claude\/agents|\.claude\/skills|skills-lock/, `${path}: referencia previa desaparecida`);

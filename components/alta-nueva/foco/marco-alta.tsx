@@ -1,8 +1,8 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El marco del alta, el mismo de «Crea tu estudio» a «¡Listo!» de la primera clase: cabecera, línea
-// de horario con los cinco pasos, la app del estudio montándose y la hoja blanca
+// El marco de «Tu primera clase» en modo foco: cabecera, línea
+// de horario con los pasos, la app del estudio montándose y la hoja blanca
 // con la pregunta. Los estilos, en alta.css.
 //
 // · La primera vez se pinta en el servidor y tiene que valer SIN JavaScript
@@ -19,8 +19,6 @@ import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { conMenosMovimiento, type Paso } from './use-paso';
 
-export const PASOS_DEL_ALTA = ['Cuenta', 'Estudio', 'Horario', 'Clientes', 'Marca'] as const;
-
 const ANCHO_DE_ESCRITORIO = 900;
 const HOJA_MS = 620;
 
@@ -33,10 +31,10 @@ export interface PropsMarcoAlta {
   /** Identifica la pantalla: al cambiar, la hoja vuelve arriba. */
   pantalla: string;
   paso: Paso;
-  /** Los pasos de la línea. Sin decir nada, los del alta. */
-  pasos?: readonly string[];
+  /** Los pasos de la línea. */
+  pasos: readonly string[];
   /** Para qué son esos pasos, para quien no ve la línea. */
-  etiquetaPasos?: string;
+  etiquetaPasos: string;
   /** Si se abre por encima de una pantalla del panel: es un diálogo con este nombre, y la página ya tiene su `<main>`. */
   dialogo?: string;
   /** En cuál de los pasos va (desde 0); el siguiente al último = terminado, la línea en verde. */
@@ -58,7 +56,7 @@ export interface PropsMarcoAlta {
 }
 
 export function MarcoAlta({
-  pantalla, paso, pasos = PASOS_DEL_ALTA, etiquetaPasos = 'Pasos para crear tu estudio', dialogo, indice, parte = 0, suColor = null,
+  pantalla, paso, pasos, etiquetaPasos, dialogo, indice, parte = 0, suColor = null,
   escena, escenaViva = false, salida, mensajeWhatsApp, desvela = '', fiesta, screen, children,
 }: PropsMarcoAlta) {
   const raiz = useRef<HTMLDivElement>(null);

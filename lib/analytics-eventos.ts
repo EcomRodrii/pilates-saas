@@ -53,7 +53,7 @@ export type EventoAnalitica =
   //   asistente terminado → horario creado → primera reserva
   //
   // No se añade un evento por cada paso del asistente a propósito: el progreso
-  // ya se recupera de `borrador-wizard` y lo que importa medir es dónde se cae
+  // no hace falta reconstruirlo y lo que importa medir es dónde se cae
   // del EMBUDO, no cuántas veces tocó un botón.
   | {
       nombre: 'onboarding_completado';

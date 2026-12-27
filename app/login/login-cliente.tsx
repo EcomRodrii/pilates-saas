@@ -1,5 +1,6 @@
 'use client';
 
+import { vieneDelAlta } from '@/lib/alta/desde-el-alta';
 import { METADATO_PLAN, destinoConIntencion, guardarParaVolver, intencionDe, intencionDelMetadato, recogerAlVolver, alAlta, type IntencionPlan } from '@/lib/alta/intencion-plan';
 import { useState, useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
@@ -107,10 +108,12 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
 
   // El plan elegido en la web antes de pasar por aquí (ver lib/alta/intencion-plan.ts).
   const planElegido = useRef<IntencionPlan | null>(null);
+  const planDeLaUrl = useRef<IntencionPlan | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const vuelta = recogerAlVolver();
     planElegido.current = intencionDe(q.get('plan'), q.get('intervalo')) ?? vuelta ?? planElegido.current;
+    planDeLaUrl.current = planElegido.current;
   }, []);
 
   // La pantalla de Tentare Manager a la que se iba: del enlace o, al volver de Google o Apple, de lo guardado al irse.
@@ -245,12 +248,14 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       // ya no pide teléfono, pero las metadatas escritas por la versión
       // anterior siguen llegando con él hasta que se consuman.
       const pending = user.user_metadata?.pending_studio as
-        | { nombre: string; ciudad?: string; telefono?: string; comoNosConocio?: string; plan?: 'BASE' | 'ESTUDIO' | 'CADENA' }
+        | { nombre?: string; ciudad?: string; telefono?: string; comoNosConocio?: string; plan?: 'BASE' | 'ESTUDIO' | 'CADENA' }
         | undefined;
       // Con el alta pendiente, el plan puede venir solo en la cuenta (enlace del correo).
       if (pending) planElegido.current ??= intencionDelMetadato(user.user_metadata?.[METADATO_PLAN]);
-      if (pending) {
-        const newStudio = await dbCreateStudio({ ...pending, ownerAuthUserId: user.id });
+      // Sin nombre (el alta de hoy lo pide después del código) no hay nada que montar aquí: más abajo, `cuenta-nueva` la lleva a ponérselo.
+      const nombrePendiente = typeof pending?.nombre === 'string' ? pending.nombre.trim() : '';
+      if (pending && nombrePendiente) {
+        const newStudio = await dbCreateStudio({ ...pending, nombre: nombrePendiente, ownerAuthUserId: user.id });
         // ⚠️ La metadata SOLO se limpia si el estudio se creó de verdad. Antes
         // se borraba pasara lo que pasara: un fallo aquí (red, RLS, la misma
         // condición de carrera que ya reintenta dbCreateStudio por dentro)
@@ -443,10 +448,21 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       if (resultado?.tipo === 'cuenta-nueva') {
         // Se dice antes de saltar: sin aviso, entrar con Google y acabar en «Crea tu estudio» parecía que la página se recargaba sola.
         setError('');
-        setInfo('Esta cuenta todavía no tiene un estudio en Tentare. Te llevamos a crearlo…');
-        await new Promise<void>(seguir => setTimeout(seguir, 1800));
-        window.location.href = alAlta(planElegido.current);
+        // Quien venía del alta (Google o Apple) ya sabe adónde va: directa.
+        if (vieneDelAlta()) setInfo('Preparando tu estudio…');
+        else {
+          setInfo('Esta cuenta todavía no tiene un estudio en Tentare. Te llevamos a crearlo…');
+          await new Promise<void>(seguir => setTimeout(seguir, 1800));
+        }
+        const alta = alAlta(planElegido.current);
+        window.location.href = `${alta}${alta.includes('?') ? '&' : '?'}sesion=1`;
         return;
+      }
+      // Ya tiene estudio y le quedaba un alta sin nombre: se creó por otro lado. Se olvida, o cada acceso la llevaría a pagar.
+      const restos = user.user_metadata?.pending_studio as { nombre?: unknown } | null | undefined;
+      if (resultado?.tipo === 'entra' && restos && !(typeof restos.nombre === 'string' && restos.nombre.trim())) {
+        await supabase.auth.updateUser({ data: { pending_studio: null, [METADATO_PLAN]: null } }).catch(() => undefined);
+        planElegido.current = planDeLaUrl.current;
       }
       window.location.href = destinoConIntencion(resultado?.destino, planElegido.current);
     });

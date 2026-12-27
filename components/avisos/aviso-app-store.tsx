@@ -31,8 +31,9 @@ export function AvisoAppStore({ rol }: { rol: string | null | undefined }) {
       role="status"
       aria-label="Aviso: la app de Tentare"
       data-testid="aviso-app-store"
-      // Mientras sale el recorrido rápido espera: en el móvil tapa la barra que el recorrido señala.
-      className="[body:has([data-testid=recorrido-rapido])_&]:hidden fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl sm:right-auto sm:max-w-sm lg:left-[236px]"
+      // Mientras sale el recorrido rápido espera: en el móvil tapa la barra que el recorrido señala. Y mientras el estudio se
+      // prepara (`data-momento`, inicio-adaptativo.tsx): sus clientes aún no pueden reservar, y tapa la primera tarjeta.
+      className="[body:has([data-testid=recorrido-rapido])_&]:hidden [body:has([data-momento=cargando],[data-momento=configurando],[data-momento=lista])_&]:hidden fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl sm:right-auto sm:max-w-sm lg:left-[236px]"
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background">
         <Smartphone size={18} aria-hidden />

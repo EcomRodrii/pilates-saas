@@ -10,6 +10,7 @@
 // si le falta el segundo paso, ha perdido el acceso o es otra la sede, se atiende entonces. Nada de esto da permiso: cada
 // ruta del servidor lo mira por su cuenta. Sin red se queda así, y cada pantalla dice que puede no estar al día.
 
+import { soltarEntrada } from '@/lib/alta/entrada-panel';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/db/supabase';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
@@ -193,6 +194,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
   }, [abrir]);
   // Sin red o con el servidor caído se vuelve a probar solo: en un kiosco no hay nadie que toque «Reintentar».
   const porComprobar = arranque.tipo === 'listo' && arranque.porComprobar === true;
+  // Recién creado el estudio, se llega con el dibujo de la entrada puesto (lib/alta/entrada-panel.ts): fuera cuando hay algo debajo.
+  const mirando = arranque.tipo === 'mirando';
+  useEffect(() => { if (!mirando) soltarEntrada(); }, [mirando]);
   useReintentarSinConexion(arranque.tipo === 'sin-red' || arranque.tipo === 'error' || porComprobar, arrancar);
 
   useEffect(() => {
