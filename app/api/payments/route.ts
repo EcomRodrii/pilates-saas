@@ -12,6 +12,7 @@ import {
 } from "@/lib/payments/lectura";
 import { transaccionStripe, type ReciboPayments } from "@/lib/payments/modelo";
 import { claveSandbox } from "@/lib/payments/sandbox";
+import { datosDeCuenta } from "@/lib/payments/estado-cuenta";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 export async function GET(req: NextRequest) {
@@ -60,16 +61,8 @@ export async function GET(req: NextRequest) {
       return respuestaPayments({
         conectada: true,
         modoPrueba: studio?.pagos_modo_prueba === true,
-        cobrosActivos: a.charges_enabled,
+        ...datosDeCuenta(a),
         ingresosActivos: a.payouts_enabled,
-        faltan: [
-          ...new Set([
-            ...(a.requirements?.currently_due ?? []),
-            ...(a.requirements?.past_due ?? []),
-          ]),
-        ],
-        pendienteVerificacion: a.requirements?.pending_verification ?? [],
-        motivo: a.requirements?.disabled_reason ?? null,
         metodos: [
           {
             nombre: "Tarjeta",

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { estadoDeCuenta } from "./estado-cuenta.ts";
+import { datosDeCuenta, estadoDeCuenta } from "./estado-cuenta.ts";
 
 const base = { conectada: true, cobrosActivos: false, faltan: [] as string[], pendienteVerificacion: [] as string[], motivo: null as string | null, modoPrueba: false };
 
@@ -18,4 +18,18 @@ test("con el modo de prueba activo no se anuncia que se aceptan pagos", () => {
   const v = estadoDeCuenta({ ...base, cobrosActivos: true, modoPrueba: true });
   assert.equal(v.tono, "aviso");
   assert.doesNotMatch(v.titulo, /Aceptas pagos/);
+});
+
+test("sin la tarjeta activa no se anuncia que se aceptan pagos", () => {
+  for (const card_payments of [undefined, "inactive", "pending"]) {
+    const v = estadoDeCuenta({ conectada: true, modoPrueba: false, ...datosDeCuenta({ charges_enabled: true, capabilities: { card_payments } }) });
+    assert.doesNotMatch(v.titulo, /Aceptas pagos/);
+  }
+});
+
+test("lo que sale de la ruta para fuera de Payments no lleva datos de Stripe", () => {
+  const v = estadoDeCuenta({ conectada: true, modoPrueba: false, ...datosDeCuenta({
+    charges_enabled: false, requirements: { currently_due: ["individual.id_number"], disabled_reason: "requirements.past_due" },
+  }) });
+  assert.doesNotMatch(JSON.stringify(v), /individual|id_number|past_due/);
 });

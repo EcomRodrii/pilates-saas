@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+import { estadoDeCuenta } from "../lib/payments/estado-cuenta";
 
 // Los cuatro estados de Configuración › Pagos en un estudio que no es el piloto. Datos inventados.
 test.setTimeout(240_000);
@@ -118,7 +119,7 @@ async function montar(page: Page, estado: keyof typeof ESTADOS, rol = "PROPIETAR
         owner_auth_user_id: rol === "PROPIETARIO" ? AUTH_UID : "otra_propietaria",
       }),
     );
-  await page.route("**/api/integrations/stripe/cuenta-estado", (route) => json(route, { ...e.cuenta, modoPrueba: false }));
+  await page.route("**/api/integrations/stripe/cuenta-estado", (route) => json(route, estadoDeCuenta({ ...e.cuenta, modoPrueba: false })));
   await page.route("**/api/payments**", (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.endsWith("/modo-prueba"))
@@ -182,26 +183,30 @@ for (const movil of [false, true])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
 
-// Fuera del piloto, con Stripe ya conectado: se dice el estado real y no se abre Payments.
-for (const [estado, titulo] of [
-  ["activo", "Stripe conectado · Aceptas pagos"],
-  ["pendiente", "Stripe conectado, pero todavía no aceptas pagos"],
-  // El modo de prueba no existe fuera del piloto: aunque la marca esté puesta, sus cobros siguen.
-  ["prueba", "Stripe conectado · Aceptas pagos"],
-] as const)
-  test(`Founding conectado, ${estado}`, async ({ page }) => {
-    STUDIO_ID = "studio-founding-e2e";
-    await montar(page, estado);
-    await expect(page.getByTestId("sin-payments")).toContainText(titulo, { timeout: 200000 });
-    await expect(page.getByTestId("tentare-payments")).toHaveCount(0);
-    await expect(aviso(page)).toHaveCount(0);
-  });
+// Fuera del piloto, con Stripe ya conectado: se dice el estado real y no se abre Payments, en los dos anchos.
+// «sandbox» es la marca del modo de prueba de pagos (no la prueba gratuita de Tentare): fuera del piloto no para cobros.
+for (const movil of [false, true])
+  for (const [estado, nombre, titulo] of [
+    ["activo", "activo", "Stripe conectado · Aceptas pagos"],
+    ["pendiente", "pendiente", "Stripe conectado, pero todavía no aceptas pagos"],
+    ["prueba", "con la marca de sandbox", "Stripe conectado · Aceptas pagos"],
+  ] as const)
+    test(`Founding conectado, ${nombre}, en ${movil ? "móvil" : "escritorio"}`, async ({ page }) => {
+      STUDIO_ID = "studio-founding-e2e";
+      await page.setViewportSize(movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
+      await montar(page, estado);
+      await expect(page.getByTestId("sin-payments")).toContainText(titulo, { timeout: 200000 });
+      await expect(page.getByTestId("tentare-payments")).toHaveCount(0);
+      await expect(aviso(page)).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
 
 test("Founding en escritorio, sin conectar", async ({ page }) => {
   STUDIO_ID = "studio-founding-e2e";
   await page.setViewportSize({ width: 1440, height: 1000 });
   await montar(page, "sin-conexion");
   await expect(page.getByTestId("sin-payments")).toContainText("Stripe sin conectar", { timeout: 200000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 for (const estudio of ["studio-1", "studio-founding-e2e"])

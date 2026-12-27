@@ -31,3 +31,19 @@ export function estadoDeCuenta(
     return { tono: "aviso", titulo: "Stripe está revisando tu cuenta: todavía no aceptas pagos", detalle: "No tienes que enviar nada más hasta que Stripe lo pida.", accion: "revisar" };
   return { tono: "error", titulo: "Stripe conectado, pero los pagos están restringidos", detalle: "Entra en tu cuenta de Stripe para ver qué necesita.", accion: "stripe" };
 }
+
+interface CuentaStripe {
+  charges_enabled: boolean;
+  capabilities?: { card_payments?: string } | null;
+  requirements?: { currently_due?: string[] | null; past_due?: string[] | null; pending_verification?: string[] | null; disabled_reason?: string | null } | null;
+}
+
+/** Lo que se lee de la cuenta. «Cobros activos» exige las dos cosas que Stripe confirma: cargos y tarjeta. */
+export function datosDeCuenta(a: CuentaStripe): Pick<EstadoCuentaPayments, "cobrosActivos" | "faltan" | "pendienteVerificacion" | "motivo"> {
+  return {
+    cobrosActivos: a.charges_enabled && a.capabilities?.card_payments === "active",
+    faltan: [...new Set([...(a.requirements?.currently_due ?? []), ...(a.requirements?.past_due ?? [])])],
+    pendienteVerificacion: a.requirements?.pending_verification ?? [],
+    motivo: a.requirements?.disabled_reason ?? null,
+  };
+}

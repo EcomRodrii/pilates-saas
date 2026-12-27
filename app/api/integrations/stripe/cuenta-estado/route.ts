@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from "@/lib/db/supabase-admin";
 import { puedeVerFinanzas } from "@/lib/permisos-reglas";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { clientePayments, respuestaPayments } from "@/lib/payments/servidor";
+import { datosDeCuenta, estadoDeCuenta } from "@/lib/payments/estado-cuenta";
 
 export const dynamic = "force-dynamic";
 
@@ -24,15 +25,10 @@ export async function GET(req: NextRequest) {
   if (!studio?.stripe_account_id) return respuestaPayments({ error: "Conecta primero la cuenta del estudio." }, 409);
   try {
     const a = await clientePayments().accounts.retrieve(studio.stripe_account_id);
-    return respuestaPayments({
-      conectada: true,
-      cobrosActivos: a.charges_enabled,
-      faltan: [...new Set([...(a.requirements?.currently_due ?? []), ...(a.requirements?.past_due ?? [])])],
-      pendienteVerificacion: a.requirements?.pending_verification ?? [],
-      motivo: a.requirements?.disabled_reason ?? null,
-      // Fuera de Payments no hay modo de prueba: los cobros de estos estudios no se paran nunca por él.
-      modoPrueba: false,
-    });
+    // Solo la frase ya decidida: ni identificadores, ni lo que Stripe pide, ni sus motivos.
+    // Fuera de Payments no hay modo de prueba: los cobros de estos estudios no se paran nunca por él.
+    const { tono, titulo, detalle, accion } = estadoDeCuenta({ conectada: true, modoPrueba: false, ...datosDeCuenta(a) });
+    return respuestaPayments({ tono, titulo, detalle, accion });
   } catch {
     return respuestaPayments({ error: "No se pudo consultar Stripe" }, 502);
   }
