@@ -34,6 +34,7 @@ import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { tieneFeature } from '@/lib/billing/entitlements';
 import { fetchThemePublicado, publicarThemeApi } from '@/lib/api-client';
+import { activacionPendiente, aparienciaAplicada } from '@/lib/theme-publicar-campos';
 import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
 import type { ThemeConfig } from '@/lib/theme-schema';
 import { btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
@@ -324,7 +325,7 @@ export function EditorAparienciaApp() {
   const inicial = borradorDe(publicado);
   const cambios = [
     borrador.primary !== inicial.primary || borrador.secondary !== inicial.secondary ? 'colores' : null,
-    !mismaApp(borrador.app, inicial.app) ? 'estilo' : null,
+    !mismaApp(borrador.app, inicial.app) || (publicado && activacionPendiente(publicado)) ? 'estilo' : null,
   ].filter(Boolean);
   const coloresValidos = [borrador.primary, borrador.secondary, borrador.app.acento, borrador.app.botonColor].every(c => c === undefined || HEX.test(c));
   const puedePublicar = soyPropietaria && incluidoEnPlan && cambios.length > 0 && coloresValidos && !publicando;
@@ -342,7 +343,7 @@ export function EditorAparienciaApp() {
       const res = await publicarThemeApi({
         ...(borrador.primary !== publicado.primary ? { primary: borrador.primary } : {}),
         ...(borrador.secondary !== publicado.secondary ? { secondary: borrador.secondary } : {}),
-        ...(!mismaApp(borrador.app, inicial.app) ? { appAlumna: borrador.app } : {}),
+        ...(!mismaApp(borrador.app, inicial.app) || !aparienciaAplicada(publicado) ? { appAlumna: borrador.app } : {}),
       });
       if (!res.ok) {
         setAviso({ tipo: 'error', texto: res.errores[0]?.mensaje ?? 'Ese color no tiene contraste suficiente para leerse encima.' });

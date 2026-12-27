@@ -38,7 +38,7 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad, dest
               cuando={proxima.enCurso
                 ? `Hasta las ${horaFin(proxima.clase.hora, proxima.clase.duracionMin)}`
                 : `${proxima.clase.fecha === hoy ? 'Hoy' : etiquetaDia(proxima.clase.fecha)}, ${proxima.clase.hora}`}
-              texto="Ver reserva" destino={href('/mis-reservas/' + proxima.reservaId)}
+              principal texto="Ver reserva" destino={href('/mis-reservas/' + proxima.reservaId)}
             />
           ) : (
             <div className="tarjeta-vacia">

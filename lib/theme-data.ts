@@ -34,6 +34,7 @@ import {
   soloLoEnviado,
   type CamposPublicables,
   conSenalDeApariencia,
+  conAparienciaRecuperada,
 } from '@/lib/theme-publicar-campos';
 import { esFaviconDelEstudio } from '@/lib/theme-favicon';
 import { mismoWidgetWeb, type WidgetWeb } from '@/lib/reservar/estilo-web-tipos';
@@ -86,8 +87,12 @@ export const getThemePublicado = cache(async (studioId: string): Promise<ThemeCo
     .select('config_published')
     .eq('studio_id', studioId)
     .maybeSingle();
-  if (data?.config_published) return sanearFavicon(resolveTheme(data.config_published), studioId);
-  return themeDesdePreset(admin, studioId);
+  if (!data?.config_published) return themeDesdePreset(admin, studioId);
+  const publicado = sanearFavicon(resolveTheme(data.config_published), studioId);
+  if (publicado.appAlumnaServidor === 1) return publicado;
+  // Sin señal: solo entonces se mira cuándo nació el estudio. Si no se puede leer, queda como estaba.
+  const { data: estudio } = await admin.from('studios').select('creado_en').eq('id', studioId).maybeSingle();
+  return conAparienciaRecuperada(publicado, estudio?.creado_en as string | null | undefined);
 });
 
 /**

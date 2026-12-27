@@ -18,6 +18,7 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useStudio } from '@/lib/studio-context';
 import { tieneFeature } from '@/lib/billing/entitlements';
 import { fetchThemeParaEditar, publicarThemeApi } from '@/lib/api-client';
+import { activacionPendiente, aparienciaAplicada } from '@/lib/theme-publicar-campos';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { ESTILOS, TIPOGRAFIAS, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
 import { PALETAS } from '@/lib/apariencia/paletas';
@@ -58,7 +59,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
 
   const b = hist?.presente ?? null;
   const inicial = useMemo(() => (publicado ? borradorDe(publicado) : null), [publicado]);
-  const hayCambios = !!b && !!inicial && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app));
+  const hayCambios = !!b && !!inicial && !!publicado && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app) || activacionPendiente(publicado));
   const coloresValidos = !!b && [b.primary, b.secondary, b.app.acento, b.app.botonColor].every((c) => c === undefined || HEX.test(c));
   const incluidoEnPlan = !!studio && tieneFeature(studio, 'marca');
   const css = useMemo(
@@ -80,7 +81,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
       const res = await publicarThemeApi({
         ...(b.primary !== publicado.primary ? { primary: b.primary } : {}),
         ...(b.secondary !== publicado.secondary ? { secondary: b.secondary } : {}),
-        ...(!mismaApp(b.app, inicial.app) ? { appAlumna: b.app } : {}),
+        ...(!mismaApp(b.app, inicial.app) || !aparienciaAplicada(publicado) ? { appAlumna: b.app } : {}),
       });
       if (!res.ok) throw new Error(res.errores[0]?.mensaje ?? 'Ese color no tiene contraste suficiente para leerse encima.');
       setPublicado(res.theme);
