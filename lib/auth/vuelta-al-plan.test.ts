@@ -21,7 +21,7 @@ test('el enlace entra por el login del panel, desde cualquiera de las direccione
 
 test('solo vale ese destino: nada de redirección abierta', () => {
   assert.equal(esDestinoPlan(DESTINO_PLAN), true);
-  for (const malo of [null, '', '/configuracion', '/configuracion?tab=plan&x=1', '/configuracion?tab=plan/../..', 'https://malo.example',
+  for (const malo of [null, '', '/configuracion', '/configuracion?tab=plan&x=1', `${DESTINO_PLAN}/../..`, 'https://malo.example',
     '//malo.example', '/\\malo.example', 'https://admin.tentare.app/configuracion?tab=plan', 'javascript:alert(1)']) {
     assert.equal(esDestinoPlan(malo), false, String(malo));
   }
