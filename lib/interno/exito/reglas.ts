@@ -64,7 +64,7 @@ export interface RenovacionCerca {
 }
 export interface VisitasSinContratar { estudioId: string; nombre: string; diasConVisita14d: number }
 export interface SinUso { estudioId: string | null; nombre: string; plan: string | null; eurosMes: number; diasSinEntrar: number }
-export interface LimiteSuperado { estudioId: string; nombre: string; fase: 'MARGEN' | 'CERRADO'; diasRestantes: number | null; reservas30d: number | null; limiteReservas: number }
+export interface LimiteSuperado { estudioId: string; nombre: string; fase: 'MARGEN' | 'CERRADO'; diasRestantes: number | null; reservas30d: number | null; limiteReservas: number; cerradoEnBase?: boolean }
 export interface VariasSedes { duenaId: string; estudios: Array<{ id: string; nombre: string }> }
 export interface AsistenteSinSaldo { estudioId: string; nombre: string; veces30d: number; plan: string | null }
 export interface ComplementosPorEstudio { estudioId: string; nombre: string; addons: string[]; costeMensualEuros: number }
@@ -191,7 +191,7 @@ export function construirAlertas(e: EntradaExito, ahora: Date): Alerta[] {
       titulo: cerrado ? `${l.nombre} ha agotado su margen del plan gratis` : `${l.nombre} ha superado el límite del plan gratis`,
       contexto: [
         l.reservas30d !== null ? `${l.reservas30d} reservas en 30 días (el plan gratis llega a ${l.limiteReservas}).` : 'Pasó el límite de reservas del plan gratis.',
-        cerrado ? 'Su panel está cerrado hasta que elija un plan de pago.' : `Le quedan ${l.diasRestantes ?? '—'} ${plural(l.diasRestantes ?? 0, 'día', 'días')} de margen antes de que se cierre el panel.`,
+        cerrado ? (l.cerradoEnBase === false ? 'El plazo acabó, pero su panel no está cerrado.' : 'Su panel está cerrado hasta que elija un plan de pago.') : `Le quedan ${l.diasRestantes ?? '—'} ${plural(l.diasRestantes ?? 0, 'día', 'días')} de margen antes de que se cierre el panel.`,
       ],
       accion: `Es un estudio que usa el producto de verdad. Propónle ${PLAN_INFO.BASE.nombre} (${PLAN_INFO.BASE.precioMes} €/mes, sin límite de reservas) antes de que se cierre su panel.`,
       href: fichaDe(l.estudioId), eurosMes: PLAN_INFO.BASE.precioMes,
