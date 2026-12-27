@@ -5463,11 +5463,19 @@ export interface RowPagosPruebaEventos {
 export interface RowAvisosCierreVinculo {
   owner_auth_user_id: string;
   cierra_el: string;
-  activacion: string;
+  ciclo: number;
   studio_id: string;
   horas: number;
   reclamado_en: string;
   enviado_en: string | null;
+}
+
+export interface RowInterruptorCierreVinculo {
+  id: boolean;
+  encendido: boolean;
+  ciclo: number;
+  cambiado_en: string;
+  cambiado_por: string | null;
 }
 
 
@@ -15096,7 +15104,7 @@ export type PagosPruebaEventosUpdate = {
 export type AvisosCierreVinculoInsert = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
-  activacion?: string | null;
+  ciclo?: number | null;
   studio_id?: string | null;
   horas?: number | null;
   reclamado_en?: string | null;
@@ -15106,11 +15114,27 @@ export type AvisosCierreVinculoInsert = {
 export type AvisosCierreVinculoUpdate = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
-  activacion?: string | null;
+  ciclo?: number | null;
   studio_id?: string | null;
   horas?: number | null;
   reclamado_en?: string | null;
   enviado_en?: string | null | null;
+}
+
+export type InterruptorCierreVinculoInsert = {
+  id?: boolean | null;
+  encendido?: boolean | null;
+  ciclo?: number | null;
+  cambiado_en?: string | null;
+  cambiado_por?: string | null | null;
+}
+
+export type InterruptorCierreVinculoUpdate = {
+  id?: boolean | null;
+  encendido?: boolean | null;
+  ciclo?: number | null;
+  cambiado_en?: string | null;
+  cambiado_por?: string | null | null;
 }
 
 export type Database = {
@@ -16830,6 +16854,11 @@ export type Database = {
         Row: RowAvisosCierreVinculo;
         Insert: AvisosCierreVinculoInsert;
         Update: AvisosCierreVinculoUpdate;
+      };
+      interruptor_cierre_vinculo: {
+        Row: RowInterruptorCierreVinculo;
+        Insert: InterruptorCierreVinculoInsert;
+        Update: InterruptorCierreVinculoUpdate;
       };
     };
   };

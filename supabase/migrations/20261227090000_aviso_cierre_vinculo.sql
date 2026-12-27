@@ -8,15 +8,15 @@ create table if not exists public.avisos_cierre_vinculo (
   owner_auth_user_id uuid not null,
   -- La fecha de cierre heredada: un margen nuevo vuelve a avisar.
   cierra_el date not null,
-  -- AVISO_CIERRE_VINCULADAS_DESDE con la que salió: cada encendido avisa de nuevo y las filas anteriores quedan de historial.
-  activacion timestamptz not null,
+  -- Ciclo del interruptor con el que salió: cada encendido avisa de nuevo y las filas anteriores quedan de historial.
+  ciclo bigint not null,
   studio_id text not null references public.studios(id) on delete cascade,
   -- El plazo que dice el correo: 48 h, o el margen entero con un vínculo dudoso.
   horas integer not null,
   reclamado_en timestamptz not null default now(),
   -- El plazo cuenta desde aquí.
   enviado_en timestamptz,
-  primary key (owner_auth_user_id, cierra_el, activacion)
+  primary key (owner_auth_user_id, cierra_el, ciclo)
 );
 
 create index if not exists avisos_cierre_vinculo_studio_id_idx on public.avisos_cierre_vinculo (studio_id);
@@ -26,4 +26,39 @@ revoke all on public.avisos_cierre_vinculo from public, anon, authenticated;
 grant select, insert, update on public.avisos_cierre_vinculo to service_role;
 
 create policy exige_doble_factor on public.avisos_cierre_vinculo as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+
+-- El interruptor del aviso y cierre de cuentas vinculadas. Una sola fila, nace APAGADO; nada lo enciende solo.
+-- Encender:  update public.interruptor_cierre_vinculo set encendido = true,  cambiado_por = '<quién>' where id;
+-- Apagar:    update public.interruptor_cierre_vinculo set encendido = false, cambiado_por = '<quién>' where id;
+create table if not exists public.interruptor_cierre_vinculo (
+  id boolean primary key default true check (id),
+  encendido boolean not null default false,
+  -- Solo lo mueve el disparador: +1 en cada paso de apagado a encendido.
+  ciclo bigint not null default 0,
+  cambiado_en timestamptz not null default now(),
+  cambiado_por text
+);
+insert into public.interruptor_cierre_vinculo (id) values (true) on conflict (id) do nothing;
+
+create or replace function public.ciclo_interruptor_cierre_vinculo() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.ciclo := old.ciclo + case when new.encendido and not old.encendido then 1 else 0 end;
+  new.cambiado_en := now();
+  return new;
+end;
+$$;
+revoke all on function public.ciclo_interruptor_cierre_vinculo() from public, anon, authenticated;
+
+drop trigger if exists ciclo_monotonico on public.interruptor_cierre_vinculo;
+create trigger ciclo_monotonico before update on public.interruptor_cierre_vinculo
+  for each row execute function public.ciclo_interruptor_cierre_vinculo();
+
+alter table public.interruptor_cierre_vinculo enable row level security;
+-- Sin insert ni delete para nadie de la app: borrar y recrear la fila reiniciaría el ciclo.
+revoke all on public.interruptor_cierre_vinculo from public, anon, authenticated, service_role;
+grant select, update on public.interruptor_cierre_vinculo to service_role;
+
+create policy exige_doble_factor on public.interruptor_cierre_vinculo as restrictive for all to authenticated
   using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));

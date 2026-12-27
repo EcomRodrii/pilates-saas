@@ -21,15 +21,12 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 // · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
-// ⚠️ INTERRUPTOR: encendido = `AVISO_CIERRE_VINCULADAS` exactamente «true» Y `AVISO_CIERRE_VINCULADAS_DESDE` con la
-// fecha y hora ISO (con zona, no futura) de ESTE encendido. Si falta algo, apagado. APAGADO no sale ningún correo de
-// aquí y NINGUNA cuenta vinculada se cierra, tampoco la que pasa el límite ella sola: la fecha heredada es del grupo.
-// Solo cierra una fila de avisos_cierre_vinculo de la activación vigente, enviada y con su plazo vencido: al volver a
-// encender (con un DESDE nuevo) se avisa otra vez y lo anterior queda de historial. Ya cerradas, siguen cerradas.
-// ⚠️ Al encender hay que poner un DESDE NUEVO. De respaldo, apagado se apunta la retención en las filas enviadas
-// (`reclamado_en` posterior a `enviado_en`), que dejan de valer; ese apunte puede fallar, el DESDE no depende de él.
+// ⚠️ INTERRUPTOR: la fila de interruptor_cierre_vinculo (nace apagado; se cambia a mano, ver su migración). Cada paso
+// de apagado a encendido sube `ciclo` en la base, haya visitas o no. APAGADO, o sin poder leerlo, no sale ningún correo
+// de aquí y NINGUNA cuenta vinculada se cierra, tampoco la que pasa el límite ella sola: la fecha heredada es del grupo.
+// Solo cierra un aviso del ciclo vigente, enviado y con su plazo vencido; los anteriores quedan de historial.
 //
-// Un aviso por titular, fecha de cierre y activación. La fila se reclama antes de enviar; una
+// Un aviso por titular, fecha de cierre y ciclo. La fila se reclama antes de enviar; una
 // reclamación sin envío se puede retomar pasados unos minutos, con la misma
 // clave de idempotencia en Resend.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -49,19 +46,21 @@ export type PermisoDeCierre =
   /** Aún no: `hasta` es lo antes que se puede cerrar. Sin aviso enviado, el plazo contado desde ahora. */
   | { tipo: 'espera'; hasta: Date }
   | { tipo: 'revision' }
-  /** Apagado, o con un aviso que quedó sin efecto: sin plazo informado no se cierra. */
+  /** Apagado mientras se decidía: no se cierra ni se envía. */
   | { tipo: 'retenida' };
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
 
 interface FilaAviso { studio_id: string; horas: number; reclamado_en: string; enviado_en: string | null }
 
-/** El `DESDE` del encendido vigente, normalizado; `null` = apagado. */
-function activacionVigente(ahora: Date): string | null {
-  const desde = process.env.AVISO_CIERRE_VINCULADAS_DESDE ?? '';
-  if (process.env.AVISO_CIERRE_VINCULADAS !== 'true' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(desde)) return null;
-  const t = Date.parse(desde);
-  return t <= ahora.getTime() ? new Date(t).toISOString() : null;
+/** El ciclo encendido; `null` = apagado, o no se ha podido saber. */
+async function cicloEncendido(admin: SupabaseClient): Promise<number | null> {
+  try {
+    const { data, error } = await admin.from('interruptor_cierre_vinculo').select('encendido, ciclo').eq('id', true).maybeSingle();
+    const fila = data as { encendido: unknown; ciclo: unknown } | null;
+    const ciclo = Number(fila?.ciclo);
+    return !error && fila?.encendido === true && Number.isSafeInteger(ciclo) && ciclo > 0 ? ciclo : null;
+  } catch { return null; }
 }
 
 async function correoDeLaCuenta(admin: SupabaseClient, ownerId: string): Promise<string | null> {
@@ -88,8 +87,8 @@ export async function permisoDeCierre(
 ): Promise<PermisoDeCierre> {
   // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
   let horas = HORAS_AVISO_CIERRE;
-  const activacion = activacionVigente(p.ahora);
-  const encendido = activacion !== null;
+  const ciclo = await cicloEncendido(admin);
+  const encendido = ciclo !== null;
   const sinEnviar = (): PermisoDeCierre => encendido
     ? { tipo: 'espera', hasta: new Date(p.ahora.getTime() + horas * 3_600_000) }
     : { tipo: 'retenida' };
@@ -119,12 +118,6 @@ export async function permisoDeCierre(
     .filter(l => vinculados.includes(l.vinculado_id));
   const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
   if (!encendido) {
-    if (p.ownerId) {
-      // Todas sus filas enviadas de este cierre, de cualquier activación. Nada se borra.
-      const { error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en: p.ahora.toISOString() })
-        .eq('owner_auth_user_id', p.ownerId).eq('cierra_el', p.cierraEl).not('enviado_en', 'is', null);
-      if (error) return noSePuede('no se ha podido apuntar la retención', error);
-    }
     avisarUnaVezAlDia('[aviso-cierre-vinculo] apagado: cuenta vinculada retenida sin cerrar', { studioId: p.studioId });
     return firme ? sinEnviar() : { tipo: 'revision' };
   }
@@ -141,10 +134,9 @@ export async function permisoDeCierre(
   if (!p.puedeAvisar) return sinEnviar();
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
-  if (!activacion) return sinEnviar();
-  const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl, activacion };
+  const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl, ciclo };
   const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, horas, reclamado_en, enviado_en')
-    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion).maybeSingle();
+    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('ciclo', ciclo).maybeSingle();
   // Vale el plazo que dijo el correo, aunque después se confirme el vínculo.
   const desde = (enviado: string): PermisoDeCierre => {
     const hasta = new Date(Date.parse(enviado) + horas * 3_600_000);
@@ -155,13 +147,11 @@ export async function permisoDeCierre(
   if (ePrevia) return noSePuede('no se ha podido leer el aviso', ePrevia);
   const fila = previa as FilaAviso | null;
   horas = fila?.horas ?? horas;
+  // Puede haberse apagado mientras tanto: antes de cerrar o de enviar, el ciclo tiene que seguir siendo el mismo.
+  const sigue = async () => await cicloEncendido(admin) === ciclo;
   if (fila?.enviado_en) {
-    // Tras el aviso se le dijo que estaba retenida: ese plazo ya no vale para cerrar.
-    if (Date.parse(fila.reclamado_en) > Date.parse(fila.enviado_en)) {
-      avisarUnaVezAlDia('[aviso-cierre-vinculo] retenida con un aviso anterior: revisar en /interno', { studioId: p.studioId });
-      return { tipo: 'retenida' };
-    }
-    return desde(fila.enviado_en);
+    const permiso = desde(fila.enviado_en);
+    return permiso.tipo === 'cumplido' && !(await sigue()) ? { tipo: 'retenida' } : permiso;
   }
 
   // El estudio del primer intento: el reintento tiene que mandar el mismo correo (idempotencia de Resend).
@@ -178,18 +168,19 @@ export async function permisoDeCierre(
   } else {
     if (p.ahora.getTime() - Date.parse(fila.reclamado_en) < MINUTOS_PARA_RETOMAR * 60_000) return sinEnviar();
     const { data, error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en })
-      .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion)
+      .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('ciclo', ciclo)
       .eq('reclamado_en', fila.reclamado_en).is('enviado_en', null).select('studio_id');
     if (error) return noSePuede('no se ha podido retomar el aviso', error);
     if (!(data as unknown[] | null)?.length) return sinEnviar();
   }
 
+  if (!(await sigue())) return { tipo: 'retenida' };
   const r = await conLimite((p.enviar ?? enviarAvisoCierreVinculo)({
-    to: email, estudioNombre: nombre ?? 'tu estudio', horas, idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}/${activacion}`,
+    to: email, estudioNombre: nombre ?? 'tu estudio', horas, idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}/${ciclo}`,
   }));
   if (!r.ok) return noSePuede('el correo no salió', r.error ? { message: r.error } : null);
   const { error: eMarca } = await admin.from('avisos_cierre_vinculo').update({ enviado_en: p.ahora.toISOString() })
-    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion);
+    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('ciclo', ciclo);
   // Sin la marca se retomará y Resend no lo repite (misma clave): el plazo empieza con la marca.
   if (eMarca) return noSePuede('el aviso salió pero no se ha podido marcar', eMarca);
   return desde(p.ahora.toISOString());
