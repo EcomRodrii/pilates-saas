@@ -81,6 +81,8 @@ export interface BonoActivo {
     incluye?: string | null;
     /** Cuota acotada a ciertas clases: cuáles, con su nombre completo. Es el detalle que se despliega. */
     clasesIncluidas?: ClasesIncluidas[];
+    /** Cuota con sesiones por actividad: la suscripción cuyo saldo por actividad hay que pedir al servidor. */
+    repartoDe?: string;
     /** Ya sin sesiones: se enseña apagado, no se esconde (lo pagó). */
     agotado: boolean;
   }[];
@@ -235,6 +237,7 @@ export function bonoActivo(
       const clasesIncluidas = esCuota && !tipoEnElNombre ? clasesDeCuota(p!, nombresTipo) : [];
       return {
         ...(incluye ? { incluye } : {}),
+        ...(p!.repartoSesiones?.length ? { repartoDe: b.id } : {}),
         ...(clasesIncluidas.length > 0 ? { clasesIncluidas } : {}),
         nombre: tipoEnElNombre ? `${p!.nombre} · ${tipoEnElNombre}` : p!.nombre,
         restantes: b.sesionesRestantes ?? null,

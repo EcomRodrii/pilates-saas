@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { COLUMNAS_LEDGER, TIPOS_DE_BONO, serializarMovimiento, type FilaLedger, type MovimientoBonoVista, type ReservaSuya, type SesionMin } from './movimientos-bono.ts';
 import { FILTRO_USA_LA_CLASE } from '../recuperaciones/derecho-semanal.ts';
 import { contarSemana, lunesDeLaSemana, ventanaSemana, type PlanSemana, type SemanaCuota } from './semana-cuota.ts';
-import { actividadesDe } from '../planes/reparto-texto.ts';
+import { etiquetasDeFilas } from '../planes/reparto-texto.ts';
 import { contarMes, limitesDelMes, type MesCuota } from './mes-cuota.ts';
 import { hoyEnEstudio, inicioDelDiaEstudio } from '../utils.ts';
 
@@ -214,14 +214,31 @@ async function leerSaldoReparto(admin: Admin, p: {
   if (error) throw error;
   const filas = (data ?? []) as Array<{ sesiones: number; tipos: string[]; usadas: number; hasta: string }>;
   if (filas.length === 0) return null;
-  const { data: tipos, error: et } = await admin.from('tipos_clase').select('id, nombre')
-    .eq('studio_id', p.studioId).in('id', filas.flatMap((f) => f.tipos));
+  // Todas las del estudio, no solo las de la cuota: hacen falta para saber si «Reformer» a secas dice la verdad.
+  const { data: tipos, error: et } = await admin.from('tipos_clase').select('id, nombre').eq('studio_id', p.studioId);
   if (et) throw et;
   const nombres = new Map(((tipos ?? []) as Array<{ id: string; nombre: string }>).map((t) => [t.id, t.nombre]));
+  const etiquetas = etiquetasDeFilas(filas, nombres);
   const ventana = ventanaSemana(inicioDelDiaEstudio(lunesDeLaSemana(hoyEnEstudio(p.ahora ?? new Date()))));
   return {
     suscripcionId: p.suscripcion.id, ...ventana,
     limite: null, cuentan: 0, conRecuperacion: 0, porTipo: [], mes: null,
-    reparto: filas.map((f) => ({ sesiones: f.sesiones, usadas: f.usadas, hasta: f.hasta, actividades: actividadesDe(f.tipos, nombres) || 'Tus clases' })),
+    reparto: filas.map((f, i) => ({ sesiones: f.sesiones, usadas: f.usadas, hasta: f.hasta, actividades: etiquetas[i] || 'Tus clases' })),
   };
+}
+
+export interface RepartoDeSuscripcion { suscripcionId: string; filas: FilaSaldoReparto[] }
+
+/**
+ * El saldo por actividad de sus cuotas en vigor, para la ficha del panel: la misma lectura que ve ella en su cuenta.
+ * El estudio es el de la sesión de quien pregunta; una persona de otro estudio no tiene nada aquí.
+ */
+export async function leerRepartoDeSocia(admin: Admin, p: { studioId: string; socioId: string }): Promise<RepartoDeSuscripcion[]> {
+  const { data, error } = await admin.from('suscripciones').select('id')
+    .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA');
+  if (error) throw error;
+  const suyas = await suscripcionesSuyas(admin, { ...p, ids: ((data ?? []) as Array<{ id: string }>).map((s) => s.id) });
+  const semanas = await Promise.all([...suyas.values()].filter((s) => s.conReparto)
+    .map((suscripcion) => leerSemanaCuota(admin, { ...p, suscripcion })));
+  return semanas.flatMap((s) => (s?.reparto ? [{ suscripcionId: s.suscripcionId, filas: s.reparto }] : []));
 }

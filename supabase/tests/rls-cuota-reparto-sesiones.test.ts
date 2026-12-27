@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
+import { leerRepartoDeSocia } from '../../lib/student/mis-bonos-servidor.ts';
 
 const admin = clienteAdminLocal();
 
@@ -537,6 +538,35 @@ test('el saldo que ve la alumna es la misma cuenta que decide si reserva', async
     await c.cancelar(cancelada);
     assert.deepEqual(await saldo(), ['g1:1/2', 'g2:1/2']);
   });
+});
+
+test('saldo de «Mi cuenta» y de la ficha: reservar lo gasta, cancelar a tiempo lo devuelve, y otro estudio no ve nada', async () => {
+  const ajeno = await crearStudioConPropietaria(admin);
+  try {
+    await conEstudio(A_TIEMPO, async c => {
+      const { sus } = await c.cuota({ grupos: MIX4 });
+      const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+      const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(26) }).eq('id', sus);
+      assert.ok(!e0, e0?.message);
+      const ficha = async (studioId: string) =>
+        (await leerRepartoDeSocia(admin, { studioId, socioId: c.socio }))
+          .map(x => ({ sus: x.suscripcionId, filas: x.filas.map(f => `${f.usadas}/${f.sesiones}`) }));
+
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['0/2', '0/2'] }]);
+      const reserva = await c.si('reformer', dia(3));
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['1/2', '0/2'] }]);
+      await c.cancelar(reserva);
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['0/2', '0/2'] }]);
+
+      // Con el estudio de otra sesión no hay ni suscripción ni saldo, tampoco preguntando a la función directamente.
+      assert.deepEqual(await ficha(ajeno.studioId), []);
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: ajeno.studioId, p_suscripcion_id: sus });
+      assert.ok(!error, error?.message);
+      assert.deepEqual(data, []);
+    });
+  } finally {
+    await limpiarFixtures(admin, [ajeno]);
+  }
 });
 
 test('con dos cuotas repartidas, solo se enseña el saldo de la que paga', async () => {

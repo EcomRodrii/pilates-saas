@@ -26,6 +26,8 @@ export interface BonoDeLaSocia {
   agotado: boolean;
   /** Cuota: qué incluye, en una línea. */
   incluye?: string | null;
+  /** Cuota repartida: la suscripción cuyo saldo por actividad se pide al servidor. */
+  repartoDe?: string;
   /** Cuota acotada a ciertas clases: cuáles. Se despliegan. */
   clasesIncluidas?: ClasesIncluidas[];
 }

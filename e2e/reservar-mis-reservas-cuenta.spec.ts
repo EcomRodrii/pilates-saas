@@ -442,6 +442,19 @@ for (const slug of ['tentare', 'tentare-carbon']) {
 for (const [slug, tamano] of [['tentare', ESCRITORIO], ['tentare-carbon', MOVIL]] as const) {
   test(`${slug} (${tamano.width}×${tamano.height}): una cuota dice su nombre y una línea; las clases, al desplegarlas`, async ({ page }) => {
     await montar(page, slug, tamano, true, true);
+    // El saldo por actividad lo cuenta el servidor; aquí, con una sesión de Reformer ya usada. Primero falla: sin dato
+    // no se enseña ninguna cifra.
+    let falla = true;
+    await page.route((u) => u.pathname === '/api/public/mis-bonos', (r) => (falla
+      ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' })
+      : r.fulfill({
+        status: 200, contentType: 'application/json', body: JSON.stringify({
+          movimientos: null, semanas: [{ suscripcionId: 'sus-mix', reparto: [
+            { sesiones: 2, usadas: 1, hasta: '2026-09-11', actividades: 'Reformer' },
+            { sesiones: 2, usadas: 0, hasta: '2026-09-11', actividades: 'Yoga Vinyasa, Yoga Yin o Pilates Fuerza' },
+          ] }],
+        }),
+      })));
     await page.goto(`/reservar/${slug}?tab=cuenta`);
     const mix = page.getByRole('article').filter({ hasText: 'Mix 4' });
     const nombre = mix.getByRole('heading', { name: 'Mix 4', exact: true });
@@ -457,6 +470,15 @@ for (const [slug, tamano] of [['tentare', ESCRITORIO], ['tentare-carbon', MOVIL]
     expect(await peso(nombre)).toBeGreaterThanOrEqual(600);
     await expect(mix.getByText('Reformer Inicio · Nivel 1')).toBeHidden();
     await expect(mix.getByText(/Próxima renovación en \d+ días/)).toBeVisible();
+
+    await expect(mix.getByText('No hemos podido contar tus sesiones.')).toBeVisible();
+    await expect(mix.getByText(/Te queda/)).toHaveCount(0);
+    falla = false;
+    await mix.getByRole('button', { name: 'Reintentar' }).click();
+    const saldo = mix.getByTestId('saldo-por-actividad');
+    await expect(saldo).toContainText('Sesiones de este periodo de cobro');
+    await expect(saldo.getByRole('listitem').filter({ hasText: 'Reformer' })).toContainText('Te queda 1 de 2');
+    await expect(saldo.getByRole('listitem').filter({ hasText: 'Pilates Fuerza' })).toContainText('Te quedan 2 de 2');
 
     const ver = mix.getByRole('button', { name: 'Clases incluidas' });
     const renovacion = mix.getByText(/Próxima renovación en \d+ días/);

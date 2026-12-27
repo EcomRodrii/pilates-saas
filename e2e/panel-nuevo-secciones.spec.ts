@@ -164,3 +164,20 @@ test('Ficha de la clase: la única reserva cancelada se cuenta y queda en el his
   await expect(cifras.locator('div', { hasText: 'Canceladas' }).locator('dd')).toHaveText('1', { timeout: 30_000 });
   await expect(page.getByText('Laura Martín — Confirmada → Cancelada')).toBeVisible();
 });
+
+for (const nuevo of [true, false]) {
+  test(`Ficha del cliente (panel ${nuevo ? 'nuevo' : 'de siempre'}): una cuota repartida enseña lo que le queda de cada actividad`, async ({ page }) => {
+    await preparar(page, { nuevo });
+    await page.route('**/rest/v1/planes_tarifa**', (r) => json(r, [{
+      id: 'pl-mensual', studio_id: STUDIO_ID, nombre: 'Mensual repartido', precio: 89, tipo: 'MENSUAL', sesiones: null,
+      validez_dias: null, activo: true, reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: ['tc-reformer'] }],
+    }]));
+    await page.route((u) => u.pathname === '/api/socios/soc-2/saldo-reparto', (r) => json(r, {
+      cuotas: [{ suscripcionId: 'sus-2', filas: [{ sesiones: 2, usadas: 1, hasta: '2027-01-26', actividades: 'Reformer' }] }],
+    }));
+    await ir(page, 'clientas/soc-2');
+    const saldo = page.getByTestId('saldo-por-actividad');
+    await expect(saldo).toContainText('Reformer', { timeout: 30_000 });
+    await expect(saldo).toContainText('Quedan 1 de 2');
+  });
+}

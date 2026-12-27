@@ -34,6 +34,7 @@ import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
 import { trackEventoWidget } from '@/lib/reservar/eventos';
 import { FormularioAccesoWidget } from '@/components/widget/formulario-acceso';
 import { MiCuenta, HojaCuentaWidget } from '@/components/cuenta-widget/mi-cuenta';
+import { leerSaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 import type { PropsListaPlanesLazy } from '@/components/checkout-widget/checkout-lazy-mount';
 import widgetCss from './widget.css';
 import { canonicalizarOrigen } from '@/lib/legal-info';
@@ -146,6 +147,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   const estilo = disenoPropio ? null : estiloDeLaNativa(estiloWidget, { columnas: config.diseno !== 'completo' });
   // Los tokens del estilo, o los de siempre (con `data-fondo`/`data-negro`).
   const t = estilo?.tokens ?? tema;
+  const leerSaldos = useCallback((ids: string[]) => leerSaldosPorActividad(ORIGEN_TENTARE, slug, studioId ?? '', ids), [slug, studioId]);
   // `data-identidad="estudio"` sin `data-marca`: el primario es el color del
   // estudio. El del TEMA (el que ven /reservar y su app), no la columna, que en
   // casi todos es el índigo del alta; la columna solo si no llega el del tema
@@ -418,6 +420,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
             devolverBonoTardia={devolverBonoTardia}
             onCancelar={onCancelar} onAceptarOferta={onAceptarOferta}
             onActualizarPerfil={onActualizarPerfil}
+            leerSaldos={leerSaldos}
             onLogout={() => { setCuentaAbierta(false); logout(); }}
           />
         </HojaCuentaWidget>

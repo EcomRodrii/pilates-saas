@@ -22,6 +22,7 @@ import type { ResultadoEscritura } from '@/lib/errores';
 import { serif, sans, radius, pesoTitular } from '@/lib/reservar-publico-tokens';
 import { MisReservasLista } from './mis-reservas-lista';
 import { MisBonos } from './mis-bonos';
+import type { SaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 import { MiPerfil } from './mi-perfil';
 import { Segmentado } from './segmentado';
 
@@ -33,7 +34,7 @@ export function MiCuenta({
   socio, reservas, sesiones, tiposClase, salas, instructores, suscripciones, planesTarifa,
   cancelacionVentanaHoras, ventanaPorTipo, devolverBonoTardia = false,
   onCancelar, onAceptarOferta, onActualizarPerfil, onLogout,
-  onReservar, onVerPlanes,
+  leerSaldos, onReservar, onVerPlanes,
 }: {
   t: ModoTokens;
   secciones?: Seccion[];
@@ -53,6 +54,8 @@ export function MiCuenta({
   onAceptarOferta?: (reservaId: string) => ResultadoEscritura | void | Promise<ResultadoEscritura | void>;
   onActualizarPerfil: (cambios: Record<string, unknown>) => ResultadoEscritura | void | Promise<ResultadoEscritura | void>;
   onLogout: () => void;
+  /** El saldo por actividad de sus cuotas repartidas (servidor). Sin él, la tarjeta no lo enseña. */
+  leerSaldos?: (suscripcionIds: string[]) => Promise<SaldosPorActividad | null>;
   /**
    * «Reservar una clase» bajo los bonos, como en la app. Solo lo pasa quien
    * tiene un horario al que llevar: la página suelta. El widget incrustado de
@@ -96,7 +99,7 @@ export function MiCuenta({
         {seccion === 'bonos' && (
           <MisBonos
             t={t} suscripciones={suscripciones} planesTarifa={planesTarifa} tiposClase={tiposClase} socioId={socio.id}
-            onReservar={onReservar} onVerPlanes={onVerPlanes}
+            leerSaldos={leerSaldos} onReservar={onReservar} onVerPlanes={onVerPlanes}
           />
         )}
         {seccion === 'perfil' && (

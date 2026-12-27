@@ -14,6 +14,32 @@ export function actividadesDe(tipos: readonly string[], nombres: Nombres): strin
   return enLista(tipos.map((t) => nombreDe(nombres, t)).filter((n): n is string => !!n), 'o');
 }
 
+const sinNivel = (nombre: string) => nombre.split(' · ')[0].trim();
+/** Un principio común que acaba así no nombra nada («Clase de»). */
+const NO_NOMBRAN = new Set(['a', 'al', 'clase', 'clases', 'con', 'de', 'del', 'el', 'en', 'la', 'o', 'para', 'y']);
+
+/**
+ * Cómo se llama cada fila en el saldo. Sin niveles y, si sus clases empiezan igual, solo eso («Reformer»). Nunca se
+ * acorta si fuera de la fila hay una actividad que se leería igual: le atribuiría una clase que la cuota no cubre.
+ *
+ * `nombres` son TODAS las actividades del estudio: con menos, esa comprobación no vale.
+ */
+export function etiquetasDeFilas(grupos: readonly { tipos: readonly string[] }[], nombres: ReadonlyMap<string, string>): string[] {
+  return grupos.map((g) => {
+    const cortas = [...new Set(g.tipos.map((t) => nombres.get(t)).filter((n): n is string => !!n).map(sinNivel))];
+    const ajenas = [...nombres].filter(([id]) => !g.tipos.includes(id)).map(([, n]) => sinNivel(n));
+    if (cortas.some((c) => ajenas.includes(c))) return actividadesDe(g.tipos, nombres);
+    if (cortas.length > 1) {
+      const palabras = cortas.map((n) => n.split(' '));
+      let i = 0;
+      while (palabras.every((p) => i < p.length && p[i] === palabras[0][i])) i++;
+      const comun = palabras[0].slice(0, i).join(' ');
+      if (i && !NO_NOMBRAN.has(palabras[0][i - 1].toLowerCase()) && ajenas.every((a) => !`${a} `.startsWith(`${comun} `))) return comun;
+    }
+    return enLista(cortas, 'o');
+  });
+}
+
 const sesiones = (n: number) => `${n} ${n === 1 ? 'sesión' : 'sesiones'}`;
 
 /**

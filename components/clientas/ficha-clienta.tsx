@@ -20,6 +20,7 @@ import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, 
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
+import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
@@ -1170,6 +1171,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
       return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
     });
+  // Cuota repartida por actividad: lo que le queda de cada una (la ven quienes gestionan clientes).
+  const saldoPorActividad = gestionaClientas && plan?.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
+    ? <SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />
+    : null;
   const planNuevo = plan && suscripcion ? {
     nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
     lineas: [
@@ -1181,6 +1186,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
           <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
+      ...(saldoPorActividad ? [saldoPorActividad] : []),
     ],
   } : null;
   const accionesPlanNuevo = (
@@ -1656,6 +1662,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           )}
                         </div>
                       )}
+
+                      {saldoPorActividad}
 
                       {/* Baja programada: «Próxima renovación en N días» sería mentira,
                           así que se dice la fecha de baja y cómo deshacerla. */}
