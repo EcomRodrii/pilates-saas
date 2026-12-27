@@ -47,14 +47,18 @@ type Catalogo = Parameters<typeof sinAceptar>[0];
 export async function leerCondiciones(deps: {
   quien: () => Promise<string | null>;
   catalogo: (forzar: boolean) => Promise<Catalogo>;
+  /** Quién ya consta que aceptó (no se vuelve a pedir nunca): responde al momento y el toque de pagar no caduca. */
+  aceptadas?: Set<string>;
 }): Promise<SinAceptar | null | 'desconocido'> {
   try {
     const antes = await deps.quien();
     if (!antes) return 'desconocido';
+    if (deps.aceptadas?.has(antes)) return null;
     let d = await deps.catalogo(false);
     // Sin ficha a la vista se vuelve a preguntar: lo guardado puede ser de antes de tenerla.
     if (!d?.socia?.socio?.id) d = await deps.catalogo(true);
     if (!d || (await deps.quien()) !== antes) return 'desconocido';
+    if (d.socia?.socio?.aceptacionContrato) deps.aceptadas?.add(antes);
     return sinAceptar(d);
   } catch {
     return 'desconocido';

@@ -67,6 +67,17 @@ test('desconocido cierra: sin sesión, fallo de lectura, sin catálogo o cambio 
   assert.equal(await leerCondiciones({ quien: async () => quienes.shift()!, catalogo: async () => aceptada }), 'desconocido');
 });
 
+test('quien ya aceptó no vuelve a leer el catálogo; otra cuenta sí', async () => {
+  const aceptadas = new Set<string>();
+  let lecturas = 0;
+  const de = (uid: string, d: unknown) => leerCondiciones({ quien: async () => uid, catalogo: async () => { lecturas += 1; return d as typeof ana; }, aceptadas });
+  const aceptada = { socia: { socio: { id: 'soc-ana', aceptacionContrato: { fecha: '2026-01-01' } } }, studio };
+  assert.equal(await de('u-ana', aceptada), null);
+  assert.equal(await de('u-ana', ana), null);
+  assert.equal(lecturas, 1);
+  assert.notEqual(await de('u-bea', ana), null);
+});
+
 test('sin ficha a la vista se vuelve a leer antes de dejar pasar', async () => {
   const forzadas: boolean[] = [];
   const r = await leerCondiciones({ quien: async () => 'u-ana', catalogo: async (forzar) => { forzadas.push(forzar); return forzar ? ana : { socia: null, studio }; } });

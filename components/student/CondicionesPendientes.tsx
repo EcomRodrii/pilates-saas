@@ -10,6 +10,9 @@ import { guardarDatos } from '@/lib/student/perfil-y-avisos';
 import { textoLegalCompleto } from '@/lib/legal-textos';
 import { aceptarCondiciones, condicionesAceptadas, leerCondiciones, registrarPuertaCondiciones, type SinAceptar } from '@/lib/student/condiciones-pendientes';
 
+/** Por estudio; dentro, ids de cuenta que ya aceptaron. */
+const aceptadas = new Map<string, Set<string>>();
+
 /** Para las hojas de pago: se piden al abrirlas, antes de que un cobro tape la pantalla o abra la cartera. */
 export function useCondicionesAlAbrir(alRechazar: () => void): boolean {
   const [listas, setListas] = useState(false);
@@ -29,7 +32,11 @@ export function CondicionesPendientes() {
   const [guardando, setGuardando] = useState(false);
   const responder = useRef<((ok: boolean) => void) | null>(null);
 
-  const leer = useCallback(() => leerCondiciones({ quien: identidad, catalogo: (forzar) => catalogo(slug, { forzar }) }), [slug]);
+  const leer = useCallback(() => {
+    const ya = aceptadas.get(slug) ?? new Set<string>();
+    aceptadas.set(slug, ya);
+    return leerCondiciones({ quien: identidad, catalogo: (forzar) => catalogo(slug, { forzar }), aceptadas: ya });
+  }, [slug]);
 
   const cerrar = useCallback((ok: boolean) => {
     responder.current?.(ok);
