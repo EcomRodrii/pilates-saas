@@ -28,6 +28,7 @@ let fallaAlGuardar = false;
 let compraSinFicha = false;
 const rpcs: string[] = [];
 const eliminados = new Set<string>();
+let alEmpezar: Record<string, 'vivo' | 'borrado'> = {};
 const clienteHttp = Object.getPrototypeOf(Stripe.createNodeHttpClient()) as { makeRequest: (...a: unknown[]) => Promise<unknown> };
 const respuestaStripe = (status: number, cuerpo: unknown) =>
   ({ getStatusCode: () => status, getHeaders: () => ({}), getRawResponse: () => ({}), toJSON: async () => cuerpo });
@@ -36,7 +37,7 @@ clienteHttp.makeRequest = async (_host, _port, ruta, metodo, cabeceras) => {
   aStripe.push({ metodo: String(metodo), ruta: String(ruta), cabeceras: h });
   const cuenta = String(h['Stripe-Account']);
   const idCliente = String(ruta).split('/')[3]?.split('?')[0];
-  const estado = eliminados.has(idCliente) ? 'borrado' : enCuenta[cuenta];
+  const estado = eliminados.has(idCliente) ? 'borrado' : alEmpezar[cuenta];
   const noExiste = () => respuestaStripe(404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer' } });
   const borrado = { id: 'cus_prueba', object: 'customer', deleted: true };
   if (String(ruta).startsWith('/v1/payment_intents/')) {
@@ -104,6 +105,7 @@ async function borrar(escenario: Escenario) {
   fallaLaConsulta = escenario.fallaLaConsulta ?? false;
   aStripe.length = 0;
   eliminados.clear();
+  alEmpezar = { ...escenario.cliente };
   guardado = undefined;
   const { POST } = await import('@/app/api/socios/eliminar/route');
   const { NextRequest } = await import('next/server');
