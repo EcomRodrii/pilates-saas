@@ -1,3 +1,4 @@
+import { haElegidoColor } from './student/tema.ts';
 // Publicar CAMPOS SUELTOS del tema —el color, el favicon— sin publicar el
 // borrador entero.
 //
@@ -92,6 +93,14 @@ export function conSenalDeApariencia<T extends object>(cambios: T, publicaAparie
 
 /** ¿Pinta la app nueva lo que el estudio eligió en «Apariencia»? Solo si lo publicó con esta versión. */
 export const aparienciaAplicada = (tema: { appAlumnaServidor?: unknown }): boolean => tema.appAlumnaServidor === 1;
+
+/**
+ * La vista previa de «Tu app» pinta siempre lo elegido; la app, solo con la señal de arriba. Sin ella, publicar desde
+ * «Tu app» tiene que mandar `appAlumna` aunque solo cambie el color (o nada): si no, se ve en la vista previa y no en la app.
+ */
+export function activacionPendiente(tema: { appAlumnaServidor?: unknown; appAlumna?: unknown; primary?: string | null }): boolean {
+  return !aparienciaAplicada(tema) && (haElegidoColor(tema.primary) || !!tema.appAlumna);
+}
 
 /**
  * ¿Es el favicon subido al path de BORRADOR de este estudio

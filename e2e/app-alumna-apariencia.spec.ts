@@ -12,7 +12,11 @@ import { temaAppCssText } from '../lib/student/apariencia';
 const json = (r: Route, cuerpo: unknown, status = 200) =>
   r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) });
 
-async function preparar(page: Page, publicar: (cuerpo: { campos: Record<string, unknown> }) => { status: number; cuerpo: unknown }) {
+async function preparar(
+  page: Page, publicar: (cuerpo: { campos: Record<string, unknown> }) => { status: number; cuerpo: unknown },
+  // Un estudio que ya publicó su apariencia. `sinActivar`: color elegido pero sin esa señal.
+  { sinActivar = false }: { sinActivar?: boolean } = {},
+) {
   await montar(page);
   // El estudio con el plan que incluye la marca y la suscripción activa.
   await page.route('**/rest/v1/studios**', (r) => json(r, {
@@ -28,7 +32,7 @@ async function preparar(page: Page, publicar: (cuerpo: { campos: Record<string, 
     }
     return r.fallback();
   });
-  await page.route((u) => u.pathname === '/api/theme', (r) => json(r, { ...DEFAULT_THEME, primary: '#666DCC' }));
+  await page.route((u) => u.pathname === '/api/theme', (r) => json(r, { ...DEFAULT_THEME, primary: '#666DCC', ...(sinActivar ? {} : { appAlumnaServidor: 1 }) }));
   await page.route((u) => u.pathname === '/api/theme/publish', async (r) => {
     const cuerpo = r.request().postDataJSON() as { campos: Record<string, unknown> };
     envios.push(cuerpo);
@@ -92,8 +96,17 @@ test.describe('Apariencia de tu app', () => {
   test.describe.configure({ timeout: 180_000 });
   test.use({ viewport: { width: 1440, height: 950 } });
 
+  test('color elegido pero sin activar: se puede publicar sin tocar nada y viaja la apariencia', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', appAlumnaServidor: 1, ...c.campos } }), { sinActivar: true });
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByText('Tienes cambios sin publicar.')).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 30_000 });
+    expect(Object.keys(envios[0].campos)).toEqual(['appAlumna']);
+  });
+
   test('elegir un estilo lo pinta en la vista previa y «Publicar» lo manda', async ({ page }) => {
-    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', appAlumnaServidor: 1, ...c.campos } }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText('Todo publicado.')).toBeVisible();
@@ -118,7 +131,7 @@ test.describe('Apariencia de tu app', () => {
   });
 
   test('elegir Carbón y «Publicar»: la vista previa lee los colores oscuros y el tema viaja', async ({ page }) => {
-    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', appAlumnaServidor: 1, ...c.campos } }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
     await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
@@ -157,7 +170,7 @@ test.describe('Apariencia de tu app', () => {
   });
 
   test('botones y detalles en otro color: se avisa si hay que ajustarlo y se publica tal como se eligió', async ({ page }) => {
-    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', appAlumnaServidor: 1, ...c.campos } }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
     const botones = page.getByRole('radiogroup', { name: 'Color del botón principal' }).or(page.getByRole('group', { name: 'Color del botón principal' }));
