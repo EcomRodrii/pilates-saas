@@ -538,3 +538,39 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
   await page.waitForTimeout(500);
   await expect(page.getByText(/Pago recibido|Empezaste un pago/)).toHaveCount(0);
 });
+
+// Con la red congelada, el cierre esperaba al servidor (o a renovar la sesión caducada): quien había salido seguía a la
+// vista, y al soltarse la petición podía irse con ella la sesión de quien hubiera entrado después (lib/db/cerrar-aqui.ts).
+for (const caducada of [false, true]) test(`cerrar sesión${caducada ? ' ya caducada' : ''} con el servidor sin contestar: se va en el acto, y no echa a quien entra después`, async ({ page }) => {
+  await sembrarSociaLista(page, { relojMadrid: true });
+  const pedidas: string[] = [];
+  let soltar = () => {};
+  const suelta = new Promise<void>((r) => { soltar = r; });
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+  for (const [ruta, estado, cuerpo] of [['logout', 204, ''], ['token', 400, JSON.stringify({ code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' })]] as const) {
+    await page.route(`**/auth/v1/${ruta}**`, async (r) => {
+      // La consulta previa del navegador (otro origen) se contesta: lo que se congela es la petición.
+      if (r.request().method() === 'POST') { pedidas.push(ruta); await suelta; }
+      await r.fulfill({ status: r.request().method() === 'POST' ? estado : 204, headers: cors, contentType: 'application/json', body: cuerpo }).catch(() => {});
+    });
+  }
+  const guardada = () => page.evaluate(() => (JSON.parse(localStorage.getItem('sb-portal-auth') ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null);
+
+  await page.goto(`/reservar/${SLUG}?tab=clases`);
+  const salir = page.getByRole('button', { name: 'Cerrar sesión' });
+  await expect(salir).toBeVisible({ timeout: 150_000 });
+  if (caducada) await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('sb-portal-auth')!) as Record<string, unknown>;
+    localStorage.setItem('sb-portal-auth', JSON.stringify({ ...s, expires_at: 1000 }));
+  });
+  await salir.click();
+  await expect(page.getByRole('button', { name: 'Acceder' })).toBeVisible({ timeout: 8_000 });
+  expect(await guardada()).toBeNull();
+  await expect.poll(() => pedidas, 'el servidor también tiene que cerrar la suya').toContain(caducada ? 'token' : 'logout');
+
+  await entrarEnOtraPestana(page);
+  expect(await guardada()).toBe('auth-b');
+  soltar();
+  await page.waitForTimeout(1_000);
+  expect(await guardada(), 'el cierre anterior ha borrado la sesión siguiente').toBe('auth-b');
+});

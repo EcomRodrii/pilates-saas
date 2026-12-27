@@ -7,7 +7,8 @@
 
 import type { ContextoPush } from '../student/push-estado.ts';
 import { senalConLimite } from '../senal-con-limite.ts';
-import { anotarDueno, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, usuarioDe, type AmbitoPush } from './push-dueno.ts';
+import { esDeOtraPestana } from '../db/cerrar-aqui.ts';
+import { anotarDueno, anotarSalida, anotarSoltada, anular, duenoDe, enAmbito, entraAhora, reconciliarPush, salidasDe, sesionDeCabeceras, soltadaPor, usuarioDe, type AmbitoPush } from './push-dueno.ts';
 
 type Headers = () => Promise<Record<string, string>>;
 
@@ -42,6 +43,7 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
   const clave = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!clave) return { ok: false, motivo: 'sin-clave' };
 
+  const antes = antesDelAlta('panel');
   const permiso = await Notification.requestPermission();
   if (permiso !== 'granted') return { ok: false, motivo: 'denied' };
 
@@ -58,13 +60,14 @@ export async function activarPush(studioId: string, getHeaders: Headers): Promis
       applicationServerKey: urlBase64ToUint8Array(clave) as BufferSource,
     });
     const cabeceras = await getHeaders();
-    const res = await fetch('/api/notifications/subscribe', {
+    const res = await altaSeguida(reg, sub, antes, usuarioDe(cabeceras), getHeaders, () => fetch('/api/notifications/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
-    });
+    }));
+    if (!res) return { ok: false, motivo: 'error', detalle: 'se ha cerrado la sesión mientras se activaban' };
     if (!res.ok) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
-    anotarDueno(reg, usuarioDe(cabeceras));
+    anotarDueno(reg, usuarioDe(cabeceras), sesionDeCabeceras(cabeceras));
     return { ok: true };
   } catch (e) {
     return { ok: false, motivo: 'error', detalle: e instanceof Error ? `${e.name}: ${e.message}` : String(e) };
@@ -120,16 +123,64 @@ export async function suscripcionRegistradaEnServidor(endpoint: string, getHeade
   } catch { return null; }
 }
 
+// Cerrar sesión con un alta a medias la dejaba viva: el `POST` llegaba después del `DELETE`. Cada salida cuenta aquí
+// (lo que empezó antes ya no se manda ni se apunta) y espera a las altas que ya iban de camino.
+let salidas = 0;
+const altasEnVuelo = new Set<Promise<unknown>>();
+const ahoraMismo = (ambito: AmbitoPush) => ({ aqui: salidas, fuera: salidasDe(ambito) });
+const ambitoDe = (reg: { scope: string } | null | undefined): AmbitoPush => (reg && enAmbito(reg, 'alumna') ? 'alumna' : 'panel');
+
+/** Se toma ANTES de empezar un alta: lo que salga después la invalida. */
+export const antesDelAlta = (ambito: AmbitoPush) => ahoraMismo(ambito);
+
+/**
+ * Las altas que no pasan por `confirmarSuscripcion` (activar a mano, la alumna), con las mismas reglas al salir.
+ * `null` = entretanto se ha salido o ha entrado otra cuenta: no se apunta. Si nadie más la va a borrar, se anula aquí.
+ */
+export async function altaSeguida<T>(
+  reg: ServiceWorkerRegistration, sub: PushSubscription, antes: ReturnType<typeof ahoraMismo>,
+  mio: string | null, quienAhora: Headers, enviar: () => Promise<T>,
+): Promise<T | null> {
+  const ambito = ambitoDe(reg);
+  if (salidas !== antes.aqui || salidasDe(ambito) !== antes.fuera) return null;
+  let terminar = () => {};
+  const alta = new Promise<void>((ok) => { terminar = ok; });
+  altasEnVuelo.add(alta);
+  try {
+    const res = await enviar();
+    // En esta pestaña, `soltarDispositivoEnServidor` está esperando a esta alta para borrar detrás.
+    if (salidas !== antes.aqui) return null;
+    if (salidasDe(ambito) !== antes.fuera || usuarioDe(await quienAhora()) !== mio) {
+      await anular(reg, sub);
+      return null;
+    }
+    return res;
+  } finally {
+    terminar();
+    altasEnVuelo.delete(alta);
+  }
+}
+
 /** Vuelve a mandar al servidor una suscripción que el navegador ya tiene. */
 export async function registrarSuscripcionEnServidor(studioId: string, sub: PushSubscription, getHeaders: Headers): Promise<boolean> {
+  const antes = salidas;
+  let terminar = () => {};
+  let alta: Promise<void> | null = null;
   try {
+    const cabeceras = await getHeaders();
+    if (salidas !== antes) return false;
+    alta = new Promise<void>((ok) => { terminar = ok; });
+    altasEnVuelo.add(alta);
     const res = await fetch('/api/notifications/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await getHeaders()) },
+      headers: { 'Content-Type': 'application/json', ...cabeceras },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     });
     return res.ok;
-  } catch { return false; }
+  } catch { return false; } finally {
+    terminar();
+    if (alta) altasEnVuelo.delete(alta);
+  }
 }
 
 /**
@@ -138,15 +189,25 @@ export async function registrarSuscripcionEnServidor(studioId: string, sub: Push
  * hace falta preguntar nada. Solo si la reparación falla se dice «sin activar».
  */
 export async function confirmarSuscripcion(
-  reg: ServiceWorkerRegistration | null | undefined, studioId: string | null, getHeaders: Headers,
+  reg: ServiceWorkerRegistration | null | undefined, studioId: string | null, getHeaders: Headers, antes = ahoraMismo(ambitoDe(reg)),
 ): Promise<boolean> {
   let sub: PushSubscription | null = null;
   try { sub = (await reg?.pushManager.getSubscription()) ?? null; } catch { sub = null; }
   if (!sub) return false;
+  const mio = usuarioDe(await getHeaders());
   const enServidor = await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders);
-  if (enServidor === null) return false; // No afirmar «activado» sin poder verificarlo.
+  if (enServidor === null || salidas !== antes.aqui || salidasDe(ambitoDe(reg)) !== antes.fuera) return false; // No afirmar «activado» sin poder verificarlo.
   if (!enServidor && !(studioId && await registrarSuscripcionEnServidor(studioId, sub, getHeaders))) return false;
-  if (reg) anotarDueno(reg, usuarioDe(await getHeaders()));
+  const cabeceras = await getHeaders();
+  const usuario = usuarioDe(cabeceras);
+  // Salir en esta pestaña ya espera al alta y la borra. De otra pestaña, o de otra cuenta entrando, no se entera nadie más:
+  // si mientras tanto ha pasado, la fila puede haber llegado tarde y se anula aquí, salvo que ya sea de quien entró.
+  if (salidas !== antes.aqui) return false;
+  if (salidasDe(ambitoDe(reg)) !== antes.fuera || usuario !== mio) {
+    if (reg && !enServidor && [null, '', mio].includes(duenoDe(reg))) await anular(reg, sub);
+    return false;
+  }
+  if (reg) anotarDueno(reg, usuario, sesionDeCabeceras(cabeceras));
   return true;
 }
 
@@ -154,7 +215,22 @@ export async function confirmarSuscripcion(
 export async function reconciliarPushPanel(token: string): Promise<void> {
   const cabeceras = { Authorization: `Bearer ${token}` };
   const usuario = usuarioDe(cabeceras);
-  if (usuario && entraAhora('panel', cabeceras)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras));
+  if (usuario && entraAhora('panel', cabeceras)) await reconciliarPush(usuario, (endpoint) => suscripcionRegistradaEnServidor(endpoint, async () => cabeceras), undefined, 'panel', sesionDeCabeceras(cabeceras));
+}
+
+/**
+ * Quien cerró sesión aquí con los avisos puestos y vuelve a entrar los recupera sin pasar por Configuración: al salir se
+ * borró su fila y el navegador siguió suscrito. No se apuntan a otra cuenta (no los ha pedido) ni a quien los apagó
+ * (apagarlos quita la suscripción).
+ */
+export async function reapuntarPushPanel(studioId: string, getHeaders: Headers): Promise<void> {
+  if (estadoPermiso() !== 'granted') return;
+  const antes = ahoraMismo('panel');
+  try {
+    const [reg, usuario] = await Promise.all([navigator.serviceWorker.getRegistration(), getHeaders().then(usuarioDe)]);
+    if (!reg || !usuario || soltadaPor(reg) !== usuario) return;
+    await confirmarSuscripcion(reg, studioId, getHeaders, antes);
+  } catch { /* se reintenta al volver a abrir el panel */ }
 }
 
 /** Contexto para el PANEL (service worker de scope raíz). */
@@ -175,23 +251,41 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
  */
 export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: AmbitoPush = 'panel', plazoMs = 4000): Promise<void> {
   if (!pushSoportado()) return;
+  salidas += 1;
+  anotarSalida(ambito);
   try {
-    const cabeceras = await getHeaders().catch((): Record<string, string> => ({}));
+    const hasta = Date.now() + plazoMs;
+    // Con plazo también esto: con la sesión caducada, leerla espera a renovarla, y sin red eso no acababa. Sin cabeceras
+    // se anula en el navegador, y ya: hacerlo más tarde sería quitárselos a quien entre después.
+    let plazo: ReturnType<typeof setTimeout> | undefined;
+    const cabeceras = await Promise.race([
+      getHeaders().catch((): Record<string, string> => ({})),
+      new Promise<Record<string, string>>((ok) => { plazo = setTimeout(() => ok({}), plazoMs); }),
+    ]);
+    clearTimeout(plazo);
     const usuario = usuarioDe(cabeceras);
+    // Pestaña atrasada: esas cabeceras son de quien entró después. `signOut` tampoco le va a cerrar la sesión.
+    if (esDeOtraPestana(usuario, ambito)) return;
+    // Primero que lleguen las altas en camino, para borrar detrás de ellas. La que no llega en el plazo ya no se puede
+    // borrar con certeza: se anula en el navegador, y con eso da igual lo que acabe guardando el servidor.
+    let tope: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([Promise.allSettled(altasEnVuelo), new Promise<void>((ok) => { tope = setTimeout(ok, Math.max(0, hasta - Date.now())); })]);
+    clearTimeout(tope);
+    const colgada = altasEnVuelo.size > 0;
     // A la vez: con la red colgada, en serie cada registro esperaba su plazo entero.
     await Promise.all((await navigator.serviceWorker.getRegistrations()).map(async (reg) => {
       try {
         const sub = await reg.pushManager.getSubscription();
         if (!sub) return;
-        const borrada = !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
+        const borrada = !colgada && !!cabeceras.Authorization && await fetch('/api/notifications/subscribe', {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json', ...cabeceras },
           body: JSON.stringify({ endpoint: sub.endpoint }),
-          signal: senalConLimite(plazoMs),
+          signal: senalConLimite(Math.max(1, hasta - Date.now())),
         }).then((r) => r.ok, () => false);
         // Lo de la otra app (panel ↔ alumna) puede ser de otra cuenta: solo si consta que es suyo.
         if (!enAmbito(reg, ambito) && !(usuario && duenoDe(reg) === usuario)) return;
-        if (borrada) anotarDueno(reg, '');
+        if (borrada) anotarSoltada(reg, usuario);
         else await anular(reg, sub);
       } catch { /* uno no puede dejar sin soltar a los demás */ }
     }));

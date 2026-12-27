@@ -121,7 +121,11 @@ test.describe('Invitación: alta de la persona invitada', () => {
     await page.route('**/api/public/invitacion**', route => json(route, {
       yaVinculada: false, nombre: 'Marta', email: 'ma•••@example.com', estudio: 'Studio Carmen', rol: 'INSTRUCTOR', slug: 'studio-carmen',
     }));
-    await page.route('**/api/equipo/preparar-acceso', route => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Este enlace ya no vale.' }) }));
+    let comprobado: unknown;
+    await page.route('**/api/equipo/preparar-acceso', route => {
+      comprobado = route.request().postDataJSON();
+      return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Este enlace ya no vale.' }) });
+    });
     const pedidos: string[] = [];
     await page.route('**/auth/v1/otp**', route => { pedidos.push(route.request().url()); return json(route, {}); });
 
@@ -131,6 +135,8 @@ test.describe('Invitación: alta de la persona invitada', () => {
     await pantalla.getByRole('button', { name: 'Mandarme un código' }).click();
     await expect(pantalla.getByRole('alert')).toContainText('Este enlace ya no vale.');
     expect(pedidos).toHaveLength(0);
+    // El servidor recibe el correo escrito: una errata que la pantalla no puede ver se para ahí, antes del código.
+    expect(comprobado).toEqual({ token: TOKEN, correo: 'marta@example.com' });
   });
 
   test('sin ?alta=1 el login sigue abriendo en "iniciar sesión"', async ({ page }) => {
@@ -227,7 +233,7 @@ test.describe('Invitación: una sesión ya abierta no se une sola', () => {
     await expect(aviso).toContainText(MOTIVO_CORREO);
     expect(reclamos.length, 'el rechazo viene de un intento de verdad').toBeGreaterThan(0);
     expect(destinos, 'no se manda al panel a una cuenta que no se ha unido').toBe(0);
-    expect(cierres, 'y no se deja abierta la sesión de esa cuenta').toBeGreaterThan(0);
+    await expect.poll(() => cierres, 'y no se deja abierta la sesión de esa cuenta').toBeGreaterThan(0);
     await expect(page).toHaveURL(/\/login/);
     // Un «no» definitivo no se queda en la pestaña: volver a entrar no choca con él otra vez.
     expect(await page.evaluate(() => sessionStorage.getItem('pending_invitacion'))).toBeNull();

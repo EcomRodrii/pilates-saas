@@ -6,11 +6,14 @@
 // NAVEGADOR: la fila ajena no se toca (la retira el envío al recibir un 410).
 //
 // Valores: id de usuaria · '' (soltada: la fila ya no existe) · sin apuntar (anterior a esto).
+// De una soltada se apunta además QUIÉN la soltó: si vuelve a entrar esa cuenta, recupera sus avisos; otra, no.
 
 /** `alumna`: los registros de /portal/<estudio>. `panel`: el de la raíz (panel y Manager). */
 export type AmbitoPush = 'panel' | 'alumna';
 
 const PREFIJO = 'tentare:push-dueno:';
+const SOLTADA = 'tentare:push-soltada:';
+const SESION = 'tentare:push-sesion:';
 const rutaDe = (reg: { scope: string }) => new URL(reg.scope).pathname;
 export const enAmbito = (reg: { scope: string }, ambito: AmbitoPush) =>
   (ambito === 'alumna' ? rutaDe(reg).startsWith('/portal/') : rutaDe(reg) === '/');
@@ -18,10 +21,38 @@ export const enAmbito = (reg: { scope: string }, ambito: AmbitoPush) =>
 export const duenoDe = (reg: { scope: string }): string | null => {
   try { return localStorage.getItem(PREFIJO + rutaDe(reg)); } catch { return null; }
 };
-export function anotarDueno(reg: { scope: string }, usuario: string | null): void {
+export function anotarDueno(reg: { scope: string }, usuario: string | null, sesion: string | null = null): void {
   if (usuario === null) return;
-  try { localStorage.setItem(PREFIJO + rutaDe(reg), usuario); } catch { /* sin almacenamiento */ }
+  try {
+    localStorage.setItem(PREFIJO + rutaDe(reg), usuario);
+    anotarSesion(reg, sesion);
+    localStorage.removeItem(SOLTADA + rutaDe(reg));
+  } catch { /* sin almacenamiento */ }
 }
+
+/** Con qué sesión de la cuenta se apuntó (o entró por última vez): solo el final de ESA la anula. */
+function anotarSesion(reg: { scope: string }, sesion: string | null): void {
+  try {
+    if (sesion) localStorage.setItem(SESION + rutaDe(reg), sesion);
+    else localStorage.removeItem(SESION + rutaDe(reg));
+  } catch { /* sin almacenamiento */ }
+}
+export const sesionDeCabeceras = (headers: Record<string, string>): string | null => {
+  const { session_id: id } = claims(headers);
+  return typeof id === 'string' && id ? id : null;
+};
+
+/** Al cerrar sesión. Solo cuenta como suya si lo era: quien nunca activó los avisos aquí no los «recupera» al volver. */
+export function anotarSoltada(reg: { scope: string }, usuario: string | null): void {
+  const eraSuya = !!usuario && duenoDe(reg) === usuario;
+  try {
+    localStorage.setItem(PREFIJO + rutaDe(reg), '');
+    if (eraSuya) localStorage.setItem(SOLTADA + rutaDe(reg), usuario);
+  } catch { /* sin almacenamiento */ }
+}
+export const soltadaPor = (reg: { scope: string }): string | null => {
+  try { return localStorage.getItem(SOLTADA + rutaDe(reg)); } catch { return null; }
+};
 
 function claims(headers: Record<string, string>): { sub?: unknown; session_id?: unknown } {
   try {
@@ -39,7 +70,7 @@ export function usuarioDe(headers: Record<string, string>): string | null {
 /** Anula la suscripción en el navegador (funciona sin red). */
 export async function anular(reg: { scope: string }, sub: { unsubscribe(): Promise<boolean> }): Promise<void> {
   try {
-    if (await sub.unsubscribe()) localStorage.removeItem(PREFIJO + rutaDe(reg));
+    if (await sub.unsubscribe()) for (const clave of [PREFIJO, SOLTADA, SESION]) localStorage.removeItem(clave + rutaDe(reg));
   } catch { /* se reintenta en el siguiente arranque: el dueño sigue apuntado */ }
 }
 
@@ -53,11 +84,13 @@ export async function anular(reg: { scope: string }, sub: { unsubscribe(): Promi
  */
 export async function reconciliarPush(
   usuario: string, sigueSiendoSuya: (endpoint: string) => Promise<boolean | null>, omitir?: string,
+  ambito?: AmbitoPush, sesion: string | null = null,
 ): Promise<void> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   try {
     for (const reg of await navigator.serviceWorker.getRegistrations()) {
       const dueno = duenoDe(reg);
+      if (dueno === usuario && sesion && ambito && enAmbito(reg, ambito)) anotarSesion(reg, sesion);
       if (dueno === usuario || dueno === '') continue;
       const sub = await reg.pushManager?.getSubscription();
       if (!sub) continue;
@@ -66,7 +99,7 @@ export async function reconciliarPush(
       const suya = await sigueSiendoSuya(sub.endpoint);
       // Mientras se preguntaba, un alta puede haberla hecho suya: no se pisa.
       if (duenoDe(reg) !== null) continue;
-      if (suya === true) anotarDueno(reg, usuario);
+      if (suya === true) anotarDueno(reg, usuario, ambito && enAmbito(reg, ambito) ? sesion : null);
       else await anular(reg, sub);
     }
   } catch { /* los avisos nunca tumban la entrada */ }
@@ -83,4 +116,32 @@ export function entraAhora(ambito: AmbitoPush, headers: Record<string, string>):
   if (entradas.get(ambito) === clave) return false;
   entradas.set(ambito, clave);
   return true;
+}
+
+/**
+ * Se ha quitado de este navegador una sesión sin pasar por «Cerrar sesión» (revocada, caducada, cuenta borrada): ya no hay
+ * con qué borrar la fila, así que se anula aquí. Solo lo de ESA cuenta y esa sesión, en su app. Una soltada (dueño vacío) se
+ * queda, para recuperarla al volver.
+ */
+export async function soltarSinSesion(ambito: AmbitoPush, cerrada: { quien: string; sesion: string | null }): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  try {
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      if (!enAmbito(reg, ambito) || duenoDe(reg) !== cerrada.quien) continue;
+      let apuntada: string | null = null;
+      try { apuntada = localStorage.getItem(SESION + rutaDe(reg)); } catch { /* sin almacenamiento */ }
+      if (apuntada && cerrada.sesion && apuntada !== cerrada.sesion) continue;
+      const sub = await reg.pushManager?.getSubscription();
+      if (sub) await anular(reg, sub);
+    }
+  } catch { /* los avisos nunca tumban la salida */ }
+}
+
+// Las salidas de cada app, para que las vean las demás pestañas.
+const SALIDAS = 'tentare:push-salidas:';
+export const salidasDe = (ambito: AmbitoPush): string | null => {
+  try { return localStorage.getItem(SALIDAS + ambito); } catch { return null; }
+};
+export function anotarSalida(ambito: AmbitoPush): void {
+  try { localStorage.setItem(SALIDAS + ambito, `${Date.now()}-${Math.random()}`); } catch { /* sin almacenamiento */ }
 }

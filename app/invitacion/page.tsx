@@ -120,11 +120,11 @@ export default function PaginaInvitacion() {
 
   // Aceptar con la cuenta que ya está abierta: sin cerrar sesión para volver a
   // entrar en la misma. El correo lo comprueba el servidor.
-  /** Antes del código: la cuenta de este correo queda sin ninguna contraseña que no sea suya. */
-  async function prepararAcceso(): Promise<string | null> {
+  /** Antes del código: el correo es el de la invitación, y su cuenta queda sin ninguna contraseña que no sea suya. */
+  async function prepararAcceso(correo: string): Promise<string | null> {
     const token = new URLSearchParams(window.location.search).get('token');
     const res = await fetch('/api/equipo/preparar-acceso', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, correo }),
     }).catch(() => null);
     if (res?.ok) return null;
     const d = await res?.json().catch(() => null) as { error?: string } | null | undefined;

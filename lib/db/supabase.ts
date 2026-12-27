@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
 import { anotarEventoAuth } from '@/lib/auth/recuperacion-contrasena';
+import { alQuitarSesion, cerrarAqui } from '@/lib/db/cerrar-aqui';
+import { soltarSinSesion } from '@/lib/notifications/push-dueno';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -50,6 +52,10 @@ function clienteStaff(): SupabaseClient {
   const pathname = typeof window !== 'undefined' ? window.location.pathname : null;
   const detectSessionInUrl = esRetornoAuthStaff(pathname);
   cliente = createClient(url, anon, { auth: { detectSessionInUrl } });
+  // Cerrar sesión no espera al servidor (lib/db/cerrar-aqui.ts).
+  cerrarAqui(cliente.auth);
+  // La sesión que se quita de este navegador, como sea, se lleva sus avisos.
+  alQuitarSesion(cliente.auth, (cerrada) => { void soltarSinSesion('panel', cerrada); });
   // FE-02: `/clave-nueva` solo deja fijar la contraseña si esta carga canjeó de
   // verdad un enlace de recuperación, y la prueba es `PASSWORD_RECOVERY`, que
   // gotrue emite UNA vez y solo a quien ya esté suscrito. Se escucha aquí, en

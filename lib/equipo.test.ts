@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imparteClases, queImparten, paraAsignar, anadirSiFalta, fichaConEseCorreo } from './equipo.ts';
+import { imparteClases, queImparten, paraAsignar, anadirSiFalta, fichaConEseCorreo, nombreEnLista } from './equipo.ts';
 
 // `instructores` es la tabla del STAFF completo. Recepción es una fila más y
 // salía como instructora asignable — incluso en el portal público de socias.
@@ -68,4 +68,24 @@ test('correo repetido: se encuentra la ficha sin mirar mayúsculas ni espacios, 
   assert.equal(fichaConEseCorreo(equipo, 'otra@estudio.test'), null);
   assert.equal(fichaConEseCorreo(equipo, ''), null);
   assert.equal(fichaConEseCorreo(equipo, null), null);
+});
+
+test('dos fichas que se llaman igual se distinguen en el desplegable, con las señas tapadas; las demás salen como siempre', () => {
+  const equipo = [
+    { id: 'i1', nombre: 'Marta Prueba', email: 'marta@example.com', telefono: '+34 600 000 111' },
+    { id: 'i2', nombre: ' marta  prueba', email: null, telefono: null },
+    { id: 'i3', nombre: 'Julia', email: 'julia@example.com', telefono: null },
+  ];
+  assert.deepEqual(equipo.map(i => nombreEnLista(i, equipo)), ['Marta Prueba · ma•••@example.com', ' marta  prueba · sin correo', 'Julia']);
+});
+
+test('ni con los correos tapados iguales quedan dos opciones idénticas', () => {
+  const equipo = [
+    { id: 'a', nombre: 'Eva', email: 'eva.uno@example.com', telefono: '600 000 111' },
+    { id: 'b', nombre: 'Eva', email: 'eva.dos@example.com', telefono: '600 000 222' },
+    { id: 'c', nombre: 'Eva', telefono: '600 000 333' }, { id: 'd', nombre: 'Eva' }, { id: 'e', nombre: 'Eva' },
+  ];
+  assert.deepEqual(equipo.map(i => nombreEnLista(i, equipo)), [
+    'Eva · ev•••@example.com · tel. •••111', 'Eva · ev•••@example.com · tel. •••222', 'Eva · tel. •••333', 'Eva · sin correo (1)', 'Eva · sin correo (2)',
+  ]);
 });

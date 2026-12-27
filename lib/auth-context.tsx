@@ -13,7 +13,7 @@ import { cambiarContrasena } from './auth/cambiar-contrasena.ts';
 import { mensajeDePassword } from './auth/password-errores.ts';
 import { ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { setCurrentStudioId, setJwtCaducadoListener } from './supabase-data';
-import { vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
+import { usuarioDeLaSesion, vaciarCache as vaciarCacheManager } from './gestion/cache-lectura.ts';
 import { callarSinSesion, soltarAvisosDeLaApp } from './app-manager/avisos.ts';
 import { decidirRecuperacionJwt, esFalloTransitorioDeRefresh } from './recuperar-sesion.ts';
 import { esRutaDeManager } from './gestion/rutas.ts';
@@ -418,14 +418,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     await soltarDispositivoEnServidor(cabeceras);
     await soltarAvisosDeLaApp(cabeceras);
+    const limpiar = () => {
+      // Multi-tenancy: don't let the next session (anonymous browsing, or a
+      // different account signing in on this device) inherit this user's
+      // resolved studio id. Empty sentinel = matches no tenant.
+      setCurrentStudioId('');
+      // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
+      try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
+    };
+    // Se borra en cuanto la sesión se va, sin esperar a que `signOut` vuelva: puede tardar (lib/db/cerrar-aqui.ts).
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => { if (evento === 'SIGNED_OUT') limpiar(); });
     // Cerrar sesión cierra ESTE dispositivo (lib/auth/cerrar-sesion-local.test.ts).
     await supabase.auth.signOut({ scope: 'local' });
-    // Multi-tenancy: don't let the next session (anonymous browsing, or a
-    // different account signing in on this device) inherit this user's
-    // resolved studio id. Empty sentinel = matches no tenant.
-    setCurrentStudioId('');
-    // Tentare Manager comparte sesión con el panel: lo que guardó para verse sin red se va con ella.
-    try { vaciarCacheManager(window.localStorage); } catch { /* modo privado */ }
+    subscription.unsubscribe();
+    // Repaso por lo que una pantalla guardara mientras tanto; si ya ha entrado otra cuenta, lo de aquí es suyo.
+    if (!usuarioDeLaSesion(window.localStorage)) limpiar();
   }
 
   // Fase 1 del perfil de la propietaria (sin fila en `instructores`, que es

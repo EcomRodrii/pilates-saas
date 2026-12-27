@@ -28,6 +28,7 @@ import { aforoPorDefectoDeSesion } from '@/lib/aforo-logic';
 import { ausenciaEnFecha, sufijoAusencia } from '@/lib/ausencias';
 import { finAlMoverInicio, finConDuracion, fraseAlLlenarse, minutosEntre, textoDuracion } from '@/lib/calendario/nueva-clase';
 import { estaArchivado, tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
+import { nombreEnLista } from '@/lib/equipo';
 import { cn } from '@/lib/utils';
 import type { AusenciaInstructora } from '@/lib/api-client';
 import type { Instructor, Sala, Studio, TipoClase } from '@/lib/types';
@@ -201,7 +202,7 @@ export function FormularioEditarClase({
                   )}
                   {instructores.map(i => {
                     const au = ausenciaEnFecha(ausencias, i.id, form.fecha || new Date());
-                    return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
+                    return <option key={i.id} value={i.id}>{nombreEnLista(i, instructores)}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
                   })}
                 </select>
               </FormField>

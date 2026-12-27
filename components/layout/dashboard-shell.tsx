@@ -30,6 +30,7 @@ import { PanelSkeleton } from '@/components/ui/panel-skeleton';
 import { PantallaCargaAlta } from '@/components/alta-nueva/pantalla-carga-alta';
 import { limpiarAltaEnCurso, useAltaEnCurso } from '@/lib/alta/alta-en-curso';
 import { estadoBilling } from '@/lib/api-client';
+import { recuperarAvisosDelPanel } from '@/lib/gestion/avisos-dispositivo';
 import { destinoSiBloqueado } from '@/lib/billing/reactivar';
 import { pasoDobleFactorDelPanel } from '@/lib/auth/doble-factor-cliente';
 import { precargarAgenda } from '@/lib/agenda-precarga';
@@ -270,7 +271,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // los del servidor). Depende del id, no del objeto: cambia al cambiar de sede.
   const estudioId = studio?.id ?? null;
   useEffect(() => {
-    if (estudioId) asociarEstudio(estudioId);
+    if (!estudioId) return;
+    asociarEstudio(estudioId);
+    void recuperarAvisosDelPanel(estudioId);
   }, [estudioId]);
   const [arranque] = useState(() => new Date());
   const observarHitos = rolResuelto && debeObservar({ rol, creadoEn: studio?.creadoEn, ahora: arranque });
