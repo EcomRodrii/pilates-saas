@@ -21,13 +21,15 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 // · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
-// ⚠️ INTERRUPTOR `AVISO_CIERRE_VINCULADAS`: solo «true» lo enciende. APAGADO no sale ningún correo de aquí y NINGUNA
-// cuenta vinculada se cierra, tampoco la que pasa el límite ella sola: la fecha heredada es del grupo y no hay dato de
-// cuándo empezó el suyo. Si ya tenía un aviso enviado, se apunta que después se le dijo que estaba retenida
-// (`reclamado_en` posterior a `enviado_en`) y al encender ese aviso ya no vale: queda en revisión, sin cierre
-// automático. Apagarlo no borra nada. Ya cerradas, siguen cerradas.
+// ⚠️ INTERRUPTOR: encendido = `AVISO_CIERRE_VINCULADAS` exactamente «true» Y `AVISO_CIERRE_VINCULADAS_DESDE` con la
+// fecha y hora ISO (con zona, no futura) de ESTE encendido. Si falta algo, apagado. APAGADO no sale ningún correo de
+// aquí y NINGUNA cuenta vinculada se cierra, tampoco la que pasa el límite ella sola: la fecha heredada es del grupo.
+// Solo cierra una fila de avisos_cierre_vinculo de la activación vigente, enviada y con su plazo vencido: al volver a
+// encender (con un DESDE nuevo) se avisa otra vez y lo anterior queda de historial. Ya cerradas, siguen cerradas.
+// ⚠️ Al encender hay que poner un DESDE NUEVO. De respaldo, apagado se apunta la retención en las filas enviadas
+// (`reclamado_en` posterior a `enviado_en`), que dejan de valer; ese apunte puede fallar, el DESDE no depende de él.
 //
-// Un aviso por titular y fecha de cierre. La fila se reclama antes de enviar; una
+// Un aviso por titular, fecha de cierre y activación. La fila se reclama antes de enviar; una
 // reclamación sin envío se puede retomar pasados unos minutos, con la misma
 // clave de idempotencia en Resend.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -54,6 +56,14 @@ export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; 
 
 interface FilaAviso { studio_id: string; horas: number; reclamado_en: string; enviado_en: string | null }
 
+/** El `DESDE` del encendido vigente, normalizado; `null` = apagado. */
+function activacionVigente(ahora: Date): string | null {
+  const desde = process.env.AVISO_CIERRE_VINCULADAS_DESDE ?? '';
+  if (process.env.AVISO_CIERRE_VINCULADAS !== 'true' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(desde)) return null;
+  const t = Date.parse(desde);
+  return t <= ahora.getTime() ? new Date(t).toISOString() : null;
+}
+
 async function correoDeLaCuenta(admin: SupabaseClient, ownerId: string): Promise<string | null> {
   try {
     const { data } = await admin.auth.admin.getUserById(ownerId);
@@ -78,7 +88,8 @@ export async function permisoDeCierre(
 ): Promise<PermisoDeCierre> {
   // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
   let horas = HORAS_AVISO_CIERRE;
-  const encendido = process.env.AVISO_CIERRE_VINCULADAS === 'true';
+  const activacion = activacionVigente(p.ahora);
+  const encendido = activacion !== null;
   const sinEnviar = (): PermisoDeCierre => encendido
     ? { tipo: 'espera', hasta: new Date(p.ahora.getTime() + horas * 3_600_000) }
     : { tipo: 'retenida' };
@@ -109,6 +120,7 @@ export async function permisoDeCierre(
   const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
   if (!encendido) {
     if (p.ownerId) {
+      // Todas sus filas enviadas de este cierre, de cualquier activación. Nada se borra.
       const { error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en: p.ahora.toISOString() })
         .eq('owner_auth_user_id', p.ownerId).eq('cierra_el', p.cierraEl).not('enviado_en', 'is', null);
       if (error) return noSePuede('no se ha podido apuntar la retención', error);
@@ -129,9 +141,10 @@ export async function permisoDeCierre(
   if (!p.puedeAvisar) return sinEnviar();
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
-  const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl };
+  if (!activacion) return sinEnviar();
+  const clave = { owner_auth_user_id: p.ownerId, cierra_el: p.cierraEl, activacion };
   const leer = () => admin.from('avisos_cierre_vinculo').select('studio_id, horas, reclamado_en, enviado_en')
-    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).maybeSingle();
+    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion).maybeSingle();
   // Vale el plazo que dijo el correo, aunque después se confirme el vínculo.
   const desde = (enviado: string): PermisoDeCierre => {
     const hasta = new Date(Date.parse(enviado) + horas * 3_600_000);
@@ -165,18 +178,18 @@ export async function permisoDeCierre(
   } else {
     if (p.ahora.getTime() - Date.parse(fila.reclamado_en) < MINUTOS_PARA_RETOMAR * 60_000) return sinEnviar();
     const { data, error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en })
-      .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el)
+      .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion)
       .eq('reclamado_en', fila.reclamado_en).is('enviado_en', null).select('studio_id');
     if (error) return noSePuede('no se ha podido retomar el aviso', error);
     if (!(data as unknown[] | null)?.length) return sinEnviar();
   }
 
   const r = await conLimite((p.enviar ?? enviarAvisoCierreVinculo)({
-    to: email, estudioNombre: nombre ?? 'tu estudio', horas, idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}`,
+    to: email, estudioNombre: nombre ?? 'tu estudio', horas, idempotencyKey: `cierre-vinculo/${p.ownerId}/${p.cierraEl}/${activacion}`,
   }));
   if (!r.ok) return noSePuede('el correo no salió', r.error ? { message: r.error } : null);
   const { error: eMarca } = await admin.from('avisos_cierre_vinculo').update({ enviado_en: p.ahora.toISOString() })
-    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el);
+    .eq('owner_auth_user_id', clave.owner_auth_user_id).eq('cierra_el', clave.cierra_el).eq('activacion', activacion);
   // Sin la marca se retomará y Resend no lo repite (misma clave): el plazo empieza con la marca.
   if (eMarca) return noSePuede('el aviso salió pero no se ha podido marcar', eMarca);
   return desde(p.ahora.toISOString());

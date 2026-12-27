@@ -5463,6 +5463,7 @@ export interface RowPagosPruebaEventos {
 export interface RowAvisosCierreVinculo {
   owner_auth_user_id: string;
   cierra_el: string;
+  activacion: string;
   studio_id: string;
   horas: number;
   reclamado_en: string;
@@ -15095,6 +15096,7 @@ export type PagosPruebaEventosUpdate = {
 export type AvisosCierreVinculoInsert = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
+  activacion?: string | null;
   studio_id?: string | null;
   horas?: number | null;
   reclamado_en?: string | null;
@@ -15104,6 +15106,7 @@ export type AvisosCierreVinculoInsert = {
 export type AvisosCierreVinculoUpdate = {
   owner_auth_user_id?: string | null;
   cierra_el?: string | null;
+  activacion?: string | null;
   studio_id?: string | null;
   horas?: number | null;
   reclamado_en?: string | null;
