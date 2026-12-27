@@ -218,3 +218,29 @@ for (const estudio of ["studio-1", "studio-founding-e2e"])
     await expect(page.getByRole("button", { name: "Conectar Stripe" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Conectar Stripe" })).toHaveCount(0);
   });
+
+// El paso que faltaba: el botón «Conectar» de la fila de Stripe. Stripe no recibe nada: su dirección se intercepta.
+test("Founding: «Conectar» lleva a autorizar en Stripe", async ({ page }) => {
+  // Solo en local: el botón necesita el identificador de Stripe Connect al compilar y la CI no lo lleva.
+  //   NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID=ca_dummy_e2e npx playwright test e2e/payments-estados.spec.ts
+  test.skip(process.env.NEXT_PUBLIC_STRIPE_CONNECT_CLIENT_ID !== "ca_dummy_e2e", "sin identificador ficticio de Stripe Connect");
+  STUDIO_ID = "studio-founding-e2e";
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await montar(page, "sin-conexion");
+  await page.route("**/api/integrations/oauth-state", (route) => json(route, { state: "estado-ficticio" }));
+  const aStripe: URL[] = [];
+  await page.context().route(/^https:\/\/[^/]*stripe\.com\//, (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname !== "/oauth/authorize") return route.abort();
+    aStripe.push(u);
+    return route.fulfill({ status: 200, contentType: "text/html", body: "<p>Stripe simulado</p>" });
+  });
+  await page.getByRole("link", { name: "Conectar Stripe" }).click({ timeout: 200000 });
+  await page.locator("#integracion-stripe").getByRole("button", { name: "Conectar" }).click({ timeout: 200000 });
+  await expect(page.getByText("Stripe simulado")).toBeVisible({ timeout: 200000 });
+  expect(aStripe).toHaveLength(1);
+  expect(aStripe[0].host).toBe("connect.stripe.com");
+  expect(aStripe[0].searchParams.get("state")).toBe("estado-ficticio");
+  expect(aStripe[0].searchParams.get("client_id")).toBe("ca_dummy_e2e");
+  expect(aStripe[0].searchParams.get("redirect_uri")).toContain("/api/stripe/connect/callback");
+});
