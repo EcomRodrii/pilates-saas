@@ -78,6 +78,8 @@ export function CondicionesPendientes() {
     if (r === 'otra-cuenta') { cerrar(false); return; }
     setGuardando(false);
     if (!r.ok) { setError(r.error); return; }
+    const uid = await identidad();
+    if (uid) aceptadas.get(slug)?.add(uid);
     cerrar(true);
   };
 
