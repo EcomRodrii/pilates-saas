@@ -102,14 +102,19 @@ const MIXTA = {
   reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: ['tc-reformer'] }], plaza_fija_con_reparto: true,
 };
 
-async function montar(page: Page, contar: 'bien' | 'falla') {
+async function montar(page: Page, comprobar: 'bien' | 'falla') {
   const { planes } = await mockBackend(page, [{ ...MIXTA }]);
-  const peticiones: { huella?: string }[] = [];
-  await page.route('**/api/planes/apagar-clase-fija', route => {
-    const cuerpo = route.request().postDataJSON() as { huella?: string };
-    peticiones.push(cuerpo);
-    if (contar === 'falla') return json(route, { error: 'No se han podido contar las reservas afectadas, así que no se ha guardado nada.' }, 503);
-    return json(route, { reservas: 25, clientas: 5, politica: 'LIBERAR', huella: 'h1', confirmada: cuerpo.huella === 'h1' });
+  const peticiones: (string | null)[] = [];
+  // El cerrojo de la base rechaza la escritura directa; el guardado pasa por `guardar_tarifa`.
+  await page.route('**/rest/v1/planes_tarifa**', route => route.request().method() === 'PATCH'
+    ? json(route, { message: 'CONFIRMAR_FIJAS' }, 400) : route.fallback());
+  await page.route('**/rest/v1/rpc/guardar_tarifa', route => {
+    const { p_huella } = route.request().postDataJSON() as { p_huella: string | null };
+    peticiones.push(p_huella);
+    if (comprobar === 'falla') return json(route, { message: 'x' }, 500);
+    if (p_huella !== 'h1') return json(route, { guardado: false, reservas: 25, clientas: 5, politica: 'LIBERAR', huella: 'h1' });
+    planes[0] = { ...planes[0], plaza_fija_con_reparto: false };
+    return json(route, { guardado: true });
   });
   await seedSesionDeDuena(page);
   await page.goto('/productos');
@@ -121,26 +126,26 @@ async function montar(page: Page, contar: 'bien' | 'falla') {
   return { planes, peticiones, d };
 }
 
-const aviso = (page: Page) => page.getByRole('dialog', { name: '¿Apagar la clase fija?' });
+const aviso = (page: Page) => page.getByRole('dialog', { name: 'Este cambio afecta a reservas' });
 
 test('cancelar no cambia nada', async ({ page }) => {
   const { planes, peticiones } = await montar(page, 'bien');
   await expect(aviso(page)).toContainText('25 reservas de 5 clientas');
-  await expect(aviso(page)).toContainText('Se cancelarán sin aviso previo.');
+  await expect(aviso(page)).toContainText('Se cancelarán sin aviso previo');
   await aviso(page).getByRole('button', { name: 'Cancelar' }).click();
   await expect(aviso(page)).toBeHidden();
-  expect(peticiones.map(p => p.huella)).toEqual([undefined]);
+  expect(peticiones).toEqual([null]);
   expect(planes[0].plaza_fija_con_reparto).toBe(true);
 });
 
-test('confirmar revalida con lo que se vio y guarda', async ({ page }) => {
+test('confirmar guarda con lo que se vio', async ({ page }) => {
   const { planes, peticiones } = await montar(page, 'bien');
-  await aviso(page).getByRole('button', { name: 'Apagar y guardar' }).click();
+  await aviso(page).getByRole('button', { name: 'Guardar igualmente' }).click();
   await expect.poll(() => planes[0].plaza_fija_con_reparto).toBe(false);
-  expect(peticiones.map(p => p.huella)).toEqual([undefined, 'h1']);
+  expect(peticiones).toEqual([null, 'h1']);
 });
 
-test('si no se puede contar, no se guarda', async ({ page }) => {
+test('si no se puede comprobar, no se guarda', async ({ page }) => {
   const { planes, d } = await montar(page, 'falla');
   await expect(d).toContainText('no se ha guardado nada');
   await expect(aviso(page)).toBeHidden();

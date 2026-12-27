@@ -1,5 +1,6 @@
 'use client';
 
+import type { FijasPorConfirmar } from '@/lib/supabase-data';
 import { Suspense, useState, useMemo, useEffect } from 'react';
 import { useTutorial } from '@/lib/tutorial-context';
 import { EJEMPLOS } from '@/lib/ayuda/ejemplos';
@@ -150,12 +151,12 @@ export default function Productos() {
     setBusqueda('');
   }
 
-  async function savePlan(f: FormularioPlan): Promise<string | null> {
+  async function savePlan(f: FormularioPlan, huellaFijas?: string): Promise<string | FijasPorConfirmar | null> {
     // La derivación (qué caduca, qué se descarta, qué es null) vive en
     // lib/planes/formulario.ts y la comparte con el formulario de Configuración.
     const datos = formularioAPlan(f);
     const editando = planModal && planModal !== 'new';
-    const res = editando ? await updatePlan(planModal.id, datos) : await addPlan(datos);
+    const res = editando ? await updatePlan(planModal.id, datos, huellaFijas) : await addPlan(datos);
     // La tarifa SÍ se guardó pero no a qué clases da acceso: no es «no se ha
     // guardado». Se cierra el formulario (otro «Crear» haría otra igual) y se
     // dice lo que pasó, en rojo, porque hay algo que arreglar.
@@ -165,6 +166,7 @@ export default function Productos() {
       setAvisoError(avisoCoberturaFallida({ nombre: datos.nombre, editando: !!editando, aLaVenta: datos.activo, desactivada: res.desactivada }));
       return null;
     }
+    if (!res.ok && 'fijas' in res) return res.fijas;
     // El error lo enseña el formulario, que se queda abierto con lo escrito.
     if (!res.ok) return res.error;
     setPlanModal(null);
