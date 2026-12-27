@@ -459,6 +459,8 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
       {mostrarFormulario && (
         <div style={{ marginBottom: 16 }}>
           <FormularioAccesoWidget
+            // Lo tecleado es de la cuenta que lo tecleó.
+            key={relevo}
             t={t}
             slug={slug}
             baseUrl={ORIGEN_TENTARE}

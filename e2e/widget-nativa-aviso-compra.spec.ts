@@ -59,7 +59,7 @@ const responder = (r: Route, cuerpo: unknown, status = 200) =>
     ? r.fulfill({ status: 204, headers: cors })
     : r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
 
-async function enSuWeb(page: Page) {
+async function enSuWeb(page: Page, { anonima = false } = {}) {
   const w = widgetPorId('horario');
   if (!esDisponible(w)) throw new Error('«Horario y reservas» debería estar disponible');
   const div = /<div data-tentare-booking[^>]*><\/div>/.exec(generarCodigo({ widget: w, config: CONFIG_POR_DEFECTO, origen: TENTARE, slug: 'alba', colorEstudio: '#7A2E4F' }, 'nativa', 'html').codigo)?.[0];
@@ -72,9 +72,11 @@ async function enSuWeb(page: Page) {
   await page.route(`${TENTARE}/widget-checkout.js`, r => r.fulfill({ path: path.resolve('public/widget-checkout.js'), contentType: 'text/javascript', headers: cors }));
   await page.route('https://js.stripe.com/**', r => r.fulfill({ contentType: 'application/javascript', body: STRIPE_STUB }));
   await page.route(`${TENTARE}/widget-fuentes/**`, r => r.fulfill({ status: 404 }));
-  await page.route(`${TENTARE}/api/public/studio-data**`, r => responder(r, fx()));
-  await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-nativa@example.com' }));
-  await page.addInitScript(() => {
+  await page.route(`${TENTARE}/api/public/studio-data**`, r => responder(r, anonima ? { ...fx(), socia: null } : fx()));
+  await page.route(`${TENTARE}/api/public/session**`, r => anonima
+    ? responder(r, { error: 'sin ficha' }, 404)
+    : responder(r, { socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-nativa@example.com' }));
+  if (!anonima) await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
       user: { id: 'auth-e2e', email: 'socia-nativa@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
@@ -86,9 +88,20 @@ async function enSuWeb(page: Page) {
   }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${ANFITRIONA}/horarios`);
+  if (anonima) return;
   await page.getByRole('button', { name: 'Planes', exact: false }).first().click({ timeout: 60_000 });
   await expect(page.getByRole('heading', { level: 2, name: 'Planes y bonos' })).toBeVisible({ timeout: 30_000 });
 }
+
+// Lo que hace auth-js cuando en otra pestaña entra una cuenta: guarda la sesión y avisa por su canal.
+const entra = (page: Page, id: string, email: string) => page.evaluate(([id, email]) => {
+  const sesion = {
+    access_token: `e2e-fake-token-${id}`, refresh_token: `e2e-fake-refresh-${id}`, expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
+    user: { id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+  };
+  localStorage.setItem('sb-portal-auth', JSON.stringify(sesion));
+  new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session: sesion });
+}, [id, email]);
 
 test('lista larga: el aviso de una compra rechazada queda a la vista, junto al plan pulsado', async ({ page }) => {
   await enSuWeb(page);
@@ -111,13 +124,17 @@ test('lista larga: el aviso de una compra rechazada queda a la vista, junto al p
 test('si en el mismo navegador entra otra persona, la hoja de planes de la anterior se cierra', async ({ page }) => {
   await enSuWeb(page);
   await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: 'socio-otra', nombre: 'Otra Persona', email: 'otra@example.com' }));
-  await page.evaluate(() => {
-    const sesion = {
-      access_token: 'e2e-fake-token-b', refresh_token: 'e2e-fake-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
-      user: { id: 'auth-e2e-b', email: 'otra@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
-    };
-    localStorage.setItem('sb-portal-auth', JSON.stringify(sesion));
-    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session: sesion });
-  });
+  await entra(page, 'auth-e2e-b', 'otra@example.com');
   await expect(page.getByRole('heading', { level: 2, name: 'Planes y bonos' })).toHaveCount(0);
+});
+
+test('el formulario de alta se vacía si en el mismo navegador entra otra persona', async ({ page }) => {
+  await enSuWeb(page, { anonima: true });
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
+  await entra(page, 'auth-e2e-a', 'primera@example.com');
+  await page.getByPlaceholder('Tu nombre').fill('Primera Persona');
+  await page.getByPlaceholder('Tu teléfono').fill('600111222');
+  await entra(page, 'auth-e2e-b', 'otra@example.com');
+  await expect(page.getByPlaceholder('Tu nombre')).toHaveValue('');
+  await expect(page.getByPlaceholder('Tu teléfono')).toHaveValue('');
 });
