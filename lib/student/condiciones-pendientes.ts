@@ -7,6 +7,7 @@ export const MENSAJE_CONDICIONES = 'Para continuar tienes que aceptar las condic
 
 type Puerta = () => Promise<boolean>;
 let puerta: Puerta | null = null;
+let enCurso: Promise<boolean> | null = null;
 
 /** La registra la pantalla que sabe pedirlas; devuelve cómo quitarla. */
 export function registrarPuertaCondiciones(p: Puerta): () => void {
@@ -16,7 +17,10 @@ export function registrarPuertaCondiciones(p: Puerta): () => void {
 
 /** `false` = le faltan y no las ha aceptado. */
 export async function condicionesAceptadas(): Promise<boolean> {
-  return !puerta || puerta();
+  if (!puerta) return true;
+  // Una sola hoja: quien pregunte mientras está abierta recibe la misma respuesta.
+  enCurso ??= puerta().finally(() => { enCurso = null; });
+  return enCurso;
 }
 
 /** `fetch` de reservar o comprar: si le faltan las condiciones y no las acepta, la petición no sale. */

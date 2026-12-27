@@ -8,7 +8,14 @@ import { useEstudio } from '@/components/student/contexto';
 import { catalogo } from '@/lib/student/catalogo';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
 import { textoLegalCompleto } from '@/lib/legal-textos';
-import { aceptarCondiciones, registrarPuertaCondiciones, sinAceptar, type SinAceptar } from '@/lib/student/condiciones-pendientes';
+import { aceptarCondiciones, condicionesAceptadas, registrarPuertaCondiciones, sinAceptar, type SinAceptar } from '@/lib/student/condiciones-pendientes';
+
+/** Para las hojas de pago: se piden al abrirlas, antes de que un cobro tape la pantalla o abra la cartera. */
+export function useCondicionesAlAbrir(alRechazar: () => void): void {
+  const rechazar = useRef(alRechazar);
+  useEffect(() => { rechazar.current = alRechazar; });
+  useEffect(() => { void condicionesAceptadas().then((ok) => { if (!ok) rechazar.current(); }); }, []);
+}
 
 /** Hoja que se abre encima de la pantalla cuando se va a reservar o comprar sin haber aceptado las condiciones. */
 export function CondicionesPendientes() {
@@ -32,7 +39,6 @@ export function CondicionesPendientes() {
     const quitar = registrarPuertaCondiciones(async () => {
       const pendiente = await leer();
       if (!pendiente) return true;
-      responder.current?.(false);
       setNombre(''); setAcepto(false); setError(''); setGuardando(false);
       setVisto(pendiente);
       return new Promise<boolean>((r) => { responder.current = r; });

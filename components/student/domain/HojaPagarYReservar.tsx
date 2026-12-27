@@ -1,5 +1,6 @@
 'use client';
 
+import { useCondicionesAlAbrir } from '@/components/student/CondicionesPendientes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { textoEsperaConBono } from '@/lib/student/texto-espera';
 import Link from 'next/link';
@@ -95,6 +96,7 @@ export function HojaPagarYReservar({
   hrefMisReservas: string;
   hrefMensajes: string;
 }) {
+  useCondicionesAlAbrir(onCerrar);
   const [estado, setEstado] = useState<Fase>({ fase: 'comprobando' });
   const [elegida, setElegida] = useState<string | null>(null);
   const [acepta, setAcepta] = useState(false);

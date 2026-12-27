@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { aceptarCondiciones, fetchConCondiciones, registrarPuertaCondiciones, sinAceptar } from './condiciones-pendientes.ts';
+import { aceptarCondiciones, condicionesAceptadas, fetchConCondiciones, registrarPuertaCondiciones, sinAceptar } from './condiciones-pendientes.ts';
 
 const studio = { politicaPrivacidad: 'P', terminosServicio: 'T' };
 const ana = { socia: { socio: { id: 'soc-ana', nombre: 'Ana Ficticia' } }, studio };
@@ -31,6 +31,23 @@ test('la petición solo sale sin nada pendiente o al aceptar; si cierra, no sale
   assert.deepEqual(llamadas, ['/sin-puerta', '/aceptada']);
 });
 
+test('dos preguntas a la vez abren una sola hoja y reciben la misma respuesta', async () => {
+  let hojas = 0;
+  let responder: (ok: boolean) => void = () => {};
+  const quitar = registrarPuertaCondiciones(() => { hojas += 1; return new Promise<boolean>((r) => { responder = r; }); });
+  const dos = Promise.all([condicionesAceptadas(), condicionesAceptadas()]);
+  responder(true);
+  assert.deepEqual(await dos, [true, true]);
+  assert.equal(hojas, 1);
+  quitar();
+});
+
+test('las hojas de pago las piden al abrirse, antes del cobro', () => {
+  for (const hoja of ['HojaPagarYReservar', 'HojaCompra']) {
+    assert.match(readFileSync(new URL(`../../components/student/domain/${hoja}.tsx`, import.meta.url), 'utf8'), /useCondicionesAlAbrir\(onCerrar\)/, hoja);
+  }
+});
+
 test('no se graba la aceptación si la sesión cambió a otra cuenta o se cerró', async () => {
   const visto = sinAceptar(ana)!;
   let guardados = 0;
@@ -57,5 +74,5 @@ test('cada camino de reservar o comprar de la app pasa por la puerta, y la hoja 
     const fin = s.indexOf('\nexport ', i);
     assert.match(s.slice(i, fin < 0 ? s.length : fin), /fetchConCondiciones\(|condicionesAceptadas\(\)/, `${fichero} ${nombre}`);
   }
-  assert.match(leer('../../components/student/GuardiaSesion.tsx'), /<CondicionesPendientes \/>/);
+  assert.match(leer('../../components/student/GuardiaSesion.tsx'), /<CondicionesPendientes \/>\{children\}/);
 });

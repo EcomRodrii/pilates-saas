@@ -75,7 +75,8 @@ export function GuardiaSesion({ children, vistaPrevia = false }: { children: Rea
   }
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   if (firma) return <FirmaAcuerdos sesionId={firma.sesionId} onCerrar={() => setFirma(null)} />;
-  return <>{children}<CondicionesPendientes /></>;
+  // Delante de `children`: su efecto registra la puerta antes que los de las hojas que la consultan.
+  return <><CondicionesPendientes />{children}</>;
 }
 
 /** Lo que se ve mientras la guardia resuelve: tres tarjetas, como cualquier lista del diseño. */
