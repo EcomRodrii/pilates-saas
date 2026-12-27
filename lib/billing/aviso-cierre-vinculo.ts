@@ -21,10 +21,11 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 // · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
-// ⚠️ INTERRUPTOR `AVISO_CIERRE_VINCULADAS`: solo «true» lo enciende. APAGADO no sale ningún correo de aquí y ninguna
-// cuenta que cierre por lo que suma OTRA cuenta se cierra: queda retenida. La que con vínculo firme pasa el límite
-// ella sola sigue la política de siempre; con vínculo dudoso, la revisión manual. Apagarlo no borra avisos apuntados,
-// y al volver a encenderlo cuentan desde su envío (no hay plazo nuevo). Ya cerradas, siguen cerradas.
+// ⚠️ INTERRUPTOR `AVISO_CIERRE_VINCULADAS`: solo «true» lo enciende. APAGADO no sale ningún correo de aquí y NINGUNA
+// cuenta vinculada se cierra, tampoco la que pasa el límite ella sola: la fecha heredada es del grupo y no hay dato de
+// cuándo empezó el suyo. Si ya tenía un aviso enviado, se apunta que después se le dijo que estaba retenida
+// (`reclamado_en` posterior a `enviado_en`) y al encender ese aviso ya no vale: queda en revisión, sin cierre
+// automático. Apagarlo no borra nada. Ya cerradas, siguen cerradas.
 //
 // Un aviso por titular y fecha de cierre. La fila se reclama antes de enviar; una
 // reclamación sin envío se puede retomar pasados unos minutos, con la misma
@@ -39,14 +40,14 @@ const MINUTOS_PARA_RETOMAR = 10;
 const ESPERA_ENVIO_MS = 5_000;
 
 export type PermisoDeCierre =
-  /** Sin cuenta vinculada (o, apagado, pasa el límite ella sola): se cierra como siempre. */
+  /** Sin cuenta vinculada: se cierra como siempre. */
   | { tipo: 'sin-vinculo' }
   /** Avisada hace 48 h o más. */
   | { tipo: 'cumplido' }
   /** Aún no: `hasta` es lo antes que se puede cerrar. Sin aviso enviado, el plazo contado desde ahora. */
   | { tipo: 'espera'; hasta: Date }
   | { tipo: 'revision' }
-  /** Interruptor apagado: no se avisa y, sin aviso, no se cierra. */
+  /** Apagado, o con un aviso que quedó sin efecto: sin plazo informado no se cierra. */
   | { tipo: 'retenida' };
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
@@ -106,36 +107,25 @@ export async function permisoDeCierre(
   const vivos = ((links ?? []) as { vinculado_id: string; motivo: string; revisado_en: string | null }[])
     .filter(l => vinculados.includes(l.vinculado_id));
   const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
-  // ¿Pasan el límite sus estudios ellos solos? Solo cambia algo con el vínculo dudoso o el interruptor apagado.
-  let solos = false;
-  if (!firme || !encendido) {
-    const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
-    if (error) return noSePuede('no se ha podido leer su uso', error);
-    solos = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
-  }
-  if (!firme && (!solos || !encendido)) {
-    avisarUnaVezAlDia('[aviso-cierre-vinculo] vínculo dudoso con el plazo acabado: revisar en /interno', { studioId: p.studioId });
-    return { tipo: 'revision' };
-  }
   if (!encendido) {
-    if (solos) {
-      // Apagar no anula lo ya prometido: un aviso aceptado conserva su plazo.
-      if (p.ownerId) {
-        const { data, error } = await admin.from('avisos_cierre_vinculo').select('horas, enviado_en')
-          .eq('owner_auth_user_id', p.ownerId).eq('cierra_el', p.cierraEl).maybeSingle();
-        if (error) return noSePuede('no se ha podido leer el aviso', error);
-        const aviso = data as Pick<FilaAviso, 'horas' | 'enviado_en'> | null;
-        if (aviso?.enviado_en) {
-          const hasta = new Date(Date.parse(aviso.enviado_en) + aviso.horas * 3_600_000);
-          if (p.ahora < hasta) return { tipo: 'espera', hasta };
-        }
-      }
-      return { tipo: 'sin-vinculo' };
+    if (p.ownerId) {
+      const { error } = await admin.from('avisos_cierre_vinculo').update({ reclamado_en: p.ahora.toISOString() })
+        .eq('owner_auth_user_id', p.ownerId).eq('cierra_el', p.cierraEl).not('enviado_en', 'is', null);
+      if (error) return noSePuede('no se ha podido apuntar la retención', error);
     }
     avisarUnaVezAlDia('[aviso-cierre-vinculo] apagado: cuenta vinculada retenida sin cerrar', { studioId: p.studioId });
-    return sinEnviar();
+    return firme ? sinEnviar() : { tipo: 'revision' };
   }
-  if (!firme) horas = margenDe(hoyEnEstudio(p.ahora)) * 24;
+  if (!firme) {
+    const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
+    if (error) return noSePuede('no se ha podido leer su uso', error);
+    const solos = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
+    if (solos) horas = margenDe(hoyEnEstudio(p.ahora)) * 24;
+    else {
+      avisarUnaVezAlDia('[aviso-cierre-vinculo] vínculo dudoso con el plazo acabado: revisar en /interno', { studioId: p.studioId });
+      return { tipo: 'revision' };
+    }
+  }
   if (!p.puedeAvisar) return sinEnviar();
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 
@@ -152,7 +142,14 @@ export async function permisoDeCierre(
   if (ePrevia) return noSePuede('no se ha podido leer el aviso', ePrevia);
   const fila = previa as FilaAviso | null;
   horas = fila?.horas ?? horas;
-  if (fila?.enviado_en) return desde(fila.enviado_en);
+  if (fila?.enviado_en) {
+    // Tras el aviso se le dijo que estaba retenida: ese plazo ya no vale para cerrar.
+    if (Date.parse(fila.reclamado_en) > Date.parse(fila.enviado_en)) {
+      avisarUnaVezAlDia('[aviso-cierre-vinculo] retenida con un aviso anterior: revisar en /interno', { studioId: p.studioId });
+      return { tipo: 'retenida' };
+    }
+    return desde(fila.enviado_en);
+  }
 
   // El estudio del primer intento: el reintento tiene que mandar el mismo correo (idempotencia de Resend).
   const { data: ficha, error: eFicha } = await admin.from('studios').select('nombre').eq('id', fila?.studio_id ?? p.studioId).maybeSingle();
