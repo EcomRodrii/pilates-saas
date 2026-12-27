@@ -9,6 +9,8 @@ import { VERIFICACION_DOMINIO_META } from '@/lib/meta-pixel-reglas';
 import { LogSetup } from '@/components/log-setup';
 import { variablesDeFuente } from './_fuentes/fuentes';
 import './globals.css';
+import '@/components/alta/entrada-panel.css';
+import { SCRIPT_ENTRADA } from '@/lib/alta/entrada-panel';
 import { cuponOferta } from '@/lib/billing/oferta-fin-de-ano';
 import { OCULTAR_FRANJA } from '@/components/web/franja-oferta-reglas';
 
@@ -80,6 +82,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es" className={`${variablesDeFuente} antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: MARCAR_APP_MANAGER }} />
+        {/* Quien llega al panel desde el alta: el dibujo de la entrada, puesto antes del primer pintado. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_ENTRADA }} />
         <script dangerouslySetInnerHTML={{ __html: CARGADOR_PANEL_DEMO }} />
         {cuponOferta(process.env.STRIPE_CUPON_FIN_DE_ANO) && <script dangerouslySetInnerHTML={{ __html: OCULTAR_FRANJA }} />}
       </head>

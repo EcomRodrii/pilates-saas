@@ -92,3 +92,31 @@ test('los hitos de arranque cuentan en el progreso pero no son tarjetas del Inic
   const ids = tarjetasDeConfiguracion(ruta).map(x => x.id as string);
   for (const h of ['cuenta', 'estudio-creado', 'datos-basicos']) assert.ok(!ids.includes(h), h);
 });
+
+// ── El panel según lo que contestó en el alta (27-dic-2026) ──
+import { ordenarPorNecesidades } from './tarjetas-configuracion.ts';
+
+test('sin la dirección (es opcional en el alta) sale su tarjeta, y se puede saltar sin bloquear nada', () => {
+  const sin = { ...VACIOS, datosBasicos: false };
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha(sin));
+  assert.equal(t.length, 12);
+  assert.deepEqual(t.find(x => x.id === 'datos-basicos')!.saltables, ['datos-basicos']);
+  // No es obligatoria: lo que toca hacer es lo mismo con ella que sin ella.
+  assert.notEqual(t.find(x => x.id === 'datos-basicos')!.estado, 'bloqueada');
+  const saltada = tarjetasDeConfiguracion(rutaPuestaEnMarcha({ ...sin, saltados: ['datos-basicos'] })).find(x => x.id === 'datos-basicos')!;
+  assert.notEqual(saltada.estado, 'pendiente');
+});
+
+test('lo que pidió va delante, lo bloqueado detrás, y no se esconde ninguna', () => {
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha(VACIOS)).filter(x => x.estado !== 'hecha');
+  const o = ordenarPorNecesidades(t, ['Tener mi propia app']);
+  assert.equal(o[0].id, 'marca');
+  assert.deepEqual(new Set(o.map(x => x.id)), new Set(t.map(x => x.id)));
+  const primeraBloqueada = o.findIndex(x => x.estado === 'bloqueada');
+  assert.ok(o.slice(primeraBloqueada).every(x => x.estado === 'bloqueada'));
+});
+
+test('sin contestar nada, delante lo que toca ahora', () => {
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha(VACIOS)).filter(x => x.estado !== 'hecha');
+  assert.equal(ordenarPorNecesidades(t, null)[0].estado, 'ahora');
+});

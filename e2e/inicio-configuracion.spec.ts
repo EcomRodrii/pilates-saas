@@ -44,13 +44,15 @@ async function montar(page: Page, ancho = 1440, alto = 900) {
 
 const rejilla = (page: Page) => page.getByTestId('inicio-configuracion');
 
-test('el Inicio de configuración: saludo, caja de Tenti y once tarjetas con su estado real', async ({ page }) => {
+test('el Inicio de configuración: saludo, caja de Tenti y doce tarjetas con su estado real', async ({ page }) => {
   await montar(page);
   await expect(rejilla(page)).toBeVisible({ timeout: 240_000 });
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Te damos la bienvenida a Tentare');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Configuremos Estudio Prueba');
   await expect(page.getByPlaceholder('Trabaja con Tenti')).toBeVisible();
-  await expect(rejilla(page).locator('[data-tarjeta-inicio]')).toHaveCount(11);
+  // Once y la dirección, que en el alta es opcional y aquí falta (con ella puesta son once: tarjetas-configuracion.test.ts).
+  await expect(rejilla(page).locator('[data-tarjeta-inicio]')).toHaveCount(12);
+  await expect(rejilla(page).locator('[data-tarjeta-inicio="datos-basicos"] a')).toHaveAttribute('href', '/configuracion?tab=estudio');
   await expect(rejilla(page).locator('[data-tarjeta-inicio="reglas"]')).toContainText('0 de 2 tareas completadas');
   await expect(rejilla(page).locator('[data-tarjeta-inicio="estudio"] a')).toHaveAttribute('href', /datos-fiscales/);
   await page.waitForTimeout(1800);

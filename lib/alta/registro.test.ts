@@ -2,52 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { VERSION_TEXTOS_LEGALES } from '../legal-info.ts';
-import {
-  borradorDesdeTexto,
-  contrasenaFacil,
-  distancia,
-  errorDeCampo,
-  iniciales,
-  mensajeDeErrorAlta,
-  metadataDelAlta,
-  primerCampoConError,
-  reglasContrasena,
-  slugPrevisto,
-  sugerirEmail,
-  versionDelAlta,
-  type DatosRegistro,
-} from './registro.ts';
+import { borradorDesdeTexto, contrasenaFacil, distancia, errorDeCampo, mensajeDeErrorAlta, metadataDelAlta, sugerirEmail, versionDelAlta, type DatosRegistro } from './registro.ts';
 
 const BIEN: DatosRegistro = { nombre: 'Estudio Alba Pilates', email: 'prueba-tentare@example.com', contrasena: 'mi perro come peras' };
 
-// ── El interruptor ───────────────────────────────────────────────────────────
-
-test('abierta a todos: sin variable, «on» o «prueba» (el modo de antes) ven el alta nueva, con o sin parámetro', () => {
-  for (const valor of [undefined, '', 'on', ' ON ', 'prueba', 'true']) {
+test('la versión que se apunta: v2 siempre, y v2_prueba solo en las pruebas', () => {
+  for (const valor of [undefined, '', 'on', 'prueba', 'off']) {
     assert.equal(versionDelAlta(valor, undefined), 'v2', String(valor));
     assert.equal(versionDelAlta(valor, 'nueva'), 'v2', String(valor));
   }
-});
-
-test('ALTA_NUEVA_REGISTRO=parametro: solo con ?alta=nueva, y marcada como prueba', () => {
-  assert.equal(versionDelAlta('parametro', 'nueva'), 'v2_prueba');
+  assert.equal(versionDelAlta(' Parametro ', 'nueva'), 'v2_prueba');
   assert.equal(versionDelAlta('parametro', ['nueva', 'x']), 'v2_prueba');
-  // Sin el parámetro (o con otro valor), el alta de siempre, idéntica.
-  assert.equal(versionDelAlta('parametro', undefined), null);
-  assert.equal(versionDelAlta('parametro', ''), null);
-  assert.equal(versionDelAlta('parametro', 'NUEVA'), null);
-});
-
-test('«off»: el alta de siempre, también con ?alta=nueva', () => {
-  assert.equal(versionDelAlta('off', 'nueva'), null);
-  assert.equal(versionDelAlta(' OFF ', undefined), null);
-});
-
-// ── Validación campo a campo ────────────────────────────────────────────────
-
-test('con los tres campos bien no hay nada que decir', () => {
-  for (const c of ['nombre', 'email', 'contrasena'] as const) assert.equal(errorDeCampo(c, BIEN), '', c);
-  assert.equal(primerCampoConError(BIEN), null);
+  assert.equal(versionDelAlta('parametro', undefined), 'v2');
 });
 
 test('el nombre: al menos 2 letras, y no más de lo que cabe', () => {
@@ -66,13 +32,6 @@ test('el email: vacío y mal escrito se dicen distinto', () => {
   assert.equal(errorDeCampo('email', { ...BIEN, email: '  prueba-tentare@example.com ' }), '');
 });
 
-test('la contraseña: corta primero, fácil después', () => {
-  assert.equal(errorDeCampo('contrasena', { ...BIEN, contrasena: '1234' }), 'Usa 8 caracteres o más.');
-  assert.equal(errorDeCampo('contrasena', { ...BIEN, contrasena: '12345678' }),
-    'Es fácil de adivinar. Prueba con una frase corta que recuerdes.');
-  assert.equal(primerCampoConError({ ...BIEN, email: 'x', contrasena: '1' }), 'email');
-});
-
 // ── Contraseña fácil ────────────────────────────────────────────────────────
 
 test('fácil: solo las de siempre y un carácter repetido', () => {
@@ -86,13 +45,6 @@ test('ya NO se compara con el nombre del estudio ni se buscan escaleras (20-nov-
   for (const c of ['EstudioAlba2026', 'estudio-alba!', 'albapilates', 'Pilates!!!!', 'alba2026', '23456789', 'mi perro come peras']) {
     assert.equal(contrasenaFacil(c, nombre), false, c);
   }
-});
-
-test('las dos casillas se marcan con lo mismo que decide el error', () => {
-  assert.deepEqual(reglasContrasena('', 'Alba'), { largo: false, dificil: false });
-  assert.deepEqual(reglasContrasena('12345678', 'Alba'), { largo: true, dificil: false });
-  assert.deepEqual(reglasContrasena('mi perro come peras', 'Alba'), { largo: true, dificil: true });
-  assert.deepEqual(reglasContrasena('Alba2026', 'Alba'), { largo: true, dificil: true });
 });
 
 // ── «¿Querías decir…?» ──────────────────────────────────────────────────────
@@ -141,22 +93,6 @@ test('un error crudo del servidor se dice en castellano; lo que ya lo está, se 
   assert.match(mensajeDeErrorAlta('Error sending confirmation email'), /No hemos podido mandarte el código/);
   const bueno = 'Ya hay una cuenta con ese email. Inicia sesión, o usa «he olvidado mi contraseña».';
   assert.equal(mensajeDeErrorAlta(bueno), bueno);
-});
-
-// ── Su página, mientras escribe ─────────────────────────────────────────────
-
-test('la dirección base sale del mismo slugify que el alta, y sin nombre es un ejemplo', () => {
-  assert.equal(slugPrevisto('Estudio Alba Pilates'), 'estudio-alba-pilates');
-  assert.equal(slugPrevisto('Pilates Málaga'), 'pilates-malaga');
-  assert.equal(slugPrevisto('   '), 'tu-estudio');
-  assert.equal(slugPrevisto('!!!'), 'estudio');
-});
-
-test('las iniciales de la vista previa no cuentan «de», «la»…', () => {
-  assert.equal(iniciales('Estudio Alba Pilates'), 'EA');
-  assert.equal(iniciales('La Casa del Pilates'), 'CP');
-  assert.equal(iniciales('Om'), 'O');
-  assert.equal(iniciales(''), 'TE');
 });
 
 // ── Lo que viaja en el signUp ───────────────────────────────────────────────

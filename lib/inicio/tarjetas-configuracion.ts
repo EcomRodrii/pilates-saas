@@ -8,9 +8,10 @@
 // «Prepara tu tienda para el derecho de desistimiento» en Shopify; el resto, un paso por tarjeta.
 // ─────────────────────────────────────────────────────────────────────────────
 import { hrefPaso, IDS_HITOS, type BotonPaso, type IdPaso, type PasoConEstado, type RutaPuestaEnMarcha } from '../guia/ruta-puesta-en-marcha.ts';
+import { necesidadesElegidas, type Necesidad } from '../alta/bienvenida.ts';
 
 export type IdTarjetaInicio =
-  | 'estudio' | 'salas' | 'instructoras' | 'tipos' | 'reglas' | 'tarifas' | 'cobros' | 'horario' | 'alumnas' | 'marca' | 'lanzamiento';
+  | 'datos-basicos' | 'estudio' | 'salas' | 'instructoras' | 'tipos' | 'reglas' | 'tarifas' | 'cobros' | 'horario' | 'alumnas' | 'marca' | 'lanzamiento';
 
 export type EstadoTarjeta = 'hecha' | 'ahora' | 'pendiente' | 'saltada' | 'bloqueada';
 
@@ -63,8 +64,17 @@ export function tarjetasDeConfiguracion(ruta: RutaPuestaEnMarcha): TarjetaInicio
     }
     if (p.id === 'reglas-cancelacion') continue;
     // Los hitos de arranque (cuenta, estudio, datos básicos) ya están hechos al entrar: cuentan en el progreso y salen en la
-    // lista de la guía, pero no ocupan una tarjeta de «Pon en marcha» en el Inicio.
-    if (IDS_HITOS.includes(p.id)) continue;
+    // lista de la guía, pero no ocupan una tarjeta de «Pon en marcha» en el Inicio. Salvo la dirección, que en el alta es
+    // opcional (27-dic-2026): sin ella, tiene la suya.
+    const sinDireccion = p.id === 'datos-basicos' && p.estado !== 'hecho';
+    if (IDS_HITOS.includes(p.id) && !sinDireccion) continue;
+    if (sinDireccion) {
+      tarjetas.push({
+        id: 'datos-basicos', titulo: 'Di dónde está tu estudio', texto: 'Tus clientes ven la dirección al reservar, y saben a dónde ir.',
+        estado: estadoDe(p), boton: { label: 'Poner la dirección', href: '/configuracion?tab=estudio' }, minutos: 1, saltables: ['datos-basicos'],
+      });
+      continue;
+    }
     const boton: BotonPaso = p.estado === 'hecho' && p.boton && 'href' in p.boton
       ? { label: BOTON_HECHO, href: p.boton.href }
       : p.estado === 'bloqueado' ? { label: 'Ver qué falta', href: hrefPaso(p.id) } : p.boton ?? { label: 'Empezar', href: hrefPaso(p.id) };
@@ -83,6 +93,33 @@ export function tarjetasDeConfiguracion(ruta: RutaPuestaEnMarcha): TarjetaInicio
     });
   }
   return tarjetas;
+}
+
+/**
+ * Qué tarjetas resuelven cada cosa de «¿Cómo podemos ayudarte?» (lib/alta/bienvenida.ts, `NECESIDADES`). Solo lo que
+ * de verdad la atiende: «Llenar más clases» empieza por que se pueda reservar y por tener una app que enseñar.
+ */
+const TARJETAS_POR_NECESIDAD: Readonly<Record<Necesidad, readonly IdTarjetaInicio[]>> = {
+  'Organizar mis clases': ['salas', 'instructoras', 'tipos', 'horario'],
+  'Gestionar reservas': ['horario', 'reglas'],
+  'Cobrar sin perseguir a nadie': ['cobros', 'tarifas'],
+  'Cuadrar plazas fijas y recuperaciones': ['reglas', 'tarifas'],
+  'Llenar más clases': ['horario', 'marca'],
+  'Cuidar a mi gente': ['alumnas'],
+  'Coordinar al equipo': ['instructoras'],
+  'Tener mi propia app': ['marca'],
+  'Jubilar el Excel': ['alumnas'],
+  'Cambiar de programa': ['alumnas'],
+};
+
+/**
+ * El orden de lo que falta: lo que dijo que necesita, delante; lo que todavía no se puede hacer porque le falta otro
+ * paso, detrás; y en lo demás, el orden de la guía con el paso que toca primero. No esconde ninguna.
+ */
+export function ordenarPorNecesidades<T extends Pick<TarjetaInicio, 'id' | 'estado'>>(tarjetas: readonly T[], elegidas: readonly string[] | null | undefined): T[] {
+  const pedidas = new Set(necesidadesElegidas(elegidas).flatMap(n => TARJETAS_POR_NECESIDAD[n]));
+  const peso = (t: T) => (t.estado === 'bloqueada' ? 4 : 0) + (pedidas.has(t.id) ? 0 : 2) + (t.estado === 'ahora' ? 0 : 1);
+  return [...tarjetas].sort((a, b) => peso(a) - peso(b));
 }
 
 /**

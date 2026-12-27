@@ -157,7 +157,7 @@ export const EMOCIONES = {
   orgullo: { etiqueta: 'Orgullo', ojo: 'star' },
   guino: { etiqueta: 'Guiño', ojo: 'wink' },
   bostezo: { etiqueta: 'Bostezo', ojo: 'tired' },
-  // 'feliz': la emoción del logo guardado, y la del saludo.
+  // 'feliz': la emoción del saludo.
   feliz: { etiqueta: 'Feliz', ojo: 'happy' },
   // El segundo toque seguido: «¡eh!».
   molesto: { etiqueta: 'Molesto', ojo: 'line' },

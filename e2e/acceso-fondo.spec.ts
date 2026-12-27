@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test';
 // tarjeta (26-dic-2026). Esas franjas no salen en una captura de Playwright: se comprueba el color del que se pintan.
 
 const OSCURO_LOGIN = 'rgb(18, 22, 27)';
-const OSCURO_ALTA = 'rgb(10, 10, 10)';
+const OSCURO_ALTA = 'rgb(10, 16, 18)';
 const CLARO = 'rgb(247, 247, 247)';
 
 const detras = (page: Page) =>

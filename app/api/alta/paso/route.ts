@@ -11,11 +11,10 @@ import { tuEstudioGuardado } from '@/lib/alta/tu-estudio';
 //   · que la propietaria copió, mandó por WhatsApp, compartió o bajó el QR de
 //     su enlace de reservas («Tu estudio ya puede recibir reservas» y «… ya
 //     está en marcha»);
-//   · que terminó «Tu estudio» en la bienvenida del alta nueva. Esas escrituras
-//     van del navegador a la base de datos sin pasar por ninguna ruta nuestra,
-//     así que no hay otro sitio donde apuntarlo. Y no se apunta porque lo pida
-//     la pantalla: antes se mira en la base de datos que el horario por día, lo
-//     último de «Tu estudio», está guardado (`tuEstudioGuardado`);
+//   · que terminó el alta y entró al panel. Esa escritura va del navegador a la
+//     base de datos sin pasar por ninguna ruta nuestra, así que no hay otro sitio
+//     donde apuntarlo. Y no se apunta porque lo pida la pantalla: antes se mira en
+//     la base de datos que está sellada (`tuEstudioGuardado`);
 //   · que ya se le enseñó el recorrido rápido de tres paradas o la tarjeta «Tu
 //     plan, sin sorpresas» (PR-5): salen UNA vez, y lo que se enseña solo lo
 //     sabe la pantalla. Lo peor que hace una petición falsa es que no salgan.
@@ -46,8 +45,8 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
   if (paso.paso === 'config_completada') {
-    const horario = await admin.from('studio_horario').select('dia_semana', { count: 'exact', head: true }).eq('studio_id', sesion.studioId);
-    if (horario.error || !tuEstudioGuardado({ filasHorario: horario.count ?? 0 })) return NextResponse.json({ ok: true, apuntado: false });
+    const estudio = await admin.from('studios').select('bienvenida_vista_en').eq('id', sesion.studioId).maybeSingle();
+    if (estudio.error || !tuEstudioGuardado({ bienvenidaVistaEn: estudio.data?.bienvenida_vista_en })) return NextResponse.json({ ok: true, apuntado: false });
   }
 
   const apuntado = await apuntarPaso(admin, sesion.studioId, paso.paso, { detalle: paso.detalle });

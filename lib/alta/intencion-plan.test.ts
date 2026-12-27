@@ -67,9 +67,7 @@ test('la vuelta de Google es de un solo uso, caduca y entrar sin plan borra la a
   assert.equal(recogerAlVolver(2000, donde), null);
 });
 
-test('las dos altas borran el plan de la cuenta al montar el estudio', () => {
-  for (const f of ['../../app/crear-estudio/alta-nueva.tsx', '../../app/crear-estudio/alta-estudio.tsx']) {
-    const alta = readFileSync(new URL(f, import.meta.url), 'utf8');
-    assert.match(alta, /setCurrentStudioId\(estudio\.id\);[\s\S]{0,200}updateUser\(\{ data: \{ \[METADATO_PLAN\]: null \} \}\)/, f);
-  }
+test('el alta borra el plan de la cuenta al montar el estudio', () => {
+  const alta = readFileSync(new URL('../../app/crear-estudio/alta.tsx', import.meta.url), 'utf8');
+  assert.match(alta, /setCurrentStudioId\([\s\S]*updateUser\(\{ data: \{[^\n]*\[METADATO_PLAN\]: null \} \}\)/);
 });

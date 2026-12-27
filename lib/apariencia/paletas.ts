@@ -1,9 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Las paletas listas del color de marca: «primero eliges una con nombre, luego
-// afinas» (Bonsai b-32). Las usan «Apariencia de tu app»
-// (components/apariencia/editor-apariencia-app.tsx) y el paso «Tu marca» del
-// alta nueva (components/alta-nueva/paso-marca.tsx): una lista, no dos copias
-// que diverjan.
+// afinas» (Bonsai b-32). Las usa «Apariencia de tu app»
+// (components/apariencia/editor-apariencia-app.tsx).
 //
 // Son un color de marca como cualquier otro: al publicar pasan el mismo control
 // de contraste que uno elegido a mano (`validarContrasteTheme`, en el servidor).

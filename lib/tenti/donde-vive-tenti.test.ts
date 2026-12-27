@@ -261,10 +261,6 @@ const IMPORTAN_EL_COMPONENTE = new Set([
   // El catálogo de Tentare-empresa: el único sitio donde se enciende todo
   // (toques, insignias, los once estados; sonido, ni aquí).
   'app/interno/tenti/page.tsx',
-  // La bienvenida del logo. Import ESTÁTICO a propósito: el fichero ya viaja en
-  // el chunk diferido de PantallaBienvenida, y el ref de saludar()/emocion() no
-  // atraviesa next/dynamic.
-  'components/onboarding/pantallas-valor.tsx',
   // Los dos envoltorios diferidos, que solo importan el TIPO y el módulo dentro de dynamic().
   'components/tenti/tenti-diferido.tsx',
   'components/tenti/tenti-decorativo.tsx',
@@ -291,9 +287,6 @@ const IMPORTAN_EL_DIFERIDO = new Set([
   // «Tu estudio ya puede recibir reservas»: cuelga sin diferir de /calendario,
   // así que el motor solo puede llegar por el diferido.
   'components/onboarding/listo-para-reservar.tsx',
-  // Hito «tu estudio ya está en marcha», al terminar el alta (7-oct-2026): cuelga
-  // del panel que se carga siempre, así que el motor solo llega por el diferido.
-  'components/onboarding/estudio-listo.tsx',
 ]);
 
 /**
@@ -319,10 +312,11 @@ const PROPS_DEL_DECORATIVO = new Set(['tamano', 'reserva', 'mira', 'className'])
  *  algo que veías acaba de terminar y el servidor lo confirma, y se celebra
  *  solo en los hitos. Listo celebra a través de TentiDiferido. El 'hecho'
  *  breve (sin `celebra`) llega con el veredicto y el asistente. */
-const DONDE_SE_CELEBRA = new Set(['components/onboarding/listo-para-reservar.tsx', 'components/onboarding/estudio-listo.tsx', 'app/(dashboard)/migracion/page.tsx']);
+const DONDE_SE_CELEBRA = new Set(['components/onboarding/listo-para-reservar.tsx', 'app/(dashboard)/migracion/page.tsx']);
 
-/** Donde se saluda: el primer contacto, en la pantalla del logo. */
-const DONDE_SE_SALUDA = new Set(['components/onboarding/pantallas-valor.tsx']);
+/** Donde se saluda. Vacío desde el 27-dic-2026: el primer contacto era la pantalla
+ *  del logo de la bienvenida anterior, y el alta de ahora no lleva a Tenti. */
+const DONDE_SE_SALUDA = new Set<string>([]);
 
 /** Lo que el catálogo enciende y nadie más. Tocarlo (`interactivo`) ya no
  *  está aquí: desde el 5-oct se toca en todos sus sitios salvo dentro de un
@@ -922,7 +916,7 @@ const CONSUMIDORES = TODAS.filter(f => !FUERA_DE_LAS_REGLAS(f) && imports.get(f)
 
 test('fuera de /interno, el canvas no saluda solo, no lleva insignia y es decorativo', () => {
   const vistas = CONSUMIDORES.flatMap(f => etiquetas(f, leerCodigo(f)));
-  assert.ok(vistas.length >= 3, 'La guardia tiene que ver las etiquetas de la bienvenida (2) y de Listo (1).');
+  assert.ok(vistas.length >= 1, 'La guardia tiene que ver al menos la etiqueta de Listo.');
   for (const e of vistas) {
     assert.ok(!e.esparce, `${e.fichero}: <${e.nombre} {...}> no se puede vigilar; pasa cada prop a mano.`);
     for (const p of PROPS_SOLO_DEL_CATALOGO) {
@@ -974,7 +968,7 @@ test('fuera de /interno, un nombre de estado del motor solo lo escribe el ficher
   }
 });
 
-test('cada emoción, solo donde MAPA la da; saludar() solo en la pantalla del logo', () => {
+test('cada emoción, solo donde MAPA la da; saludar() solo en DONDE_SE_SALUDA', () => {
   for (const f of CONSUMIDORES) {
     const src = leerCodigo(f);
     const suyas = new Set<string>(MAPA[f]?.emociones ?? []);
@@ -988,7 +982,7 @@ test('cada emoción, solo donde MAPA la da; saludar() solo en la pantalla del lo
       assert.doesNotMatch(src, new RegExp(`['"\`]${e}['"\`]`), `${f}: la emoción '${e}' no es de este sitio en MAPA.`);
     }
     if (/\bemocion=\{/.test(src)) assert.ok(suyas.size > 0, `${f}: una emoción en un sitio que MAPA no le da ninguna.`);
-    if (/\.saludar\s*\(/.test(src)) assert.ok(DONDE_SE_SALUDA.has(f), `${f}: saludar() es del primer contacto, en el logo.`);
+    if (/\.saludar\s*\(/.test(src)) assert.ok(DONDE_SE_SALUDA.has(f), `${f}: saludar() no es de este sitio (DONDE_SE_SALUDA).`);
   }
 });
 

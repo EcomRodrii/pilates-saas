@@ -104,7 +104,7 @@ test('sede secundaria con la principal pagando Founding Studio: antes de pagar, 
   expect(caja && boton && caja.y + caja.height <= boton.y).toBeTruthy();
 });
 
-test('estudio en el plan gratis: el aviso sale solo al elegir Cadena, y con su primer pago en curso no promete que deje de cobrarse', async ({ page }) => {
+test('sede de una cadena en el plan gratis: Cadena se paga aquí, con el aviso antes del botón, y con su primer pago en curso no promete que deje de cobrarse', async ({ page }) => {
   await andamiaje(page);
   await conEstado(page, {
     plan: 'BASE', subscriptionStatus: 'incomplete', activo: true, configurado: true, esPropietaria: true, bloqueado: false,
@@ -113,14 +113,12 @@ test('estudio en el plan gratis: el aviso sale solo al elegir Cadena, y con su p
       fase: 'DENTRO', uso: { alumnasActivas: 42, reservas30Dias: 96 }, motivos: [], diasRestantes: 0, cierraEl: null,
       limites: { reservasMes: 150 }, margenDias: 30,
     },
-    opcionesDePlan: { soloCadena: false, sueltosQueCancelaCadena: [{ plan: 'BASE', otraSede: false, nombreSede: null, pagadoHasta: null, pagoEnCurso: true }] },
+    opcionesDePlan: { soloCadena: true, sueltosQueCancelaCadena: [{ plan: 'BASE', otraSede: false, nombreSede: null, pagadoHasta: null, pagoEnCurso: true }] },
   });
   await page.goto('/suscripcion#tu-plan');
 
-  await expect(page.getByRole('radio', { name: /^Founding Studio/ })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
-  await expect(page.getByRole('note', { name: 'Al activar Cadena' })).toHaveCount(0);
-
-  await page.getByRole('radio', { name: /^Cadena/ }).click();
+  await expect(page.getByRole('button', { name: 'Pasarme a Cadena' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Pasarme a/ })).toHaveCount(1);
   const aviso = page.getByRole('note', { name: 'Al activar Cadena' });
   await expect(aviso).toHaveText(
     'Tu plan Founding Studio, de 29 €/mes, se cancela al activar Cadena. Su primer pago todavía se está procesando '
@@ -128,12 +126,12 @@ test('estudio en el plan gratis: el aviso sale solo al elegir Cadena, y con su p
   );
   // Cancelar no para un cobro en vuelo: no se promete que deje de cobrarse.
   await expect(aviso).not.toContainText('dejas de pagarlo');
-
-  await page.getByRole('radio', { name: /^Estudio/ }).click();
-  await expect(page.getByRole('note', { name: 'Al activar Cadena' })).toHaveCount(0);
+  const caja = await aviso.boundingBox();
+  const boton = await page.getByRole('button', { name: 'Pasarme a Cadena' }).boundingBox();
+  expect(caja && boton && caja.y + caja.height <= boton.y).toBeTruthy();
 });
 
-test('estudio en el plan gratis sin planes sueltos vivos: elegir Cadena no avisa de nada', async ({ page }) => {
+test('estudio en el plan gratis: Cadena es escribir por WhatsApp, sin pago ni avisos', async ({ page }) => {
   await andamiaje(page);
   await conEstado(page, {
     plan: 'BASE', subscriptionStatus: 'gratis', activo: true, configurado: true, esPropietaria: true, bloqueado: false,
@@ -145,8 +143,9 @@ test('estudio en el plan gratis sin planes sueltos vivos: elegir Cadena no avisa
     opcionesDePlan: { soloCadena: false, sueltosQueCancelaCadena: [] },
   });
   await page.goto('/suscripcion#tu-plan');
-  await page.getByRole('radio', { name: /^Cadena/ }).click({ timeout: 30_000 });
-  await expect(page.getByRole('button', { name: 'Pasarme a Cadena · 249 €/mes' })).toBeVisible();
+  await page.getByRole('button', { name: 'Cambiar plan' }).click({ timeout: 30_000 });
+  await expect(page.getByRole('link', { name: 'Escribir por WhatsApp' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pasarme a Cadena' })).toHaveCount(0);
   await expect(page.locator('[data-aviso-cadena]')).toHaveCount(0);
 });
 

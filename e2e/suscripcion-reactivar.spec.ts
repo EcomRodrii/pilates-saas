@@ -118,7 +118,7 @@ test('«Ver todos los planes» lleva a /suscripcion y no rebota', async ({ page 
   await page.goto(RUTA);
 
   await page.getByRole('link', { name: 'Ver todos los planes' }).click({ timeout: 120_000 });
-  await expect(page.getByRole('radiogroup', { name: 'Plan' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Ver otros planes' })).toBeVisible({ timeout: 60_000 });
   await expect(page).toHaveURL(/\/suscripcion#tu-plan$/);
 });
 

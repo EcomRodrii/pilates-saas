@@ -1,59 +1,48 @@
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import { intencionDe } from '@/lib/alta/intencion-plan';
-import { AltaEstudio } from './alta-estudio';
-import { AltaNueva } from './alta-nueva';
-import { variablesTipografiaAltaNueva } from './fuentes-alta-nueva';
 import { foundingGratisEnAltas } from '@/lib/alta/founding-gratis-alta';
 import { versionDelAlta } from '@/lib/alta/registro';
-import { loginNuevoVisible } from '@/lib/auth/login-nuevo';
-import '@/components/auth/fondo-acceso.css';
+import { Alta } from './alta';
 
-// La pantalla del alta es de cliente. Esta página solo decide en el SERVIDOR lo
-// que el navegador no puede saber, porque las variables no le llegan:
+// La pantalla del alta es de cliente (alta.tsx). Esta página solo decide en el SERVIDOR lo que el navegador no puede saber,
+// porque las variables no le llegan: si un estudio nuevo empieza gratis (lib/alta/founding-gratis-alta.ts), si «Apple» está
+// encendido (`LOGIN_APPLE`, como en /login) y con qué versión se apunta el alta en el embudo.
 //
-//   · si un estudio nuevo empieza gratis (FOUNDING_GRATIS encendido para todos,
-//     lib/alta/founding-gratis-alta.ts);
-//   · qué alta ve esta visita (ALTA_NUEVA_REGISTRO, lib/alta/registro.ts): con
-//     la nueva («registro en una pantalla», alta-nueva.tsx) para todos, salvo con
-//     `off` (la de siempre, alta-estudio.tsx) o `parametro` (solo con `?alta=nueva`).
+// `searchParams` es una promesa (Next 16) y la hace dinámica: los interruptores se leen en cada petición, no al compilar.
 //
-// `searchParams` es una promesa (Next 16) y la hace dinámica: el interruptor se
-// lee en cada petición, no al compilar.
-//
-// Sin indexar (NOINDEX_PROPIO, lib/seo/no-indexables.ts): es el alta, no
-// contenido. Antes heredaba el título y la descripción comerciales del layout
-// raíz y robots.txt la bloqueaba, así que Google no podía leer ningún `noindex`.
+// Sin indexar (NOINDEX_PROPIO, lib/seo/no-indexables.ts): es el alta, no contenido.
 export const metadata: Metadata = {
   title: 'Crea tu estudio | Tentare',
   robots: { index: false, follow: true },
 };
 
-/**
- * La piel del alta nueva (la misma puerta que el login: `LOGIN_NUEVO`, abierta a todos salvo `off`).
- * Los e2e (`E2E_TEST=1`) siguen con la de siempre salvo que pidan `?login=nuevo`: sus textos y marcas son los de antes.
- */
-function pielNueva(login: string | string[] | undefined): boolean {
-  const pedida = (Array.isArray(login) ? login[0] : login) === 'nuevo';
-  if (process.env.E2E_TEST === '1' && !pedida) return false;
-  return loginNuevoVisible(process.env.LOGIN_NUEVO, login);
-}
+// La letra del panel (Inter), precargada: aquí es lo primero que se pinta. Variable y solo latin, que es todo lo que escribe el alta.
+const inter = localFont({
+  src: '../_fuentes/inter/inter-latin-wght-normal.woff2',
+  weight: '100 900',
+  // El nombre real: el dibujo de la entrada (entrada-panel.css) sigue puesto en el panel, que declara la misma familia.
+  declarations: [{ prop: 'font-family', value: "'Inter'" }],
+  variable: '--font-inter-alta',
+  display: 'swap',
+});
 
 export default async function CrearEstudioPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { alta, login, plan, intervalo } = await searchParams;
-  const intencion = intencionDe(plan, intervalo);
-  const version = versionDelAlta(process.env.ALTA_NUEVA_REGISTRO, alta);
-  const foundingGratis = foundingGratisEnAltas();
-  if (!version) return <AltaEstudio foundingGratis={foundingGratis} intencion={intencion} />;
-  // El alta nueva va con la marca (la maqueta aprobada): las letras y el
-  // ámbito `.marca-panel`, como el panel al que lleva. `contents` para que el
-  // envoltorio no cree caja.
+  const { alta, plan, intervalo, sesion } = await searchParams;
   return (
-    <div className={`${variablesTipografiaAltaNueva} marca-panel contents`}>
-      <AltaNueva intencion={intencion} version={version} foundingGratis={foundingGratis} piel={pielNueva(login)} />
+    <div className={`${inter.variable} contents`}>
+      <Alta
+        intencion={intencionDe(plan, intervalo)}
+        version={versionDelAlta(process.env.ALTA_NUEVA_REGISTRO, alta)}
+        foundingGratis={foundingGratisEnAltas()}
+        conApple={(process.env.LOGIN_APPLE ?? '').trim().toLowerCase() === 'on'}
+        // Solo adelanta lo que se dibuja mientras se comprueba: sin sesión de verdad, sale el registro.
+        vieneConSesion={sesion === '1'}
+      />
     </div>
   );
 }

@@ -62,12 +62,55 @@ test('Tu plan: Founding Studio gratis, con la frase del fundador y lo que usas f
   await expect(uso.getByRole('meter', { name: 'Reservas en los últimos 30 días' })).toHaveAttribute('aria-valuemax', '150');
   await expect(uso).toContainText('Te corresponde Founding Studio: gratis');
 
-  // Crecer es Founding Studio de pago a 29 €/mes (fundador, 15-oct-2026), también dentro del límite:
-  // va elegido; Estudio y Cadena se ofrecen, pero no se eligen solos.
-  await expect(page.getByRole('radio', { name: /^Founding Studio/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radio', { name: /^Estudio/ })).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByRole('button', { name: /Pasarme a Founding Studio · 29 €\/mes/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /79 €\/mes/ })).toHaveCount(0);
+  // Dentro del límite no se le vende nada: un botón, y los planes en su hoja.
+  await expect(page.getByRole('button', { name: /^Pasarme a/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cambiar plan' })).toBeVisible();
+});
+
+for (const [donde, ancho, alto] of [['móvil', 390, 844], ['ordenador', 1440, 900]] as const) {
+  test(`«Cambiar plan» en ${donde}: los tres con su botón, Cadena por WhatsApp, y se comparan`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const pedidos: unknown[] = [];
+    await montar(page, 'DENTRO', '/suscripcion#tu-plan');
+    await page.route('**/api/billing/checkout**', (r) => { pedidos.push(r.request().postDataJSON()); return json(r, { error: 'Stripe no contesta' }, 500); });
+    await page.getByRole('button', { name: 'Cambiar plan' }).click({ timeout: 30_000 });
+    const hoja = page.getByRole('dialog', { name: 'Cambia de plan' });
+    await expect(hoja.getByRole('article')).toHaveCount(3);
+    await expect(hoja.getByRole('article', { name: 'Founding Studio' })).toContainText('29 €/mes');
+    await expect(hoja.getByRole('article', { name: 'Founding Studio' })).toContainText('aparte');
+    const cadena = hoja.getByRole('article', { name: 'Cadena' });
+    await expect(cadena.getByRole('link', { name: 'Escribir por WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\//);
+    await expect(cadena.getByRole('button')).toHaveCount(0);
+    expect(await hoja.evaluate((e) => [...e.querySelectorAll('*')].some((x) => x.getBoundingClientRect().right > innerWidth + 1)), 'nada se sale a lo ancho').toBe(false);
+
+    await hoja.getByRole('button', { name: 'Comparar planes' }).click();
+    await expect(page.getByRole('dialog', { name: 'Comparar planes' })).toContainText('Reservas al mes');
+    await page.getByRole('button', { name: 'Volver a los planes' }).click();
+
+    // Si el pago no se abre, se dice ahí mismo y se puede volver a intentar.
+    expect(pedidos, 'mirar no pide nada').toHaveLength(0);
+    await hoja.getByRole('button', { name: 'Pasarme a Estudio' }).click();
+    await expect(hoja.getByRole('article', { name: 'Estudio' }).getByRole('alert')).toBeInViewport();
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0]).toMatchObject({ plan: 'ESTUDIO' });
+    await expect(hoja.getByRole('button', { name: 'Pasarme a Estudio' })).toBeEnabled();
+    await hoja.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(hoja).toHaveCount(0);
+  });
+}
+
+test('quien eligió Estudio al llegar lo encuentra puesto, a un botón', async ({ page }) => {
+  await montar(page, 'DENTRO', '/suscripcion?elegir=ESTUDIO&intervalo=mensual');
+  const seccion = page.getByRole('region', { name: 'Confirma tu plan' });
+  await expect(seccion.getByRole('button', { name: 'Pasarme a Estudio' })).toBeVisible({ timeout: 30_000 });
+  await expect(seccion.getByRole('article')).toHaveCount(1);
+});
+
+test('con el límite pasado, haber elegido en la web no dice que sigue gratis', async ({ page }) => {
+  await montar(page, 'CERRADO', '/suscripcion?elegir=ESTUDIO&intervalo=mensual');
+  const seccion = page.getByRole('region', { name: 'Elige cómo seguir' });
+  await expect(seccion.getByRole('button', { name: 'Pasarme a Estudio' })).toBeVisible({ timeout: 30_000 });
+  await expect(seccion).not.toContainText('sigues gratis');
 });
 
 test('pasado un límite: cuántos días quedan, hasta cuándo, y qué pasa si vuelve a bajar', async ({ page }) => {
@@ -85,8 +128,10 @@ test('pasado un límite: cuántos días quedan, hasta cuándo, y qué pasa si vu
   // Del gratis (todo incluido) a pagar se pierden tres cosas: se dice antes.
   await expect(aviso).toContainText('sustituciones automáticas (12 €/mes)');
   await expect(aviso).toContainText('van aparte, como complementos');
-  await expect(page.getByRole('radio', { name: /^Founding Studio/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radio', { name: /^Estudio/ })).toHaveAttribute('aria-checked', 'false');
+  const seguir = page.getByRole('region', { name: 'Elige cómo seguir' });
+  await expect(seguir.getByRole('button', { name: 'Pasarme a Founding Studio' })).toBeVisible();
+  await expect(seguir.getByRole('button', { name: 'Pasarme a Estudio' })).toHaveCount(0);
+  await expect(seguir.getByRole('button', { name: 'Ver otros planes' })).toBeVisible();
 });
 
 test('pasado solo de reservas: toca Founding Studio de pago a 29 €, y es lo que sale elegido', async ({ page }) => {
@@ -94,8 +139,8 @@ test('pasado solo de reservas: toca Founding Studio de pago a 29 €, y es lo qu
   const aviso = page.getByRole('region', { name: 'Lo que usas' }).getByRole('alert');
   await expect(aviso).toContainText('Founding Studio de pago (29 €/mes)', { timeout: 30_000 });
   await expect(aviso).toContainText('sin límites');
-  await expect(page.getByRole('radio', { name: /^Founding Studio/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: /Pasarme a Founding Studio · 29 €\/mes/ })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Founding Studio' })).toContainText('29 €/mes');
+  await expect(page.getByRole('button', { name: 'Pasarme a Founding Studio' })).toBeVisible();
 });
 
 test('margen agotado: dice que la app de los clientes sigue funcionando', async ({ page }) => {

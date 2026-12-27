@@ -40,9 +40,7 @@ import {
  * ⚠️ Se guarda el borrador EN EL SERVIDOR, no en `localStorage`. «Salir y
  * seguir luego» tiene que funcionar entre el móvil del estudio y el de casa, y
  * un borrador que solo vive en el navegador donde empezó no es retomar: es
- * volver a empezar en cuanto cambias de aparato. (`borrador-wizard.ts`, del
- * alta del estudio, sí usa localStorage — pero allí todavía no hay identidad
- * contra la que escribir; aquí la hay desde el primer paso.)
+ * volver a empezar en cuanto cambias de aparato.
  *
  * ⚠️ Sin barra inferior (`sinNav`): mientras contesta, la app tiene una sola
  * salida y es hacia delante o hacia atrás. Dejar las cinco pestañas debajo

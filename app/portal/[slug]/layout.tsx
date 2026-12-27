@@ -14,11 +14,8 @@ import { veredictoPagina, nombreCookieAcceso } from '@/lib/publico/acceso-pagina
 import { PaginaOculta } from '@/components/publico/pagina-oculta';
 import { appDeTiendaPublicada } from '@/lib/app-nativa/app-publicada';
 import { tarjetasDelPortal } from '@/lib/student/metadatos-portal';
-import { esSlugDeMuestra, estudioDeMuestra } from '@/lib/student/muestra';
 import { SCRIPT_SOLO_MIRAR } from '@/lib/student/solo-mirar';
-import { ProveedorMuestra } from '@/components/student/muestra/proveedor-muestra';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
-import { DEFAULT_THEME } from '@/lib/theme-schema';
 import './student.css';
 import './student-nuevo.css';
 import { TransicionApp } from '@/components/app-global/TransicionApp';
@@ -39,7 +36,7 @@ import { TransicionApp } from '@/components/app-global/TransicionApp';
 
 export async function generateViewport({ params }: { params: Promise<{ slug: string }> }): Promise<Viewport> {
   const { slug } = await params;
-  const estudio = esSlugDeMuestra(slug) ? estudioDeMuestra('', DEFAULT_THEME.primary) : await cargarEstudio(slug);
+  const estudio = await cargarEstudio(slug);
   return {
     // El fondo del estilo que eligió el estudio (el crema del kit si no eligió
     // ninguno). El navegador tiñe con esto la barra de estado cuando la app
@@ -65,8 +62,6 @@ function tarjetaNeutra(titulo: string): Pick<Metadata, 'openGraph' | 'twitter'> 
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  // La app de muestra del alta (lib/student/muestra.ts): ni estudio que buscar ni nada que indexar.
-  if (esSlugDeMuestra(slug)) return { title: 'Tu estudio', robots: { index: false, follow: false }, ...tarjetaNeutra('Tu estudio') };
   const estudio = await cargarEstudio(slug);
   // Si no se ha podido leer, un título neutro: decir «no encontrado» sería
   // afirmar algo que no sabemos, y este título acaba en la pestaña y en el
@@ -123,22 +118,6 @@ export default async function StudentLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  // La app de muestra del alta nueva (lib/student/muestra.ts): el estudio tal
-  // como nacerá, sin fila en la base de datos, y con el nombre que se va
-  // escribiendo en el alta (`ProveedorMuestra`). Sin service worker: no es la
-  // app de nadie.
-  if (esSlugDeMuestra(slug)) {
-    const muestra = estudioDeMuestra('', DEFAULT_THEME.primary);
-    return (
-      <div className="student-app">
-        <ScriptEnLinea js={SCRIPT_SOLO_MIRAR} />
-        <style dangerouslySetInnerHTML={{ __html: temaAppCssText(muestra.colorPrimario, muestra.apariencia) }} />
-        <ProveedorMuestra colorPrimario={muestra.colorPrimario}>
-          <ToastProvider>{children}</ToastProvider>
-        </ProveedorMuestra>
-      </div>
-    );
-  }
   const estudio = await cargarEstudio(slug);
   // Un fallo al LEER no es un estudio inexistente. Se lanza para que lo recoja
   // el error boundary del segmento (error.tsx), que ofrece reintentar; con

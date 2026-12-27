@@ -1,15 +1,14 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paso 6 del alta nueva: «Tu primera clase» (obligatorio, maqueta aprobada
+// «Tu primera clase» (maqueta aprobada
 // «06 · Primera clase · activación»). Un formulario deja la clase en el
 // calendario y su precio a la venta, TODO A LA VEZ (`/api/alta/primera-clase`
 // → RPC `alta_primera_clase`): tipo, sala, ficha de quien la da, la clase (o
 // la clase semanal, sin fin) y la tarifa activa.
 //
-// Vive dentro de la bienvenida nueva (components/alta-nueva/bienvenida-nueva.tsx)
-// y, para quien entró al panel sin crearla, sobre el Calendario
-// (`/calendario?primera=1`, primera-clase-en-calendario.tsx).
+// Se abre sobre el Calendario (`/calendario?primera=1`,
+// primera-clase-en-calendario.tsx): el alta acaba antes, al entrar al panel.
 //
 // Lo que manda en esta pantalla:
 //   · Todo viene puesto menos el precio (los valores de serie del asistente).
@@ -39,7 +38,7 @@ import { InfoTip } from '@/components/ui/tooltip';
 import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { BOTON_VIVO } from '@/components/dashboard/vivo';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
-import { CLASE_AYUDA, CLASE_CAMPO, CLASE_ERROR, CLASE_ETIQUETA, CabeceraPaso, ErrorGuardado, LineaDePasos } from './piezas';
+import { CLASE_AYUDA, CLASE_CAMPO, CLASE_ERROR, CLASE_ETIQUETA, CabeceraPaso, ErrorGuardado } from './piezas';
 import { AVISO_ONLINE_SIN_STRIPE, COBROS, VENTAS, usePrimeraClase, type Campo, type PrimeraClasePublicada } from './use-primera-clase';
 import { VistaPreviaClase } from './vista-previa-clase';
 
@@ -84,14 +83,12 @@ function Bloque({ num, titulo, children }: { num: string; titulo: string; childr
   );
 }
 
-export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false, enCalendario = false }: {
+export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false }: {
   studio: Studio;
-  /** «Atrás» (en la bienvenida, a la marca; sobre el Calendario, cerrar). */
+  /** Cerrar y volver al Calendario. */
   onAtras?: () => void;
   onPublicada: (r: PrimeraClasePublicada) => void;
   saliendo?: boolean;
-  /** Sobre el Calendario: sin la línea de los siete pasos. */
-  enCalendario?: boolean;
 }) {
   const id = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -125,9 +122,8 @@ export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false, e
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:gap-14">
       <form noValidate onSubmit={e => { e.preventDefault(); void publicar(enfocar); }} className="min-w-0" aria-busy={enviando}>
-        {!enCalendario && <LineaDePasos actual={6} />}
         <CabeceraPaso
-          etiqueta={enCalendario ? 'Unos 5 minutos' : 'Paso 6 de 7 · obligatorio · unos 5 minutos'}
+          etiqueta="Unos 5 minutos"
           titulo="Tu primera clase"
           sub="Con una clase y su precio, tus clientes ya pueden reservar. Todo viene puesto menos el precio: eso solo lo sabes tú."
           tituloRef={titulo}
@@ -434,11 +430,11 @@ export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false, e
 
         <ErrorGuardado mensaje={error} />
 
-        {/* Abajo, y fija en el móvil: Atrás · Vista previa · Publicar. */}
+        {/* Abajo, y fija en el móvil: Cerrar · Vista previa · Publicar. */}
         <div className="sticky bottom-0 z-10 -mx-5 mt-8 flex items-center gap-2 border-t border-border bg-background/95 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-5 sm:backdrop-blur-none">
           {onAtras && (
             <button type="button" onClick={onAtras} disabled={ocupado} className="hidden min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[14px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50 sm:inline-flex">
-              <ArrowLeft size={16} aria-hidden /> {enCalendario ? 'Cerrar' : 'Atrás'}
+              <ArrowLeft size={16} aria-hidden /> Cerrar
             </button>
           )}
           <button type="button" onClick={() => setVerVista(true)} className={cn(BOTON_BORDE, 'h-11 shrink-0 px-3.5 lg:hidden')}>

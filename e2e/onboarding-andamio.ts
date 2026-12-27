@@ -1,6 +1,6 @@
-import { expect, type Page, type Route } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
-// Andamiaje del alta nueva (logo → tres pantallas → «Tu estudio está listo»).
+// El panel de un estudio recién creado, con el alta sin terminar (`bienvenida_vista_en: null`) salvo que se diga otra cosa.
 // Mismo montaje que el resto de e2e del panel: sesión sembrada en localStorage y
 // `**/api/**` → `{}` por defecto, con rutas concretas DESPUÉS (la última
 // registrada gana en Playwright).
@@ -69,18 +69,4 @@ export async function montarAlta(
   if (antes) await antes(page);
   await page.goto(ruta);
   return peticiones;
-}
-
-/** Salta la pantalla del logo y llega a la primera del asistente. */
-export async function saltarLogo(page: Page) {
-  await page.getByRole('button', { name: 'Saltar', exact: true }).click({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Cuéntanos de tu estudio' })).toBeVisible();
-}
-
-/** Pantalla 1 → 3 con «Continuar». */
-export async function irAlCierre(page: Page) {
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('heading', { name: 'Tus clases y tu sala' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByRole('heading', { name: 'Antes de entrar' })).toBeVisible();
 }

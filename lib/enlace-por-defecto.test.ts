@@ -167,18 +167,14 @@ const PANTALLAS_CON_ENLACE_PARA_ALUMNAS = [
   'components/guia/compartir-desde-enlace.tsx',
   'components/guia/primeros-pasos-tarjeta.tsx',
   'components/onboarding/listo-para-reservar.tsx',
-  'components/onboarding/estudio-listo.tsx',
   'components/onboarding/use-app-lista.ts',
   'components/alta-nueva/foco/pantalla-lista.tsx',
   'components/dashboard/resumen-nuevo.tsx',
   'components/dashboard/onboarding-checklist.tsx',
   'components/dashboard/apertura-suave.tsx',
   'components/dashboard/etapas-lanzamiento.tsx',
-  'app/crear-estudio/alta-nueva.tsx',
-  'app/crear-estudio/alta-estudio.tsx',
-  'components/alta-nueva/paso-marca.tsx',
-  'components/alta-nueva/paso-tu-estudio.tsx',
-  'components/alta-nueva/paso-importar.tsx',
+  'app/crear-estudio/alta.tsx',
+  'components/alta/bienvenida/pantallas-estudio.tsx',
   'lib/guia/primeros-pasos.ts',
   'lib/alta/bienvenida-nueva.ts',
   'lib/onboarding.ts',
@@ -200,7 +196,7 @@ test('ninguna pantalla que da el enlace para los clientes da la página de reser
 });
 
 test('«Comparte el enlace de tu app» y «¡Listo!» comparten la app y su QR', () => {
-  for (const f of ['components/guia/compartir-enlace.tsx', 'components/onboarding/listo-para-reservar.tsx', 'components/onboarding/estudio-listo.tsx', 'components/alta-nueva/foco/pantalla-lista.tsx']) {
+  for (const f of ['components/guia/compartir-enlace.tsx', 'components/onboarding/listo-para-reservar.tsx', 'components/alta-nueva/foco/pantalla-lista.tsx']) {
     const codigo = sinComentarios(leer(f));
     assert.match(codigo, /rutaApp\(/, f);
     assert.match(codigo, /destino="app"/, `${f}: el QR es el de la app`);

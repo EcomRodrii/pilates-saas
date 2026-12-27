@@ -19,7 +19,7 @@ sola.
 - La plantilla es **una para todas las altas del proyecto**: equipo, alumnas
   (su primer código en el portal también es esta plantilla), Network y el alta
   de siempre. Por eso va con un condicional: solo quien se da de alta con
-  `alta_nueva: true` en la metadata (`app/crear-estudio/alta-nueva.tsx`) recibe
+  `alta_nueva: true` en la metadata (`app/crear-estudio/alta.tsx`) recibe
   el correo nuevo; el resto recibe **exactamente** el de hoy.
 - La rama «de siempre» **no sale del repo**, sale de lo que hay hoy en
   producción (la copia del paso 1). Si alguien la retocó en el panel de
@@ -92,14 +92,14 @@ Tiene que contestar con el asunto condicional (empieza por
 Con un correo tuyo de pruebas para cada uno (un alias `+` vale), en ventanas
 privadas:
 
-1. **Alta nueva** — con `ALTA_NUEVA_REGISTRO=prueba` desplegado, abre
-   `/crear-estudio?alta=nueva` y crea un estudio de pruebas. Tiene que llegar:
-   asunto «NNNNNN es tu código · Te damos la bienvenida a Tentare»; titular «Te
-   damos la bienvenida a Tentare»; el nombre del estudio; el código, que
-   funciona en la pantalla; **ningún enlace**.
-2. **Alta de siempre** — `/crear-estudio` sin parámetro, otro correo. Tiene que
-   llegar el de siempre: asunto «Tu código de verificación de Tentare» (o el que
-   tuviera la copia) y titular «Verifica tu correo».
+1. **Un estudio** — abre `/crear-estudio` y crea un estudio de pruebas. Tiene que
+   llegar: asunto «NNNNNN es tu código · Te damos la bienvenida a Tentare»;
+   titular «Te damos la bienvenida a Tentare»; el código, que funciona en la
+   pantalla; **ningún enlace**. (Desde el 27-dic-2026 el nombre del estudio se
+   escribe después del código, así que el correo no lo lleva.)
+2. **Alguien del equipo** — invita a una instructora de pruebas y crea su cuenta
+   desde la invitación. Tiene que llegar el de siempre: asunto «Tu código de
+   verificación de Tentare» (o el que tuviera la copia) y titular «Verifica tu correo».
 3. **Una alumna** — en el portal de un estudio de pruebas, crea una cuenta de
    alumna con otro correo. Tiene que llegar el de siempre, igual que en el 2.
 

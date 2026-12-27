@@ -252,9 +252,8 @@ function reparto(valores: ReadonlyArray<string | null>): RepartoRespuesta {
 }
 
 /** La respuesta afirmativa de la pregunta de migración, literal del asistente
- *  (components/onboarding/pantalla-bienvenida.tsx). Vive aquí como constante
- *  para que cambiar el texto de la opción rompa el test en vez de dejar el
- *  contador a cero en silencio. */
+ *  que hubo hasta el 27-dic-2026: el alta de ahora ya no la hace, y esto cuenta
+ *  las respuestas que ya hay guardadas. */
 export const RESPUESTA_QUIERE_IMPORTAR = 'Sí, importadlos';
 
 export function perfilDeLosEstudios(estudios: ReadonlyArray<RespuestasAsistente>): {

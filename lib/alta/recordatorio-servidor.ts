@@ -14,7 +14,6 @@ import {
   contenidoRecordatorio,
   decidirRecordatorio,
   MAX_INTENTOS_RECORDATORIO,
-  versionDeFila,
 } from './abandono.ts';
 import {
   claveCorreoPrimeraClase, decidirCorreoPrimeraClase, HORAS_DESDE_CORREO_PRIMERA_CLASE, HORAS_HASTA_CORREO_PRIMERA_CLASE,
@@ -88,13 +87,10 @@ export async function enviarRecordatoriosAltas(admin: SupabaseClient, ahoraMs = 
       .is('recordatorio_reclamado_en', null)
       .is('recordatorio_enviado_en', null)
       .is('recordatorio_descartado', null)
-      // `version` sale de la propia fila (`altas_estudio_detalle()` no la
-      // devuelve): el alta nueva no tiene «elegir plan» y su correo no lo dice.
-      .select('auth_user_id, version');
+      .select('auth_user_id');
     if (errReclamo || !reclamada?.length) continue;
 
-    const version = versionDeFila((reclamada[0] as { version?: unknown }).version ?? alta.version);
-    const contenido = contenidoRecordatorio(decision.paso, { ...alta, version }, base, { foundingGratis: foundingGratisEnAltas() });
+    const contenido = contenidoRecordatorio(decision.paso, alta, base, { foundingGratis: foundingGratisEnAltas() });
     const res = await enviarRecordatorioAlta({
       to: alta.email!,
       asunto: contenido.asunto,

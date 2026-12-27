@@ -26,7 +26,7 @@ export const PASOS_EMBUDO = [
   'panel_abierto', // la propietaria abre el panel: d1, d7 y d30
   'clase_reservable', // una alumna nueva ya puede reservar (el «sí» de puedeReservarAlumnaNueva)
   'enlace_compartido', // copió, mandó o bajó el QR del enlace de su app
-  'config_completada', // «Tu estudio» de la bienvenida nueva (PR-3), comprobado en la base de datos
+  'config_completada', // terminó el alta y entró al panel, comprobado en la base de datos
   'correo_cuenta_activa', // el correo «Tu cuenta está activa» (PR-2: hoy sin filas)
   'plan_ensenado', // la tarjeta «Tu plan, sin sorpresas», enseñada UNA vez tras la primera reserva (PR-5)
   'correo_recibir_reservas', // el correo «Ya puedes recibir reservas», una vez (PR-4, migración 20261021134000)
@@ -71,9 +71,9 @@ export function normalizarLlegada(x: unknown): string | null {
  *
  *   · `enlace_compartido`, con su canal obligatorio: copiar o mandar el enlace
  *     no deja huella en ningún servidor.
- *   · `config_completada` («Tu estudio», PR-3), sin detalle. Sus escrituras van
+ *   · `config_completada` (terminó el alta), sin detalle. Su escritura va
  *     del navegador a la base de datos sin pasar por una ruta nuestra
- *     (`updateStudio`, `studio_horario`, `auth.updateUser`), así que no hay
+ *     (`bienvenida_vista_en`), así que no hay
  *     dónde apuntarlo al escribir. Pero la ruta NO se fía de la petición: antes
  *     de apuntarlo mira en la base de datos que lo guardado está ahí
  *     (`tuEstudioGuardado`, lib/alta/tu-estudio.ts).
@@ -517,7 +517,7 @@ export function resumirActivacion(filas: readonly FilaEmbudo[], hoy: string): Re
         existe('con_estudio', 'Con estudio', altas.filter(f => f.studioId).length, altas.length, undefined, altasDesde),
       ],
       estudios: [
-        pasoNuevo('config_completada', 'Tu estudio completado', estudios),
+        pasoNuevo('config_completada', 'Alta terminada', estudios),
         existe('tipo_clase', 'Con tipo de clase', estudios.filter(f => f.tieneTipoClase).length, n, 'hoy'),
         existe('clase_programada', 'Clase programada', estudios.filter(f => f.tieneClase).length, n),
         existe('tarifa_activa', 'Tarifa activa', estudios.filter(f => f.tieneTarifaActiva).length, n, 'hoy'),

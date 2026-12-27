@@ -1,11 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// El alta nueva: registro en una pantalla (PR-2 del alta nueva, maqueta
-// aprobada por el fundador el 21-oct-2026, «01 · Registro»).
+// El alta: lo que decide la pantalla de registro.
 //
 // Lógica pura —sin React, sin red, sin `@/`— para que `registro.test.ts` pruebe
-// exactamente lo que decide la pantalla (app/crear-estudio/alta-nueva.tsx):
+// exactamente lo que decide la pantalla (app/crear-estudio/alta.tsx):
 //
-//   · qué alta ve cada visita (`versionDelAlta`, el interruptor);
+//   · con qué versión se apunta la visita (`versionDelAlta`);
 //   · qué le falta a cada campo, dicho para arreglarlo (`errorDeCampo`);
 //   · si la contraseña es fácil de adivinar (`contrasenaFacil`);
 //   · si el email lleva una errata en el dominio (`sugerirEmail`): SOLO sugiere,
@@ -14,42 +13,27 @@
 //   · lo que viaja en el `signUp` (`metadataDelAlta`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { slugify } from '../slug.ts';
 import { normalizarLlegada, type VersionAlta } from './embudo.ts';
 
-// ── El interruptor ──────────────────────────────────────────────────────────
+// ── La versión que se apunta ────────────────────────────────────────────────
 
 /**
- * ¿Qué alta ve esta visita? `ALTA_NUEVA_REGISTRO`, leído SOLO en el servidor
- * (app/crear-estudio/page.tsx). Abierta a todo el mundo desde el 19-nov-2026
- * (decisión del fundador): sin la variable, con `on` o con `prueba` (el modo de
- * antes, que pudo quedarse puesto en Vercel) se ve el alta nueva ('v2').
- *
- *   off       → el alta de siempre (el freno de emergencia: exige un despliegue).
- *   parametro → solo `/crear-estudio?alta=nueva` ('v2_prueba': fuera de las cohortes
- *               de serie del embudo); sin él, la de siempre. Es lo que usa el e2e
- *               (playwright.config.ts) para probar las dos.
- *   lo demás (o sin poner) → la nueva, para todos.
- *
- * `null` = el alta de siempre.
+ * `altas_estudio.version` de esta visita. Solo hay un alta (la anterior se borró
+ * el 27-dic-2026). Con `ALTA_NUEVA_REGISTRO=parametro`, leído SOLO en el servidor
+ * (app/crear-estudio/page.tsx), `?alta=nueva` se apunta como 'v2_prueba': queda
+ * fuera de las cohortes de serie del embudo, y es lo que usan los e2e.
  */
 export function versionDelAlta(
   valor: string | undefined,
   parametroAlta: string | string[] | undefined,
-): Extract<VersionAlta, 'v2' | 'v2_prueba'> | null {
-  const v = (valor ?? '').trim().toLowerCase();
-  if (v === 'off') return null;
-  if (v === 'parametro') {
-    const alta = Array.isArray(parametroAlta) ? parametroAlta[0] : parametroAlta;
-    return alta === 'nueva' ? 'v2_prueba' : null;
-  }
-  return 'v2';
+): Extract<VersionAlta, 'v2' | 'v2_prueba'> {
+  const alta = Array.isArray(parametroAlta) ? parametroAlta[0] : parametroAlta;
+  return (valor ?? '').trim().toLowerCase() === 'parametro' && alta === 'nueva' ? 'v2_prueba' : 'v2';
 }
 
 // ── Los tres campos ─────────────────────────────────────────────────────────
 
 export type CampoRegistro = 'nombre' | 'email' | 'contrasena';
-export const CAMPOS_REGISTRO: readonly CampoRegistro[] = ['nombre', 'email', 'contrasena'];
 
 export interface DatosRegistro {
   nombre: string;
@@ -57,7 +41,7 @@ export interface DatosRegistro {
   contrasena: string;
 }
 
-/** Lo mínimo que gotrue acepta como contraseña en este proyecto (lib/alta/borrador.ts). */
+/** Lo mínimo que gotrue acepta como contraseña en este proyecto. */
 export const MIN_CONTRASENA = 8;
 /** Lo que cabe en `studios.nombre` y en `altas_estudio.estudio_nombre`. */
 export const MAX_NOMBRE = 120;
@@ -87,11 +71,6 @@ export function errorDeCampo(campo: CampoRegistro, d: DatosRegistro): string {
   return '';
 }
 
-/** El primer campo con algo que arreglar (para llevar ahí el foco), o null. */
-export function primerCampoConError(d: DatosRegistro): CampoRegistro | null {
-  return CAMPOS_REGISTRO.find((c) => errorDeCampo(c, d) !== '') ?? null;
-}
-
 /**
  * Las de siempre en las listas de filtradas, más las del oficio. No es la
  * defensa de verdad: gotrue rechaza además las que han salido en filtraciones
@@ -113,12 +92,6 @@ export function contrasenaFacil(contrasena: string, _nombreEstudio = ''): boolea
   if (!contrasena) return false;
   if (COMUNES.has(contrasena.toLowerCase())) return true;
   return /^(.)\1+$/u.test(contrasena);
-}
-
-/** Las dos casillas de la contraseña: se marcan solas mientras se escribe. */
-export function reglasContrasena(contrasena: string, nombreEstudio: string): { largo: boolean; dificil: boolean } {
-  const largo = contrasena.length >= MIN_CONTRASENA;
-  return { largo, dificil: largo && !contrasenaFacil(contrasena, nombreEstudio) };
 }
 
 // ── «¿Querías decir…?» ──────────────────────────────────────────────────────
@@ -208,27 +181,6 @@ export function mensajeDeErrorAlta(texto: string): string {
   return t;
 }
 
-// ── Su página de reservas, mientras escribe el nombre ───────────────────────
-
-/**
- * La dirección BASE de su página (`tentare.app/reservar/<base>`). Es la que
- * pide `dbCreateStudio` al crearlo, pero no está garantizada: si otro estudio ya
- * la tiene (o es una palabra de la aplicación), le toca la misma con «-2»,
- * «-3»… Por eso la pantalla la enseña junto a esa advertencia, y la de verdad
- * sale después, del estudio ya creado.
- */
-export function slugPrevisto(nombre: string): string {
-  return nombre.trim() ? slugify(nombre) : 'tu-estudio';
-}
-
-/** «EA» para «Estudio Alba Pilates»: el logo de mentira de la vista previa. */
-export function iniciales(nombre: string): string {
-  const palabras = (nombre.trim() || 'Tu estudio')
-    .split(/\s+/)
-    .filter((w) => !/^(de|del|la|el|los|las|y)$/i.test(w));
-  return ((palabras[0]?.charAt(0) ?? 'T') + (palabras[1]?.charAt(0) ?? '')).toUpperCase();
-}
-
 // ── Lo que viaja en el signUp ───────────────────────────────────────────────
 
 export interface MetadataAltaNueva {
@@ -240,7 +192,8 @@ export interface MetadataAltaNueva {
    */
   alta_nueva: true;
   pending_studio: {
-    nombre: string;
+    /** Sin nombre en el alta de hoy: se escribe después, ya con sesión. Las cuentas de antes lo llevan. */
+    nombre?: string;
     plan: 'BASE';
     version: 'v2' | 'v2_prueba';
     llegada?: string;
@@ -258,7 +211,7 @@ export interface MetadataAltaNueva {
  * (`altas_estudio`). `llegada` va solo si tiene la forma que acepta la base.
  */
 export function metadataDelAlta(o: {
-  nombre: string;
+  nombre?: string;
   version: 'v2' | 'v2_prueba';
   llegada: unknown;
   condicionesVersion: string;
@@ -268,7 +221,7 @@ export function metadataDelAlta(o: {
   return {
     alta_nueva: true,
     pending_studio: {
-      nombre: o.nombre.trim(),
+      ...(o.nombre?.trim() ? { nombre: o.nombre.trim() } : {}),
       plan: 'BASE',
       version: o.version,
       ...(llegada ? { llegada } : {}),
@@ -280,11 +233,6 @@ export function metadataDelAlta(o: {
 
 // ── El borrador: lo que se recuerda si cierra la pestaña ────────────────────
 
-/**
- * Clave PROPIA, no la del alta de siempre (`tentare:alta-borrador`,
- * lib/alta/borrador.ts): las dos guardan cosas distintas, y con el interruptor
- * en «prueba» se puede pasar de una a otra en la misma pestaña.
- */
 export const CLAVE_BORRADOR_ALTA_NUEVA = 'tentare:alta-nueva-borrador';
 const CADUCA_MS = 7 * 86_400_000;
 

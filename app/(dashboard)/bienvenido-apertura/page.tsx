@@ -5,8 +5,8 @@
 // tarjeta de apertura de Resumen) en una pantalla propia.
 //
 // ⚠️ Era la pantalla puente entre el asistente de bienvenida y el calendario,
-// y desde #2270 ya no lo es: el asistente va directo a su destino
-// (components/onboarding/pantalla-bienvenida.tsx) y estas preguntas siguen en
+// y desde #2270 ya no lo es: la bienvenida va directa al panel
+// (app/crear-estudio/alta.tsx) y estas preguntas siguen en
 // Resumen. Ningún enlace del producto trae aquí, pero la ruta sigue existiendo:
 // retirarla es otra decisión.
 //

@@ -185,6 +185,10 @@ test('⚠️ la web solo la anuncia si el cupón está configurado, y las condic
   const franja = readFileSync(new URL('../../components/web/FranjaOferta.tsx', import.meta.url), 'utf8');
   assert.match(franja, /if \(!cuponOferta\(process\.env\.STRIPE_CUPON_FIN_DE_ANO\)\) return null;/);
   const vista = readFileSync(new URL('../../components/billing/suscripcion-vista.tsx', import.meta.url), 'utf8');
-  assert.equal(vista.split('<AvisoOferta').length - 1, 2, 'en el plan gratis y en la elección de plan');
+  assert.equal(vista.split('<AvisoOferta').length - 1, 1, 'en la elección de plan');
+  // Desde el plan gratis («Cambia de plan»): las condiciones, antes de las tarjetas con sus botones, en la página y en la hoja.
+  const hoja = readFileSync(new URL('../../components/billing/cambiar-plan.tsx', import.meta.url), 'utf8');
+  assert.match(hoja, /\{CONDICIONES_OFERTA\}/);
+  assert.equal(hoja.match(/<Condiciones o=\{o\} \/>[\s\S]*?<TarjetaPlan /g)?.length, 2);
   assert.match(readFileSync(new URL('../../components/billing/aviso-oferta.tsx', import.meta.url), 'utf8'), /\{CONDICIONES_OFERTA\}/);
 });

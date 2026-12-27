@@ -4,57 +4,60 @@ import { AyudaPaso, AyudaAntesDeEmpezar, AyudaResultado } from '@/components/ayu
 import { PLAN_INFO } from '@/lib/billing/entitlements';
 import { COMPLEMENTOS_CORTO, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO } from '@/lib/landing/founding-gratis';
 
-// Las capturas de los pasos 1 y 3 son reales, tomadas en vivo el 28-ago-2026
-// contra tentare.app/crear-estudio en producción (sin llegar a enviar el paso 3,
-// para no crear un estudio de verdad). La del paso 2 es la del alta con Founding
-// Studio gratis (15-oct-2026, el paso informa en vez de elegir), tomada en un
-// build con FOUNDING_GRATIS encendido.
+// Capturas reales del alta (27-dic-2026), con un estudio de ejemplo en un servidor local con FOUNDING_GRATIS encendido.
+const ENLACE = { color: 'inherit', textDecoration: 'underline' } as const;
+
 export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        No hace falta tarjeta de crédito ni permanencia. Solo tu email y el nombre de tu estudio: empiezas gratis en{' '}
-        {PLAN_INFO.BASE.nombre}, con todo menos varias sedes (ver <Link href="/ayuda/pagos/prueba-de-7-dias" style={{ color: 'inherit', textDecoration: 'underline' }}>cómo funciona {PLAN_INFO.BASE.nombre} gratis</Link>).
+        No hace falta tarjeta de crédito ni permanencia. Solo tu correo y el nombre de tu estudio: empiezas gratis en{' '}
+        {PLAN_INFO.BASE.nombre}, con todo menos varias sedes (ver <Link href="/ayuda/pagos/prueba-de-7-dias" style={ENLACE}>cómo funciona {PLAN_INFO.BASE.nombre} gratis</Link>).
       </AyudaAntesDeEmpezar>
 
-      <AyudaPaso numero={1} titulo="Entra en tentare.app/crear-estudio">
+      <AyudaPaso numero={1} titulo="Entra en tentare.app/crear-estudio y escribe tu correo">
         <p style={{ margin: '0 0 12px' }}>
-          Escribe el nombre de tu estudio (es el que verán tus clientes) y, si quieres, tu ciudad y cómo conociste
-          Tentare: los dos últimos son opcionales y no bloquean el alta.
+          Crea una contraseña de 8 caracteres o más: te decimos si sirve mientras la escribes. Te mandamos un código de 6
+          cifras; escríbelo en la misma pantalla y sigues. También puedes entrar con Google o, si te sale el botón, con Apple.
         </p>
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-1.png"
-          alt="Formulario de alta de estudio, paso 1 de 3: nombre del estudio, ciudad y cómo conociste Tentare"
-          caption="Paso 1 de 3: datos de tu estudio."
+          alt="Alta de un estudio en Tentare: el correo electrónico y, debajo, entrar con Google"
+          caption="Empieza con tu correo."
         />
       </AyudaPaso>
 
-      <AyudaPaso numero={2} titulo="Mira con qué plan empiezas">
-        <p>
-          Empiezas en {PLAN_INFO.BASE.nombre}, gratis {LIMITES_GRATIS}. Si tu estudio pasa de ahí, sigues en el mismo
-          plan por {PRECIO_FOUNDING_PAGO} €/mes: lo contratas desde Suscripción, en el menú, o desde Configuración &gt;
-          Plan de Tentare, sin perder nada de lo que hayas configurado. En ese plan de pago, {COMPLEMENTOS_CORTO} van
-          aparte, como complementos.
+      <AyudaPaso numero={2} titulo="Ponle nombre a tu estudio">
+        <p style={{ margin: '0 0 12px' }}>
+          El nombre del estudio, que es el que verán tus clientes, y el tuyo. El logo y la dirección son opcionales: puedes
+          ponerlos ahora o más tarde, en Configuración.
         </p>
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-2.png"
-          alt="Paso 2 del alta: Founding Studio, gratis, con lo que incluye, sus límites y qué pasa si el estudio crece"
-          caption="Paso 2 de 3: empiezas gratis, en Founding Studio."
+          alt="Nombre del estudio, tu nombre, adjuntar el logo y añadir la dirección, los dos últimos opcionales"
+          caption="Con dos nombres ya puedes empezar."
         />
       </AyudaPaso>
 
-      <AyudaPaso numero={3} titulo="Crea tu acceso">
-        <p>Tu nombre, email y una contraseña. Te llega un código de 6 dígitos a ese email: lo escribes en la misma pantalla y entras a tu panel.</p>
+      <AyudaPaso numero={3} titulo="Mira con qué plan empiezas y dinos en qué te ayudamos">
+        <p style={{ margin: '0 0 12px' }}>
+          Empiezas en {PLAN_INFO.BASE.nombre}, gratis {LIMITES_GRATIS}. Si tu estudio pasa de ahí, sigues en el mismo
+          plan por {PRECIO_FOUNDING_PAGO} €/mes. Para cambiar de plan, entra desde la web en Configuración → Plan de Tentare y pulsa
+          «Cambiar plan»: no pierdes nada de lo que hayas configurado. En ese plan de pago, {COMPLEMENTOS_CORTO} van aparte, como complementos.
+        </p>
+        <p style={{ margin: '0 0 12px' }}>
+          Después elige en qué te podemos ayudar. Con eso ordenamos lo que ves primero en tu panel. Puedes omitirlo.
+        </p>
         <AyudaCaptura
           src="/help/empezar/crear-estudio-paso-3.png"
-          alt="Formulario de acceso, paso 3 de 3: nombre, email y contraseña"
-          caption="Paso 3 de 3: tu acceso."
+          alt="«¿Cómo podemos ayudarte?», con diez opciones para elegir las que quieras"
+          caption="Elige las que quieras, o ninguna."
         />
       </AyudaPaso>
 
       <AyudaResultado>
-        Entras directo a tu panel, con tu estudio ya creado, en {PLAN_INFO.BASE.nombre} gratis. El
-        siguiente paso natural es <Link href="/ayuda/empezar/configurar-tu-estudio" style={{ color: 'inherit', textDecoration: 'underline' }}>configurar los datos de tu estudio</Link>.
+        Entras directo a tu panel, con tu estudio ya creado. Si cierras antes de terminar, al volver a entrar sigues donde
+        lo dejaste. El siguiente paso natural es <Link href="/ayuda/empezar/configurar-tu-estudio" style={ENLACE}>configurar los datos de tu estudio</Link>.
       </AyudaResultado>
     </>
   );

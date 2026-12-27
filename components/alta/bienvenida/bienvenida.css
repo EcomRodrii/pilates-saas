@@ -1,0 +1,336 @@
+/* La bienvenida del alta (27-dic-2026): registro, código, «Tu estudio», su plan y «¿Cómo podemos ayudarte?».
+   Calcada del alta de Shopify (medida sobre la grabación de Marcos, a 402 px): fondo casi negro, títulos grandes, una sola
+   tarjeta blanca y un botón. Desde 900 px es otra maqueta, no el teléfono estirado: el registro va centrado y lo demás, a dos
+   columnas. Todo cuelga de `.bz`; la entrada al panel (lo que sobrevive al cambio de página) está en `../entrada-panel.css`. */
+
+html:has(.bz), html:has(.bz) body { background-color: #0a1012; }
+
+.bz {
+  --bz-tinta: #0c1212;
+  --bz-suave: #b5bbbd;
+  --bz-curva: cubic-bezier(.2, .8, .2, 1);
+  position: relative; isolation: isolate; overflow: clip;
+  display: flex; flex-direction: column;
+  min-height: 100vh; min-height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: linear-gradient(180deg, #0c1214 0, #0c1214 300px, #070c0e 440px, #050a0c 100%);
+  color: #fdfefe;
+  font-family: var(--font-inter-alta, var(--font-inter-shell, Inter)), system-ui, sans-serif;
+  font-size: 16px; line-height: 20px; letter-spacing: -.02em;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.bz :where(h1, h2, p, ul) { margin: 0; padding: 0; }
+.bz :where(ul) { list-style: none; }
+.bz :where(button, input) { font: inherit; letter-spacing: inherit; }
+.bz :where(button) { cursor: pointer; border: 0; background: none; padding: 0; color: inherit; -webkit-tap-highlight-color: transparent; }
+.bz :where(button:disabled) { cursor: default; }
+.bz :where(a) { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.bz :where(button, a, [tabindex]):focus-visible { outline: 2px solid #4c9aff; outline-offset: 2px; }
+.bz [data-titulo]:focus, .bz [data-titulo]:focus-visible { outline: none; }
+.bz svg { display: block; flex: none; }
+
+/* ── La luz de detrás: en cada pantalla está en otro sitio, y se desplaza despacio de una a otra ── */
+.bz-luz {
+  position: absolute; z-index: -1; left: 50%; top: 0; width: min(1100px, 160vw); height: 620px; margin-left: calc(min(1100px, 160vw) / -2);
+  background: radial-gradient(50% 50% at 50% 50%, #2a4a4d 0, #1a2f3299 38%, #0c121400 72%);
+  opacity: .34; transform: translate3d(0, -62%, 0); transition: transform 1.1s var(--bz-curva), opacity 1.1s ease; pointer-events: none;
+}
+.bz[data-pantalla='codigo'] .bz-luz { transform: translate3d(-22%, -56%, 0); }
+.bz[data-pantalla='estudio'] .bz-luz { transform: translate3d(18%, -52%, 0); opacity: .42; }
+.bz[data-pantalla='plan'] .bz-luz { transform: translate3d(-12%, -44%, 0); opacity: .5; }
+.bz[data-pantalla='ayuda'] .bz-luz { transform: translate3d(10%, -50%, 0); opacity: .44; }
+
+/* ── La barra de arriba ── */
+.bz-barra { display: flex; align-items: center; gap: 4px; height: 44px; margin-top: 4px; padding: 0 16px 0 0; flex: none; }
+.bz-volver { display: flex; align-items: center; justify-content: center; width: 52px; height: 44px; color: #fff; transition: transform .2s var(--bz-curva); }
+.bz-volver:active { transform: translateX(-3px); }
+.bz-barra .bz-logo { display: none; }
+.bz-omitir {
+  position: relative; margin-left: auto; height: 30px; padding: 0 12px; border-radius: 15px; background: #23292d; color: #fdfefe;
+  font-size: 15px; line-height: 20px; transition: background-color .2s, transform .12s;
+}
+.bz-omitir::after { content: ''; position: absolute; inset: -8px -6px; }
+.bz-omitir:active { transform: scale(.97); }
+
+/* ── Título, texto y tarjeta ── */
+.bz-cuerpo { display: flex; flex-direction: column; flex: 1 0 auto; width: 100%; }
+.bz-texto { padding: 14px 28px 0; }
+.bz-titulo { font-size: 32px; line-height: 34px; font-weight: 400; letter-spacing: -.025em; text-wrap: balance; }
+.bz-sub { margin-top: 12px; font-size: 16px; line-height: 21px; color: var(--bz-suave); }
+.bz-sub b { font-weight: 500; color: #fdfefe; overflow-wrap: anywhere; }
+.bz-tarjeta {
+  margin: 22px 8px 0; padding: 20px; border-radius: 20px; background: #fdfefe; color: var(--bz-tinta);
+  box-shadow: 0 1px 0 #ffffff14, 0 30px 60px -20px #000000a6;
+}
+.bz-pie { margin-top: auto; padding: 24px 20px 20px; text-align: center; font-size: 12px; line-height: 17px; color: var(--bz-suave); }
+.bz-pie a { color: #fff; }
+.bz-pie a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Cada línea del título sube desde dentro de su propio renglón. */
+.bz-linea { display: block; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }
+.bz-linea > span { display: block; animation: bz-sube .62s var(--bz-curva) calc(.1s + var(--i, 0) * .07s) both; }
+.bz-aparece { animation: bz-llega .55s var(--bz-curva) calc(.16s + var(--i, 0) * .05s) both; }
+/* La primera pantalla la pinta el servidor: se ve sin esperar a nadie. */
+.bz[data-quieta] .bz-linea > span, .bz[data-quieta] .bz-aparece { animation: none; }
+
+/* ── El registro: centrado, con el logo encima ── */
+.bz[data-pantalla='registro'] .bz-barra { display: none; }
+.bz-marca { display: flex; justify-content: center; margin: 32px 0 38px; }
+.bz[data-pantalla='registro'] .bz-texto { padding: 0 20px; text-align: center; }
+.bz[data-pantalla='registro'] .bz-titulo { line-height: 40px; letter-spacing: -.02em; }
+.bz[data-pantalla='registro'] .bz-sub { margin-top: 4px; font-size: 18px; line-height: 24px; }
+.bz[data-pantalla='registro'] .bz-tarjeta { margin: 28px 14px 0; padding: 16px; }
+
+/* ── Botones ── */
+.bz-btn {
+  position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; border-radius: 24px;
+  color: #f9fbfb; font-size: 16px; line-height: 20px; font-weight: 500;
+  background: radial-gradient(62% 46% at 50% 0, #3f3f3f 0, #3f3f3f00 100%), radial-gradient(50% 40% at 50% 100%, #393939 0, #39393900 100%), #111;
+  box-shadow: inset 0 0 5px #ffffff2e, 0 1px 2px #0000002e;
+  transition: transform .14s ease, filter .2s, box-shadow .2s;
+}
+.bz button.bz-btn, .bz a.bz-btn { background: radial-gradient(62% 46% at 50% 0, #3f3f3f 0, #3f3f3f00 100%), radial-gradient(50% 40% at 50% 100%, #393939 0, #39393900 100%), #111; color: #f9fbfb; }
+.bz button.bz-btn:not([aria-disabled]):active, .bz a.bz-btn:active { transform: scale(.985); }
+.bz button.bz-btn:disabled:not([data-estado='gira'], [data-estado='listo']) { background: #cfd4d7; color: #565d60; box-shadow: none; transform: none; }
+.bz-btn > span { gap: 8px; grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; transition: opacity .18s, transform .28s var(--bz-curva); }
+.bz-btn { display: grid; place-items: center; }
+.bz-btn > .bz-btn-rueda, .bz-btn > .bz-btn-tic { opacity: 0; transform: scale(.6); }
+.bz-btn[data-estado='gira'] > .bz-btn-texto, .bz-btn[data-estado='listo'] > .bz-btn-texto { opacity: 0; transform: translateY(-8px); }
+.bz-btn[data-estado='gira'] > .bz-btn-rueda, .bz-btn[data-estado='listo'] > .bz-btn-tic { opacity: 1; transform: none; }
+.bz-rueda { width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+.bz-btn[data-estado='gira'] .bz-rueda, .bz-rueda[data-suelta] { animation: bz-gira .7s linear infinite; }
+.bz-btn[data-estado='listo'] .bz-btn-tic path { stroke-dasharray: 16; animation: bz-traza .3s ease-out .05s both; }
+.bz button.bz-claro, .bz a.bz-claro {
+  display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 46px; border-radius: 12px; background: #fff;
+  box-shadow: inset 0 0 0 1px #d5d7d8; color: var(--bz-tinta); font-size: 15px; font-weight: 500; transition: background-color .15s, box-shadow .15s, transform .12s;
+}
+.bz button.bz-claro:active, .bz a.bz-claro:active { transform: scale(.985); }
+.bz button.bz-enlace, .bz a.bz-enlace { color: var(--bz-tinta); font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.bz button.bz-enlace:disabled { color: #5c6467; text-decoration: none; font-weight: 400; }
+
+/* ── Campos ── */
+.bz-campo { position: relative; display: block; height: 56px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #b1b9bb; transition: box-shadow .15s; }
+.bz-campo:focus-within { box-shadow: inset 0 0 0 2px var(--bz-tinta); }
+.bz-campo[data-mal] { box-shadow: inset 0 0 0 1px #b3261e; }
+.bz-campo[data-mal]:focus-within { box-shadow: inset 0 0 0 2px #b3261e; }
+.bz .bz-campo > input {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; outline: 0; border-radius: 12px; background: none;
+  padding: 22px 16px 0; font-size: 16px; line-height: 24px; color: var(--bz-tinta);
+}
+.bz-campo[data-boton] > input { padding-right: 56px; }
+.bz-campo > span { position: absolute; left: 16px; top: 17px; font-size: 16px; line-height: 22px; color: #485050; pointer-events: none; transform-origin: 0 0; transition: transform .16s ease; }
+.bz-campo:focus-within > span, .bz-campo > input:not(:placeholder-shown) + span { transform: translateY(-8px) scale(.75); }
+.bz-campo > input:-webkit-autofill + span { transform: translateY(-8px) scale(.75); }
+.bz input:-webkit-autofill { -webkit-text-fill-color: var(--bz-tinta); box-shadow: inset 0 0 0 40px #fff, inset 0 0 0 1px #b1b9bb; }
+.bz .bz-ojo { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: #404040; }
+.bz-nota { margin-top: 9px; font-size: 13px; line-height: 18px; color: #545454; }
+.bz-mal { margin-top: 8px; font-size: 13.5px; line-height: 18px; color: #b3261e; animation: bz-llega-poco .25s ease both; }
+.bz-aviso { margin-top: 14px; padding: 11px 14px; border-radius: 12px; background: #fdeceb; color: #8c1d18; font-size: 14px; line-height: 19px; animation: bz-llega-poco .25s ease both; }
+.bz-aviso a, .bz .bz-aviso button { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.bz-dato { padding: 10px 14px; border-radius: 12px; background: #eceff0; font-size: 14px; line-height: 19px; margin-bottom: 14px; overflow-wrap: anywhere; }
+
+/* Se abre y se cierra sin saltos: el alto lo pone el contenido. */
+.bz-pliega { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .42s var(--bz-curva), opacity .25s ease; }
+.bz-pliega[data-abierto] { grid-template-rows: 1fr; opacity: 1; }
+.bz-pliega > div { min-height: 0; overflow: hidden; }
+/* El anillo de foco va por dentro, pero el de los botones no: aire para que el recorte no se lo coma. */
+.bz-pliega > div { margin: 0 -4px; padding: 0 4px; }
+
+.bz-fuerza { height: 4px; margin: 10px 4px 0; border-radius: 2px; background: #d3d8da; overflow: hidden; }
+.bz-fuerza > i { display: block; height: 100%; border-radius: 2px; background: var(--bz-tinta); transform-origin: 0 50%; transition: transform .35s var(--bz-curva), background-color .35s; }
+.bz-regla { display: flex; align-items: center; gap: 6px; margin: 8px 4px 0; font-size: 14px; line-height: 20px; color: #485050; transition: color .3s; }
+.bz-regla[data-vale] { color: #137a31; }
+.bz-regla svg { animation: bz-pop .3s var(--bz-curva) both; }
+.bz-o { margin: 14px 0; text-align: center; font-size: 15px; line-height: 20px; color: #485050; }
+.bz-proveedores { display: flex; gap: 10px; }
+.bz-cuenta { margin-top: 16px; text-align: center; font-size: 14px; line-height: 20px; color: #485050; }
+
+/* ── El código ── */
+.bz-casillas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.bz .bz-casilla {
+  width: 100%; height: 56px; padding: 0; border: 0; outline: 0; border-radius: 12px; background: #fff; color: var(--bz-tinta); text-align: center;
+  font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px #b1b9bb; transition: box-shadow .15s, background-color .25s, color .25s;
+}
+.bz .bz-casilla:focus { box-shadow: inset 0 0 0 2px var(--bz-tinta); }
+.bz .bz-casilla:disabled { opacity: 1; -webkit-text-fill-color: currentColor; }
+.bz-casillas[data-estado='verificando'] .bz-casilla { animation: bz-late .9s ease-in-out calc(var(--n) * .07s) infinite; }
+.bz-casillas[data-estado='exito'] .bz-casilla { background: #e4f4e8; color: #0f6528; box-shadow: inset 0 0 0 1px #6fbf85; animation: bz-bote .42s var(--bz-curva) calc(var(--n) * .045s) both; }
+.bz-casillas[data-estado='error'] .bz-casilla { box-shadow: inset 0 0 0 1px #b3261e; }
+.bz-casillas[data-estado='error'] { animation: bz-no .38s ease both; }
+.bz-estado { margin: 12px 0 18px; min-height: 19px; font-size: 14px; line-height: 19px; color: #485050; text-align: center; }
+.bz-estado[data-mal] { color: #b3261e; }
+.bz-reenvio { margin-top: 16px; text-align: center; font-size: 14px; line-height: 20px; color: #485050; }
+
+/* ── «Tu estudio, con tu nombre» ── */
+.bz-grupo { border-radius: 12px; background: #fdfefe; box-shadow: inset 0 0 0 1px #c9cccc, 0 1px 2px #00000012; }
+.bz-fila { position: relative; display: flex; align-items: center; min-height: 50px; }
+.bz-fila + .bz-fila { border-top: 1px solid #d3d6d6; }
+.bz .bz-fila > input { width: 100%; height: 50px; border: 0; outline: 0; background: none; padding: 0 16px; font-size: 16px; color: var(--bz-tinta); border-radius: 12px; }
+.bz .bz-fila > input::placeholder, .bz-pliega input::placeholder { color: #545b5b; opacity: 1; }
+.bz-fila:has(> input:focus)::after, .bz-fila:has(input[type='file']:focus-visible)::after { content: ''; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px var(--bz-tinta); pointer-events: none; }
+.bz-fila[data-mal]::after { content: ''; position: absolute; inset: 0; border-radius: 12px; box-shadow: inset 0 0 0 2px #b3261e; pointer-events: none; }
+.bz-fila > input.bz-cp { flex: 0 0 104px; width: 104px; border-right: 1px solid #d3d6d6; border-radius: 0; }
+.bz-logo-fila { width: 100%; padding: 0 14px 0 16px; justify-content: space-between; gap: 10px; color: #545b5b; cursor: pointer; }
+.bz-logo-fila input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.bz-tipos { display: flex; align-items: center; gap: 5px; }
+.bz-tipos i { font-style: normal; font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 6px; background: #eceff0; color: #485050; letter-spacing: 0; }
+.bz-logo-puesto { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--bz-tinta); }
+.bz-logo-puesto img { width: 32px; height: 32px; border-radius: 8px; object-fit: contain; background: #f1f3f3; animation: bz-pop .35s var(--bz-curva) both; }
+.bz-logo-puesto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bz .bz-logo-quitar { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-right: 4px; color: #545b5b; border-radius: 10px; }
+.bz .bz-direccion { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 16px; font-size: 15px; color: #485050; }
+.bz-direccion svg { transition: transform .3s var(--bz-curva); }
+.bz-direccion[aria-expanded='true'] svg { transform: rotate(45deg); }
+.bz-direccion-campos { border-top: 1px solid #d3d6d6; }
+.bz-junto { margin-top: 16px; }
+.bz-centro { margin-top: 14px; text-align: center; font-size: 13px; line-height: 18px; color: #545b5b; }
+.bz-centro a { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Su plan ── */
+.bz-plan-cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; font-size: 17px; line-height: 24px; }
+.bz-plan-cabeza h2 { font-size: inherit; line-height: inherit; font-weight: 500; }
+/* La fila oscura con el «+»: los detalles, para quien los quiera. */
+.bz-incluye { margin-top: 14px; border-radius: 10px; background: #1a2022; color: #eef2f2; }
+.bz .bz-incluye > button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 12px 0 14px; font-size: 14.5px; line-height: 20px; color: inherit; text-align: left; }
+.bz-incluye > button svg { transition: transform .35s var(--bz-curva); }
+.bz-incluye > button[aria-expanded='true'] svg { transform: rotate(135deg); }
+.bz-incluye ul { padding: 0 14px 12px; }
+.bz-incluye li { padding: 3px 0; font-size: 14px; line-height: 20px; color: #c3cbcb; }
+.bz-incluye .bz-pliega > div { margin: 0; padding: 0; }
+
+/* ── «¿Cómo podemos ayudarte?» ── */
+.bz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bz .bz-chip {
+  display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 20px; background: #eceff0; color: #0c1213;
+  font-size: 14.5px; line-height: 20px; text-align: left; transition: background-color .22s, color .22s, transform .14s;
+}
+.bz .bz-chip:active { transform: scale(.96); }
+.bz .bz-chip[aria-pressed='true'] { background: #0d1214; color: #f7fafa; }
+.bz-chip-icono { position: relative; width: 18px; height: 18px; }
+.bz-chip-icono svg { position: absolute; inset: 0; transition: opacity .18s, transform .3s var(--bz-curva); }
+.bz-chip-icono svg + svg { opacity: 0; transform: scale(.4) rotate(-30deg); }
+.bz-chip[aria-pressed='true'] .bz-chip-icono svg:first-child { opacity: 0; transform: rotate(90deg) scale(.4); }
+.bz-chip[aria-pressed='true'] .bz-chip-icono svg + svg { opacity: 1; transform: none; }
+
+/* ── «¿Alguna duda?» y su hoja ── */
+.bz-duda { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: auto; padding: 24px 16px 20px; font-size: 15px; color: #dfe4e5; }
+.bz .bz-duda button { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 14px; border-radius: 20px; background: #1c2123; color: #fbfdfd; transition: background-color .2s, transform .12s; }
+.bz .bz-duda button:active { transform: scale(.97); }
+.bz-hoja {
+  position: fixed; inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; max-width: none; margin: 0; padding: 20px; border: 0; border-radius: 24px;
+  background: #fdfefe; color: var(--bz-tinta); box-shadow: 0 24px 70px #000000a6;
+}
+.bz-hoja[open] { animation: bz-hoja .42s var(--bz-curva) both; }
+.bz-hoja::backdrop { background: #000000a6; animation: bz-entra .25s ease both; }
+.bz-hoja-cabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.bz-hoja-cabeza h2 { font-size: 20px; line-height: 26px; font-weight: 500; }
+.bz-hoja-cabeza p { margin-top: 3px; font-size: 14px; line-height: 19px; color: #545b5b; }
+.bz .bz-hoja-cerrar { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 22px; color: #404040; }
+.bz-opcion { gap: 14px; padding: 12px 16px; transition: background-color .15s; }
+.bz-opcion b { display: block; font-size: 15.5px; font-weight: 500; }
+.bz-opcion small { display: block; margin-top: 1px; font-size: 13px; line-height: 18px; color: #545b5b; }
+
+/* ── La página tarda en responder (solo CSS: sale justo cuando no hay React) ── */
+.bz-tarda { position: fixed; left: 16px; right: 16px; bottom: 16px; padding: 12px 16px; border-radius: 14px; background: #23292d; color: #fff; text-align: center; font-size: 14px; visibility: hidden; animation: bz-tarda .3s ease 15s forwards; }
+.bz-tarda a { text-decoration: underline; }
+
+.bz-captcha { position: fixed; z-index: 6; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
+
+/* ── Cargando quién es ── */
+.bz-espera { display: flex; align-items: center; justify-content: center; min-height: 220px; color: var(--bz-tinta); }
+
+@media (hover: hover) {
+  .bz-omitir:hover { background: #30383c; }
+  .bz a.bz-btn:hover, .bz button.bz-btn:not(:disabled, [aria-disabled]):hover { filter: brightness(1.22); }
+  .bz button.bz-claro:hover, .bz a.bz-claro:hover { background: #f5f7f7; box-shadow: inset 0 0 0 1px #b9bec0; }
+  .bz .bz-incluye > button:hover { color: #fff; }
+  .bz .bz-chip:hover { background: #dfe4e5; }
+  .bz .bz-chip[aria-pressed='true']:hover { background: #262d30; }
+  .bz .bz-duda button:hover { background: #2a3134; }
+  .bz-opcion:hover, .bz-logo-fila:hover { background: #f5f7f7; }
+  .bz-volver:hover { transform: translateX(-2px); }
+}
+
+/* ── Ordenador: otra maqueta ── */
+@media (min-width: 900px) {
+  .bz { background: linear-gradient(180deg, #0c1214 0, #0a1012 45%, #050a0c 100%); }
+  .bz-luz { width: 1500px; height: 1000px; margin-left: -750px; }
+  .bz-barra { height: 88px; margin: 0; padding: 0 40px; gap: 14px; }
+  .bz-barra .bz-logo { display: block; }
+  .bz-volver { order: 0; width: 40px; height: 40px; border-radius: 20px; background: #1a2022; }
+  .bz-omitir { height: 38px; padding: 0 18px; border-radius: 19px; }
+
+  .bz-cuerpo {
+    display: grid; grid-template-columns: minmax(0, 1fr) 468px; align-items: center; column-gap: clamp(48px, 7vw, 112px);
+    max-width: 1180px; margin: 0 auto; padding: 12px 56px;
+  }
+  .bz-texto { padding: 0; }
+  .bz-incluye { max-width: 420px; margin-top: 24px; }
+  .bz-titulo { font-size: clamp(44px, 4.6vw, 60px); line-height: 1.04; letter-spacing: -.038em; }
+  .bz-sub { max-width: 30em; margin-top: 22px; font-size: 19px; line-height: 28px; }
+  .bz-tarjeta { margin: 0; padding: 28px; border-radius: 24px; }
+  .bz-duda { padding: 20px 16px 32px; }
+
+  .bz[data-pantalla='registro'] .bz-cuerpo { display: flex; flex-direction: column; justify-content: center; max-width: none; padding: 48px 24px 24px; }
+  .bz[data-pantalla='registro'] .bz-titulo { font-size: 52px; line-height: 58px; letter-spacing: -.036em; }
+  .bz[data-pantalla='registro'] .bz-sub { max-width: none; margin-top: 10px; font-size: 20px; line-height: 28px; }
+  .bz[data-pantalla='registro'] .bz-tarjeta { width: 460px; margin: 36px auto 0; padding: 24px; }
+  .bz-marca { margin: 0 0 40px; }
+  .bz-pie { margin-top: 0; padding: 20px 24px 32px; font-size: 13px; line-height: 19px; }
+  .bz-casillas { gap: 10px; }
+  .bz .bz-casilla { height: 64px; font-size: 27px; }
+
+  .bz-hoja { inset: 0; width: 440px; height: fit-content; margin: auto; padding: 24px; }
+  .bz-hoja[open] { animation-name: bz-llega; }
+}
+/* Portátil bajo: que quepa sin desplazarse. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .bz-barra { height: 68px; }
+  .bz[data-pantalla='registro'] .bz-cuerpo { padding-top: 28px; }
+  .bz-marca { margin-bottom: 24px; }
+  .bz[data-pantalla='registro'] .bz-tarjeta { margin-top: 24px; }
+  .bz-titulo { font-size: 46px; }
+}
+
+/* ── De una pantalla a otra: la tarjeta es LA MISMA y cambia de sitio y de tamaño; lo de dentro se funde ──
+   `data-vt-alta` solo está puesto mientras dura (cambiar-pantalla.ts): ninguna otra navegación morfea estas piezas. */
+html[data-vt-alta] .bz-tarjeta, html[data-vt-alta] .bz-lienzo { view-transition-name: bz-tarjeta; }
+html[data-vt-alta]::view-transition-group(bz-tarjeta) { animation-duration: .52s; animation-timing-function: cubic-bezier(.3, .9, .25, 1); overflow: clip; border-radius: 22px; background: #fdfefe; }
+html[data-vt-alta]::view-transition-image-pair(bz-tarjeta) { isolation: auto; }
+html[data-vt-alta]::view-transition-old(bz-tarjeta), html[data-vt-alta]::view-transition-new(bz-tarjeta) { width: 100%; height: 100%; object-fit: none; object-position: center top; mix-blend-mode: normal; }
+html[data-vt-alta]::view-transition-old(bz-tarjeta) { animation: bz-sale .16s ease both; }
+html[data-vt-alta]::view-transition-new(bz-tarjeta) { animation: bz-entra .34s ease .14s both; }
+html[data-vt-alta]::view-transition-old(root) { animation: bz-sale .22s ease both; }
+html[data-vt-alta]::view-transition-new(root) { animation: bz-entra .22s ease both; }
+/* La última: la tarjeta crece hasta ser el lienzo del panel. */
+html[data-vt-alta='panel']::view-transition-group(bz-tarjeta) { animation-duration: .95s; animation-timing-function: cubic-bezier(.62, .02, .1, 1); }
+html[data-vt-alta='panel']::view-transition-new(bz-tarjeta) { animation: bz-entra .4s ease .4s both; }
+html[data-vt-alta='panel']::view-transition-old(root) { animation-duration: .4s; }
+
+/* En el teléfono no crece: cae, y la hoja de Tentare Manager sube después sobre ese mismo negro. */
+@media (max-width: 767.98px) {
+  html[data-vt-alta] .bz-lienzo { view-transition-name: none; }
+  html[data-vt-alta='panel']::view-transition-group(bz-tarjeta) { background: #fdfefe; animation: bz-cae .6s cubic-bezier(.5, 0, .75, .2) both; }
+  html[data-vt-alta='panel']::view-transition-old(bz-tarjeta) { animation: none; }
+}
+
+@keyframes bz-gira { to { transform: rotate(360deg); } }
+@keyframes bz-sube { from { transform: translateY(110%); } to { transform: none; } }
+@keyframes bz-llega { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes bz-llega-poco { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes bz-entra { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bz-sale { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bz-pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes bz-traza { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
+@keyframes bz-late { 50% { box-shadow: inset 0 0 0 1px #0c1212; background: #f1f4f4; } }
+@keyframes bz-bote { 0% { transform: none; } 45% { transform: translateY(-5px); } 100% { transform: none; } }
+@keyframes bz-no { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } 100% { transform: none; } }
+@keyframes bz-hoja { from { transform: translateY(calc(100% + 24px)); } to { transform: none; } }
+@keyframes bz-cae { to { translate: 0 100vh; } }
+@keyframes bz-tarda { to { visibility: visible; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bz *, .bz *::before, .bz *::after, .bz-hoja[open], .bz-hoja::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
+  .bz-btn[data-estado='gira'] .bz-rueda, .bz-rueda[data-suelta] { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+  .bz-tarda { animation-delay: 15s !important; }
+}

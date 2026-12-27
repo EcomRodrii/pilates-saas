@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// Lo que comparten las pruebas del marco del alta (alta-foco.spec.ts y primera-clase-foco.spec.ts): que nada se salga,
+// Lo que comparten las pruebas del marco del alta (primera-clase-foco.spec.ts): que nada se salga,
 // cuándo ha acabado de moverse y las capturas de cada tamaño.
 
 export const titulo = (donde: Page | Locator, name: string | RegExp) => donde.getByRole('heading', { level: 1, name });

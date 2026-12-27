@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Check, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { PLAN_ENTITLEMENTS, PLAN_INFO, entitlementsDe, precioMensual, type Plan } from '@/lib/billing/entitlements';
+import { PLAN_INFO, entitlementsDe, precioMensual, type Plan } from '@/lib/billing/entitlements';
 import { MiSuscripcion, type ImporteSegunStripe } from '@/components/billing/mi-suscripcion';
 import { Complementos } from '@/components/billing/complementos';
 import { usoDelTope } from '@/lib/billing/uso-tope';
@@ -27,10 +27,10 @@ import { BorrarDatosEstudio } from '@/components/billing/borrar-datos-estudio';
 import { TZ_ESTUDIO } from '@/lib/utils';
 import { NombrePlan } from '@/components/planes/nombre-plan';
 import { ConsultasDeTentare } from '@/components/asistente/packs-consultas';
+import { CambiarPlan } from '@/components/billing/cambiar-plan';
 import { CabeceraPlanGratis, UsoPlanGratis } from '@/components/billing/plan-gratis';
 import { PantallaBloqueo } from '@/components/billing/pantalla-bloqueo';
 import { decidirReactivacion, rutaReactivar, textosImpago } from '@/lib/billing/reactivar';
-import { cn } from '@/lib/utils';
 import type { OpcionesDePlan } from '@/lib/billing/sede-incluida-en-cadena';
 import type { PlanSueltoQueCancelaCadena } from '@/lib/billing/cancelar-suscripcion-anterior';
 
@@ -158,6 +158,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
   const [intervaloActual, setIntervaloActual] = useState<IntervaloUi>('mensual');
   const [accion, setAccion] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // El plan cuyo pago no se pudo abrir: el motivo se dice junto a SU botón (cambiar-plan.tsx), no arriba de la página.
+  const [planConFallo, setPlanConFallo] = useState<Plan | null>(null);
   // Se lee una vez: la página no se pinta hasta tener sesión (ni en el
   // servidor), así que no hay HTML que pueda desajustarse con esto.
   const [retornoCheckout] = useState(() =>
@@ -237,13 +239,15 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     return () => { vivo = false; };
   }, [session, pagaYEsPropietaria]);
 
-  async function suscribir() {
+  async function suscribir(plan: Plan = elegido) {
     setError(null);
+    setPlanConFallo(null);
+    setElegido(plan);
     setAccion('suscribir');
-    const r = await iniciarSuscripcion(elegido, estado?.anual ? intervalo : 'mensual', estado?.ofertaFinDeAno === true);
+    const r = await iniciarSuscripcion(plan, estado?.anual ? intervalo : 'mensual', estado?.ofertaFinDeAno === true);
     if ('url' in r) { window.location.assign(r.url); return; }
     if (r.ofertaAcabada) setEstado((e) => (e ? { ...e, ofertaFinDeAno: false } : e));
-    setError(r.error); setAccion(null);
+    setError(r.error); setPlanConFallo(plan); setAccion(null);
   }
 
   // El importe de antes ya no vale: hasta que llegue el nuevo se enseña el de tarifa. El descuento y el periodo no han cambiado.
@@ -344,6 +348,33 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
         ? 'Estás en tu prueba gratuita. Elige plan cuando quieras: si no lo haces, no se te cobra nada: la prueba simplemente termina.'
         : 'Sin permanencia. Cancela cuando quieras.';
 
+  /** Desde el plan gratis: su botón, o la tarjeta del plan que ya se sabe. */
+  // Lo elegido en la web, salvo que ya no sea verdad: a la sede de una cadena le toca Cadena, y con el límite pasado ya no «sigue gratis».
+  const suEleccion = deLaWeb && !soloCadena && !seHaPasado;
+  const cambiar = gratis && (
+    <section aria-label={suEleccion ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
+      <h2 className="text-[16px] font-semibold text-foreground">{suEleccion ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
+      <p className="mt-0.5 mb-4 text-[13px] text-muted-foreground text-pretty">
+        {suEleccion ? 'El que elegiste al llegar. Tu estudio ya funciona: hasta que lo confirmes, sigues gratis.'
+          : seHaPasado ? 'Sin límites de reservas y sin permanencia.'
+          : 'Mira los planes y cambia cuando quieras. Si un día pasas del límite, te lo decimos antes.'}
+      </p>
+      {/* Crecer es Founding Studio de pago, 29 €/mes (fundador, 15-oct-2026): pasado el límite, es el que se enseña. */}
+      {esPropietaria ? (
+        <CambiarPlan
+          directo={soloCadena ? 'CADENA' : deLaWeb ? deLaWeb.plan : seHaPasado ? 'BASE' : null}
+          intervalo={estado?.anual ? intervalo : null} onIntervalo={setIntervalo}
+          conOferta={conOferta} soloCadena={soloCadena} avisoCadena={<AvisoAlPasarACadena opciones={opciones} />}
+          yendo={accion === 'suscribir' ? elegido : null} bloqueado={accion !== null || !stripeListo}
+          onElegir={(p) => void suscribir(p)}
+          fallo={error && planConFallo ? { plan: planConFallo, motivo: error } : null}
+        />
+      ) : (
+        <p className="rounded-xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground">Solo el propietario puede cambiar de plan.</p>
+      )}
+    </section>
+  );
+
   return (
     <div id={embebida ? undefined : 'tu-plan'} className={embebida ? undefined : 'min-h-dvh bg-background'}>
       <div className={embebida ? undefined : 'mx-auto max-w-4xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14'}>
@@ -397,7 +428,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
               Has salido del pago sin terminarlo: no se ha cobrado nada.
             </div>
           )}
-          {error && (
+          {error && !(gratis && planConFallo) && (
             <div role="alert" className="mb-5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
               {error}
             </div>
@@ -438,7 +469,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           </div>
         )}
 
-        {!cargando && !stripeListo && !activo && (
+        {!cargando && !stripeListo && (!activo || gratis) && (
           <div className="mb-5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-[13.5px] text-warning">
             Todavía no se puede contratar desde aquí: estamos terminando de configurar los pagos por nuestro lado.
             Escríbenos a soporte@tentare.app y lo activamos contigo.
@@ -465,55 +496,10 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
           /* ── Founding Studio gratis, como «Planes» de Bonsai ───────────── */
           <div className="flex flex-col gap-4">
             <CabeceraPlanGratis />
+            {/* Como en Shopify, cambiar de plan va justo debajo del que tienes; pasado el límite, primero se dice qué ha pasado. */}
+            {!seHaPasado && cambiar}
             <UsoPlanGratis gratis={gratis} />
-            <section aria-label={deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'} className="rounded-t-card border border-border bg-card p-5 shadow-t-card sm:p-6">
-              <h2 className="text-[16px] font-semibold text-foreground">{deLaWeb ? 'Confirma tu plan' : seHaPasado ? 'Elige cómo seguir' : 'Cuando quieras crecer'}</h2>
-              <p className="text-[12.5px] text-muted-foreground">{seHaPasado ? 'Sin límites de reservas y sin permanencia. Mira qué incluye cada plan antes de elegir.' : 'Sin permanencia. Si un día pasas de los límites, te lo decimos antes.'}</p>
-              {/* Crecer es Founding Studio de pago, 29 €/mes y lo mismo sin límites (fundador, 15-oct-2026:
-                  «cuando pasa de esos limites cuesta 29€»): va el primero y elegido, también dentro del gratis.
-                  Estudio y Cadena se ofrecen, pero nunca se eligen solos. */}
-              {estado?.anual && <SelectorIntervalo valor={intervalo} onCambio={setIntervalo} className="mt-4" />}
-              <div role="radiogroup" aria-label="Plan" className="mt-4 grid gap-3 sm:grid-cols-3">
-                {(['BASE', 'ESTUDIO', 'CADENA'] as const).map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={elegido === p}
-                    onClick={() => setElegido(p)}
-                    className={cn(
-                      'rounded-[14px] border px-4 py-3.5 text-left transition-colors',
-                      elegido === p ? 'border-foreground/60 bg-muted/60' : 'border-border hover:bg-muted/40',
-                    )}
-                  >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-[16px] font-bold text-foreground"><NombrePlan plan={p} /></span>
-                      <span className="text-[15px] font-bold tabular-nums text-foreground">{euros(importeDe(PLAN_INFO[p].precioMes, estado?.anual ? intervalo : 'mensual'))} €<span className="text-[12.5px] font-medium text-muted-foreground">{estado?.anual && intervalo === 'anual' ? '/año' : '/mes'}</span></span>
-                    </span>
-                    <span className="mt-1 block text-[12.5px] text-muted-foreground">
-                      {p === 'BASE' ? 'Sin límite de clientes ni de reservas. Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA, aparte.' : p === 'ESTUDIO' ? `Todo lo de Founding Studio con oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA incluidos, y ${PLAN_ENTITLEMENTS.ESTUDIO.consultasAsistenteMes} consultas al asistente al mes.` : 'Varias sedes, cada una con lo suyo, en una sola cuenta.'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {elegido === 'CADENA' && <div className="mt-4"><AvisoAlPasarACadena opciones={opciones} /></div>}
-              {conOferta && <div className="mt-4"><AvisoOferta importe={importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual')} cada={estado?.anual && intervalo === 'anual' ? 'año' : 'mes'} /></div>}
-              {esPropietaria ? (
-                <>
-                  <button
-                    onClick={suscribir}
-                    disabled={accion !== null || !stripeListo}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-[15px] font-bold text-brand-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:w-auto"
-                  >
-                    {accion === 'suscribir' && <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-                    {accion === 'suscribir' ? 'Redirigiendo a Stripe…' : `Pasarme a ${PLAN_INFO[elegido].nombre} · ${(conOferta ? eurosConOferta : euros)(importeDe(PLAN_INFO[elegido].precioMes, estado?.anual ? intervalo : 'mensual'))} €/${estado?.anual && intervalo === 'anual' ? 'año' : 'mes'}`}
-                  </button>
-                  <p className="mt-2 text-[12.5px] text-muted-foreground">Tus datos y tu app siguen igual. Puedes cancelar cuando quieras desde esta misma pantalla.</p>
-                </>
-              ) : (
-                <p className="mt-4 rounded-xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground">Solo el propietario puede cambiar de plan.</p>
-              )}
-            </section>
+            {seHaPasado && cambiar}
           </div>
         ) : yaPaga ? (
           <>
@@ -635,7 +621,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
               {esPropietaria ? (
                 <>
                   <button
-                    onClick={suscribir}
+                    onClick={() => void suscribir()}
                     disabled={accion !== null || !stripeListo}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 text-[15px] font-bold text-brand-foreground transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
                   >

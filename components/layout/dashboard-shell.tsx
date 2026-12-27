@@ -27,8 +27,7 @@ import { PanelPageTransition } from '@/components/layout/panel-page-transition';
 import { VentanaCalendario } from '@/components/calendario/ventana-calendario';
 import { ControlAmpliado } from '@/components/layout/control-ampliado';
 import { PanelSkeleton } from '@/components/ui/panel-skeleton';
-import { PantallaCargaAlta } from '@/components/alta-nueva/pantalla-carga-alta';
-import { limpiarAltaEnCurso, useAltaEnCurso } from '@/lib/alta/alta-en-curso';
+import { soltarEntrada } from '@/lib/alta/entrada-panel';
 import { estadoBilling } from '@/lib/api-client';
 import { recuperarAvisosDelPanel } from '@/lib/gestion/avisos-dispositivo';
 import { destinoSiBloqueado } from '@/lib/billing/reactivar';
@@ -39,31 +38,15 @@ import { debeObservar } from '@/lib/analitica/hitos';
 import { cn, finDelDiaEstudio, hoyEnEstudio, inicioDelDiaEstudio } from '@/lib/utils';
 import { seccionesDelMenu } from '@/lib/nav-panel-nuevo';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
-import { useAltaNueva, useInicioAdaptativo, useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
+import { useInicioAdaptativo, useShellNuevoConEspera } from '@/lib/estudio/panel-nuevo-cliente';
 import { AvisoEdicion } from '@/components/edicion/aviso-edicion';
 import { ColumnaAsistenteProvider, useColumnaAsistente } from '@/lib/asistente-columna';
 import { ColumnaAsistente, PildoraAsistente } from '@/components/asistente/columna-asistente';
-import { esRutaDelAlta } from '@/lib/alta/bienvenida-nueva';
 
-// Aparte del armazón, que se descarga en TODAS las pantallas del panel: la
-// bienvenida solo sale hasta que el estudio la sella (y trae a Tenti, con su
-// motor de canvas: un import estático, ver pantallas-valor), y
-// la tira de la guía trae el currículo entero para enseñar una línea — y ya
-// aparecía después de leer localStorage, así que cargarla aparte no la retrasa
-// a la vista.
-const PantallaBienvenida = dynamic(
-  () => import('@/components/onboarding/pantalla-bienvenida').then(m => m.PantallaBienvenida),
-  { loading: () => <PanelSkeleton /> },
-);
-// La bienvenida del alta nueva (tras `ALTA_NUEVA`, o para el estudio que nació
-// de ella) y el marco de las pantallas de traer datos abiertas desde ella: aparte
-// también, por lo mismo.
-const BienvenidaNueva = dynamic(
-  () => import('@/components/alta-nueva/bienvenida-nueva').then(m => m.BienvenidaNueva),
-  { loading: () => <PanelSkeleton /> },
-);
-const MarcoRutaAlta = dynamic(
-  () => import('@/components/alta-nueva/marco-ruta-alta').then(m => m.MarcoRutaAlta),
+// Aparte del armazón, que se descarga en TODAS las pantallas del panel: solo sale a quien creó su estudio y cerró antes de
+// terminar el alta, hasta que se sella.
+const RetomarBienvenida = dynamic(
+  () => import('@/components/alta/bienvenida/retomar-bienvenida').then(m => m.RetomarBienvenida),
   { loading: () => <PanelSkeleton /> },
 );
 const AyudaDeSeccion = dynamic(() => import('@/components/guia/ayuda-de-seccion').then(m => m.AyudaDeSeccion), { ssr: false });
@@ -145,14 +128,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // claro redondeado. Solo en escritorio (`lg:`): en móvil el panel sigue como estaba.
   const shellNuevoEspera = useShellNuevoConEspera();
   const shellNuevo = shellNuevoEspera === true;
-  // El alta nueva (21-oct-2026): TRES estados, `null` mientras se pregunta. Elige
-  // qué bienvenida se enseña (más abajo), y con `null` se espera con el esqueleto
-  // en vez de pintar un instante la de siempre.
-  const altaNueva = useAltaNueva();
   // Con el Inicio adaptativo, la edición es una tarjeta de «Descubre Tentare»: no un banner delante de lo del día.
   const inicioAdaptativo = useInicioAdaptativo();
-  // Viene de «Tu estudio ya existe»: la espera es esa misma pantalla, no el esqueleto del panel (lib/alta/alta-en-curso.ts).
-  const enAlta = useAltaEnCurso();
 
   // Título de la pestaña por sección. Por defecto heredaba el de la web comercial
   // (app/layout) en TODAS las pantallas del panel → con varias pestañas abiertas
@@ -303,18 +280,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     if (!loading && session && rolResuelto && !autorizado && !esInstructora) router.replace('/dashboard');
   }, [loading, session, rolResuelto, autorizado, esInstructora, router]);
 
+  // Quien acaba de crear su estudio llega con el dibujo de la entrada puesto (lib/alta/entrada-panel.ts): se retira cuando
+  // debajo ya hay algo que ver, sea el panel, la carga lenta o el rebote al login. En cualquier otra visita no hace nada.
+  const nadaQueVer = loading || (!!session && !estudioTarda && !cuentaSinEstudio && (cargandoDatos || shellNuevoEspera === null));
+  const selladaEn = studio?.bienvenidaVistaEn;
+  useEffect(() => { if (!nadaQueVer) soltarEntrada(); }, [nadaQueVer, selladaEn]);
+
   // Antes era `return null`: pantalla en BLANCO mientras se resuelve la sesión.
   // Sumado a que el panel son ~2,3 MB de JS que hay que descargar y ejecutar
   // antes de llegar aquí, en carga fría eso son muchos segundos de nada — y una
   // pantalla vacía no se lee como "cargando", se lee como "se ha roto". El marco
   // + skeleton ya existen para el caso de datos; se reutilizan también aquí.
-  // Si el estudio ya tiene la bienvenida vista, la marca sobra: se quita (si no, cada carga mostraría la oscura).
-  useEffect(() => {
-    if (enAlta !== null && studio && !cargandoDatos && studio.bienvenidaVistaEn) limpiarAltaEnCurso();
-  }, [enAlta, studio, cargandoDatos]);
-  const cargandoAlta = enAlta !== null && (loading || !session || cargandoDatos || altaNueva === null);
-  if (cargandoAlta) return <PantallaCargaAlta nombre={enAlta} />;
-
   if (loading) {
     return (
       <PanelPrivacyProvider>
@@ -344,8 +320,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // al login, un mensaje de ESCRITURA para una LECTURA que ella no pidió.
   //
   // Va aquí arriba, y no en la expresión de `cargandoDatos`, para cubrir
-  // también las dos ramas que devuelven `children` sin mirarla: el editor de
-  // apariencia y `PantallaBienvenida`.
+  // también la rama que devuelve `children` sin mirarla: el editor de apariencia.
   if (!session) {
     return (
       <PanelPrivacyProvider>
@@ -438,52 +413,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Pantalla de bienvenida a pantalla completa tras crear el estudio (una sola
-  // vez): se evalúa aquí, con el estudio ya cargado y el billing ya resuelto,
-  // y ANTES de montar Sidebar/Topbar — no es un overlay, sustituye el layout
-  // entero mientras esté activa. "Salir" de ella no navega a ningún sitio:
-  // updateStudio actualiza el estado local de forma optimista, así que el
-  // siguiente render de este mismo layout deja de cumplir la condición.
+  // Creó su estudio y cerró antes de terminar el alta: lo que le quedaba, a pantalla completa y ANTES de montar el menú y la
+  // barra. No es un overlay: sustituye el marco entero hasta que se sella `bienvenida_vista_en`.
   //
-  // Solo a la PROPIETARIA, y `rolResuelto` para no decidirlo con el rol mínimo
-  // de A-2 mientras carga. Antes no miraba el rol, y eso tenía dos
-  // consecuencias: (1) quien primero entrara al panel —una recepcionista, una
-  // instructora que acaba de vincular su ficha— se comía el asistente, y como
-  // al terminarlo se sella `bienvenida_vista_en` del ESTUDIO, la propietaria no
-  // lo veía nunca; (2) desde que el asistente configura el estudio de verdad
-  // (§8: crea salas, tipos de clase y borradores de bono), ese camino además
-  // preguntaba cosas que no se iban a poder aplicar — /api/onboarding/configurar
-  // exige PROPIETARIO, así que habría respondido 403 y el estudio se quedaría
-  // sin montar después de que el asistente dijera "las creamos por ti".
-  //
-  // Con el alta nueva (`altaNueva`), su bienvenida en lugar de esta. Mientras se
-  // pregunta (`null`), el esqueleto: si no, se vería un instante la de siempre y
-  // saltaría a la otra. Y las tres pantallas de traer datos se pueden abrir desde
-  // ella sin terminarla (lib/alta/bienvenida-nueva.ts, `RUTAS_DEL_ALTA`).
+  // Solo a la PROPIETARIA, y con el rol resuelto (mientras carga vale el mínimo, A-2): si no, quien entrara primero —una
+  // recepcionista, una instructora recién vinculada— la contestaría por ella y la propietaria no la vería nunca.
   if (studio && !cargandoDatos && !studio.bienvenidaVistaEn && rolResuelto && rol === 'PROPIETARIO') {
-    if (altaNueva === null) {
-      return (
-        <PanelPrivacyProvider>
-          <PanelThemeProvider className="panel-app min-h-dvh bg-background">
-            <main className="min-h-dvh">
-              <div className="max-w-[1180px] mx-auto px-5 py-6">
-                <PanelSkeleton />
-              </div>
-            </main>
-          </PanelThemeProvider>
-        </PanelPrivacyProvider>
-      );
-    }
-    if (altaNueva) {
-      return esRutaDelAlta(pathname)
-        ? <MarcoRutaAlta studioId={studio.id}>{children}</MarcoRutaAlta>
-        : <BienvenidaNueva studio={studio} />;
-    }
-    return <PantallaBienvenida studio={studio} />;
+    return <RetomarBienvenida studio={studio} />;
   }
 
   // Editor de Apariencia a pantalla completa: mismo patrón que
-  // PantallaBienvenida arriba (sustituye el layout entero en vez de vivir
+  // la bienvenida de arriba (sustituye el layout entero en vez de vivir
   // dentro de él), pero por RUTA en vez de por estado del estudio. Sigue
   // dentro de los providers (auth/tema/privacidad ya resueltos arriba) — solo
   // se salta Sidebar/Topbar y el `max-w-[1320px]` pensado para contenido de

@@ -5,11 +5,10 @@ import localFont from 'next/font/local';
 // página. Los mismos ficheros y el mismo NOMBRE de familia que el panel
 // (app/_fuentes/fuentes-panel.ts), así que `.marca-panel` las encuentra igual.
 //
-// Por qué no se importa fuentes-panel.ts: aquel PRECARGA sus fuentes, y
-// /crear-estudio sigue sirviendo el alta de siempre a casi todo el mundo
-// mientras ALTA_NUEVA_REGISTRO esté en «prueba». Sin precargarlas, el
-// navegador solo las pide si algo de la página las usa, o sea, solo en el alta
-// nueva. Solo latin: es todo lo que escribe el alta (ñ y tildes incluidas), y
+// El alta ya no la usa (desde el 27-dic-2026 va con Inter, la del panel): la
+// montan otras pantallas. Por qué no se importa fuentes-panel.ts: aquel PRECARGA
+// sus fuentes. Sin precargarlas, el navegador solo las pide si algo de la página
+// las usa. Solo latin: es todo lo que escribe el alta (ñ y tildes incluidas), y
 // el panel ya trae la extendida para lo demás.
 const Schibsted_Grotesk = localFont({
   src: [

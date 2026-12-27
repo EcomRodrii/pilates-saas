@@ -13,8 +13,7 @@
 //    servidor.ts), con el paso exacto en que se quedó cada alta guardado en
 //    `public.altas_estudio`. Aquí leía `pending_studio` de la metadata, que
 //    gotrue borra al completarse el alta, y no dejaba rastro de nada.
-//  · Estudio sin clases (>48h): mismo hallazgo que ya documenta
-//    components/onboarding/propuesta-horario.tsx — sin horario no puede
+//  · Estudio sin clases (>48h): sin horario no puede
 //    haber ni una reserva. Un único aviso por estudio en toda su vida
 //    (dedupKey sin fecha en emitirEmbudoSinClasesProgramadas).
 //    ⚠️ Salvo a un estudio que nació del ALTA NUEVA (PR-5): ese recibe a las 24 h
