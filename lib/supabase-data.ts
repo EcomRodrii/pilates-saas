@@ -2588,7 +2588,37 @@ async function sincronizarTiposDePlan(
  *    compre valiendo para todas las clases (falla CERRADO).
  */
 export type FalloCoberturaTarifa = { ok: false; error: string; filaEscrita: true; desactivada: boolean };
-export type ResultadoTarifa = ResultadoEscritura | FalloCoberturaTarifa;
+/** Cambio que afecta a reservas de clase fija ya hechas: no se ha guardado nada hasta confirmar con su `huella`. */
+export interface FijasPorConfirmar { reservas: number; clientas: number; politica: string | null; huella: string; cambiado?: boolean }
+export type ResultadoTarifa = ResultadoEscritura | FalloCoberturaTarifa | { ok: false; error: string; fijas: FijasPorConfirmar };
+
+const NO_SE_HA_GUARDADO = 'No se ha podido comprobar qué reservas quedan afectadas, así que no se ha guardado nada.';
+
+/** El guardado entero en una sola transacción del servidor (`guardar_tarifa`). */
+async function guardarTarifaConCobertura(
+  id: string, db: Record<string, unknown>, changes: Partial<PlanTarifa>, huella: string | null,
+): Promise<ResultadoTarifa> {
+  const tipos = changes.tiposClaseIds?.map(t => ({ tipo_clase_id: t, limite_semanal: changes.limitePorTipo?.[t] ?? null }));
+  const { data, error } = await supabase.rpc('guardar_tarifa', { p_plan_id: id, p_cambios: db, p_tipos: tipos ?? null, p_huella: huella });
+  if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
+    return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
+  }
+  const r = data as ({ guardado?: boolean } & Partial<FijasPorConfirmar>) | null;
+  if (!error && r?.guardado === true) return ESCRITURA_OK;
+  if (!error && r?.guardado === false && typeof r.huella === 'string') {
+    return { ok: false, error: 'Este cambio afecta a reservas ya hechas: hay que confirmarlo.', fijas: r as FijasPorConfirmar };
+  }
+  console.error('[guardarTarifaConCobertura]', error?.message);
+  return { ok: false, error: NO_SE_HA_GUARDADO };
+}
+
+/** Si el cambio quita actividades (o pasa de todas a unas cuantas). Ante la duda, sí. */
+async function estrechaCobertura(planId: string, tipos: string[]): Promise<boolean> {
+  const { data, error } = await supabase.from('plan_tipos_clase').select('tipo_clase_id').eq('plan_id', planId);
+  if (error) return true;
+  const actuales = (data ?? []).map(r => r.tipo_clase_id as string);
+  return actuales.length === 0 ? tipos.length > 0 : tipos.length > 0 && actuales.some(t => !tipos.includes(t));
+}
 
 export async function dbInsertPlanTarifa(plan: PlanTarifa): Promise<ResultadoTarifa> {
   const { error } = await supabase.from('planes_tarifa').insert(planTarifaToDb(plan));
@@ -2613,7 +2643,7 @@ export async function dbInsertPlanTarifa(plan: PlanTarifa): Promise<ResultadoTar
   return { ok: false, error: cobertura.error, filaEscrita: true, desactivada };
 }
 
-export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa>): Promise<ResultadoTarifa> {
+export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa>, huellaFijas?: string): Promise<ResultadoTarifa> {
   const db: Record<string, unknown> = {};
   // Se escribe lo que el llamante trae de verdad. `undefined` se salta (no lo
   // manda, igual que antes: `JSON.stringify` lo tiraba de todas formas), pero
@@ -2632,8 +2662,13 @@ export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa
   // nuevo y hasta se escribía una actividad reciente… y al recargar volvía el
   // viejo. Es el mismo patrón que ya costó el bug de `oferta_hasta`, por la
   // otra puerta.
+  if (huellaFijas !== undefined || (changes.tiposClaseIds && await estrechaCobertura(id, changes.tiposClaseIds))) {
+    return guardarTarifaConCobertura(id, db, changes, huellaFijas ?? null);
+  }
   const { data: tocadas, error } = await supabase
     .from('planes_tarifa').update(db).eq('id', id).select('id');
+  // El cerrojo de la base: nada escrito todavía; se vuelve a intentar por el camino que cuenta y pide confirmación.
+  if (error?.message?.includes('CONFIRMAR_FIJAS')) return guardarTarifaConCobertura(id, db, changes, null);
   if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
     return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
   }

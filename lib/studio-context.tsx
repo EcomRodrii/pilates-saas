@@ -789,7 +789,7 @@ interface StudioContextValue {
   backups: BackupMeta[];
   // Planes (mutable)
   addPlan: (fields: Omit<PlanTarifa, 'id' | 'studioId'>) => Promise<ResultadoTarifa>;
-  updatePlan: (id: string, changes: Partial<Omit<PlanTarifa, 'id' | 'studioId'>>) => Promise<ResultadoTarifa>;
+  updatePlan: (id: string, changes: Partial<Omit<PlanTarifa, 'id' | 'studioId'>>, huellaFijas?: string) => Promise<ResultadoTarifa>;
   deletePlan: (id: string) => Promise<ResultadoEscritura & { archivado?: boolean }>;
 
   // Salas (mutable)
@@ -1895,9 +1895,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     addActividadReciente('PLAN_CREADO', `${actorNombre ?? 'Alguien'} creó el plan "${fields.nombre}": ${fields.precio} €`);
     return res;
   }
-  async function updatePlan(id: string, changes: Partial<Omit<PlanTarifa, 'id' | 'studioId'>>): Promise<ResultadoTarifa> {
+  async function updatePlan(id: string, changes: Partial<Omit<PlanTarifa, 'id' | 'studioId'>>, huellaFijas?: string): Promise<ResultadoTarifa> {
     const anterior = planesTarifa.find(p => p.id === id);
-    const res = await dbUpdatePlanTarifa(id, changes);
+    const res = await dbUpdatePlanTarifa(id, changes, huellaFijas);
     if (!res.ok && 'filaEscrita' in res) {
       // Lo de la fila (precio, nombre…) SÍ se guardó: se pinta. La cobertura se
       // queda como estaba en pantalla; la de la base la dice la próxima carga.

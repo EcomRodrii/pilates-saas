@@ -13,6 +13,9 @@ export const EVENTOS = {
   RESERVA_LISTA_ESPERA: 'reserva.lista_espera',
   RESERVA_PLAZA_LIBERADA: 'reserva.plaza_liberada',
   RESERVA_CANCELADA: 'reserva.cancelada',
+  // I-026: la misma cancelación cuando la causa es la baja de su cuota. Evento aparte porque este SÍ sale al móvil: ella
+  // no la ha cancelado y, si no abre la app, se presenta en clase.
+  RESERVA_CANCELADA_BAJA: 'reserva.cancelada_baja',
   // Fase 2a (migr 20260730192445): aprobación manual. Único evento nuevo de
   // toda la feature — aprobar reutiliza RESERVA_CONFIRMADA/RESERVA_LISTA_ESPERA
   // (emitirReserva) y rechazar/expirar reutiliza RESERVA_CANCELADA

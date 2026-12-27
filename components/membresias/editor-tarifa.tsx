@@ -6,11 +6,15 @@
 import { useState, useId, useEffect, useRef } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { authHeader } from '@/lib/api-client';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { textoApagado } from './aviso-apagar-clase-fija';
+import type { FijasPorConfirmar } from '@/lib/supabase-data';
 import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
 import type { Ejemplo } from '@/lib/ayuda/ejemplos';
 import type { PlanTarifa, TipoPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { nombrePeriodo } from '@/lib/bono-logic';
+import { useStudio } from '@/lib/studio-context';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
   resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
@@ -212,6 +216,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   tocar: () => void;
 }) {
   const [d, setD] = useState<DisponibilidadPanel | null>(null);
+  const { studio } = useStudio();
   useEffect(() => {
     if (!planId) return;
     let vivo = true;
@@ -290,6 +295,12 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
                 encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
                 mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Solo con tope semanal se cuentan 6 semanas.'}
               </p>
+              {/* I-117: el máximo de clases va por mes natural y el aforo por periodo de cobro; solo cuadran cobrando el día 1. */}
+              {form.controlaCapacidad && studio && !studio.cobroDia1Activo && (
+                <p role="status" data-testid="aforo-sin-cobro-dia-1" className="text-[12px] text-warning mt-1">
+                  Para que el cálculo cuadre, cobra las cuotas el día 1 (Configuración → Cobros). Si no, una clienta puede usar el máximo de dos meses dentro de un mismo periodo y contarse de menos.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -442,7 +453,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // si no, "Añadir" desde "Membresías" abría un formulario que decía Mensual.
   tipoInicial?: PlanTarifa['tipo'];
   /** Devuelve el error del servidor (el formulario lo enseña dentro y no se cierra) o `null` si se guardó. */
-  onSave: (f: FormularioPlan) => Promise<string | null>;
+  onSave: (f: FormularioPlan, huellaFijas?: string) => Promise<string | FijasPorConfirmar | null>;
   onClose: () => void;
   /** «Hazlo conmigo» (P1.3): la banda y el texto en gris; el estado inicial es el de siempre. */
   ejemplo?: Ejemplo;
@@ -456,6 +467,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // El estado llega un render tarde: con un doble clic, el segundo veía
   // `guardando` en falso. El ref corta en el acto (mismo criterio que BarraGuardar).
   const enVuelo = useRef(false);
+  /** El cambio afecta a reservas ya hechas: hasta que se confirme no se guarda nada. */
+  const [porConfirmar, setPorConfirmar] = useState<FijasPorConfirmar | null>(null);
   const [inicial] = useState<FormularioPlan>(() => {
     const base = initial ? planAFormulario(initial) : { ...planVacio(), tipo: tipoInicial ?? 'MENSUAL' };
     // Una clase suelta es UNA sesión y aquí ya no se pregunta, así que el campo
@@ -531,15 +544,26 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
       }
       return;
     }
+    void enviar();
+  }
+
+  /** `huella`: lo que el estudio acaba de confirmar. */
+  async function enviar(huella?: string) {
     if (enVuelo.current) return;
     enVuelo.current = true;
     setGuardando(true);
     setErrorGuardar(null);
-    void onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form)
-      .then(error => { if (error) setErrorGuardar(error); })
+    try {
+      const r = await onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form, huella);
+      if (typeof r === 'string') setErrorGuardar(r);
+      else if (r) setPorConfirmar(r);
+    } catch {
       // Una promesa rota no puede dejar el botón en «Guardando…» para siempre.
-      .catch(() => setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.'))
-      .finally(() => { enVuelo.current = false; setGuardando(false); });
+      setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.');
+    } finally {
+      enVuelo.current = false;
+      setGuardando(false);
+    }
   }
 
   const esBono = form.tipo === 'BONO';
@@ -1092,6 +1116,16 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 )}
               </Bloque>
               )}
+      <ConfirmDialog
+        open={!!porConfirmar}
+        onOpenChange={v => { if (!v) setPorConfirmar(null); }}
+        titulo="Este cambio afecta a reservas"
+        descripcion={porConfirmar ? textoApagado(porConfirmar) : undefined}
+        textoConfirmar="Guardar igualmente"
+        textoCancelar="Cancelar"
+        destructivo
+        onConfirm={() => { if (porConfirmar) void enviar(porConfirmar.huella); }}
+      />
     </PaginaEdicion>
   );
 }
