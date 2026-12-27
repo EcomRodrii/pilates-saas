@@ -455,6 +455,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           await new Promise<void>(seguir => setTimeout(seguir, 1800));
         }
         const alta = alAlta(planElegido.current);
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- página entera a propósito: el alta arranca de cero y lee la sesión recién abierta.
         window.location.href = `${alta}${alta.includes('?') ? '&' : '?'}sesion=1`;
         return;
       }

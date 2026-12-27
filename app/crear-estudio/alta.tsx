@@ -390,7 +390,7 @@ export function Alta({ version, foundingGratis, intencion = null, conApple, vien
   const fin = useTerminarAlta({
     nombreEstudio: creado?.nombre ?? '',
     guardar: (cambios) => escribir(creado?.id ?? '', cambios),
-    // Página entera a propósito: el estado del panel nace con el estudio recién creado. En el teléfono, /dashboard es Tentare Manager.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- página entera a propósito: el estado del panel nace con el estudio recién creado. En el teléfono, /dashboard es Tentare Manager.
     seguir: () => { window.location.href = '/dashboard'; },
     pago: plan.pago,
     visible: pantalla === 'plan' || pantalla === 'ayuda' ? pantalla : null,

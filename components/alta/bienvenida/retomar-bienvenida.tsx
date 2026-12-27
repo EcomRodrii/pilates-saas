@@ -39,6 +39,7 @@ export function RetomarBienvenida({ studio }: { studio: Studio }) {
     // En el teléfono el panel es Tentare Manager, que es otra página.
     // Quien venía a un sitio concreto (el correo lleva a /calendario?primera=1) sigue yendo allí.
     const aInicio = pathname === '/dashboard' || pathname === '/primeros-pasos';
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- página entera a propósito: en el teléfono, /dashboard es Tentare Manager, que es otra página.
     if (aInicio && esMovilDelEquipo(navigator.userAgent)) { window.location.href = '/dashboard'; return; }
     if (pathname === '/primeros-pasos') router.replace('/dashboard');
     reflejarStudioGuardado(cambios);
