@@ -1,5 +1,6 @@
 import { AuthClient } from '@supabase/auth-js';
 import { almacenSesionPortal } from '@/lib/db/portal-almacen-sesion';
+import { fetchSinCerrarPorLimite } from '@/lib/db/refresco-sin-cerrar';
 import { alQuitarSesion, cerrarAqui } from '@/lib/db/cerrar-aqui';
 import { soltarSinSesion } from '@/lib/notifications/push-dueno';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
@@ -34,6 +35,7 @@ export const supabasePortal = {
       apikey: anon,
     },
     storageKey: 'sb-portal-auth',
+    fetch: fetchSinCerrarPorLimite,
     // ⚠️ `storage` explícito. Sin él, auth-js usa `globalThis.localStorage`
     // SIEMPRE (su GoTrueClient lo elige cuando `persistSession` es true y no se
     // pasa nada), y la sesión sobrevivía al cierre del navegador sin que la
@@ -78,6 +80,7 @@ export function crearClienteAuxiliarPortal() {
     url: new URL('auth/v1', url).href,
     headers: { Authorization: `Bearer ${anon}`, apikey: anon },
     storageKey: 'sb-portal-auth',
+    fetch: fetchSinCerrarPorLimite,
     storage: almacenSesionPortal,
     persistSession: true,
     autoRefreshToken: false,
