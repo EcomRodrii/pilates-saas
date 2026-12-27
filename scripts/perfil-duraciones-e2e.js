@@ -20,9 +20,10 @@
  * es lo que cuesta el fichero entero, no un test suelto.
  */
 
-import { readFileSync, readdirSync, writeFileSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const entrada = process.argv[2];
@@ -35,7 +36,7 @@ if (!entrada) {
 /** Recorre la estructura del reporter json y suma duraciones por fichero. */
 function acumular(nodo, porFichero, ficheroActual = null) {
   if (!nodo || typeof nodo !== 'object') return;
-  const fichero = typeof nodo.file === 'string' ? basename(nodo.file) : ficheroActual;
+  const fichero = ficheroActual ?? (typeof nodo.file === 'string' && nodo.file.endsWith('.spec.ts') ? basename(nodo.file) : null);
 
   for (const test of nodo.tests ?? []) {
     for (const res of test.results ?? []) {
@@ -48,13 +49,16 @@ function acumular(nodo, porFichero, ficheroActual = null) {
   for (const spec of nodo.specs ?? []) acumular(spec, porFichero, fichero);
 }
 
-const ficheros = readdirSync(entrada)
-  .flatMap(n => {
-    const p = join(entrada, n);
-    return statSync(p).isDirectory()
-      ? readdirSync(p).filter(x => x.endsWith('.json')).map(x => join(p, x))
-      : n.endsWith('.json') ? [p] : [];
-  });
+const manifest = JSON.parse(readFileSync(join(entrada, 'provenance.json'), 'utf8'));
+if (!Number.isSafeInteger(manifest.runId) || !/^[a-f0-9]{40}$/.test(manifest.headSha) || manifest.artifacts?.length !== 12) throw new Error('Procedencia inválida');
+const nombres = new Set();
+const ficheros = manifest.artifacts.map(a => {
+  if (!/^timings-(?:[1-9]|1[0-2])$/.test(a.name) || nombres.has(a.name) || a.runId !== manifest.runId || a.headSha !== manifest.headSha || a.file !== `${a.name}/${a.name}.json`) throw new Error('Artefactos con procedencia incompatible');
+  nombres.add(a.name);
+  const ruta = join(entrada, a.file);
+  if (createHash('sha256').update(readFileSync(ruta)).digest('hex') !== a.sha256) throw new Error('JSON modificado después de verificar procedencia');
+  return ruta;
+});
 
 if (ficheros.length === 0) {
   console.error(`no hay JSON de timings en ${entrada}`);
@@ -62,15 +66,36 @@ if (ficheros.length === 0) {
 }
 
 const porFichero = {};
+if (ficheros.length !== 12) throw new Error('Se requieren los 12 artefactos de un solo run completo');
+const vistos = new Set();
+const proyectos = {};
+function sumarProyectos(nodo) {
+  for (const test of nodo.tests ?? []) for (const r of test.results ?? []) {
+    if (!Number.isFinite(r.duration) || r.duration < 0) throw new Error('Duración inválida');
+    proyectos[test.projectName] = (proyectos[test.projectName] ?? 0) + r.duration;
+  }
+  for (const n of [...(nodo.suites ?? []), ...(nodo.specs ?? [])]) sumarProyectos(n);
+}
 for (const f of ficheros) {
   try {
-    acumular(JSON.parse(readFileSync(f, 'utf8')), porFichero);
+    const datos = JSON.parse(readFileSync(f, 'utf8'));
+    if (!Array.isArray(datos.suites) || !datos.stats || !Number.isFinite(datos.stats.duration)) throw new Error('Artefacto sin estructura de reporter válida');
+    if (datos.stats?.unexpected > 0) throw new Error('run con fallos inesperados');
+    const parcial = {};
+    acumular(datos, parcial);
+    for (const spec of Object.keys(parcial)) {
+      if (vistos.has(spec)) throw new Error(`spec duplicado entre shards: ${spec}`);
+      vistos.add(spec);
+    }
+    acumular(datos, porFichero);
+    sumarProyectos(datos);
   } catch (e) {
-    console.error(`⚠️  ${f} ilegible, se ignora: ${e.message}`);
+    throw new Error(`${f}: ${e.message}`);
   }
 }
 
-const profiles = Object.entries(porFichero)
+const actuales = new Set(readdirSync(join(RAIZ, 'e2e')).filter(f => f.endsWith('.spec.ts')));
+const profiles = Object.entries(porFichero).filter(([file]) => actuales.has(file))
   .map(([file, duration]) => ({ file, duration: Math.round(duration), seconds: Math.round(duration / 1000) }))
   .sort((a, b) => b.duration - a.duration);
 
@@ -79,11 +104,19 @@ if (profiles.length === 0) {
   process.exit(1);
 }
 
+if (Object.values(proyectos).reduce((s, v) => s + v, 0) !== Object.values(porFichero).reduce((s, v) => s + v, 0)) throw new Error('Suma por proyecto incoherente');
 const salida = {
   profiles,
+  sourceProjectsMs: proyectos,
+  sourceTotalTime: Object.values(proyectos).reduce((s, v) => s + v, 0),
+  obsoleteExcluded: Object.keys(porFichero).filter(f => !actuales.has(f)).sort(),
   totalTime: profiles.reduce((s, p) => s + p.duration, 0),
   timestamp: new Date().toISOString(),
-  origen: `medido en CI, ${ficheros.length} shards`,
+  origen: `medido en CI, ${ficheros.length} shards; spec raíz, todos los proyectos e intentos`,
+  sourceRun: manifest.runId,
+  sourceSha: manifest.headSha,
+  sourceArtifacts: manifest.artifacts,
+  fallback: [...actuales].filter(f => !(porFichero[f] > 0)).sort(),
 };
 
 writeFileSync(join(RAIZ, 'e2e/.duration-profile.json'), JSON.stringify(salida, null, 2) + '\n');
