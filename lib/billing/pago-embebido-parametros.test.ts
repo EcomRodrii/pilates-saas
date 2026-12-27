@@ -146,7 +146,7 @@ test('el Customer de una invitada se crea con lo que identifica el intento; el n
 test('la ruta escribe lo volátil DESPUÉS de crear y ANTES de devolver el client_secret', () => {
   const s = sinComentarios(leer('app/api/public/checkout-embebido/route.ts'));
   const crea = s.indexOf('= await crearCobro(clave);');
-  const repetido = s.indexOf('queHacerConCobroRepetido(actual?.status, {', crea);
+  const repetido = s.indexOf('await queHacerConRepetidoDeApp(stripe, stripeAccount, actual, new Date());', crea);
   const datosDespues = s.indexOf('await stripe.paymentIntents.update(paymentIntent.id, { metadata: volatil }, { stripeAccount });', repetido);
   const responde = s.indexOf('clientSecret: paymentIntent.client_secret', datosDespues);
   assert.ok(crea > 0 && repetido > crea && datosDespues > repetido && responde > datosDespues,
