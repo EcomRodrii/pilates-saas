@@ -128,5 +128,16 @@ if (esMain()) {
     console.log('\n  ⚠️ Sin duraciones medidas: el reparto es por número de specs.');
     console.log('     Regenera el perfil con scripts/perfil-duraciones-e2e.js.');
   }
+  if (tiene('check')) {
+    const perfil = JSON.parse(readFileSync(join(RAIZ, 'e2e/.duration-profile.json'), 'utf8'));
+    const nombres = perfil.profiles.map(p => p.file);
+    if (new Set(nombres).size !== nombres.length || nombres.some(f => !specs.includes(f))) {
+      throw new Error('Perfil con entradas duplicadas u obsoletas');
+    }
+    if (perfil.profiles.reduce((s, p) => s + p.duration, 0) !== perfil.totalTime) {
+      throw new Error('Suma del perfil incoherente');
+    }
+    console.log(`Fallback (mediana positiva o 30s): ${specs.filter(f => !(f in duraciones)).join(', ') || 'ninguno'}`);
+  }
   if (tiene('check')) console.log('\n✅ Todos los specs de e2e/ caen en exactamente un shard.');
 }
