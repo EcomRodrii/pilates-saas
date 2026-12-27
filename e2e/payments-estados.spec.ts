@@ -212,6 +212,7 @@ test("Founding en escritorio, sin conectar", async ({ page }) => {
 for (const estudio of ["studio-1", "studio-founding-e2e"])
   test(`recepción, sin permiso para cambiar la cuenta: ${estudio}`, async ({ page }) => {
     STUDIO_ID = estudio;
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await montar(page, "sin-conexion", "RECEPCION");
     await expect(page.getByText(/Stripe sin conectar/)).toBeVisible({ timeout: 200000 });
     await expect(page.getByRole("button", { name: "Conectar Stripe" })).toHaveCount(0);
