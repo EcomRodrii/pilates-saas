@@ -116,9 +116,9 @@ async function borrar(escenario: Escenario) {
     headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
     body: JSON.stringify({ socioId: 'socia-1' }),
   }));
-  const cuerpo = await res.json() as { completa: boolean };
+  const cuerpo = await res.json() as { completa: boolean; estado?: string; aviso?: string | null };
   assert.equal(res.status, 200, JSON.stringify(cuerpo));
-  return { completa: cuerpo.completa, pendientes: (guardado as { terceros_pendientes: Pendiente[] } | undefined)?.terceros_pendientes ?? [] };
+  return { completa: cuerpo.completa, estado: cuerpo.estado, aviso: cuerpo.aviso, pendientes: (guardado as { terceros_pendientes: Pendiente[] } | undefined)?.terceros_pendientes ?? [] };
 }
 
 function quedaPendiente(r: { completa: boolean; pendientes: Pendiente[] }, cuenta: string | null) {
@@ -232,3 +232,20 @@ for (const suprimida of [false, true]) {
     anotaLaFuncion = [];
   });
 }
+
+test('una compra que no se puede comprobar deja la supresión indeterminada, no verificada, y no borra nada de ella', async () => {
+  anotaLaFuncion = [{ ...anotado(null), ref: 'sin-verificar:correo' }];
+  const r = await borrar(limpio());
+  assert.equal(r.estado, 'INDETERMINADA');
+  assert.equal(r.completa, false);
+  assert.match(r.aviso ?? '', /no se puede comprobar/);
+  assert.ok(aStripe.every(p => !p.ruta.includes('sin-verificar')));
+  anotaLaFuncion = [];
+});
+
+test('caso inequívoco (todo suyo identificado) queda verificado; una compra ajena sin ficha no lo impide', async () => {
+  compraSinFicha = true;
+  const r = await borrar(limpio());
+  assert.deepEqual([r.estado, r.completa], ['VERIFICADA', true]);
+  compraSinFicha = false;
+});

@@ -72,9 +72,29 @@ export function cuentaYaNoExiste(e: unknown): boolean {
   return typeof err.message === 'string' && /user not found/i.test(err.message);
 }
 
+const AVISO_INDETERMINADA = 'Los datos del cliente se han borrado del estudio, pero no se puede comprobar que '
+  + 'no queden compras suyas en Stripe. No cuenta como supresión verificada.';
+
+/** `sin-verificar:…`: no es algo que falte por borrar, es algo que no se puede mirar. */
+const noVerificable = (p: { ref?: string }) => !!p.ref?.startsWith('sin-verificar:');
+
+/**
+ * Que no quede nada CONOCIDO no es lo mismo que estar verificada. `VERIFICADA` cubre lo vinculado a su ficha y a su
+ * correo; nunca dice que Stripe se haya revisado entero (una compra con otro correo no se puede detectar).
+ */
+export function estadoSupresion(
+  pendientes: readonly { ref?: string }[], anotado: boolean,
+): 'PENDIENTE' | 'INDETERMINADA' | 'VERIFICADA' {
+  if (pendientes.some((p) => !noVerificable(p))) return 'PENDIENTE';
+  return pendientes.length > 0 || !anotado ? 'INDETERMINADA' : 'VERIFICADA';
+}
+
 /** Texto para el panel. Sin ids: a la propietaria le basta con saber QUÉ falta. */
-export function avisoPendientes(pendientes: readonly Pick<TerceroPendiente, 'tercero'>[]): string | null {
+export function avisoPendientes(
+  pendientes: readonly (Pick<TerceroPendiente, 'tercero'> & { ref?: string })[],
+): string | null {
   if (pendientes.length === 0) return null;
+  if (pendientes.every(noVerificable)) return AVISO_INDETERMINADA;
   const partes = new Set(pendientes.map(p =>
     p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe' : 'su cuenta de acceso'));
   return `Los datos del cliente se han borrado del estudio, pero ${[...partes].join(' y ')} `

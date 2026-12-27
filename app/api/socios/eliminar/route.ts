@@ -10,7 +10,7 @@ import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
 import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
 import {
-  avisoPendientes, conReintentos, stripeYaNoExiste, type TerceroPendiente,
+  avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
 } from '@/lib/socios/terceros-supresion';
 
 // Supresión RGPD (art. 17) de una socia, con RETENCIÓN FISCAL.
@@ -188,8 +188,8 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
   const clientes = new Map<string, string | null>();
   for (const p of anotados) {
     if (p.tercero !== 'stripe_customer' || !p.ref) continue;
-    // `compra:…` (lo anota la migración): no es un cliente conocido; sigue pendiente hasta que alguien lo revise.
-    if (p.ref.startsWith('compra:')) pendientes.push(p);
+    // `compra:…` y `sin-verificar:…` (los anota la migración) no son clientes de Stripe: se quedan como están.
+    if (p.ref.startsWith('compra:') || p.ref.startsWith('sin-verificar:')) pendientes.push(p);
     else clientes.set(p.ref, p.cuenta ?? null);
   }
 
@@ -271,7 +271,8 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
   return NextResponse.json({
     ok: true,
     ...extra,
-    completa: anotado && pendientes.length === 0,
+    completa: estadoSupresion(pendientes, anotado) === 'VERIFICADA',
+    estado: estadoSupresion(pendientes, anotado),
     pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo })),
     aviso: anotado ? avisoPendientes(pendientes)
       : 'Los datos se han borrado del estudio, pero no se ha podido registrar lo que queda. Vuelve a repetir la eliminación.',

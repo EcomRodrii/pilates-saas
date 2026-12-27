@@ -5,11 +5,14 @@
 -- Este envoltorio lee los identificadores que `anonimizar_socio` pone a NULL, la llama y anota los pendientes; si
 -- algo falla, no queda ni supresión ni fila. La marca sin `ref` solo la quita la ruta al acabar de comprobar Stripe.
 --
--- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Añade una columna y una función.
+-- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Añade dos columnas y una función.
 
 -- Una lista vacía no prueba nada (las filas anteriores nunca miraron Stripe): la ruta pone esta fecha solo cuando ha
 -- terminado de comprobar y no queda nada. Sin ella la solicitud de supresión no se puede dar por resuelta.
 alter table public.supresiones add column if not exists terceros_verificados_en timestamptz;
+-- El correo solo se puede cotejar con las compras sin ficha ANTES de borrarlo. Sin esta fecha (bajas anteriores, o
+-- ficha sin correo) no se pudo, y la supresión queda indeterminada si el estudio tiene compras sin ficha.
+alter table public.supresiones add column if not exists correo_comprobado_en timestamptz;
 
 create or replace function public.anonimizar_socio_con_pendientes(
   p_studio_id text,
@@ -27,11 +30,12 @@ declare
   v_resultado jsonb;
   v_nuevos jsonb;
   v_email text;
+  v_borrado timestamptz;
   v_pagador text;
   v_compras jsonb := '[]'::jsonb;
 begin
   -- Candado de la ficha: nadie le cambia el cliente entre leerlo y anonimizar.
-  select s.stripe_customer_id, s.auth_user_id, s.email into v_cliente, v_cuenta_acceso, v_email
+  select s.stripe_customer_id, s.auth_user_id, s.email, s.borrado_en into v_cliente, v_cuenta_acceso, v_email, v_borrado
     from public.socios s
    where s.id = p_socio_id and s.studio_id = p_studio_id
      for update;
@@ -55,6 +59,15 @@ begin
          where c2.studio_id = p_studio_id and c2.socio_id is null and c2.pagador = v_pagador
            and c2.payment_intent_id is not null
       ) as c;
+
+    -- Checkout alojado abierto, con su correo y sin PaymentIntent guardado: pudo cobrarse y no hay con qué mirarlo.
+    select v_compras || coalesce(jsonb_agg(jsonb_build_object(
+             'tercero', 'stripe_customer', 'ref', 'sin-verificar:' || p.id, 'cuenta', null,
+             'motivo', 'Compra con su correo que no se puede comprobar en Stripe', 'en', now())), '[]'::jsonb)
+      into v_compras
+      from public.pagos_clase p
+     where p.studio_id = p_studio_id and p.socio_id is null and p.pagador = v_pagador
+       and p.estado = 'ABIERTO' and p.payment_intent_id is null and p.referencia_stripe is not null;
   end if;
 
   v_resultado := public.anonimizar_socio(p_studio_id, p_socio_id, p_ejecutada_por, p_origen);
@@ -85,6 +98,22 @@ begin
   if not found then
     raise exception 'La supresión no ha quedado registrada';
   end if;
+
+  update public.supresiones sp
+     set correo_comprobado_en = now()
+   where sp.studio_id = p_studio_id and sp.socio_id = p_socio_id and sp.correo_comprobado_en is null
+     and v_borrado is null and nullif(btrim(v_email, E' \t\r\n'), '') is not null;
+
+  update public.supresiones sp
+     set terceros_pendientes = sp.terceros_pendientes || jsonb_build_array(jsonb_build_object(
+           'tercero', 'stripe_customer', 'ref', 'sin-verificar:correo', 'cuenta', null,
+           'motivo', 'No se pudo cotejar su correo con las compras sin ficha del estudio', 'en', now()))
+   where sp.studio_id = p_studio_id and sp.socio_id = p_socio_id and sp.correo_comprobado_en is null
+     and not sp.terceros_pendientes @> '[{"ref": "sin-verificar:correo"}]'::jsonb
+     and (exists (select 1 from public.pagos_clase p
+                   where p.studio_id = p_studio_id and p.socio_id is null and p.estado <> 'CANCELADO')
+       or exists (select 1 from public.compras_plan_abiertas c
+                   where c.studio_id = p_studio_id and c.socio_id is null and c.payment_intent_id is not null));
 
   return v_resultado;
 end
