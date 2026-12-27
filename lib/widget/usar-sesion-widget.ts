@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { conservarALaEspera } from '@/lib/student/sesion-portal';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import type { SociaSesion } from '@/lib/use-socia-session';
 import { CacheSesion, claveSesion } from './sesion-cache';
@@ -103,7 +104,13 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       }
     }
     setSinConexion(false);
-    const { data: { session: sb } } = soloMirar ? { data: { session: null } } : await supabasePortal.auth.getSession();
+    const { data: { session: sb }, error } = soloMirar ? { data: { session: null }, error: null } : await supabasePortal.auth.getSession();
+    // Sin red o con el servidor caído al renovar no hay sesión que usar, pero sigue guardada: no es un cierre.
+    if (!sb?.access_token && conservarALaEspera(error, cuentaRef.current, personaEnElDispositivo())) {
+      setSinConexion(true);
+      if (recordadas.has(claveRecordada)) setIsLoading(false);
+      return;
+    }
     if (!sb?.access_token) {
       if (cuentaRef.current !== null) { cuentaRef.current = null; setRelevo(n => n + 1); }
       recordadas.delete(claveRecordada);
