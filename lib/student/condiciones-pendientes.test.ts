@@ -42,6 +42,12 @@ test('dos preguntas a la vez abren una sola hoja y reciben la misma respuesta', 
   quitar();
 });
 
+test('salir de la pantalla mientras se leen no deja la pregunta colgada', () => {
+  const s = readFileSync(new URL('../../components/student/CondicionesPendientes.tsx', import.meta.url), 'utf8');
+  assert.match(s, /await leer\(\);[^]{0,200}if \(!vivo\) return false;/);
+  assert.match(s, /return \(\) => \{ vivo = false; quitar\(\);/);
+});
+
 test('las hojas de pago las piden al abrirse, antes del cobro', () => {
   for (const hoja of ['HojaPagarYReservar', 'HojaCompra']) {
     assert.match(readFileSync(new URL(`../../components/student/domain/${hoja}.tsx`, import.meta.url), 'utf8'), /useCondicionesAlAbrir\(onCerrar\)/, hoja);

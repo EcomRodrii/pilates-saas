@@ -36,14 +36,17 @@ export function CondicionesPendientes() {
   }, []);
 
   useEffect(() => {
+    let vivo = true;
     const quitar = registrarPuertaCondiciones(async () => {
       const pendiente = await leer();
+      // Se fue de la pantalla mientras se leía: no hay quien conteste, y la pregunta no puede quedar colgada.
+      if (!vivo) return false;
       if (!pendiente) return true;
       setNombre(''); setAcepto(false); setError(''); setGuardando(false);
       setVisto(pendiente);
       return new Promise<boolean>((r) => { responder.current = r; });
     });
-    return () => { quitar(); responder.current?.(false); responder.current = null; };
+    return () => { vivo = false; quitar(); responder.current?.(false); responder.current = null; };
   }, [leer]);
 
   if (!visto) return null;
