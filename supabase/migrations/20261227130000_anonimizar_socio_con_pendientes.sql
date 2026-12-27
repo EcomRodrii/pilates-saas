@@ -5,7 +5,7 @@
 -- Este envoltorio lee los identificadores que `anonimizar_socio` pone a NULL, la llama y anota los pendientes; si
 -- algo falla, no queda ni supresión ni fila. La marca sin `ref` solo la quita la ruta al acabar de comprobar Stripe.
 --
--- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Añade dos columnas y una función.
+-- ⚠️ Hay que aplicarla ANTES de desplegar el código que la llama. Añade dos columnas, una tabla y una función. Sin ella, el pago sin ficha se niega.
 
 -- Una lista vacía no prueba nada (las filas anteriores nunca miraron Stripe): la ruta pone esta fecha solo cuando ha
 -- terminado de comprobar y no queda nada. Sin ella la solicitud de supresión no se puede dar por resuelta.
@@ -13,6 +13,20 @@ alter table public.supresiones add column if not exists terceros_verificados_en 
 -- El correo solo se puede cotejar con las compras sin ficha ANTES de borrarlo. Sin esta fecha (bajas anteriores, o
 -- ficha sin correo) no se pudo, y la supresión queda indeterminada si el estudio tiene compras sin ficha.
 alter table public.supresiones add column if not exists correo_comprobado_en timestamptz;
+
+-- Planes comprados sin ficha: se anotan ANTES de crear el pago (lib/billing/compra-invitada). Solo la huella del correo.
+create table if not exists public.compras_invitada (
+  studio_id  text not null references public.studios(id) on delete cascade,
+  clave      text not null,
+  pagador    text not null,
+  referencia text,
+  recibo_id  text,
+  creado_en  timestamptz not null default now(),
+  primary key (studio_id, clave)
+);
+alter table public.compras_invitada enable row level security;
+revoke all on public.compras_invitada from public, anon, authenticated;
+grant select, insert, update on public.compras_invitada to service_role;
 
 create or replace function public.anonimizar_socio_con_pendientes(
   p_studio_id text,
@@ -68,6 +82,15 @@ begin
       from public.pagos_clase p
      where p.studio_id = p_studio_id and p.socio_id is null and p.pagador = v_pagador
        and p.estado = 'ABIERTO' and p.payment_intent_id is null and p.referencia_stripe is not null;
+
+    -- Plan sin ficha anotado y sin recibo: puede estar pagable o cobrado sin entregar. Entregado = ya lo cubre su recibo.
+    select v_compras || coalesce(jsonb_agg(jsonb_build_object(
+             'tercero', 'stripe_customer', 'ref', 'sin-verificar:' || coalesce(ci.referencia, ci.clave), 'cuenta', null,
+             'motivo', 'Compra de plan con su correo sin entregar: revísala en Stripe', 'en', now())), '[]'::jsonb)
+      into v_compras
+      from public.compras_invitada ci
+     where ci.studio_id = p_studio_id and ci.pagador = v_pagador
+       and not exists (select 1 from public.recibos r where r.studio_id = p_studio_id and r.id = ci.recibo_id);
   end if;
 
   v_resultado := public.anonimizar_socio(p_studio_id, p_socio_id, p_ejecutada_por, p_origen);
@@ -114,6 +137,18 @@ begin
                    where p.studio_id = p_studio_id and p.socio_id is null and p.estado <> 'CANCELADO')
        or exists (select 1 from public.compras_plan_abiertas c
                    where c.studio_id = p_studio_id and c.socio_id is null and c.payment_intent_id is not null));
+
+  -- Antes del registro no se anotaban. Donde el estudio vende planes sin ficha no se puede acreditar que no hubiera
+  -- una compra suya: indeterminada.
+  update public.supresiones sp
+     set terceros_pendientes = sp.terceros_pendientes || jsonb_build_array(jsonb_build_object(
+           'tercero', 'stripe_customer', 'ref', 'sin-verificar:historico', 'cuenta', null,
+           'motivo', 'El estudio vende sin ficha y las compras antiguas no se anotaban', 'en', now()))
+   where sp.studio_id = p_studio_id and sp.socio_id = p_socio_id
+     and not sp.terceros_pendientes @> '[{"ref": "sin-verificar:historico"}]'::jsonb
+     and exists (select 1 from public.studios st
+                  where st.id = p_studio_id and coalesce(st.compra_publica_modo, 'EXIGIR_REGISTRO') <> 'EXIGIR_REGISTRO'
+                    and coalesce(st.stripe_account_id, st.stripe_account_id_anterior) is not null);
 
   return v_resultado;
 end

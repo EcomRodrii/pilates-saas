@@ -1,4 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
+import { anotarCobroInvitada, ERROR_SIN_REGISTRO, registrarCompraInvitada } from '@/lib/billing/compra-invitada';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -1095,6 +1096,16 @@ export async function POST(req: NextRequest) {
   // Cupo EXACTO de una etapa de lanzamiento «Cerrar la venta» (Opening OS): la
   // plaza se reserva bajo lock ANTES de crear el cobro, con la misma clave del
   // intento. null = el plan no tiene cupo ahora y la compra sigue como siempre.
+  // Plan sin ficha: se anota antes de crear la sesión que se puede pagar.
+  const registroInvitada = !socioId && !body.reciboId && body.planId
+    ? (clavePlan ?? `sin-clave:${globalThis.crypto.randomUUID()}`) : null;
+  if (registroInvitada && !await registrarCompraInvitada(admin, { studioId: body.studioId, email: socioEmail, clave: registroInvitada })) {
+    if (cupoMatriculaReservado) {
+      await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+    }
+    return conCorsWidget(req, NextResponse.json({ error: ERROR_SIN_REGISTRO }, { status: 503 }));
+  }
+
   let plaza: PlazaReservada | null = null;
   if (!body.reciboId && body.planId) {
     try {
@@ -1533,6 +1544,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId, clave: registroInvitada, referencia: session.id });
     return responderSesion(session);
   } catch (err) {
     // Stripe ya tiene una sesión con ESTA clave y otros parámetros: el mismo
