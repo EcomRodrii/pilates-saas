@@ -27,7 +27,7 @@ begin
                   where ce.excede_total or ce.excede_tipo)
          and not exists (select 1 from public.recuperaciones rc
                           where rc.socio_id = v_cand.socio_id and rc.studio_id = p_studio_id
-                            and rc.estado = ''DISPONIBLE'' and rc.caduca_el >= current_date) then
+                            and rc.estado = ''DISPONIBLE'' and rc.caduca_el >= public.hoy_estudio()) then
         continue;
       end if;
     end if;');
