@@ -8,8 +8,6 @@
 // Valores: id de usuaria · '' (soltada: la fila ya no existe) · sin apuntar (anterior a esto).
 // De una soltada se apunta además QUIÉN la soltó: si vuelve a entrar esa cuenta, recupera sus avisos; otra, no.
 
-import { usuarioDeLaSesion } from '../gestion/cache-lectura.ts';
-
 /** `alumna`: los registros de /portal/<estudio>. `panel`: el de la raíz (panel y Manager). */
 export type AmbitoPush = 'panel' | 'alumna';
 
@@ -94,8 +92,6 @@ export async function reconciliarPush(
       const dueno = duenoDe(reg);
       if (dueno === usuario && sesion && ambito && enAmbito(reg, ambito)) anotarSesion(reg, sesion);
       if (dueno === usuario || dueno === '') continue;
-      // Entrar en una app no quita los avisos de la otra si quien los tiene sigue con su sesión aquí.
-      if (dueno && ambito && !enAmbito(reg, ambito) && dueno === quienTieneSesion(ambito === 'panel' ? 'alumna' : 'panel')) continue;
       const sub = await reg.pushManager?.getSubscription();
       if (!sub) continue;
       if (dueno !== null) { await anular(reg, sub); continue; }
@@ -120,15 +116,6 @@ export function entraAhora(ambito: AmbitoPush, headers: Record<string, string>):
   if (entradas.get(ambito) === clave) return false;
   entradas.set(ambito, clave);
   return true;
-}
-
-/** Quién tiene sesión guardada en cada app, hasta donde se ve desde aquí (la de otra pestaña sin «recordar» no se ve). */
-function quienTieneSesion(ambito: AmbitoPush): string | null {
-  if (ambito === 'panel') return usuarioDeLaSesion(typeof localStorage === 'undefined' ? null : localStorage);
-  try {
-    const crudo = localStorage.getItem('sb-portal-auth') ?? globalThis.sessionStorage?.getItem('sb-portal-auth') ?? 'null';
-    return (JSON.parse(crudo) as { user?: { id?: string } } | null)?.user?.id ?? null;
-  } catch { return null; }
 }
 
 /**

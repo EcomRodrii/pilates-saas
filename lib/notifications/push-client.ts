@@ -265,7 +265,7 @@ export async function soltarDispositivoEnServidor(getHeaders: Headers, ambito: A
     clearTimeout(plazo);
     const usuario = usuarioDe(cabeceras);
     // Pestaña atrasada: esas cabeceras son de quien entró después. `signOut` tampoco le va a cerrar la sesión.
-    if (esDeOtraPestana(usuario)) return;
+    if (esDeOtraPestana(usuario, ambito)) return;
     // Primero que lleguen las altas en camino, para borrar detrás de ellas. La que no llega en el plazo ya no se puede
     // borrar con certeza: se anula en el navegador, y con eso da igual lo que acabe guardando el servidor.
     let tope: ReturnType<typeof setTimeout> | undefined;

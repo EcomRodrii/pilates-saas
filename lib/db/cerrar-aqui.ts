@@ -98,9 +98,10 @@ const duenoGuardado = (crudo: unknown): { quien: string; sesion: string | null }
     return s?.user?.id ? { quien: s.user.id, sesion: sesionDe(s.access_token) ?? null } : null;
   } catch { return null; }
 };
-const atrasadas = new Set<(usuario: string) => boolean>();
-/** ¿`usuario` es quien está guardado, pero esta pestaña sigue enseñando a otra persona? Entonces no es quien pide salir. */
-export const esDeOtraPestana = (usuario: string | null): boolean => !!usuario && [...atrasadas].some((f) => f(usuario));
+const atrasadas = new Set<{ ambito: 'panel' | 'alumna'; es: (usuario: string) => boolean }>();
+/** ¿`usuario` es quien está guardado en ESA app, pero esta pestaña sigue enseñando a otra persona? Entonces no es quien pide salir. */
+export const esDeOtraPestana = (usuario: string | null, ambito: 'panel' | 'alumna'): boolean =>
+  !!usuario && [...atrasadas].some((a) => a.ambito === ambito && a.es(usuario));
 
 /** Cambia el `signOut({ scope: 'local' })` de este cliente. Devuelve el mismo. */
 export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T {
@@ -134,7 +135,7 @@ export function cerrarAqui<T extends Cliente>(auth: T, esperaMs = ESPERA_MS): T 
   /** La última que ha guardado ESTA pestaña: entrar aquí guarda; enterarse de lo de otra, no. */
   let puestaAqui: string | null = null;
   const atrasada = (usuario: string) => !!vista && vista !== usuario && leer()?.quien === usuario;
-  atrasadas.add(atrasada);
+  atrasadas.add({ ambito: c.storageKey === 'sb-portal-auth' ? 'alumna' : 'panel', es: atrasada });
   const quitar = c._removeSession.bind(c);
   c._removeSession = () => {
     const antes = leer();

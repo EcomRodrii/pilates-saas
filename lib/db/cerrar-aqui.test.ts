@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AuthClient } from '@supabase/auth-js';
-import { alQuitarSesion, cerrarAqui } from './cerrar-aqui.ts';
+import { alQuitarSesion, cerrarAqui, esDeOtraPestana } from './cerrar-aqui.ts';
 
 // La librería de verdad, con el almacén en memoria y un servidor que contesta solo cuando la prueba lo dice.
 const CLAVE = 'sb-prueba';
@@ -352,4 +352,16 @@ test('pestaña atrasada: ni renovando ella la sesión ajena y enterándose despu
   await n.auth.signOut({ scope: 'local' });
   assert.equal(n.quien(), 'berta');
   n.fin();
+});
+
+test('una pestaña atrasada en una app no frena el soltar los avisos de la otra', async () => {
+  const guardado = new Map([['sb-portal-auth', JSON.stringify(sesion('xim', VIVA))]]);
+  const portal = cerrarAqui(new AuthClient({
+    url: 'https://prueba.supabase.test/auth/v1', storageKey: 'sb-portal-auth', autoRefreshToken: false, detectSessionInUrl: false,
+    storage: { getItem: (k) => guardado.get(k) ?? null, setItem: (k, v) => void guardado.set(k, v), removeItem: (k) => void guardado.delete(k) },
+  }));
+  await portal.initialize();
+  guardado.set('sb-portal-auth', JSON.stringify(sesion('zoe', VIVA)));
+  assert.equal(esDeOtraPestana('zoe', 'alumna'), true);
+  assert.equal(esDeOtraPestana('zoe', 'panel'), false);
 });

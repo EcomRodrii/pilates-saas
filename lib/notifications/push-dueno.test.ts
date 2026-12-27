@@ -370,10 +370,10 @@ test('las altas de la app de la alumna también pasan por la puerta que mira si 
 });
 
 
-test('cambiar de cuenta en una app no quita los avisos de quien sigue con sesión en la otra', async () => {
+test('entrar con otra cuenta quita los avisos de las dos apps, aunque la sesión anterior siga guardada', async () => {
   const { panel, ana } = montar();
   anotarDueno(panel, 'propietaria');
   guardado.set('sb-portal-auth', JSON.stringify({ user: { id: 'vieja' } }));
   await reconciliarPush('nueva', nadie, undefined, 'panel');
-  assert.deepEqual([panel.viva, ana.viva], [false, true]);
+  assert.deepEqual([panel.viva, ana.viva], [false, false]);
 });
