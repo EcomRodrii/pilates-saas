@@ -69,7 +69,7 @@ revoke all on function public.cerrojo_clase_fija_quitar_tipo() from public, anon
 
 drop trigger if exists trg_cerrojo_clase_fija_quitar_tipo on public.plan_tipos_clase;
 create trigger trg_cerrojo_clase_fija_quitar_tipo
-  after delete on public.plan_tipos_clase
+  after delete or update of plan_id, tipo_clase_id on public.plan_tipos_clase
   for each row execute function public.cerrojo_clase_fija_quitar_tipo();
 
 -- Pasar de «todas las actividades» a unas cuantas.

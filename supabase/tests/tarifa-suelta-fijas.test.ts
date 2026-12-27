@@ -22,7 +22,7 @@ test('dos editores y una reserva nueva mientras se confirma', async () => {
     await meter('tipos_clase', { id: mat, studio_id: s, nombre: 'Mat' });
     await meter('salas', { id: sala, studio_id: s, nombre: 'Sala', capacidad: 10 });
     await meter('planes_tarifa', { id: plan, studio_id: s, nombre: 'Mixta', tipo: 'MENSUAL', precio: 60, plaza_fija_con_reparto: true,
-      reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [reformer, mat] }] });
+      reparto_sesiones: [{ id: 'g1', sesiones: 3, tipos: [reformer, mat] }] });
     for (const t of [reformer, mat]) await meter('plan_tipos_clase', { plan_id: plan, studio_id: s, tipo_clase_id: t });
     const socio = await crearSocia(admin, s);
     await meter('suscripciones', { id: id('sus'), studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: '2028-01-01' });
@@ -64,7 +64,7 @@ test('dos editores y una reserva nueva mientras se confirma', async () => {
     assert.equal((await fila()).plaza_fija_con_reparto, true);
 
     // Quitar una actividad: cuenta solo las suyas, y sin confirmar no guarda ni la fila.
-    const reparto = [{ id: 'g1', sesiones: 2, tipos: [reformer] }];
+    const reparto = [{ id: 'g1', sesiones: 3, tipos: [reformer] }];
     const sinMat = await guardar({ reparto_sesiones: reparto, precio: 70 }, [reformer]);
     assert.deepEqual([sinMat.guardado, sinMat.reservas], [false, 1]);
     assert.deepEqual([await tipos(), Number((await fila()).precio)], [2, 60]);
