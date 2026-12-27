@@ -20,7 +20,7 @@ async function meter(tabla: string, fila: Record<string, unknown>) {
   assert.ok(!error, `${tabla}: ${error?.message}`);
 }
 
-test('cuenta lo que la base soltaría, no guarda al contar y revalida al apagar', async () => {
+test('cuenta lo que la base soltaría, no escribe y revalida antes de guardar', async () => {
   const studio = await crearStudioConPropietaria(admin);
   const s = studio.studioId;
   try {
@@ -60,7 +60,7 @@ test('cuenta lo que la base soltaría, no guarda al contar y revalida al apagar'
       const r = await ruta.POST(new NextRequest('http://localhost/api/planes/apagar-clase-fija', {
         method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify({ planId: mixta, huella }),
       }));
-      return { estado: r.status, d: await r.json() as { reservas: number; clientas: number; huella: string; apagada: boolean } };
+      return { estado: r.status, d: await r.json() as { reservas: number; clientas: number; huella: string; confirmada: boolean } };
     };
     const contado = await pedir();
     assert.equal(contado.estado, 200);
@@ -68,7 +68,11 @@ test('cuenta lo que la base soltaría, no guarda al contar y revalida al apagar'
     assert.equal(contado.d.clientas, 1);
     assert.equal(await sueltas(), 0, 'contar no cambia nada');
     assert.equal((await pedir('otra')).estado, 409);
-    assert.equal((await pedir(contado.d.huella)).d.apagada, true);
+    assert.equal((await pedir(contado.d.huella)).d.confirmada, true);
+    assert.equal(await sueltas(), 0, 'la ruta no escribe');
+    // El guardado de siempre: con la sesión del estudio y su RLS.
+    const guardado = await studio.comoPropietaria.from('planes_tarifa').update({ plaza_fija_con_reparto: false }).eq('id', mixta).select('id');
+    assert.ok(!guardado.error && guardado.data?.length, guardado.error?.message);
     assert.equal(await sueltas(), contado.d.reservas);
   } finally {
     await limpiarFixtures(admin, [studio]);

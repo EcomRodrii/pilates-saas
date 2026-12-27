@@ -109,7 +109,7 @@ async function montar(page: Page, contar: 'bien' | 'falla') {
     const cuerpo = route.request().postDataJSON() as { huella?: string };
     peticiones.push(cuerpo);
     if (contar === 'falla') return json(route, { error: 'No se han podido contar las reservas afectadas, así que no se ha guardado nada.' }, 503);
-    return json(route, { reservas: 25, clientas: 5, politica: 'LIBERAR', huella: 'h1', apagada: cuerpo.huella === 'h1' });
+    return json(route, { reservas: 25, clientas: 5, politica: 'LIBERAR', huella: 'h1', confirmada: cuerpo.huella === 'h1' });
   });
   await seedSesionDeDuena(page);
   await page.goto('/productos');

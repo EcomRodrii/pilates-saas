@@ -548,10 +548,10 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
     try {
       if (planApagado) {
         let r = await consultarApagado(planApagado, huella);
-        // Sin reservas afectadas no hay nada que preguntar: se apaga revalidando en el servidor.
-        if (!('error' in r) && !huella && !r.apagada && r.reservas === 0) r = await consultarApagado(planApagado, r.huella);
+        // Sin reservas afectadas no hay nada que preguntar.
+        if (!('error' in r) && !huella && r.reservas === 0) r = { ...r, confirmada: true };
         if ('error' in r) { setErrorGuardar(r.error); return; }
-        if (!r.apagada) { setPorConfirmar(r); return; }
+        if (!r.confirmada) { setPorConfirmar(r); return; }
       }
       const error = await onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form);
       if (error) setErrorGuardar(error);

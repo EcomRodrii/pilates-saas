@@ -86,14 +86,21 @@ test('sin sesión o sin permiso de dinero no se cuenta ni se toca nada', async (
 test('contar no guarda: reservas y clientas de este estudio, solo clases fijas', async () => {
   const { estado, d } = await pedir({ planId: 'mixta' });
   assert.equal(estado, 200);
-  assert.deepEqual([d.reservas, d.clientas, d.politica, d.apagada], [3, 2, 'LIBERAR', false]);
+  assert.deepEqual([d.reservas, d.clientas, d.politica, d.confirmada], [3, 2, 'LIBERAR', false]);
   assert.deepEqual([encendida(), escrituras], [true, 0]);
 });
 
-test('con lo confirmado sin cambios, se apaga', async () => {
+test('con lo confirmado sin cambios se da el visto bueno, sin escribir: guarda el editor', async () => {
   const { d } = await pedir({ planId: 'mixta' });
-  assert.equal((await pedir({ planId: 'mixta', huella: d.huella })).d.apagada, true);
-  assert.equal(encendida(), false);
+  assert.equal((await pedir({ planId: 'mixta', huella: d.huella })).d.confirmada, true);
+  assert.deepEqual([encendida(), escrituras], [true, 0]);
+});
+
+test('si cambia lo que les pasaría (la política del estudio), hay que volver a confirmar', async () => {
+  tablas.studios[0].plaza_fija_sin_cuota = 'MANTENER';
+  const { d } = await pedir({ planId: 'mixta' });
+  tablas.studios[0].plaza_fija_sin_cuota = 'LIBERAR';
+  assert.equal((await pedir({ planId: 'mixta', huella: d.huella })).estado, 409);
 });
 
 test('si las reservas cambian entre medias (aunque sean las mismas en número), no se guarda', async () => {

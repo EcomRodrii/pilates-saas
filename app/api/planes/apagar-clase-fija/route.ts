@@ -26,8 +26,9 @@ async function todas<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ 
 const trozos = <T,>(x: T[]) => Array.from({ length: Math.ceil(x.length / 100) }, (_, i) => x.slice(i * 100, i * 100 + 100));
 
 /**
- * Apagar «Permitir clase fija» puede soltar reservas ya hechas. Sin `huella` solo cuenta; con la `huella` que se
- * confirmó, vuelve a contar y apaga la opción únicamente si las reservas afectadas siguen siendo las mismas.
+ * Apagar «Permitir clase fija» puede soltar reservas ya hechas. Esta ruta solo lee: sin `huella` cuenta; con la
+ * `huella` que se confirmó, vuelve a contar y dice si sigue valiendo. Guarda el editor, con la RLS y la auditoría
+ * de siempre.
  */
 export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
     .select("id, plaza_fija_con_reparto").eq("id", planId).eq("studio_id", estudio).maybeSingle();
   if (errorPlan) return sinContar();
   if (!plan) return responder({ error: "Esa tarifa no existe" }, 404);
-  if (!plan.plaza_fija_con_reparto) return responder({ reservas: 0, clientas: 0, politica: null, huella: "", apagada: true });
+  if (!plan.plaza_fija_con_reparto) return responder({ reservas: 0, clientas: 0, politica: null, huella: "", confirmada: true });
 
   let afectadas: ReturnType<typeof afectadasAlApagarClaseFija>;
   let politica: string;
@@ -92,13 +93,10 @@ export async function POST(req: NextRequest) {
     return sinContar();
   }
 
-  const huella = createHash("sha256").update(afectadas.map(r => r.id).sort().join("\n")).digest("hex");
+  // La política va en la huella: si cambia lo que les pasa a esas reservas, hay que volver a confirmar.
+  const huella = createHash("sha256").update([politica, ...afectadas.map(r => r.id).sort()].join("\n")).digest("hex");
   const resumen = { reservas: afectadas.length, clientas: new Set(afectadas.map(r => r.socioId)).size, politica, huella };
-  if (typeof cuerpo?.huella !== "string") return responder({ ...resumen, apagada: false });
-  if (cuerpo.huella !== huella) return responder({ ...resumen, apagada: false, cambiado: true }, 409);
-
-  const { data: tocadas, error } = await admin.from("planes_tarifa")
-    .update({ plaza_fija_con_reparto: false }).eq("id", planId).eq("studio_id", estudio).select("id");
-  if (error || !tocadas?.length) return responder({ error: "No se ha podido guardar. Inténtalo de nuevo." }, 503);
-  return responder({ ...resumen, apagada: true });
+  if (typeof cuerpo?.huella !== "string") return responder({ ...resumen, confirmada: false });
+  if (cuerpo.huella !== huella) return responder({ ...resumen, confirmada: false, cambiado: true }, 409);
+  return responder({ ...resumen, confirmada: true });
 }
