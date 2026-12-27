@@ -22,6 +22,12 @@ let enCuenta: Record<string, 'vivo' | 'borrado'> = {};
 let fallaLaConsulta = false;
 // Pagos de sus recibos (pago -> cliente de Stripe) en la cuenta acct_a.
 let pagos: Record<string, string> = {};
+// De quién dice Stripe que es cada cliente (por defecto, de la socia).
+let titulares: Record<string, Record<string, string>> = {};
+let fallaAlGuardar = false;
+let compraSinFicha = false;
+const rpcs: string[] = [];
+const eliminados = new Set<string>();
 const clienteHttp = Object.getPrototypeOf(Stripe.createNodeHttpClient()) as { makeRequest: (...a: unknown[]) => Promise<unknown> };
 const respuestaStripe = (status: number, cuerpo: unknown) =>
   ({ getStatusCode: () => status, getHeaders: () => ({}), getRawResponse: () => ({}), toJSON: async () => cuerpo });
@@ -29,7 +35,8 @@ clienteHttp.makeRequest = async (_host, _port, ruta, metodo, cabeceras) => {
   const h = cabeceras as Record<string, unknown>;
   aStripe.push({ metodo: String(metodo), ruta: String(ruta), cabeceras: h });
   const cuenta = String(h['Stripe-Account']);
-  const estado = enCuenta[cuenta];
+  const idCliente = String(ruta).split('/')[3]?.split('?')[0];
+  const estado = eliminados.has(idCliente) ? 'borrado' : enCuenta[cuenta];
   const noExiste = () => respuestaStripe(404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer' } });
   const borrado = { id: 'cus_prueba', object: 'customer', deleted: true };
   if (String(ruta).startsWith('/v1/payment_intents/')) {
@@ -38,12 +45,15 @@ clienteHttp.makeRequest = async (_host, _port, ruta, metodo, cabeceras) => {
   }
   if (metodo === 'DELETE') {
     if (estado !== 'vivo') return noExiste();
-    enCuenta[cuenta] = 'borrado';
+    eliminados.add(idCliente);
+    if (idCliente === 'cus_prueba') enCuenta[cuenta] = 'borrado';
     return respuestaStripe(200, borrado);
   }
   if (fallaLaConsulta) return respuestaStripe(400, { error: { type: 'invalid_request_error', message: 'fallo simulado' } });
   if (!estado) return noExiste();
-  return respuestaStripe(200, estado === 'borrado' ? borrado : { id: 'cus_prueba', object: 'customer' });
+  const cliente = String(ruta).split('/')[3];
+  return respuestaStripe(200, estado === 'borrado' ? borrado
+    : { id: cliente, object: 'customer', metadata: titulares[cliente] ?? { socioId: 'socia-1', studioId: ESTUDIO } });
 };
 
 type Pendiente = { tercero: string; ref: string; cuenta: string | null; motivo: string; en: string };
@@ -52,17 +62,16 @@ let previos: Pendiente[] = [];
 let cuentas: { stripe_account_id: string | null; stripe_account_id_anterior: string | null };
 let yaSuprimida: boolean;
 let guardado: { terceros_pendientes: Pendiente[] } | undefined;
-const anotados: Pendiente[][] = [];
 const responder = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'content-type': 'application/json' } });
 
 function filas(tabla: string, q: URLSearchParams): unknown[] {
   switch (tabla) {
     case 'studios': return q.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba', ...cuentas }];
     case 'recibos': return Object.keys(pagos).map(id => ({ id, stripe_payment_intent_id: id }));
-    case 'pagos_clase': case 'compras_plan_abiertas': return [];
+    case 'pagos_clase': case 'compras_plan_abiertas': return compraSinFicha && q.get('socio_id') === 'is.null' ? [{ studio_id: ESTUDIO }] : [];
     // La consulta «¿figura en otra ficha?»: ninguna.
     case 'socios': return q.get('stripe_customer_id') ? [] : [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: yaSuprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: yaSuprimida ? null : 'cus_prueba' }];
-    case 'supresiones': return [{ terceros_pendientes: previos }];
+    case 'supresiones': return [{ terceros_pendientes: previos, ejecutada_en: '2027-01-01T00:00:00Z' }];
     default: return [];
   }
 }
@@ -72,9 +81,10 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   assert.equal(url.hostname, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname, `petición no prevista a ${url.hostname}`);
   if (url.pathname.startsWith('/auth/v1/user')) return responder({ id: USUARIA, email: 'duena@estudio-prueba.es', role: 'authenticated', aud: 'authenticated', factors: [] });
   if (url.pathname.startsWith('/auth/')) return responder({ keys: [] });
+  if (url.pathname.startsWith('/rest/v1/rpc/')) rpcs.push(url.pathname.split('/').pop()!);
   if (url.pathname.startsWith('/storage/') || url.pathname.startsWith('/rest/v1/rpc/')) return responder([]);
   const tabla = url.pathname.replace('/rest/v1/', '');
-  if (tabla === 'supresiones' && init.method === 'POST') { anotados.push(JSON.parse(String(init.body)).terceros_pendientes); return responder([]); }
+  if (tabla === 'supresiones' && init.method === 'PATCH' && fallaAlGuardar) return new Response(JSON.stringify({ message: 'fallo simulado' }), { status: 500 });
   if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([]); }
   const r = filas(tabla, url.searchParams);
   // `maybeSingle`/`single` piden un objeto, no una lista.
@@ -93,6 +103,7 @@ async function borrar(escenario: Escenario) {
   enCuenta = { ...escenario.cliente };
   fallaLaConsulta = escenario.fallaLaConsulta ?? false;
   aStripe.length = 0;
+  eliminados.clear();
   guardado = undefined;
   const { POST } = await import('@/app/api/socios/eliminar/route');
   const { NextRequest } = await import('next/server');
@@ -116,10 +127,8 @@ test('borrar el cliente de Stripe: la cuenta del estudio viaja como cabecera y n
   const r = await borrar({ suprimida: true, actual: 'acct_a', cliente: { acct_a: 'vivo' } });
   assert.equal(r.completa, true);
   assert.deepEqual(r.pendientes, []);
-  assert.equal(aStripe.length, 1);
-  assert.equal(aStripe[0].metodo, 'DELETE');
-  assert.equal(aStripe[0].ruta, '/v1/customers/cus_prueba');
-  assert.equal(aStripe[0].cabeceras['Stripe-Account'], 'acct_a');
+  assert.deepEqual(aStripe.map(p => [p.metodo, p.ruta, p.cabeceras['Stripe-Account']]), [
+    ['GET', '/v1/customers/cus_prueba', 'acct_a'], ['DELETE', '/v1/customers/cus_prueba', 'acct_a']]);
 });
 
 for (const suprimida of [false, true]) {
@@ -128,7 +137,7 @@ for (const suprimida of [false, true]) {
   test(`ya borrado en su cuenta: se confirma con una consulta y cuenta como borrado (${via})`, async () => {
     const r = await borrar({ suprimida, actual: 'acct_a', cliente: { acct_a: 'borrado' } });
     assert.equal(r.completa, true);
-    assert.deepEqual(aStripe.map((p) => [p.metodo, p.cabeceras['Stripe-Account']]), [['DELETE', 'acct_a'], ['GET', 'acct_a']]);
+    assert.deepEqual(aStripe.map((p) => [p.metodo, p.cabeceras['Stripe-Account']]), [['GET', 'acct_a']]);
   });
 
   for (const [caso, cuentasEstudio] of Object.entries({
@@ -175,8 +184,35 @@ test('repetir con la lista anotada vacía vuelve a comprobar sus pagos antes de 
   pagos = {};
 });
 
-test('antes de borrar queda anotado que sus pagos están sin comprobar: un corte no parece terminado', async () => {
-  anotados.length = 0;
-  await borrar({ suprimida: false, actual: 'acct_a', cliente: { acct_a: 'vivo' }, pendiente: { ...anotado(null), tercero: 'ninguno' } });
-  assert.ok(anotados[0].some(p => p.tercero === 'stripe_customer' && p.ref === ''));
+const limpio = () => ({ suprimida: false, actual: 'acct_a', cliente: { acct_a: 'vivo' as const } });
+const borrados = () => aStripe.filter(p => p.metodo === 'DELETE').map(p => p.ruta);
+
+test('el cliente de quien pagó por ella no se borra: queda pendiente a mano', async () => {
+  pagos = { pi_1: 'cus_pagador' };
+  titulares = { cus_pagador: { socioId: 'otra-socia', studioId: ESTUDIO }, cus_prueba: {} };
+  const r = await borrar(limpio());
+  assert.equal(r.completa, false);
+  assert.deepEqual(borrados(), []);
+  assert.deepEqual(r.pendientes.map(p => p.ref).sort(), ['cus_pagador', 'cus_prueba']);
+  pagos = {}; titulares = {};
+});
+
+test('si no se puede guardar lo que queda, no se dice completa', async () => {
+  fallaAlGuardar = true;
+  assert.equal((await borrar(limpio())).completa, false);
+  fallaAlGuardar = false;
+});
+
+test('una compra sin ficha en el estudio no se puede descartar: incompleta y sin buscar por correo', async () => {
+  compraSinFicha = true;
+  const r = await borrar(limpio());
+  assert.equal(r.completa, false);
+  assert.ok(aStripe.every(p => !p.ruta.includes('email') && !p.ruta.startsWith('/v1/customers?')));
+  compraSinFicha = false;
+});
+
+test('supresión y pendientes van en una sola función de base de datos, sin fila previa', async () => {
+  rpcs.length = 0;
+  await borrar(limpio());
+  assert.ok(rpcs.includes('anonimizar_socio_con_pendientes') && !rpcs.includes('anonimizar_socio'));
 });

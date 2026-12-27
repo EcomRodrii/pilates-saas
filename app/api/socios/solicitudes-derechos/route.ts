@@ -95,11 +95,12 @@ export async function PATCH(req: NextRequest) {
 
   // Una supresión con terceros sin borrar no está atendida: no se puede dar por resuelta.
   if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
-    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes')
+    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en')
       .eq('studio_id', sesion.studioId).eq('socio_id', solicitud.socioId).maybeSingle();
     if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
-    if (Array.isArray(supresion?.terceros_pendientes) && supresion.terceros_pendientes.length > 0) {
-      return NextResponse.json({ error: 'Todavía queda algo suyo por borrar. Repite la eliminación antes de cerrar la solicitud.' }, { status: 409 });
+    // Sin constancia de la supresión no se resuelve; para retención legal está «rechazar», con su nota.
+    if (!supresion?.ejecutada_en || !Array.isArray(supresion.terceros_pendientes) || supresion.terceros_pendientes.length > 0) {
+      return NextResponse.json({ error: 'No consta que su supresión esté terminada. Repite la eliminación o revísalo antes de cerrar la solicitud.' }, { status: 409 });
     }
   }
 
