@@ -24,6 +24,7 @@ import { capturarAlLlegar } from '@/lib/posthog-cliente';
 import { MINIMO_PASSWORD } from '@/lib/student/password-regla';
 import { confiarAntesDeEntrar } from '@/lib/auth/doble-factor-cliente';
 import { esRutaDeManager, guardarVueltaAManager, recogerVueltaAManager } from '@/lib/gestion/rutas';
+import { esDestinoPlan, guardarVueltaAlPlan, irAlPlan, recogerVueltaAlPlan } from '@/lib/auth/vuelta-al-plan';
 import { esAppManager } from '@/lib/app-manager/reglas';
 
 export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean; apple?: boolean }) {
@@ -121,6 +122,14 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     vueltaAManager.current = esRutaDeManager(destino) ? destino : guardada ?? vueltaAManager.current;
   }, []);
 
+  // Se venía a «Mi plan» desde un correo (lib/auth/vuelta-al-plan.ts). Mismo recorrido que la vuelta a Manager.
+  const veniaAlPlan = useRef(false);
+  useEffect(() => {
+    const destino = new URLSearchParams(window.location.search).get('destino');
+    const guardada = recogerVueltaAlPlan();
+    veniaAlPlan.current = esDestinoPlan(destino) || guardada || veniaAlPlan.current;
+  }, []);
+
   // `?alta=1` lo pone /invitacion, que ya sabe que esta persona NO tiene cuenta.
   // Lo mandaba desde el principio y nadie lo leía: la invitada aterrizaba en
   // "Iniciar sesión" y tenía que encontrar sola el enlace de abajo. En un efecto
@@ -190,6 +199,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     setConectandoGoogle(true);
     guardarParaVolver(planElegido.current);
     guardarVueltaAManager(vueltaAManager.current);
+    guardarVueltaAlPlan(veniaAlPlan.current);
     const { error } = await signInWithGoogle();
     // Solo llegamos aquí si gotrue rechazó ANTES de redirigir a Google — en
     // el caso feliz esta pestaña ya ha navegado fuera.
@@ -201,6 +211,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
     setConectandoApple(true);
     guardarParaVolver(planElegido.current);
     guardarVueltaAManager(vueltaAManager.current);
+    guardarVueltaAlPlan(veniaAlPlan.current);
     const { error } = await signInWithApple();
     if (error) {
       // Proveedor sin configurar en Supabase: se dice en cristiano, sin el JSON de gotrue.
@@ -425,6 +436,8 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
       }
       // Manager decide con su propia sesión qué enseña (o «esta cuenta no tiene acceso»): no se manda a crear un estudio.
       if (aManager) { window.location.href = aManager; return; }
+      const alPlan = irAlPlan(veniaAlPlan.current, resultado?.tipo);
+      if (alPlan) { window.location.href = alPlan; return; }
       // Sin estudio, sin equipo y sin perfil de Network (p. ej. entró con Google
       // sin haber creado nunca el suyo): antes seguía a /dashboard y allí
       // «Esta cuenta no tiene ningún estudio» con un solo enlace, a Network. Lo

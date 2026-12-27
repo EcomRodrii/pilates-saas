@@ -4,6 +4,7 @@ import { correoCierreVinculo } from './tentare/cierre-vinculo.ts';
 import { remitentePorMarca } from './remitente.ts';
 import { LEGAL } from '../legal-info.ts';
 import { nombreAppPorRol } from '../permisos-reglas.ts';
+import { enlaceAlPlan } from '../auth/vuelta-al-plan.ts';
 
 export interface EnvioAvisoCierre { to: string; estudioNombre: string; horas: number; idempotencyKey: string }
 
@@ -13,7 +14,7 @@ export async function enviarAvisoCierreVinculo(p: EnvioAvisoCierre): Promise<{ o
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, error: 'Resend sin configurar' };
   try {
     const { asunto, html } = correoCierreVinculo({
-      estudioNombre: p.estudioNombre, horas: p.horas, urlPlan: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/suscripcion`,
+      estudioNombre: p.estudioNombre, horas: p.horas, urlPlan: enlaceAlPlan(process.env.NEXT_PUBLIC_APP_URL || LEGAL.url),
     });
     const { error } = await new Resend(apiKey).emails.send(
       { from: remitentePorMarca(nombreAppPorRol('PROPIETARIO')), to: [p.to], replyTo: LEGAL.email, subject: asunto, html },
