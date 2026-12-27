@@ -3,6 +3,10 @@
 --   1. un cerrojo: ningún cambio directo de una persona del estudio puede quitar cobertura con reservas en juego;
 --   2. `guardar_tarifa`: el único camino, que aplica el guardado entero en una transacción, mira qué reservas pierden
 --      la cuota con la misma regla de siempre y, si las hay, exige la huella de lo que se confirmó.
+-- Para que ninguna reserva nazca a espaldas del recuento, la fila de la tarifa es el cerrojo común: quien la cambia (o
+-- cambia sus actividades) la toma `for no key update`; quien materializa clases fijas, `for share` ANTES de decidir a
+-- quién reserva. Con el cerrojo ya tomado, cada uno vuelve a leer: en READ COMMITTED la sentencia siguiente ve lo que
+-- el otro confirmó.
 
 -- ¿Hay reservas fijas futuras, de quien tiene esta tarifa, en esas actividades? `p_tipos` null = en cualquiera.
 create or replace function public.tarifa_tiene_fijas_en(p_plan_id text, p_studio_id text, p_tipos text[])
@@ -57,10 +61,12 @@ create or replace function public.cerrojo_clase_fija_quitar_tipo()
 returns trigger language plpgsql security definer set search_path to 'public', 'pg_temp'
 as $function$
 begin
-  if not public.es_llamada_servicio() and coalesce(current_setting('tentare.fijas_confirmadas', true), '') <> '1'
-     and exists (select 1 from plan_tipos_clase where plan_id = old.plan_id)
-     and tarifa_tiene_fijas_en(old.plan_id, old.studio_id, array[old.tipo_clase_id]) then
-    raise exception 'CONFIRMAR_FIJAS';
+  if not public.es_llamada_servicio() and coalesce(current_setting('tentare.fijas_confirmadas', true), '') <> '1' then
+    perform 1 from planes_tarifa where id = old.plan_id for no key update;
+    if exists (select 1 from plan_tipos_clase where plan_id = old.plan_id)
+       and tarifa_tiene_fijas_en(old.plan_id, old.studio_id, array[old.tipo_clase_id]) then
+      raise exception 'CONFIRMAR_FIJAS';
+    end if;
   end if;
   return old;
 end;
@@ -80,7 +86,8 @@ declare
   v record;
 begin
   if public.es_llamada_servicio() or current_setting('tentare.fijas_confirmadas', true) = '1' then return null; end if;
-  for v in select plan_id, studio_id, count(*) as nuevas from filas_nuevas group by plan_id, studio_id loop
+  for v in select plan_id, studio_id, count(*) as nuevas from filas_nuevas group by plan_id, studio_id order by plan_id loop
+    perform 1 from planes_tarifa where id = v.plan_id for no key update;
     if (select count(*) from plan_tipos_clase where plan_id = v.plan_id) = v.nuevas
        and tarifa_tiene_fijas_en(v.plan_id, v.studio_id, (
          select array_agg(t.id) from tipos_clase t
@@ -119,12 +126,10 @@ declare
   v_huella text;
 begin
   if v_studio is null or not coalesce(public.puede_mover_dinero(), false) then raise exception 'SIN_PERMISO'; end if;
-  -- Candados: la tarifa (otro editor, altas nuevas) y las clientas que la tienen (reservas y cuotas nuevas suyas).
-  perform 1 from planes_tarifa where id = p_plan_id and studio_id = v_studio for update;
+  -- El cerrojo común (otro editor y el materializador). No se bloquea a las clientas: cruzaría el orden con quien ya
+  -- las referencia y después materializa.
+  perform 1 from planes_tarifa where id = p_plan_id and studio_id = v_studio for no key update;
   if not found then raise exception 'SIN_PERMISO'; end if;
-  perform 1 from socios where studio_id = v_studio and id in (
-    select socio_id from suscripciones where studio_id = v_studio and plan_id = p_plan_id and estado = 'ACTIVA'
-  ) order by id for update;
 
   -- Solo columnas que esa persona podría escribir por sí misma.
   if exists (select 1 from jsonb_object_keys(p_cambios) as k
@@ -184,3 +189,30 @@ end;
 $function$;
 revoke all on function public.guardar_tarifa(text, jsonb, jsonb, text) from public, anon;
 grant execute on function public.guardar_tarifa(text, jsonb, jsonb, text) to authenticated;
+
+-- El materializador toma las tarifas de las clientas en juego ANTES de la sentencia que decide las reservas. Orden:
+-- clases (ya bloqueadas arriba) y después tarifas por id; quien edita una tarifa nunca bloquea clases.
+do $mig$
+declare
+  v_def text := pg_get_functiondef('public.materializar_plazas_fijas_interno(integer,text,text[])'::regprocedure);
+  v_ancla text := 'order by s.id
+   for no key update;';
+begin
+  if (length(v_def) - length(replace(v_def, v_ancla, ''))) <> length(v_ancla) then
+    raise exception 'materializar_plazas_fijas_interno no es la esperada';
+  end if;
+  execute replace(v_def, v_ancla, v_ancla || '
+
+  perform 1 from public.planes_tarifa as pl
+   where pl.id in (
+     select su.plan_id
+       from public.plazas_fijas as pf
+       join public.suscripciones as su on su.studio_id = pf.studio_id and su.socio_id = pf.socio_id
+      where pf.estado = ''ACTIVA''
+        and (p_plaza_id is null or pf.socio_id = (select p0.socio_id from public.plazas_fijas as p0 where p0.id = p_plaza_id))
+        and (p_sesion_ids is null or pf.sala_id in (select s0.sala_id from public.sesiones as s0 where s0.id = any(p_sesion_ids)))
+   )
+   order by pl.id
+   for share;');
+end
+$mig$;
