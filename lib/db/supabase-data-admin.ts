@@ -48,6 +48,7 @@ import {
   comoDecisionPropia, conReintentoPorInterbloqueo, consumoYaDecidido, descontarSesionDeReserva, devolucionPermitida, efectosTrasConsumo, esColumnaInexistente,
   ocupaPlaza, interpretarBonoDeReservarPlaza, sesionDescontada, type ConsumoBono,
 } from '@/lib/reservas/consumo-bono-reserva';
+import { desenlacesDeSusCanceladas } from '@/lib/reservas/desenlaces-de-la-socia';
 import { llamarCancelarReservasDeSesion, llamarCorregirAsistenciasDeSesion, llamarLiberarDerecho, type MotivoLiberacion } from '@/lib/reservas/liberacion';
 import { escribirRegistro } from '@/lib/reservas/escribir-registro';
 import { LEGAL } from '@/lib/legal-info';
@@ -1300,6 +1301,14 @@ export async function fetchPublicStudioData(
     : { data: [] as never[] };
   const pasadas = (pasadasData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null }));
 
+  // Qué pasó con la sesión de las que canceló, solo de las que su app puede enseñar (su clase viaja arriba).
+  const visibles = new Set([...vigentes, ...pasadas.map(s => s.id)]);
+  const desenlaces = recupRes.error ? new Map<string, string>() : await desenlacesDeSusCanceladas(admin, {
+    studioId, socioId: sid,
+    reservaIds: (resRes.data ?? []).filter(r => r.estado === 'CANCELADA' && visibles.has(r.sesion_id as string)).map(r => r.id as string),
+    conRecuperacionSinDevolver: new Set((recupRes.data ?? []).filter(r => r.estado === 'USADA' && r.usada_en_reserva_id).map(r => r.usada_en_reserva_id as string)),
+  });
+
   const misRecibos = (recRes.data ?? []).map(mapRecibo);
   const misReciboIds = misRecibos.map(r => r.id);
   // Facturas no tiene socio_id directo, pero SÍ recibo_id: antes se traía la
@@ -1323,7 +1332,7 @@ export async function fetchPublicStudioData(
     socia: {
       socio: socioPropio(mapSocio(socioRow as RowSocios)),
       suscripciones: (susRes.data ?? []).map(mapSuscripcion),
-      reservas: (resRes.data ?? []).map(mapReserva),
+      reservas: (resRes.data ?? []).map(mapReserva).map(r => (desenlaces.has(r.id) ? { ...r, desenlace: desenlaces.get(r.id) } : r)),
       sesionesPasadas: pasadas,
       recibos: misRecibos,
       // La renovación que no se va a cobrar sola (sin tarjeta guardada): su app le

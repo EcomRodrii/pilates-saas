@@ -455,6 +455,7 @@ interface StudioContextValue {
   solicitarPausaPlazaFijaPropia: (plazaId: string, pausa: Pausa) => Promise<ResultadoEscritura>;
   cancelarPeticionPlazaFijaPropia: (solicitudId: string) => Promise<ResultadoEscritura>;
   recuperaciones: Recuperacion[];
+  historialPropio: { reservas: Reserva[]; sesiones: Sesion[] };
   // F2 (B2.9): excepciones "porque lo digo yo". Toggle: poner (upsert) / quitar (delete).
   socioExcepciones: SocioExcepcion[];
   // F2 (B2.10) cuaderno 19.14: mandatos SEPA. ponerMandato reutiliza el vigente de
@@ -1097,6 +1098,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   const [suscripciones, setSuscripciones] = useState<Suscripcion[]>([]);
   const [sesiones, setSesiones] = useState<Sesion[]>([]);
   const [reservas, setReservas] = useState<Reserva[]>([]);
+  // Solo vía pública: sus reservas y sus clases ya terminadas. `reservas` se cruza con el aforo, que no trae las pasadas.
+  const [historialPropio, setHistorialPropio] = useState<{ reservas: Reserva[]; sesiones: Sesion[] }>({ reservas: [], sesiones: [] });
   const [recibos, setRecibos] = useState<Recibo[]>([]);
   const [facturas, setFacturas] = useState<Factura[]>([]);
   // Cerrojo de re-entrada por recibo: dos clics rapidísimos en "Cobrar" (mismo
@@ -1306,6 +1309,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- la misma forma sin tipar que devuelve cargarDatosPublicos
   function aplicarSociaPublica(socia: any) {
     setSocios(socia ? [socia.socio] : []);
+    setHistorialPropio({ reservas: socia?.reservas ?? [], sesiones: socia?.sesionesPasadas ?? [] });
     setSuscripciones(socia?.suscripciones ?? []);
     // Su plaza fija: la pantalla de Bonos la enseña, y en la vía pública solo
     // llegan las suyas (el servidor las acota por socio_id).
@@ -6264,6 +6268,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     bloqueosMaquina,
     plazasFijas,
     recuperaciones,
+    historialPropio,
     socioExcepciones,
     ponerExcepcion,
     quitarExcepcion,
@@ -6535,7 +6540,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
     planesTarifa, salas, tiposClase, contenidoPortal, bannersPortal, novedadesEstudio, portalHome, homeBloques, bloquesClases, bloquesBonos, bloquesReservar, textosReservar, presentacionReservar, borradorEditor, tabBarStyleEfectivo, barraClasicaEfectiva, barraFlotanteEfectiva, variantesEfectivas, navPortal, themeIdPublicado, redesSociales, favoritos, retosApuntados, retoConteos, aforoApartadas, valoracionEstudio, instructores, spots,
-    bloqueosMaquina, plazasFijas, recuperaciones, socioExcepciones, mandatosSepa, estadoMandatosSepa,
+    bloqueosMaquina, plazasFijas, recuperaciones, historialPropio, socioExcepciones, mandatosSepa, estadoMandatosSepa,
     camposPersonalizados, camposPersonalizadosCargados, etiquetas, etiquetasCargadas, segmentosClientes, plantillasEmail, dependencySnapshots,
     socios, suscripciones, sesiones, reservas, recibos, facturas, notasInternas,
     condicionesSalud, respuestasSesion, emailsRebotados,

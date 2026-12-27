@@ -112,12 +112,14 @@ export function BotonPildora({ t, tono = 'neutro', onClick, disabled, etiqueta, 
 }
 
 /** La tarjeta en sí. `apagada` para las pasadas: el cuándo pierde el color de la marca, que es para lo que viene. */
-export function TarjetaReserva({ t, cuando, estado, nombre, detalle, apagada = false, orden = 0, acciones, children }: {
+export function TarjetaReserva({ t, cuando, estado, nombre, detalle, nota, apagada = false, orden = 0, acciones, children }: {
   t: ModoTokens;
   cuando: string;
   estado: { texto: string; tono: TonoEstadoReserva };
   nombre: string;
   detalle?: string | null;
+  /** Qué pasó con la sesión de una cancelada. */
+  nota?: string;
   apagada?: boolean;
   /** Su posición en la lista: las primeras entran escalonadas (40 ms), el resto a la vez. */
   orden?: number;
@@ -157,6 +159,9 @@ export function TarjetaReserva({ t, cuando, estado, nombre, detalle, apagada = f
       </h3>
       {detalle && (
         <p style={{ margin: '2px 0 0', fontSize: 12.5, lineHeight: 1.45, color: t.muted }}>{detalle}</p>
+      )}
+      {nota && (
+        <p style={{ margin: '8px 0 0', fontSize: 12.5, fontWeight: 600, lineHeight: 1.45, color: t.ink, overflowWrap: 'anywhere' }}>{nota}</p>
       )}
       {acciones && (
         // Las píldoras miden 44 con su zona táctil: el margen negativo de abajo

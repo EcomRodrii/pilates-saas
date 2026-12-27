@@ -119,3 +119,33 @@ test('sin marco: una plaza ofrecida dice «Plaza para ti» y hasta cuándo', asy
   await expect(tarjeta).toContainText('¡Se ha liberado una plaza! Tienes hasta las 08:30 para aceptarla.');
   await expect(tarjeta.getByRole('button', { name: 'Aceptar plaza' })).toBeVisible();
 });
+
+test('sin marco: si en el mismo navegador entra otra alumna, no ve nada de la anterior', async ({ page }) => {
+  await enSuWeb(page);
+  const deAna = page.getByRole('article').filter({ hasText: 'Hoy · 10:00' });
+  await expect(deAna).toBeVisible();
+
+  // Lo de Berta tarda: mientras no llegue, nada de Ana puede seguir a la vista.
+  let soltar!: () => void;
+  const espera = new Promise<void>(r => { soltar = r; });
+  await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: 'socio-berta', nombre: 'Berta Segunda', email: 'berta@example.com' }));
+  await page.route(`${TENTARE}/api/public/studio-data**`, async r => {
+    if (r.request().method() !== 'OPTIONS') await espera;
+    const base = fx();
+    return responder(r, { ...base, socia: { ...base.socia, socio: { ...base.socia.socio, id: 'socio-berta', nombre: 'Berta', email: 'berta@example.com' }, reservas: [] } });
+  });
+  // Lo que hace auth-js cuando otra pestaña entra con otra cuenta: guarda la sesión y avisa por su canal.
+  await page.evaluate(() => {
+    const sesion = {
+      access_token: 'e2e-fake-token-b', refresh_token: 'e2e-fake-refresh-b', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
+      user: { id: 'auth-e2e-b', email: 'berta@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+    };
+    localStorage.setItem('sb-portal-auth', JSON.stringify(sesion));
+    new BroadcastChannel('sb-portal-auth').postMessage({ event: 'SIGNED_IN', session: sesion });
+  });
+  await expect(deAna).toHaveCount(0);
+
+  soltar();
+  await expect(page.getByRole('heading', { level: 2, name: 'Mi cuenta' })).toBeVisible();
+  await expect(deAna).toHaveCount(0);
+});

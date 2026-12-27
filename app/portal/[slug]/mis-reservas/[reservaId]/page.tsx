@@ -132,6 +132,7 @@ export default function DetalleReservaPage() {
             <div>
               <p style={{ margin: 0, fontSize: 'var(--t-body)', fontWeight: 800 }}>{c.nombre}</p>
               <p className="t-meta" style={{ marginTop: 2 }}>{fechaLarga(c.fecha)} · {c.hora}</p>
+              {res.desenlace && <p className="t-meta" style={{ marginTop: 4, color: 'var(--foreground)' }}>{res.desenlace}</p>}
             </div>
             {/* ⚠️ La MISMA `etiquetaHistorial` que la lista de «Mis clases», y no
                 un ternario propio. El de aquí terminaba en `else 'No asistió'`,

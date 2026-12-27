@@ -19,7 +19,7 @@ test('el momento: próxima hasta que empieza, en curso mientras dura, pasada en 
   assert.equal(momentoReserva(INICIO, FIN, ms('2026-08-12T09:59:00+02:00')), 'proxima');
   assert.equal(momentoReserva(INICIO, FIN, ms(INICIO)), 'en-curso');
   assert.equal(momentoReserva(INICIO, FIN, ms('2026-08-12T10:30:00+02:00')), 'en-curso');
-  // El mismo corte que la página usa para partir Próximas y Pasadas: `fin < ahora`.
+  // El mismo corte que la página usa para partir Próximas e Historial: `fin < ahora`.
   assert.equal(momentoReserva(INICIO, FIN, ms(FIN)), 'en-curso');
   assert.equal(momentoReserva(INICIO, FIN, ms(FIN) + 1), 'pasada');
 });
@@ -30,8 +30,8 @@ test('una reserva confirmada es «Reservada», la palabra de la app y de la fich
 });
 
 test('⚠️ una confirmada de una clase que ya pasó NO es «Cancelada»', () => {
-  // A «Pasadas» no llega ninguna cancelada: llegan las que nadie marcó como
-  // asistidas. Decirle «Cancelada» a quien reservó y fue era falso.
+  // Al historial llegan también las que nadie marcó como asistidas. Decirle
+  // «Cancelada» a quien reservó y fue era falso.
   const pasada = estadoReservaSocia('CONFIRMADA', 'pasada');
   assert.notEqual(pasada.texto, 'Cancelada');
   assert.deepEqual(pasada, { texto: 'Reservada', tono: 'neutro' });

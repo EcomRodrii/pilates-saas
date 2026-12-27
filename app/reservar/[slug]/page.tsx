@@ -373,7 +373,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     sesiones, reservas, socios, tiposClase, salas, instructores, spots,
     planesTarifa, suscripciones, studioConfig, studio, redesSociales, dataLoaded, errorPublico, recargarPublico,
     refrescarAforo, aforoApartadas,
-    addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, presentacionReservar, bloquesReservar,
+    historialPropio, addReserva, updateSocio, cancelarReserva, aceptarOfertaEspera, addSocioFromPortal, darConsentimientoMarketingPublico, planMasElegidoId, sustitucionesConfirmadas, textosReservar, presentacionReservar, bloquesReservar,
     citasServicios, citasDisponibilidad, citas, reservarCitaPublica, cancelarCita,
   } = useStudio();
 
@@ -1850,17 +1850,38 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       .sort((a, b) => (a.sesion!.inicio ?? '').localeCompare(b.sesion!.inicio ?? ''));
   }, [reservas, socia, sesionesRich]);
 
-  // Fase 4 del rediseño: la misma lista partida por Próximas/Pasadas — la
-  // sesión ya pasó (`fin < ahora`) o ya se marcó ASISTIDA. Pasadas en orden
-  // descendente (la más reciente primero); Próximas se queda como ya venía
-  // (ascendente, la más próxima primero).
-  const misReservasVista = useMemo(() => {
-    const partida = misReservas.filter(r => {
-      const pasada = new Date(r.sesion!.fin) < now || r.estado === 'ASISTIDA';
-      return misReservasTab === 'pasadas' ? pasada : !pasada;
-    });
-    return misReservasTab === 'pasadas' ? [...partida].reverse() : partida;
-  }, [misReservas, misReservasTab, now]);
+  // «Historial»: lo que ya pasó y lo que canceló. El catálogo solo trae las clases sin terminar, así que sus clases
+  // pasadas (y las reservas de esas) salen de sus propios datos.
+  const historial = useMemo(() => {
+    if (!socia?.socioId) return [];
+    const suyas = new Map(historialPropio.reservas.filter(r => r.socioId === socia.socioId).map(r => [r.id, r]));
+    // Manda lo vivo: una cancelación recién hecha está en `reservas` antes que en la siguiente carga.
+    for (const r of reservas) if (r.socioId === socia.socioId) suyas.set(r.id, r);
+    const porId = new Map(sesionesRich.map(s => [s.id, s]));
+    for (const s of historialPropio.sesiones) {
+      if (porId.has(s.id)) continue;
+      porId.set(s.id, {
+        ...s,
+        tipo: tiposClase.find(t => t.id === s.tipoClaseId),
+        sala: salas.find(x => x.id === s.salaId),
+        instructor: instructoresPublicos.find(i => i.id === s.instructorId),
+        instructorOriginalNombre: null,
+        ocupadas: 0,
+      });
+    }
+    return [...suyas.values()]
+      .map(r => ({ ...r, sesion: porId.get(r.sesionId) }))
+      .filter(r => r.sesion && (new Date(r.sesion.fin) < now || r.estado === 'ASISTIDA' || r.estado === 'CANCELADA'))
+      .sort((a, b) => (b.sesion!.inicio ?? '').localeCompare(a.sesion!.inicio ?? ''));
+  }, [socia, historialPropio, reservas, sesionesRich, tiposClase, salas, instructoresPublicos, now]);
+
+  // Fase 4 del rediseño: Próximas (ascendente, sin canceladas) o el historial.
+  const misReservasVista = useMemo(
+    () => (misReservasTab === 'pasadas'
+      ? historial
+      : misReservas.filter(r => new Date(r.sesion!.fin) >= now && r.estado !== 'ASISTIDA')),
+    [misReservas, historial, misReservasTab, now],
+  );
 
   // Badge del botón "Mis reservas" de la cabecera — diseño "Tentare Portal
   // Reservas" (`{{ nReservas }}`): cuenta las PRÓXIMAS, no el total con
@@ -3254,8 +3275,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         <div style={{ marginTop: 14 }}>
           <Segmentado
             t={tokensCalendario}
-            etiqueta="Próximas o pasadas"
-            opciones={[{ id: 'proximas', label: 'Próximas' }, { id: 'pasadas', label: 'Pasadas' }]}
+            etiqueta="Próximas o historial"
+            opciones={[{ id: 'proximas', label: 'Próximas' }, { id: 'pasadas', label: 'Historial' }]}
             valor={misReservasTab}
             onCambiar={setMisReservasTab}
           />
@@ -3277,10 +3298,10 @@ function PaginaReservar({ epoca }: { epoca: number }) {
               <Calendar size={22} />
             </span>
             <p style={{ margin: 0, fontSize: 16, fontWeight: 800, lineHeight: 1.3, color: 'var(--portal-ink)' }}>
-              {misReservasTab === 'proximas' ? 'No tienes reservas próximas' : 'Aún no tienes reservas pasadas'}
+              {misReservasTab === 'proximas' ? 'No tienes reservas próximas' : 'Tu historial está vacío'}
             </p>
             <p style={{ margin: 0, maxWidth: 300, fontSize: 13, lineHeight: 1.5, color: 'var(--portal-muted)' }}>
-              {misReservasTab === 'proximas' ? 'Cuando reserves una clase, la verás aquí.' : 'Aquí verás tus clases ya pasadas.'}
+              {misReservasTab === 'proximas' ? 'Cuando reserves una clase, la verás aquí.' : 'Aquí verás tus clases pasadas y las que canceles.'}
             </p>
             {/* Fuera de `embedMode` saltar a «Clases» tiene sentido (misma
                 página). En el widget embebido «Mis reservas» no existe una
@@ -3303,7 +3324,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             {misReservasVista.map((r, i) => {
               const s = r.sesion!;
               const isPast = new Date(s.fin) < now;
-              const isFuture = !isPast && r.estado !== 'ASISTIDA';
+              const cancelada = r.estado === 'CANCELADA';
+              const isFuture = !isPast && !cancelada && r.estado !== 'ASISTIDA';
               const espera = r.estado === 'LISTA_ESPERA';
               const abriendoCancel = cancelConfirm?.reservaId === r.id;
               const conOferta = isFuture && ofertaVigente(r.estado, r.ofertaExpiraEn, nowMs);
@@ -3342,7 +3364,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, conOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                     nombre={s.tipo?.nombre ?? 'Clase'}
                     detalle={conQuienYDonde(s.instructor?.nombre, s.sala?.nombre)}
-                    apagada={isPast}
+                    nota={r.desenlace}
+                    apagada={isPast || cancelada}
                     acciones={isFuture && !abriendoCancel ? (
                       <>
                         {r.estado === 'CONFIRMADA' && (

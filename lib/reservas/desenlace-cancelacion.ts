@@ -28,9 +28,14 @@ export function desenlaceDeCancelacion(r: ReservaCancelada, p: {
   recuperacionSinDevolver: boolean;
   /** `false` = estaba en lista de espera o pendiente. `null` = no consta. */
   teniaPlaza: boolean | null;
+  /** Lo lee ella en su cuenta: en segunda persona y sin afirmar nada que no conste. */
+  paraElla?: boolean;
+  /** Solo con `paraElla`: la cuota que pagaba sigue viva y ninguna otra reserva suya de esa sesión la está contando. */
+  cuotaEnPie?: boolean;
 }): string | null {
   if (r.estado !== 'CANCELADA') return null;
-  if (p.teniaPlaza === false) return 'No tenía plaza: no gastó ninguna sesión';
+  if (p.teniaPlaza === false) return p.paraElla ? 'No tenías plaza: no gastaste ninguna sesión' : 'No tenía plaza: no gastó ninguna sesión';
+  const su = p.paraElla ? 'tu' : 'su';
 
   // El motivo es de la CANCELACIÓN, no de cómo está hoy la clase. Con la clase anulada y sin marca del cierre no se sabe
   // si la soltó ella antes o la anuló el centro después: ni motivo ni plazo (la marca de «tarde» la pone cualquiera).
@@ -40,18 +45,29 @@ export function desenlaceDeCancelacion(r: ReservaCancelada, p: {
         : r.cancelada_tardia === true ? 'fuera de plazo'
           : r.cancelada_tardia === false ? 'a tiempo' : null;
   const con = (texto: string) => (motivo ? `${texto} · ${motivo}` : texto);
+  // Una sesión que se queda sin devolver «a tiempo» (una pausa retiene la recuperación y reescribe la marca) se lee como
+  // una contradicción: a ella, sin ese apunte.
+  const conPerdida = (texto: string) => (p.paraElla && motivo === 'a tiempo' ? texto : con(texto));
+  // A ella, de su cuota solo se le habla cuando consta cuál pagaba (repartida por actividad) y lo dicho sigue siendo
+  // cierto. Sin reparto, la marca puede ser de una actividad sin tope: ni devuelta ni gastada.
+  const deSuCuota = !p.paraElla || (!!r.cuota_suscripcion_id && p.cuotaEnPie === true);
+  const soloMotivo = motivo ? `Cancelada · ${motivo}` : null;
 
-  if (p.recuperacionSinDevolver) return con('Recuperación no devuelta');
+  // A ella, sin saber si llegó a tener plaza, solo lo que es un apunte en sí mismo (la devolución al bono, la
+  // recuperación sin devolver, la marca de clase gastada, que solo se pone a una plaza confirmada).
+  if (p.paraElla && p.teniaPlaza === null && !r.bono_devuelto_en && !r.gasta_clase_cuota && !p.recuperacionSinDevolver) return soloMotivo;
+
+  if (p.recuperacionSinDevolver) return conPerdida('Recuperación no devuelta');
   if (r.bono_devuelto_en) return con('Sesión devuelta al bono');
   if (r.bono_suscripcion_id) {
     if (r.bono_devolucion_debida_en) return con('Devolución al bono pendiente');
-    if (r.bono_consumo_rastreado === true) return con('Sesión no devuelta al bono');
-  } else if (r.gasta_clase_cuota) {
+    if (r.bono_consumo_rastreado === true) return conPerdida('Sesión no devuelta al bono');
+  } else if (deSuCuota && r.gasta_clase_cuota) {
     // Con la clase anulada deja de contar, aunque al cancelar la gastara.
-    return p.claseCancelada ? 'No cuenta en su cuota: la clase está cancelada' : con('Sesión no devuelta: cuenta en su cuota');
-  } else if (r.cuota_suscripcion_id) {
-    return con('Sesión devuelta a su cuota');
+    return p.claseCancelada ? `No cuenta en ${su} cuota: la clase está cancelada` : conPerdida(`Sesión no devuelta: cuenta en ${su} cuota`);
+  } else if (deSuCuota && r.cuota_suscripcion_id) {
+    return con(`Sesión devuelta a ${su} cuota`);
   }
   // No consta qué pasó con la sesión (cuota sin reparto, recuperación ya devuelta, cobro sin registro): solo el motivo.
-  return motivo ? `Cancelada · ${motivo}` : null;
+  return soloMotivo;
 }

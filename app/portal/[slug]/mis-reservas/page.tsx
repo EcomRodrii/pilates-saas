@@ -432,9 +432,10 @@ export default function MisReservasPage() {
                   className="card card--tap"
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px' }}
                 >
-                  <div>
+                  <div style={{ minWidth: 0, marginRight: 10 }}>
                     <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700 }}>{c.nombre}</p>
                     <p className="t-meta" style={{ marginTop: 1 }}>{fechaCorta(c.fecha)} · {c.hora}</p>
+                    {r.desenlace && <p className="t-meta" style={{ marginTop: 2, color: 'var(--foreground)' }}>{r.desenlace}</p>}
                   </div>
                   {/* ⚠️ La etiqueta sale de `etiquetaHistorial`, no de un
                       ternario con `else`. El `else` decía «Cancelada», y aquí

@@ -52,6 +52,9 @@ interface DatosCrudos {
   // MISMO payload que ya se pedía en cada carga (`pub.socia.*`, sin gatear
   // por `liviano`) — antes se tiraban a la basura, ver docs/account-widget-diseno.md §0.
   misReservas: Reserva[];
+  // Sus clases ya terminadas (90 días): el catálogo solo trae las que no han acabado, y sin ellas su historial
+  // perdía cada reserva al terminar la clase.
+  misSesionesPasadas: Sesion[];
   socio: Socio | null;
   // Fase 3 (Booking Engine — checkout embebido): necesaria en el CLIENTE para
   // `loadStripe(pk, {stripeAccount})` — ver comentario de `studioPublico()`
@@ -77,7 +80,7 @@ interface DatosCrudos {
 const VACIO: DatosCrudos = {
   studioId: '', aforoApartadas: [], sesiones: [], tiposClase: [], salas: [], instructores: [], spots: [],
   reservas: [], planesTarifa: [], suscripciones: [], sustitucionesConfirmadas: [],
-  politicaPrivacidad: '', terminosServicio: '', nombreEstudio: '', misReservas: [], socio: null, stripeAccountId: null, colorEstudio: null,
+  politicaPrivacidad: '', terminosServicio: '', nombreEstudio: '', misReservas: [], misSesionesPasadas: [], socio: null, stripeAccountId: null, colorEstudio: null,
   apertura: { dias: null, hora: null },
   cancelacionVentanaHoras: 0, devolverBonoTardia: false,
 };
@@ -150,6 +153,7 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
         terminosServicio: pub.studio?.terminosServicio ?? '',
         nombreEstudio: pub.studio?.nombre ?? '',
         misReservas: pub.socia?.reservas ?? [],
+        misSesionesPasadas: pub.socia?.sesionesPasadas ?? [],
         socio: pub.socia?.socio ?? null,
         stripeAccountId: pub.studio?.stripeAccountId ?? null,
         colorEstudio: typeof pub.studio?.colorPrimario === 'string' ? pub.studio.colorPrimario : null,
@@ -214,6 +218,18 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     return () => clearInterval(id);
   }, [aforoEnVivo]);
 
+  // Lo personal de `datos` es de quien lo pidió. En un dispositivo compartido sale una alumna y entra otra sin
+  // recargar la página: hasta que llegue la carga de la nueva no se enseña nada de la anterior, y se pide ya. Una
+  // respuesta atrasada de la anterior vuelve a cambiar `cargadoPara` y se vuelve a pedir.
+  const socioId = socia?.socioId ?? null;
+  const cargadoPara = datos.socio?.id ?? null;
+  const esSuyo = socioId !== null && socioId === cargadoPara;
+  useEffect(() => {
+    if (sesionCargando || !datos.studioId || socioId === cargadoPara) return;
+    recargarRef.current({ silencioso: true });
+  }, [sesionCargando, datos.studioId, socioId, cargadoPara]);
+  const suscripciones = esSuyo ? datos.suscripciones : VACIO.suscripciones;
+
   // `Date.now()` es impuro — no puede llamarse dentro del cuerpo de un
   // `useMemo` (regla de pureza de React Compiler) ni siquiera en un
   // inicializador perezoso de `useState` (también se ejecuta durante el
@@ -241,9 +257,9 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     sesiones: datos.sesiones, tiposClase: datos.tiposClase, salas: datos.salas, instructores: datos.instructores,
     reservas: datos.reservas, apartadas: apartadasPorSesion(datos.aforoApartadas),
     spots: datos.spots, sustitucionesConfirmadas: datos.sustitucionesConfirmadas,
-    suscripciones: datos.suscripciones, planesTarifa: datos.planesTarifa, socia,
+    suscripciones, planesTarifa: datos.planesTarifa, socia,
     nowMs, filtros, apertura: datos.apertura,
-  }), [datos, socia, filtros, nowMs]);
+  }), [datos, suscripciones, socia, filtros, nowMs]);
 
   const onReservar = useCallback(async (slot: ReservaSlot, spotId: string | null): Promise<ResultadoReserva> => {
     if (!socia?.socioId) return { ok: false, error: 'Inicia sesión para reservar.' };
@@ -354,7 +370,9 @@ export function useDatosWidget(slug: string, baseUrl: string, filtros?: FiltrosS
     studioId: datos.studioId || null,
     politicaPrivacidad: datos.politicaPrivacidad, terminosServicio: datos.terminosServicio, nombreEstudio: datos.nombreEstudio,
     sesiones: datos.sesiones, tiposClase: datos.tiposClase, salas: datos.salas, instructores: datos.instructores,
-    misReservas: datos.misReservas, suscripciones: datos.suscripciones, planesTarifa: datos.planesTarifa, socio: datos.socio,
+    misReservas: esSuyo ? datos.misReservas : VACIO.misReservas,
+    misSesionesPasadas: esSuyo ? datos.misSesionesPasadas : VACIO.misSesionesPasadas,
+    suscripciones, planesTarifa: datos.planesTarifa, socio: esSuyo ? datos.socio : null,
     stripeAccountId: datos.stripeAccountId,
     colorEstudio: datos.colorEstudio,
     cancelacionVentanaHoras: datos.cancelacionVentanaHoras, devolverBonoTardia: datos.devolverBonoTardia,

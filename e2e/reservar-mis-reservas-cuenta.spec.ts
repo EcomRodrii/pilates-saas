@@ -135,14 +135,27 @@ const MIXTA = {
   ],
 };
 
-async function montar(page: Page, slug: string, tamano: Tamano, conSocia = true, conCuotas = false) {
+/** Dos canceladas: una de una clase por venir y otra de una clase ya terminada, que solo viaja en sus datos. */
+function conSusCanceladas(base: ReturnType<typeof fx>) {
+  if (!base.socia) return base;
+  const porVenir = { ...reserva('res-c1', 'ses-20', 'CANCELADA'), desenlace: 'Sesión devuelta a tu cuota · a tiempo' };
+  const terminada = { ...reserva('res-c2', 'ses-vieja', 'CANCELADA'), desenlace: 'Sesión no devuelta: cuenta en tu cuota · fuera de plazo' };
+  return {
+    ...base,
+    aforoReservas: [...base.aforoReservas, { id: porVenir.id, sesion_id: porVenir.sesionId, estado: porVenir.estado }],
+    socia: { ...base.socia, reservas: [...base.socia.reservas, porVenir, terminada], sesionesPasadas: [sesion('ses-vieja', '03', '09:00', 'tc-r', 'ins-1')] },
+  };
+}
+
+async function montar(page: Page, slug: string, tamano: Tamano, conSocia = true, conCuotas = false, conCanceladas = false) {
   await page.setViewportSize(tamano);
   await page.clock.install({ time: new Date(AHORA) });
   const base = fx(slug, conSocia);
-  const f = conCuotas && base.socia ? {
+  const conCuota = conCuotas && base.socia ? {
     ...base, tiposClase: [...base.tiposClase, ...MIXTA.tipos], planesTarifa: [...base.planesTarifa, ...MIXTA.planes],
     socia: { ...base.socia, suscripciones: MIXTA.suscripciones },
   } : base;
+  const f = conCanceladas ? conSusCanceladas(conCuota) : conCuota;
   // La red de seguridad PRIMERO: Playwright resuelve la ruta registrada más
   // recientemente, así que las de abajo ganan a esta.
   await page.route('**/api/**', (r) => r.fulfill(json({})));
@@ -344,12 +357,12 @@ test('móvil: cancelar pide confirmación en línea, y «No, mantener» la cierr
   expect(cancelaciones).toEqual([]);
 });
 
-test('móvil: «Pasadas» dice lo que dice el registro — una confirmada que ya pasó no es «Cancelada»', async ({ page }) => {
+test('móvil: el historial dice lo que dice el registro — una confirmada que ya pasó no es «Cancelada»', async ({ page }) => {
   await montar(page, 'tentare', MOVIL);
   await abrirHorario(page, '/reservar/tentare?tab=clases');
   const hoja = await abrirMisReservas(page, MOVIL);
 
-  const pasadas = hoja.getByRole('button', { name: 'Pasadas' });
+  const pasadas = hoja.getByRole('button', { name: 'Historial' });
   await pasadas.click();
   await expect(pasadas).toHaveAttribute('aria-pressed', 'true');
   await expect(hoja.getByRole('button', { name: 'Próximas' })).toHaveAttribute('aria-pressed', 'false');
@@ -367,6 +380,24 @@ test('móvil: «Pasadas» dice lo que dice el registro — una confirmada que ya
   await expect(page.getByRole('dialog', { name: 'Mis reservas' })).toHaveCount(0);
 });
 
+test('móvil: el historial enseña lo que canceló y qué pasó con cada sesión', async ({ page }) => {
+  await montar(page, 'tentare', MOVIL, true, false, true);
+  await abrirHorario(page, '/reservar/tentare?tab=clases');
+  const hoja = await abrirMisReservas(page, MOVIL);
+  // En «Próximas» las canceladas no salen.
+  await expect(hoja.getByText('Cancelada', { exact: true })).toHaveCount(0);
+
+  await hoja.getByRole('button', { name: 'Historial' }).click();
+  await expect(hoja.getByRole('listitem').filter({ hasText: 'Sesión devuelta a tu cuota · a tiempo' })).toBeVisible();
+  // La de la clase ya terminada: antes desaparecía de la web al acabar la clase, con la sesión perdida dentro.
+  const tardia = hoja.getByRole('listitem').filter({ hasText: 'Sesión no devuelta: cuenta en tu cuota · fuera de plazo' });
+  await expect(tardia.getByText('Cancelada', { exact: true })).toBeVisible();
+  await expect(hoja.getByRole('button', { name: /Cancelar reserva|Salir de la lista/ })).toHaveCount(0);
+
+  const lista = await ilegiblesEn(page, HOJA);
+  expect(lista.out, lista.out.join('\n')).toEqual([]);
+});
+
 test('tentare-carbon: «Mis reservas» pasa AA, también con la confirmación abierta', async ({ page }) => {
   await montar(page, 'tentare-carbon', ESCRITORIO);
   await abrirHorario(page, '/reservar/tentare-carbon?tab=clases');
@@ -382,7 +413,7 @@ test('tentare-carbon: «Mis reservas» pasa AA, también con la confirmación ab
   const confirmacion = await ilegiblesEn(page, HOJA);
   expect(confirmacion.out, confirmacion.out.join('\n')).toEqual([]);
 
-  await hoja.getByRole('button', { name: 'Pasadas' }).click();
+  await hoja.getByRole('button', { name: 'Historial' }).click();
   await page.waitForTimeout(700);
   const pasadas = await ilegiblesEn(page, HOJA);
   expect(pasadas.out, pasadas.out.join('\n')).toEqual([]);
@@ -394,8 +425,8 @@ test('sin haber entrado, «Mis reservas» invita a acceder', async ({ page }) =>
   const hoja = await abrirMisReservas(page, MOVIL);
   await expect(hoja.getByRole('heading', { name: 'Identifícate para ver tus reservas' })).toBeVisible();
   await expect(hoja.getByRole('button', { name: 'Acceder' })).toBeVisible();
-  // Sin sesión no hay nada que partir en próximas y pasadas.
-  await expect(hoja.getByRole('button', { name: 'Pasadas' })).toHaveCount(0);
+  // Sin sesión no hay nada que partir en próximas e historial.
+  await expect(hoja.getByRole('button', { name: 'Historial' })).toHaveCount(0);
 });
 
 // ── «Mi cuenta» ─────────────────────────────────────────────────────────────

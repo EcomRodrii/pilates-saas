@@ -7,6 +7,7 @@ import {
 } from '../../lib/db/rls-test-helpers.ts';
 import { leerRepartoDeSocia } from '../../lib/student/mis-bonos-servidor.ts';
 import { COLUMNAS_DESENLACE, desenlaceDeCancelacion, type ReservaCancelada } from '../../lib/reservas/desenlace-cancelacion.ts';
+import { desenlacesDeSusCanceladas } from '../../lib/reservas/desenlaces-de-la-socia.ts';
 
 const admin = clienteAdminLocal();
 
@@ -579,6 +580,52 @@ test('saldo de «Mi cuenta» y de la ficha: reservar lo gasta, cancelar a tiempo
       const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: ajeno.studioId, p_suscripcion_id: sus });
       assert.ok(!error, error?.message);
       assert.deepEqual(data, []);
+    });
+  } finally {
+    await limpiarFixtures(admin, [ajeno]);
+  }
+});
+
+test('lo que ella lee de sus canceladas sale de lo que deja el motor, y nadie más lo recibe', async () => {
+  const ajeno = await crearStudioConPropietaria(admin);
+  try {
+    await conEstudio(A_TIEMPO, async c => {
+      const mix = await c.cuota({ grupos: MIX4 });
+      const otra = await crearSocia(admin, c.studioId);
+      await c.cuota({ grupos: null, socio: otra });
+      const aTiempo = await c.si('reformer', '2028-01-19');
+      await c.cancelar(aTiempo);
+      const { error } = await admin.from('planes_tarifa').update({ cancelacion_tardia_gasta_clase: true }).eq('studio_id', c.studioId);
+      assert.ok(!error, error?.message);
+      const tarde = await c.si('reformer', '2028-01-20');
+      await c.cancelar(tarde, 0.5);
+      const llena = await c.clase('reformer', '2028-01-26', 1);
+      assert.equal((await c.reservar(llena, otra)).error, null);
+      const espera = await c.reservar(llena);
+      assert.equal(espera.error, null);
+      await c.cancelar(espera.id);
+
+      const leer = async (studioId: string, socioId: string) => Object.fromEntries(await desenlacesDeSusCanceladas(admin, {
+        studioId, socioId, reservaIds: [aTiempo, tarde, espera.id], conRecuperacionSinDevolver: new Set(),
+      }));
+      assert.deepEqual(await leer(c.studioId, c.socio), {
+        [aTiempo]: 'Sesión devuelta a tu cuota · a tiempo',
+        [tarde]: 'Sesión no devuelta: cuenta en tu cuota · fuera de plazo',
+        [espera.id]: 'No tenías plaza: no gastaste ninguna sesión',
+      });
+      // Otra clienta del mismo estudio, o la misma con otro estudio, no recibe nada de estas reservas.
+      assert.deepEqual(await leer(c.studioId, otra), {});
+      assert.deepEqual(await leer(ajeno.studioId, c.socio), {});
+
+      // Vuelve a apuntarse a la clase que soltó tarde: la cuenta la reserva nueva, y de la vieja ya no se dice.
+      const { data: suelta, error: e1 } = await admin.from('reservas').select('sesion_id').eq('id', tarde).single();
+      assert.ok(!e1, e1?.message);
+      assert.equal((await c.reservar(suelta!.sesion_id as string)).error, null);
+      assert.equal((await leer(c.studioId, c.socio))[tarde], 'Cancelada · fuera de plazo');
+      // Y con la cuota dada de baja ya no hay a qué devolver.
+      const { error: e2 } = await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', mix.sus);
+      assert.ok(!e2, e2?.message);
+      assert.equal((await leer(c.studioId, c.socio))[aTiempo], 'Cancelada · a tiempo');
     });
   } finally {
     await limpiarFixtures(admin, [ajeno]);

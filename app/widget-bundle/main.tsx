@@ -137,7 +137,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   const {
     slots, cargando, error, paginaOculta, studioId, socia, autenticado, sesionCargando, segundoPaso, refrescarSesion,
     politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta, consultarCobertura,
-    sesiones, tiposClase, salas, instructores, misReservas, suscripciones, planesTarifa, socio,
+    sesiones, tiposClase, salas, instructores, misReservas, misSesionesPasadas, suscripciones, planesTarifa, socio,
     stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, avisarPlaza, recargar,
     colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia,
   } = useDatosWidget(slug, ORIGEN_TENTARE, filtros, { estilo: !disenoPropio });
@@ -413,7 +413,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         <HojaCuentaWidget t={t} onClose={() => setCuentaAbierta(false)}>
           <MiCuenta
             t={t} socio={socio}
-            reservas={misReservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructores}
+            reservas={misReservas} sesiones={[...sesiones, ...misSesionesPasadas]} tiposClase={tiposClase} salas={salas} instructores={instructores}
             suscripciones={suscripciones} planesTarifa={planesTarifa}
             cancelacionVentanaHoras={cancelacionVentanaHoras}
             ventanaPorTipo={Object.fromEntries(tiposClase.filter(c => c.ventanaCancelacionHoras != null).map(c => [c.id, c.ventanaCancelacionHoras as number]))}

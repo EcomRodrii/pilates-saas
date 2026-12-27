@@ -233,6 +233,8 @@ export interface Reserva {
   creadaEn: string;
   /** Cancelada fuera de plazo que sigue contando para el tope de su cuota. */
   gastaClase?: boolean;
+  /** Qué pasó con la sesión de una cancelada, ya en palabras (lo decide el servidor). */
+  desenlace?: string;
   /** El bono que la pagó (`reservas.bono_suscripcion_id`); `null`/ausente = no se sabe (ver la nota de abajo). */
   bonoId?: string | null;
   /**

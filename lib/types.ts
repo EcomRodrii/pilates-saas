@@ -1281,6 +1281,8 @@ export interface Reserva {
   studioId: string;
   /** Cancelada fuera de plazo y sigue contando para el tope de su cuota (`reservas.gasta_clase_cuota`). */
   gastaClaseCuota?: boolean;
+  /** Solo en los datos de la propia clienta: qué pasó con la sesión de una cancelada, ya en palabras. */
+  desenlace?: string;
   sesionId: string;
   socioId: string;
   estado: EstadoReserva;
