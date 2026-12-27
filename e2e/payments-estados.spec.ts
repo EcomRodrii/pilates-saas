@@ -110,6 +110,15 @@ const ESTADOS = {
 async function montar(page: Page, estado: keyof typeof ESTADOS, rol = "PROPIETARIO") {
   await arnes(page, rol);
   const e = ESTADOS[estado];
+  // La cuenta de Stripe vinculada: es lo que mira la pantalla fuera del piloto.
+  if (e.cuenta.conectada)
+    await page.route("**/rest/v1/studios**", (route) =>
+      json(route, {
+        id: STUDIO_ID, nombre: "Studio Carmen", slug: "studio-carmen", nif: "B00000000", stripe_account_id: "acct_ficticia",
+        owner_auth_user_id: rol === "PROPIETARIO" ? AUTH_UID : "otra_propietaria",
+      }),
+    );
+  await page.route("**/api/integrations/stripe/cuenta-estado", (route) => json(route, { ...e.cuenta, modoPrueba: false }));
   await page.route("**/api/payments**", (route) => {
     const u = new URL(route.request().url());
     if (u.pathname.endsWith("/modo-prueba"))
@@ -158,3 +167,48 @@ test("Founding en el móvil: el acceso lleva a donde se conecta Stripe", async (
   await expect(page.locator("#integracion-stripe")).toContainText("Conectar", { timeout: 200000 });
   await foto(page, "founding-destino");
 });
+
+// Escritorio y móvil del piloto en los cuatro estados.
+for (const movil of [false, true])
+  for (const estado of Object.keys(ESTADOS) as (keyof typeof ESTADOS)[])
+    test(`piloto ${estado} en ${movil ? "móvil" : "escritorio"}`, async ({ page }) => {
+      STUDIO_ID = "studio-1";
+      await page.setViewportSize(movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
+      await montar(page, estado);
+      const cuenta = page.getByTestId("estado-cuenta");
+      await expect(cuenta).toBeVisible({ timeout: 200000 });
+      const probar = page.getByRole("heading", { name: "Probar sin cobrar" });
+      expect((await probar.boundingBox())!.y).toBeGreaterThan((await cuenta.boundingBox())!.y);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+// Fuera del piloto, con Stripe ya conectado: se dice el estado real y no se abre Payments.
+for (const [estado, titulo] of [
+  ["activo", "Stripe conectado · Aceptas pagos"],
+  ["pendiente", "Stripe conectado, pero todavía no aceptas pagos"],
+  // El modo de prueba no existe fuera del piloto: aunque la marca esté puesta, sus cobros siguen.
+  ["prueba", "Stripe conectado · Aceptas pagos"],
+] as const)
+  test(`Founding conectado, ${estado}`, async ({ page }) => {
+    STUDIO_ID = "studio-founding-e2e";
+    await montar(page, estado);
+    await expect(page.getByTestId("sin-payments")).toContainText(titulo, { timeout: 200000 });
+    await expect(page.getByTestId("tentare-payments")).toHaveCount(0);
+    await expect(aviso(page)).toHaveCount(0);
+  });
+
+test("Founding en escritorio, sin conectar", async ({ page }) => {
+  STUDIO_ID = "studio-founding-e2e";
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await montar(page, "sin-conexion");
+  await expect(page.getByTestId("sin-payments")).toContainText("Stripe sin conectar", { timeout: 200000 });
+});
+
+for (const estudio of ["studio-1", "studio-founding-e2e"])
+  test(`recepción, sin permiso para cambiar la cuenta: ${estudio}`, async ({ page }) => {
+    STUDIO_ID = estudio;
+    await montar(page, "sin-conexion", "RECEPCION");
+    await expect(page.getByText(/Stripe sin conectar/)).toBeVisible({ timeout: 200000 });
+    await expect(page.getByRole("button", { name: "Conectar Stripe" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Conectar Stripe" })).toHaveCount(0);
+  });
