@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, ir } from './panel-sembrado';
+import { montar, ir, STUDIO_ID } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las secciones del panel nuevo (interruptor `panelNuevo`, 14-oct-2026). El
@@ -142,4 +142,25 @@ test('Ficha de la clase: arriba, cuántas vienen, esperan, faltan por aprobar y 
   await expect(cifras.getByText('Apuntadas')).toBeVisible();
   await expect(cifras.getByText('En espera')).toBeVisible();
   await expect(cifras.getByText('Canceladas')).toBeVisible();
+});
+
+test('Ficha de la clase: la única reserva cancelada se cuenta y queda en el historial con su nombre', async ({ page }) => {
+  await preparar(page, { nuevo: true });
+  const cancelada = {
+    id: 'res-canc', studio_id: STUDIO_ID, sesion_id: 'ses-1', socio_id: 'soc-2', estado: 'CANCELADA',
+    spot_id: null, posicion_espera: null, oferta_expira_en: null, check_in_en: null,
+    creado_en: '2026-09-01T09:00:00+00:00', cancelada_tardia: false,
+  };
+  await page.route('**/rest/v1/reservas**', (r) => json(r, [cancelada]));
+  // Después de la anterior: su comodín también casa con `reservas_eventos`.
+  await page.route('**/rest/v1/reservas_eventos**', (r) => json(r, [{
+    id: 1, reserva_id: cancelada.id, sesion_id: 'ses-1', socio_id: 'soc-2', ocurrido_en: '2026-09-02T09:00:00+00:00',
+    operacion: 'UPDATE', actor_tipo: 'SISTEMA', actor_rol: null, origen: 'SERVIDOR',
+    antes: { estado: 'CONFIRMADA' }, despues: { estado: 'CANCELADA' },
+  }]));
+  await ir(page, 'calendario');
+  await page.getByRole('button', { name: /Mat/ }).first().click();
+  const cifras = page.getByTestId('cifras-clase');
+  await expect(cifras.locator('div', { hasText: 'Canceladas' }).locator('dd')).toHaveText('1', { timeout: 30_000 });
+  await expect(page.getByText('Laura Martín — Confirmada → Cancelada')).toBeVisible();
 });

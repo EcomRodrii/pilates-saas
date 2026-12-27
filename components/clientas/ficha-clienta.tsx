@@ -2061,6 +2061,15 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       escanear en el panel (la RLS de `accesos_escaneos` es la misma). */}
                   {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
                 </div>
+                  {/* Cuándo se reservó, se canceló o se pasó lista, y quién lo hizo. Estaba en «Pagos»: nadie lo encontraba. */}
+                  <HistorialEventosReservas
+                    socioId={id}
+                    rotulo={e => {
+                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
+                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      return `${info.label} · ${info.date} ${info.time}`;
+                    }}
+                  />
                 </div>
               )}
 
@@ -2452,9 +2461,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <HistorialDinero studioId={studio.id} socioId={id} />
                     </section>
                   )}
-                  <section className="mt-8" aria-label="Cambios de reservas y asistencia en esta ficha">
-                    <HistorialEventosReservas socioId={id} />
-                  </section>
                 </div>
                   {/* Domiciliación SEPA (F2 · B2.10). Es el medio de COBRO de la
                       clienta: quien no mueve dinero no lo da de alta ni lo quita. */}

@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 interface EventoReserva {
   id: number;
   reserva_id: string;
+  sesion_id: string | null;
+  socio_id: string | null;
   ocurrido_en: string;
   operacion: 'INSERT' | 'UPDATE' | 'DELETE';
   actor_tipo: 'STAFF' | 'SOCIA' | 'SISTEMA' | 'DESCONOCIDO';
@@ -20,6 +22,10 @@ interface HistorialEventosProps {
   socioId?: string;
   sesionId?: string;
   className?: string;
+  /** De quién o de qué clase es cada apunte: sin decirlo, «Confirmada → Cancelada» no se puede leer. */
+  rotulo?: (e: { sesion_id: string | null; socio_id: string | null }) => string | null;
+  /** Sin apuntes, no pintar nada (ni la tarjeta vacía). */
+  ocultarVacio?: boolean;
 }
 
 function esEventoReserva(valor: unknown): valor is EventoReserva {
@@ -68,7 +74,7 @@ function actorLegible(e: EventoReserva): string {
   return 'Equipo';
 }
 
-export function HistorialEventosReservas({ socioId, sesionId, className }: HistorialEventosProps) {
+export function HistorialEventosReservas({ socioId, sesionId, className, rotulo, ocultarVacio }: HistorialEventosProps) {
   const [eventos, setEventos] = useState<EventoReserva[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(false);
@@ -78,7 +84,7 @@ export function HistorialEventosReservas({ socioId, sesionId, className }: Histo
     void Promise.all([
       (async () => {
         let query = supabase.from('reservas_eventos')
-          .select('id, reserva_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues')
+          .select('id, reserva_id, sesion_id, socio_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues')
           .order('id', { ascending: false }).limit(30);
         if (socioId) query = query.eq('socio_id', socioId);
         if (sesionId) query = query.eq('sesion_id', sesionId);
@@ -99,6 +105,8 @@ export function HistorialEventosReservas({ socioId, sesionId, className }: Histo
     return () => { vivo = false; };
   }, [socioId, sesionId]);
 
+  if (ocultarVacio && (cargando || error || eventos.length === 0)) return null;
+
   return (
     <section className={cn('rounded-xl border border-border bg-card p-4', className)} aria-label="Historial de reservas y asistencia">
       <h3 className="text-sm font-bold text-foreground">Historial de reservas y asistencia</h3>
@@ -108,7 +116,7 @@ export function HistorialEventosReservas({ socioId, sesionId, className }: Histo
             : <ol className="mt-3 divide-y divide-border">
               {eventos.map(e => (
                 <li key={e.id} className="py-2 first:pt-0 last:pb-0">
-                  <p className="text-[13px] font-medium text-foreground">{resumen(e)}</p>
+                  <p className="text-[13px] font-medium text-foreground">{[rotulo?.(e), resumen(e)].filter(Boolean).join(' — ')}</p>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(e.ocurrido_en))}
                     {' · '}{actorLegible(e)}

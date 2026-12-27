@@ -112,8 +112,21 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
   const plan = planPasarLista(visibles, noVinieron);
   const porMarcar = plan.vinieron.length + plan.noVinieron.length;
 
+  // Quién hizo qué en esta clase. También con la lista vacía: si la única reserva se canceló, aquí es donde queda.
+  const historial = (
+    <HistorialEventosReservas
+      sesionId={p.sesionId} className="mx-4 mb-4" ocultarVacio={visibles.length === 0}
+      rotulo={e => e.socio_id ? p.nombreClienta(e.socio_id) : null}
+    />
+  );
+
   if (visibles.length === 0) {
-    return <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">Nadie apuntada todavía.</p>;
+    return (
+      <>
+        <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">Nadie apuntada todavía.</p>
+        {historial}
+      </>
+    );
   }
 
   function alternarNoVino(id: string) {
@@ -305,7 +318,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
           cuando la ficha va al lado (lo mide globals.css; en otro sitio, 0). */}
       <div aria-hidden data-sitio-burbuja />
 
-      <HistorialEventosReservas sesionId={p.sesionId} className="mx-4 mb-4" />
+      {historial}
 
       {p.pasarLista && p.onGuardarLista && porMarcar > 0 && (
         <div className="sticky bottom-0 border-t border-border bg-card/95 px-5 py-3 backdrop-blur-sm">
