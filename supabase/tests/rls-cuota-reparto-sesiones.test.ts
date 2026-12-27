@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {
   clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
+import { leerRepartoDeSocia } from '../../lib/student/mis-bonos-servidor.ts';
+import { COLUMNAS_DESENLACE, desenlaceDeCancelacion, type ReservaCancelada } from '../../lib/reservas/desenlace-cancelacion.ts';
 
 const admin = clienteAdminLocal();
 
@@ -537,6 +539,50 @@ test('el saldo que ve la alumna es la misma cuenta que decide si reserva', async
     await c.cancelar(cancelada);
     assert.deepEqual(await saldo(), ['g1:1/2', 'g2:1/2']);
   });
+});
+
+test('saldo de «Mi cuenta» y de la ficha: reservar lo gasta, cancelar a tiempo lo devuelve, y otro estudio no ve nada', async () => {
+  const ajeno = await crearStudioConPropietaria(admin);
+  try {
+    await conEstudio(A_TIEMPO, async c => {
+      const { sus } = await c.cuota({ grupos: MIX4 });
+      const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+      const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(26) }).eq('id', sus);
+      assert.ok(!e0, e0?.message);
+      const ficha = async (studioId: string) =>
+        (await leerRepartoDeSocia(admin, { studioId, socioId: c.socio }))
+          .map(x => ({ sus: x.suscripcionId, filas: x.filas.map(f => `${f.usadas}/${f.sesiones}`) }));
+
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['0/2', '0/2'] }]);
+      const reserva = await c.si('reformer', dia(3));
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['1/2', '0/2'] }]);
+      await c.cancelar(reserva);
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['0/2', '0/2'] }]);
+
+      // Lo que el historial dice de cada cancelada sale de la fila real que deja la base, y cuadra con el saldo.
+      const desenlace = async (id: string) => {
+        const { data, error } = await admin.from('reservas').select(COLUMNAS_DESENLACE).eq('id', id).single();
+        assert.ok(!error, error?.message);
+        const r = data as unknown as ReservaCancelada & { sesiones: { cancelada: boolean | null } };
+        return desenlaceDeCancelacion(r, { claseCancelada: r.sesiones.cancelada === true, recuperacionSinDevolver: false, teniaPlaza: true });
+      };
+      assert.equal(await desenlace(reserva), 'Sesión devuelta a su cuota · a tiempo');
+      const { error: e1 } = await admin.from('planes_tarifa').update({ cancelacion_tardia_gasta_clase: true }).eq('studio_id', c.studioId);
+      assert.ok(!e1, e1?.message);
+      const tarde = await c.si('reformer', dia(4));
+      await c.cancelar(tarde, 0.5);
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['1/2', '0/2'] }]);
+      assert.equal(await desenlace(tarde), 'Sesión no devuelta: cuenta en su cuota · fuera de plazo');
+
+      // Con el estudio de otra sesión no hay ni suscripción ni saldo, tampoco preguntando a la función directamente.
+      assert.deepEqual(await ficha(ajeno.studioId), []);
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: ajeno.studioId, p_suscripcion_id: sus });
+      assert.ok(!error, error?.message);
+      assert.deepEqual(data, []);
+    });
+  } finally {
+    await limpiarFixtures(admin, [ajeno]);
+  }
 });
 
 test('con dos cuotas repartidas, solo se enseña el saldo de la que paga', async () => {

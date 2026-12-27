@@ -13,7 +13,8 @@
 //
 // ⚠️ Solo estilos EN LÍNEA: esto también lo compila esbuild para el widget
 // nativo, que no tiene Tailwind.
-import { Ticket } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { ChevronDown, Ticket } from 'lucide-react';
 import type { ModoTokens } from '@/lib/portal-modo';
 import type { Suscripcion, PlanTarifa, TipoClase } from '@/lib/types';
 import { bonoActivo } from '@/lib/bonos-portal';
@@ -21,6 +22,9 @@ import { saldoBono, type BonoDeLaSocia } from '@/lib/reservar/mi-cuenta';
 import { hoyEnEstudio } from '@/lib/utils';
 import { pesoTitular, sans, serif, textoSemantico } from '@/lib/reservar-publico-tokens';
 import { InsigniaEstado } from './tarjeta-reserva';
+import { textoQuedan } from '@/lib/planes/reparto-texto';
+import type { FilaSaldoReparto } from '@/lib/student/mis-bonos-servidor';
+import type { SaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 
 /** La micro-etiqueta en versales de la app (`.t-label`). */
 const ETIQUETA = {
@@ -29,17 +33,35 @@ const ETIQUETA = {
 } as const;
 
 export function MisBonos({
-  t, suscripciones, planesTarifa, tiposClase, socioId, onReservar, onVerPlanes,
+  t, suscripciones, planesTarifa, tiposClase, socioId, leerSaldos, onReservar, onVerPlanes,
 }: {
   t: ModoTokens;
   suscripciones: Suscripcion[];
   planesTarifa: PlanTarifa[];
   tiposClase: TipoClase[];
   socioId: string | null;
+  /** El saldo por actividad de sus cuotas repartidas, contado por el servidor. `null` = no se ha podido leer. */
+  leerSaldos?: (suscripcionIds: string[]) => Promise<SaldosPorActividad | null>;
   onReservar?: () => void;
   onVerPlanes?: () => void;
 }) {
   const bono = bonoActivo(suscripciones, planesTarifa, tiposClase, socioId);
+
+  // Se pide cada vez que se abre la sección: después de cancelar, el saldo que se ve es el de ahora.
+  const repartidas = bono?.bonos.flatMap((b) => (b.repartoDe ? [b.repartoDe] : [])).join(',') ?? '';
+  const [saldos, setSaldos] = useState<SaldosPorActividad | 'error' | null>(null);
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    if (!repartidas || !leerSaldos) return;
+    let vivo = true;
+    void leerSaldos(repartidas.split(',')).then((r) => { if (vivo) setSaldos(r ?? 'error'); });
+    return () => { vivo = false; };
+  }, [repartidas, leerSaldos, intento]);
+  const saldoDe = (id: string | undefined): EstadoSaldo | undefined => {
+    if (!id || !leerSaldos) return undefined;
+    if (saldos === 'error') return 'error';
+    return saldos ? saldos[id] ?? [] : 'cargando';
+  };
 
   if (!bono) {
     return (
@@ -82,6 +104,8 @@ export function MisBonos({
           t={t}
           nombre={b.nombre}
           bono={b}
+          saldo={saldoDe(b.repartoDe)}
+          onReintentar={() => { setSaldos(null); setIntento((n) => n + 1); }}
           hoy={hoy}
           // `urgente` es del titular (el primero, el que se consume antes): el
           // mismo umbral que ya usa el panel, sin recalcularlo aquí.
@@ -121,15 +145,68 @@ const ctaPrincipal = {
   boxShadow: '0 14px 30px -14px rgba(15,15,15,.45)',
 } as const;
 
-function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
+type EstadoSaldo = FilaSaldoReparto[] | 'cargando' | 'error';
+
+/**
+ * Lo que le queda de cada actividad en este periodo de cobro. La barra se llena con lo que QUEDA, como la de un bono.
+ * Mientras carga o si falla no hay cifra: un «2 de 2» inventado le diría que puede reservar.
+ */
+function SaldoPorActividad({ t, saldo, onReintentar }: { t: ModoTokens; saldo: EstadoSaldo; onReintentar: () => void }) {
+  if (saldo === 'cargando') return <p role="status" style={{ margin: '12px 0 0', fontSize: 12.5, color: t.muted }}>Contando tus sesiones…</p>;
+  if (saldo === 'error') {
+    return (
+      <p role="alert" style={{ margin: '4px 0 0', fontSize: 12.5, color: t.muted }}>
+        No hemos podido contar tus sesiones.{' '}
+        <button type="button" onClick={onReintentar} className="reservar-foco" style={{
+          minHeight: 44, padding: '0 4px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: sans,
+          fontSize: 12.5, fontWeight: 800, color: 'var(--portal-brand-texto, var(--portal-brand))',
+        }}>
+          Reintentar
+        </button>
+      </p>
+    );
+  }
+  if (saldo.length === 0) return null;
+  return (
+    <div data-testid="saldo-por-actividad" style={{ margin: '12px 0 0' }}>
+      {/* La cifra es del periodo en curso: una clase reservada para el siguiente cuenta en el siguiente. */}
+      <p style={{ margin: '0 0 6px', fontSize: 12, color: t.muted }}>Sesiones de este periodo de cobro</p>
+      <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {saldo.map((f) => (
+        <li key={f.actividades}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, fontSize: 13, lineHeight: 1.4 }}>
+            <span style={{ minWidth: 0, color: t.ink, overflowWrap: 'anywhere' }}>{f.actividades}</span>
+            <span style={{ flexShrink: 0, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: t.ink }}>
+              {textoQuedan(f.sesiones, f.usadas)}
+            </span>
+          </div>
+          <div aria-hidden="true" style={{ height: 6, borderRadius: 999, background: t.surface2, marginTop: 6, overflow: 'hidden' }}>
+            <div style={{
+              height: '100%', borderRadius: 999, background: 'var(--portal-brand)',
+              width: `${Math.max(0, Math.min(1, (f.sesiones - f.usadas) / f.sesiones)) * 100}%`,
+            }} />
+          </div>
+        </li>
+      ))}
+      </ul>
+    </div>
+  );
+}
+
+function TarjetaBono({ t, nombre, bono, saldo, onReintentar, hoy, urgente, orden }: {
   t: ModoTokens;
   nombre: string;
   bono: BonoDeLaSocia;
+  saldo?: EstadoSaldo;
+  onReintentar: () => void;
   hoy: string;
   urgente: boolean;
   orden: number;
 }) {
   const s = saldoBono(bono, hoy);
+  const [abierto, setAbierto] = useState(false);
+  const idClases = useId();
+  const clases = bono.clasesIncluidas ?? [];
   // Ámbar solo en lo que cuenta la urgencia (la barra y la fecha), medido
   // contra la tarjeta que se ve: el `#A65A0A` fijo daba 3,1:1 en Carbón.
   const aviso = urgente ? textoSemantico('warning', t) : null;
@@ -159,7 +236,19 @@ function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
+      {s.cifra == null && (
+        // Una cuota: en negrita solo su nombre. Qué incluye va debajo, en una línea y con peso normal.
+        <p style={{ margin: '6px 0 0', fontSize: 14, fontWeight: 400, lineHeight: 1.5, color: t.ink, overflowWrap: 'anywhere' }}>
+          {bono.incluye ?? 'Clases sin límite'}
+        </p>
+      )}
+
+      {saldo !== undefined && <SaldoPorActividad t={t} saldo={saldo} onReintentar={onReintentar} />}
+
+      <div style={{
+        display: 'flex', flexWrap: 'wrap', alignItems: s.cifra != null ? 'flex-end' : 'center', justifyContent: 'space-between',
+        gap: '0 12px', marginTop: s.cifra != null ? 12 : 8,
+      }}>
         {s.cifra != null ? (
           // Una sola frase para el lector de pantalla («Te quedan 5 de 8
           // sesiones»), en tres líneas para el ojo: los espacios entre los
@@ -174,18 +263,38 @@ function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
             </span>{' '}
             <span style={{ display: 'block', marginTop: 2, fontSize: 12.5, color: t.muted }}>{s.deTotal}</span>
           </p>
-        ) : (
-          <p style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: 16, color: t.ink }}>
-            {bono.incluye ?? 'Clases sin límite'}
-          </p>
+        ) : clases.length > 0 && (
+          <button type="button" className="reservar-foco" aria-expanded={abierto} aria-controls={idClases}
+            onClick={() => setAbierto(v => !v)}
+            style={{
+              // 44 px de zona táctil sin separar de más el texto de la tarjeta.
+              display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 44, margin: '-8px 0', padding: 0, border: 'none', background: 'none',
+              cursor: 'pointer', fontFamily: sans, fontSize: 13, fontWeight: 500, color: 'var(--portal-brand-texto, var(--portal-brand))',
+            }}>
+            Clases incluidas
+            <ChevronDown size={16} aria-hidden="true" style={{ flexShrink: 0, transform: abierto ? 'rotate(180deg)' : 'none' }} />
+          </button>
         )}
         <p style={{
-          margin: 0, flexShrink: 0, textAlign: 'right', fontSize: 12.5, fontWeight: aviso ? 700 : 500,
+          margin: 0, marginLeft: 'auto', flexShrink: 0, textAlign: 'right', fontSize: 12.5, fontWeight: aviso ? 700 : 500,
           fontVariantNumeric: 'tabular-nums', color: aviso ?? t.muted,
         }}>
           {s.caduca}
         </p>
       </div>
+
+      {s.cifra == null && clases.length > 0 && (
+        <div id={idClases} hidden={!abierto} style={{ borderTop: `1px solid ${t.line}`, marginTop: 12, paddingTop: 12, fontSize: 13, lineHeight: 1.5 }}>
+          {clases.map((g, i) => (
+            <div key={i} style={{ marginTop: i > 0 ? 12 : 0 }}>
+              {g.titulo && <p style={{ margin: '0 0 4px', color: t.muted }}>{g.titulo}</p>}
+              <ul style={{ margin: 0, padding: 0, listStyle: 'none', color: t.ink }}>
+                {g.clases.map(c => <li key={c} style={{ overflowWrap: 'anywhere' }}>{c}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </article>
   );
 }

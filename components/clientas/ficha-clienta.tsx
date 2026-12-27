@@ -20,6 +20,7 @@ import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, 
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
+import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
@@ -1170,6 +1171,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
       return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
     });
+  // Cuota repartida por actividad: lo que le queda de cada una (la ven quienes gestionan clientes).
+  const saldoPorActividad = gestionaClientas && plan?.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
+    ? <SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />
+    : null;
   const planNuevo = plan && suscripcion ? {
     nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
     lineas: [
@@ -1181,6 +1186,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
           <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
+      ...(saldoPorActividad ? [saldoPorActividad] : []),
     ],
   } : null;
   const accionesPlanNuevo = (
@@ -1657,6 +1663,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         </div>
                       )}
 
+                      {saldoPorActividad}
+
                       {/* Baja programada: «Próxima renovación en N días» sería mentira,
                           así que se dice la fecha de baja y cómo deshacerla. */}
                       {suscripcion.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
@@ -2061,6 +2069,15 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       escanear en el panel (la RLS de `accesos_escaneos` es la misma). */}
                   {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
                 </div>
+                  {/* Cuándo se reservó, se canceló o se pasó lista, y quién lo hizo. Estaba en «Pagos»: nadie lo encontraba. */}
+                  <HistorialEventosReservas
+                    socioId={id}
+                    rotulo={e => {
+                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
+                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      return `${info.label} · ${info.date} ${info.time}`;
+                    }}
+                  />
                 </div>
               )}
 
@@ -2452,9 +2469,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <HistorialDinero studioId={studio.id} socioId={id} />
                     </section>
                   )}
-                  <section className="mt-8" aria-label="Cambios de reservas y asistencia en esta ficha">
-                    <HistorialEventosReservas socioId={id} />
-                  </section>
                 </div>
                   {/* Domiciliación SEPA (F2 · B2.10). Es el medio de COBRO de la
                       clienta: quien no mueve dinero no lo da de alta ni lo quita. */}

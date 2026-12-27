@@ -22,6 +22,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
 import { portalAuthHeader } from '@/lib/api-client';
+import { leerSaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 import { comprobarCodigo } from '@/lib/student/comprar';
 import { avisoTotalBizum } from '@/lib/billing/comprobacion-codigo';
 import { euros } from '@/lib/student/formato';
@@ -462,6 +463,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const estudioTelefono = studio?.telefono ?? '';
   const params = useParams();
   const slug = String(params?.slug ?? '');
+  const leerSaldos = useCallback((ids: string[]) => leerSaldosPorActividad('', slug, '', ids), [slug]);
   // La foto de portada: `imagenBienvenidaUrl`, la misma que la app de la
   // alumna (lib/student/estudio.ts). ⚠️ NUNCA `fotoUrl`: es la foto de perfil
   // de LA PROPIETARIA (Configuración → Mi perfil). Esta página la prefería, y
@@ -4282,6 +4284,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     onCancelar={cancelarReserva} onAceptarOferta={aceptarOfertaEspera}
                     onActualizarPerfil={(cambios) => updateSocio(socia.socioId, cambios)}
                     onLogout={logout}
+                    leerSaldos={leerSaldos}
                     // El widget de un solo propósito no lleva a «Clases»: mismo
                     // criterio que «Ver horario y reservar» en «Mis reservas».
                     onReservar={embedMode ? undefined : () => { setTab('clases'); irAlHorario(); }}

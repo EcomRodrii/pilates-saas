@@ -647,7 +647,9 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 )}
                 <Campo
                   id={`${uid}-desc`} etiqueta="Descripción"
-                  ayuda="El argumento de venta, no las condiciones: esas las redacta Tentare sola ahí al lado.">
+                  ayuda={form.tipo === 'MENSUAL' && form.reparto
+                    ? 'Si dice cuántas clases lleva («2 de Reformer + 2 de Yoga al mes»), también resume la cuota en «Mi cuenta».'
+                    : 'El argumento de venta, no las condiciones: esas las redacta Tentare sola ahí al lado.'}>
                   {p => (
                     <textarea {...p} value={form.descripcion} onChange={e => set('descripcion', e.target.value)}
                       rows={2} className={cn(CAJA, 'border-border resize-none')}

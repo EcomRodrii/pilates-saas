@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { resolverStudioPorSlug, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
+import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { cursorDesde, leerMovimientosBono, leerSemanaCuota, suscripcionesSuyas } from '@/lib/student/mis-bonos-servidor';
 
 // Bonos de la alumna (P4, 5-oct-2026): los movimientos de un bono suyo (del ledger de derechos) y «esta semana» de su
@@ -16,10 +17,20 @@ import { cursorDesde, leerMovimientosBono, leerSemanaCuota, suscripcionesSuyas }
 // existe).
 //
 // POST y no GET para que ningún id de suscripción viaje en la URL ni en los logs del CDN (como /api/public/historial).
+//
+// CORS: la nativa (bundle en la web del estudio) lee aquí el saldo por actividad. Manda ?slug= para que el preflight
+// resuelva la lista blanca del estudio; la identidad sigue siendo la del JWT.
+export async function OPTIONS(req: NextRequest) {
+  return respuestaPreflightWidget(req);
+}
+
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-mis-bonos', { max: 30, windowSeconds: 60 });
   if (limited) return limited;
+  return conCorsWidget(req, await responder(req));
+}
 
+async function responder(req: NextRequest) {
   const body = await req.json().catch(() => null) as {
     slug?: unknown; bono?: unknown; semanaDe?: unknown; limite?: unknown; antes?: unknown;
   } | null;

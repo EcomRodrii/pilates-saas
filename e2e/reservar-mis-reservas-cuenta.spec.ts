@@ -111,10 +111,38 @@ function fx(slug: string, conSocia: boolean) {
 
 const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
 
-async function montar(page: Page, slug: string, tamano: Tamano, conSocia = true) {
+/** Una cuota repartida entre muchas clases con su nivel en el nombre, y otra con máximo al mes. */
+const MIXTA = {
+  tipos: [
+    ['tc-c1', 'Reformer Inicio · Nivel 1'], ['tc-c2', 'Reformer Glúteo y Core · Nivel 2'], ['tc-c3', 'Reformer Salto · Nivel 2'],
+    ['tc-c4', 'Reformer Mayores · Ritmo e intensidad adaptados'], ['tc-c5', 'Yoga Vinyasa · Multinivel'],
+    ['tc-c6', 'Yoga Yin · Multinivel'], ['tc-c7', 'Pilates Fuerza · Multinivel'],
+  ].map(([id, nombre]) => ({ id, studioId: S, nombre, color: '#7C6A52', nivel: 'TODOS', duracionMinutos: 50, ventanaCancelacionHoras: null })),
+  planes: [
+    {
+      id: 'plan-mix', studioId: S, nombre: 'Mix 4', tipo: 'MENSUAL', precio: 69, sesiones: null, activo: false,
+      descripcion: '2 clases de Reformer + 2 clases de Yoga o Pilates Fuerza al mes',
+      tiposClaseIds: ['tc-c1', 'tc-c2', 'tc-c3', 'tc-c4', 'tc-c5', 'tc-c6', 'tc-c7'],
+      repartoSesiones: [
+        { id: 'g1', sesiones: 2, tipos: ['tc-c1', 'tc-c2', 'tc-c3', 'tc-c4'] }, { id: 'g2', sesiones: 2, tipos: ['tc-c5', 'tc-c6', 'tc-c7'] },
+      ],
+    },
+    { id: 'plan-pf', studioId: S, nombre: 'Pilates Fuerza 8', tipo: 'MENSUAL', precio: 89, sesiones: null, limiteMensual: 8, activo: false, tiposClaseIds: ['tc-c7'] },
+  ],
+  suscripciones: [
+    { id: 'sus-mix', socioId: SOCIO_ID, planId: 'plan-mix', estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-08-11', fechaFin: '2026-09-11' },
+    { id: 'sus-pf', socioId: SOCIO_ID, planId: 'plan-pf', estado: 'ACTIVA', sesionesRestantes: null, fechaInicio: '2026-08-11', fechaFin: '2026-09-12' },
+  ],
+};
+
+async function montar(page: Page, slug: string, tamano: Tamano, conSocia = true, conCuotas = false) {
   await page.setViewportSize(tamano);
   await page.clock.install({ time: new Date(AHORA) });
-  const f = fx(slug, conSocia);
+  const base = fx(slug, conSocia);
+  const f = conCuotas && base.socia ? {
+    ...base, tiposClase: [...base.tiposClase, ...MIXTA.tipos], planesTarifa: [...base.planesTarifa, ...MIXTA.planes],
+    socia: { ...base.socia, suscripciones: MIXTA.suscripciones },
+  } : base;
   // La red de seguridad PRIMERO: Playwright resuelve la ruta registrada más
   // recientemente, así que las de abajo ganan a esta.
   await page.route('**/api/**', (r) => r.fulfill(json({})));
@@ -408,6 +436,72 @@ for (const slug of ['tentare', 'tentare-carbon']) {
     await page.waitForTimeout(500);
     const datos = await ilegiblesEn(page, 'main');
     expect(datos.out, datos.out.join('\n')).toEqual([]);
+  });
+}
+
+for (const [slug, tamano] of [['tentare', ESCRITORIO], ['tentare-carbon', MOVIL]] as const) {
+  test(`${slug} (${tamano.width}×${tamano.height}): una cuota dice su nombre y una línea; las clases, al desplegarlas`, async ({ page }) => {
+    await montar(page, slug, tamano, true, true);
+    // El saldo por actividad lo cuenta el servidor; aquí, con una sesión de Reformer ya usada. Primero falla: sin dato
+    // no se enseña ninguna cifra.
+    let falla = true;
+    await page.route((u) => u.pathname === '/api/public/mis-bonos', (r) => (falla
+      ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' })
+      : r.fulfill({
+        status: 200, contentType: 'application/json', body: JSON.stringify({
+          movimientos: null, semanas: [{ suscripcionId: 'sus-mix', reparto: [
+            { sesiones: 2, usadas: 1, hasta: '2026-09-11', actividades: 'Reformer' },
+            { sesiones: 2, usadas: 0, hasta: '2026-09-11', actividades: 'Yoga Vinyasa, Yoga Yin o Pilates Fuerza' },
+          ] }],
+        }),
+      })));
+    await page.goto(`/reservar/${slug}?tab=cuenta`);
+    const mix = page.getByRole('article').filter({ hasText: 'Mix 4' });
+    const nombre = mix.getByRole('heading', { name: 'Mix 4', exact: true });
+    await expect(nombre).toBeVisible({ timeout: 150_000 });
+    // La tarjeta entra subiendo (`reserva-card-in`): se mide quieta.
+    await page.waitForTimeout(700);
+
+    // En negrita solo el nombre: la línea de qué incluye va con peso normal, y sin clases ni niveles.
+    const linea = mix.getByText('2 clases de Reformer + 2 clases de Yoga o Pilates Fuerza al mes', { exact: true });
+    await expect(linea).toBeVisible();
+    const peso = (l: typeof linea) => l.evaluate((el) => Number(getComputedStyle(el).fontWeight));
+    expect(await peso(linea)).toBe(400);
+    expect(await peso(nombre)).toBeGreaterThanOrEqual(600);
+    await expect(mix.getByText('Reformer Inicio · Nivel 1')).toBeHidden();
+    await expect(mix.getByText(/Próxima renovación en \d+ días/)).toBeVisible();
+
+    await expect(mix.getByText('No hemos podido contar tus sesiones.')).toBeVisible();
+    await expect(mix.getByText(/Te queda/)).toHaveCount(0);
+    falla = false;
+    await mix.getByRole('button', { name: 'Reintentar' }).click();
+    const saldo = mix.getByTestId('saldo-por-actividad');
+    await expect(saldo).toContainText('Sesiones de este periodo de cobro');
+    await expect(saldo.getByRole('listitem').filter({ hasText: 'Reformer' })).toContainText('Te queda 1 de 2');
+    await expect(saldo.getByRole('listitem').filter({ hasText: 'Pilates Fuerza' })).toContainText('Te quedan 2 de 2');
+
+    const ver = mix.getByRole('button', { name: 'Clases incluidas' });
+    const renovacion = mix.getByText(/Próxima renovación en \d+ días/);
+    const altoCerrada = (await renovacion.boundingBox())!.y;
+    await expect(ver).toHaveAttribute('aria-expanded', 'false');
+    expect(Math.round((await ver.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+    await ver.click();
+    await expect(ver).toHaveAttribute('aria-expanded', 'true');
+    // Desplegar no mueve lo de arriba.
+    expect(Math.abs((await renovacion.boundingBox())!.y - altoCerrada)).toBeLessThanOrEqual(1);
+    await expect(mix.getByText('2 al mes, a elegir entre', { exact: true })).toHaveCount(2);
+    for (const t of MIXTA.tipos) await expect(mix.getByText(t.nombre, { exact: true })).toBeVisible();
+
+    // El resto de cuotas, igual: sin repetir en el título la actividad y el nivel.
+    const pf = page.getByRole('article').filter({ hasText: 'Pilates Fuerza 8' });
+    await expect(pf.getByRole('heading', { name: 'Pilates Fuerza 8', exact: true })).toBeVisible();
+    await expect(pf.getByText('8 clases al mes', { exact: true })).toBeVisible();
+    expect(await peso(pf.getByText('8 clases al mes', { exact: true }))).toBe(400);
+
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(tamano.width);
+    const aa = await ilegiblesEn(page, 'main');
+    expect(aa.out, aa.out.join('\n')).toEqual([]);
   });
 }
 

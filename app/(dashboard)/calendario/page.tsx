@@ -3323,7 +3323,8 @@ export default function Calendario() {
       pestana={pestanaPanel}
       onPestana={setPestanaPanel}
       nClientas={reservasActuales.filter(r => r.estado !== 'CANCELADA' && r.estado !== 'LISTA_ESPERA').length}
-      cifras={cifrasDeClase(reservasActuales)}
+      // Con TODAS las suyas: `reservasActuales` ya viene sin las canceladas y su contador salía siempre a 0.
+      cifras={cifrasDeClase(sesionActual ? reservas.filter(r => r.sesionId === sesionActual.id) : [])}
       conPlazas={spotsActuales.length > 0}
       clientas={
         <>

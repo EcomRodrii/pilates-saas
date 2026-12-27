@@ -7,6 +7,7 @@
 // progreso que miente sobre el saldo de un bono pagado es de las peores cosas
 // que puede hacer esta pantalla.
 
+import { clasesDeCuota, resumenReparto, type ClasesIncluidas } from './planes/reparto-texto.ts';
 import { textoTopes } from './student/saldo-bono.ts';
 import type { PlanTarifa, PlazaFija, Sala, Suscripcion, TipoClase } from './types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from './suscripcion-estado.ts';
@@ -76,8 +77,12 @@ export interface BonoActivo {
     total: number | null;
     caducaEn: string | null;
     textoCaducidad: string | null;
-    /** Cuota con sesiones por actividad: qué incluye, en palabras. */
+    /** Cuota: qué incluye, en una línea. */
     incluye?: string | null;
+    /** Cuota acotada a ciertas clases: cuáles, con su nombre completo. Es el detalle que se despliega. */
+    clasesIncluidas?: ClasesIncluidas[];
+    /** Cuota con sesiones por actividad: la suscripción cuyo saldo por actividad hay que pedir al servidor. */
+    repartoDe?: string;
     /** Ya sin sesiones: se enseña apagado, no se esconde (lo pagó). */
     agotado: boolean;
   }[];
@@ -97,6 +102,12 @@ export function fechaLarga(iso: string, hoy = new Date()): string {
   if (!a || !m || !d) return '';
   const texto = `${d} de ${MESES[m - 1]}`;
   return a === hoy.getFullYear() ? texto : `${texto} de ${a}`;
+}
+
+/** ¿El nombre de la cuota ya dice la actividad? «Pilates Fuerza 4» y «Pilates Fuerza · Multinivel»: sí. */
+function yaNombraLaActividad(plan: string, tipo: string): boolean {
+  const palabras = (t: string) => ` ${t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  return palabras(plan).includes(palabras(tipo.split(' · ')[0]));
 }
 
 /**
@@ -210,16 +221,25 @@ export function bonoActivo(
         ? tiposClase.find(tc => tc.id === tiposB[0])?.nombre ?? null
         : null;
       const estadoB = calcularEstadoSuscripcion(b, p);
+      const nombresTipo = Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre]));
       // Con sesiones por actividad, o sin saldo que contar pero con topes: se dicen, para no llamarlo «sin límite».
-      const incluye = p!.repartoSesiones?.length || b.sesionesRestantes === null
-        ? textoTopes({
-            limiteSemanal: p!.limiteSemanal, limiteMensual: p!.limiteMensual,
-            limitePorTipo: p!.limitePorTipo as Record<string, number> | undefined, reparto: p!.repartoSesiones,
-          }, Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre])))
-        : null;
+      const incluye = p!.repartoSesiones?.length
+        ? resumenReparto(p!.repartoSesiones, p!.descripcion)
+        : b.sesionesRestantes === null
+          ? textoTopes({
+              limiteSemanal: p!.limiteSemanal, limiteMensual: p!.limiteMensual,
+              limitePorTipo: p!.limitePorTipo as Record<string, number> | undefined,
+            }, nombresTipo)
+          : null;
+      // Solo en una cuota, que despliega sus clases: un bono no tiene dónde decir el nivel si se le quita del nombre.
+      const esCuota = p!.tipo === 'MENSUAL';
+      const tipoEnElNombre = nombreTipoB && !(esCuota && yaNombraLaActividad(p!.nombre, nombreTipoB)) ? nombreTipoB : null;
+      const clasesIncluidas = esCuota && !tipoEnElNombre ? clasesDeCuota(p!, nombresTipo) : [];
       return {
         ...(incluye ? { incluye } : {}),
-        nombre: nombreTipoB ? `${p!.nombre} · ${nombreTipoB}` : p!.nombre,
+        ...(p!.repartoSesiones?.length ? { repartoDe: b.id } : {}),
+        ...(clasesIncluidas.length > 0 ? { clasesIncluidas } : {}),
+        nombre: tipoEnElNombre ? `${p!.nombre} · ${tipoEnElNombre}` : p!.nombre,
         restantes: b.sesionesRestantes ?? null,
         total: p!.sesiones ?? null,
         caducaEn: b.fechaFin,
