@@ -163,6 +163,16 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     await B`commit`;
     assert.deepEqual(await c.resultado, { v: 0 });
     await A`commit`;
+
+    // Sin interbloqueo con las altas, que bloquean a la clienta y después la tarifa.
+    await meter('plan_tipos_clase', { plan_id: plan, studio_id: s, tipo_clase_id: mat });
+    await B`begin`; await B`select 1 from public.socios where id = ${socio} for update`;
+    await A`begin`;
+    const d = await esperando(pidA, materializar);
+    await B`select 1 from public.planes_tarifa where id = ${plan} for no key update`;
+    await B`commit`;
+    assert.deepEqual(await d.resultado, { v: 2 });
+    await A`commit`;
   } finally {
     for (const c of [A, B]) await c`rollback`.catch(() => {});
     for (const c of [A, B, mira]) await c.end();

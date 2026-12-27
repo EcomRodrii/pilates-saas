@@ -192,16 +192,31 @@ grant execute on function public.guardar_tarifa(text, jsonb, jsonb, text) to aut
 
 -- El materializador toma TODAS las tarifas de los estudios en juego (una cuota puede asignarse entre medias) ANTES de
 -- la sentencia que decide las reservas. Orden:
--- clases (ya bloqueadas arriba) y después tarifas por id; quien edita una tarifa nunca bloquea clases.
+-- clientas, clases y tarifas, cada grupo por id. Las clientas van primero (candado de clave, el mismo que pide después la
+-- reserva) porque las altas bloquean a la clienta y luego la tarifa. Quien edita una tarifa no bloquea clientas ni clases.
 do $mig$
 declare
   v_def text := pg_get_functiondef('public.materializar_plazas_fijas_interno(integer,text,text[])'::regprocedure);
   v_ancla text := 'order by s.id
    for no key update;';
+  v_antes text := 'perform 1 from sesiones s
+   where s.id in (';
 begin
-  if (length(v_def) - length(replace(v_def, v_ancla, ''))) <> length(v_ancla) then
+  if (length(v_def) - length(replace(v_def, v_ancla, ''))) <> length(v_ancla)
+     or (length(v_def) - length(replace(v_def, v_antes, ''))) <> length(v_antes) then
     raise exception 'materializar_plazas_fijas_interno no es la esperada';
   end if;
+  v_def := replace(v_def, v_antes, 'perform 1 from public.socios as so
+   where so.id in (
+     select pf.socio_id from public.plazas_fijas as pf
+      where pf.estado = ''ACTIVA''
+        and (p_plaza_id is null or pf.id = p_plaza_id)
+        and (p_sesion_ids is null or pf.sala_id in (select s0.sala_id from public.sesiones as s0 where s0.id = any(p_sesion_ids)))
+   )
+   order by so.id
+   for key share;
+
+  ' || v_antes);
   execute replace(v_def, v_ancla, v_ancla || '
 
   perform 1 from public.planes_tarifa as pl
