@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/db/supabase';
 import { cn } from '@/lib/utils';
+import { useRol, puedeGestionarClientas } from '@/lib/permisos';
+import { COLUMNAS_DESENLACE, desenlaceDeCancelacion, type ReservaCancelada } from '@/lib/reservas/desenlace-cancelacion';
 
 interface EventoReserva {
   id: number;
@@ -64,6 +66,39 @@ function resumen(e: EventoReserva): string {
   return cambios.join(' · ') || 'Reserva actualizada';
 }
 
+const esCancelacion = (e: EventoReserva) => e.operacion === 'UPDATE' && e.despues?.estado === 'CANCELADA';
+
+/** Qué pasó con la sesión de cada cancelada, leído de la reserva tal como está hoy. Si algo no se lee, no se dice nada. */
+async function leerDesenlaces(cancelaciones: EventoReserva[]): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
+  const ids = [...new Set(cancelaciones.map(e => e.reserva_id))];
+  if (ids.length === 0) return out;
+  const [reservas, recuperaciones] = await Promise.all([
+    supabase.from('reservas').select(COLUMNAS_DESENLACE).in('id', ids),
+    supabase.from('recuperaciones').select('usada_en_reserva_id').eq('estado', 'USADA').in('usada_en_reserva_id', ids),
+  ]);
+  // Sin saber si hay una recuperación gastada, «no consta» podría ser falso.
+  if (reservas.error || recuperaciones.error) return out;
+  const porId = new Map((reservas.data as unknown as Array<ReservaCancelada & { id: string; sesiones: { cancelada: boolean | null } | null }>)
+    .map(r => [r.id, r]));
+  const gastadas = new Set((recuperaciones.data ?? []).map(r => (r as { usada_en_reserva_id: string }).usada_en_reserva_id));
+  const vistas = new Set<string>();
+  // Los apuntes llegan del más nuevo al más antiguo: el desenlace es de la última cancelación de cada reserva.
+  for (const e of cancelaciones) {
+    const r = porId.get(e.reserva_id);
+    if (!r || vistas.has(e.reserva_id)) continue;
+    vistas.add(e.reserva_id);
+    const antes = e.antes?.estado;
+    const texto = desenlaceDeCancelacion(r, {
+      claseCancelada: r.sesiones?.cancelada === true,
+      recuperacionSinDevolver: gastadas.has(r.id),
+      teniaPlaza: typeof antes === 'string' ? antes !== 'LISTA_ESPERA' && antes !== 'PENDIENTE_APROBACION' : null,
+    });
+    if (texto) out.set(e.id, texto);
+  }
+  return out;
+}
+
 function actorLegible(e: EventoReserva): string {
   if (e.actor_tipo === 'SISTEMA') return 'Sistema';
   if (e.actor_tipo === 'SOCIA') return 'Cliente';
@@ -76,6 +111,10 @@ function actorLegible(e: EventoReserva): string {
 
 export function HistorialEventosReservas({ socioId, sesionId, className, rotulo, ocultarVacio }: HistorialEventosProps) {
   const [eventos, setEventos] = useState<EventoReserva[]>([]);
+  const [desenlaces, setDesenlaces] = useState<Map<number, string>>(new Map());
+  // Las recuperaciones no las lee una instructora: sin ellas no se puede afirmar qué pasó con la sesión.
+  const rol = useRol();
+  const conDesenlace = puedeGestionarClientas(rol);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(false);
 
@@ -105,6 +144,13 @@ export function HistorialEventosReservas({ socioId, sesionId, className, rotulo,
     return () => { vivo = false; };
   }, [socioId, sesionId]);
 
+  useEffect(() => {
+    if (!conDesenlace) return;
+    let vivo = true;
+    void leerDesenlaces(eventos.filter(esCancelacion)).then(d => { if (vivo) setDesenlaces(d); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [eventos, conDesenlace]);
+
   if (ocultarVacio && (cargando || error || eventos.length === 0)) return null;
 
   return (
@@ -117,6 +163,9 @@ export function HistorialEventosReservas({ socioId, sesionId, className, rotulo,
               {eventos.map(e => (
                 <li key={e.id} className="py-2 first:pt-0 last:pb-0">
                   <p className="text-[13px] font-medium text-foreground">{[rotulo?.(e), resumen(e)].filter(Boolean).join(' — ')}</p>
+                  {conDesenlace && esCancelacion(e) && desenlaces.has(e.id) && (
+                    <p className="mt-0.5 text-[12px] text-foreground">{desenlaces.get(e.id)}</p>
+                  )}
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(e.ocurrido_en))}
                     {' · '}{actorLegible(e)}

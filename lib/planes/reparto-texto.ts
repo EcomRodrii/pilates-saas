@@ -28,13 +28,15 @@ export function etiquetasDeFilas(grupos: readonly { tipos: readonly string[] }[]
   return grupos.map((g) => {
     const cortas = [...new Set(g.tipos.map((t) => nombres.get(t)).filter((n): n is string => !!n).map(sinNivel))];
     const ajenas = [...nombres].filter(([id]) => !g.tipos.includes(id)).map(([, n]) => sinNivel(n));
-    if (cortas.some((c) => ajenas.includes(c))) return actividadesDe(g.tipos, nombres);
+    // Un nombre corto que además es, o empieza, otra actividad no cubierta se leería como si la incluyera.
+    const pisa = (corto: string) => ajenas.some((a) => `${a} `.startsWith(`${corto} `));
+    if (cortas.some(pisa)) return actividadesDe(g.tipos, nombres);
     if (cortas.length > 1) {
       const palabras = cortas.map((n) => n.split(' '));
       let i = 0;
       while (palabras.every((p) => i < p.length && p[i] === palabras[0][i])) i++;
       const comun = palabras[0].slice(0, i).join(' ');
-      if (i && !NO_NOMBRAN.has(palabras[0][i - 1].toLowerCase()) && ajenas.every((a) => !`${a} `.startsWith(`${comun} `))) return comun;
+      if (i && !NO_NOMBRAN.has(palabras[0][i - 1].toLowerCase()) && !pisa(comun)) return comun;
     }
     return enLista(cortas, 'o');
   });

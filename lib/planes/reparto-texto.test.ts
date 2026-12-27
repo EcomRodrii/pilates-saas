@@ -82,6 +82,11 @@ test('saldo: si el estudio tiene otra que empieza igual y la cuota no la cubre, 
   assert.deepEqual(etiquetasDeFilas([{ tipos: ['b', 'j'] }], nombres), ['Reformer Basic o Reformer Jump']);
 });
 
+test('saldo: un nombre corto tampoco puede ser el principio de una que la cuota no cubre', () => {
+  const nombres = new Map(Object.entries({ u: 'Reformer · Nivel 1', d: 'Reformer · Nivel 2', j: 'Reformer Jumpboard' }));
+  assert.deepEqual(etiquetasDeFilas([{ tipos: ['u', 'd'] }], nombres), ['Reformer · Nivel 1 o Reformer · Nivel 2']);
+});
+
 test('saldo: un nivel que la cuota no cubre no se esconde tras el nombre corto', () => {
   const nombres = new Map(Object.entries({ u: 'Reformer · Nivel 1', d: 'Reformer · Nivel 2', y: 'Yoga' }));
   assert.deepEqual(etiquetasDeFilas([{ tipos: ['u'] }], nombres), ['Reformer · Nivel 1']);

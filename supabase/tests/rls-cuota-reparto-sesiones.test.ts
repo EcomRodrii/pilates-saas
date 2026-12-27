@@ -6,6 +6,7 @@ import {
   clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 import { leerRepartoDeSocia } from '../../lib/student/mis-bonos-servidor.ts';
+import { COLUMNAS_DESENLACE, desenlaceDeCancelacion, type ReservaCancelada } from '../../lib/reservas/desenlace-cancelacion.ts';
 
 const admin = clienteAdminLocal();
 
@@ -557,6 +558,21 @@ test('saldo de «Mi cuenta» y de la ficha: reservar lo gasta, cancelar a tiempo
       assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['1/2', '0/2'] }]);
       await c.cancelar(reserva);
       assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['0/2', '0/2'] }]);
+
+      // Lo que el historial dice de cada cancelada sale de la fila real que deja la base, y cuadra con el saldo.
+      const desenlace = async (id: string) => {
+        const { data, error } = await admin.from('reservas').select(COLUMNAS_DESENLACE).eq('id', id).single();
+        assert.ok(!error, error?.message);
+        const r = data as unknown as ReservaCancelada & { sesiones: { cancelada: boolean | null } };
+        return desenlaceDeCancelacion(r, { claseCancelada: r.sesiones.cancelada === true, recuperacionSinDevolver: false, teniaPlaza: true });
+      };
+      assert.equal(await desenlace(reserva), 'Sesión devuelta a su cuota · a tiempo');
+      const { error: e1 } = await admin.from('planes_tarifa').update({ cancelacion_tardia_gasta_clase: true }).eq('studio_id', c.studioId);
+      assert.ok(!e1, e1?.message);
+      const tarde = await c.si('reformer', dia(4));
+      await c.cancelar(tarde, 0.5);
+      assert.deepEqual(await ficha(c.studioId), [{ sus, filas: ['1/2', '0/2'] }]);
+      assert.equal(await desenlace(tarde), 'Sesión no devuelta: cuenta en su cuota · fuera de plazo');
 
       // Con el estudio de otra sesión no hay ni suscripción ni saldo, tampoco preguntando a la función directamente.
       assert.deepEqual(await ficha(ajeno.studioId), []);
