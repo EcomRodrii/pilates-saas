@@ -8,7 +8,7 @@ const noExiste = () => Object.assign(new Error('no such'), { code: 'resource_mis
 /** Base y Stripe simulados: dos cuentas conectadas ficticias, con los pagos repartidos. */
 function deps(pagos: string[], cuentas: Record<string, Record<string, string | null>>, fallan: string[] = []): DepsClientesStripe {
   return {
-    async paginaDePagos(desde, hasta) { return pagos.slice(desde, hasta + 1); },
+    paginasDePagos: [async (desde, hasta) => pagos.slice(desde, hasta + 1)],
     async clienteDelPago(pago, cuenta) {
       if (fallan.includes(pago)) throw new Error('timeout');
       if (!(pago in (cuentas[cuenta] ?? {}))) throw noExiste();
@@ -35,7 +35,7 @@ test('un fallo, un pago que no aparece o un listado ilegible nunca se dan por co
   assert.deepEqual(cortado.clientes.map(c => c.ref), ['cus_a']);
   assert.match(cortado.sinComprobar!, /1 de sus pagos/);
   assert.ok((await clientesDeSusPagos(deps(['pi_x'], estudio), CUENTAS)).sinComprobar);
-  const roto = { ...deps([], estudio), paginaDePagos: async () => { throw new Error('bd'); } };
+  const roto = { ...deps([], estudio), paginasDePagos: [async (): Promise<string[]> => { throw new Error('bd'); }] };
   assert.ok((await clientesDeSusPagos(roto, CUENTAS)).sinComprobar);
 });
 

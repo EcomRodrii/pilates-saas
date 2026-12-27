@@ -52,12 +52,14 @@ let previos: Pendiente[] = [];
 let cuentas: { stripe_account_id: string | null; stripe_account_id_anterior: string | null };
 let yaSuprimida: boolean;
 let guardado: { terceros_pendientes: Pendiente[] } | undefined;
+const anotados: Pendiente[][] = [];
 const responder = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { status: 200, headers: { 'content-type': 'application/json' } });
 
 function filas(tabla: string, q: URLSearchParams): unknown[] {
   switch (tabla) {
     case 'studios': return q.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba', ...cuentas }];
     case 'recibos': return Object.keys(pagos).map(id => ({ id, stripe_payment_intent_id: id }));
+    case 'pagos_clase': case 'compras_plan_abiertas': return [];
     // La consulta «¿figura en otra ficha?»: ninguna.
     case 'socios': return q.get('stripe_customer_id') ? [] : [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: yaSuprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: yaSuprimida ? null : 'cus_prueba' }];
     case 'supresiones': return [{ terceros_pendientes: previos }];
@@ -72,6 +74,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   if (url.pathname.startsWith('/auth/')) return responder({ keys: [] });
   if (url.pathname.startsWith('/storage/') || url.pathname.startsWith('/rest/v1/rpc/')) return responder([]);
   const tabla = url.pathname.replace('/rest/v1/', '');
+  if (tabla === 'supresiones' && init.method === 'POST') { anotados.push(JSON.parse(String(init.body)).terceros_pendientes); return responder([]); }
   if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([]); }
   const r = filas(tabla, url.searchParams);
   // `maybeSingle`/`single` piden un objeto, no una lista.
@@ -170,4 +173,10 @@ test('repetir con la lista anotada vacía vuelve a comprobar sus pagos antes de 
   const r = await borrar({ suprimida: true, actual: 'acct_b', cliente: {}, pendiente: { ...anotado(null), tercero: 'ninguno' } });
   assert.equal(r.completa, false);
   pagos = {};
+});
+
+test('antes de borrar queda anotado que sus pagos están sin comprobar: un corte no parece terminado', async () => {
+  anotados.length = 0;
+  await borrar({ suprimida: false, actual: 'acct_a', cliente: { acct_a: 'vivo' }, pendiente: { ...anotado(null), tercero: 'ninguno' } });
+  assert.ok(anotados[0].some(p => p.tercero === 'stripe_customer' && p.ref === ''));
 });

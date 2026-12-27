@@ -100,7 +100,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo completar la supresión' }, { status: 500 });
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
-    const { pendientes } = await borrarTerceros(admin, sesion.studioId, socioId, previos);
+    const porRepasar = unirPendientes(previos, [sinComprobar()]);
+    if (!await anotarPendientes(admin, sesion.studioId, socioId, porRepasar)) return errorAlAnotar();
+    const { pendientes } = await borrarTerceros(admin, sesion.studioId, socioId, porRepasar);
     return respuesta(pendientes, { yaEstaba: true });
   }
 
@@ -149,12 +151,9 @@ export async function POST(req: NextRequest) {
   const marca = { motivo: 'Borrado sin terminar', en: new Date().toISOString() };
   if (socia.stripe_customer_id) anotar.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
   if (socia.auth_user_id) anotar.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
-  const porHacer = unirPendientes(previos, anotar);
-  const { error: errAnotar } = await admin.from('supresiones').upsert(
-    { studio_id: sesion.studioId, socio_id: socioId, origen: 'panel', terceros_pendientes: porHacer },
-    { onConflict: 'studio_id,socio_id' },
-  );
-  if (errAnotar) return NextResponse.json({ error: 'No se pudo registrar la supresión. Vuelve a intentarlo.' }, { status: 500 });
+  // La marca sin `ref` solo desaparece cuando la comprobación de sus pagos termina y se guarda.
+  const porHacer = unirPendientes(previos, [...anotar, sinComprobar()]);
+  if (!await anotarPendientes(admin, sesion.studioId, socioId, porHacer)) return errorAlAnotar();
 
   // 5) La supresión en sí, en una transacción.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio', {
@@ -176,6 +175,19 @@ export async function POST(req: NextRequest) {
   return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido });
 }
 
+const sinComprobar = (): TerceroPendiente =>
+  ({ tercero: 'stripe_customer', ref: '', cuenta: null, motivo: 'Sin terminar de comprobar sus pagos en Stripe', en: new Date().toISOString() });
+
+const errorAlAnotar = () => NextResponse.json({ error: 'No se pudo registrar la supresión. Vuelve a intentarlo.' }, { status: 500 });
+
+async function anotarPendientes(admin: SupabaseClient, studioId: string, socioId: string, pendientes: TerceroPendiente[]) {
+  const { error } = await admin.from('supresiones').upsert(
+    { studio_id: studioId, socio_id: socioId, origen: 'panel', terceros_pendientes: pendientes },
+    { onConflict: 'studio_id,socio_id' },
+  );
+  return !error;
+}
+
 async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: string, anotados: TerceroPendiente[]) {
   const pendientes: TerceroPendiente[] = [];
   const marca = (motivo: string): TerceroPendiente => ({ tercero: 'stripe_customer', ref: '', cuenta: null, motivo, en: new Date().toISOString() });
@@ -190,14 +202,20 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
     pendientes.push(marca('No se pudo leer la cuenta de Stripe del estudio'));
   } else {
     const stripe = stripeSiSePuede();
-    const hallados = await clientesDeSusPagos({
-      async paginaDePagos(desde, hasta) {
-        const { data, error } = await admin.from('recibos').select('id, stripe_payment_intent_id')
-          .eq('studio_id', studioId).eq('socio_id', socioId).not('stripe_payment_intent_id', 'is', null)
-          .order('id').range(desde, hasta);
+    const dePago = (tabla: 'recibos' | 'pagos_clase' | 'compras_plan_abiertas', columna: string) =>
+      async (desde: number, hasta: number) => {
+        const { data, error } = await admin.from(tabla).select(columna)
+          .eq('studio_id', studioId).eq('socio_id', socioId).not(columna, 'is', null)
+          .order(columna).range(desde, hasta);
         if (error) throw new Error(error.message);
-        return (data ?? []).map(r => r.stripe_payment_intent_id as string);
-      },
+        return ((data ?? []) as unknown as Record<string, string>[]).map(f => f[columna]);
+      };
+    const hallados = await clientesDeSusPagos({
+      paginasDePagos: [
+        dePago('recibos', 'stripe_payment_intent_id'),
+        dePago('pagos_clase', 'payment_intent_id'),
+        dePago('compras_plan_abiertas', 'payment_intent_id'),
+      ],
       async clienteDelPago(pago, cuenta) {
         if (!stripe.cliente) throw new Error(stripe.motivo);
         const pi = await stripe.cliente.paymentIntents.retrieve(pago, undefined, { stripeAccount: cuenta });
@@ -206,18 +224,13 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
     }, cuentas);
     for (const c of hallados.clientes) clientes.set(c.ref, c.cuenta);
     if (hallados.sinComprobar) pendientes.push(marca(hallados.sinComprobar));
-    else if (cuentas.length === 0) {
-      // Sin cuenta conectada no hay dónde mirar sus pagos: si tiene alguno, no está comprobado.
-      const { data, error } = await admin.from('recibos').select('id')
-        .eq('studio_id', studioId).eq('socio_id', socioId).not('stripe_payment_intent_id', 'is', null).limit(1);
-      if (error || data?.length) pendientes.push(marca('El estudio no tiene cuenta de Stripe conectada'));
-    }
   }
 
   for (const [ref, cuenta] of clientes) {
     // Un cliente que también figura en OTRA ficha no se borra solo: lo mira una persona.
     const { data: otra, error } = await admin.from('socios').select('id')
-      .eq('studio_id', studioId).eq('stripe_customer_id', ref).neq('id', socioId).limit(1);
+      // Sin filtrar por estudio: dos sedes pueden compartir cuenta de Stripe.
+      .eq('stripe_customer_id', ref).neq('id', socioId).limit(1);
     const p = error || otra?.length
       ? { ...marca(error ? 'No se pudo comprobar a quién pertenece' : 'El cliente de Stripe figura también en otra ficha'), ref, cuenta }
       : await borrarClienteStripe(admin, studioId, ref, cuenta);

@@ -5,8 +5,8 @@
 import { stripeYaNoExiste, type TerceroPendiente } from './terceros-supresion.ts';
 
 export interface DepsClientesStripe {
-  /** Una página de PaymentIntents de sus recibos (estudio + socia). Lanza si no se puede leer. */
-  paginaDePagos(desde: number, hasta: number): Promise<string[]>;
+  /** Una por sitio donde queda un PaymentIntent suyo (estudio + socia). Cada una pagina y lanza si no puede leer. */
+  paginasDePagos: ((desde: number, hasta: number) => Promise<string[]>)[];
   /** Cliente de ese pago en esa cuenta conectada (null = pago sin cliente). Lanza el error de Stripe. */
   clienteDelPago(paymentIntentId: string, cuenta: string): Promise<string | null>;
 }
@@ -20,10 +20,12 @@ export async function clientesDeSusPagos(
 ): Promise<{ clientes: ClienteStripe[]; sinComprobar: string | null }> {
   const pagos = new Set<string>();
   try {
-    for (let desde = 0; ; desde += tamPagina) {
-      const pagina = await deps.paginaDePagos(desde, desde + tamPagina - 1);
-      for (const p of pagina) if (p) pagos.add(p);
-      if (pagina.length < tamPagina) break;
+    for (const leer of deps.paginasDePagos) {
+      for (let desde = 0; ; desde += tamPagina) {
+        const pagina = await leer(desde, desde + tamPagina - 1);
+        for (const p of pagina) if (p) pagos.add(p);
+        if (pagina.length < tamPagina) break;
+      }
     }
   } catch {
     return { clientes: [], sinComprobar: 'No se han podido leer sus pagos para buscar sus clientes de Stripe' };
