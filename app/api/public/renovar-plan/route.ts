@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { CODIGO_CONDICIONES_PENDIENTES, MENSAJE_CONDICIONES } from '@/lib/student/condiciones-pendientes';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { cobroDeReciboEnServidor } from '@/lib/billing/cobro-recibo-alumna-servidor';
@@ -204,6 +205,16 @@ export async function POST(req: NextRequest) {
     // Con el modo de prueba no se crea la renovación: sin pago abierto, el cobro diario la cobraría sola al apagarlo.
     const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
     if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
+    // Hasta aquí lo que ya se debía se ha reutilizado y se paga sin más. Lo que se crea ahora es una compra NUEVA:
+    // pide las condiciones del estudio, como cualquier otra. Lo lee el servidor; el cuerpo no decide nada.
+    const { data: ficha, error: fichaErr } = await admin
+      .from('socios').select('aceptacion_fecha').eq('id', socioId).eq('studio_id', body.studioId).maybeSingle();
+    if (fichaErr || !ficha) {
+      return NextResponse.json({ error: MENSAJE_CONDICIONES, codigo: CODIGO_CONDICIONES_PENDIENTES }, { status: 503 });
+    }
+    if (!ficha.aceptacion_fecha) {
+      return NextResponse.json({ error: MENSAJE_CONDICIONES, codigo: CODIGO_CONDICIONES_PENDIENTES }, { status: 409 });
+    }
     const { error: insErr } = await admin.from('recibos').insert({
       id, studio_id: body.studioId, socio_id: socioId, suscripcion_id: sus.id,
       concepto: `Renovación ${plan.nombre}`, importe: plan.precio, estado: 'PENDIENTE',

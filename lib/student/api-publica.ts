@@ -6,6 +6,7 @@
 // que la app no lo descargue entero en cada pantalla por una cabecera.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CODIGO_CONDICIONES_PENDIENTES, condicionesAceptadas } from '@/lib/student/condiciones-pendientes';
 import { CABECERA_CUENTA_PREVISTA } from '@/lib/auth/cuenta-prevista';
 import { avisarSiEsOtraCuenta, cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { supabasePortal } from '@/lib/db/supabase-portal';
@@ -95,12 +96,19 @@ export async function cargarAforoPublico(
 // en servidor.
 export async function prepararRenovacionPlan(studioId: string): Promise<{ reciboId: string } | { error: string; codigo?: string }> {
   try {
-    const res = await fetch('/api/public/renovar-plan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
-      body: JSON.stringify({ studioId }),
-    });
-    const data = await res.json().catch(() => null) as { reciboId?: string; error?: string; codigo?: string } | null;
+    // La misma credencial en los dos intentos: el reintento no puede salir en nombre de otra cuenta.
+    const auth = await portalAuthHeader();
+    const pedir = async () => {
+      const res = await fetch('/api/public/renovar-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify({ studioId }),
+      });
+      return { res, data: await res.json().catch(() => null) as { reciboId?: string; error?: string; codigo?: string } | null };
+    };
+    let { res, data } = await pedir();
+    // Solo si el servidor dice que es una compra nueva sin condiciones: se piden y, aceptadas, se prepara. Lo que ya se debe no pasa por aquí.
+    if (res.status === 409 && data?.codigo === CODIGO_CONDICIONES_PENDIENTES && await condicionesAceptadas()) ({ res, data } = await pedir());
     // `codigo`: el motivo por CÓDIGO cuando el servidor lo da (p. ej. `cuota-en-pausa`, 409), para traducirlo sin
     // comparar frases.
     if (!res.ok || !data?.reciboId) return { error: data?.error ?? 'No se ha podido preparar la renovación.', ...(data?.codigo ? { codigo: data.codigo } : {}) };

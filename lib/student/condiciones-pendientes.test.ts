@@ -147,3 +147,24 @@ test('cada camino de reservar o comprar de la app pasa por la puerta, y la hoja 
   }
   assert.match(leer('../../components/student/GuardiaSesion.tsx'), /<CondicionesPendientes \/>\{children\}/);
 });
+
+test('la app: ante «pendientes» pide las condiciones, reintenta con la misma credencial y, si no se aceptan, no paga', async (t) => {
+  const { prepararRenovacionPlan } = await import('./api-publica.ts');
+    let preguntas = 0;
+  let acepta = false;
+  const pedidas: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (_u: string, init: RequestInit) => {
+    pedidas.push(init.headers);
+    return acepta && pedidas.length > 2
+      ? Response.json({ reciboId: 'rec-nuevo' })
+      : Response.json({ error: 'pendientes', codigo: 'CONDICIONES_PENDIENTES' }, { status: 409 });
+  });
+  const quitar = registrarPuertaCondiciones(async () => { preguntas += 1; return acepta; });
+  assert.ok('error' in await prepararRenovacionPlan('studio-ficticio'));
+  assert.equal(pedidas.length, 1);
+  acepta = true;
+  assert.deepEqual(await prepararRenovacionPlan('studio-ficticio'), { reciboId: 'rec-nuevo' });
+  assert.equal(preguntas, 2);
+  assert.deepEqual(pedidas[1], pedidas[2]);
+  quitar();
+});

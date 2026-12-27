@@ -5,6 +5,9 @@ export interface SinAceptar { id: string; nombre: string; privacidad: string; te
 
 export const MENSAJE_CONDICIONES = 'Para continuar hay que comprobar que has aceptado las condiciones del estudio. Inténtalo de nuevo.';
 
+/** Lo contesta el servidor cuando va a crear una compra nueva y la ficha no las ha aceptado. */
+export const CODIGO_CONDICIONES_PENDIENTES = 'CONDICIONES_PENDIENTES';
+
 type Puerta = () => Promise<boolean>;
 let puerta: Puerta | null = null;
 let enCurso: Promise<boolean> | null = null;
