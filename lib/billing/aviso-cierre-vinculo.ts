@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Database } from '@/lib/db-types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 // Rutas relativas: lo carga estado-panel, que prueba `node --test`.
@@ -144,9 +145,10 @@ export async function permisoDeCierre(
     return {
       tipo: 'cumplido',
       cerrar: async () => {
-        const { data, error } = await admin.rpc('cerrar_gratis_vinculada', {
-          p_studio: p.studioId, p_owner: p.ownerId, p_cierra_el: p.cierraEl, p_ciclo: ciclo,
-        });
+        const args: Database['public']['Functions']['cerrar_gratis_vinculada']['Args'] = {
+          p_studio: p.studioId, p_owner: p.ownerId!, p_cierra_el: p.cierraEl, p_ciclo: ciclo,
+        };
+        const { data, error } = await admin.rpc('cerrar_gratis_vinculada', args);
         if (error) noSePuede('no se ha podido cerrar', error);
         return !error && data === true;
       },

@@ -16861,5 +16861,16 @@ export type Database = {
         Update: InterruptorCierreVinculoUpdate;
       };
     };
+    Functions: {
+      cerrar_gratis_vinculada: {
+        Args: {
+          p_studio: string;
+          p_owner: string;
+          p_cierra_el: string;
+          p_ciclo: number;
+        };
+        Returns: boolean;
+      };
+    };
   };
 };

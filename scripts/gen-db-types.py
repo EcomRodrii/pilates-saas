@@ -280,6 +280,20 @@ for name in order:
     out.append(f'        Update: {pascal_name}Update;')
     out.append('      };')
 out.append('    };')
+# Funciones: el script no las deduce del SQL. Aquí van, a mano y con la firma de su migración, las que se quieren tipadas.
+FUNCIONES_MANUALES = {
+    'cerrar_gratis_vinculada': (  # (p_studio text, p_owner uuid, p_cierra_el date, p_ciclo bigint) returns boolean
+        {'p_studio': 'string', 'p_owner': 'string', 'p_cierra_el': 'string', 'p_ciclo': 'number'}, 'boolean'),
+}
+out.append('    Functions: {')
+for nombre, (args, devuelve) in FUNCIONES_MANUALES.items():
+    out.append(f'      {nombre}: {{')
+    out.append('        Args: {')
+    out.extend(f'          {a}: {t};' for a, t in args.items())
+    out.append('        };')
+    out.append(f'        Returns: {devuelve};')
+    out.append('      };')
+out.append('    };')
 out.append('  };')
 out.append('};')
 
