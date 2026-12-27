@@ -26,6 +26,8 @@ let pagos: Record<string, string> = {};
 let titulares: Record<string, Record<string, string>> = {};
 let fallaAlGuardar = false;
 let compraSinFicha = false;
+// Lo que la función de base de datos anota dentro de su transacción.
+let anotaLaFuncion: Pendiente[] = [];
 const rpcs: string[] = [];
 const eliminados = new Set<string>();
 let alEmpezar: Record<string, 'vivo' | 'borrado'> = {};
@@ -82,7 +84,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   assert.equal(url.hostname, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname, `petición no prevista a ${url.hostname}`);
   if (url.pathname.startsWith('/auth/v1/user')) return responder({ id: USUARIA, email: 'duena@estudio-prueba.es', role: 'authenticated', aud: 'authenticated', factors: [] });
   if (url.pathname.startsWith('/auth/')) return responder({ keys: [] });
-  if (url.pathname.startsWith('/rest/v1/rpc/')) rpcs.push(url.pathname.split('/').pop()!);
+  if (url.pathname.startsWith('/rest/v1/rpc/')) { rpcs.push(url.pathname.split('/').pop()!); previos = [...previos, ...anotaLaFuncion]; }
   if (url.pathname.startsWith('/storage/') || url.pathname.startsWith('/rest/v1/rpc/')) return responder([]);
   const tabla = url.pathname.replace('/rest/v1/', '');
   if (tabla === 'supresiones' && init.method === 'PATCH' && fallaAlGuardar) return new Response(JSON.stringify({ message: 'fallo simulado' }), { status: 500 });
@@ -220,3 +222,13 @@ test('supresión y pendientes van en una sola función de base de datos, sin fil
   await borrar(limpio());
   assert.ok(rpcs.includes('anonimizar_socio_con_pendientes') && !rpcs.includes('anonimizar_socio'));
 });
+
+for (const suprimida of [false, true]) {
+  test(`lo que anota la función no se pierde al guardar (${suprimida ? 'repetición' : 'borrado nuevo'})`, async () => {
+    anotaLaFuncion = [{ ...anotado(null), ref: 'compra:pi_invitada' }];
+    const r = await borrar({ ...limpio(), suprimida, pendiente: { ...anotado(null), tercero: 'ninguno' } });
+    assert.equal(r.completa, false);
+    assert.ok(r.pendientes.some(p => p.ref === 'compra:pi_invitada'));
+    anotaLaFuncion = [];
+  });
+}

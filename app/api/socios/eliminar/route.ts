@@ -100,7 +100,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo completar la supresión' }, { status: 500 });
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
-    const { pendientes, anotado } = await borrarTerceros(admin, sesion.studioId, socioId, previos);
+    const enBase = await leerPendientes(admin, sesion.studioId, socioId);
+    if (!enBase) return errorAlReleer();
+    const { pendientes, anotado } = await borrarTerceros(admin, sesion.studioId, socioId, unirPendientes(previos, enBase));
     return respuesta(pendientes, { yaEstaba: true }, anotado);
   }
 
@@ -160,11 +162,25 @@ export async function POST(req: NextRequest) {
   const marca = { motivo: 'Borrado sin terminar', en: new Date().toISOString() };
   if (socia.stripe_customer_id) anotados.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
   if (socia.auth_user_id) anotados.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
+  // La función anota dentro de su transacción (p. ej. las compras sin ficha): hay que releerlo o se sobrescribiría.
+  const enBase = await leerPendientes(admin, sesion.studioId, socioId);
+  if (!enBase) return errorAlReleer();
   const { pendientes, cuentaConservada, anotado } = await borrarTerceros(
-    admin, sesion.studioId, socioId, unirPendientes(previos, anotados));
+    admin, sesion.studioId, socioId, unirPendientes(unirPendientes(previos, anotados), enBase));
 
   return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido }, anotado);
 }
+
+async function leerPendientes(admin: SupabaseClient, studioId: string, socioId: string): Promise<TerceroPendiente[] | null> {
+  const { data, error } = await admin.from('supresiones').select('terceros_pendientes')
+    .eq('studio_id', studioId).eq('socio_id', socioId).maybeSingle();
+  if (error) return null;
+  return Array.isArray(data?.terceros_pendientes) ? (data.terceros_pendientes as TerceroPendiente[]) : [];
+}
+
+const errorAlReleer = () => NextResponse.json(
+  { error: 'Sus datos se han borrado del estudio, pero no se ha podido comprobar lo que queda. Vuelve a repetir la eliminación.' },
+  { status: 500 });
 
 async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: string, anotados: TerceroPendiente[]) {
   const pendientes: TerceroPendiente[] = [];

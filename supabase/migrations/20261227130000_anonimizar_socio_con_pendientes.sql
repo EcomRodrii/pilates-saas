@@ -48,7 +48,8 @@ begin
       from (
         select coalesce(p.payment_intent_id, p.id) as ref from public.pagos_clase p
          where p.studio_id = p_studio_id and p.socio_id is null and p.pagador = v_pagador
-           and p.estado not in ('ABIERTO', 'CANCELADO')
+           -- Una abierta con PaymentIntent puede estar ya cobrada: cuenta.
+           and p.estado <> 'CANCELADO' and (p.estado <> 'ABIERTO' or p.payment_intent_id is not null)
         union
         select c2.payment_intent_id from public.compras_plan_abiertas c2
          where c2.studio_id = p_studio_id and c2.socio_id is null and c2.pagador = v_pagador
