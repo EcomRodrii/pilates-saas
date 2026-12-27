@@ -127,6 +127,7 @@ const ICONO_POR_EVENTO: Record<string, string> = {
   'reserva.recordatorio_24h': 'reloj',
   'reserva.recordatorio_1h': 'reloj',
   'reserva.cancelada': 'cerrar',
+  'reserva.cancelada_baja': 'cerrar',
   'clase.cancelada': 'cerrar',
   'clase.modificada': 'calendario',
   'clase.sustituta': 'instructoras',

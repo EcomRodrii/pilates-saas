@@ -11,6 +11,7 @@ import type { Ejemplo } from '@/lib/ayuda/ejemplos';
 import type { PlanTarifa, TipoPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { nombrePeriodo } from '@/lib/bono-logic';
+import { useStudio } from '@/lib/studio-context';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
   resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
@@ -212,6 +213,7 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   tocar: () => void;
 }) {
   const [d, setD] = useState<DisponibilidadPanel | null>(null);
+  const { studio } = useStudio();
   useEffect(() => {
     if (!planId) return;
     let vivo = true;
@@ -290,6 +292,12 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
                 encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
                 mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Solo con tope semanal se cuentan 6 semanas.'}
               </p>
+              {/* I-117: el máximo de clases va por mes natural y el aforo por periodo de cobro; solo cuadran cobrando el día 1. */}
+              {form.controlaCapacidad && studio && !studio.cobroDia1Activo && (
+                <p role="status" data-testid="aforo-sin-cobro-dia-1" className="text-[12px] text-warning mt-1">
+                  Para que el cálculo cuadre, cobra las cuotas el día 1 (Configuración → Cobros). Si no, una clienta puede usar el máximo de dos meses dentro de un mismo periodo y contarse de menos.
+                </p>
+              )}
             </div>
           </div>
         </div>

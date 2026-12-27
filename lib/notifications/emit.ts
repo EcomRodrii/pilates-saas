@@ -180,7 +180,7 @@ export async function emitirReservaCancelada(
                           ? ' No se pudo cobrar el cambio de plan: vuelves a tu plan anterior, y esta clase no entra en él.'
                           : '';
     await publish({
-      type: EVENTOS.RESERVA_CANCELADA, studioId: p.studioId,
+      type: p.motivo === 'baja_cuota' ? EVENTOS.RESERVA_CANCELADA_BAJA : EVENTOS.RESERVA_CANCELADA, studioId: p.studioId,
       data: { ...ctx, socioId: p.socioId, motivoTexto },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `reserva-cancelada:${p.reservaId}`,
