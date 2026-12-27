@@ -74,6 +74,7 @@ import {
   clasificarCodigo, idReservaDeIntento, ocurrenciasDeLaFranja, resumirLote,
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
+import { yaApuntada } from '../reservas/ya-apuntada.ts';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
@@ -3317,12 +3318,15 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
 
   // Ya está en la espera de ESTA clase: no va a reservar, mira con qué entraría. Va antes del tope de reservas a la vez
   // (ese es para reservar) y del `ya-reservada`, que acababa en «sin datos» y la ficha afirmaba «Incluida en tu cuota».
-  const espera = !ev.puede && ev.codigo === 'ya-reservada' ? await esperaEnLaClase(admin, p.studioId, p.sesionId, p.socioId) : null;
+  // `evaluar_reserva` mira el plan antes que la reserva: con la última del bono ya gastada en ESTA clase dice «sin-plan».
+  const ya = !ev.puede && ev.codigo === 'sin-plan' ? await yaApuntada(admin, p) : null;
+  const espera = !ev.puede && (ev.codigo === 'ya-reservada' || ya) ? await esperaEnLaClase(admin, p.studioId, p.sesionId, p.socioId) : null;
   if (espera) {
     const aviso = await avisoDeEspera();
     const avisoEspera = aviso && espera === 'con-oferta' ? OFERTA_POR_ACEPTAR : aviso;
     return { puede: true, estado: 'LISTA_ESPERA', paga: { origen: 'ninguno' }, ...(avisoEspera ? { avisoEspera } : {}) };
   }
+  if (ya) return no(ya.codigo, ya.error);
   if (topes?.excede === 'max-simultaneas') return no('max-simultaneas', `Has alcanzado el máximo de ${reglas.maxSimultaneas} reservas activas`);
 
   if (!ev.puede) {
@@ -3499,6 +3503,8 @@ export async function crearReservaPublica(params: {
     if (exigirPlan && !tieneEntitlementActivo(
       params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(), tipoDeLaClase,
     ) && !(await tieneRecuperacionDisponible(admin, params.studioId, params.socioId))) {
+      const ya = await yaApuntada(admin, params);
+      if (ya) return ya;
       const tieneAlgunPlan = tieneEntitlementActivo(
         params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(),
       );
@@ -3637,6 +3643,8 @@ export async function crearReservaPublica(params: {
     // 20260918000000). Si la socia no tiene plan/bono activo que cubra esta
     // clase, la RPC lo detecta atomicamente y devuelve SIN_ENTITLEMENT.
     if (error.message.includes('SIN_ENTITLEMENT')) {
+      const ya = await yaApuntada(admin, params);
+      if (ya) return ya;
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'SIN_ENTITLEMENT' });
       return { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
     }
@@ -4844,7 +4852,9 @@ export async function aceptarOfertaListaEspera(params: {
         ? 'Ya tienes otra clase o cita a esa misma hora: no hemos podido confirmarte esta plaza.'
         : resultado === 'SIN_ENTITLEMENT'
           ? 'Ya no tienes un plan o bono activo que cubra esta clase: no hemos podido confirmarte esta plaza.'
-          : 'Ya has alcanzado el máximo de clases de tu plan esta semana: no hemos podido confirmarte esta plaza.',
+          : resultado === 'LIMITE_MENSUAL' && sesionId
+            ? `${await mensajeLimiteMensual(admin, params.studioId, params.socioId, sesionId)}: no hemos podido confirmarte esta plaza.`
+            : 'Ya has alcanzado el máximo de clases de tu plan esta semana: no hemos podido confirmarte esta plaza.',
     };
   }
 

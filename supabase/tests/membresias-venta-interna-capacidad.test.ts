@@ -200,3 +200,21 @@ test('tope semanal: cuenta seis semanas', async () => {
     assert.match((await reservarAlta(s.studioId, plan)).error?.message ?? 'entró', /CAPACIDAD_LLENA/);
   });
 });
+
+// I-116 (migr. 20261227101000).
+test('las actividades de una cuota archivada sin nadie no cuentan para el límite; con alguien dentro, sí', async () => {
+  await conEstudio(async s => {
+    const fuerza = await estudioConFuerza(s, 8);
+    const plan = await cuotaDeFuerza(s.studioId, fuerza, { controla_capacidad: true });
+    const vieja = await cuota(s.studioId, { activo: false, archivado_en: new Date().toISOString(), limite_mensual: 4, controla_capacidad: true });
+    for (let i = 0; i < 12; i++) {
+      const tipo = id('tc');
+      await meter('tipos_clase', { id: tipo, studio_id: s.studioId, nombre: `Actividad vieja ${i}` });
+      await meter('plan_tipos_clase', { studio_id: s.studioId, plan_id: vieja, tipo_clase_id: tipo });
+    }
+    assert.equal((await reservarAlta(s.studioId, plan)).error, null, 'la archivada no suma actividades');
+    const socio = await crearSocia(admin, s.studioId);
+    await meter('suscripciones', { id: id('sus'), studio_id: s.studioId, socio_id: socio, plan_id: vieja, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30) });
+    assert.match((await reservarAlta(s.studioId, plan)).error?.details ?? 'entró', /hasta 12/);
+  });
+});
