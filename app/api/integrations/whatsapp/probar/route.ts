@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
-import { dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
+import { dbActualizarConfigWhatsapp, dbGetIntegracionConfig, dbRellenarNumeroWhatsapp } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { leerEstadoNumero, probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
 import { asegurarRegistro } from '@/lib/whatsapp-registro-servidor';
-import { diagnosticoDeNumero, estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
+import { diagnosticoDeNumero, esAltaConMeta, estadoCoexistencia } from '@/lib/whatsapp-coexistencia';
 import { sincronizarCoexistencia } from '@/lib/whatsapp-coexistencia-servidor';
 import { textoPendiente } from '@/lib/whatsapp-registro';
 import { suscribirParaChat } from '@/lib/whatsapp-chat/suscripcion';
+
+// Sin decir de quién es la otra conexión.
+const AVISO_SIN_SEGUIMIENTO = 'La conexión responde, pero este número ya está en otra conexión de Tentare: no podremos saber si tus mensajes llegan. Escríbenos para resolverlo.';
 
 // Botón "Probar conexión" de WhatsApp Business en Configuración →
 // Integraciones: prueba el token + ID de número que ESE ESTUDIO pegó y
@@ -38,11 +41,15 @@ export async function POST(req: NextRequest) {
   // En un alta hecha con Meta, contestar por el número no es estar conectado: se mira su estado. Una ya marcada como
   // desconectada o a medio activar tiene su propio texto.
   const config = intg?.config ?? {};
-  if ((config.wabaId || config.conectadoEn) && !config.desconectadoMeta && !config.registroPendiente) {
+  if (esAltaConMeta(config) && !config.desconectadoMeta && !config.registroPendiente) {
     const diagnostico = diagnosticoDeNumero(config, await leerEstadoNumero(token, phoneId));
     // El «sin permiso» del primer intento también se arregla reconectando: se dice igual.
     if (diagnostico) r = { ok: false, ...diagnostico };
   }
+  // Con Meta contestando por el número se recupera el permiso, sin reconectar. Antes de la sincronización de coexistencia,
+  // que puede dejar la prueba en fallo por algo que no es el permiso.
+  const recuperado = r.ok && !!config.permisoRetirado;
+  if (recuperado) await dbActualizarConfigWhatsapp(sesion.studioId, token, { permisoRetirado: '' });
   if (r.ok) {
     await sincronizarCoexistencia(sesion.studioId);
     const pendiente = estadoCoexistencia((await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP'))?.config ?? {});
@@ -53,11 +60,12 @@ export async function POST(req: NextRequest) {
   // integración de SIN_PROBAR sin esperar al próximo recordatorio.
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
-  if (!r.ok) return NextResponse.json(r, { status: 400 });
+  if (!r.ok) return NextResponse.json({ ...r, ...(recuperado ? { permisoRecuperado: true } : {}) }, { status: 400 });
   // I118: Meta acaba de contestar por ese número con este token, así que se puede apuntar sin reconectar.
-  await dbRellenarNumeroWhatsapp(sesion.studioId, config.phoneId);
+  const seguimiento = await dbRellenarNumeroWhatsapp(sesion.studioId, config.phoneId);
   // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
   // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
   const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);
-  return NextResponse.json({ ...r, ...(s.estado === 'aviso' ? { aviso: s.aviso } : {}), chatListo: s.estado === 'suscrita' });
+  const aviso = [seguimiento === 'en-otra-conexion' ? AVISO_SIN_SEGUIMIENTO : '', s.estado === 'aviso' ? s.aviso : ''].filter(Boolean).join(' ');
+  return NextResponse.json({ ...r, ...(recuperado ? { permisoRecuperado: true } : {}), ...(aviso ? { aviso } : {}), chatListo: s.estado === 'suscrita' });
 }

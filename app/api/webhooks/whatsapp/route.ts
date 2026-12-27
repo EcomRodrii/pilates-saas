@@ -117,6 +117,11 @@ export async function POST(req: NextRequest) {
       if (cambio.field === 'account_update') {
         const aviso = leerAvisoDeCuenta(entry, value);
         if (aviso && !(await desconectarPorAviso(admin, aviso))) return NextResponse.json({ ok: false }, { status: 503 });
+        // Incompleto o de otro tipo: no se aplica, pero queda rastro (solo el nombre del evento, sin datos de nadie).
+        if (!aviso) {
+          const evento = typeof value.event === 'string' && /^[A-Z_]{1,60}$/.test(value.event) ? value.event : 'DESCONOCIDO';
+          Sentry.captureMessage('[whatsapp webhook] aviso de cuenta sin aplicar', { level: 'info', extra: { evento } });
+        }
         continue;
       }
       const phoneNumberId = value.metadata?.phone_number_id;

@@ -22,6 +22,8 @@ let lecturasDeEstado = 0;
 let rellenos: string[] = [];
 let activo = true;
 let columna: string | null = null;
+/** El número ya está apuntado en otra conexión: el índice único rechaza el relleno. */
+let numeroDeOtro = false;
 let estado: () => Response;
 let POST: (req: never) => Promise<Response>;
 let Peticion: new (url: string, init: RequestInit) => unknown;
@@ -45,6 +47,9 @@ before(async () => {
     if (metodo === 'PATCH') {
       const cuerpo = JSON.parse(String(init?.body)) as Record<string, unknown>;
       escrituras.push(cuerpo);
+      if ('phone_number_id' in cuerpo && numeroDeOtro) {
+        return meta({ code: '23505', message: 'duplicate key value violates unique constraint' }, 409)();
+      }
       if ('phone_number_id' in cuerpo) {
         const casa = [...url.searchParams].every(([k, v]) => v === (
           k === 'studio_id' ? 'eq.est-a' : k === 'tipo' ? 'eq.WHATSAPP' : k === 'activo' ? `eq.${activo}`
@@ -57,7 +62,7 @@ before(async () => {
   Peticion = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/integrations/whatsapp/probar/route.ts')) as never);
 });
-beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; activo = true; columna = null; });
+beforeEach(() => { escrituras = []; lecturasDeEstado = 0; rellenos = []; activo = true; columna = null; numeroDeOtro = false; });
 after(() => {
   globalThis.fetch = fetchReal;
   for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
@@ -161,3 +166,28 @@ for (const [caso, cuerpo] of [['sin estado', {}], ['UNKNOWN', { status: 'UNKNOWN
     assert.deepEqual(rellenos, []);
   });
 }
+
+test('número ya apuntado en otra conexión: responde, pero avisa de que no habrá seguimiento de envíos y no lo reasigna', async () => {
+  config = porMeta(); estado = meta({ status: 'CONNECTED', is_on_biz_app: false }); numeroDeOtro = true;
+  const r = await probar() as { ok: boolean; aviso?: string };
+  assert.deepEqual([r.ok, columna], [true, null]);
+  assert.match(r.aviso!, /no podremos saber si tus mensajes llegan/);
+  assert.doesNotMatch(r.aviso!, /est-/);
+});
+
+test('permiso retirado: una salud en verde por un aviso rezagado no lo tapa; probar con éxito lo quita', async () => {
+  const marcada = porMeta({ permisoRetirado: '2026-12-26T00:00:00.000Z' });
+  const enVerde = { estado: 'FUNCIONANDO' as const, error: null, desde: null };
+  assert.equal(problemaDeConexion(marcada, enVerde as never)?.etiqueta, 'Sin permiso');
+  config = marcada; estado = meta({ status: 'CONNECTED', is_on_biz_app: false });
+  assert.equal((await probar()).ok, true);
+  assert.ok(escrituras.some((e) => 'config' in e && (e.config as Record<string, string>).permisoRetirado === ''));
+});
+
+test('permiso recuperado en coexistencia con la sincronización sin pedir: la marca se quita aunque la prueba avise de eso', async () => {
+  config = porMeta({ coexistencia: 'si', permisoRetirado: '2026-12-26T00:00:00.000Z' }); estado = meta({ status: 'CONNECTED', is_on_biz_app: true });
+  const r = await probar() as { ok: boolean; permisoRecuperado?: boolean };
+  assert.deepEqual([r.ok, r.permisoRecuperado], [false, true]);
+  assert.ok(escrituras.some((e) => 'config' in e && (e.config as Record<string, string>).permisoRetirado === ''));
+});
+

@@ -56,9 +56,11 @@ function receptor(to: string | null | undefined): { to: string } | { recipient: 
   return d ? { to: d } : null;
 }
 
-/** El 190 es un token caducado o revocado: se dice qué hacer en vez del texto de Meta. */
-const errorDeMeta = (codigo: number | undefined, texto: string) =>
-  codigo === 190 ? MENSAJE_SIN_PERMISO : texto;
+/** Token caducado o revocado (190) o permiso retirado (3, 10, 2xx, 131005): solo se arregla volviendo a conectar. */
+const esSinPermiso = (codigo: number | undefined) =>
+  codigo === 190 || codigo === 3 || codigo === 10 || codigo === 131005 || (codigo !== undefined && codigo >= 200 && codigo < 300);
+/** Sin permiso se dice qué hacer en vez del texto de Meta. */
+const errorDeMeta = (codigo: number | undefined, texto: string) => esSinPermiso(codigo) ? MENSAJE_SIN_PERMISO : texto;
 
 /** Envía un mensaje de texto simple por WhatsApp. `to` en cualquier formato: se normaliza. */
 export async function enviarWhatsAppTexto(
@@ -274,6 +276,7 @@ export async function enviarWhatsAppPlantilla(
     const estado = await comprobarPlantilla(creds.token, plantilla.verificar, plantilla);
     if (estado === 'no') return { ok: false, error: 'Meta no tiene esa plantilla aprobada en su categoría: no se envía.' };
     if (estado === 'desconocido') return { ok: false, error: 'Meta no responde: no se ha podido comprobar la plantilla.' };
+    if (estado === 'sin-permiso') return { ok: false, error: MENSAJE_SIN_PERMISO };
   }
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
@@ -290,8 +293,8 @@ export async function enviarWhatsAppPlantilla(
         },
       }),
     });
-    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string } } | null;
-    if (!res.ok) return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string; code?: number } } | null;
+    if (!res.ok) return { ok: false, error: errorDeMeta(data?.error?.code, data?.error?.message ?? `WhatsApp API ${res.status}`) };
     return { ok: true, id: data?.messages?.[0]?.id ?? '' };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
@@ -526,14 +529,17 @@ type PlantillaDeMeta = { name: string; language: string; status: string; categor
 const MAX_PAGINAS_PLANTILLAS = 20;
 
 /** `null` = no se han podido leer TODAS (entonces no se toca nada). `nombre` filtra en Meta. */
-export async function listarPlantillasWhatsApp(token: string, wabaId: string, nombre?: string): Promise<PlantillaDeMeta[] | null> {
+export async function listarPlantillasWhatsApp(token: string, wabaId: string, nombre?: string): Promise<PlantillaDeMeta[] | 'sin-permiso' | null> {
   let url: string | undefined = `https://graph.facebook.com/${API_VERSION}/${wabaId}/message_templates?fields=name,language,status,category&limit=200`
     + (nombre ? `&name=${encodeURIComponent(nombre)}` : '');
   const todas: PlantillaDeMeta[] = [];
   try {
     for (let pagina = 0; url && pagina < MAX_PAGINAS_PLANTILLAS; pagina++) {
       const res: Response = await fetchExterno(url, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        const fallo = (await res.json().catch(() => null)) as { error?: { code?: number } } | null;
+        return res.status === 401 || esSinPermiso(fallo?.error?.code) ? 'sin-permiso' : null;
+      }
       const d = (await res.json().catch(() => null)) as { data?: PlantillaDeMeta[]; paging?: { next?: string } } | null;
       if (!Array.isArray(d?.data)) return null;
       todas.push(...d.data);
@@ -545,7 +551,7 @@ export async function listarPlantillasWhatsApp(token: string, wabaId: string, no
   } catch { return null; }
 }
 
-const comprobadas = new Map<string, { estado: 'si' | 'desconocido'; hasta: number }>();
+const comprobadas = new Map<string, { estado: 'si' | 'desconocido' | 'sin-permiso'; hasta: number }>();
 
 /**
  * Aprobada y en su categoría, preguntado a Meta. `desconocido` = Meta no ha contestado: no se envía, pero tampoco es un no.
@@ -553,14 +559,16 @@ const comprobadas = new Map<string, { estado: 'si' | 'desconocido'; hasta: numbe
  */
 export async function comprobarPlantilla(
   token: string, v: { wabaId: string; categoria: string }, p: { nombre: string; idioma: string },
-): Promise<'si' | 'no' | 'desconocido'> {
-  const clave = `${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
+): Promise<'si' | 'no' | 'desconocido' | 'sin-permiso'> {
+  // Con el token: dos sedes de una misma cuenta no comparten respuesta (una puede haber perdido el permiso y la otra no).
+  const clave = `${token}:${v.wabaId}:${p.nombre}:${p.idioma}:${v.categoria}`;
   const recordada = comprobadas.get(clave);
   if (recordada && recordada.hasta > Date.now()) return recordada.estado;
   const lista = await listarPlantillasWhatsApp(token, v.wabaId, p.nombre);
-  if (!lista) {
-    comprobadas.set(clave, { estado: 'desconocido', hasta: Date.now() + 60_000 });
-    return 'desconocido';
+  if (!Array.isArray(lista)) {
+    const estado = lista ?? 'desconocido';
+    comprobadas.set(clave, { estado, hasta: Date.now() + 60_000 });
+    return estado;
   }
   const vale = lista.some((r) => r.name === p.nombre && r.language === p.idioma && r.status === 'APPROVED' && r.category === v.categoria);
   if (vale) comprobadas.set(clave, { estado: 'si', hasta: Date.now() + 5 * 60_000 });
