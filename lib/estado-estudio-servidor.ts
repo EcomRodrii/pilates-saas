@@ -132,7 +132,7 @@ function argumentosConteos(
  * `undefined` = no es la propietaria o no es un estudio gratis; `null` = no se pudo leer
  * o no está en margen (no se enseña, nunca un cero inventado).
  */
-async function leerMargenGratisDias(
+export async function leerMargenGratisDias(
   admin: SupabaseClient, studioId: string, rol: Rol, ahora: Date,
 ): Promise<number | null | undefined> {
   if (rol !== 'PROPIETARIO') return undefined;

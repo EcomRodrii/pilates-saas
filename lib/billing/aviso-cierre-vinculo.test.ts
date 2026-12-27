@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { estadoDelPanel, type FilaEstadoPanel } from './estado-panel.ts';
 import { correoCierreVinculo } from '../emails/tentare/cierre-vinculo.ts';
+import { PLAN_INFO } from './entitlements.ts';
 
 // Cuenta vinculada con el plazo heredado ya vencido: antes de cerrarla, aviso 48 h antes; si el vínculo es dudoso,
 // revisión manual. Datos inventados.
@@ -166,6 +167,11 @@ test('el aviso dice 48 horas, sin fechas, para que un reintento mande el mismo c
   const c = correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion', horas: 48 });
   assert.match(c.asunto, /48 horas/);
   assert.match(c.html, /no se cerrará antes de 48 horas/);
+  // Con un vínculo de por medio no se promete el cierre, solo que puede pasar.
+  assert.match(c.html, /puede cerrarse/);
+  assert.doesNotMatch(c.html, /se cierra hasta|va a cerrarse/);
+  assert.match(c.html, /href="https:\/\/example\.com\/suscripcion"/);
+  assert.ok(c.html.includes(`${PLAN_INFO.BASE.precioMes} €/mes`));
   assert.equal(c.html, correoCierreVinculo({ estudioNombre: 'Sala', urlPlan: 'https://example.com/suscripcion', horas: 48 }).html);
 });
 
