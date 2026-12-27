@@ -4092,7 +4092,11 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // estimación de arriba: con dos socias peleando por la última plaza, la
       // estimación puede decir CONFIRMADA y la BD LISTA_ESPERA.
       const datos = r.datos as { estado?: EstadoReserva; spotAsignado?: string | null } | null;
-      return { ok: true, estado: datos?.estado ?? estado, spotAsignado: datos?.spotAsignado ?? null };
+      // Sin `estado` (200 vacío o cuerpo roto) no se sabe si hay plaza: no se anuncia la estimación como confirmada.
+      if (typeof datos?.estado !== 'string' || !datos.estado) {
+        return { ok: false, error: 'No hemos podido comprobar si tu reserva ha quedado hecha. Mira «Mis reservas» antes de volver a intentarlo.' };
+      }
+      return { ok: true, estado: datos.estado, spotAsignado: datos.spotAsignado ?? null };
     }
 
     // I-2 (auditoría 59ª pasada, 13-sep-2026): el camino público lo rechaza en
