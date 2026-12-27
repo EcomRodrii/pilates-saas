@@ -102,6 +102,8 @@ test.describe('Apariencia de tu app', () => {
     await expect(page.getByText('Tienes cambios sin publicar.')).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Publicar' }).click();
     await expect(page.getByText('Publicado. Tus clientes ya ven tu app así.')).toBeVisible({ timeout: 30_000 });
+    // No queda nada por publicar.
+    await expect(page.getByRole('button', { name: 'Publicar' })).toBeDisabled();
     expect(Object.keys(envios[0].campos)).toEqual(['appAlumna']);
   });
 
