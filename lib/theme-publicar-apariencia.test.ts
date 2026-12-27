@@ -1,7 +1,8 @@
 // Lo que se ve en la vista previa de «Tu app» tiene que ser lo que pinta la app al publicar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activacionPendiente, aparienciaAplicada, conSenalDeApariencia, fusionarCampos } from './theme-publicar-campos.ts';
+import { readFileSync } from 'node:fs';
+import { activacionPendiente, aparienciaAplicada, conAparienciaRecuperada, conSenalDeApariencia, fusionarCampos } from './theme-publicar-campos.ts';
 import { temaAppCssText } from './student/apariencia.ts';
 
 const app = { estilo: 'arena', tipografia: 'moderna', marca: 'suave', boton: 'marca', encuadre: null } as const;
@@ -23,4 +24,26 @@ test('color publicado sin activar: la app no lo pinta, «Tu app» lo ofrece publ
 test('quien no ha elegido nada, o ya está activado, no ve cambios pendientes', () => {
   assert.ok(!activacionPendiente({ primary: '' }));
   assert.ok(!activacionPendiente({ primary: '#5a5a3c', appAlumnaServidor: 1 }));
+});
+
+test('color ya publicado de un estudio creado desde el corte: la app lo pinta sin que nadie haga nada', () => {
+  const publicado: { primary: string; appAlumna: typeof app; appAlumnaServidor?: 1 } = { primary: '#5a5a3c', appAlumna: app };
+  const leido = conAparienciaRecuperada(publicado, '2026-12-23T10:00:00Z');
+  assert.match(cssDeLaApp(leido), /--studio-primary:#[0-9A-Fa-f]{6}/);
+  assert.equal(publicado.appAlumnaServidor, undefined, 'no escribe sobre lo leído');
+  assert.equal(conAparienciaRecuperada(leido, '2026-12-23T10:00:00Z'), leido);
+});
+
+test('un estudio anterior al corte, o sin fecha, se queda byte a byte como estaba', () => {
+  const publicado = { primary: '#5a5a3c', appAlumna: app };
+  for (const creado of ['2026-12-20T12:00:00Z', null, undefined, 'no-es-fecha']) {
+    assert.equal(cssDeLaApp(conAparienciaRecuperada(publicado, creado)), cssDeLaApp(publicado), String(creado));
+  }
+});
+
+test('la recuperación solo toca la lectura de lo publicado: ni el borrador ni ninguna escritura', () => {
+  const datos = readFileSync(new URL('./theme-data.ts', import.meta.url), 'utf8');
+  assert.equal(datos.match(/conAparienciaRecuperada\(/g)?.length, 1);
+  const publicado = datos.slice(datos.indexOf('export const getThemePublicado ='), datos.indexOf('export async function getThemePublicadoEstricto'));
+  assert.ok(publicado.includes('conAparienciaRecuperada(') && !/config_draft|upsert|update\(|insert\(/.test(publicado));
 });

@@ -94,6 +94,19 @@ export function conSenalDeApariencia<T extends object>(cambios: T, publicaAparie
 /** ¿Pinta la app nueva lo que el estudio eligió en «Apariencia»? Solo si lo publicó con esta versión. */
 export const aparienciaAplicada = (tema: { appAlumnaServidor?: unknown }): boolean => tema.appAlumnaServidor === 1;
 
+/** Desde aquí se exige la señal. Un estudio creado después nunca tuvo el diseño anterior que la señal protege. */
+const CORTE_APARIENCIA = Date.parse('2026-12-21T00:00:00+01:00');
+
+/**
+ * El tema PUBLICADO tal como se pinta: a un estudio creado desde el corte se le da la señal al leer, sin escribir nada.
+ * A los anteriores no: una publicación suya sin señal (favicon, estilo del widget) no distingue un color que pidió ver
+ * de uno heredado.
+ */
+export function conAparienciaRecuperada<T extends { appAlumnaServidor?: 1 }>(publicado: T, creadoEn: string | null | undefined): T {
+  if (publicado.appAlumnaServidor === 1 || !creadoEn || !(Date.parse(creadoEn) >= CORTE_APARIENCIA)) return publicado;
+  return { ...publicado, appAlumnaServidor: 1 };
+}
+
 /**
  * La vista previa de «Tu app» pinta siempre lo elegido; la app, solo con la señal de arriba. Sin ella, publicar desde
  * «Tu app» tiene que mandar `appAlumna` aunque solo cambie el color (o nada): si no, se ve en la vista previa y no en la app.
