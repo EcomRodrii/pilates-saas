@@ -66,12 +66,13 @@ test('alguien nuevo que pregunta por «una plaza»: además del enlace, la bienv
   assert.match(e, /Quiero probar/);
 });
 
-test('con una consulta abierta, un texto que dice «cancelar» recibe el enlace Y se guarda en ella', async () => {
+test('con una consulta abierta, un texto que dice «cancelar» recibe el enlace Y se guarda aparte', async () => {
   consultaAbierta = true;
   const e = await escribe({ text: 'quiero cancelar' });
   consultaAbierta = false;
   assert.match(e, /cta_url/);
-  assert.ok(escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
+  assert.ok(escrituras.includes('POST consultas_contacto'), escrituras.join(' '));
+  assert.ok(!escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
 });
 
 test('lo público se conserva: «Quiero probar» contesta y queda como consulta', async () => {
@@ -86,5 +87,5 @@ test('lo público se conserva: «Otra consulta» la pide y el texto siguiente se
   consultaAbierta = true;
   await escribe({ text: 'vengo de fuera, ¿hay aparcamiento?' });
   consultaAbierta = false;
-  assert.ok(escrituras.includes('PATCH consultas_contacto'), escrituras.join(' '));
+  assert.ok(escrituras.includes('POST consultas_contacto'), escrituras.join(' '));
 });

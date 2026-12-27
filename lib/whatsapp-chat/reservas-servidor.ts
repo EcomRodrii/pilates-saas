@@ -58,7 +58,7 @@ export interface EntradaReservas {
   contacto: Contacto;
   baseUrl: string;
   /** Lo que el webhook no pudo enviar al estudio: quién avisa del «hablar con el estudio». */
-  avisarConsulta: (p: { contacto: Contacto; nombre: string }) => Promise<void>;
+  avisarConsulta: (p: { contacto: Contacto; nombre: string; verificada: boolean }) => Promise<void>;
 }
 
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
@@ -342,7 +342,8 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
     },
     async pausarParaHumano() {
       await pausar(admin, e.studioId, refsDeBusqueda(e.contacto));
-      await e.avisarConsulta({ contacto: e.contacto, nombre: socia.nombre ?? 'Alumna' });
+      // Sin identificar llega una ficha vacía (`id: ''`).
+      await e.avisarConsulta({ contacto: e.contacto, nombre: socia.nombre ?? 'Alumna', verificada: socia.id !== '' });
       return { avisado: true };
     },
   };

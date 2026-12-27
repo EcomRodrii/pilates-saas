@@ -4,7 +4,7 @@ import { enlaceWhatsAppEstudio } from './whatsapp-estudio.ts';
 
 test('un móvil español sin prefijo lleva el +34 y el mensaje prerrellenado', () => {
   const url = enlaceWhatsAppEstudio('612 34 56 78');
-  assert.equal(url, 'https://wa.me/34612345678?text=Hola%2C%20quer%C3%ADa%20reservar%20o%20cancelar%20una%20clase.');
+  assert.equal(url, 'https://wa.me/34612345678?text=Hola%2C%20tengo%20una%20consulta.');
 });
 
 test('un móvil con prefijo y espacios se normaliza', () => {

@@ -8,10 +8,12 @@ import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
 import { emitirConsultaContacto } from '../notifications/emit.ts';
 import { uid } from '../utils.ts';
+import { createHash } from 'node:crypto';
+import { aplicarRateLimit, claveOpaca, secretoRateLimit } from '../rate-limit-core.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import {
   interpretarMensaje, textos, type ClaseResumen, type MensajeEntrante,
-  interpretarNueva, textosNueva, botonesBienvenida, anadirAConsulta, ORIGEN_CHAT, MENSAJE_CONSULTA,
+  interpretarNueva, textosNueva, botonesBienvenida, anadirAConsulta, ORIGEN_CHAT, MENSAJE_CONSULTA, MARCA_SIN_VERIFICAR,
 } from './dialogo.ts';
 
 // El chat de botones de WhatsApp (ver `dialogo.ts` para el diseño sin estado).
@@ -53,19 +55,66 @@ async function resumenesDeSesiones(admin: SupabaseClient, studioId: string, sesi
 
 interface Consulta { id: string; mensaje: string; origen: string | null }
 
-/** La consulta que este número abrió por el chat en las últimas 24 h y que el estudio aún no ha atendido. */
-async function consultaAbierta(c: Contexto, telefono: string): Promise<Consulta | null> {
-  const { data, error } = await c.admin.from('consultas_contacto')
-    .select('id, mensaje, origen').eq('studio_id', c.studioId).eq('canal', 'WHATSAPP').eq('telefono', telefono)
+/**
+ * La última consulta que este número abrió por el chat en las últimas 24 h y que el estudio aún no ha atendido; con `nombre`,
+ * solo la de ese nombre de perfil. Para un número sin verificar solo decide QUÉ se le contesta: nunca se escribe en ella.
+ */
+async function consultaAbierta(c: Contexto, telefono: string, nombre?: string, soloVerificadas = false): Promise<Consulta | null> {
+  let q = c.admin.from('consultas_contacto')
+    .select('id, mensaje, origen').eq('studio_id', c.studioId).eq('canal', 'WHATSAPP').eq('telefono', telefono);
+  if (nombre !== undefined) q = q.eq('nombre', nombre);
+  if (soloVerificadas) q = q.not('mensaje', 'like', `${MARCA_SIN_VERIFICAR}%`);
+  const { data, error } = await q
     .eq('estado', 'nueva').like('origen', 'chat-%').gt('creada_en', new Date(Date.now() - 86_400_000).toISOString())
     .order('creada_en', { ascending: false }).limit(1);
   if (error) throw new Error(`whatsapp: consulta abierta: ${error.message}`);
   return (data?.[0] as Consulta | undefined) ?? null;
 }
 
-/** Una consulta abierta por número, no una por botón pulsado. */
+async function insertarConsulta(c: Contexto, id: string, telefono: string, nombre: string, origen: string, mensaje: string): Promise<void> {
+  // La tabla exige saber quién registra lo que no viene del formulario web (`procedencia`): lo registra el chat de la
+  // propietaria, así que va a su nombre.
+  const { data: st } = await c.admin.from('studios').select('owner_auth_user_id').eq('id', c.studioId).maybeSingle();
+  const { error } = await c.admin.from('consultas_contacto').insert({
+    id, studio_id: c.studioId, nombre, email: null, telefono, mensaje, origen, canal: 'WHATSAPP',
+    registrada_por: st?.owner_auth_user_id as string, estado: 'nueva',
+  });
+  // 23505: este mismo mensaje ya se había anotado (el id sale del evento).
+  if (error && error.code !== '23505') throw new Error(`whatsapp: apuntar consulta: ${error.message}`);
+}
+
+/**
+ * Remitente sin verificar: cada mensaje es SU consulta, marcada. Nada se junta por teléfono ni por nombre, que no identifican
+ * a nadie. El id sale del mensaje de Meta, así que repetir el evento no la duplica.
+ */
+async function apuntarSinVerificar(
+  c: Contexto, evento: string | null | undefined, telefono: string, nombre: string, origen: string, mensaje: string,
+): Promise<string> {
+  const id = evento ? `wa-${createHash('sha256').update(`${c.studioId}|${evento}`).digest('hex').slice(0, 32)}` : uid();
+  await insertarConsulta(c, id, telefono, nombre, origen, `${MARCA_SIN_VERIFICAR}\n${mensaje}`.slice(0, 2000));
+  return id;
+}
+
+/**
+ * Un solo aviso al estudio por remitente cada 24 h desde el primero; lo demás queda en la bandeja. La ventana la lleva el
+ * contador atómico de `rate_limits`, así que dos mensajes a la vez no avisan dos veces. Si el contador falla, se avisa; si el
+ * aviso no llega a crearse, se suelta la ventana para que lo intente el mensaje siguiente.
+ */
+async function avisarPrimera(c: Contexto, remitente: string, consultaId: string): Promise<void> {
+  const clave = `wa-aviso:${c.studioId}:${remitente}`;
+  const secreto = secretoRateLimit(process.env);
+  const ventana = await aplicarRateLimit(
+    async (p_key, p_max, p_window_seconds) => await c.admin.rpc('rate_limit_hit', { p_key, p_max, p_window_seconds }),
+    secreto, clave, { max: 1, windowSeconds: 86_400 },
+  );
+  if (!ventana.allowed) return;
+  if (await emitirConsultaContacto({ studioId: c.studioId, consultaId }) || !secreto) return;
+  await c.admin.from('rate_limits').delete().eq('bucket_key', await claveOpaca(clave, secreto));
+}
+
+/** Persona VERIFICADA: una consulta abierta por número y nombre, no una por botón pulsado. */
 async function apuntarConsulta(c: Contexto, telefono: string, nombre: string, origen: string, mensaje: string): Promise<string | null> {
-  const abierta = await consultaAbierta(c, telefono);
+  const abierta = await consultaAbierta(c, telefono, nombre, true);
   if (abierta) {
     if (abierta.origen === origen) return null;
     const { error } = await c.admin.from('consultas_contacto')
@@ -73,15 +122,8 @@ async function apuntarConsulta(c: Contexto, telefono: string, nombre: string, or
     if (error) throw new Error(`whatsapp: actualizar consulta: ${error.message}`);
     return abierta.id;
   }
-  // La tabla exige saber quién registra lo que no viene del formulario web (`procedencia`): lo registra el chat de la
-  // propietaria, así que va a su nombre.
-  const { data: st } = await c.admin.from('studios').select('owner_auth_user_id').eq('id', c.studioId).maybeSingle();
   const id = uid();
-  const { error } = await c.admin.from('consultas_contacto').insert({
-    id, studio_id: c.studioId, nombre, email: null, telefono, mensaje, origen, canal: 'WHATSAPP',
-    registrada_por: st?.owner_auth_user_id as string, estado: 'nueva',
-  });
-  if (error) throw new Error(`whatsapp: apuntar consulta: ${error.message}`);
+  await insertarConsulta(c, id, telefono, nombre, origen, mensaje);
   return id;
 }
 
@@ -119,46 +161,53 @@ async function atenderNueva(c: Contexto, p: {
   const nombre = p.nombrePerfil?.trim().slice(0, 120) || 'Contacto de WhatsApp';
   const bienvenida = () => enviarWhatsAppBotones(c.creds, c.de, textosNueva.bienvenida(c.estudio, p.saludo), botonesBienvenida);
   const pide = interpretarNueva(p.mensaje);
-  const avisar = (consultaId: string | null) => (consultaId ? emitirConsultaContacto({ studioId: c.studioId, consultaId }) : null);
+  // El chat de botones no verifica a nadie: cada consulta va aparte.
+  const anotar = (origen: string, mensaje: string) => apuntarSinVerificar(c, p.mensaje.id, telefono, nombre, origen, mensaje);
   switch (pide.tipo) {
     case 'menu': await bienvenida(); return;
     case 'probar': {
-      await avisar(await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.probar, MENSAJE_CONSULTA.probar));
+      await avisarPrimera(c, telefono, await anotar(ORIGEN_CHAT.probar, MENSAJE_CONSULTA.probar));
       await enviarWhatsAppTexto(c.creds, c.de, textosNueva.probar({ estudio: c.estudio, ...await escaparate(c, p.slug, p.baseUrl) }));
       return;
     }
     case 'ya-voy': return; // ya se contestó antes con el enlace a la app
     case 'otra':
       // El aviso al estudio sale cuando escriba la consulta, no ahora.
-      await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.dudaPendiente, MENSAJE_CONSULTA.dudaPendiente);
+      await anotar(ORIGEN_CHAT.dudaPendiente, MENSAJE_CONSULTA.dudaPendiente);
       await enviarWhatsAppTexto(c.creds, c.de, textosNueva.pideConsulta);
       return;
     case 'texto': {
-      const abierta = await consultaAbierta(c, telefono);
-      if (!abierta) { await bienvenida(); return; }
-      const pendiente = abierta.origen === ORIGEN_CHAT.dudaPendiente;
-      const { error } = await c.admin.from('consultas_contacto').update({
-        mensaje: anadirAConsulta(abierta.mensaje.replace(MENSAJE_CONSULTA.dudaPendiente, 'Consulta por WhatsApp:'), pide.texto),
-        ...(pendiente ? { origen: ORIGEN_CHAT.duda } : {}),
-      }).eq('studio_id', c.studioId).eq('id', abierta.id);
-      if (error) throw new Error(`whatsapp: guardar consulta: ${error.message}`);
-      // Ya está hablando con el estudio: lo que escriba después se guarda sin contestarle otra vez con el menú.
-      if (!pendiente) return;
-      await avisar(abierta.id);
+      const previa = await consultaAbierta(c, telefono, nombre);
+      const habia = previa ?? await consultaAbierta(c, telefono);
+      await avisarPrimera(c, telefono, await anotar(ORIGEN_CHAT.duda, anadirAConsulta('Consulta por WhatsApp:', pide.texto)));
+      if (!habia) { await bienvenida(); return; }
+      // Ya está hablando con el estudio: lo que escriba después se guarda sin contestarle otra vez.
+      if (previa && previa.origen !== ORIGEN_CHAT.dudaPendiente) return;
       await enviarWhatsAppTexto(c.creds, c.de, textosNueva.consultaRecibida(c.estudio));
       return;
     }
   }
 }
 
-/** «Hablar con el estudio»: una consulta abierta por persona (no una por pulsación) y aviso al estudio. */
+/**
+ * «Hablar con el estudio». Verificada: una consulta abierta por persona (no una por pulsación). Sin verificar: una por
+ * mensaje y un aviso por remitente cada 24 h.
+ */
 export async function avisarHablarConEstudio(
-  admin: SupabaseClient, p: { studioId: string; telefono: string | null; contactoRef: string; nombre: string },
+  admin: SupabaseClient,
+  p: { studioId: string; telefono: string | null; contactoRef: string; nombre: string; verificada?: boolean; evento?: string | null },
 ): Promise<void> {
   const c = { admin, studioId: p.studioId } as Contexto;
   // Con teléfono se usa tal cual (como las demás consultas del chat); sin él (solo BSUID), la propia referencia.
-  const id = await apuntarConsulta(c, p.telefono ?? p.contactoRef.slice(0, 30), p.nombre.slice(0, 120), ORIGEN_CHAT.humano, MENSAJE_CONSULTA.humano);
-  if (id) await emitirConsultaContacto({ studioId: p.studioId, consultaId: id });
+  const telefono = p.telefono ?? p.contactoRef.slice(0, 30);
+  const nombre = p.nombre.slice(0, 120);
+  if (p.verificada) {
+    const id = await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.humano, MENSAJE_CONSULTA.humano);
+    if (id) await emitirConsultaContacto({ studioId: p.studioId, consultaId: id });
+    return;
+  }
+  const id = await apuntarSinVerificar(c, p.evento, telefono, nombre, ORIGEN_CHAT.humano, MENSAJE_CONSULTA.humano);
+  await avisarPrimera(c, p.telefono ?? p.contactoRef, id);
 }
 
 /**
@@ -176,7 +225,9 @@ export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
     const { contacto } = p.reservasMenu;
     await atenderReservasWhatsApp(admin, {
       studioId: p.studioId, creds: p.creds, mensaje: p.mensaje, contacto, baseUrl: p.baseUrl,
-      avisarConsulta: ({ contacto: c, nombre }) => avisarHablarConEstudio(admin, { studioId: p.studioId, telefono: c.telefono, contactoRef: c.ref, nombre }),
+      avisarConsulta: ({ contacto: c, nombre, verificada }) => avisarHablarConEstudio(admin, {
+        studioId: p.studioId, telefono: c.telefono, contactoRef: c.ref, nombre, verificada, evento: p.mensaje.id,
+      }),
     });
     return;
   }

@@ -11,6 +11,7 @@
 import { supabase } from '@/lib/db/supabase';
 import { authHeader } from '@/lib/api-client';
 import { CANALES_CONSULTA_MANUAL, type CanalConsulta } from '@/lib/contacto/consulta';
+import { filasNuevas } from '@/lib/contacto/consultas-nuevas';
 
 export interface ConsultaContacto {
   id: string;
@@ -54,17 +55,23 @@ function aConsulta(f: Record<string, unknown>): ConsultaContacto | null {
   };
 }
 
+export interface ConsultasListadas {
+  consultas: ConsultaContacto[];
+  /** Sin atender que existen y no se han cargado (solo pasa con más de `NUEVAS_MAX`). */
+  sinCargar: number;
+}
+
 /** `null` = no se pudo cargar (la tarjeta lo dice; no pinta «ninguna»). */
-export async function listarConsultas(studioId: string, estado: 'nueva' | 'atendida'): Promise<ConsultaContacto[] | null> {
+export async function listarConsultas(studioId: string, estado: 'nueva' | 'atendida'): Promise<ConsultasListadas | null> {
   try {
-    let q = supabase.from('consultas_contacto').select(COLUMNAS)
-      .eq('studio_id', studioId).eq('estado', estado);
-    q = estado === 'nueva'
-      ? q.order('creada_en', { ascending: true })
-      : q.order('atendida_en', { ascending: false }).limit(ATENDIDAS_MAX);
-    const { data, error } = await q;
+    const { data, error, sinCargar } = estado === 'nueva'
+      ? await filasNuevas(supabase, studioId, COLUMNAS)
+      : { ...await supabase.from('consultas_contacto').select(COLUMNAS)
+        .eq('studio_id', studioId).eq('estado', estado)
+        .order('atendida_en', { ascending: false }).limit(ATENDIDAS_MAX), sinCargar: 0 };
     if (error || !Array.isArray(data)) return null;
-    return data.map(f => aConsulta(f as Record<string, unknown>)).filter((c): c is ConsultaContacto => c !== null);
+    const consultas = data.map(f => aConsulta(f as Record<string, unknown>)).filter((c): c is ConsultaContacto => c !== null);
+    return { consultas, sinCargar };
   } catch {
     return null;
   }

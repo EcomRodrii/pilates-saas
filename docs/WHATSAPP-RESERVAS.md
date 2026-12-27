@@ -52,6 +52,8 @@ Embedded Signup: tras el intercambio se comprueba en servidor cuenta, número y 
 ## Datos
 Sin saldos ni reservas para no identificadas. El menú nuevo no guarda el contenido de las conversaciones; el chat de botones guarda el texto de las consultas en `consultas_contacto`. Ningún dato de salud va a IA. Teléfonos solo como `tel:+…`/`bsuid:…` por estudio. Borrar/anonimizar la ficha elimina identidades y enlaces (trigger). `purgar_whatsapp_reservas()` limpia caducados.
 
+Un número sin verificar no comparte consulta: cada mensaje queda como una consulta propia en la bandeja, encabezada «Número no verificado.», y el estudio recibe aviso de que hay consultas sin necesidad de uno por cada mensaje. El nombre de perfil no identifica a nadie.
+
 ## Probado
 - Unitarios (`node --test`): motor con motor falso (cuota, pago, última plaza entre dos, lista de espera, pendiente de aprobación, firma), envío único/incierto, resultado de pago tardío, verificación de conexión, flags del estudio.
 - SQL (solo CI, `supabase/tests/whatsapp-reservas.test.ts`, no ejecutado en local): concurrencia de salidas, vinculación de un solo uso, mismo teléfono en dos estudios, supresión, permisos.

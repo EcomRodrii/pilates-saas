@@ -45,7 +45,7 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   /** Qué plantilla se manda para cada aviso (la aprobada en uso; cambia si el estudio cambió el texto). */
   plantilla: (tipo: TipoPlantilla) => { nombre: string; idioma: string; verificar?: { wabaId: string; categoria: string } };
   /**
-   * La alumna puede reservar y cancelar escribiendo a este número (lib/whatsapp-chat). Apagado de serie: el número del
+   * El chat contesta en este número (lib/whatsapp-chat); reservar y cancelar, solo con el menú. Apagado de serie: el número del
    * estudio puede ser también donde le escribe la gente para otras cosas, y contestarles con un menú sin que el estudio lo
    * haya querido sería peor que no contestar.
    */
