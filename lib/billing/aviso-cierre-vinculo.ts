@@ -21,6 +21,11 @@ import { enviarAvisoCierreVinculo, type EnvioAvisoCierre } from '../emails/aviso
 // · El aviso va al correo de la CUENTA del titular, no al público del estudio.
 // · Sin poder leer, guardar o enviar, no se cierra: se reintenta.
 //
+// ⚠️ INTERRUPTOR `AVISO_CIERRE_VINCULADAS`: solo «true» lo enciende. APAGADO no sale ningún correo de aquí y ninguna
+// cuenta que cierre por lo que suma OTRA cuenta se cierra: queda retenida. La que con vínculo firme pasa el límite
+// ella sola sigue la política de siempre; con vínculo dudoso, la revisión manual. Apagarlo no borra avisos apuntados,
+// y al volver a encenderlo cuentan desde su envío (no hay plazo nuevo). Ya cerradas, siguen cerradas.
+//
 // Un aviso por titular y fecha de cierre. La fila se reclama antes de enviar; una
 // reclamación sin envío se puede retomar pasados unos minutos, con la misma
 // clave de idempotencia en Resend.
@@ -34,13 +39,15 @@ const MINUTOS_PARA_RETOMAR = 10;
 const ESPERA_ENVIO_MS = 5_000;
 
 export type PermisoDeCierre =
-  /** Sin cuenta vinculada: se cierra como siempre. */
+  /** Sin cuenta vinculada (o, apagado, pasa el límite ella sola): se cierra como siempre. */
   | { tipo: 'sin-vinculo' }
   /** Avisada hace 48 h o más. */
   | { tipo: 'cumplido' }
   /** Aún no: `hasta` es lo antes que se puede cerrar. Sin aviso enviado, el plazo contado desde ahora. */
   | { tipo: 'espera'; hasta: Date }
-  | { tipo: 'revision' };
+  | { tipo: 'revision' }
+  /** Interruptor apagado: no se avisa y, sin aviso, no se cierra. */
+  | { tipo: 'retenida' };
 
 export type EnviarAvisoCierre = (p: EnvioAvisoCierre) => Promise<{ ok: boolean; error?: string }>;
 
@@ -70,7 +77,10 @@ export async function permisoDeCierre(
 ): Promise<PermisoDeCierre> {
   // Desde el aviso: 48 h con vínculo firme; con uno dudoso, su propio margen.
   let horas = HORAS_AVISO_CIERRE;
-  const sinEnviar = (): PermisoDeCierre => ({ tipo: 'espera', hasta: new Date(p.ahora.getTime() + horas * 3_600_000) });
+  const encendido = process.env.AVISO_CIERRE_VINCULADAS === 'true';
+  const sinEnviar = (): PermisoDeCierre => encendido
+    ? { tipo: 'espera', hasta: new Date(p.ahora.getTime() + horas * 3_600_000) }
+    : { tipo: 'retenida' };
   const noSePuede = (que: string, error?: { message: string } | null): PermisoDeCierre => {
     Sentry.captureMessage(`[aviso-cierre-vinculo] no se cierra: ${que}`, {
       level: 'warning', tags: { area: 'billing' }, extra: { studioId: p.studioId, error: error?.message ?? null },
@@ -96,16 +106,23 @@ export async function permisoDeCierre(
   const vivos = ((links ?? []) as { vinculado_id: string; motivo: string; revisado_en: string | null }[])
     .filter(l => vinculados.includes(l.vinculado_id));
   const firme = vivos.some(l => l.motivo === 'stripe' || l.revisado_en);
-  if (!firme) {
+  // ¿Pasan el límite sus estudios ellos solos? Solo cambia algo con el vínculo dudoso o el interruptor apagado.
+  let solos = false;
+  if (!firme || !encendido) {
     const { data, error } = await admin.from('uso_plan_gratis').select('reservas_30_dias').in('studio_id', propios);
     if (error) return noSePuede('no se ha podido leer su uso', error);
-    const solos = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
-    if (solos) horas = margenDe(hoyEnEstudio(p.ahora)) * 24;
-    else {
+    solos = ((data ?? []) as { reservas_30_dias: number | null }[]).reduce((n, f) => n + (f.reservas_30_dias ?? 0), 0) > LIMITE_RESERVAS_MES;
+  }
+  if (!firme && (!solos || !encendido)) {
     avisarUnaVezAlDia('[aviso-cierre-vinculo] vínculo dudoso con el plazo acabado: revisar en /interno', { studioId: p.studioId });
     return { tipo: 'revision' };
-    }
   }
+  if (!encendido) {
+    if (solos) return { tipo: 'sin-vinculo' };
+    avisarUnaVezAlDia('[aviso-cierre-vinculo] apagado: cuenta vinculada retenida sin cerrar', { studioId: p.studioId });
+    return sinEnviar();
+  }
+  if (!firme) horas = margenDe(hoyEnEstudio(p.ahora)) * 24;
   if (!p.puedeAvisar) return sinEnviar();
   if (!p.ownerId) return noSePuede('la cuenta vinculada no tiene titular');
 

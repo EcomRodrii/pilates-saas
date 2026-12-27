@@ -8,7 +8,7 @@ import { PLAN_INFO } from './entitlements.ts';
 // Cuenta vinculada con el plazo heredado ya vencido: antes de cerrarla, aviso 48 h antes; si el vínculo es dudoso,
 // revisión manual. Datos inventados.
 const ENTORNO = {
-  BILLING_ENFORCED: 'true', STRIPE_SECRET_KEY: 'clave-de-mentira', FOUNDING_GRATIS: '',
+  BILLING_ENFORCED: 'true', AVISO_CIERRE_VINCULADAS: 'true', STRIPE_SECRET_KEY: 'clave-de-mentira', FOUNDING_GRATIS: '',
   STRIPE_PRICE_BASE: 'precio-base', STRIPE_PRICE_ESTUDIO: 'precio-estudio', STRIPE_PRICE_CADENA: 'precio-cadena',
 };
 const antes = Object.fromEntries(Object.keys(ENTORNO).map((k) => [k, process.env[k]]));
@@ -30,7 +30,7 @@ function base(tablas: Record<string, Fila[]>, falla: string[] = []) {
       let cambio: Fila | null = null;
       let alta: Fila | null = null;
       const resuelve = (una = false) => {
-        if (falla.includes(tabla) || (alta && falla.includes(`${tabla}.insert`)) || (cambio && falla.includes(`${tabla}.update`))) return Promise.resolve({ data: null, error: { message: 'caída' } });
+        if (falla.includes(tabla) || (!alta && !cambio && falla.includes(`${tabla}.select`)) || (alta && falla.includes(`${tabla}.insert`)) || (cambio && falla.includes(`${tabla}.update`))) return Promise.resolve({ data: null, error: { message: 'caída' } });
         if (alta) {
           if (tabla === 'avisos_cierre_vinculo' && filas.some(f => f.owner_auth_user_id === alta!.owner_auth_user_id && f.cierra_el === alta!.cierra_el)) {
             return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicada' } });
@@ -221,4 +221,72 @@ test('si el envío falla con el margen casi agotado, la pantalla no sigue promet
   const r = await panel(b, AHORA, { falla: true });
   assert.deepEqual([r.bloqueado, r.gratis?.avisoDeCierre, r.gratis?.cierraEl], [false, true, '2026-12-29']);
   assert.equal(b.tablas.uso_plan_gratis[0].excedido_desde, '2026-12-21', 'la gracia no se toca');
+});
+
+// ── Interruptor AVISO_CIERRE_VINCULADAS ─────────────────────────────────────
+async function con(valor: string | undefined, f: () => Promise<void>) {
+  if (valor === undefined) delete process.env.AVISO_CIERRE_VINCULADAS; else process.env.AVISO_CIERRE_VINCULADAS = valor;
+  try { await f(); } finally { process.env.AVISO_CIERRE_VINCULADAS = 'true'; }
+}
+
+test('apagado (sin variable o distinta de «true»): ni correo ni cierre, sin fecha inventada ni rastro', async () => {
+  for (const valor of [undefined, '', 'false', 'TRUE', '1', 'on', ' true']) await con(valor, async () => {
+    const b = vinculada('stripe');
+    const r = await panel(b, mas(500));
+    assert.deepEqual([r.bloqueado, r.enviados.length, cerradaEnBase(b), b.tablas.avisos_cierre_vinculo.length], [false, 0, false, 0], String(valor));
+    assert.deepEqual([r.gratis?.enRevision, r.gratis?.cierraEl, r.gratis?.avisoDeCierre], [true, null, undefined]);
+  });
+});
+
+test('apagado y sin poder leer su uso: sigue retenida, sin prometer un aviso', () => con(undefined, async () => {
+  const b = vinculada('stripe');
+  const r = await panel(base(b.tablas, ['uso_plan_gratis.select']));
+  assert.deepEqual([r.bloqueado, r.enviados.length, r.gratis?.avisoDeCierre], [false, 0, undefined]);
+}));
+
+test('apagado, mixto: con vínculo firme y pasando el límite ella sola se cierra como siempre', () => con(undefined, async () => {
+  const b = vinculada('stripe');
+  b.tablas.uso_plan_gratis[0].reservas_30_dias = 400;
+  const r = await panel(b);
+  assert.deepEqual([r.bloqueado, r.enviados.length, cerradaEnBase(b)], [true, 0, true]);
+}));
+
+test('apagado, mixto dudoso: revisión manual; al confirmarlo sigue la política de su propio límite', () => con(undefined, async () => {
+  const b = vinculada('alumnas');
+  b.tablas.uso_plan_gratis[0].reservas_30_dias = 400;
+  const r = await panel(b);
+  assert.deepEqual([r.bloqueado, r.enviados.length, r.gratis?.enRevision], [false, 0, true]);
+  b.tablas.vinculos_cuentas_gratis[0].revisado_en = AHORA.toISOString();
+  assert.equal((await panel(b)).bloqueado, true);
+}));
+
+test('apagado: la no vinculada y la ya cerrada siguen igual', () => con(undefined, async () => {
+  const sin = vinculada('stripe', { cuenta: false });
+  assert.equal((await panel(sin)).bloqueado, true);
+  const cerrada = vinculada('stripe');
+  cerrada.tablas.studios[0].subscription_status = 'gratis_cerrado';
+  assert.equal((await panel(cerrada)).bloqueado, true);
+}));
+
+test('transición: apagar tras avisar no cierra y conserva el aviso; al encender cuenta desde el envío, sin otro plazo', async () => {
+  const b = vinculada('stripe');
+  assert.equal((await panel(b)).enviados.length, 1);
+  const enviado = b.tablas.avisos_cierre_vinculo[0].enviado_en;
+  await con(undefined, async () => {
+    const r = await panel(b, mas(100));
+    assert.deepEqual([r.bloqueado, r.enviados.length, cerradaEnBase(b)], [false, 0, false]);
+  });
+  assert.equal(b.tablas.avisos_cierre_vinculo[0].enviado_en, enviado);
+  const r = await panel(b, mas(101));
+  assert.deepEqual([r.bloqueado, r.enviados.length], [true, 0]);
+});
+
+test('transición con correo fallido: apagado no reintenta; al encender reintenta y el plazo empieza con el envío bueno', async () => {
+  const b = vinculada('stripe');
+  await panel(b, AHORA, { falla: true });
+  await con(undefined, async () => { assert.equal((await panel(b, mas(100), {})).enviados.length, 0); });
+  const r = await panel(b, mas(101));
+  assert.deepEqual([r.bloqueado, r.enviados.length], [false, 1]);
+  assert.equal((await panel(b, mas(148))).bloqueado, false);
+  assert.equal((await panel(b, mas(149))).bloqueado, true);
 });

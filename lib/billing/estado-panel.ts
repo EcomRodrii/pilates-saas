@@ -152,8 +152,8 @@ export async function estadoDelPanel(
           studioId: studio.id, ownerId: studio.owner_auth_user_id ?? null, cierraEl: estado.cierraEl, ahora, puedeAvisar,
           enviar: opciones.enviarAvisoCierre,
         });
-        retener = permiso.tipo === 'espera' || permiso.tipo === 'revision';
-        if (puedeAvisar && permiso.tipo === 'revision') {
+        retener = permiso.tipo === 'espera' || permiso.tipo === 'revision' || permiso.tipo === 'retenida';
+        if (puedeAvisar && (permiso.tipo === 'revision' || permiso.tipo === 'retenida')) {
           estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
         } else if (puedeAvisar && permiso.tipo === 'espera'
           // Acabado el margen heredado, o con el cierre real más tarde que él: se enseña la fecha de verdad.
