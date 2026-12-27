@@ -6,6 +6,9 @@
 import { useState, useId, useEffect, useRef } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
 import { authHeader } from '@/lib/api-client';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { textoApagado } from './aviso-apagar-clase-fija';
+import type { FijasPorConfirmar } from '@/lib/supabase-data';
 import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
 import type { Ejemplo } from '@/lib/ayuda/ejemplos';
 import type { PlanTarifa, TipoPlan } from '@/lib/types';
@@ -450,7 +453,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // si no, "Añadir" desde "Membresías" abría un formulario que decía Mensual.
   tipoInicial?: PlanTarifa['tipo'];
   /** Devuelve el error del servidor (el formulario lo enseña dentro y no se cierra) o `null` si se guardó. */
-  onSave: (f: FormularioPlan) => Promise<string | null>;
+  onSave: (f: FormularioPlan, huellaFijas?: string) => Promise<string | FijasPorConfirmar | null>;
   onClose: () => void;
   /** «Hazlo conmigo» (P1.3): la banda y el texto en gris; el estado inicial es el de siempre. */
   ejemplo?: Ejemplo;
@@ -464,6 +467,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // El estado llega un render tarde: con un doble clic, el segundo veía
   // `guardando` en falso. El ref corta en el acto (mismo criterio que BarraGuardar).
   const enVuelo = useRef(false);
+  /** El cambio afecta a reservas ya hechas: hasta que se confirme no se guarda nada. */
+  const [porConfirmar, setPorConfirmar] = useState<FijasPorConfirmar | null>(null);
   const [inicial] = useState<FormularioPlan>(() => {
     const base = initial ? planAFormulario(initial) : { ...planVacio(), tipo: tipoInicial ?? 'MENSUAL' };
     // Una clase suelta es UNA sesión y aquí ya no se pregunta, así que el campo
@@ -539,15 +544,26 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
       }
       return;
     }
+    void enviar();
+  }
+
+  /** `huella`: lo que el estudio acaba de confirmar. */
+  async function enviar(huella?: string) {
     if (enVuelo.current) return;
     enVuelo.current = true;
     setGuardando(true);
     setErrorGuardar(null);
-    void onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form)
-      .then(error => { if (error) setErrorGuardar(error); })
+    try {
+      const r = await onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form, huella);
+      if (typeof r === 'string') setErrorGuardar(r);
+      else if (r) setPorConfirmar(r);
+    } catch {
       // Una promesa rota no puede dejar el botón en «Guardando…» para siempre.
-      .catch(() => setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.'))
-      .finally(() => { enVuelo.current = false; setGuardando(false); });
+      setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.');
+    } finally {
+      enVuelo.current = false;
+      setGuardando(false);
+    }
   }
 
   const esBono = form.tipo === 'BONO';
@@ -1098,6 +1114,16 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 )}
               </Bloque>
               )}
+      <ConfirmDialog
+        open={!!porConfirmar}
+        onOpenChange={v => { if (!v) setPorConfirmar(null); }}
+        titulo="Este cambio afecta a reservas"
+        descripcion={porConfirmar ? textoApagado(porConfirmar) : undefined}
+        textoConfirmar="Guardar igualmente"
+        textoCancelar="Cancelar"
+        destructivo
+        onConfirm={() => { if (porConfirmar) void enviar(porConfirmar.huella); }}
+      />
     </PaginaEdicion>
   );
 }
