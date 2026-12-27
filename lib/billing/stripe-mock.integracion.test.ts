@@ -1508,3 +1508,50 @@ test('2ap · bono y cuota pagados sin entregar: devueltos enteros dejan comprar,
     }
   }
 });
+
+// Con la autorización del tutor exigida, ningún pago online da de alta a una menor: ni el incrustado ni el redirigido.
+for (const [ruta, extra] of [
+  ['checkout-embebido', {}],
+  ['checkout', { bizum: true }],
+] as const) {
+  for (const [caso, exigida, anios, rechazada] of [
+    ['menor, autorización exigida', true, 12, true],
+    ['de 16, autorización exigida', true, 16, true],
+    ['mayor de edad, autorización exigida', true, 30, false],
+    ['menor, sin exigir autorización', false, 12, false],
+  ] as const) {
+    test(`menores · ${ruta} · invitada ${caso}: ${rechazada ? 'no se cobra ni nace ficha' : 'puede pagar'}`, { skip: omitir }, async () => {
+      const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+      const db = baseEstudio({
+        planes_tarifa: PLANES,
+        sesiones: [{ id: 'ses-menor', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
+        plan_tipos_clase: [],
+      }, {}, { evaluar_reserva: evaluarSinPlanConSitio });
+      db.tablas.studios[0].politica_autorizacion_tutor = exigida;
+      preparar(db);
+      retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
+      const { POST } = ruta === 'checkout'
+        ? await import('../../app/api/stripe/checkout/route.ts')
+        : await import('../../app/api/public/checkout-embebido/route.ts');
+      const nacida = new Date();
+      nacida.setFullYear(nacida.getFullYear() - anios);
+      const r = await llamar(POST as Manejador, ruta === 'checkout' ? '/api/stripe/checkout' : '/api/public/checkout-embebido', {
+        method: 'POST', body: {
+          studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-menor', socioEmail: 'nueva@example.com', socioNombre: 'Alumna Ficticia',
+          socioTelefono: '600000000', fechaNacimiento: nacida.toISOString().slice(0, 10), aceptaCondiciones: true, ...extra,
+        },
+      });
+      const escrituras = peticiones('POST', /.*/);
+      assert.equal(db.tablas.socios.length, 1, contexto(r, db));
+      if (rechazada) {
+        assert.equal(r.status, 422, contexto(r, db));
+        assert.equal(r.json.codigo, 'AUTORIZACION_TUTOR_REQUERIDA', contexto(r, db));
+        assert.deepEqual(escrituras.map(p => p.ruta), [], 'ni sesión de pago, ni cobro, ni Customer');
+      } else {
+        sinRechazos(r, db);
+        assert.equal(r.status, 200, contexto(r, db));
+        assert.ok(escrituras.length > 0, contexto(r, db));
+      }
+    });
+  }
+}
