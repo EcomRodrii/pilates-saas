@@ -290,3 +290,20 @@ test('transición con correo fallido: apagado no reintenta; al encender reintent
   assert.equal((await panel(b, mas(148))).bloqueado, false);
   assert.equal((await panel(b, mas(149))).bloqueado, true);
 });
+
+test('apagar con un aviso ya aceptado respeta sus horas también si pasa el límite ella sola', async () => {
+  for (const [motivo, horas] of [['stripe', 48], ['alumnas', 7 * 24]] as const) {
+    const b = vinculada(motivo);
+    b.tablas.uso_plan_gratis[0].reservas_30_dias = 400;
+    assert.equal((await panel(b)).enviados.length, 1);
+    b.tablas.vinculos_cuentas_gratis[0].revisado_en = AHORA.toISOString();
+    await con(undefined, async () => {
+      const antesDePlazo = await panel(b, mas(horas - 1));
+      assert.deepEqual([antesDePlazo.bloqueado, antesDePlazo.enviados.length, cerradaEnBase(b)], [false, 0, false], motivo);
+      assert.equal(antesDePlazo.gratis?.avisoDeCierre, true);
+      const sinLeer = await panel(base(b.tablas, ['avisos_cierre_vinculo.select']), mas(horas - 1));
+      assert.equal(sinLeer.bloqueado, false);
+      assert.equal((await panel(b, mas(horas))).bloqueado, true, motivo);
+    });
+  }
+});

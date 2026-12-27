@@ -118,7 +118,20 @@ export async function permisoDeCierre(
     return { tipo: 'revision' };
   }
   if (!encendido) {
-    if (solos) return { tipo: 'sin-vinculo' };
+    if (solos) {
+      // Apagar no anula lo ya prometido: un aviso aceptado conserva su plazo.
+      if (p.ownerId) {
+        const { data, error } = await admin.from('avisos_cierre_vinculo').select('horas, enviado_en')
+          .eq('owner_auth_user_id', p.ownerId).eq('cierra_el', p.cierraEl).maybeSingle();
+        if (error) return noSePuede('no se ha podido leer el aviso', error);
+        const aviso = data as Pick<FilaAviso, 'horas' | 'enviado_en'> | null;
+        if (aviso?.enviado_en) {
+          const hasta = new Date(Date.parse(aviso.enviado_en) + aviso.horas * 3_600_000);
+          if (p.ahora < hasta) return { tipo: 'espera', hasta };
+        }
+      }
+      return { tipo: 'sin-vinculo' };
+    }
     avisarUnaVezAlDia('[aviso-cierre-vinculo] apagado: cuenta vinculada retenida sin cerrar', { studioId: p.studioId });
     return sinEnviar();
   }
