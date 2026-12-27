@@ -7,6 +7,7 @@
 // resultado que la pantalla sabe pintar), no manda `socioId` —sale del JWT— y,
 // solo si el servidor dice que sí, invalida el catálogo para que la pantalla lo vea.
 
+import { condicionesAceptadas, MENSAJE_CONDICIONES } from '@/lib/student/condiciones-pendientes';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { credencialesPortal } from '@/lib/student/sesion-portal-app';
 import { credencialParaEscribir, fallo401, lecturaConSesion, type Fallo } from '@/lib/student/previsualizar-con-sesion';
@@ -67,8 +68,10 @@ async function enviar(slug: string, cuerpo: Record<string, unknown>): Promise<Re
  * `duracionMeses`: cuánto tiempo la quiere (una de las cerradas); sin ella, sin fecha de fin. Va una DURACIÓN y no una fecha:
  * la fecha de fin la calcula el servidor.
  */
-export const pedirPlazaFija = (slug: string, studioId: string, sesionId: string, duracionMeses?: number | null) =>
-  enviar(slug, { accion: 'solicitar_plaza', studioId, sesionId, ...(duracionMeses ? { duracionMeses } : {}) });
+export const pedirPlazaFija = async (slug: string, studioId: string, sesionId: string, duracionMeses?: number | null): Promise<ResultadoPeticionPlazaFija> =>
+  (await condicionesAceptadas())
+    ? enviar(slug, { accion: 'solicitar_plaza', studioId, sesionId, ...(duracionMeses ? { duracionMeses } : {}) })
+    : { ok: false, error: MENSAJE_CONDICIONES };
 
 export const pedirPausaPlazaFija = (slug: string, studioId: string, plazaId: string, pausa: Pausa) =>
   enviar(slug, { accion: 'solicitar_pausa', studioId, plazaId, desde: pausa.desde, hasta: pausa.hasta });

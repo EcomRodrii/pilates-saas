@@ -19,6 +19,7 @@
 //   · El `socioId` no se manda: lo deriva el servidor del JWT. Mandarlo sería
 //     dejar que el cliente diga de quién es la reserva.
 
+import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { desenlaceDeRespuesta, esRechazoConocido, type DesenlaceReserva, type RespuestaReserva } from '@/lib/student/reserva-codigos';
 import { portalAuthHeader } from '@/lib/student/api-publica';
@@ -54,7 +55,7 @@ export async function confirmarReserva(
     // petición sale SIN Authorization — o sea, toda reserva iría sin
     // autenticar y el servidor devolvería 401. Lo cazó el typecheck.
     const auth = await portalAuthHeader();
-    const res = await fetch('/api/public/reserva', {
+    const res = await fetchConCondiciones('/api/public/reserva', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({

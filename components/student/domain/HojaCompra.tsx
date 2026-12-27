@@ -1,5 +1,6 @@
 'use client';
 
+import { useCondicionesAlAbrir } from '@/components/student/CondicionesPendientes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
@@ -81,6 +82,7 @@ export function HojaCompra({ textosLegales,
    */
   paraClase?: { nombre: string; onReservar: () => void };
 }) {
+  useCondicionesAlAbrir(onCerrar);
   // Cada cosa con su palabra: una cuota no es «tu bono» (decisión del fundador, 6-oct-2026).
   const loQueCompra = plan?.tipo === 'MENSUAL' ? 'tu cuota' : plan?.tipo === 'PUNTUAL' ? 'tu clase suelta' : 'tu bono';
   // ⚠️ El padre TIENE que montar esto con `key={plan?.id}` (ver

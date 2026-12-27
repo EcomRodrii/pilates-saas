@@ -13,6 +13,7 @@
 // `setup_future_usage`— y se lo entrega a `CheckoutEmbebido`, el mismo
 // componente que usa `/reservar`.
 
+import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
 import { leerComprobacion, type ComprobacionCodigo } from '@/lib/billing/comprobacion-codigo';
@@ -98,7 +99,7 @@ export async function iniciarCompra(
 ): Promise<InicioCobro> {
   try {
     const auth = await portalAuthHeader();
-    const res = await fetch('/api/public/checkout-embebido', {
+    const res = await fetchConCondiciones('/api/public/checkout-embebido', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       // Solo identificadores y el TEXTO del código. Ni el importe ni el
@@ -184,7 +185,7 @@ export async function comprarConBizum(
 ): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number }> {
   try {
     const auth = await portalAuthHeader();
-    const res = await fetch('/api/stripe/checkout', {
+    const res = await fetchConCondiciones('/api/stripe/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({

@@ -8,6 +8,7 @@
 // ⚠️ Ni importes ni identidad desde aquí: se manda `planId` y `sesionId`, y el
 // servidor resuelve el precio, la socia (por el token) y si hay plaza.
 
+import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { OfertaPrueba } from '@/lib/billing/clase-prueba';
 import { avisarFaltaFirma } from '@/lib/student/firma-acuerdos';
@@ -57,7 +58,7 @@ export async function iniciarPagoDeClase(p: {
   pagoAnterior?: string;
 }): Promise<InicioPagoClase> {
   try {
-    const res = await fetch('/api/public/checkout-embebido', {
+    const res = await fetchConCondiciones('/api/public/checkout-embebido', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({
@@ -116,7 +117,7 @@ export async function reservarPruebaGratis(p: {
   studioId: string; sesionId: string; spotId: string | null; pruebaPlanId: string;
 }): Promise<LecturaReservaPrueba> {
   try {
-    const res = await fetch('/api/public/reserva', {
+    const res = await fetchConCondiciones('/api/public/reserva', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({ accion: 'crear', origen: 'app', studioId: p.studioId, sesionId: p.sesionId, spotId: p.spotId, pruebaPlanId: p.pruebaPlanId }),
