@@ -1,6 +1,6 @@
 'use client';
 
-import { condicionesAceptadas } from '@/lib/student/condiciones-pendientes';
+import { condicionesAceptadas, MENSAJE_CONDICIONES } from '@/lib/student/condiciones-pendientes';
 import { useCondicionesAlAbrir } from '@/components/student/CondicionesPendientes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { textoEsperaConBono } from '@/lib/student/texto-espera';
@@ -252,7 +252,7 @@ export function HojaPagarYReservar({
   // La prueba gratis (P07) no pasa por Stripe: la reserva de siempre con `pruebaPlanId`.
   const reservarGratis = useCallback(async (op: OpcionDeClase, opciones: OpcionDeClase[], espera?: Espera) => {
     setFallo(null);
-    if (!(await condicionesAceptadas())) return;
+    if (!(await condicionesAceptadas())) { setFallo(MENSAJE_CONDICIONES); return; }
     setEstado({ fase: 'preparando', opciones, espera });
     const g = await reservarPruebaGratis({ studioId, sesionId: clase.id, spotId, pruebaPlanId: op.planId });
     if (!viva.current) return;
@@ -383,7 +383,7 @@ export function HojaPagarYReservar({
     if (!op || !opciones || !t || pulsado.current) return;
     pulsado.current = true;
     // Antes de tapar la pantalla con «Compra en curso»: la hoja de condiciones tiene que verse, y sin respuesta no se cobra.
-    if (!(await condicionesAceptadas())) { pulsado.current = false; return; }
+    if (!(await condicionesAceptadas())) { pulsado.current = false; setFallo(MENSAJE_CONDICIONES); return; }
     setPagandoTarjeta(true);
     setFallo(null);
     // Hasta aquí no ha salido ningún cargo: si algo falla antes, se puede decir.

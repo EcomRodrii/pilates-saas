@@ -97,16 +97,38 @@ test('las hojas de pago las piden al abrirse, antes del cobro', () => {
   }
 });
 
-test('no se graba la aceptación si la sesión cambió a otra cuenta o se cerró', async () => {
+function escenario(opciones: { cambiaAlGuardar?: boolean; cambiaAntes?: boolean; ahora?: ReturnType<typeof sinAceptar> } = {}) {
+  let sesion = 'u-ana';
+  const enviado: string[] = [];
+  const recordadas: string[] = [];
   const visto = sinAceptar(ana)!;
-  let guardados = 0;
-  const guardar = async () => { guardados += 1; return { ok: true }; };
-  for (const ahora of [{ ...visto, id: 'soc-bea' }, null]) {
-    assert.equal(await aceptarCondiciones(visto, { leer: async () => ahora, guardar }), 'otra-cuenta');
+  const deps = {
+    quien: async () => sesion,
+    cabecera: async () => ({ Authorization: `de-${sesion}` }),
+    leer: async () => { if (opciones.cambiaAntes) sesion = 'u-bea'; return opciones.ahora === undefined ? visto : opciones.ahora; },
+    guardar: async (c: Record<string, string>) => { if (opciones.cambiaAlGuardar) sesion = 'u-bea'; enviado.push(c.Authorization); return { ok: true }; },
+    recordar: (u: string) => { recordadas.push(u); },
+  };
+  return { enviado, recordadas, aceptar: () => aceptarCondiciones(visto, deps) };
+}
+
+test('misma cuenta: se graba con su credencial y se recuerda solo ella', async () => {
+  const e = escenario();
+  assert.deepEqual(await e.aceptar(), { ok: true });
+  assert.deepEqual([e.enviado, e.recordadas], [['de-u-ana'], ['u-ana']]);
+});
+
+test('doble pestaña: cambiar de cuenta mientras se guarda no marca aceptada a ninguna otra', async () => {
+  const e = escenario({ cambiaAlGuardar: true });
+  assert.equal(await e.aceptar(), 'otra-cuenta');
+  assert.deepEqual([e.enviado, e.recordadas], [['de-u-ana'], []]);
+});
+
+test('cambio de cuenta, cierre o ficha distinta antes de guardar: no se envía nada', async () => {
+  for (const e of [escenario({ cambiaAntes: true }), escenario({ ahora: null }), escenario({ ahora: { ...sinAceptar(ana)!, id: 'soc-bea' } })]) {
+    assert.equal(await e.aceptar(), 'otra-cuenta');
+    assert.deepEqual([e.enviado, e.recordadas], [[], []]);
   }
-  assert.equal(guardados, 0);
-  assert.deepEqual(await aceptarCondiciones(visto, { leer: async () => visto, guardar }), { ok: true });
-  assert.equal(guardados, 1);
 });
 
 test('cada camino de reservar o comprar de la app pasa por la puerta, y la hoja está montada', () => {

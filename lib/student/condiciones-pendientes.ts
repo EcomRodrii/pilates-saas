@@ -65,12 +65,26 @@ export async function leerCondiciones(deps: {
   }
 }
 
-/** Graba la aceptación solo si la sesión sigue siendo la de quien leyó las condiciones. */
+/**
+ * Graba la aceptación para UNA cuenta: la que hay al pulsar. La petición sale con su credencial aunque otra pestaña
+ * cambie de sesión, y solo se recuerda como aceptada si al volver sigue siendo ella.
+ */
 export async function aceptarCondiciones<R extends { ok: boolean }>(
   visto: SinAceptar,
-  deps: { leer: () => Promise<SinAceptar | null | 'desconocido'>; guardar: () => Promise<R> },
+  deps: {
+    quien: () => Promise<string | null>;
+    cabecera: () => Promise<Record<string, string>>;
+    leer: () => Promise<SinAceptar | null | 'desconocido'>;
+    guardar: (cabecera: Record<string, string>) => Promise<R>;
+    recordar: (cuenta: string) => void;
+  },
 ): Promise<R | 'otra-cuenta'> {
+  const cuenta = await deps.quien();
+  const cabecera = await deps.cabecera();
   const ahora = await deps.leer();
-  if (!ahora || ahora === 'desconocido' || ahora.id !== visto.id) return 'otra-cuenta';
-  return deps.guardar();
+  if (!cuenta || !ahora || ahora === 'desconocido' || ahora.id !== visto.id || (await deps.quien()) !== cuenta) return 'otra-cuenta';
+  const r = await deps.guardar(cabecera);
+  if ((await deps.quien()) !== cuenta) return 'otra-cuenta';
+  if (r.ok) deps.recordar(cuenta);
+  return r;
 }

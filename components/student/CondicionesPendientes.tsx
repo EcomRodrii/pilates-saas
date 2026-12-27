@@ -7,8 +7,10 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { useEstudio } from '@/components/student/contexto';
 import { catalogo, identidad } from '@/lib/student/catalogo';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
+import { portalAuthHeader } from '@/lib/student/api-publica';
+import { useToast } from '@/components/student/ui/Toast';
 import { textoLegalCompleto } from '@/lib/legal-textos';
-import { aceptarCondiciones, condicionesAceptadas, leerCondiciones, registrarPuertaCondiciones, type SinAceptar } from '@/lib/student/condiciones-pendientes';
+import { aceptarCondiciones, condicionesAceptadas, MENSAJE_CONDICIONES, leerCondiciones, registrarPuertaCondiciones, type SinAceptar } from '@/lib/student/condiciones-pendientes';
 
 /** Por estudio; dentro, ids de cuenta que ya aceptaron. */
 const aceptadas = new Map<string, Set<string>>();
@@ -16,9 +18,11 @@ const aceptadas = new Map<string, Set<string>>();
 /** Para las hojas de pago: se piden al abrirlas, antes de que un cobro tape la pantalla o abra la cartera. */
 export function useCondicionesAlAbrir(alRechazar: () => void): boolean {
   const [listas, setListas] = useState(false);
+  const { toast } = useToast();
+  const avisar = useRef(toast);
   const rechazar = useRef(alRechazar);
   useEffect(() => { rechazar.current = alRechazar; });
-  useEffect(() => { void condicionesAceptadas().then((ok) => { if (ok) setListas(true); else rechazar.current(); }); }, []);
+  useEffect(() => { void condicionesAceptadas().then((ok) => { if (ok) setListas(true); else { avisar.current(MENSAJE_CONDICIONES, { variant: 'error' }); rechazar.current(); } }); }, []);
   return listas;
 }
 
@@ -67,19 +71,20 @@ export function CondicionesPendientes() {
     setError('');
     setGuardando(true);
     const r = await aceptarCondiciones(visto, {
+      quien: identidad,
+      cabecera: portalAuthHeader,
       leer,
-      guardar: () => guardarDatos(estudio.id, slug, {
+      recordar: (cuenta) => aceptadas.get(slug)?.add(cuenta),
+      guardar: (cabecera) => guardarDatos(estudio.id, slug, {
         aceptacionContrato: {
           fecha: new Date().toISOString(), firma,
           versionTexto: textoLegalCompleto({ politicaPrivacidad: visto.privacidad, terminosServicio: visto.terminos }),
         },
-      }),
+      }, cabecera),
     });
     if (r === 'otra-cuenta') { cerrar(false); return; }
     setGuardando(false);
     if (!r.ok) { setError(r.error); return; }
-    const uid = await identidad();
-    if (uid) aceptadas.get(slug)?.add(uid);
     cerrar(true);
   };
 

@@ -206,9 +206,11 @@ export async function guardarDatos(
     nombre?: string; apellidos?: string; telefono?: string; direccion?: string; objetivoClasesMes?: number | null;
     aceptacionContrato?: { fecha: string; firma: string; versionTexto: string };
   },
+  /** Credencial ya tomada: para grabar en la cuenta que había al pulsar, aunque la sesión cambie después. */
+  cabecera?: Record<string, string>,
 ): Promise<ResultadoGuardar> {
   try {
-    const auth = await portalAuthHeader();
+    const auth = cabecera ?? await portalAuthHeader();
     const res = await fetch('/api/public/socio', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
