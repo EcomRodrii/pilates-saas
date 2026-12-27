@@ -12,7 +12,7 @@ import { escaparLike } from '../escapar-like.ts';
 // miles/día esto ya es suficiente.)
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { publish } from './engine.ts';
+import { publish, publishDetallado } from './engine.ts';
 import {
   claveRecordatorioPagoMensual, resolverRecordatorioPagoMensual,
   type ParamsRecordatorioPagoMensual, type ResultadoRecordatorioPagoMensual,
@@ -1742,16 +1742,19 @@ export async function emitirSolicitudDerechos(
 // mostrador, sin ningún dato de quien escribe (ver la plantilla): solo el id,
 // para el dedup. Best-effort: la consulta ya está guardada y se ve en Clientas
 // aunque el aviso no salga.
-export async function emitirConsultaContacto(p: { studioId: string; consultaId: string }): Promise<void> {
+export async function emitirConsultaContacto(p: { studioId: string; consultaId: string }): Promise<boolean> {
   try {
-    await publish({
+    const r = await publishDetallado({
       type: EVENTOS.CONSULTA_CONTACTO, studioId: p.studioId,
       data: { consultaId: p.consultaId },
       resource: { type: 'consulta_contacto', id: p.consultaId },
       dedupKey: `consulta-contacto:${p.consultaId}`,
     });
+    // false = no se ha creado ningún aviso por un fallo, y se puede volver a intentar.
+    return r.creadas.length > 0 || r.fallos === 0;
   } catch (e) {
     console.error('[notifications] emitirConsultaContacto:', e instanceof Error ? e.message : e);
+    return false;
   }
 }
 

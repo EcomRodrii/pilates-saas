@@ -132,10 +132,13 @@ export function interpretarNueva(m: MensajeEntrante): PeticionNueva {
 
 export const ORIGEN_CHAT = { probar: 'chat-probar', yaVoy: 'chat-ya-voy', dudaPendiente: 'chat-duda-pendiente', duda: 'chat-duda', humano: 'chat-humano' } as const;
 
+/** Encabeza toda consulta de un número que nadie ha verificado. */
+export const MARCA_SIN_VERIFICAR = 'Número no verificado.';
+
 export const MENSAJE_CONSULTA = {
   probar: 'Quiere probar una clase (por el chat de WhatsApp).',
   yaVoy: 'Dice que ya va a clase, pero su número de WhatsApp no está en ninguna ficha.',
-  dudaPendiente: 'Tiene una consulta (por el chat de WhatsApp). Todavía no la ha escrito.',
+  dudaPendiente: 'Ha dicho que tiene una consulta (por el chat de WhatsApp). Lo que escriba llega aparte.',
   humano: 'Ha pedido hablar con una persona del estudio (por el chat de WhatsApp). Las respuestas automáticas están en pausa para esta conversación.',
 } as const;
 

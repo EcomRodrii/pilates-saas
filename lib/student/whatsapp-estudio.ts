@@ -1,15 +1,13 @@
 import { telefonoE164 } from '../decision/mensajes-socia.ts';
 
-// «Reservar o cancelar por WhatsApp» (nov-2026): un enlace wa.me al chat del estudio con el
-// mensaje ya escrito, para la alumna que no quiere usar la app. NO es un bot: lo contesta una
-// persona del estudio, que reserva o cancela desde el panel. Quien responde y qué hace no cambia
-// ninguna regla de reserva.
+// «Escribir al estudio por WhatsApp»: un enlace wa.me con el mensaje ya escrito. Quién contesta depende del
+// estudio (una persona o el asistente), así que ni el texto ni el mensaje prometen reservar o cancelar.
 //
 // ⚠️ Solo con un MÓVIL. El teléfono del estudio es el que se enseña en la ficha y puede ser un
 // fijo, y a un fijo wa.me no lleva a ningún chat: la alumna tocaría el botón y vería «número no
 // disponible». Sin móvil conocido, no hay botón (mejor nada que un enlace roto).
 
-const MENSAJE = 'Hola, quería reservar o cancelar una clase.';
+const MENSAJE = 'Hola, tengo una consulta.';
 
 /** El enlace al chat, o `null` si el teléfono no es de un móvil que WhatsApp pueda abrir. */
 export function enlaceWhatsAppEstudio(telefono: string | null | undefined): string | null {

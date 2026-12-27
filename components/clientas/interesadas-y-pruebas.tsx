@@ -21,6 +21,7 @@ import {
   type CanalConsulta, type CanalConsultaManual,
 } from '@/lib/contacto/consulta';
 import { apuntarInteresada, descartarConsulta, eliminarConsulta, marcarAtendida, type ConsultaContacto } from '@/lib/contacto/consultas-cliente';
+import { avisoSinCargar } from '@/lib/contacto/consultas-nuevas';
 import type { ResultadoEstado } from '@/lib/clientas/estado';
 import { colorDeAvatar, fechaCorta, haceCuanto } from '@/lib/clientas/textos';
 import { conversionDePruebas } from '@/lib/clientas/conversion-pruebas';
@@ -51,12 +52,14 @@ const ICONO_CANAL: Record<CanalConsulta, LucideIcon> = {
 };
 
 export function InteresadasYPruebas({
-  consultas, cargandoConsultas, errorConsultas, estados, hoyISO, puedeGestionar, onAbrirClienta, onDarDeAlta, onRecargar,
+  consultas, cargandoConsultas, errorConsultas, consultasSinCargar = 0, estados, hoyISO, puedeGestionar, onAbrirClienta, onDarDeAlta, onRecargar,
 }: {
   consultas: ConsultaContacto[];
   cargandoConsultas: boolean;
   /** No se pudieron leer las consultas: se dice, para no pintar «nadie preguntó». */
   errorConsultas?: boolean;
+  /** Sin atender que existen y no han venido en la carga. */
+  consultasSinCargar?: number;
   estados: ReadonlyMap<string, ResultadoEstado>;
   hoyISO: string | null;
   puedeGestionar: boolean;
@@ -119,6 +122,7 @@ export function InteresadasYPruebas({
 
   const nada = !cargandoConsultas && !errorConsultas && consultas.length === 0 && interesadas.length === 0 && pruebas.length === 0;
   const panelNuevo = usePanelNuevo();
+  const aviso = avisoSinCargar(consultasSinCargar);
 
   return (
     <div className="space-y-4">
@@ -173,11 +177,17 @@ export function InteresadasYPruebas({
         </div>
       )}
 
+      {aviso && (
+        <p role="status" className="flex items-start gap-1.5 rounded-lg bg-warning/12 px-3 py-2 text-[13px] text-foreground text-pretty">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />{aviso}
+        </p>
+      )}
+
       {(consultas.length > 0 || interesadas.length > 0) && (
         <Bloque
           titulo="Preguntaron"
-          cuantas={consultas.length + interesadas.length}
-          nota="Las que preguntaron (por tu web o apuntadas a mano) no tienen ficha ni cuentan como clientes activos de tu plan. No reciben nada automático hasta que las das de alta."
+          cuantas={consultas.length + interesadas.length + consultasSinCargar}
+          nota="Las que preguntaron (por tu web o apuntadas a mano) no tienen ficha ni cuentan como clientes activos de tu plan. No reciben nada automático hasta que las das de alta. El número no son personas: una misma puede tener varias consultas."
           accion={puedeGestionar ? (
             <button type="button" onClick={() => setApuntando(true)} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-border bg-card px-3 text-[13px] font-semibold text-foreground hover:bg-muted">
               <Plus size={14} aria-hidden /> Apuntar interesada

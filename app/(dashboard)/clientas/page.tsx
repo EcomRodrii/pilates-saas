@@ -62,7 +62,7 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { PageHeader } from '@/components/ui/page-header';
 import { SolicitudesDerechosPendientes } from '@/components/socios/solicitudes-derechos-pendientes';
-import { listarConsultas, marcarAtendida, type ConsultaContacto } from '@/lib/contacto/consultas-cliente';
+import { listarConsultas, marcarAtendida, type ConsultaContacto, type ConsultasListadas } from '@/lib/contacto/consultas-cliente';
 import { useAuth } from '@/lib/auth-context';
 import { ConstructorSegmentos } from '@/components/segmentos/constructor-segmento';
 import { construirContextoSegmento, evaluarSegmento } from '@/lib/segmentos/evaluador';
@@ -1093,14 +1093,16 @@ export default function Socios() {
   // su pestaña. `null` = todavía no han llegado (no es «ninguna»).
   const studioIdConsultas = studio?.id ?? null;
   // 'error' = no se pudieron leer: se dice, no se pinta «nadie preguntó».
-  const [consultasCargadas, setConsultasCargadas] = useState<ConsultaContacto[] | 'error' | null>(null);
+  const [consultasCargadas, setConsultasCargadas] = useState<ConsultasListadas | 'error' | null>(null);
   useEffect(() => {
     if (!studioIdConsultas || !gestionaClientas) return;
     let vivo = true;
     void listarConsultas(studioIdConsultas, 'nueva').then((r) => { if (vivo) setConsultasCargadas(r ?? 'error'); });
     return () => { vivo = false; };
   }, [studioIdConsultas, gestionaClientas, recargaConsultas]);
-  const consultasNuevas = gestionaClientas && Array.isArray(consultasCargadas) ? consultasCargadas : [];
+  const listadas = gestionaClientas && consultasCargadas !== 'error' ? consultasCargadas : null;
+  const consultasNuevas = listadas?.consultas ?? [];
+  const consultasSinCargar = listadas?.sinCargar ?? 0;
   const consultasNuevasCargando = gestionaClientas && consultasCargadas === null;
   const consultasConError = gestionaClientas && consultasCargadas === 'error';
 
@@ -1300,7 +1302,7 @@ export default function Socios() {
   );
   // En el panel nuevo la ficha es página completa: sin lista al lado.
   const panelAbierto = !panelNuevo && ancho && vista === 'clientas' && abierta !== null && socios.some((s) => s.id === abierta);
-  const nInteresadas = (conteos?.DE_PRUEBA ?? 0) + (conteos?.INTERESADA ?? 0) + consultasNuevas.length;
+  const nInteresadas = (conteos?.DE_PRUEBA ?? 0) + (conteos?.INTERESADA ?? 0) + consultasNuevas.length + consultasSinCargar;
   const hoyTxt = hoyISO ?? '';
 
   // ── Panel nuevo: las cifras de arriba filtran la lista ─────────────────────
@@ -1573,6 +1575,7 @@ export default function Socios() {
           consultas={consultasNuevas}
           cargandoConsultas={consultasNuevasCargando}
           errorConsultas={consultasConError}
+          consultasSinCargar={consultasSinCargar}
           estados={estados.porSocio}
           hoyISO={hoyISO}
           puedeGestionar={gestionaClientas}

@@ -34,8 +34,9 @@ type Escritura = { status: number; body: unknown };
  * ficha con su mismo email (trigger `socios_vincula_consulta`), u otra persona—.
  * El PATCH vuelve 0 filas (la RLS no deja tocar una cerrada) y la relectura de la
  * consulta dice cómo quedó.
+ * `total`: las que hay sin atender en la base, cuando son más de las que caben en la carga.
  */
-async function montar(page: Page, o: { patch?: Escritura; nuevas?: unknown[]; lecturaFalla?: boolean; cerradaYa?: 'atendida' | 'descartada' } = {}) {
+async function montar(page: Page, o: { patch?: Escritura; nuevas?: unknown[]; lecturaFalla?: boolean; cerradaYa?: 'atendida' | 'descartada'; total?: number } = {}) {
   const patches: string[] = [];
   const cuerpos: Record<string, unknown>[] = [];
   let relecturas = 0;
@@ -58,6 +59,13 @@ async function montar(page: Page, o: { patch?: Escritura; nuevas?: unknown[]; le
         relecturas++;
         nuevas = [];
         return json(route, [{ estado: o.cerradaYa }]);
+      }
+      if (o.total && req.url().includes('estado=eq.nueva')) {
+        return route.fulfill({
+          status: 200, contentType: 'application/json', body: JSON.stringify(nuevas),
+          // La app y la API son de orígenes distintos: sin exponerla, el navegador no deja leer el total.
+          headers: { 'content-range': `0-${nuevas.length - 1}/${o.total}`, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' },
+        });
       }
       return json(route, req.url().includes('estado=eq.nueva') ? nuevas : []);
     }
@@ -103,6 +111,14 @@ test('la consulta de la web cuenta en su pestaña y se ve allí, con cómo respo
   const menu = await menuDeLaConsulta(page);
   await expect(menu.getByRole('menuitem', { name: 'Responder por correo' })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: 'Llamar' })).toBeVisible();
+});
+
+test('⚠️ si hay más de las que caben, se dice cuántas faltan y cuentan en la pestaña', async ({ page }) => {
+  await montar(page, { total: 1501 });
+  await expect(page.getByRole('tab', { name: /^Interesadas y pruebas\s*1501$/ })).toBeVisible({ timeout: 60_000 });
+  await abrirInteresadas(page);
+  await expect(page.getByRole('status').filter({ hasText: 'más antiguas sin cargar' })).toContainText(/Quedan 1\.?500 más antiguas/);
+  await expect(page.getByText('El número no son personas', { exact: false })).toBeVisible();
 });
 
 test('sin teléfono, se responde por correo', async ({ page }) => {
