@@ -190,7 +190,8 @@ $function$;
 revoke all on function public.guardar_tarifa(text, jsonb, jsonb, text) from public, anon;
 grant execute on function public.guardar_tarifa(text, jsonb, jsonb, text) to authenticated;
 
--- El materializador toma las tarifas de las clientas en juego ANTES de la sentencia que decide las reservas. Orden:
+-- El materializador toma TODAS las tarifas de los estudios en juego (una cuota puede asignarse entre medias) ANTES de
+-- la sentencia que decide las reservas. Orden:
 -- clases (ya bloqueadas arriba) y después tarifas por id; quien edita una tarifa nunca bloquea clases.
 do $mig$
 declare
@@ -204,12 +205,10 @@ begin
   execute replace(v_def, v_ancla, v_ancla || '
 
   perform 1 from public.planes_tarifa as pl
-   where pl.id in (
-     select su.plan_id
-       from public.plazas_fijas as pf
-       join public.suscripciones as su on su.studio_id = pf.studio_id and su.socio_id = pf.socio_id
+   where pl.studio_id in (
+     select pf.studio_id from public.plazas_fijas as pf
       where pf.estado = ''ACTIVA''
-        and (p_plaza_id is null or pf.socio_id = (select p0.socio_id from public.plazas_fijas as p0 where p0.id = p_plaza_id))
+        and (p_plaza_id is null or pf.id = p_plaza_id)
         and (p_sesion_ids is null or pf.sala_id in (select s0.sala_id from public.sesiones as s0 where s0.id = any(p_sesion_ids)))
    )
    order by pl.id

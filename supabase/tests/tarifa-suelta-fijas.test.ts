@@ -117,7 +117,8 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
       for (let i = 0; i < 100; i++) {
         const [f] = await mira`select wait_event_type as w from pg_stat_activity where pid = ${conexion}`;
         if (acabada) break;
-        if (f?.w === 'Lock') return resultado;
+        // Envuelta: devolver la promesa suelta esperaría aquí a la consulta, antes del commit que la desbloquea.
+        if (f?.w === 'Lock') return { resultado };
         await new Promise(r => setTimeout(r, 50));
       }
       assert.fail('no esperó al otro');
@@ -132,7 +133,7 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     await comoDuena();
     const b = await esperando(pidB, () => guardar(null));
     await A`commit`;
-    const vista = (await b) as { v?: Awaited<ReturnType<typeof guardar>> };
+    const vista = (await b.resultado) as { v?: Awaited<ReturnType<typeof guardar>> };
     assert.deepEqual([vista.v?.guardado, vista.v?.reservas], [false, 2]);
     await B`rollback`;
 
@@ -141,7 +142,7 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     await comoDuena();
     const borrado = await esperando(pidB, async () => B`delete from public.plan_tipos_clase where plan_id = ${plan} and tipo_clase_id = ${mat}`);
     await A`commit`;
-    assert.match(String(((await borrado) as { e?: Error }).e?.message), /CONFIRMAR_FIJAS/);
+    assert.match(String(((await borrado.resultado) as { e?: Error }).e?.message), /CONFIRMAR_FIJAS/);
     await B`rollback`;
 
     // Edita primero: el materializador espera, relee y no repone lo que la edición ya dejó sin cuota.
@@ -150,7 +151,7 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     await A`begin`;
     const a = await esperando(pidA, materializar);
     await B`commit`;
-    assert.deepEqual(await a, { v: 0 });
+    assert.deepEqual(await a.resultado, { v: 0 });
     await A`commit`;
     assert.equal(await fijas(), 0);
 
@@ -160,7 +161,7 @@ test('materializar y editar a la vez: se esperan, releen y no queda ninguna rese
     await comoDuena(); assert.equal((await guardar(null)).guardado, true);
     const c = await esperando(pidA, materializar);
     await B`commit`;
-    assert.deepEqual(await c, { v: 0 });
+    assert.deepEqual(await c.resultado, { v: 0 });
     await A`commit`;
   } finally {
     for (const c of [A, B]) await c`rollback`.catch(() => {});
