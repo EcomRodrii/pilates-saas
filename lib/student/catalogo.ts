@@ -136,6 +136,8 @@ export interface PayloadPublico {
       id?: string; nombre?: string | null; apellidos?: string | null;
       email?: string | null; telefono?: string | null; direccion?: string | null;
       fotoUrl?: string | null;
+      /** `undefined` = no ha aceptado las condiciones del estudio. */
+      aceptacionContrato?: { fecha: string } | null;
       /** Método de pago guardado: son datos suyos; el número completo lo
           guarda la pasarela, no el estudio. */
       tarjetaMarca?: string | null; tarjetaUltimos4?: string | null;

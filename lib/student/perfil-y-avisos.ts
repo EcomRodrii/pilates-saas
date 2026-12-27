@@ -202,7 +202,10 @@ export type ResultadoGuardar = { ok: true } | { ok: false; error: string };
  */
 export async function guardarDatos(
   studioId: string, slug: string,
-  cambios: { nombre?: string; apellidos?: string; telefono?: string; direccion?: string; objetivoClasesMes?: number | null },
+  cambios: {
+    nombre?: string; apellidos?: string; telefono?: string; direccion?: string; objetivoClasesMes?: number | null;
+    aceptacionContrato?: { fecha: string; firma: string; versionTexto: string };
+  },
 ): Promise<ResultadoGuardar> {
   try {
     const auth = await portalAuthHeader();
