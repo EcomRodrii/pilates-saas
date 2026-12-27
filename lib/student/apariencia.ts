@@ -395,7 +395,7 @@ export function temaAppCssText(
     const elegido = new Map<string, string>();
     const apunta = (lineas: string[]) => { for (const l of lineas) { const i = l.indexOf(':'); elegido.set(l.slice(0, i), l.slice(i + 1)); } };
     if (haElegidoColor(colorPrimario) || a.acento) apunta(acentoElegidoDecl(acento));
-    if (boton) apunta([`--studio-primary:${boton.accent}`, `--studio-primary-foreground:${boton.accentForeground}`]);
+    if (boton) apunta([`--studio-primary:${boton.accent}`, `--studio-primary-foreground:${boton.accentForeground}`, `--studio-cta:${boton.accent}`, `--studio-cta-foreground:${boton.accentForeground}`]);
     if (e.id !== 'crema') {
       apunta(['velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground', 'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet']
         .flatMap((n) => decl.filter((l) => l.startsWith(`--${n}:`)).map((l) => `--studio-${l.slice(2)}`)));
@@ -409,7 +409,7 @@ export function temaAppCssText(
     if (e.oscuro) apunta(nocheDecl(e));
     const anulables = completo
       ? ['accent', 'accent-foreground', 'ring', 'accent-soft', 'accent-soft-foreground', 'primary', 'primary-foreground', 'primary-pulsado',
-        'primary-apagado', 'progreso-pendiente', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
+        'primary-apagado', 'progreso-pendiente', 'cta', 'cta-foreground', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
         'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet', 'font-sans', 'font-heading', 'heading-weight', 'heading-tracking']
         .filter((n) => !elegido.has(`--studio-${n}`)).map((n) => `--studio-${n}:initial`)
         .concat(e.oscuro ? [] : NOCHE.map((n) => `--noche-${n}:initial`))

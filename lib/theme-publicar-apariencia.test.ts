@@ -47,3 +47,13 @@ test('la recuperación solo toca la lectura de lo publicado: ni el borrador ni n
   const publicado = datos.slice(datos.indexOf('export const getThemePublicado ='), datos.indexOf('export async function getThemePublicadoEstricto'));
   assert.ok(publicado.includes('conAparienciaRecuperada(') && !/config_draft|upsert|update\(|insert\(/.test(publicado));
 });
+
+test('botón suave de la app: macizo en el color solo si se eligió ese botón; si no, como siempre', () => {
+  const css = (boton: 'marca' | 'tinta') => temaAppCssText('#5a5a3c', { ...app, boton }, '.student-app');
+  assert.match(css('marca'), /--studio-cta:#[0-9A-Fa-f]{6};--studio-cta-foreground:#[0-9A-Fa-f]{6}/);
+  assert.ok(!css('tinta').includes('--studio-cta'));
+  const hoja = readFileSync(new URL('../app/portal/[slug]/student-tokens.css', import.meta.url), 'utf8');
+  assert.match(hoja, /\.boton-suave--fuerte \{ background: var\(--studio-cta, var\(--accent-soft\)\)/);
+  const inicio = readFileSync(new URL('../components/student/domain/InicioNuevo.tsx', import.meta.url), 'utf8');
+  assert.equal(inicio.match(/principal texto="Ver reserva"/g)?.length, 1);
+});

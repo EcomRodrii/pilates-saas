@@ -81,7 +81,8 @@
 /* Ajustes tras comparar pantalla a pantalla con la referencia. */
 .student-app[data-capa='nueva'] :is(.boton-redondo, .tap--icono) { border-radius: var(--r-pill) !important; }
 .student-app[data-capa='nueva'] :is(h1, h2, h3, .t-h1, .t-h2) { font-weight: var(--heading-weight) !important; }
-.student-app[data-capa='nueva'] .boton-suave--fuerte { background: var(--accent-soft); color: var(--accent-soft-foreground); }
+/* Suave de serie; macizo solo si el estudio eligió botón principal «En tu color» u «Otro» (`--studio-cta-*`). */
+.student-app[data-capa='nueva'] .boton-suave--fuerte { background: var(--studio-cta, var(--accent-soft)); color: var(--studio-cta-foreground, var(--accent-soft-foreground)); }
 .student-app[data-capa='nueva'] .tarjeta-clase__foto { width: var(--miniatura); height: var(--miniatura); border-radius: var(--r-control); }
 .student-app[data-capa='nueva'] .tarjeta-clase__nombre { font-weight: 500; }
 
