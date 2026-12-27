@@ -26,18 +26,41 @@ declare
   v_cuenta_acceso uuid;
   v_resultado jsonb;
   v_nuevos jsonb;
+  v_email text;
+  v_pagador text;
+  v_compras jsonb := '[]'::jsonb;
 begin
   -- Candado de la ficha: nadie le cambia el cliente entre leerlo y anonimizar.
-  select s.stripe_customer_id, s.auth_user_id into v_cliente, v_cuenta_acceso
+  select s.stripe_customer_id, s.auth_user_id, s.email into v_cliente, v_cuenta_acceso, v_email
     from public.socios s
    where s.id = p_socio_id and s.studio_id = p_studio_id
      for update;
+
+  -- Compras sin ficha: el pagador es la huella de su correo (`quienPaga`, lib/billing/clave-checkout-embebido.ts).
+  -- Solo las de SU correo quedan como pendiente identificado, para revisión a mano; no se borra nada de ellas y las
+  -- de otras personas ni se anotan. El correo se lee antes de que la supresión lo borre.
+  if nullif(btrim(v_email, E' \t\r\n'), '') is not null then
+    v_pagador := 'e' || left(encode(sha256(convert_to(lower(btrim(v_email, E' \t\r\n')), 'UTF8')), 'hex'), 16);
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'tercero', 'stripe_customer', 'ref', 'compra:' || c.ref, 'cuenta', null,
+             'motivo', 'Compra sin ficha hecha con su mismo correo: revísala en Stripe', 'en', now())), '[]'::jsonb)
+      into v_compras
+      from (
+        select coalesce(p.payment_intent_id, p.id) as ref from public.pagos_clase p
+         where p.studio_id = p_studio_id and p.socio_id is null and p.pagador = v_pagador
+           and p.estado not in ('ABIERTO', 'CANCELADO')
+        union
+        select c2.payment_intent_id from public.compras_plan_abiertas c2
+         where c2.studio_id = p_studio_id and c2.socio_id is null and c2.pagador = v_pagador
+           and c2.payment_intent_id is not null
+      ) as c;
+  end if;
 
   v_resultado := public.anonimizar_socio(p_studio_id, p_socio_id, p_ejecutada_por, p_origen);
 
   v_nuevos := jsonb_build_array(jsonb_build_object(
     'tercero', 'stripe_customer', 'ref', '', 'cuenta', null,
-    'motivo', 'Sin terminar de comprobar sus pagos en Stripe', 'en', now()));
+    'motivo', 'Sin terminar de comprobar sus pagos en Stripe', 'en', now())) || v_compras;
   if v_cliente is not null then
     v_nuevos := v_nuevos || jsonb_build_object(
       'tercero', 'stripe_customer', 'ref', v_cliente, 'cuenta', null, 'motivo', 'Borrado sin terminar', 'en', now());

@@ -170,7 +170,12 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
   const pendientes: TerceroPendiente[] = [];
   const marca = (motivo: string): TerceroPendiente => ({ tercero: 'stripe_customer', ref: '', cuenta: null, motivo, en: new Date().toISOString() });
   const clientes = new Map<string, string | null>();
-  for (const p of anotados) if (p.tercero === 'stripe_customer' && p.ref) clientes.set(p.ref, p.cuenta ?? null);
+  for (const p of anotados) {
+    if (p.tercero !== 'stripe_customer' || !p.ref) continue;
+    // `compra:…` (lo anota la migración): no es un cliente conocido; sigue pendiente hasta que alguien lo revise.
+    if (p.ref.startsWith('compra:')) pendientes.push(p);
+    else clientes.set(p.ref, p.cuenta ?? null);
+  }
 
   const { data: estudio, error: errEstudio } = await admin
     .from('studios').select('stripe_account_id, stripe_account_id_anterior').eq('id', studioId).maybeSingle();
@@ -204,14 +209,12 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
     if (hallados.sinComprobar) pendientes.push(marca(hallados.sinComprobar));
   }
 
-  // Lo que no se puede atribuir no se puede descartar: queda pendiente de revisión manual. Nunca se busca por correo.
+  // Una compra SUYA sin identificador no se puede comprobar. Las compras sin ficha las acota la migración.
   for (const tabla of ['pagos_clase', 'compras_plan_abiertas'] as const) {
-    const [sinFicha, sinPago] = await Promise.all([
-      admin.from(tabla).select('studio_id').eq('studio_id', studioId).is('socio_id', null).limit(1),
-      admin.from(tabla).select('studio_id').eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null).limit(1),
-    ]);
-    if (sinFicha.error || sinPago.error || sinFicha.data?.length || sinPago.data?.length) {
-      pendientes.push(marca('Hay compras que no se pueden atribuir con seguridad: revísalo en Stripe'));
+    const sinPago = await admin.from(tabla).select('studio_id')
+      .eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null).limit(1);
+    if (sinPago.error || sinPago.data?.length) {
+      pendientes.push(marca('Hay una compra suya sin identificador de pago: revísala en Stripe'));
       break;
     }
   }

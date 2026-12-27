@@ -205,12 +205,14 @@ test('si no se puede guardar lo que queda, no se dice completa', async () => {
   fallaAlGuardar = false;
 });
 
-test('una compra sin ficha en el estudio no se puede descartar: incompleta y sin buscar por correo', async () => {
+test('una compra ajena sin ficha no bloquea su supresión; la suya identificada sigue pendiente y no se borra', async () => {
   compraSinFicha = true;
-  const r = await borrar(limpio());
-  assert.equal(r.completa, false);
-  assert.ok(aStripe.every(p => !p.ruta.includes('email') && !p.ruta.startsWith('/v1/customers?')));
+  assert.equal((await borrar(limpio())).completa, true);
   compraSinFicha = false;
+  const r = await borrar({ ...limpio(), suprimida: true, pendiente: { ...anotado(null), ref: 'compra:pi_invitada' } });
+  assert.equal(r.completa, false);
+  assert.deepEqual(r.pendientes.map(p => p.ref), ['compra:pi_invitada']);
+  assert.deepEqual(borrados(), []);
 });
 
 test('supresión y pendientes van en una sola función de base de datos, sin fila previa', async () => {
