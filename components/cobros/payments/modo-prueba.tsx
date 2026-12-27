@@ -6,7 +6,7 @@ import { EVENTO_MODO_PRUEBA } from "@/components/layout/banner-modo-prueba";
 interface Estado { activo: boolean; motivo: string | null; puedeCambiar: boolean }
 
 // «Modo de prueba», como en Shopify: una casilla y Guardar, dentro de la tarjeta de Tentare Payments.
-export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T> }) {
+export function ModoPrueba({ pedir, onEstado }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T>; onEstado?: (activo: boolean) => void }) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [marcado, setMarcado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -19,6 +19,9 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
       .catch(() => { if (vivo) setAviso("No se pudo leer el modo de prueba."); });
     return () => { vivo = false; };
   }, [pedir]);
+
+  const activo = estado?.activo === true;
+  useEffect(() => onEstado?.(activo), [activo, onEstado]);
 
   if (!estado) return aviso ? <p role="alert" className="text-sm text-destructive">{aviso}</p> : null;
   // Con el modo apagado y algo que lo impide no se puede marcar; si está activado, siempre se puede desactivar.
@@ -44,7 +47,7 @@ export function ModoPrueba({ pedir }: { pedir: <T>(url: string, init?: RequestIn
   }
 
   return (
-    <div className="mt-4 space-y-3 rounded-2xl border border-border bg-card p-5">
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-5">
       <h3 className="font-medium">Modo de prueba</h3>
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <input
