@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     q = req.nextUrl.searchParams;
   const { data: studio, error } = await admin
     .from("studios")
-    .select("stripe_account_id")
+    .select("stripe_account_id, pagos_modo_prueba")
     .eq("id", sesion.studioId)
     .maybeSingle();
   if (error)
@@ -49,6 +49,7 @@ export async function GET(req: NextRequest) {
           metodos: [],
           puedeConfigurar: sesion.rol === "PROPIETARIO",
           sandboxDisponible: !!claveSandbox(),
+          modoPrueba: studio?.pagos_modo_prueba === true,
         });
       if (!stripe)
         return respuestaPayments(
@@ -58,6 +59,7 @@ export async function GET(req: NextRequest) {
       const a = await stripe.accounts.retrieve(cuenta);
       return respuestaPayments({
         conectada: true,
+        modoPrueba: studio?.pagos_modo_prueba === true,
         cobrosActivos: a.charges_enabled,
         ingresosActivos: a.payouts_enabled,
         faltan: [

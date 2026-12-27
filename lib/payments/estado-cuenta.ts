@@ -10,20 +10,19 @@ export interface VistaEstadoCuenta {
 
 /** Lo que se enseña arriba en Pagos. «Conectado» no es «acepta pagos»: eso lo dice `cobrosActivos`. */
 export function estadoDeCuenta(
-  c: Pick<EstadoCuentaPayments, "conectada" | "cobrosActivos" | "faltan" | "pendienteVerificacion" | "motivo">,
-  enPrueba: boolean,
+  c: Pick<EstadoCuentaPayments, "conectada" | "cobrosActivos" | "faltan" | "pendienteVerificacion" | "motivo" | "modoPrueba">,
 ): VistaEstadoCuenta {
   if (!c.conectada)
     return {
       tono: "neutro",
       titulo: "Stripe sin conectar",
-      detalle: "Conecta tu cuenta para cobrar de verdad. Si solo quieres ver cómo es el pago, puedes probarlo sin cobrar al final de esta página.",
+      detalle: "Conecta tu cuenta para cobrar de verdad. Probar sin cobrar es aparte y opcional: está al final de esta página.",
       accion: "conectar",
     };
   if (c.motivo?.startsWith("rejected"))
     return { tono: "error", titulo: "Stripe ha rechazado la cuenta: no aceptas pagos", detalle: "Consulta el motivo en tu cuenta de Stripe.", accion: "stripe" };
   if (c.cobrosActivos)
-    return enPrueba
+    return c.modoPrueba
       ? { tono: "aviso", titulo: "Stripe conectado · Cobros en pausa por el modo de prueba", detalle: "Tu cuenta puede cobrar, pero tus alumnas no pueden pagar hasta que lo desactives.", accion: "revisar" }
       : { tono: "ok", titulo: "Stripe conectado · Aceptas pagos", detalle: c.faltan.length ? "Stripe te pide más datos: complétalos para que los cobros no se interrumpan." : null, accion: "revisar" };
   if (c.faltan.length)

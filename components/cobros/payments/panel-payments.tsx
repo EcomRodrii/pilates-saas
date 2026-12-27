@@ -193,7 +193,6 @@ export function PanelPayments() {
     [vista, setVista] = useState<Vista>("config");
   useUrlSigueALaVista("payments", vista, "config");
   const [verPrueba, setVerPrueba] = useState(false);
-  const [enPrueba, setEnPrueba] = useState(false);
   const [pagina, setPagina] = useState<Pagina | null>(null),
     [bancos, setBancos] = useState<Bancos | null>(null),
     [cuenta, setCuenta] = useState<EstadoCuentaPayments | null>(null);
@@ -236,6 +235,7 @@ export function PanelPayments() {
         );
   }
   const cobro = useCobroConTarjeta(setAviso);
+  const anotarModoPrueba = (modoPrueba: boolean) => setCuenta((c) => c && { ...c, modoPrueba });
   const permitido = puedeVerFinanzas(rol),
     propietario = rol === "PROPIETARIO";
   const cargar = useCallback(async () => {
@@ -447,7 +447,7 @@ export function PanelPayments() {
     }
   }
   if (!permitido) return <p className="text-sm text-muted-foreground">Tu usuario no puede ver los pagos del estudio.</p>;
-  const vistaCuenta = cuenta ? estadoDeCuenta(cuenta, enPrueba) : null;
+  const vistaCuenta = cuenta ? estadoDeCuenta(cuenta) : null;
   const t = detalle?.transaccion ?? seleccion;
   const existente = detalle?.solicitudes.find((s) => s.id === operacion);
   const centimos = /^\d+(?:[.,]\d{1,2})?$/.test(importe.trim())
@@ -974,7 +974,7 @@ export function PanelPayments() {
               Opcional. No hace falta para cobrar de verdad, y nada de lo que pruebes aquí mueve dinero.
             </p>
           </div>
-          <ModoPrueba pedir={consultar} onEstado={setEnPrueba} />
+          <ModoPrueba pedir={consultar} onGuardado={anotarModoPrueba} />
           {cuenta && (
             <div className={`${TARJETA} overflow-hidden`}>
               <button

@@ -114,7 +114,7 @@ async function montar(page: Page, estado: keyof typeof ESTADOS, rol = "PROPIETAR
     if (u.pathname.endsWith("/modo-prueba"))
       return json(route, { activo: e.prueba, motivo: null, puedeCambiar: rol === "PROPIETARIO" });
     if (u.pathname.endsWith("/sandbox/pedido")) return json(route, { tarifas: [{ id: "p1", nombre: "Bono de prueba", precio: 59 }], pedidos: [] });
-    return json(route, e.cuenta);
+    return json(route, { ...e.cuenta, modoPrueba: e.prueba });
   });
   await page.goto("/configuracion/payments", { waitUntil: "domcontentloaded" });
 }

@@ -6,7 +6,7 @@ import { EVENTO_MODO_PRUEBA } from "@/components/layout/banner-modo-prueba";
 interface Estado { activo: boolean; motivo: string | null; puedeCambiar: boolean }
 
 // «Modo de prueba», como en Shopify: una casilla y Guardar, dentro de la tarjeta de Tentare Payments.
-export function ModoPrueba({ pedir, onEstado }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T>; onEstado?: (activo: boolean) => void }) {
+export function ModoPrueba({ pedir, onGuardado }: { pedir: <T>(url: string, init?: RequestInit) => Promise<T>; onGuardado?: (activo: boolean) => void }) {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [marcado, setMarcado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -19,9 +19,6 @@ export function ModoPrueba({ pedir, onEstado }: { pedir: <T>(url: string, init?:
       .catch(() => { if (vivo) setAviso("No se pudo leer el modo de prueba."); });
     return () => { vivo = false; };
   }, [pedir]);
-
-  const activo = estado?.activo === true;
-  useEffect(() => onEstado?.(activo), [activo, onEstado]);
 
   if (!estado) return aviso ? <p role="alert" className="text-sm text-destructive">{aviso}</p> : null;
   // Con el modo apagado y algo que lo impide no se puede marcar; si está activado, siempre se puede desactivar.
@@ -36,6 +33,7 @@ export function ModoPrueba({ pedir, onEstado }: { pedir: <T>(url: string, init?:
         body: JSON.stringify({ activo: marcado }),
       });
       setEstado({ ...estado!, activo: r.activo });
+      onGuardado?.(r.activo);
       setAviso(r.activo ? "Modo de prueba activado." : "Modo de prueba desactivado.");
       window.dispatchEvent(new Event(EVENTO_MODO_PRUEBA));
     } catch (e) {
