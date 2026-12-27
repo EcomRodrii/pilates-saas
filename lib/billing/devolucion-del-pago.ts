@@ -1,6 +1,8 @@
 // ¿Lo cobrado en esta sesión de Checkout se ha devuelto entero? Solo entonces deja de contar como «ya pagado».
 // Cuentan los reembolsos ya hechos: uno en marcha puede fallar (SEPA) y uno parcial no anula la compra.
 
+import { queHacerConCobroRepetido } from './pago-anterior.ts';
+
 export type Devolucion = 'devuelto' | 'vigente' | 'no-se-sabe';
 
 export interface ReembolsosStripe {
@@ -28,6 +30,32 @@ export async function devolucionDelPago(
     console.error('[devolucion-del-pago]', pi, e instanceof Error ? e.message : e);
     return 'no-se-sabe';
   }
+}
+
+/**
+ * Lo mismo para un cobro de la app (`latest_charge` expandido). Stripe marca el cargo como devuelto en cuanto se
+ * pide el reembolso, aunque luego falle: la marca sola no basta.
+ */
+export async function devolucionDelCobro(
+  stripe: ReembolsosStripe, cuenta: string,
+  pi: { id: string; latest_charge?: string | { refunded?: boolean; amount?: number } | null },
+): Promise<Devolucion> {
+  const cargo = pi.latest_charge;
+  if (!cargo || typeof cargo !== 'object' || cargo.refunded !== true) return 'vigente';
+  return devolucionDelPago(stripe, cuenta, { payment_intent: pi.id, amount_total: cargo.amount });
+}
+
+/**
+ * La repetición del mismo intento en la app: qué hacer con el cobro que Stripe devuelve otra vez. Con el reembolso
+ * sin completar, ni se le entrega ese cobro ni se abre otro.
+ */
+export async function queHacerConRepetidoDeApp(
+  stripe: ReembolsosStripe, cuenta: string,
+  actual: (Parameters<typeof devolucionDelCobro>[2] & { status: string; created?: number }) | null, ahora: Date,
+): Promise<ReturnType<typeof queHacerConCobroRepetido> | 'sin-confirmar'> {
+  const devolucion = actual ? await devolucionDelCobro(stripe, cuenta, actual) : 'vigente';
+  if (devolucion === 'no-se-sabe') return 'sin-confirmar';
+  return queHacerConCobroRepetido(actual?.status, { creadoEnSeg: actual?.created ?? null, ahora, reembolsado: devolucion === 'devuelto' });
 }
 
 type SesionCobrada = Parameters<typeof devolucionDelPago>[2];
