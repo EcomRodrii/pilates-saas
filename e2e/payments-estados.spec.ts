@@ -165,7 +165,7 @@ test("Founding en el móvil: el acceso lleva a donde se conecta Stripe", async (
   await foto(page, "founding");
   await page.getByRole("link", { name: "Conectar Stripe" }).click();
   await expect(page).toHaveURL(/tab=conexiones/, { timeout: 200000 });
-  await expect(page.locator("#integracion-stripe")).toContainText("Conectar", { timeout: 200000 });
+  await expect(page.locator("#integracion-stripe")).toContainText("Cobro con tarjeta (Stripe)", { timeout: 200000 });
   await foto(page, "founding-destino");
 });
 
