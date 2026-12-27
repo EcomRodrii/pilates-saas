@@ -143,6 +143,7 @@ export async function estadoDelPanel(
     if (subscriptionStatus === ESTADO_GRATIS_CERRADO && estado.fase !== 'CERRADO') estado = { ...estado, fase: 'CERRADO', diasRestantes: 0 };
     // Una cuenta vinculada no se cierra (ni se escribe cerrada) sin aviso 48 h antes, ni con el vínculo sin revisar.
     let retener = false;
+    let cerrarVinculada: (() => Promise<boolean>) | null = null;
     const porCerrar = estado.fase === 'CERRADO' || (estado.fase === 'MARGEN' && estado.diasRestantes <= DIAS_PARA_AVISAR);
     if (porCerrar && estado.cierraEl && subscriptionStatus !== ESTADO_GRATIS_CERRADO) {
       if (estado.fase === 'CERRADO') await preguntar();
@@ -153,6 +154,7 @@ export async function estadoDelPanel(
           enviar: opciones.enviarAvisoCierre,
         });
         retener = permiso.tipo === 'espera' || permiso.tipo === 'revision' || permiso.tipo === 'retenida';
+        if (permiso.tipo === 'cumplido') cerrarVinculada = permiso.cerrar;
         if (puedeAvisar && (permiso.tipo === 'revision' || permiso.tipo === 'retenida')) {
           estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
         } else if (puedeAvisar && permiso.tipo === 'espera'
@@ -171,7 +173,12 @@ export async function estadoDelPanel(
     // que ya paga, o no contesta, no se escribe.
     if (estado.fase === 'CERRADO' && subscriptionStatus === ESTADO_GRATIS && !retener) {
       await preguntar();
-      if (segunStripe !== 'paga-en-stripe' && !sinDecidir && (await cerrarPlanGratis(admin, studio.id))) subscriptionStatus = ESTADO_GRATIS_CERRADO;
+      if (segunStripe !== 'paga-en-stripe' && !sinDecidir) {
+        const cerrado = await (cerrarVinculada ? cerrarVinculada() : cerrarPlanGratis(admin, studio.id));
+        if (cerrado) subscriptionStatus = ESTADO_GRATIS_CERRADO;
+        // Vinculada que la base no ha cerrado (se apagó, cambió el ciclo o falló): tampoco se enseña cerrada.
+        else if (cerrarVinculada) estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
+      }
     }
     // El margen de ESTE estudio (30 si se pasó antes de diciembre); sin haberse pasado, el que le tocaría hoy.
     gratis = { ...estado, limites: { reservasMes: LIMITE_RESERVAS_MES }, margenDias: margenDe(lectura.excedidoDesde ?? hoyEnEstudio(ahora)) };

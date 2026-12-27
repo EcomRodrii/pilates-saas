@@ -62,3 +62,39 @@ grant select, update on public.interruptor_cierre_vinculo to service_role;
 
 create policy exige_doble_factor on public.interruptor_cierre_vinculo as restrictive for all to authenticated
   using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+
+-- Un aviso solo se apunta, se retoma o se confirma con el interruptor encendido y en SU ciclo. El `for share` retiene un
+-- apagado hasta que esta escritura acabe; lo que empiece después ya lo ve apagado.
+create or replace function public.aviso_vinculo_en_ciclo_vigente() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  perform 1 from public.interruptor_cierre_vinculo where id and encendido and ciclo = new.ciclo for share;
+  if not found then
+    raise exception 'interruptor apagado o ciclo % no vigente', new.ciclo;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.aviso_vinculo_en_ciclo_vigente() from public, anon, authenticated;
+
+drop trigger if exists solo_ciclo_vigente on public.avisos_cierre_vinculo;
+create trigger solo_ciclo_vigente before insert or update on public.avisos_cierre_vinculo
+  for each row execute function public.aviso_vinculo_en_ciclo_vigente();
+
+-- El cierre de una cuenta vinculada: en la misma transacción se comprueba el interruptor (retenido con `for share`), el
+-- aviso de ese ciclo ya vencido y se cierra. `false` = no se ha cerrado.
+create or replace function public.cerrar_gratis_vinculada(p_studio text, p_owner uuid, p_cierra_el date, p_ciclo bigint)
+returns boolean language plpgsql set search_path = '' as $$
+begin
+  perform 1 from public.interruptor_cierre_vinculo where id and encendido and ciclo = p_ciclo for share;
+  if not found then return false; end if;
+  update public.studios set subscription_status = 'gratis_cerrado'
+   where id = p_studio and owner_auth_user_id = p_owner and subscription_status = 'gratis'
+     and exists (select 1 from public.avisos_cierre_vinculo a
+                  where a.owner_auth_user_id = p_owner and a.cierra_el = p_cierra_el and a.ciclo = p_ciclo
+                    and a.enviado_en + make_interval(hours => a.horas) <= now());
+  return found;
+end;
+$$;
+revoke all on function public.cerrar_gratis_vinculada(text, uuid, date, bigint) from public, anon, authenticated;
+grant execute on function public.cerrar_gratis_vinculada(text, uuid, date, bigint) to service_role;

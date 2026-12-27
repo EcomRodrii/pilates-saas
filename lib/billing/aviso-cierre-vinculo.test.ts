@@ -20,9 +20,23 @@ const AHORA = new Date('2026-12-27T12:00:00Z');
 const mas = (horas: number) => new Date(AHORA.getTime() + horas * 3_600_000);
 type Fila = Record<string, unknown>;
 
+/** Lo que ocurre a la vez: se ejecuta justo antes de cada escritura. */
+let antesDeEscribir: ((tabla: string) => void) | null = null;
+
 /** Base en memoria con lo justo de PostgREST. `falla` hace que una tabla conteste error. */
 function base(tablas: Record<string, Fila[]>, falla: string[] = []) {
   const admin = {
+    // Como cerrar_gratis_vinculada.
+    rpc: async (_n: string, a: Fila) => {
+      antesDeEscribir?.('rpc');
+      if (falla.includes('rpc')) return { data: null, error: { message: 'caída' } };
+      const i = tablas.interruptor_cierre_vinculo?.[0];
+      const s = tablas.studios.find(f => f.id === a.p_studio);
+      const vale = !!i?.encendido && i.ciclo === a.p_ciclo && s?.subscription_status === 'gratis'
+        && tablas.avisos_cierre_vinculo.some(f => f.ciclo === a.p_ciclo && f.cierra_el === a.p_cierra_el && !!f.enviado_en);
+      if (vale) s!.subscription_status = 'gratis_cerrado';
+      return { data: vale, error: null };
+    },
     // La cuenta del titular: distinta del correo público del estudio.
     auth: { admin: { getUserById: async (id: string) => ({ data: { user: { email: `${id}@cuenta.example` } } }) } },
     from(tabla: string) {
@@ -32,6 +46,13 @@ function base(tablas: Record<string, Fila[]>, falla: string[] = []) {
       let alta: Fila | null = null;
       const resuelve = (una = false) => {
         if (falla.includes(tabla) || (!alta && !cambio && falla.includes(`${tabla}.select`)) || (alta && falla.includes(`${tabla}.insert`)) || (cambio && falla.includes(`${tabla}.update`))) return Promise.resolve({ data: null, error: { message: 'caída' } });
+        if (alta || cambio) antesDeEscribir?.(tabla);
+        // Como el disparador: un aviso solo se escribe con el interruptor encendido y en su ciclo.
+        if (tabla === 'avisos_cierre_vinculo' && (alta || cambio)) {
+          const i = tablas.interruptor_cierre_vinculo?.[0];
+          const ciclos = alta ? [alta.ciclo] : filas.filter(f => filtros.every(x => x(f))).map(f => f.ciclo);
+          if (ciclos.some(c => !i?.encendido || c !== i.ciclo)) return Promise.resolve({ data: null, error: { message: 'ciclo no vigente' } });
+        }
         if (alta) {
           if (tabla === 'avisos_cierre_vinculo' && filas.some(f => f.owner_auth_user_id === alta!.owner_auth_user_id && f.cierra_el === alta!.cierra_el && f.ciclo === alta!.ciclo)) {
             return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicada' } });
@@ -306,4 +327,47 @@ test('la migración: nace apagado, el ciclo solo lo sube el disparador y la app 
   assert.match(sql, /before update on public\.interruptor_cierre_vinculo/);
   assert.match(sql, /revoke all on public\.interruptor_cierre_vinculo from public, anon, authenticated, service_role;\s*grant select, update on/);
   assert.doesNotMatch(sql, /set encendido = true(?![^\n]*where id;)/);
+});
+
+async function mientras(tabla: string, f: () => void, prueba: () => Promise<void>) {
+  antesDeEscribir = (t) => { if (t === tabla) f(); };
+  try { await prueba(); } finally { antesDeEscribir = null; }
+}
+
+test('carrera: apagar (o apagar y encender) justo al cerrar no cierra ni enseña cerrado', async () => {
+  for (const cambio of [apagar, (b: B) => { apagar(b); encender(b); }]) {
+    const b = vinculada('stripe');
+    await panel(b);
+    await mientras('rpc', () => cambio(b), async () => {
+      const r = await panel(b, mas(48));
+      assert.deepEqual([r.bloqueado, cerradaEnBase(b), r.gratis?.enRevision], [false, false, true]);
+    });
+  }
+  const b = vinculada('stripe');
+  await panel(b);
+  assert.equal((await panel(base(b.tablas, ['rpc']), mas(48))).bloqueado, false);
+});
+
+test('carrera: apagar antes de apuntar el aviso no envía; con el envío en vuelo no lo confirma', async () => {
+  const antes = vinculada('stripe');
+  await mientras('avisos_cierre_vinculo', () => apagar(antes), async () => {
+    const r = await panel(antes);
+    nada(r, antes);
+    assert.equal(antes.tablas.avisos_cierre_vinculo.length, 0);
+  });
+  // En vuelo: el proveedor ya lo tiene (no se puede parar), pero no cuenta como avisado.
+  const b = vinculada('stripe');
+  let escrituras = 0;
+  await mientras('avisos_cierre_vinculo', () => { if (++escrituras === 2) { apagar(b); encender(b); } }, async () => {
+    const r = await panel(b);
+    assert.deepEqual([r.bloqueado, r.enviados.length, b.tablas.avisos_cierre_vinculo[0].enviado_en], [false, 1, null]);
+  });
+  assert.equal((await panel(b, mas(500))).enviados.length, 1, 'el ciclo nuevo avisa de nuevo');
+});
+
+test('la migración condiciona en la base el aviso y el cierre al ciclo encendido', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261227090000_aviso_cierre_vinculo.sql', import.meta.url), 'utf8');
+  assert.equal(sql.match(/where id and encendido and ciclo = (new\.ciclo|p_ciclo) for share/g)?.length, 2);
+  assert.match(sql, /before insert or update on public\.avisos_cierre_vinculo/);
+  assert.match(sql, /revoke all on function public\.cerrar_gratis_vinculada\(text, uuid, date, bigint\) from public, anon, authenticated;/);
 });

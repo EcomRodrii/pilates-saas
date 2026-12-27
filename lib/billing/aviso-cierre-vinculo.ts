@@ -41,8 +41,8 @@ const ESPERA_ENVIO_MS = 5_000;
 export type PermisoDeCierre =
   /** Sin cuenta vinculada: se cierra como siempre. */
   | { tipo: 'sin-vinculo' }
-  /** Avisada hace 48 h o más. */
-  | { tipo: 'cumplido' }
+  /** Avisada hace 48 h o más. `cerrar` cierra en la base solo si el ciclo sigue encendido; `false` = no cerró. */
+  | { tipo: 'cumplido'; cerrar: () => Promise<boolean> }
   /** Aún no: `hasta` es lo antes que se puede cerrar. Sin aviso enviado, el plazo contado desde ahora. */
   | { tipo: 'espera'; hasta: Date }
   | { tipo: 'revision' }
@@ -140,7 +140,17 @@ export async function permisoDeCierre(
   // Vale el plazo que dijo el correo, aunque después se confirme el vínculo.
   const desde = (enviado: string): PermisoDeCierre => {
     const hasta = new Date(Date.parse(enviado) + horas * 3_600_000);
-    return p.ahora >= hasta ? { tipo: 'cumplido' } : { tipo: 'espera', hasta };
+    if (p.ahora < hasta) return { tipo: 'espera', hasta };
+    return {
+      tipo: 'cumplido',
+      cerrar: async () => {
+        const { data, error } = await admin.rpc('cerrar_gratis_vinculada', {
+          p_studio: p.studioId, p_owner: p.ownerId, p_cierra_el: p.cierraEl, p_ciclo: ciclo,
+        });
+        if (error) noSePuede('no se ha podido cerrar', error);
+        return !error && data === true;
+      },
+    };
   };
 
   const { data: previa, error: ePrevia } = await leer();
