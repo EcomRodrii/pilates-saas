@@ -2121,6 +2121,10 @@ export async function dbDeleteSocio(id: string): Promise<{ error: string | null 
       if (res.status >= 500) reportDbError('[dbDeleteSocio]', cuerpo);
       return { error: (cuerpo as { error?: string }).error || 'No se han podido borrar los datos del cliente.' };
     }
+    const hecho = (await res.json().catch(() => null)) as { completa?: unknown; aviso?: unknown } | null;
+    if (hecho?.completa !== true) {
+      return { error: typeof hecho?.aviso === 'string' ? hecho.aviso : 'La supresión no está completa. Vuelve a intentarlo.' };
+    }
     return { error: null };
   } catch (e) {
     reportDbError('[dbDeleteSocio]', e);

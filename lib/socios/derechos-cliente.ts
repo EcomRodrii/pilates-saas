@@ -80,6 +80,11 @@ export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado
       body: JSON.stringify({ socioId }),
     });
     if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se han podido eliminar sus datos.') };
+    // Un 200 puede venir a medias (`completa: false`): entonces no se da por hecha.
+    const cuerpo = (await res.json().catch(() => null)) as { completa?: unknown; aviso?: unknown } | null;
+    if (cuerpo?.completa !== true) {
+      return { ok: false, error: typeof cuerpo?.aviso === 'string' ? cuerpo.aviso : 'La supresión no está completa. Vuelve a intentarlo.' };
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Error de conexión' };

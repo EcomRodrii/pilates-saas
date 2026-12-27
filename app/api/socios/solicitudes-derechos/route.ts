@@ -93,6 +93,16 @@ export async function PATCH(req: NextRequest) {
   const cierre = validarCierreSolicitud(body, solicitud, !!socia?.borrado_en);
   if (!cierre.ok) return NextResponse.json({ error: cierre.error }, { status: cierre.status });
 
+  // Una supresión con terceros sin borrar no está atendida: no se puede dar por resuelta.
+  if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
+    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes')
+      .eq('studio_id', sesion.studioId).eq('socio_id', solicitud.socioId).maybeSingle();
+    if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
+    if (Array.isArray(supresion?.terceros_pendientes) && supresion.terceros_pendientes.length > 0) {
+      return NextResponse.json({ error: 'Todavía queda algo suyo por borrar. Repite la eliminación antes de cerrar la solicitud.' }, { status: 409 });
+    }
+  }
+
   // Compare-and-set sobre `estado = 'pendiente'`: si otra persona la cerró a la
   // vez, no se pisa su decisión.
   const { data: cerrada, error: eCerrar } = await admin.from('solicitudes_derechos')

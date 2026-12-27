@@ -20,6 +20,8 @@ const aStripe: Peticion[] = [];
 // El cliente `cus_prueba` en cada cuenta: vivo, borrado, o no ha estado nunca.
 let enCuenta: Record<string, 'vivo' | 'borrado'> = {};
 let fallaLaConsulta = false;
+// Pagos de sus recibos (pago -> cliente de Stripe) en la cuenta acct_a.
+let pagos: Record<string, string> = {};
 const clienteHttp = Object.getPrototypeOf(Stripe.createNodeHttpClient()) as { makeRequest: (...a: unknown[]) => Promise<unknown> };
 const respuestaStripe = (status: number, cuerpo: unknown) =>
   ({ getStatusCode: () => status, getHeaders: () => ({}), getRawResponse: () => ({}), toJSON: async () => cuerpo });
@@ -30,6 +32,10 @@ clienteHttp.makeRequest = async (_host, _port, ruta, metodo, cabeceras) => {
   const estado = enCuenta[cuenta];
   const noExiste = () => respuestaStripe(404, { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer' } });
   const borrado = { id: 'cus_prueba', object: 'customer', deleted: true };
+  if (String(ruta).startsWith('/v1/payment_intents/')) {
+    const id = String(ruta).split('/')[3].split('?')[0];
+    return pagos[id] && cuenta === 'acct_a' ? respuestaStripe(200, { id, object: 'payment_intent', customer: pagos[id] }) : noExiste();
+  }
   if (metodo === 'DELETE') {
     if (estado !== 'vivo') return noExiste();
     enCuenta[cuenta] = 'borrado';
@@ -51,7 +57,9 @@ const responder = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { st
 function filas(tabla: string, q: URLSearchParams): unknown[] {
   switch (tabla) {
     case 'studios': return q.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba', ...cuentas }];
-    case 'socios': return [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: yaSuprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: yaSuprimida ? null : 'cus_prueba' }];
+    case 'recibos': return Object.keys(pagos).map(id => ({ id, stripe_payment_intent_id: id }));
+    // La consulta «¿figura en otra ficha?»: ninguna.
+    case 'socios': return q.get('stripe_customer_id') ? [] : [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: yaSuprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: yaSuprimida ? null : 'cus_prueba' }];
     case 'supresiones': return [{ terceros_pendientes: previos }];
     default: return [];
   }
@@ -133,7 +141,7 @@ for (const suprimida of [false, true]) {
 }
 
 test('un pendiente sin cuenta se completa cuando el estudio vuelve a la cuenta del cliente', async () => {
-  const primero = await borrar({ suprimida: false, actual: 'acct_b', anterior: 'acct_a', cliente: { acct_a: 'vivo' } });
+  const primero = await borrar({ suprimida: false, actual: 'acct_b', anterior: 'acct_a', cliente: { acct_a: 'vivo' }, pendiente: anotado(null) });
   quedaPendiente(primero, null);
   const despues = await borrar({ suprimida: true, actual: 'acct_a', anterior: 'acct_b', pendiente: primero.pendientes[0], cliente: { acct_a: 'vivo' } });
   assert.equal(despues.completa, true);
@@ -146,4 +154,20 @@ test('si la consulta falla, queda pendiente como cualquier fallo', async () => {
 
 test('desconectado: un pendiente anotado con la cuenta anterior no se da por borrado sin confirmarlo', async () => {
   quedaPendiente(await borrar({ suprimida: true, actual: null, anterior: 'acct_b', pendiente: anotado('acct_b'), cliente: { acct_a: 'vivo' } }), null);
+});
+
+test('varios clientes de Stripe (uno por compra): se borran todos, no solo el de la ficha', async () => {
+  pagos = { pi_1: 'cus_uno', pi_2: 'cus_dos' };
+  await borrar({ suprimida: false, actual: 'acct_a', cliente: { acct_a: 'vivo' } });
+  const borrados = aStripe.filter(p => p.metodo === 'DELETE').map(p => p.ruta).sort();
+  assert.deepEqual(borrados, ['/v1/customers/cus_dos', '/v1/customers/cus_prueba', '/v1/customers/cus_uno']);
+  pagos = {};
+});
+
+test('repetir con la lista anotada vacía vuelve a comprobar sus pagos antes de decir «completa»', async () => {
+  pagos = { pi_1: 'cus_uno' };
+  cuentas = { stripe_account_id: 'acct_b', stripe_account_id_anterior: null };
+  const r = await borrar({ suprimida: true, actual: 'acct_b', cliente: {}, pendiente: { ...anotado(null), tercero: 'ninguno' } });
+  assert.equal(r.completa, false);
+  pagos = {};
 });

@@ -1,0 +1,61 @@
+// Qué clientes de Stripe tiene UNA socia (art. 17). El Checkout crea uno por compra y la ficha solo guarda el último.
+// Solo se sacan de registros del propio estudio (su ficha y los pagos de SUS recibos), nunca buscando por correo:
+// así no se borra el cliente de otra persona ni de otro estudio. Los recibos se conservan (obligación fiscal), de
+// modo que un reintento puede volver a calcularlos aunque la ficha ya esté anonimizada.
+import { stripeYaNoExiste, type TerceroPendiente } from './terceros-supresion.ts';
+
+export interface DepsClientesStripe {
+  /** Una página de PaymentIntents de sus recibos (estudio + socia). Lanza si no se puede leer. */
+  paginaDePagos(desde: number, hasta: number): Promise<string[]>;
+  /** Cliente de ese pago en esa cuenta conectada (null = pago sin cliente). Lanza el error de Stripe. */
+  clienteDelPago(paymentIntentId: string, cuenta: string): Promise<string | null>;
+}
+
+export const PAGINA_PAGOS = 500;
+
+export interface ClienteStripe { ref: string; cuenta: string | null }
+
+export async function clientesDeSusPagos(
+  deps: DepsClientesStripe, cuentas: string[], tamPagina = PAGINA_PAGOS,
+): Promise<{ clientes: ClienteStripe[]; sinComprobar: string | null }> {
+  const pagos = new Set<string>();
+  try {
+    for (let desde = 0; ; desde += tamPagina) {
+      const pagina = await deps.paginaDePagos(desde, desde + tamPagina - 1);
+      for (const p of pagina) if (p) pagos.add(p);
+      if (pagina.length < tamPagina) break;
+    }
+  } catch {
+    return { clientes: [], sinComprobar: 'No se han podido leer sus pagos para buscar sus clientes de Stripe' };
+  }
+
+  const clientes = new Map<string, ClienteStripe>();
+  let fallidos = 0;
+  for (const pago of pagos) {
+    let resuelto = false;
+    for (const cuenta of cuentas) {
+      try {
+        const ref = await deps.clienteDelPago(pago, cuenta);
+        if (ref) clientes.set(ref, { ref, cuenta });
+        resuelto = true;
+        break;
+      } catch (e) {
+        if (!stripeYaNoExiste(e)) break;   // fallo de verdad: no se prueba otra cuenta
+      }
+    }
+    if (!resuelto) fallidos++;
+  }
+  return {
+    clientes: [...clientes.values()],
+    sinComprobar: fallidos ? `Stripe no ha dejado comprobar ${fallidos} de sus pagos` : null,
+  };
+}
+
+const clave = (p: TerceroPendiente) => `${p.tercero}:${p.ref}`;
+
+/** Lo ya anotado más lo que hay ahora, sin repetir. Se guarda ANTES de borrar nada, por si se corta a medias. */
+export function unirPendientes(previos: readonly TerceroPendiente[], nuevos: readonly TerceroPendiente[]): TerceroPendiente[] {
+  const todos = new Map<string, TerceroPendiente>();
+  for (const p of [...nuevos, ...previos]) todos.set(clave(p), p);
+  return [...todos.values()];
+}
