@@ -13,8 +13,7 @@
 //     la otra, y la página ni siquiera distinguía una reserva pendiente de
 //     aprobar de una confirmada.
 //   · ⚠️ La página decía «Cancelada» de TODA reserva pasada que no fuera
-//     «Asistida» ni de lista de espera. Pero a «Pasadas» nunca llega una
-//     cancelada (`misReservas` las quita): llegan las CONFIRMADA de clases que
+//     «Asistida» ni de lista de espera, incluidas las CONFIRMADA de clases que
 //     ya se dieron sin que el estudio pasara lista. A una socia que reservó y,
 //     con toda probabilidad, fue, se le decía que había cancelado. Es el mismo
 //     fallo que ya se corrigió en la app (lib/student/etiqueta-historial.ts), y
@@ -33,7 +32,7 @@ export type MomentoReserva = 'proxima' | 'en-curso' | 'pasada';
 
 /**
  * Pasada en cuanto termina (`fin < ahora`, el mismo corte que ya usa la página
- * para partir Próximas y Pasadas) y en curso desde que empieza.
+ * para partir Próximas e Historial) y en curso desde que empieza.
  */
 export function momentoReserva(inicio: string, fin: string, ahoraMs: number): MomentoReserva {
   if (new Date(fin).getTime() < ahoraMs) return 'pasada';

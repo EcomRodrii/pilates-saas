@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import type { SociaSesion } from '@/lib/use-socia-session';
 import { CacheSesion, claveSesion } from './sesion-cache';
@@ -83,6 +83,11 @@ export function useSesionWidget(slug: string, baseUrl = '') {
   const [sinFicha, setSinFicha] = useState(false);
   // Hay sesión guardada pero no se puede renovar ahora (sin red o fallo del servidor). NO es «no ha entrado».
   const [sinConexion, setSinConexion] = useState(false);
+  // En un dispositivo compartido puede entrar otra persona sin recargar: lo de la anterior se olvida antes de esperar
+  // al servidor, y una respuesta suya que llegue tarde no se escribe.
+  const cuentaRef = useRef<string | null>(recordada?.userId ?? null);
+  /** Sube cuando la cuenta que había se va o cambia: lo que quedara abierto de ella se cierra. */
+  const [relevo, setRelevo] = useState(0);
 
   const resolver = useCallback(async (forzar = false) => {
     const claveRecordada = `${baseUrl}|${slug}`;
@@ -100,14 +105,22 @@ export function useSesionWidget(slug: string, baseUrl = '') {
     setSinConexion(false);
     const { data: { session: sb } } = soloMirar ? { data: { session: null } } : await supabasePortal.auth.getSession();
     if (!sb?.access_token) {
+      if (cuentaRef.current !== null) { cuentaRef.current = null; setRelevo(n => n + 1); }
       recordadas.delete(claveRecordada);
       cacheSocia.vaciar(); setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setSinFicha(false); setIsLoading(false); return;
     }
     const token = sb.access_token;
+    const cuenta = sb.user?.id ?? token;
+    if (cuentaRef.current !== null && cuentaRef.current !== cuenta) {
+      setRelevo(n => n + 1); setSocia(null); setUsuarioEmail(null); setSinFicha(false); setSegundoPaso(false); setIsLoading(true);
+    }
+    cuentaRef.current = cuenta;
+    const atrasada = () => cuentaRef.current !== cuenta;
     // El paso ANTES de dar la sesión por buena: así ninguna guardia llega a
     // pedir datos con una sesión a la que el servidor se los va a negar. Sin la
     // verificación activada esto no va a la red (ver `pasoDelPortal`).
     const paso = await pasoDelPortal(token, baseUrl === '');
+    if (atrasada()) return;
     setUsuarioEmail(sb.user?.email ?? null);
     if (paso === 'dos-pasos') {
       recordadas.delete(claveRecordada);
@@ -132,17 +145,19 @@ export function useSesionWidget(slug: string, baseUrl = '') {
         if (res.status === 404) throw new SinFicha();
         return res.ok ? await res.json() as SociaSesion : null;
       }, Date.now(), forzar);
+      if (atrasada()) return;
       if (socia && sb.user?.id) recordadas.set(claveRecordada, { userId: sb.user.id, socia, email: sb.user.email ?? null });
       else recordadas.delete(claveRecordada);
       setSocia(socia);
       setSinFicha(false);
     } catch (e) {
+      if (atrasada()) return;
       recordadas.delete(claveRecordada);
       setSocia(null);
       setSinFicha(e instanceof SinFicha);
       if (e instanceof SegundoPasoPendiente) { cacheSocia.vaciar(); setSegundoPaso(true); }
     } finally {
-      setIsLoading(false);
+      if (!atrasada()) setIsLoading(false);
     }
   }, [slug, baseUrl]);
 
@@ -172,5 +187,5 @@ export function useSesionWidget(slug: string, baseUrl = '') {
 
   // `refrescar` (tras login/alta/firma): siempre al servidor.
   const refrescar = useCallback(() => resolver(true), [resolver]);
-  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, sinFicha, sinConexion, refrescar };
+  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, sinFicha, sinConexion, refrescar, relevo };
 }

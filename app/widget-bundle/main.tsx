@@ -137,9 +137,9 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   const {
     slots, cargando, error, paginaOculta, studioId, socia, autenticado, sesionCargando, segundoPaso, refrescarSesion,
     politicaPrivacidad, terminosServicio, nombreEstudio, onReservar, onCancelar, onAceptarOferta, consultarCobertura,
-    sesiones, tiposClase, salas, instructores, misReservas, suscripciones, planesTarifa, socio,
+    sesiones, tiposClase, salas, instructores, misReservas, misSesionesPasadas, suscripciones, planesTarifa, socio,
     stripeAccountId, onActualizarPerfil, logout, crearCheckoutEmbebido, comprarConBizum, avisarPlaza, recargar,
-    colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia,
+    colorEstudio, estiloWidget, cancelacionVentanaHoras, devolverBonoTardia, relevo,
   } = useDatosWidget(slug, ORIGEN_TENTARE, filtros, { estilo: !disenoPropio });
   // El estilo de los widgets de su web (Fase E), o `null`: nada elegido, o un
   // diseño propio en su código. «Siete días en columnas» es lo de por defecto
@@ -189,6 +189,13 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
   const [accesoAbierto, setAccesoAbierto] = useState(false);
   const [cuentaAbierta, setCuentaAbierta] = useState(false);
   const [planesAbiertos, setPlanesAbiertos] = useState(false);
+  // Se va o cambia la cuenta: lo que quedara abierto era de la anterior (su ficha, su pago a medias).
+  const [relevoVisto, setRelevoVisto] = useState(relevo);
+  if (relevo !== relevoVisto) {
+    setRelevoVisto(relevo);
+    setCuentaAbierta(false);
+    setPlanesAbiertos(false);
+  }
   // Auditoría de rendimiento (2026-08-31): `<ListaPlanes>` (Stripe incluido)
   // ya no va en ESTE bundle — ver components/checkout-widget/
   // checkout-lazy-mount.tsx. `checkoutMod` guarda el módulo una vez pedido
@@ -413,7 +420,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         <HojaCuentaWidget t={t} onClose={() => setCuentaAbierta(false)}>
           <MiCuenta
             t={t} socio={socio}
-            reservas={misReservas} sesiones={sesiones} tiposClase={tiposClase} salas={salas} instructores={instructores}
+            reservas={misReservas} sesiones={[...sesiones, ...misSesionesPasadas]} tiposClase={tiposClase} salas={salas} instructores={instructores}
             suscripciones={suscripciones} planesTarifa={planesTarifa}
             cancelacionVentanaHoras={cancelacionVentanaHoras}
             ventanaPorTipo={Object.fromEntries(tiposClase.filter(c => c.ventanaCancelacionHoras != null).map(c => [c.id, c.ventanaCancelacionHoras as number]))}
@@ -466,6 +473,8 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         </div>
       )}
       <ReservaCalendario
+        // La hoja de una clase y su resultado son de quien los abrió.
+        key={relevo}
         t={t}
         // Las esquinas y la separación del estilo, por las props de siempre
         // (como /reservar); sin nada elegido, las de por defecto.

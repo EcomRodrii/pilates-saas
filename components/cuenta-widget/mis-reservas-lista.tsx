@@ -159,6 +159,7 @@ export function MisReservasLista({
                   estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, hayOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                   nombre={tipoNombre}
                   detalle={conQuienYDonde(instructorNombre, salaNombre)}
+                  nota={r.desenlace}
                   apagada={pasada}
                   // Con una plaza ofrecida, lo primero es aceptarla: salir de
                   // la lista va DESPUÉS de la oferta, no encima.

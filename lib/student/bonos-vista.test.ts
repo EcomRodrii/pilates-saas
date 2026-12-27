@@ -163,3 +163,12 @@ test('proyectarReservas conserva «no-asistida» y marca «sin comprobar» solo 
   assert.equal(b.sinComprobar, undefined);
   assert.equal(c.sinComprobar, undefined);
 });
+
+test('proyectarReservas lleva el desenlace que manda el servidor, y no se inventa uno', () => {
+  const [con, sin] = proyectarReservas({ socia: { reservas: [
+    { id: 'r1', sesionId: 's1', socioId: 'so', estado: 'CANCELADA', desenlace: 'Sesión devuelta a tu cuota · a tiempo' },
+    { id: 'r2', sesionId: 's2', socioId: 'so', estado: 'CANCELADA' },
+  ] } } as unknown as PayloadMin);
+  assert.equal(con.desenlace, 'Sesión devuelta a tu cuota · a tiempo');
+  assert.equal('desenlace' in sin, false);
+});

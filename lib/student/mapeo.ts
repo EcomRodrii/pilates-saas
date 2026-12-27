@@ -365,6 +365,8 @@ export interface PayloadMin {
       bonoSuscripcionId?: string | null;
       /** `reservas.asistencia_origen` (`mapReserva`): con SISTEMA, un NO_ASISTIO es «sin comprobar», no una falta suya. */
       asistenciaOrigen?: string | null;
+      /** Qué pasó con la sesión de una cancelada (solo en sus datos, lo decide el servidor). */
+      desenlace?: string;
       /** `reservas.gasta_clase_cuota` (`mapReserva`). */
       gastaClaseCuota?: boolean }[];
     recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null; disputaEstado?: string | null; trasCancelarCuota?: string | null;
@@ -828,6 +830,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
     ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
+    ...(r.desenlace ? { desenlace: r.desenlace } : {}),
   }));
 }
 
