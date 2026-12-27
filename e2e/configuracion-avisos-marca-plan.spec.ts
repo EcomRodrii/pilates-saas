@@ -71,7 +71,7 @@ async function montarMarca(
   await montar(page);
   await page.route('**/rest/v1/studios**', r => json(r, ESTUDIO_CON_MARCA));
   await page.route('**/storage/v1/object/**', r => json(r, { Key: 'avatars/favicon-borrador-studio-test', Id: 'e2e' }));
-  let tema: Record<string, unknown> = { primary: '#343825', secondary: '#D9C29E', logoUrl: null, radius: 12, faviconUrl: null };
+  let tema: Record<string, unknown> = { primary: '#343825', secondary: '#D9C29E', logoUrl: null, radius: 12, faviconUrl: null, appAlumnaServidor: 1 };
   let borradores = 0;
   const publicaciones: { campos?: Record<string, unknown> }[] = [];
   await page.route(u => u.pathname === '/api/theme', r => {
