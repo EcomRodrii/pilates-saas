@@ -135,6 +135,55 @@ test('con 3+ bonos activos, otrosActivos trae todos menos el elegido', () => {
   assert.deepEqual(b?.otrosActivos.map(o => o.nombre), ['Bono 8', 'Bono 2']);
 });
 
+// ── La tarjeta de una cuota: su nombre, una línea y las clases aparte ────────
+
+const CLASES: TipoClase[] = [
+  { id: 'rb', studioId: 's', nombre: 'Reformer Básico · Nivel 1' } as TipoClase,
+  { id: 'rj', studioId: 's', nombre: 'Reformer Jump · Nivel 2' } as TipoClase,
+  { id: 'yv', studioId: 's', nombre: 'Yoga Vinyasa · Multinivel' } as TipoClase,
+  { id: 'pf', studioId: 's', nombre: 'Pilates Fuerza · Multinivel' } as TipoClase,
+];
+const tarjeta = (p: Partial<PlanTarifa>, s: Partial<Suscripcion> = {}) => bonoActivo(
+  [sus({ id: 'a', planId: 'c', ...s })],
+  [plan({ id: 'c', tipo: 'MENSUAL', sesiones: null, ...p })], CLASES, 'soc-1',
+)!.bonos[0];
+
+test('⚠️ una cuota repartida se resume con la descripción del estudio, sin enumerar clases ni niveles', () => {
+  const c = tarjeta({
+    nombre: 'Mix 4', descripcion: '2 clases de Reformer + 2 clases de Yoga o Pilates Fuerza al mes',
+    repartoSesiones: [{ id: 'g1', sesiones: 2, tipos: ['rb', 'rj'] }, { id: 'g2', sesiones: 2, tipos: ['yv', 'pf'] }],
+    tiposClaseIds: ['rb', 'rj', 'yv', 'pf'],
+  });
+  assert.equal(c.nombre, 'Mix 4');
+  assert.equal(c.incluye, '2 clases de Reformer + 2 clases de Yoga o Pilates Fuerza al mes');
+  assert.deepEqual(c.clasesIncluidas, [
+    { titulo: '2 al mes, a elegir entre', clases: ['Reformer Básico · Nivel 1', 'Reformer Jump · Nivel 2'] },
+    { titulo: '2 al mes, a elegir entre', clases: ['Yoga Vinyasa · Multinivel', 'Pilates Fuerza · Multinivel'] },
+  ]);
+});
+
+test('una cuota con máximo al mes dice el máximo, no su descripción, y despliega sus clases', () => {
+  const c = tarjeta({ nombre: 'Reformer 8', descripcion: 'Perfecta para empezar.', limiteMensual: 8, tiposClaseIds: ['rb', 'rj'] });
+  assert.equal(c.incluye, '8 clases al mes');
+  assert.deepEqual(c.clasesIncluidas, [{ titulo: null, clases: ['Reformer Básico · Nivel 1', 'Reformer Jump · Nivel 2'] }]);
+});
+
+test('una cuota de UNA actividad no la repite si su nombre ya la dice; el nivel queda en las clases', () => {
+  const c = tarjeta({ nombre: 'PILATES FUERZA 4', limiteMensual: 4, tiposClaseIds: ['pf'] });
+  assert.equal(c.nombre, 'PILATES FUERZA 4');
+  assert.deepEqual(c.clasesIncluidas, [{ titulo: null, clases: ['Pilates Fuerza · Multinivel'] }]);
+  // Si no la dice, va en el nombre como siempre, y no hace falta desplegar nada.
+  const otra = tarjeta({ nombre: 'Cuota mañanas', tiposClaseIds: ['pf'] });
+  assert.equal(otra.nombre, 'Cuota mañanas · Pilates Fuerza · Multinivel');
+  assert.equal(otra.clasesIncluidas, undefined);
+});
+
+test('un bono conserva su actividad en el nombre: no tiene dónde desplegarla', () => {
+  const b = tarjeta({ nombre: 'Pilates Fuerza 10', tipo: 'BONO', sesiones: 10, tiposClaseIds: ['pf'] }, { sesionesRestantes: 6 });
+  assert.equal(b.nombre, 'Pilates Fuerza 10 · Pilates Fuerza · Multinivel');
+  assert.equal(b.clasesIncluidas, undefined);
+});
+
 // ── Plaza fija ───────────────────────────────────────────────────────────────
 
 const pf = (o: Partial<PlazaFija> = {}): PlazaFija => ({

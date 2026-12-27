@@ -35,6 +35,45 @@ export function textoReparto(
   return `${enLista(filas.map((f) => `${f.n} de ${f.acts}`), 'y')}, al mes`;
 }
 
+/**
+ * La cuota repartida en UNA línea corta: la descripción que escribió el estudio («2 clases de Reformer + 2 clases de
+ * Yoga o Pilates Fuerza al mes») o, si no la hay, «4 sesiones al mes». Los nombres de las clases van aparte, en
+ * `clasesDeCuota`: con nueve clases con su nivel, enumerarlas aquí era un párrafo.
+ *
+ * ⚠️ La descripción es texto libre (en el panel es «el argumento de venta»): solo resume la cuota si dice las
+ * cantidades de todas sus filas. «Perfecto para empezar», o un «2 + 2» que se quedó atrás al cambiar el reparto, no
+ * sustituyen a la cifra.
+ */
+export function resumenReparto(grupos: readonly Grupo[], descripcion: string | null | undefined): string {
+  const texto = descripcion?.trim() ?? '';
+  const cifras: string[] = texto.match(/\d+/g) ?? [];
+  if (texto && grupos.every((g) => cifras.includes(String(g.sesiones)))) return texto;
+  return `${sesiones(grupos.reduce((t, g) => t + g.sesiones, 0))} al mes`;
+}
+
+export interface ClasesIncluidas {
+  /** «2 al mes, a elegir entre», o `null` si la cuota no reparte sesiones. */
+  titulo: string | null;
+  clases: string[];
+}
+
+/**
+ * Qué clases entran en una cuota, con su nombre completo y por filas si las reparte. Vacío = entran todas, o hay una
+ * fila cuyas clases no se saben nombrar: enseñar solo la otra diría que es todo lo que incluye.
+ */
+export function clasesDeCuota(
+  plan: { repartoSesiones?: readonly Grupo[] | null; tiposClaseIds?: readonly string[] }, nombres: Nombres,
+): ClasesIncluidas[] {
+  const conNombre = (tipos: readonly string[]) => tipos.map((t) => nombreDe(nombres, t)).filter((n): n is string => !!n);
+  const filas: ClasesIncluidas[] = plan.repartoSesiones?.length
+    ? plan.repartoSesiones.map((g) => {
+        const clases = conNombre(g.tipos);
+        return { titulo: `${g.sesiones} al mes${clases.length > 1 ? ', a elegir entre' : ''}`, clases };
+      })
+    : [{ titulo: null, clases: conNombre(plan.tiposClaseIds ?? []) }];
+  return filas.every((f) => f.clases.length > 0) ? filas : [];
+}
+
 /** «Te quedan 1 de 2». Nunca negativo: si el estudio le apuntó una de más, se dice que no le quedan. */
 export function textoQuedan(sesionesFila: number, usadas: number): string {
   const q = Math.max(0, sesionesFila - usadas);

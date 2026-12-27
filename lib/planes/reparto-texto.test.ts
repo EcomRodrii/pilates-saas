@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { textoQuedan, textoReparto } from './reparto-texto.ts';
+import { clasesDeCuota, resumenReparto, textoQuedan, textoReparto } from './reparto-texto.ts';
 
 const nombres = { r: 'Reformer', y: 'Yoga', f: 'Pilates Fuerza' };
 const MIX4 = [{ sesiones: 2, tipos: ['r'] }, { sesiones: 2, tipos: ['y', 'f'] }];
@@ -18,6 +18,27 @@ test('sin nombres da el total, nunca un id', () => {
 test('para una clase concreta, solo su fila', () => {
   assert.equal(textoReparto(MIX4, nombres, { soloTipo: 'f' }), '2 sesiones al mes de Yoga o Pilates Fuerza');
   assert.equal(textoReparto(MIX4, nombres, { soloTipo: 'otra' }), null);
+});
+
+test('el resumen es la descripción del estudio solo si dice las cantidades', () => {
+  const suya = '2 clases de Reformer + 2 clases de Yoga o Pilates Fuerza al mes';
+  assert.equal(resumenReparto(MIX4, `  ${suya} `), suya);
+  assert.equal(resumenReparto(MIX4, null), '4 sesiones al mes');
+  assert.equal(resumenReparto(MIX4, 'Perfecto para empezar con Reformer.'), '4 sesiones al mes');
+  // Cambió el reparto y no la descripción: la cifra que ya no vale no se enseña (y el 2 de «12» no cuenta como 2).
+  assert.equal(resumenReparto([{ sesiones: 3, tipos: ['r'] }, MIX4[1]], suya), '5 sesiones al mes');
+  assert.equal(resumenReparto(MIX4, '12 clases al mes'), '4 sesiones al mes');
+});
+
+test('las clases de una cuota, por filas y con su nombre completo', () => {
+  assert.deepEqual(clasesDeCuota({ repartoSesiones: MIX4 }, nombres), [
+    { titulo: '2 al mes', clases: ['Reformer'] },
+    { titulo: '2 al mes, a elegir entre', clases: ['Yoga', 'Pilates Fuerza'] },
+  ]);
+  assert.deepEqual(clasesDeCuota({ tiposClaseIds: ['r', 'y'] }, nombres), [{ titulo: null, clases: ['Reformer', 'Yoga'] }]);
+  assert.deepEqual(clasesDeCuota({ tiposClaseIds: [] }, nombres), []);
+  // Una fila que no se sabe nombrar: ninguna, no media cuota.
+  assert.deepEqual(clasesDeCuota({ repartoSesiones: MIX4 }, { r: 'Reformer' }), []);
 });
 
 test('sin reparto no dice nada', () => {
