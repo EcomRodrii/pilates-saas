@@ -32,8 +32,8 @@ test('decisión: menor sin autorización válida → requerida; con ella → se 
 });
 
 import { readFileSync } from 'node:fs';
-test('checkout público: la comprobación del menor va ANTES de cualquier llamada a Stripe y el pago online no da de alta a menores', () => {
-  const f = readFileSync(new URL('../../app/api/public/checkout-embebido/route.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
+for (const ruta of ['app/api/public/checkout-embebido/route.ts', 'app/api/stripe/checkout/route.ts']) test(`${ruta}: la comprobación del menor va ANTES de cualquier llamada a Stripe y el pago online no da de alta a menores`, () => {
+  const f = readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1');
   const i = f.indexOf('decidirAltaDeMenor(politicaAlta');
   assert.ok(i > 0, 'el checkout aplica la regla');
   const stripe = f.search(/stripe\.(paymentIntents|checkout\.sessions|customers|subscriptions)\.(create|update|cancel)\(/);

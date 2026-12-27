@@ -55,7 +55,8 @@ import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
-import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPoderDecidir, MENSAJE_POLITICA_NO_DISPONIBLE } from '@/lib/politica-datos';
+import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { correoParaElPago } from '@/lib/billing/correo-del-pago';
@@ -269,10 +270,20 @@ export async function POST(req: NextRequest) {
   // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
   // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
   // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
-  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const politicaAlta = await leerPoliticaEstudio(body.studioId);
+  const edadAlta = comprobarEdadAlta(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
   const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
     ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
   if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
+  // Sin poder leer la política no se abre ningún pago que pueda acabar en un alta que el estudio no admite.
+  if (!body.socioId && !body.reciboId && altaSinPoderDecidir(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date())) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_POLITICA_NO_DISPONIBLE, codigo: 'POLITICA_NO_DISPONIBLE' }, { status: 503 }));
+  }
+  // La misma regla que el pago incrustado: con la autorización del tutor exigida, ningún pago online da de alta a
+  // una menor (no puede recoger esa declaración; la da de alta el estudio). Antes de cualquier escritura en Stripe.
+  if (!decidirAltaDeMenor(politicaAlta, body.fechaNacimiento, null, new Date()).ok) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_AUTORIZACION_NO_DISPONIBLE, codigo: 'AUTORIZACION_TUTOR_REQUERIDA' }, { status: 422 }));
+  }
   const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 

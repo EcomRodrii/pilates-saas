@@ -35,6 +35,8 @@ import { confirmarPlazaPorRef } from '../opening/cupo.ts';
 import { idsDe } from './ids-compra.ts';
 import { registrarCompraEnEmbudo } from '../reservar/compra-en-embudo.ts';
 import { normalizarOrigen } from '../reservar/origen-llegada.ts';
+import { COLUMNAS_POLITICA, esMenorParaAlta, politicaDeFila } from '../politica-datos.ts';
+import { decidirAltaDeMenor } from '../menores/autorizacion-tutor.ts';
 
 export interface CompraPlan {
   /**
@@ -195,6 +197,8 @@ export type ResultadoEntrega =
       pruebaRepetida?: boolean;
     }
   | { ok: false; motivo: 'plan-no-encontrado' | 'sin-socia' | 'error'; detalle?: string }
+  /** Cobrado, pero la política del estudio no admite ese alta: recibo sin ficha «para revisar», sin reintentos. */
+  | { ok: false; motivo: 'menor-sin-autorizacion'; reciboId: string; detalle?: string }
   /**
    * Cobrada, pero la clienta ya tenía otra cuota mensual (p. ej. invitada cuyo email era de una ficha con
    * cuota): la base no da dos. El dinero queda registrado como recibo COBRADO «para revisar» (reembolso o
@@ -270,12 +274,56 @@ export async function avisarCobroSinEntregar(
     await avisar(admin, {
       studioId: compra.studioId, pago: compra.sessionId,
       importe: compra.importeCobradoCentimos != null ? compra.importeCobradoCentimos / 100 : null,
-      concepto: (plan?.nombre as string | undefined) ?? 'una compra online',
-      reciboId: r.motivo === 'cuota-duplicada' ? r.reciboId : null,
+      concepto: `${(plan?.nombre as string | undefined) ?? 'una compra online'}${r.motivo === 'menor-sin-autorizacion' ? ' (revisa el alta antes de entregarlo)' : ''}`,
+      reciboId: 'reciboId' in r ? r.reciboId : null,
     });
   } catch (e) {
     console.error('[entregarPlanComprado] sin aviso de cobro no entregado:', e instanceof Error ? e.message : e);
   }
+}
+
+/**
+ * Un cargo retenido «para revisar» también tiene que apuntar a su recibo, o una devolución o disputa hecha en Stripe
+ * no lo encuentra. Para el conciliador, que no vuelve a pasar por un cobro con recibo. Nunca lanza.
+ */
+export async function sellarCargoRetenido(
+  stripe: { paymentIntents: { update: (id: string, p: { metadata: Record<string, string> }, o: { stripeAccount: string }) => Promise<unknown> } },
+  cuenta: string,
+  c: { paymentIntentId: string | null | undefined; metadata?: Record<string, string> | null; studioId: string; reciboId: string },
+): Promise<boolean> {
+  if (!c.paymentIntentId) return false;
+  try {
+    // Modo B conserva su metadata; el de una sesión de Checkout nace sin ella.
+    const metadata: Record<string, string> = c.metadata?.studioId ? { ...c.metadata, reciboId: c.reciboId } : { reciboId: c.reciboId, origen: 'plan_web', studioId: c.studioId };
+    await stripe.paymentIntents.update(c.paymentIntentId, { metadata }, { stripeAccount: cuenta });
+    return true;
+  } catch (e) {
+    console.error('[entregarPlanComprado] cargo retenido sin reciboId en Stripe', c.reciboId, e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
+/**
+ * Cobrado y sin alta: queda un recibo sin ficha «para revisar», como el de la cuota duplicada. Lo conserva a la vista
+ * en Cobros, impide que el conciliador lo entregue después y deja que una devolución lo encuentre. Nunca reembolsa.
+ */
+async function retenerParaRevisar(
+  admin: SupabaseClient, compra: CompraPlan, plan: { nombre: unknown; precio: unknown }, reciboId: string, hoy: string,
+): Promise<ResultadoEntrega> {
+  const { error: errSoltar } = await admin.rpc('tarifa_altas_soltar_entrega_rechazada', { p_ref: compra.sessionId, p_suscripcion_id: idsDe(compra.sessionId).suscripcionId });
+  if (errSoltar) console.error('[entregarPlanComprado] soltar plaza', errSoltar.message);
+  const { error } = await admin.from('recibos').insert({
+    id: reciboId, studio_id: compra.studioId, socio_id: null, suscripcion_id: null,
+    concepto: `Alta web — ${plan.nombre} · REVISAR: alta sin autorizar (reembolsar en Stripe, o dar el alta y asignar el plan)`,
+    // TODO lo cobrado, matrícula incluida.
+    importe: compra.importeCobradoCentimos != null ? compra.importeCobradoCentimos / 100 : Number(plan.precio), estado: 'COBRADO', fecha_vencimiento: hoy, fecha_cobro: hoy, fecha_devolucion: null,
+    intentos_reintento: 0, metodo_cobro: compra.metodoCobro ?? 'TARJETA',
+    terminos_hash: compra.terminosHash ?? null, terminos_aceptados_en: compra.terminosAceptadosEn ?? null,
+    stripe_payment_intent_id: compra.paymentIntentId,
+  });
+  // Sin registro no se da por resuelto: se reintenta.
+  if (error && error.code !== YA_EXISTIA) return { ok: false, motivo: 'error', detalle: error.message };
+  return { ok: false, motivo: 'menor-sin-autorizacion', reciboId };
 }
 
 async function entregar(
@@ -345,6 +393,41 @@ async function entregar(
 
       if (existente) {
         socioId = existente.id as string;
+      }
+    }
+
+    // Menores: el cobro puede ser anterior al ajuste del estudio (o llegar por el conciliador). No se crea una ficha
+    // que su política VIGENTE no admite; el dinero ni se descarta ni se devuelve solo: queda para revisión a mano.
+    const nacimiento = compra.datosAdicionales?.fechaNacimiento ?? null;
+    if (!socioId && esMenorParaAlta(nacimiento, hoy)) {
+      // Ya retenido en una pasada anterior: no se entrega solo aunque después cambie el ajuste o aparezca la ficha.
+      const { data: previo, error: errPrevio } = await admin
+        .from('recibos').select('id, socio_id').eq('id', ids.reciboId).eq('studio_id', compra.studioId).maybeSingle();
+      if (errPrevio) return { ok: false, motivo: 'error', detalle: errPrevio.message };
+      if (previo && !previo.socio_id) return { ok: false, motivo: 'menor-sin-autorizacion', reciboId: ids.reciboId };
+
+      const { data: fila, error: errPolitica } = await admin
+        .from('studios').select(COLUMNAS_POLITICA).eq('id', compra.studioId).maybeSingle();
+      // Sin poder leerla no se decide: se reintenta.
+      if (errPolitica) return { ok: false, motivo: 'error', detalle: errPolitica.message };
+      const politica = politicaDeFila(fila as Record<string, unknown> | null);
+      if (politica.bloquearMenores || !decidirAltaDeMenor(politica, nacimiento, null, hoy).ok) {
+        // Con ficha ya existente no hay alta que frenar: es suya, se entrega ahí. Por el id de esta compra (una
+        // entrega a medias anterior) o por su correo.
+        const { data: deEstaCompra, error: errId } = await admin
+          .from('socios').select('id').eq('id', ids.socioId).eq('studio_id', compra.studioId).maybeSingle();
+        if (errId) return { ok: false, motivo: 'error', detalle: errId.message };
+        const { data: porCorreo, error: errFicha } = deEstaCompra ? { data: null, error: null } : await admin
+          .from('socios').select('id')
+          .eq('studio_id', compra.studioId)
+          .ilike('email', escaparLike(compra.email))
+          .is('borrado_en', null)
+          .limit(1)
+          .maybeSingle();
+        if (errFicha) return { ok: false, motivo: 'error', detalle: errFicha.message };
+        const suya = deEstaCompra ?? porCorreo;
+        if (suya) socioId = suya.id as string;
+        else return retenerParaRevisar(admin, compra, plan, ids.reciboId, hoy);
       }
     }
 

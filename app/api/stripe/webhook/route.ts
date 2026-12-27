@@ -865,12 +865,12 @@ async function procesarEvento(
           // Sentry como cobro pendiente de resolver a mano.
           // Cuota duplicada: lo cobrado quedó en un recibo «REVISAR»; se sella en el cobro para que un reembolso
           // o una disputa hechos en Stripe lo encuentren (mismo motivo que el sellado de abajo).
-          if (entrega.motivo === 'cuota-duplicada' && typeof session.payment_intent === 'string') {
+          if ((entrega.motivo === 'cuota-duplicada' || entrega.motivo === 'menor-sin-autorizacion') && typeof session.payment_intent === 'string') {
             await stripe.paymentIntents.update(session.payment_intent, { metadata: { reciboId: entrega.reciboId, origen: 'plan_web', studioId } },
               event.account ? { stripeAccount: event.account } : undefined)
               .catch(err => Sentry.captureMessage('[stripe webhook] cuota duplicada sin metadata en el PaymentIntent', { level: 'warning', extra: { sessionId: session.id, detalle: String(err) } }));
           }
-          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
+          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada' || entrega.motivo === 'menor-sin-autorizacion') {
             return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
           }
           return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -1221,13 +1221,13 @@ async function procesarEvento(
         // 'sin-socia'/'plan-no-encontrado' no se arreglan reintentando: se
         // responde 200 para no encolar reintentos eternos, y queda en Sentry
         // como cobro pendiente de resolver a mano — mismo criterio que arriba.
-        if (entrega.motivo === 'cuota-duplicada') {
+        if (entrega.motivo === 'cuota-duplicada' || entrega.motivo === 'menor-sin-autorizacion') {
           // Igual que en Modo A: el recibo «REVISAR», sellado en el cobro para reembolsos y disputas.
           await stripe.paymentIntents.update(pi.id, { metadata: { ...pi.metadata, reciboId: entrega.reciboId } },
             event.account ? { stripeAccount: event.account } : undefined)
             .catch(err => Sentry.captureMessage('[stripe webhook] checkout embebido: cuota duplicada sin reciboId', { level: 'warning', extra: { paymentIntentId: pi.id, detalle: String(err) } }));
         }
-        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
+        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada' || entrega.motivo === 'menor-sin-autorizacion') {
           return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
         }
         return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });

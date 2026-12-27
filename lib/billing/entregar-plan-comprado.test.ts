@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entregarPlanComprado as entregarConEfectos, idsDe, type CompraPlan } from './entregar-plan-comprado.ts';
+import { readFileSync } from 'node:fs';
+import { entregarPlanComprado as entregarConEfectos, idsDe, sellarCargoRetenido, type CompraPlan } from './entregar-plan-comprado.ts';
 import type { DependenciasEfectos } from './confirmar-cobro.ts';
 import { hoyEnEstudio, masDias } from '../utils.ts';
 
@@ -27,7 +28,7 @@ const PLAN = {
 type Fila = Record<string, unknown>;
 
 /** Supabase de mentira: guarda lo insertado para poder comprobarlo. */
-function fakeAdmin(opts: { plan?: Fila | null; socioExistente?: Fila | null; fallaEn?: string; reciboYaExistia?: boolean } = {}) {
+function fakeAdmin(opts: { politica?: Fila; politicaIlegible?: boolean; plan?: Fila | null; socioExistente?: Fila | null; fallaEn?: string; reciboYaExistia?: boolean } = {}) {
   const insertado: Record<string, Fila[]> = { socios: [], suscripciones: [], recibos: [] };
   const actualizado: Record<string, Fila[]> = { recibos: [] };
 
@@ -37,6 +38,7 @@ function fakeAdmin(opts: { plan?: Fila | null; socioExistente?: Fila | null; fal
         select() { return this; },
         eq() { return this; },
         ilike() { return this; },
+        is() { return this; },
         // P-6 (auditoría 21ª pasada): entregarPlanComprado ahora también
         // llama a sellarFacturaDeRecibo (sella la factura y marca
         // conciliado_en) — necesita `.limit()` en la cadena para su
@@ -53,7 +55,8 @@ function fakeAdmin(opts: { plan?: Fila | null; socioExistente?: Fila | null; fal
           // que este fichero prueba es el del sellado que falla. Sin
           // `modo_facturacion` (29-sep-2026) contaría como «sin facturas» y el
           // sellado ni se intentaría.
-          if (tabla === 'studios') return Promise.resolve({ data: { nif: '', modo_facturacion: 'verifactu' }, error: null });
+          if (tabla === 'studios' && opts.politicaIlegible) return Promise.resolve({ data: null, error: { code: '57014', message: 'timeout' } });
+          if (tabla === 'studios') return Promise.resolve({ data: { nif: '', modo_facturacion: 'verifactu', ...opts.politica }, error: null });
           return Promise.resolve({ data: null, error: null });
         },
         insert(fila: Fila) {
@@ -70,6 +73,7 @@ function fakeAdmin(opts: { plan?: Fila | null; socioExistente?: Fila | null; fal
       };
     },
   };
+  Object.assign(api, { rpc: async () => ({ data: null, error: null }) });
   return { admin: api as never, insertado, actualizado };
 }
 
@@ -593,4 +597,75 @@ test('sin ficha posible o sin plan también se avisa; un fallo que se reintenta,
   await entregarConEfectos(fakeAdmin({ fallaEn: 'suscripciones' }).admin, COMPRA, deps);
   await entregarConEfectos(fakeAdmin().admin, COMPRA, deps);
   assert.equal(cobros.length, 2);
+});
+
+// ── Menores: la entrega de un cobro ya hecho respeta la política VIGENTE del estudio ──────────────────
+const hace = (anios: number) => { const d = new Date(); d.setFullYear(d.getFullYear() - anios); return d.toISOString().slice(0, 10); };
+const compraCon = (fechaNacimiento: string | null): CompraPlan => ({ ...COMPRA, esInvitada: true, datosAdicionales: { fechaNacimiento } });
+
+for (const [nombre, politica] of [
+  ['autorización del tutor exigida', { politica_autorizacion_tutor: true }],
+  ['altas de menores bloqueadas', { politica_bloquear_menores: true }],
+] as const) {
+  test(`menores · ${nombre}: cobrado pero sin ficha, se avisa para revisión y no se reintenta`, async () => {
+    const { admin, insertado } = fakeAdmin({ politica });
+    let avisados = 0;
+    const r = await entregarConEfectos(admin, compraCon(hace(12)), { ...SIN_RED, avisarSinEntregar: async () => { avisados++; } });
+    assert.equal(!r.ok && r.motivo, 'menor-sin-autorizacion');
+    assert.deepEqual([insertado.socios, insertado.suscripciones], [[], []]);
+    assert.equal(insertado.recibos.length, 1);
+    assert.deepEqual([insertado.recibos[0].socio_id, insertado.recibos[0].estado], [null, 'COBRADO']);
+    assert.equal(avisados, 1);
+  });
+}
+
+test('menores · adulta, sin fecha o sin política: se entrega como siempre', async () => {
+  for (const [politica, fecha] of [
+    [{ politica_autorizacion_tutor: true, politica_bloquear_menores: true }, hace(30)],
+    [{ politica_autorizacion_tutor: true }, null],
+    [{}, hace(12)],
+  ] as const) {
+    const { admin, insertado } = fakeAdmin({ politica });
+    const r = await entregarPlanComprado(admin, compraCon(fecha));
+    assert.equal(r.ok, true, JSON.stringify([politica, fecha, r]));
+    assert.equal(insertado.socios.length, 1);
+  }
+});
+
+test('menores · con ficha que ya existe no hay alta que frenar: se entrega a esa ficha', async () => {
+  const { admin, insertado } = fakeAdmin({ politica: { politica_autorizacion_tutor: true }, socioExistente: { id: 'soc-existente' } });
+  const r = await entregarPlanComprado(admin, compraCon(hace(16)));
+  assert.equal(r.ok && r.socioId, 'soc-existente');
+  assert.equal(insertado.socios.length, 0);
+});
+
+test('menores · si no se puede leer la política, no se crea la ficha y se reintenta', async () => {
+  const { admin, insertado } = fakeAdmin({ politicaIlegible: true });
+  const r = await entregarPlanComprado(admin, compraCon(hace(12)));
+  assert.equal(!r.ok && r.motivo, 'error');
+  assert.equal(insertado.socios.length, 0);
+});
+
+test('el conciliador rescata una sesión redirigida con los mismos datos de alta que el webhook', () => {
+  const f = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
+  for (const campo of ['socioTelefono', 'genero', 'comoConociste', 'codigoPostal', 'fechaNacimiento']) {
+    assert.match(f, new RegExp(`sesion\\?\\.metadata\\?\\.${campo}`), campo);
+  }
+});
+
+test('cargo retenido por el conciliador: se enlaza a su recibo en los dos modos, y un fallo de Stripe no lanza', async () => {
+  const llamadas: unknown[] = [];
+  const stripe = { paymentIntents: { update: async (...a: unknown[]) => { llamadas.push(a); } } };
+  assert.equal(await sellarCargoRetenido(stripe, 'acct_1', { paymentIntentId: 'pi_a', studioId: 's1', reciboId: 'rec-web-a' }), true);
+  assert.equal(await sellarCargoRetenido(stripe, 'acct_1', { paymentIntentId: 'pi_b', metadata: { studioId: 's1', origen: 'plan_web_embebido' }, studioId: 's1', reciboId: 'rec-web-b' }), true);
+  assert.deepEqual(llamadas, [
+    ['pi_a', { metadata: { reciboId: 'rec-web-a', origen: 'plan_web', studioId: 's1' } }, { stripeAccount: 'acct_1' }],
+    ['pi_b', { metadata: { studioId: 's1', origen: 'plan_web_embebido', reciboId: 'rec-web-b' } }, { stripeAccount: 'acct_1' }],
+  ]);
+  const roto = { paymentIntents: { update: async () => { throw new Error('caído'); } } };
+  assert.equal(await sellarCargoRetenido(roto, 'acct_1', { paymentIntentId: 'pi_c', studioId: 's1', reciboId: 'rec-web-c' }), false);
+  // Y el conciliador lo llama antes de abandonar un cobro que no entrega.
+  const f = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
+  const i = f.indexOf('if (!entrega.ok)');
+  assert.match(f.slice(i, f.indexOf('consumirCodigoDescuentoSiAplica', i)), /sellarCargoRetenido\(/);
 });

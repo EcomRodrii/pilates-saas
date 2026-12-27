@@ -1,5 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
-import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPoderDecidir, MENSAJE_POLITICA_NO_DISPONIBLE } from '@/lib/politica-datos';
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
@@ -367,6 +367,10 @@ export async function POST(req: NextRequest) {
     // Sin ficha (invitada) no hay a quién preguntar: se le pedirán al entrar.
     const sinPreguntas = socioId ? await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar') : null;
     if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
+  }
+  // Sin poder leer la política no se abre ningún pago que pueda acabar en un alta que el estudio no admite.
+  if (!socioId && altaSinPoderDecidir(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date())) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_POLITICA_NO_DISPONIBLE, codigo: 'POLITICA_NO_DISPONIBLE' }, { status: 503 }));
   }
   // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
   if (!socioId && edadAlta === 'EDAD_NO_DECLARADA') return respuestaEdad('EDAD_NO_DECLARADA');

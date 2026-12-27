@@ -34,7 +34,7 @@ import { inngest } from './client.ts';
 import { getSupabaseAdmin } from '../db/supabase-admin.ts';
 import { fetchAllRows } from '../supabase-data.ts';
 import { avisarCobroEscapado, avisarRegalosEscapados } from '../billing/cobros-escapados.ts';
-import { avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan } from '../billing/entregar-plan-comprado.ts';
+import { avisarCobroSinEntregar, entregarPlanComprado, falloDeEntregaPersistente, idsDe, type CompraPlan, sellarCargoRetenido } from '../billing/entregar-plan-comprado.ts';
 import { confirmarCobroRecibo, confirmarCobroExitoso, reintentarFacturasPendientesDeSellar, consumirCodigoDescuentoSiAplica } from '../billing/confirmar-cobro.ts';
 import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
@@ -1004,6 +1004,14 @@ async function entregar(
   } : {
     email: sesion?.customer_details?.email ?? sesion?.customer_email ?? null,
     nombre: sesion?.customer_details?.name ?? null,
+    // Lo mismo que lee el webhook: sin la fecha, el rescate daría de alta sin poder mirar la política de menores.
+    telefono: sesion?.metadata?.socioTelefono ?? null,
+    datosAdicionales: {
+      genero: sesion?.metadata?.genero ?? null,
+      comoConociste: sesion?.metadata?.comoConociste ?? null,
+      codigoPostal: sesion?.metadata?.codigoPostal ?? null,
+      fechaNacimiento: sesion?.metadata?.fechaNacimiento ?? null,
+    },
     // Lo cobrado de VERDAD, no el precio de catálogo de ahora: entre la compra
     // y este barrido el estudio puede haber cambiado el precio del plan.
     importeCobradoCentimos: typeof sesion?.amount_total === 'number' ? sesion.amount_total : null,
@@ -1053,6 +1061,13 @@ async function entregar(
     // Los definitivos ya avisan dentro de la entrega; aquí, el que sigue sin entregarse horas después.
     if (entrega.motivo === 'error' && falloDeEntregaPersistente(sesion?.created ?? pi?.created)) {
       await avisarCobroSinEntregar(admin, compra, entrega);
+    }
+    // Retenido «para revisar»: este barrido no vuelve a verlo, así que el cargo se enlaza a su recibo aquí.
+    if ('reciboId' in entrega) {
+      const enlazado = await sellarCargoRetenido(stripe, cuenta, {
+        paymentIntentId: datos.paymentIntentId, metadata: pi?.metadata, studioId: p.studioId, reciboId: entrega.reciboId,
+      });
+      if (!enlazado) Sentry.captureMessage('[conciliador] cargo retenido sin enlazar a su recibo', { level: 'error', extra: { reciboId: entrega.reciboId, studioId: p.studioId } });
     }
     return;
   }
