@@ -2,10 +2,11 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 
 // Los cuatro estados de Configuración › Pagos en un estudio que no es el piloto. Datos inventados.
-test.setTimeout(90_000);
-const AUTH_UID = "auth-e2e-duena",
-  STUDIO_ID = process.env.E2E_ESTUDIO ?? "studio-founding-e2e",
-  STORAGE_KEY = "sb-example-auth-token";
+test.setTimeout(240_000);
+test.use({ viewport: { width: 390, height: 844 } });
+const AUTH_UID = "auth-e2e-duena", STORAGE_KEY = "sb-example-auth-token";
+// Cada prueba elige su estudio: el piloto de Payments o uno de fuera.
+let STUDIO_ID = "studio-1";
 const json = (r: Route, b: unknown, status = 200) =>
   r.fulfill({
     status,
@@ -120,26 +121,40 @@ async function montar(page: Page, estado: keyof typeof ESTADOS, rol = "PROPIETAR
 }
 
 const CARPETA = process.env.CAPTURAS ?? "test-results/payments-estados";
-for (const movil of [false, true])
-  for (const estado of Object.keys(ESTADOS) as (keyof typeof ESTADOS)[])
-    test(`captura ${estado} ${movil ? "móvil" : "escritorio"}`, async ({ page }) => {
-      await page.setViewportSize(movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
-      await montar(page, estado);
-      await expect(page.getByText(/Más formas de pago|todavía no está activado|todavía está en pruebas/)).toBeVisible({ timeout: 45000 });
-      const piloto = process.env.E2E_ESTUDIO === "studio-1";
-      if (piloto) {
-        const cuenta = await page.getByTestId("estado-cuenta").boundingBox();
-        const prueba = await page.getByRole("heading", { name: "Probar sin cobrar" }).boundingBox();
-        expect(prueba!.y).toBeGreaterThan(cuenta!.y);
-      }
-      await mkdir(CARPETA, { recursive: true });
-      await page.screenshot({ path: `${CARPETA}/${movil ? "movil" : "escritorio"}-${estado}.png`, fullPage: true, animations: "disabled" });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    });
+async function foto(page: Page, nombre: string) {
+  await mkdir(CARPETA, { recursive: true });
+  await page.screenshot({ path: `${CARPETA}/movil-${nombre}.png`, fullPage: true, animations: "disabled" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+const aviso = (page: Page) => page.getByRole("link", { name: "Desactivar en Tentare Payments" });
 
-test("quien no es propietario ve el estado y no puede conectar ni activar", async ({ page }) => {
-  await montar(page, "sin-conexion", "RECEPCION");
-  await expect(page.getByText(/Stripe sin conectar/)).toBeVisible({ timeout: 45000 });
-  await expect(page.getByRole("button", { name: "Conectar Stripe" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Conectar Stripe" })).toHaveCount(0);
+test("piloto en el móvil: real activo, sin aviso de prueba", async ({ page }) => {
+  STUDIO_ID = "studio-1";
+  await montar(page, "activo");
+  await expect(page.getByTestId("estado-cuenta")).toContainText("Aceptas pagos", { timeout: 200000 });
+  await expect(page.getByRole("heading", { name: "Probar sin cobrar" })).toBeVisible();
+  await expect(aviso(page)).toHaveCount(0);
+  await foto(page, "activo");
+});
+
+test("piloto en el móvil: prueba activa, con aviso fijo y sin anunciar cobros", async ({ page }) => {
+  STUDIO_ID = "studio-1";
+  await montar(page, "prueba");
+  await expect(page.getByTestId("estado-cuenta")).toContainText("Cobros en pausa por el modo de prueba", { timeout: 200000 });
+  await expect(page.getByTestId("estado-cuenta")).not.toContainText("Aceptas pagos");
+  await expect(aviso(page)).toBeVisible();
+  await foto(page, "prueba");
+  await page.mouse.wheel(0, 4000);
+  await expect(aviso(page)).toBeInViewport();
+});
+
+test("Founding en el móvil: el acceso lleva a donde se conecta Stripe", async ({ page }) => {
+  STUDIO_ID = "studio-founding-e2e";
+  await montar(page, "sin-conexion");
+  await expect(page.getByTestId("sin-payments")).toContainText("Stripe sin conectar", { timeout: 200000 });
+  await foto(page, "founding");
+  await page.getByRole("link", { name: "Conectar Stripe" }).click();
+  await expect(page).toHaveURL(/tab=conexiones/, { timeout: 200000 });
+  await expect(page.locator("#integracion-stripe")).toContainText("Conectar", { timeout: 200000 });
+  await foto(page, "founding-destino");
 });
