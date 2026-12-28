@@ -6,6 +6,9 @@ import { cicloInicialDe } from '../bono-logic.ts';
 import { suscripcionVigente } from '../ondemand/acceso.ts';
 import { mensajeSinPlan, tieneEntitlementActivo, seArreglaComprando, bonoConsumible, ERROR_SIN_PLAN } from '../bono-logic.ts';
 import type { PlanTarifa, Suscripcion } from '../types.ts';
+import { calcularEstadoSuscripcion, textoCaducidad } from '../suscripcion-estado.ts';
+import { estadoClienta } from '../clientas/estado.ts';
+import { estadoDe } from '../membresias/contratadas.ts';
 
 test('solo un inicio posterior a hoy aplaza', () => {
   assert.equal(inicioFuturo('2027-01-18', '2026-12-28'), '2027-01-18');
@@ -61,4 +64,22 @@ test('reservar con la cuota sin empezar dice su fecha, sin tocar a quien tiene o
   // Con un bono que sí cubre, hoy se descuenta del bono; desde el inicio manda la cuota.
   assert.equal(bonoConsumible('a', [futura, bono], planes, '2026-12-29', 'r')?.suscripcion.id, '2');
   assert.equal(bonoConsumible('a', [futura, bono], planes, '2027-01-18', 'r'), null);
+});
+
+test('en el panel, una cuota sin empezar no sale como activa y dice su fecha', () => {
+  const sus = { id: '1', socioId: 'a', planId: 'm', estado: 'ACTIVA', fechaInicio: '2027-01-18', fechaFin: '2027-01-31', sesionesRestantes: null, derechosDesde: '2027-01-18' } as unknown as Suscripcion;
+  const plan = { id: 'm', tipo: 'MENSUAL' } as PlanTarifa;
+  const antes = calcularEstadoSuscripcion(sus, plan, '2026-12-29');
+  assert.equal(antes.kind, 'sin_empezar');
+  assert.equal(textoCaducidad(antes), 'Empieza el 18/01/2027');
+  assert.equal(calcularEstadoSuscripcion(sus, plan, '2027-01-18').kind, 'recurrente');
+
+  const entrada = { socioId: 'a', activo: true, fechaAlta: '2026-12-29', historialPrevio: false, suscripciones: [sus], planesTarifa: [plan], ultimaAsistencia: null, primeraReserva: null };
+  const estado = estadoClienta(entrada, new Date('2026-12-29T10:00:00Z'));
+  assert.deepEqual([estado.estado, estado.desde, estado.derecho], ['POR_EMPEZAR', '2027-01-18', false]);
+  assert.equal(estadoClienta(entrada, new Date('2027-01-18T10:00:00Z')).estado, 'ACTIVA');
+
+  // «Membresías contratadas» y el Manager.
+  assert.equal(estadoDe(sus, plan, 0, '2026-12-29'), 'POR_EMPEZAR');
+  assert.equal(estadoDe(sus, plan, 0, '2027-01-18'), 'ACTIVA');
 });
