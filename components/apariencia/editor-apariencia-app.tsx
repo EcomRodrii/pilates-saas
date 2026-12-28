@@ -39,7 +39,7 @@ import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
 import type { ThemeConfig } from '@/lib/theme-schema';
 import { btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
 import {
-  ESTILOS, TIPOGRAFIAS, resolverApariencia, temaAppCssText, colorCorregido,
+  ESTILOS, TIPOGRAFIAS, resolverApariencia, temaAppCssText, colorCorregido, colorDelBoton,
   type AparienciaApp, type EncuadrePortada,
 } from '@/lib/student/apariencia';
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
@@ -63,7 +63,7 @@ export function borradorDe(t: ThemeConfig): Borrador {
 }
 
 export const mismaApp = (a: AparienciaApp, b: AparienciaApp) =>
-  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor;
+  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor && a.botonContraste === b.botonContraste;
 
 // El borrador se pinta dentro de la app del iframe con `pintarBorrador`
 // (lib/apariencia/borrador-en-marco.ts): el mismo mecanismo que usa el paso
@@ -157,15 +157,17 @@ export function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; va
 }
 
 /** Un color a mano para la app, avisando cuando hay que corregirlo para que se lea. */
-export function ColorPropio({ etiqueta, valor, app, onChange }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void }) {
+export function ColorPropio({ etiqueta, valor, app, onChange, boton = false }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void; boton?: boolean }) {
   // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
-  const corregido = !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
+  const nuevoBoton = boton && app.botonContraste === 'texto';
+  const corregido = !nuevoBoton && !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
   return (
     <>
       <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
       {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
       {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">Lo ajustamos un poco para que se lea.</p>}
+      {nuevoBoton && hsl && <p className="text-[12px] text-muted-foreground">Se conserva el fondo {valor}. Texto {colorDelBoton(null, app)?.accentForeground} para que se lea.</p>}
     </>
   );
 }
@@ -502,7 +504,7 @@ export function EditorAparienciaApp() {
                   onChange={boton => setApp(boton === 'propio' ? { boton, botonColor: borrador.app.botonColor ?? borrador.primary } : { boton, botonColor: undefined })}
                 />
                 {borrador.app.boton === 'propio' && borrador.app.botonColor !== undefined && (
-                  <ColorPropio etiqueta="Color de los botones" valor={borrador.app.botonColor} app={borrador.app} onChange={botonColor => setApp({ botonColor })} />
+                  <ColorPropio boton etiqueta="Color de los botones" valor={borrador.app.botonColor} app={borrador.app} onChange={botonColor => setApp({ botonColor })} />
                 )}
                 <p className="text-[12px] leading-relaxed text-muted-foreground">«Reservar», «Comprar»… de tu app. En tu página de reservas los botones van siempre en tu color.</p>
               </div>
