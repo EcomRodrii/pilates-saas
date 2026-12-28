@@ -4,7 +4,7 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { enviarEmailImpagoSaas } from '@/lib/emails/impago-saas-server';
 import { LEGAL } from '@/lib/legal-info';
-import { avisoPendiente, CLAVE_POLITICA, debeEscalar, leerPolitica, textoDelMotivo, type PoliticaImpagos } from '@/lib/billing/impagos/reglas';
+import { OMITIDO_POR_BAJA, avisosEnviados, diasOmitidosPorBaja, avisoPendiente, CLAVE_POLITICA, debeEscalar, leerPolitica, textoDelMotivo, type PoliticaImpagos } from '@/lib/billing/impagos/reglas';
 
 // Recuperación de impagos del SaaS (Fase 2). Stripe reintenta el cobro; esto SOLO avisa a la
 // propietaria, guarda el motivo y sincroniza el resultado. Nunca cancela ni suspende nada.
@@ -83,12 +83,12 @@ export async function avisarSiToca(
 ): Promise<ResultadoAviso> {
   const pendiente = avisoPendiente({ abiertoEn: inc.abierto_en, avisos: inc.avisos ?? [] }, ahora, politica);
   if (!pendiente) return 'nada_que_avisar';
-  // Con la suscripción ya de baja, un recordatorio o un aviso de restricción la contradicen: se dan
-  // por saltados, sin correo. La deuda sigue (el incidente no se cierra, escala a una persona) y un
+  // Con la suscripción ya de baja, un recordatorio o un aviso de restricción la contradicen: quedan
+  // anotados como omitidos, sin correo. La deuda sigue (el incidente no se cierra, escala a una persona) y un
   // cobro posterior la recupera.
   if (pendiente.tipo !== 'primero' && stripe && await estaDeBaja(stripe, inc.stripe_invoice_id)) {
     for (const d of [...pendiente.saltados, pendiente.dia]) {
-      const { error } = await admin.rpc('billing_registrar_aviso', { p_stripe_invoice_id: inc.stripe_invoice_id, p_dia: d, p_tipo: 'saltado' });
+      const { error } = await admin.rpc('billing_registrar_aviso', { p_stripe_invoice_id: inc.stripe_invoice_id, p_dia: d, p_tipo: OMITIDO_POR_BAJA });
       if (error) throw new Error(`billing_registrar_aviso: ${error.message}`);
     }
     return 'nada_que_avisar';
@@ -125,7 +125,7 @@ export async function avisarSiToca(
 
 /** «Ya está al día»: solo si se le había avisado antes (si nunca supo del fallo, no se le habla de él). */
 export async function avisarRecuperacion(admin: SupabaseClient, inc: IncidenteFila): Promise<void> {
-  if (!(inc.avisos ?? []).some((a) => a.tipo !== 'saltado')) return;
+  if (avisosEnviados(inc.avisos).length === 0) return;
   const dest = await destinatario(admin, inc);
   if (!dest) return;
   await enviarEmailImpagoSaas({
@@ -202,9 +202,12 @@ export async function barrerImpagos(admin: SupabaseClient, stripe: Stripe | null
         const { data: ok } = await admin.rpc('billing_escalar_incidente', { p_stripe_invoice_id: inc.stripe_invoice_id });
         if (ok) {
           resumen.escalados++;
-          Sentry.captureMessage('[billing] impago escalado: ya se han mandado todos los avisos', {
+          const omitidos = diasOmitidosPorBaja((await leerIncidente(admin, inc.stripe_invoice_id))?.avisos);
+          Sentry.captureMessage(omitidos.length
+            ? '[billing] impago escalado: suscripción de baja, hay avisos sin enviar'
+            : '[billing] impago escalado: ya se han mandado todos los avisos', {
             level: 'warning', tags: { area: 'billing', tipo: 'impago-escalado' },
-            extra: { invoiceId: inc.stripe_invoice_id, studioId: inc.studio_id, cadenaId: inc.cadena_id },
+            extra: { invoiceId: inc.stripe_invoice_id, studioId: inc.studio_id, cadenaId: inc.cadena_id, diasOmitidosPorBaja: omitidos },
           });
         }
       }

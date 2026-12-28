@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { atenderFalloDePago, avisarSiToca, type IncidenteFila } from './servidor.ts';
-import { POLITICA_POR_DEFECTO } from './reglas.ts';
+import { POLITICA_POR_DEFECTO, avisosEnviados, diasOmitidosPorBaja } from './reglas.ts';
 
 // Sin clave de correo nada sale: un intento de envío se ve como 'no_se_pudo_enviar'.
 delete process.env.RESEND_API_KEY;
@@ -29,10 +29,10 @@ function falsos(estadoSub: string, fila: IncidenteFila | null = incidente) {
 
 const dia8 = new Date('2026-01-09T11:00:00Z');
 
-test('suscripción de baja: ni recordatorio ni restricción; se dan por saltados', async () => {
+test('suscripción de baja: ni recordatorio ni restricción; quedan como omitidos', async () => {
   const { admin, stripe, registrados } = falsos('canceled');
   assert.equal(await avisarSiToca(admin, incidente, dia8, POLITICA_POR_DEFECTO, stripe), 'nada_que_avisar');
-  assert.deepEqual(registrados, ['2:saltado', '5:saltado', '7:saltado']);
+  assert.deepEqual(registrados, ['2:baja', '5:baja', '7:baja']);
 });
 
 test('suscripción viva con deuda: el aviso se sigue intentando', async () => {
@@ -44,4 +44,10 @@ test('suscripción viva con deuda: el aviso se sigue intentando', async () => {
 test('un fallo que llega tarde a un incidente ya cerrado no avisa ni cae al respaldo', async () => {
   const { admin, stripe } = falsos('active', { ...incidente, estado: 'RECUPERADO' });
   assert.equal(await atenderFalloDePago(admin, stripe, 'in_1'), 'nada_que_avisar');
+});
+
+test('los omitidos por la baja no cuentan como enviados y se pueden decir aparte', () => {
+  const avisos = [{ dia: 0, tipo: 'primero' }, { dia: 2, tipo: 'saltado' }, { dia: 5, tipo: 'baja' }, { dia: 7, tipo: 'baja' }];
+  assert.deepEqual(avisosEnviados(avisos).map((a) => a.dia), [0]);
+  assert.deepEqual(diasOmitidosPorBaja(avisos), [5, 7]);
 });

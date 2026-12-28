@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { exigirPermiso } from '@/lib/interno/auth';
 import { registrar } from '@/lib/interno/auditoria';
-import { CLAVE_POLITICA, diasDesde, leerPolitica } from '@/lib/billing/impagos/reglas';
+import { CLAVE_POLITICA, avisosEnviados, diasDesde, diasOmitidosPorBaja, leerPolitica } from '@/lib/billing/impagos/reglas';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,7 +53,8 @@ export async function GET(req: NextRequest) {
       abiertoEn: f.abierto_en as string,
       diasAbierto: diasDesde(f.abierto_en as string, ahora),
       recuperadoEn: (f.recuperado_en as string | null) ?? null,
-      avisos: ((f.avisos as Array<{ dia: number; tipo: string; en: string }> | null) ?? []).filter((a) => a.tipo !== 'saltado'),
+      avisos: avisosEnviados(f.avisos as Array<{ dia: number; tipo: string; en: string }> | null),
+      diasOmitidosPorBaja: diasOmitidosPorBaja(f.avisos as Array<{ dia: number; tipo: string }> | null),
     };
   };
 

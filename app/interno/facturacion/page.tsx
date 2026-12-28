@@ -93,14 +93,16 @@ function PagosFallidos() {
           <p className="mt-0.5 text-[12px] text-muted-foreground">
             {i.estado === 'ESCALADO' ? 'Escalado · ' : ''}
             Día {i.diasAbierto} · {i.intentos} intento(s) de Stripe
-            {i.siguienteIntento ? ` · próximo ${fecha(i.siguienteIntento)}` : ' · Stripe no tiene más reintentos programados'}
+            {i.diasOmitidosPorBaja.length > 0 ? ' · suscripción de baja, la deuda sigue abierta'
+              : i.siguienteIntento ? ` · próximo ${fecha(i.siguienteIntento)}` : ' · Stripe no tiene más reintentos programados'}
             {i.suspendido ? ' · ya suspendido' : ''}
           </p>
           <p className="text-[12px] text-muted-foreground">
             {i.motivo ?? 'Motivo: el banco no lo ha dicho.'}{' '}
             {i.avisos.length > 0
               ? `Avisada los días ${i.avisos.map((a) => a.dia).join(', ')}.`
-              : 'Todavía no se le ha avisado.'}
+              : i.diasOmitidosPorBaja.length > 0 ? 'No se le ha enviado ningún aviso.' : 'Todavía no se le ha avisado.'}
+            {i.diasOmitidosPorBaja.length > 0 ? ` Avisos no enviados por la baja: días ${i.diasOmitidosPorBaja.join(', ')}.` : ''}
           </p>
         </div>
       ))}
