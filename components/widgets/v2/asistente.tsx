@@ -56,8 +56,9 @@ function nombres(plataforma: PlataformaWeb | null): Record<PasoV2, { corto: stri
   };
 }
 
-export function AsistenteWidgets({ s, paso, onPaso, onSalir, verDominios, onDominiosVistos }: {
+export function AsistenteWidgets({ s, paso, onPaso, onSalir, verDominios, onDominiosVistos, enEditor = false }: {
   s: ConstructorWidgets;
+  enEditor?: boolean;
   paso: PasoV2;
   /** Ir a otro paso. Quien lo llama no deja pasar de «Dónde va» sin su web contestada. */
   onPaso: (p: PasoV2) => void;
@@ -308,7 +309,7 @@ export function AsistenteWidgets({ s, paso, onPaso, onSalir, verDominios, onDomi
         </div>
 
         {columnas && (
-          <div className="min-w-0 @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)]">
+          <div className={cn('min-w-0 @4xl/config:sticky', enEditor ? '@4xl/config:top-4 @4xl/config:max-h-[calc(var(--editor-alto-contenido,100dvh)-2rem)] @4xl/config:overflow-y-auto' : '@4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)]')}>
             {/* Como Apariencia (Bonsai b-30…): el widget real, directamente sobre un panel de color, pegado debajo de la barra de arriba. */}
             <PanelDeColor>{vistaPrevia(false)}</PanelDeColor>
           </div>

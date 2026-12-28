@@ -303,7 +303,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // en Safari, esperar a la red antes de escribir en el portapapeles pierde el
   // gesto y la copia falla; y el código por id es el mismo antes y después de
   // aplicar. Si aplicar falla, se dice, y el aviso de «sin aplicar» se queda.
-  function registrarCopia(firma: string) {
+  function registrarCopia(firma: string, publicarDesdeCopia?: (id: string, copiados: Record<string, Copiado>) => void) {
     const nueva = nuevaCopia(copiados[w.id], {
       firma, en: new Date().toISOString(), metodo, config: configEfectiva, contenido: firmaContenidoDe(entrada, metodo),
       botonVivo: botonSigueElEstilo(configEfectiva, metodo), pieza: entrada.pieza,
@@ -315,7 +315,8 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
       guardar({ copiados: siguientes }, true);
     }
     if (entrada.pieza && sinAplicar.length) {
-      void aplicarContenido({
+      if (publicarDesdeCopia) publicarDesdeCopia(w.id, siguientes);
+      else void aplicarContenido({
         copiados: siguientes,
         alFallar: textos.copiadoSinAplicar,
       });

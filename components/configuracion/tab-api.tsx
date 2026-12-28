@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
 import { TabCrecimientoWeb } from '@/components/configuracion/tab-crecimiento-web';
@@ -29,7 +29,7 @@ import { ConstructorWidgets } from '@/components/widgets/constructor-widgets';
 // bajo un filtro. Pulsar el chip la abre sin centrar en ninguna.
 type Vista = 'widgets' | 'crecimiento';
 
-export function TabApi({ showToast }: { showToast: (m: string) => void }) {
+export function TabApi({ showToast, renderConstructor }: { showToast: (m: string) => void; renderConstructor?: (onVer: (etiqueta: string | null) => void) => ReactNode }) {
   const { studio } = useStudio();
   const panelNuevo = usePanelNuevo();
   const [vista, setVista] = useState<Vista>('widgets');
@@ -80,7 +80,7 @@ export function TabApi({ showToast }: { showToast: (m: string) => void }) {
           </div>
         )}
         {vista === 'widgets'
-          ? <ConstructorWidgets slug={studio.slug} showToast={showToast} onVerResultados={e => { setEnfoque(e); setVista('crecimiento'); }} />
+          ? (renderConstructor ? renderConstructor(e => { setEnfoque(e); setVista('crecimiento'); }) : <ConstructorWidgets slug={studio.slug} showToast={showToast} onVerResultados={e => { setEnfoque(e); setVista('crecimiento'); }} />)
           : <TabCrecimientoWeb showToast={showToast} enfoque={enfoque} />}
       </div>
     </TarjetaAjuste>

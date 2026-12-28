@@ -1,11 +1,12 @@
 'use client';
 
 // Un solo marco y una sola cabecera. Los paneles visitados conservan su estado.
-import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ExternalLink, Monitor, Redo2, Smartphone, Undo2 } from 'lucide-react';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { cn } from '@/lib/utils';
+import { DestinoDePortal } from '@/components/ui/destino-portal';
 import { useEditorComun } from './contexto-editor';
 import { PAGINAS, enlaceDelEditor, type PaginaEditor, type SeccionApp } from '@/lib/editor-web/navegacion';
 export { PAGINAS, type PaginaEditor } from '@/lib/editor-web/navegacion';
@@ -35,8 +36,9 @@ const Cabeceras = createContext<ReturnType<typeof crearCabeceras> | null>(null);
 export function MarcoRaiz({ children }: { children: ReactNode }) {
   const editor = useEditorComun();
   const [cabeceras] = useState(crearCabeceras);
+  const raiz = useRef<HTMLDivElement>(null);
   return createPortal(<Cabeceras.Provider value={cabeceras}>
-    <div className="fixed inset-0 z-[60] flex flex-col bg-muted text-foreground" data-testid="editor-web"
+    <div ref={raiz} className="fixed inset-0 z-[60] flex flex-col bg-muted text-foreground" data-testid="editor-web"
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
       onClickCapture={e => {
         if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -46,8 +48,10 @@ export function MarcoRaiz({ children }: { children: ReactNode }) {
         if (!destino || !editor.disponibles.includes(destino.pagina)) return;
         e.preventDefault(); editor.cambiar(destino.pagina, destino.seccion);
       }}>
-      <CabeceraEditor />
-      {children}
+      <DestinoDePortal destino={raiz}>
+        <CabeceraEditor />
+        {children}
+      </DestinoDePortal>
     </div>
   </Cabeceras.Provider>, anfitrionPortal());
 }
@@ -60,6 +64,7 @@ function CabeceraEditor() {
         <button type="button" onClick={editor.salir} className={icono} aria-label="Salir del editor"><ArrowLeft size={18} /></button>
         {datos?.modos}
         <select
+          autoFocus
           aria-label="Página que editas" value={editor.activa}
           onChange={(e) => editor.cambiar(e.target.value as PaginaEditor)}
           className="mx-auto h-11 min-w-[140px] max-w-full flex-1 rounded-lg border border-border bg-background px-2 text-[13px] font-semibold md:h-8"
@@ -100,7 +105,7 @@ export function Marco({ pagina, modos, historia, movil, verHref, guardar, hayCam
     style={{ display: visible ? 'flex' : 'none' }} aria-hidden={!visible} inert={!visible}>
     <p role={aviso?.error ? 'alert' : 'status'} className={cn('shrink-0 px-4 text-[12px]', aviso ? 'py-1.5' : 'sr-only', aviso?.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}>{aviso?.texto ?? ''}</p>
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row">
-      <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : 'md:w-[380px]')}>{izquierda}</aside>
+      {izquierda != null && <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : 'md:w-[380px]')}>{izquierda}</aside>}
       <main className="flex min-h-0 min-w-0 flex-1 justify-center">{children}</main>{derecha}
     </div>
   </section>;

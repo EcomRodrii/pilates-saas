@@ -39,7 +39,9 @@ test('la app respeta los dos ajustes y el servidor no ofrece lo que el estudio n
 
 test('la herramienta antigua redirige al contenido de Inicio del editor canónico', () => {
   const herramienta = leer('components/configuracion/herramientas/herramienta-contenido-de-tu-app.tsx');
-  assert.match(herramienta, /router\.replace\(hrefEditor\('app', 'inicio'\)\)/);
+  assert.match(herramienta, /router\.replace\(hrefEditor\('app', 'inicio', nueva \? 'app' : 'web'\)\)/);
+  assert.match(herramienta, /if \(nueva === null\) return/);
+  assert.equal(hrefEditor('app', 'inicio', 'web'), '/configuracion/editor-web?pagina=app&volver=web&seccion=inicio');
   assert.equal(hrefEditor('app', 'inicio'), '/configuracion/editor-web?pagina=app&volver=app&seccion=inicio');
   assert.deepEqual(enlaceDelEditor('/configuracion?abrir=contenido-de-tu-app', 'https://tentare.test'), { pagina: 'app', seccion: 'inicio' });
   assert.doesNotMatch(herramienta, /<(?:SeccionesDelInicio|ContenidoDeTuApp|TabDescubre)\b/, 'la ruta antigua no mantiene otra UI de edición');

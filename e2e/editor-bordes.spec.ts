@@ -72,7 +72,7 @@ test('409 relee publicado, conserva borrador y reintenta contra la base nueva', 
   await page.getByRole('button', { name: 'Elegir Luz' }).click();
   await page.evaluate(() => { (window as any).__tema.widgetWeb = { ...(window as any).__tema.widgetWeb, estilo: 'carbon' }; });
   await confirmarWidgets(page);
-  await expect(page.getByRole('alert')).toContainText('Otra pestaña');
+  await expect(page.getByRole('alert')).toHaveText('El estilo de tus widgets acaba de cambiar desde otra pestaña. Hemos vuelto a leer lo que hay en tu web: revísalo y vuelve a publicar.');
   await expect(page.getByLabel('Estilo de widgets publicado')).toHaveText('carbon');
   await expect(page.getByLabel('Estilo de widgets en borrador')).toHaveText('luz');
   await expect(guardar(page)).toBeEnabled();

@@ -256,7 +256,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               />
             </section>
           )}
-          {pedirApp && studio?.id && (
+          {pedirApp && studio?.id && seccion === 'instalar' && (
             <section className="space-y-3 border-t border-border pt-4">
               <h2 className={rotulo}>Tu app en la App Store</h2>
               <MiAppDeTienda studioId={studio.id} />

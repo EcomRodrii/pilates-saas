@@ -18,6 +18,19 @@ export function EditorWeb({ slug, disponibles = ['app', 'widgets', 'reservas'] }
   const solicitada = paginaDe(params.get('pagina'));
   const pagina = disponibles.includes(solicitada) ? solicitada : 'app';
   const origen = origenDe(params.get('volver'), pagina);
+  const filaDeRetorno = useRef(pagina === 'app' && params.get('seccion') === 'inicio' ? 'contenido-de-tu-app' : 'widgets');
+  useEffect(() => () => {
+    if (window.location.pathname !== '/configuracion') return;
+    // La sección se descarga aparte: devuelve el foco cuando su fila exista.
+    let intentos = 0;
+    const timer = window.setInterval(() => {
+      if (window.location.pathname !== '/configuracion') { window.clearInterval(timer); return; }
+      const selector = origen === 'web' ? `#fila-herramienta-${filaDeRetorno.current}, [data-paso="widgets"] a` : '[data-paso="inicio"] a, #fila-herramienta-contenido-de-tu-app';
+      const fila = document.querySelector<HTMLElement>(selector);
+      if (fila) { fila.scrollIntoView({ block: 'center' }); fila.focus({ preventScroll: true }); }
+      if (fila || ++intentos >= 100) window.clearInterval(timer);
+    }, 50);
+  }, [origen]);
   const seccionApp = useRef(seccionDe(params.get('seccion')));
   useEffect(() => { if (pagina === 'app') seccionApp.current = seccionDe(params.get('seccion')); }, [pagina, params]);
   const [version, setVersion] = useState(0);

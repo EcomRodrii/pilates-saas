@@ -181,7 +181,7 @@ async function montar(page: Page, opts: {
 }
 
 const barra = (page: Page) => page.getByRole('region', { name: 'Publicar en tu web' });
-const publicar = (page: Page) => barra(page).getByRole('button', { name: 'Publicar en mi web' });
+const publicar = (page: Page) => page.getByTestId('editor-web').locator('header').getByRole('button', { name: 'Guardar', exact: true });
 const pasos = (page: Page) => page.getByRole('list', { name: 'Pasos' });
 const PUBLICADO = 'Publicado. Tu web lo enseñará en unos minutos.';
 /** El horario copiado por id, y AHORA enseñando solo Mat: «qué clases salen» sin publicar. */

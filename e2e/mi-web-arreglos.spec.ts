@@ -192,7 +192,7 @@ for (const oculta of [false, null] as const) {
 for (const panelNuevo of [true, false]) {
   test(`al bajar, la vista previa se queda pegada DEBAJO de la barra de arriba, no detrás (${panelNuevo ? 'panel nuevo' : 'panel de antes'})`, async ({ page }) => {
     await abrirWidgets(page, { oculta: false, panelNuevo });
-    const barra = page.locator('[data-panel-topbar]');
+    const barra = page.getByTestId('editor-web').locator('header');
     await expect(barra).toBeVisible();
     const cabecera = page.getByRole('heading', { name: 'Así lo verá tu cliente' });
     // Con un horario de verdad el widget es más alto que su marco: se anuncia aquí esa altura, como hace él. Sin esto
@@ -207,14 +207,14 @@ for (const panelNuevo of [true, false]) {
     // la empuja el borde de su columna por debajo de la barra.
     for (const alto of [900, 600]) {
       await page.setViewportSize({ width: 1440, height: alto });
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 8_000 }).toBeGreaterThan(300);
+      await page.getByTestId('editor-web').locator('main > div').evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await expect.poll(() => page.getByTestId('editor-web').locator('main > div').evaluate(el => el.scrollTop), { timeout: 8_000 }).toBeGreaterThan(300);
       // Se mide la caja que se pega, no el título: en el panel nuevo el título va dentro de
       // un fondo de color y quedaba fuera de la barra aunque la caja pasara por debajo.
       await expect.poll(async () => {
         const abajoBarra = await barra.evaluate((el) => el.getBoundingClientRect().bottom);
         const arribaCaja = await cabecera.evaluate((el) => {
-          let p: HTMLElement | null = el;
+          let p: Element | null = el;
           while (p && getComputedStyle(p).position !== 'sticky') p = p.parentElement;
           return p ? p.getBoundingClientRect().top : Number.NaN;
         });

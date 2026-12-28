@@ -99,9 +99,11 @@ test('el selector de página lleva a los widgets y a la app, y la app publica so
   const selector = editor.getByRole('combobox', { name: 'Página que editas' });
 
   await selector.selectOption('widgets');
-  await expect(editor.getByText('Widget que miras')).toBeVisible();
+  await expect(editor.locator('#widgets')).toBeVisible();
+  await editor.getByRole('radiogroup', { name: 'Con qué está hecha tu web' }).getByRole('radio', { name: /WordPress/ }).click();
+  await editor.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await expect(editor.getByText('Cargando el estilo de tus widgets…')).toBeHidden();
-  await expect(page.frameLocator('iframe[title="Vista previa del widget"]').getByText('Sin clases este día')).toBeVisible({ timeout: 45_000 });
+  await expect(page.frameLocator('iframe[title^="Vista previa:"]').getByText('Sin clases este día')).toBeVisible({ timeout: 45_000 });
   await expect(editor.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled();
   await page.screenshot({ path: 'test-results/editor-web-widgets.png' });
 
@@ -119,7 +121,9 @@ test('el código de los widgets se copia sin salir del editor', async ({ page })
   await preparar(page);
   await ir(page, 'configuracion/editor-web?pagina=widgets');
   const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
-  await editor.getByRole('button', { name: 'Código para tu web' }).click();
+  await editor.getByRole('radiogroup', { name: 'Con qué está hecha tu web' }).getByRole('radio', { name: /WordPress/ }).click();
+  await editor.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await editor.getByRole('navigation', { name: 'Pasos' }).or(editor.getByRole('list', { name: 'Pasos' })).getByRole('button', { name: 'Ponlo en tu web', exact: true }).click();
   await expect(editor.getByRole('button', { name: /Copiar/ }).first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/editor-web-codigo.png' });
 });
@@ -181,5 +185,5 @@ test('con el editor encendido, «Editar app» abre este mismo editor', async ({ 
   await montar(page);
   await page.route('**/api/estudio/interruptores**', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true, editorWeb: true })));
   await ir(page, 'configuracion?tab=marca');
-  await expect(page.getByRole('link', { name: 'Editar app' })).toHaveAttribute('href', '/configuracion/editor-web?pagina=app', { timeout: 90_000 });
+  await expect(page.getByRole('link', { name: 'Editar app' })).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&volver=app', { timeout: 90_000 });
 });

@@ -10,11 +10,13 @@ import { CODIGO_CONDICIONES_PENDIENTES, condicionesAceptadas } from '@/lib/stude
 import { CABECERA_CUENTA_PREVISTA } from '@/lib/auth/cuenta-prevista';
 import { avisarSiEsOtraCuenta, cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
 
 // Cabecera Authorization con el JWT de la SOCIA (portal, magic link). La validan
 // verificarUsuarioSupabase + socioAutenticado en los endpoints públicos que ya
 // exigen sesión real. Devuelve {} si no hay sesión de socia.
 export async function portalAuthHeader(): Promise<Record<string, string>> {
+  if (enMarcoSoloMirar()) return {};
   // Antes de esperar: de quién era la pantalla cuando se pidió, no cuando se envía.
   const prevista = cuentaPrevista();
   const { data: { session }, error } = await supabasePortal.auth.getSession();

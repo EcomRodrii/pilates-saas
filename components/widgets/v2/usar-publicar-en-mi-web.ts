@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { widgetPorId } from '@/lib/widgets/catalogo';
+import type { Copiado } from '@/lib/widgets/config';
 import {
   hayPendientes, pendientesDePublicar, resumenPublicacion, textoPendiente,
   type Pendientes, type ResultadoPublicacion, type Resumen,
@@ -45,6 +46,8 @@ export interface BarraPublicar {
   /** «Publicar en mi web»: con estilo de por medio, primero la confirmación. */
   pedir: () => void;
   publicar: () => Promise<void>;
+  /** Copiar por id aplica esa pieza, con el mismo cerrojo del editor. No publica el estilo. */
+  publicarDesdeCopia: (id: string, copiados: Record<string, Copiado>) => void;
   descartar: () => void;
   deshacer: () => Promise<void>;
 }
@@ -117,6 +120,25 @@ export function usePublicarEnMiWeb(s: ConstructorWidgets): BarraPublicar {
     setSoloEstilo(resultados.length === 1 && resultados[0].que.tipo === 'estilo' && resultados[0].ok);
   }
 
+  function publicarDesdeCopia(id: string, copiados: Record<string, Copiado>) {
+    if (s.rol !== 'PROPIETARIO' || enVuelo.current) return;
+    enVuelo.current = true;
+    setConfirmando(false);
+    setFase('publicando');
+    setResumen(null);
+    setSoloEstilo(false);
+    void (async () => {
+      try {
+        const r = await s.aplicarPieza(id, { copiados, silencioso: true });
+        const que = { tipo: 'pieza' as const, id, nombre: widgetPorId(id)?.nombre ?? id };
+        setResumen(resumenPublicacion([r.ok ? { que, ok: true } : { que, ok: false, error: r.error, motivo: r.motivo }]));
+      } finally {
+        enVuelo.current = false;
+        setFase('reposo');
+      }
+    })();
+  }
+
   /** «Descartar»: lo de aquí vuelve a lo que hay en su web. Sin una sola petición a publicar. */
   function descartar() {
     if (enVuelo.current) return;
@@ -147,6 +169,6 @@ export function usePublicarEnMiWeb(s: ConstructorWidgets): BarraPublicar {
   return {
     pendientes, texto, fase, resumen, confirmando, setConfirmando, puedeDeshacer,
     visible: hayPendientes(pendientes) || fase === 'publicando' || resumen !== null || estiloWeb.relectura !== null,
-    pedir, publicar, descartar, deshacer,
+    pedir, publicar, publicarDesdeCopia, descartar, deshacer,
   };
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, type ReactNode } from "react"
+import { createContext, useContext, type ReactNode, type RefObject } from "react"
 
 import { anfitrionPortal } from "@/lib/panel-portal"
 
@@ -17,6 +17,12 @@ import { anfitrionPortal } from "@/lib/panel-portal"
 // Por eso el anfitrión solo lo recibe el portal de PRIMER nivel. Los anidados
 // no reciben nada y Base UI los mete en el de su padre, que ya vive en `.dark`.
 const DentroDeUnPortal = createContext(false)
+const DestinoLocal = createContext<RefObject<HTMLElement | null> | null>(null)
+
+/** Portales de un editor fullscreen: dentro de su misma capa y tema. */
+export function DestinoDePortal({ destino, children }: { destino: RefObject<HTMLElement | null>; children: ReactNode }) {
+  return <DestinoLocal.Provider value={destino}>{children}</DestinoLocal.Provider>
+}
 
 /** Envuelve el contenido de un popup de Base UI: lo que se abra dentro es anidado. */
 export function DentroDePortal({ children }: { children: ReactNode }) {
@@ -35,5 +41,7 @@ const ANFITRION = {
 
 /** El `container` para el `.Portal` de Base UI: el anfitrión del panel, o nada si va anidado. */
 export function useDestinoPortal() {
-  return useContext(DentroDeUnPortal) ? undefined : ANFITRION
+  const anidado = useContext(DentroDeUnPortal)
+  const local = useContext(DestinoLocal)
+  return anidado ? undefined : local ?? ANFITRION
 }

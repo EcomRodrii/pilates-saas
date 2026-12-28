@@ -260,17 +260,17 @@ for (const vista of VISTAS) {
       test('8 · girar el iPad deja la misma herramienta abierta', async ({ page }) => {
         await panel(page);
         await ir(page, 'configuracion?tab=web&abrir=widgets');
-        await expect(titulo(page, 'Widgets para tu web')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
         await expect(page.locator('#widgets')).toBeVisible({ timeout: 15_000 });
 
         await page.setViewportSize({ width: 1024, height: 768 });
-        await expect(titulo(page, 'Widgets para tu web')).toBeVisible();
-        await expect(page).toHaveURL(/\?tab=web&abrir=widgets$/);
+        await expect(page.getByLabel('Página que editas')).toHaveValue('widgets');
+        await expect(page).toHaveURL(/\/editor-web\?pagina=widgets&volver=web$/);
         await expect(page.locator('#widgets')).toBeVisible();
 
         await page.setViewportSize({ width: 768, height: 1024 });
-        await expect(titulo(page, 'Widgets para tu web')).toBeVisible();
-        await expect(page).toHaveURL(/\?tab=web&abrir=widgets$/);
+        await expect(page.getByLabel('Página que editas')).toHaveValue('widgets');
+        await expect(page).toHaveURL(/\/editor-web\?pagina=widgets&volver=web$/);
       });
     }
 

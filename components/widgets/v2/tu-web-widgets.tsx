@@ -18,11 +18,11 @@ import { llevarAlTitulo } from '../lleva-al-titulo';
 import { AsistenteWidgets, PASOS_V2, type PasoV2 } from './asistente';
 import { BarraPublicarEnMiWeb } from './barra-publicar';
 import { PortadaTusWidgets } from './portada';
-import { usePublicarEnMiWeb } from './usar-publicar-en-mi-web';
+import { usePublicarEnMiWeb, type BarraPublicar } from './usar-publicar-en-mi-web';
 
 // «Tu web» v2 (16-oct-2026, propuesta aprobada por el fundador el 15-oct,
 // decisiones 1, 3 y 5): la herramienta de widgets rehecha, tras `PANEL_NUEVO` y
-// `MI_WEB_NUEVA` (la elige `HerramientaWidgets`, el único punto de bifurcación).
+// `MI_WEB_NUEVA` (la elige el modo Widgets del editor canónico).
 //
 //  · Siempre se entra en la portada «Tus widgets» (decisión 5): sin nada
 //    copiado, el vacío que enseña; con algo, una fila por pieza con UN estado y
@@ -62,6 +62,11 @@ export function TuWebWidgets({ showToast }: { showToast: (m: string) => void }) 
 function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: string) => void }) {
   const s = useConstructorWidgets({ slug, showToast, textos: 'v2' });
   const barra = usePublicarEnMiWeb(s);
+  return <ContenidoTuWebWidgets s={s} barra={barra} showToast={showToast} />;
+}
+
+/** La misma UI, con estado único aportado por el editor canónico. */
+export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }: { s: ReturnType<typeof useConstructorWidgets>; barra: BarraPublicar; showToast: (m: string) => void; enEditor?: boolean }) {
   const [vista, setVista] = useState<Vista>('widgets');
   const router = useRouter();
   // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`: se entra ya ahí. Se lee una
@@ -172,6 +177,7 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
               </>
             ) : (
               <AsistenteWidgets
+                enEditor={enEditor}
                 s={s}
                 paso={modo.paso}
                 onPaso={abrir}
@@ -186,7 +192,7 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
               />
             )}
 
-            <BarraPublicarEnMiWeb s={s} barra={barra} />
+            <BarraPublicarEnMiWeb s={s} barra={barra} sinBotonPublicar={enEditor} />
           </div>
         </TarjetaAjuste>
       </EtiquetasDeCambio.Provider>
