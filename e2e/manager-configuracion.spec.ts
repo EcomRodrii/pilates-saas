@@ -3,7 +3,7 @@ import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrad
 
 // La Configuración corta y las Membresías de Tentare Manager:
 //
-//   1. Cada rol ve lo suyo: los datos y el QR, la propietaria; el horario y cerrar unos días, también la gerencia.
+//   1. Cada rol ve lo suyo: los datos y el QR, la propietaria; el horario, las salas y cerrar unos días, también la gerencia.
 //   2. Guardan lo que se ha tocado y nada más; si la base no lo ha guardado, se dice y no se da por hecho.
 //   3. Cerrar el centro avisa de lo que pasa, pregunta y se puede quitar.
 //   4. Las tarifas las ve todo el equipo; ponerlas a la venta, quien mueve dinero.
@@ -19,8 +19,8 @@ const abrirConfiguracion = async (page: Page) => {
 };
 
 const FILAS: Record<Exclude<Rol, 'INSTRUCTOR'>, string[]> = {
-  PROPIETARIO: ['Datos del estudio', 'Horario', 'Cerrar el centro', 'Control de acceso con QR', 'Modo kiosco'],
-  MANAGER: ['Horario', 'Cerrar el centro'],
+  PROPIETARIO: ['Datos del estudio', 'Horario', 'Salas', 'Cerrar el centro', 'Control de acceso con QR', 'Modo kiosco'],
+  MANAGER: ['Horario', 'Salas', 'Cerrar el centro'],
   RECEPCION: [],
 };
 for (const [rol, filas] of Object.entries(FILAS) as Array<[Exclude<Rol, 'INSTRUCTOR'>, string[]]>) {
@@ -33,7 +33,13 @@ for (const [rol, filas] of Object.entries(FILAS) as Array<[Exclude<Rol, 'INSTRUC
     for (const texto of filas.filter((f) => !/QR|kiosco/.test(f))) {
       await estudio(page).getByRole('button', { name: texto }).tap();
       const hoja = page.getByRole('dialog', { name: texto });
+      // Salas abre su lista: el formulario es el de la sala que se toca.
+      if (texto === 'Salas') await hoja.getByRole('list', { name: 'Salas' }).getByRole('button').first().tap();
       await expect(hoja.locator('form')).toBeVisible();
+      if (texto === 'Salas') {
+        await expect(hoja.getByLabel('Nombre')).not.toHaveValue('');
+        await expect(hoja.getByLabel('Plazas')).toHaveValue(/^[1-9]\d*$/);
+      }
       for (const ancho of [768, 390, 320]) {
         await page.setViewportSize({ width: ancho, height: 844 });
         await cabeDeLado(page, `${texto} a ${ancho}`);
