@@ -19,6 +19,7 @@ import type { PlanTarifa, ProductoPOS, TipoPlan } from '@/lib/types';
 import { cn, hoyEnEstudio, uid } from '@/lib/utils';
 import { formularioAPlan, type FormularioPlan } from '@/lib/planes/formulario';
 import { avisoCoberturaFallida } from '@/lib/planes/cobertura-fallida';
+import { avisoVentaCerrada, ventaCerrada } from '@/lib/planes/venta-cerrada';
 import { clientasPorPlan } from '@/lib/planes/cifras-paquetes';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
@@ -83,7 +84,7 @@ function PedidoDeLaUrl({ listo, abrir }: { listo: boolean; abrir: (id: string | 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function Productos() {
-  const { planesTarifa: planesConArchivados, addPlan, updatePlan, deletePlan, productosPOS, addProductoPOS, updateProductoPOS, deleteProductoPOS, suscripciones, tiposClase, refrescarTrasVentaPOS, dataLoaded } = useStudio();
+  const { planesTarifa: planesConArchivados, addPlan, updatePlan, deletePlan, productosPOS, addProductoPOS, updateProductoPOS, deleteProductoPOS, suscripciones, tiposClase, refrescarTrasVentaPOS, dataLoaded, studio } = useStudio();
   const [tab, setTab] = useState<Tab>('planes');
   useUrlSigueALaVista('tab', tab, 'planes');
   const [tipoTab, setTipoTab] = useState<FiltroTipo>('TODOS');
@@ -197,6 +198,7 @@ export default function Productos() {
     // Caja sin saber por qué.
     setAviso(!datos.activo
       ? `"${datos.nombre}" guardada, pero NO está a la venta: no sale en la Caja ni en la web`
+      : ventaCerrada(datos, studio?.bonosCombinadosVentaAbierta) ? avisoVentaCerrada(datos.nombre)
       : editando ? 'Tarifa actualizada' : `"${datos.nombre}" ya está a la venta`);
     return null;
   }
@@ -256,7 +258,8 @@ export default function Productos() {
 
   async function ponerALaVenta(plan: PlanTarifa) {
     const res = await updatePlan(plan.id, { activo: true });
-    if (res.ok) setAviso(`"${plan.nombre}" ya está a la venta`); else setAvisoError(res.error);
+    if (!res.ok) { setAvisoError(res.error); return; }
+    setAviso(ventaCerrada({ ...plan, activo: true }, studio?.bonosCombinadosVentaAbierta) ? avisoVentaCerrada(plan.nombre) : `"${plan.nombre}" ya está a la venta`);
   }
 
   const planesFiltrados = planesTarifa
