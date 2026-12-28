@@ -8,6 +8,7 @@ import { tituloResultados, type CategoriaDirectorio, type FiltroDirectorio } fro
 import type { EstudioEnDirectorio } from '@/lib/descubrir/servidor';
 import { Carrusel } from './Carrusel';
 import { TarjetaEstudio } from './TarjetaEstudio';
+import { CAPTURAS_APP, rutaCapturaApp } from '@/components/web/home/capturas-app';
 
 export const ANCHO = 'mx-auto w-[min(1130px,calc(100%-32px))]';
 const TITULAR = '[font-family:var(--font-titular,var(--font-figtree))]';
@@ -263,9 +264,9 @@ export function ProbarAlgoNuevo({ disciplinas, lugares, conFoto }: { disciplinas
 
 // Capturas reales de la app de la alumna con datos de muestra (las de la web de Tentare).
 const DESDE_LA_APP = [
-  { captura: 'reservar', encuadre: 'object-[50%_52%]', Icono: CalendarCheck, titulo: 'Reserva en un momento', texto: 'Elige día y hora. Si está completa y tu estudio tiene lista de espera, apúntate.' },
-  { captura: 'elegir-reformer', encuadre: 'object-[50%_72%]', Icono: Armchair, titulo: 'Elige tu sitio', texto: 'En los estudios que lo tienen activado, escoges tu reformer antes de llegar.' },
-  { captura: 'mi-plan', encuadre: 'object-[50%_40%]', Icono: Ticket, titulo: 'Tu bono, a la vista', texto: 'Cuántas clases te quedan, hasta cuándo sirven y para qué clases.' },
+  { captura: CAPTURAS_APP.reservar, encuadre: 'object-[50%_52%]', Icono: CalendarCheck, titulo: 'Reserva en un momento', texto: 'Elige día y hora. Si está completa y tu estudio tiene lista de espera, apúntate.' },
+  { captura: CAPTURAS_APP.elegirReformer, encuadre: 'object-[50%_68%]', Icono: Armchair, titulo: 'Elige tu sitio', texto: 'En los estudios que lo tienen activado, escoges tu reformer antes de llegar.' },
+  { captura: CAPTURAS_APP.miPlan, encuadre: 'object-[50%_20%]', Icono: Ticket, titulo: 'Tu bono, a la vista', texto: 'Cuántas clases te quedan, hasta cuándo sirven y para qué clases.' },
 ];
 
 export function DesdeLaApp() {
@@ -275,10 +276,10 @@ export function DesdeLaApp() {
       <p className="text-[16px] text-[var(--w-texto-2)]">Lo que haces desde la app de tu estudio.</p>
       <ul className="grid gap-3 pt-4 lg:grid-cols-3">
         {DESDE_LA_APP.map(({ captura, encuadre, Icono, titulo, texto }) => (
-          <li key={captura} className="rounded-[8px] border border-[#e0e0e0] p-4">
+          <li key={captura.n} className="rounded-[8px] border border-[#e0e0e0] p-4">
             <span className="block h-[140px] overflow-hidden rounded-[8px] border border-[#e0e0e0]">
               {/* eslint-disable-next-line @next/next/no-img-element -- captura propia ya optimizada */}
-              <img src={`/landing/capturas/app-alumna-${captura}-v3-780.webp`} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${encuadre}`} />
+              <img src={rutaCapturaApp(captura.n, 780, 'webp')} alt="" loading="lazy" decoding="async" className={`h-full w-full object-cover ${encuadre}`} />
             </span>
             <h3 className="flex items-center gap-2 pt-3 text-[16px] font-semibold"><Icono size={16} aria-hidden />{titulo}</h3>
             <p className="pt-1 text-[16px] leading-6 text-[var(--w-texto-2)]">{texto}</p>
@@ -306,7 +307,7 @@ export function LaApp({ estudio }: { estudio?: EstudioEnDirectorio }) {
         )}
         <span className="absolute left-1/2 top-0 block w-[236px] -translate-x-1/2 overflow-hidden rounded-[38px] border-8 border-[#141414] bg-white shadow-xl">
           {/* eslint-disable-next-line @next/next/no-img-element -- captura propia ya optimizada */}
-          <img src="/landing/capturas/app-alumna-inicio-v3-780.webp" alt="La app de Tentare en un iPhone" width={780} height={1696} loading="lazy" decoding="async" className="block h-auto w-full" />
+          <img src={rutaCapturaApp(CAPTURAS_APP.inicio.n, 780, 'webp')} alt="La app de Tentare en un iPhone" width={780} height={1696} loading="lazy" decoding="async" className="block h-auto w-full" />
         </span>
       </div>
     </section>
