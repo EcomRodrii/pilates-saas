@@ -21,7 +21,7 @@ export interface IncidenteFila {
   motivo_texto: string | null;
   siguiente_intento: string | null;
   abierto_en: string;
-  avisos: Array<{ dia: number }> | null;
+  avisos: Array<{ dia: number; tipo?: string }> | null;
 }
 
 export const COLUMNAS_INCIDENTE =
@@ -66,16 +66,33 @@ async function destinatario(admin: SupabaseClient, inc: Pick<IncidenteFila, 'stu
 
 export type ResultadoAviso = 'enviado' | 'nada_que_avisar' | 'sin_destinatario' | 'no_se_pudo_enviar';
 
+async function estaDeBaja(stripe: Stripe, invoiceId: string): Promise<boolean> {
+  const ref = (await stripe.invoices.retrieve(invoiceId)).parent?.subscription_details?.subscription;
+  if (!ref) return false;
+  const sub = await stripe.subscriptions.retrieve(typeof ref === 'string' ? ref : ref.id);
+  return sub.status === 'canceled' || sub.status === 'incomplete_expired';
+}
+
 /**
  * Manda el aviso que toque a un incidente (como mucho uno por llamada). Reclama el hito
  * ANTES de mandarlo —así el webhook y el cron no lo mandan dos veces— y lo devuelve si el
  * envío falla, para que el siguiente tic lo reintente.
  */
 export async function avisarSiToca(
-  admin: SupabaseClient, inc: IncidenteFila, ahora: Date, politica: PoliticaImpagos,
+  admin: SupabaseClient, inc: IncidenteFila, ahora: Date, politica: PoliticaImpagos, stripe?: Stripe | null,
 ): Promise<ResultadoAviso> {
   const pendiente = avisoPendiente({ abiertoEn: inc.abierto_en, avisos: inc.avisos ?? [] }, ahora, politica);
   if (!pendiente) return 'nada_que_avisar';
+  // Con la suscripción ya de baja, un recordatorio o un aviso de restricción la contradicen: se dan
+  // por saltados, sin correo. La deuda sigue (el incidente no se cierra, escala a una persona) y un
+  // cobro posterior la recupera.
+  if (pendiente.tipo !== 'primero' && stripe && await estaDeBaja(stripe, inc.stripe_invoice_id)) {
+    for (const d of [...pendiente.saltados, pendiente.dia]) {
+      const { error } = await admin.rpc('billing_registrar_aviso', { p_stripe_invoice_id: inc.stripe_invoice_id, p_dia: d, p_tipo: 'saltado' });
+      if (error) throw new Error(`billing_registrar_aviso: ${error.message}`);
+    }
+    return 'nada_que_avisar';
+  }
   const dest = await destinatario(admin, inc);
   if (!dest) return 'sin_destinatario';
 
@@ -108,7 +125,7 @@ export async function avisarSiToca(
 
 /** «Ya está al día»: solo si se le había avisado antes (si nunca supo del fallo, no se le habla de él). */
 export async function avisarRecuperacion(admin: SupabaseClient, inc: IncidenteFila): Promise<void> {
-  if ((inc.avisos ?? []).length === 0) return;
+  if (!(inc.avisos ?? []).some((a) => a.tipo !== 'saltado')) return;
   const dest = await destinatario(admin, inc);
   if (!dest) return;
   await enviarEmailImpagoSaas({
@@ -129,7 +146,9 @@ export async function leerIncidente(admin: SupabaseClient, invoiceId: string): P
  */
 export async function atenderFalloDePago(admin: SupabaseClient, stripe: Stripe, invoiceId: string): Promise<ResultadoAviso | 'sin_incidente'> {
   let inc = await leerIncidente(admin, invoiceId);
-  if (!inc || !['ABIERTO', 'ESCALADO'].includes(inc.estado)) return 'sin_incidente';
+  if (!inc) return 'sin_incidente';
+  // Un fallo que llega tarde, con la factura ya cobrada o anulada, no avisa de nada.
+  if (!['ABIERTO', 'ESCALADO'].includes(inc.estado)) return 'nada_que_avisar';
   if (!inc.motivo_codigo) {
     try {
       const m = await leerMotivoDeFallo(stripe, invoiceId);
@@ -142,7 +161,7 @@ export async function atenderFalloDePago(admin: SupabaseClient, stripe: Stripe, 
       Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-motivo' }, extra: { invoiceId } });
     }
   }
-  return avisarSiToca(admin, inc, new Date(), await leerPoliticaGuardada(admin));
+  return avisarSiToca(admin, inc, new Date(), await leerPoliticaGuardada(admin), stripe);
 }
 
 export interface ResumenBarrido { revisados: number; avisos: number; escalados: number; cerrados: number; fallos: number }
@@ -175,7 +194,7 @@ export async function barrerImpagos(admin: SupabaseClient, stripe: Stripe | null
           continue;
         }
       }
-      const r = await avisarSiToca(admin, inc, ahora, politica);
+      const r = await avisarSiToca(admin, inc, ahora, politica, stripe);
       if (r === 'enviado') resumen.avisos++;
       if (r === 'no_se_pudo_enviar') resumen.fallos++;
       const actual = await leerIncidente(admin, inc.stripe_invoice_id);
