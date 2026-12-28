@@ -256,6 +256,8 @@ export function HojaPagarYReservar({
   const reservarGratis = useCallback(async (op: OpcionDeClase, opciones: OpcionDeClase[], espera?: Espera) => {
     setFallo(null);
     if (!(await condicionesAceptadas())) { setFallo(MENSAJE_CONDICIONES); return; }
+    // Si mientras aceptaba cerró la hoja (la X o «atrás»), no se reserva nada.
+    if (!viva.current) return;
     setEstado({ fase: 'preparando', opciones, espera });
     const g = await reservarPruebaGratis({ studioId, sesionId: clase.id, spotId, pruebaPlanId: op.planId });
     if (!viva.current) return;

@@ -320,7 +320,7 @@ export default function FichaClasePage() {
   // Lo que dice y hace la ficha además de presentar la clase: igual en los dos diseños.
   const comoVienesCaja = (
           <ComoVienes vista={vienes} claseId={clase.id}
-            onVerOpciones={sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva ? abrirReserva : undefined}>
+            onVerOpciones={sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa') ? abrirReserva : undefined}>
             {/* Con bono, «Reservar las próximas» va DENTRO de la tarjeta del bono: una tarjeta, no tres menciones. */}
             {autoEnElBono && autoReservable(true)}
           </ComoVienes>

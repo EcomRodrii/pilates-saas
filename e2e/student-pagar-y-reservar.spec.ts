@@ -32,12 +32,15 @@ async function montar(page: Page, o: {
   checkout?: (n: number) => Resp;
   estado?: (n: number) => Resp;
   confirm?: string;
+  /** El estudio con sus propias condiciones: hay casilla que marcar antes de confirmar. */
+  condiciones?: boolean;
   /** Otro id de estudio en todo lo que devuelve `studio-data` (el diagnóstico va por estudio). */
   estudio?: string;
 } = {}) {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown> | unknown[]>;
   Object.assign(f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+  if (o.condiciones) Object.assign(f.studio as Record<string, unknown>, { politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' });
   f.planesTarifa = [SUELTA, BONO, { ...BONO, id: 'plan-mes', nombre: 'Mensual ilimitado', tipo: 'MENSUAL', sesiones: null, precio: 89 }];
   // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
   // El portal resuelve el id del estudio por su slug contra `rest/v1`: con otro estudio, también aquí.
@@ -453,16 +456,25 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   });
 
   test('⚠️ con la hoja del código encima, «atrás» cierra solo esa; la opción, el descuento y la casilla siguen', async ({ page }) => {
-    await montar(page, { opciones: () => ({ body: OK_OPCIONES }) });
+    await montar(page, { condiciones: true });
     await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: true, descuento: 3 })));
     await abrirPago(page);
-    await page.locator('.opciones-pago [data-plan="plan-bono"]').click({ timeout: 30_000 });
-    await page.locator('.reserva__campo').click();
-    const campo = page.getByLabel('Código promocional');
-    await expect(campo).toBeVisible();
+    const bono = page.locator('.opciones-pago [data-plan="plan-bono"]');
+    await bono.click({ timeout: 30_000 });
+    const casilla = page.getByRole('dialog').getByRole('checkbox');
+    await casilla.check();
+    const codigo = page.locator('.reserva__campo');
+    await codigo.click();
+    await page.getByLabel('Código promocional').fill('VERANO');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(precio(page)).toHaveText('93 €');
+    await codigo.click();
+    await expect(page.getByLabel('Código promocional')).toBeVisible();
     await page.goBack();
-    await expect(campo).toHaveCount(0);
-    await expect(page.locator('.opciones-pago [data-plan="plan-bono"] input')).toBeChecked();
+    await expect(page.getByLabel('Código promocional')).toHaveCount(0);
+    await expect(bono.locator('input')).toBeChecked();
+    await expect(casilla).toBeChecked();
+    await expect(precio(page)).toHaveText('93 €');
   });
 
   test('⚠️ con el pago en curso «atrás» no cierra; al salir por «Ver mi reserva», un «atrás» vuelve a la ficha y otro sale', async ({ page }) => {

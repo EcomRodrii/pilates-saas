@@ -35,7 +35,7 @@ export function SelectorDeOpciones({ opciones, elegida, onElegir, ocupado = fals
     <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="reserva__chips opciones-pago" style={{ flexDirection: 'column' }}>
       {opciones.map((o) => (
         <label key={o.planId} className="reserva__chip" data-plan={o.planId} data-elegida={elegida === o.planId ? '' : undefined}
-          style={{ width: '100%', minHeight: 56, borderRadius: 'var(--radius-card, 16px)', flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+          style={{ width: '100%', minHeight: 56, padding: '10px 14px', borderRadius: 'var(--radius-card, 16px)', flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
           <input type="radio" name="opcion-clase" value={o.planId} checked={elegida === o.planId} disabled={ocupado}
             onChange={() => onElegir(o.planId)} />
           <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
