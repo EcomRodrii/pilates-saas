@@ -124,7 +124,10 @@ test.describe('Entrar en el estudio con el código del correo', () => {
 
     // Solo a la nueva: la tira de pasos y sus datos.
     await expect(page).toHaveURL(/\/acceso\/registro\?firma=1&via=codigo/, { timeout: 60_000 });
-    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible();
+    // Aún falta su nombre: «Entra en…». «Tus datos» es para cuando la cuenta ya lo trae.
+    await expect(page.getByRole('heading', { name: /^Entra en / })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Cerrar' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Quiero recibir novedades/ })).not.toBeChecked();
     await expect(page.getByRole('list', { name: 'Pasos para entrar' })).toContainText('Tus datos');
     // Sin contraseña: se crea después, si se quiere.
     await expect(page.getByLabel('Contraseña')).toHaveCount(0);
