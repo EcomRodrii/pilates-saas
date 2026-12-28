@@ -6,7 +6,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarCalendario, puedeMoverDinero } from '@/lib/permisos-reglas';
 import { clasesParaAviso, enviarAvisoCambioClase } from '@/lib/avisos-clase-servidor';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
-import { cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
+import { cambiarAforoClaseGestion, cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
 import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
@@ -14,6 +14,8 @@ import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 //   POST { accion: 'opciones', sesionId? }                                   → tipos, salas e instructoras (sin las ausentes ese día)
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
 //   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
+//   POST { accion: 'aforo', sesionId, aforo, confirmar? }                   → plazas de ESA clase (409 `requiereConfirmacion` si deja
+//     reservas por encima o supera la sala)
 //   POST { accion: 'cancelar', sesionId, confirmarCorreccion? }              → { …, reservasCanceladas, porCorreo, sinCorreo, correccion, … }
 //     Con asistencias ya registradas responde 409 `requiereConfirmacion` SIN tocar nada; se repite con `confirmarCorreccion: true`.
 //
@@ -21,7 +23,7 @@ import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 // `/api/portal/instructora/clases`). Mover avisa a las apuntadas con el MISMO envío que el panel
 // (`enviarAvisoCambioClase`): si el aviso falla, el cambio sigue en pie y se dice (`avisoFallido`).
 // ⚠️ SIN `export` de nada que no sea un método HTTP (ver la nota de `portal/instructora/clases`).
-const ACCIONES = ['opciones', 'crear', 'mover', 'cancelar'] as const;
+const ACCIONES = ['opciones', 'crear', 'mover', 'aforo', 'cancelar'] as const;
 const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 export async function POST(req: NextRequest) {
@@ -59,6 +61,18 @@ export async function POST(req: NextRequest) {
 
     const sesionId = texto(body.sesionId);
     if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+
+    if (accion === 'aforo') {
+      const a = await cambiarAforoClaseGestion({
+        studioId: sesion.studioId, sesionId, aforo: body.aforo, confirmar: body.confirmar === true,
+      });
+      if (!a.ok) {
+        return NextResponse.json({
+          error: a.error, ...(a.requiereConfirmacion ? { requiereConfirmacion: a.requiereConfirmacion } : {}),
+        }, { status: a.status });
+      }
+      return NextResponse.json(a);
+    }
 
     if (accion === 'cancelar') {
       // Anular el recibo de una penalización es mover dinero: solo si quien cancela puede (propietaria, recepción). La gerencia
