@@ -218,6 +218,13 @@ export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa
   return { paso: 'LISTA', xml, ids, caidos, fechaCargo };
 }
 
+/** Fin de la remesa, con el fichero ya descargado. Sin constancia confirmada puede haberse guardado o no: ni se
+ *  repite ni se devuelven sus recibos, que podrían cargarse dos veces. */
+export function avisoFicheroDescargado(resumen: string, conConstancia: boolean): string {
+  if (conConstancia) return `${resumen} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
+  return `${resumen} No se ha podido confirmar que se guardara su constancia. Conserva el fichero, no generes otro ni devuelvas esos recibos a pendientes. Mira en «Remesas y banco»: si aparece, sigue desde ahí; si no aparece, concilia esos cobros uno a uno con tu banco.`;
+}
+
 /** Lo que dice la pantalla cuando el marcado no contesta que sí. No se deshace solo: no se sabe qué quedó escrito. */
 export function avisoSinMarcar(sinConfirmar: boolean): string {
   if (!sinConfirmar) return 'No se pudo preparar la remesa. Inténtalo de nuevo.';

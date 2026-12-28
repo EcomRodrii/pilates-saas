@@ -16,7 +16,7 @@ import { construirRemesa } from '@/lib/sepa-19-14';
 import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa, dbRegistrarRemesa } from '@/lib/supabase-data';
 import { avisoPenalizacionesFueraDeRemesa, recibosParaRemesa } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
-  DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoSinMarcar, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
+  DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoFicheroDescargado, avisoSinMarcar, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
   vistaPreviaRemesa, type VistaPreviaRemesa,
 } from '@/lib/billing/remesa-sepa-reglas';
 import { fechaCorta } from '@/lib/clientas/textos';
@@ -203,9 +203,8 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       const huella = await sha256Hex(r.xml);
       const msgId = r.xml.match(/<MsgId>([^<]+)<\/MsgId>/)?.[1] ?? '';
       const remesaId = await dbRegistrarRemesa({ reciboIds: r.ids, mensajeId: msgId, xmlSha256: huella, fechaCargo: r.fechaCargo });
-      const resumenRemesa = `Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
-      if (remesaId) setAviso(resumenRemesa, true);
-      else setAviso(`${resumenRemesa} No se ha podido guardar la constancia de esta remesa: no se podrá conciliar con el fichero del banco.`, { variant: 'error' });
+      const resumenRemesa = `Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)}`;
+      setAviso(avisoFicheroDescargado(resumenRemesa, !!remesaId), remesaId ? true : { variant: 'error' });
     } catch {
       // Antes de marcar (lecturas o la previa del fichero): no se ha tocado nada.
       setAviso('No se pudo preparar la remesa. Inténtalo de nuevo.');
