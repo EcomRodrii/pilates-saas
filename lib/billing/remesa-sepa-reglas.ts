@@ -166,7 +166,8 @@ export type ResultadoMarca = { ok: true; idsActualizados: string[] } | { ok: fal
 /** El marcado devuelve, por id, el día de cargo que fijó la base de datos. */
 export type ResultadoMarcaRemesa =
   | { ok: true; idsActualizados: string[]; cargoPedidoPara: ReadonlyMap<string, string | null> }
-  | { ok: false };
+  // `sinConfirmar`: se perdió la respuesta; la base pudo marcarlos.
+  | { ok: false; sinConfirmar?: boolean };
 
 /** Acceso a datos y generación del fichero, inyectados para probar el orden sin Supabase. */
 export interface IoRemesa {
@@ -179,8 +180,8 @@ export interface IoRemesa {
 }
 
 export type ResultadoRemesa =
-  /** El marcado dio error: no se tocó nada y no hay fichero. */
-  | { paso: 'SIN_MARCAR' }
+  /** El marcado dio error: no hay fichero. Sin `sinConfirmar`, no se tocó nada. */
+  | { paso: 'SIN_MARCAR'; sinConfirmar?: true }
   /** Ninguno seguía pendiente al marcar: no hay fichero. */
   | { paso: 'NINGUNO_PENDIENTE'; caidos: number }
   /** Fichero con `ids`, todos marcados EN_CURSO, y el día de cargo que lleva. `caidos`: los que se quedaron fuera al marcar. */
@@ -192,7 +193,7 @@ export type ResultadoRemesa =
 
 export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa): Promise<ResultadoRemesa> {
   const marca = await io.marcar([...candidatos]);
-  if (!marca.ok) return { paso: 'SIN_MARCAR' };
+  if (!marca.ok) return marca.sinConfirmar ? { paso: 'SIN_MARCAR', sinConfirmar: true } : { paso: 'SIN_MARCAR' };
   const marcados = new Set(marca.idsActualizados);
   const ids = candidatos.filter(id => marcados.has(id));
   const caidos = candidatos.length - ids.length;
@@ -215,6 +216,12 @@ export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa
     return { paso: 'XML_FALLIDO', sinDeshacer: await deshacer() };
   }
   return { paso: 'LISTA', xml, ids, caidos, fechaCargo };
+}
+
+/** Lo que dice la pantalla cuando el marcado no contesta que sí. No se deshace solo: no se sabe qué quedó escrito. */
+export function avisoSinMarcar(sinConfirmar: boolean): string {
+  if (!sinConfirmar) return 'No se pudo preparar la remesa. Inténtalo de nuevo.';
+  return 'No sabemos si los recibos han quedado como enviados al banco: no se ha generado ningún fichero. Recarga la página antes de repetir; los que salgan como enviados, devuélvelos con «No llegó a ir al banco».';
 }
 
 /** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */

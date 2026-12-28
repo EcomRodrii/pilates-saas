@@ -16,7 +16,7 @@ import { construirRemesa } from '@/lib/sepa-19-14';
 import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa, dbRegistrarRemesa } from '@/lib/supabase-data';
 import { avisoPenalizacionesFueraDeRemesa, recibosParaRemesa } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
-  DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
+  DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoSinMarcar, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
   vistaPreviaRemesa, type VistaPreviaRemesa,
 } from '@/lib/billing/remesa-sepa-reglas';
 import { fechaCorta } from '@/lib/clientas/textos';
@@ -162,7 +162,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       const r = await prepararRemesa(previa.idsIncluidos, {
         marcar: async ids => {
           const res = await marcarRecibosEnviadosAlBanco(ids);
-          return res.ok ? { ok: true, idsActualizados: res.idsActualizados ?? [], cargoPedidoPara: res.cargoPedidoPara ?? new Map() } : { ok: false };
+          return res.ok ? { ok: true, idsActualizados: res.idsActualizados ?? [], cargoPedidoPara: res.cargoPedidoPara ?? new Map() } : { ok: false, sinConfirmar: res.sinConfirmar };
         },
         generarXml: (ids, fechaCargo) => {
           const final = construir(ids, fechaCargo);
@@ -175,7 +175,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
         },
       });
       if (r.paso === 'SIN_MARCAR') {
-        setAviso('No se pudo preparar la remesa. Inténtalo de nuevo.');
+        setAviso(avisoSinMarcar(!!r.sinConfirmar), { variant: 'error' });
         return;
       }
       if (r.paso === 'NINGUNO_PENDIENTE') {
