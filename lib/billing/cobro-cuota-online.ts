@@ -43,6 +43,8 @@ export interface EntradaCobroCuotaOnline {
   /** Pagar un recibo que ya se debe: no se prorratea. */
   conRecibo: boolean;
   hoyISO?: string;
+  /** Venta anticipada: primer día de servicio futuro. Se prorratea desde él; lo que impide comprar se mira hoy. */
+  inicioISO?: string | null;
 }
 
 /**
@@ -175,7 +177,7 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
 
   const pr = prorrateoDeAlta(
     { tipo: e.plan.tipo as 'MENSUAL', precio: Number(e.plan.precio), periodicidadMeses: e.plan.periodicidad_meses ?? undefined },
-    hoy, normalizarDiasMinimos(ajuste.cobro_proporcional_dias_minimos), 'online',
+    e.inicioISO ?? hoy, normalizarDiasMinimos(ajuste.cobro_proporcional_dias_minimos), 'online',
   );
   if (!pr) return { tipo: 'normal' };
 

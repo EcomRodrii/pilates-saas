@@ -881,6 +881,8 @@ export interface PlanTarifa {
   bajaPreavisoDias?: number | null;
   /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
   controlaCapacidad?: boolean;
+  /** Venta anticipada: primer día de servicio de quien compre antes. Null = el día de la compra. */
+  inicioServicio?: string | null;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**

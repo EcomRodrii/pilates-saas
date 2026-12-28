@@ -61,6 +61,7 @@ export interface DatosCompraEmbebida {
   pagoClaseId?: string | null;
   /** Cobro proporcional online: fin del ciclo prometido y su porqué. ESTABLES (deciden el cargo y lo que se entrega). */
   cicloFin?: string | null;
+  inicioServicio?: string | null;
   cuotaTexto?: string | null;
 }
 
@@ -101,6 +102,7 @@ export function metadataEstableEmbebida(d: DatosCompraEmbebida): Record<string, 
   if (d.matriculaCentimos > 0) metadata.matriculaCentimos = String(d.matriculaCentimos);
   if (d.pagoClaseId) metadata.pagoClaseId = d.pagoClaseId;
   if (d.cicloFin) metadata.cicloFin = d.cicloFin;
+  if (d.inicioServicio) metadata.inicioServicio = d.inicioServicio;
   if (d.cuotaTexto) metadata.cuotaTexto = d.cuotaTexto;
   return metadata;
 }

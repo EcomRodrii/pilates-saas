@@ -21,6 +21,7 @@ import { puedeDarCortesia, puedeMoverDinero } from '../permisos-reglas.ts';
 import { cicloInicialDe } from '../bono-logic.ts';
 import { cicloYCobroDeAlta, normalizarDiasMinimos, PREFIJO_RECIBO_PRORRATEO } from './prorrateo.ts';
 import { validarMotivoCortesia } from './cortesia.ts';
+import { AVISO_SOLO_ONLINE } from './inicio-servicio.ts';
 import type { EntradaServidor } from '../auditoria/entrada-servidor.ts';
 import type { Rol, TipoPlan } from '../types';
 
@@ -353,6 +354,8 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
     }
     return { status: 409, body: { error: 'Ese identificador ya está en uso. Recarga e inténtalo otra vez.' } };
   }
+  // Venta anticipada: la base no deja crear la cuota desde el panel (daría acceso antes de su inicio).
+  if (tx.mensaje.includes('INICIO_FUTURO')) return { status: 409, body: { error: AVISO_SOLO_ONLINE, codigo: 'INICIO_FUTURO' } };
   const conocido = MENSAJES_TX[tx.codigo];
   if (conocido) return { status: conocido[0], body: { error: conocido[1], codigo: tx.codigo } };
   return { status: 500, body: { error: 'No se ha podido asignar el plan: no se ha guardado nada. Inténtalo otra vez.' } };

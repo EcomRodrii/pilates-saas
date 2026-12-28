@@ -516,6 +516,8 @@ export interface RowPlanesTarifa {
   plaza_fija_con_reparto: boolean | null;
   // migr 20261226120000.
   venta_interna: boolean | null;
+  // migr 20261229100000.
+  inicio_servicio: string | null;
 }
 
 export interface RowPostsComunidad {
@@ -6311,6 +6313,7 @@ export type PlanesTarifaInsert = {
   controla_capacidad?: boolean | null | null;
   plaza_fija_con_reparto?: boolean | null | null;
   venta_interna?: boolean | null | null;
+  inicio_servicio?: string | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -6341,6 +6344,7 @@ export type PlanesTarifaUpdate = {
   controla_capacidad?: boolean | null | null;
   plaza_fija_con_reparto?: boolean | null | null;
   venta_interna?: boolean | null | null;
+  inicio_servicio?: string | null | null;
 }
 
 export type PostsComunidadInsert = {

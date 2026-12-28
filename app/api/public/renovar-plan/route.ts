@@ -1,3 +1,4 @@
+import { inicioFuturo } from '@/lib/billing/inicio-servicio';
 import { NextRequest, NextResponse } from 'next/server';
 import { CODIGO_CONDICIONES_PENDIENTES, MENSAJE_CONDICIONES } from '@/lib/student/condiciones-pendientes';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -55,12 +56,12 @@ export async function POST(req: NextRequest) {
     // Suscripción de la socia: la ACTIVA, o la más reciente si ninguna lo está.
     const { data: susRows, error: susErr } = await admin
       .from('suscripciones')
-      .select('id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, es_cortesia, stripe_subscription_id, bolsas')
+      .select('*')
       .eq('studio_id', body.studioId)
       .eq('socio_id', socioId)
       .order('fecha_inicio', { ascending: false });
     if (susErr) throw new Error(susErr.message);
-    const suyas = (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; fecha_fin: string | null; es_cortesia?: boolean | null; bolsas?: unknown }>;
+    const suyas = (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; fecha_fin: string | null; es_cortesia?: boolean | null; bolsas?: unknown; derechos_desde?: string | null }>;
     const pedida = typeof body.suscripcionId === 'string' && body.suscripcionId ? body.suscripcionId : null;
     // La app no dice cuál: un bono combinado (que no se renueva) no le tapa la cuota o el bono normal que tenga activo. Con
     // varias activas se mira también la tarifa: un bono anterior al reparto no lleva bolsas y tampoco se renueva.
@@ -79,6 +80,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: elegida.error, ...(elegida.codigo ? { codigo: elegida.codigo } : {}) }, { status: elegida.status });
     }
     const sus = elegida.sus;
+    // Vendida por adelantado y sin empezar: el periodo siguiente no se cobra todavía.
+    if (inicioFuturo(sus.derechos_desde, hoyEnEstudio())) {
+      return NextResponse.json({ error: 'Tu cuota todavía no ha empezado: podrás renovarla cuando empiece.', codigo: 'CUOTA_SIN_EMPEZAR' }, { status: 409 });
+    }
     // Una cortesía es un regalo del estudio, no un plan suyo: renovarla la convertiría
     // en plan de pago sin matrícula y seguiría contando como «sin plan de pago»
     // (decisión del fundador, 19-dic-2026). Para seguir, elige un plan del estudio.

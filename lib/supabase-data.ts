@@ -931,13 +931,14 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     maxAltasActivas: r.max_altas_activas ?? null,
     bajaPreavisoDias: r.baja_preaviso_dias ?? null,
     controlaCapacidad: r.controla_capacidad === true,
+    inicioServicio: r.inicio_servicio ?? null,
     matriculaGratisUsados: r.matricula_gratis_usados ?? 0,
     esPrueba: r.es_prueba === true,
   } as PlanTarifa;
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia' | 'derechos_desde'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -1702,6 +1703,7 @@ const COLUMNAS_PLAN = {
   maxAltasActivas: 'max_altas_activas',
   bajaPreavisoDias: 'baja_preaviso_dias',
   controlaCapacidad: 'controla_capacidad',
+  inicioServicio: 'inicio_servicio',
   ventaInterna: 'venta_interna',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
@@ -1724,6 +1726,7 @@ export function planTarifaToDb(plan: PlanTarifa) {
   // Como la clase fija: solo se manda encendido, así el alta no depende de que la columna ya exista.
   if (plan.ventaInterna === true) db.venta_interna = true;
   else delete db.venta_interna;
+  if (!plan.inicioServicio) delete db.inicio_servicio;
   db.cancelacion_tardia_gasta_clase = plan.cancelacionTardiaGastaClase === true;
   db.plaza_fija_respeta_limite_mensual = plan.plazaFijaRespetaLimiteMensual === true;
   // Solo se manda encendido: apagado es el default de la base, y así el alta no depende de que la columna ya exista.
@@ -2599,6 +2602,7 @@ export type ResultadoTarifa = ResultadoEscritura | FalloCoberturaTarifa | { ok: 
 /** Los «no» de la base al guardar una tarifa repartida por actividad, dichos para quien la edita. */
 function motivoReparto(mensaje: string | undefined): string | null {
   if (mensaje?.includes('TARIFA_CON_CLIENTES')) return 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.';
+  if (mensaje?.includes('INICIO_CON_CLIENTES')) return 'Esta tarifa ya la han tenido clientes. Para vender por adelantado, crea una tarifa nueva.';
   if (mensaje?.includes('BONOS_COMBINADOS_NO_ACTIVO')) return 'Tu estudio aún no tiene activados los bonos repartidos por actividad.';
   return null;
 }
