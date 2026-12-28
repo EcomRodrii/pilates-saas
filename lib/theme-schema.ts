@@ -417,9 +417,10 @@ export const appAlumnaSchema = z.object({
   marca: z.enum(['suave', 'fiel']),
   boton: z.enum(['tinta', 'marca', 'propio']),
   encuadre: z.enum(['arriba', 'centro', 'abajo']).nullable(),
-  // Los dos colores libres: siempre #RRGGBB, y la app corrige su contraste al pintar.
+  // Colores libres #RRGGBB; los botones nuevos adaptan el texto sin cambiar el fondo.
   acento: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   botonColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  botonContraste: z.literal('texto').optional(),
 }).strict();
 export type AppAlumna = z.infer<typeof appAlumnaSchema>;
 

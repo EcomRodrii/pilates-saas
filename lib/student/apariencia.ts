@@ -180,6 +180,8 @@ export interface AparienciaApp {
   acento?: string;
   /** El color de los botones cuando `boton` es `propio`. */
   botonColor?: string;
+  /** Solo tras elegir un botón nuevo: conserva el fondo y adapta el texto. Ausente = aspecto histórico. */
+  botonContraste?: 'texto';
 }
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -206,6 +208,7 @@ export function resolverApariencia(crudo: unknown): AparienciaApp {
   return {
     ...(acento ? { acento } : {}),
     ...(botonColor ? { botonColor } : {}),
+    ...(o.botonContraste === 'texto' ? { botonContraste: 'texto' as const } : {}),
     estilo: valorDe(o.estilo, ESTILOS.map(e => e.id), d.estilo),
     tipografia: valorDe(o.tipografia, TIPOGRAFIAS.map(t => t.id), d.tipografia),
     marca: valorDe(o.marca, ['suave', 'fiel'] as const, d.marca),
@@ -319,6 +322,18 @@ export function colorCorregido(color: string, a: AparienciaApp): AcentoStudent {
   return acentoFiel(color, e.id === 'crema' ? '#F4F4F6' : e.background);
 }
 
+/** Botones y enlaces tienen necesidades distintas: un relleno puede llevar texto oscuro. */
+export function colorDelBoton(colorPrimario: string | null | undefined, a: AparienciaApp): Pick<AcentoStudent, 'accent' | 'accentForeground'> | null {
+  if (a.boton === 'marca') return acentoDe(colorPrimario, { ...a, acento: undefined });
+  if (a.boton !== 'propio' || !a.botonColor) return null;
+  if (a.botonContraste !== 'texto') return colorCorregido(a.botonColor, a);
+  const estilo = estiloPorId(a.estilo);
+  const candidatos = [estilo.tintaForeground, estilo.foreground, '#FFFFFF', '#1A1A1A'];
+  const texto = candidatos.find(c => (ratioContraste(c, a.botonColor!) ?? 0) >= 4.5)
+    ?? '#000000';
+  return { accent: a.botonColor, accentForeground: texto };
+}
+
 // ── El CSS ───────────────────────────────────────────────────────────────────
 
 /**
@@ -371,8 +386,7 @@ export function temaAppCssText(
       `--radius-hero:${e.radios.hero}px`, `--radius-sheet:${e.radios.sheet}px`, `--radius-pill:${e.radios.pill}px`,
     );
   }
-  const boton = a.boton === 'marca' ? acentoDe(colorPrimario, { ...a, acento: undefined })
-    : a.boton === 'propio' && a.botonColor ? colorCorregido(a.botonColor, a) : null;
+  const boton = colorDelBoton(colorPrimario, a);
   if (boton) {
     decl.push(`--primary:${boton.accent}`, `--primary-foreground:${boton.accentForeground}`);
   } else if (completo || e.id !== 'crema') {
