@@ -188,10 +188,10 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             <Segmentado
               etiqueta="Color del botón principal" valor={b.app.boton}
               opciones={[{ valor: 'tinta', texto: 'Oscuro' }, { valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
-              onChange={(boton) => setApp(boton === 'propio' ? { boton, botonColor: b.app.botonColor ?? b.primary, botonContraste: 'texto' } : { boton, botonColor: undefined, botonContraste: undefined })}
+              onChange={(boton) => boton !== b.app.boton && setApp(boton === 'propio' ? { boton, botonColor: b.app.botonColor ?? b.primary, botonContraste: 'texto' } : { boton, botonColor: undefined, botonContraste: undefined })}
             />
             {b.app.boton === 'propio' && b.app.botonColor !== undefined && (
-              <ColorPropio boton etiqueta="Color de los botones" valor={b.app.botonColor} app={b.app} onChange={(botonColor) => setApp({ botonColor, botonContraste: 'texto' }, 'botonColor')} />
+              <ColorPropio boton etiqueta="Color de los botones" valor={b.app.botonColor} app={b.app} onChange={(botonColor) => setApp({ botonColor, botonContraste: 'texto' }, 'botonColor')} onTalCual={() => setApp({ botonContraste: 'texto' })} />
             )}
             <p className="text-[12.5px]">Detalles de tu app</p>
             <Segmentado

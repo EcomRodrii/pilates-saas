@@ -45,7 +45,7 @@ export function CampoColor({ etiqueta, valor, onChange }: { etiqueta: string; va
 }
 
 /** Un color a mano para la app, avisando cuando hay que corregirlo para que se lea. */
-export function ColorPropio({ etiqueta, valor, app, onChange, boton = false }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void; boton?: boolean }) {
+export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onTalCual }: { etiqueta: string; valor: string; app: AparienciaApp; onChange: (v: string) => void; boton?: boolean; onTalCual?: () => void }) {
   // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
   const nuevoBoton = boton && app.botonContraste === 'texto';
@@ -55,6 +55,7 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false }: {
       <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
       {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
       {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">Se mostrará como {colorCorregido(valor, app).accent} para mantener el contraste. El valor elegido se conserva al guardar.</p>}
+      {corregido && onTalCual && <button type="button" className="text-[12px] font-medium underline underline-offset-2" onClick={onTalCual}>Usar {valor} tal cual</button>}
       {nuevoBoton && hsl && <p className="text-[12px] text-muted-foreground">Se conserva el fondo {valor}. Texto {colorDelBoton(null, app)?.accentForeground} para que se lea.</p>}
     </>
   );
