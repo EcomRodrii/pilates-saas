@@ -25,6 +25,9 @@ async function abrirHoja(page: Page) {
   await page.getByRole('button', { name: /^confirmar/i }).click();
 }
 
+/** El de la hoja de la reserva: «Cómo vienes», en la ficha de detrás, tiene otro con el mismo nombre. */
+const verOpcionesDeLaHoja = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Ver opciones' });
+
 test.describe('Student PWA · reservar', () => {
   test.beforeEach(async ({ page }) => { await sembrarSociaLista(page); });
 
@@ -76,7 +79,7 @@ test.describe('Student PWA · reservar', () => {
       return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Aquí hace falta un bono para reservar.', codigo: 'sin-plan' }) });
     });
     await abrirHoja(page);
-    await expect(page.getByTestId('ver-opciones')).toBeVisible({ timeout: 30_000 });
+    await expect(verOpcionesDeLaHoja(page)).toBeVisible({ timeout: 30_000 });
     expect(intentos, 'la reserva no llegó a intentarse: el test no prueba nada').toBeGreaterThan(0);
     // Reintentar no arregla «no tienes bono».
     await expect(page.getByRole('button', { name: 'Intentar de nuevo' })).toHaveCount(0);
@@ -92,7 +95,7 @@ test.describe('Student PWA · reservar', () => {
     await abrirHoja(page);
     await expect(page.getByText('Has llegado a tu tope de clases de esta semana.')).toBeVisible({ timeout: 30_000 });
     expect(intentos, 'la reserva no llegó a intentarse: el test no prueba nada').toBeGreaterThan(0);
-    await expect(page.getByTestId('ver-opciones')).toHaveCount(0);
+    await expect(verOpcionesDeLaHoja(page)).toHaveCount(0);
   });
 
   test('el máximo de clases al MES de la cuota tampoco ofrece comprar, y lo dice con su motivo', async ({ page }) => {
@@ -107,7 +110,7 @@ test.describe('Student PWA · reservar', () => {
     await expect(page.getByText(mensaje)).toBeVisible({ timeout: 30_000 });
     expect(intentos, 'la reserva no llegó a intentarse: el test no prueba nada').toBeGreaterThan(0);
     await expect(page.getByText('Reserva confirmada')).toHaveCount(0);
-    await expect(page.getByTestId('ver-opciones')).toHaveCount(0);
+    await expect(verOpcionesDeLaHoja(page)).toHaveCount(0);
   });
 
   test('solape con otra clase suya → conflict, con su copy propio', async ({ page }) => {
