@@ -23,7 +23,7 @@ async function retenerFicha(page: Page) {
   let pedidas = 0;
   let soltar = () => {};
   const suelta = new Promise<void>((r) => { soltar = r; });
-  await page.route('**/api/public/session', async (r) => { pedidas += 1; await suelta; await r.fallback(); });
+  await page.route((u) => u.pathname === '/api/public/session', async (r) => { pedidas += 1; await suelta; await r.fallback(); });
   return { soltar: () => soltar(), pedidas: () => pedidas };
 }
 
@@ -104,7 +104,7 @@ for (const estado of [500, 401]) test(`si no se puede comprobar la cuenta (${est
   await sembrarSociaLista(page, { relojMadrid: true });
   let falla = true;
   let fallos = 0;
-  await page.route('**/api/public/session', (r) => {
+  await page.route((u) => u.pathname === '/api/public/session', (r) => {
     if (!falla) return r.fallback();
     fallos += 1;
     return r.fulfill({ status: estado, contentType: 'application/json', body: JSON.stringify({ error: 'No se ha podido iniciar sesión.' }) });
@@ -137,7 +137,7 @@ test('cambio de cuenta con la primera respuesta en vuelo: manda la última cuent
   let soltarA = () => {};
   const sueltaA = new Promise<void>((ok) => { soltarA = ok; });
   const pedidas: string[] = [];
-  await page.route('**/api/public/session', async (r) => {
+  await page.route((u) => u.pathname === '/api/public/session', async (r) => {
     const esB = r.request().headers()['authorization'] === 'Bearer e2e-token-b';
     pedidas.push(esB ? 'B' : 'A');
     if (!esB) await sueltaA;
@@ -209,7 +209,7 @@ test('dos cargas de datos cruzadas al cambiar de cuenta: la tardía de la anteri
   const base = fixtureSociaLista();
   const esDeB = (cabeceras: Record<string, string>) => cabeceras['authorization'] === 'Bearer e2e-token-b';
   let sesionesDeB = 0;
-  await page.route('**/api/public/session', async (r) => {
+  await page.route((u) => u.pathname === '/api/public/session', async (r) => {
     const b = esDeB(r.request().headers());
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b
       ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
@@ -278,7 +278,7 @@ for (const [caso, tardio] of [['pago preparado, y recarga', false], ['cobro cre�
         socia: socio && { ...base.socia, socio },
       }) });
     });
-    await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().headers()['authorization'] === 'Bearer e2e-token-b'
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r.request().headers()['authorization'] === 'Bearer e2e-token-b'
       ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
       : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
     let soltarCobro = () => {};
@@ -342,7 +342,7 @@ test('Ana confirma, y antes de que termine su alta entra Berta: no se reserva na
   const base = fixtureSociaLista();
   // Ana es nueva en el estudio; Berta ya es alumna.
   const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
-  await page.route('**/api/public/session', (r) => (esB(r.request().headers())
+  await page.route((u) => u.pathname === '/api/public/session', (r) => (esB(r.request().headers())
     ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }) })
     : r.fulfill({ status: 404, contentType: 'application/json', body: '{}' })));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
@@ -380,7 +380,7 @@ test('la sesión cambia sin que esta pestaña se entere: confirmar no reserva co
   await sembrarSociaLista(page, { relojMadrid: true });
   const base = fixtureSociaLista();
   const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
     ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
     : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
@@ -429,7 +429,7 @@ test('los avisos de otra pestaña se adelantan al almacén: ni se queda Ana al s
   const base = fixtureSociaLista();
   const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
   let cerrada = false; let trasCerrar = 0;
-  await page.route('**/api/public/session', (r) => {
+  await page.route((u) => u.pathname === '/api/public/session', (r) => {
     if (esB(r.request().headers())) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }) });
     if (!cerrada) return r.fallback();
     trasCerrar += 1;
@@ -476,7 +476,7 @@ test('cierra sesión mientras el banco decide: Berta no ve nada de ese pago; Ana
   const esB = (h: Record<string, string>) => h['authorization'] === 'Bearer e2e-token-b';
   await page.route('**/js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
   await page.addInitScript(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'pending'; });
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(esB(r.request().headers())
     ? { socioId: 'socio-b', nombre: 'Berta Otra', email: 'berta@example.com' }
     : { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }) }));
   await page.route('**/api/public/studio-data', (r) => {

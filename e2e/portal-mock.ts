@@ -318,7 +318,7 @@ export async function montarPortal(page: Page, opciones: {
   await page.route('**/api/public/qr-acceso', route => json(route, {
     activo: true, qr: 'TNT1-e2eQrDeAccesoDePrueba1', creadoEn: '2026-08-01T10:00:00.000Z',
   }));
-  await page.route('**/api/public/session', route =>
+  await page.route((u) => u.pathname === '/api/public/session', route =>
     conSesion ? json(route, SOCIA) : json(route, { error: 'no' }, 401));
   // Refresco de aforo (el tic de REFRESCO_ACTIVO_MS). Sin este mock lo atraparía
   // el catch-all de '**/api/**' de arriba, que devuelve `{}`.

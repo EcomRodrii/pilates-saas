@@ -56,7 +56,7 @@ async function seedSesionAutenticada(page: Page) {
 async function llegarAAceptarTerminos(page: Page) {
   await mocksBase(page);
   await seedSesionAutenticada(page);
-  await page.route('**/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
 
   await page.goto(`/reservar/${SLUG}?tab=clases&acceso=1`);
   await expect(page.getByRole('heading', { name: '¿Cómo te llamas?' })).toBeVisible({ timeout: 30_000 });

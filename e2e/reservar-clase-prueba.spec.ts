@@ -71,7 +71,7 @@ async function abrir(page: Page, query: string, datos = fixture()) {
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: S }) }));
   await page.route('**/api/theme**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(datos) }));
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
   let intentosPago = 0;
   let ultimoBody: Record<string, unknown> = {};
   let respuesta: { status: number; body: unknown } | 'red' = { status: 409, body: { error: 'La clase de prueba es solo para tu primera visita al estudio.', codigo: 'prueba-no-disponible' } };

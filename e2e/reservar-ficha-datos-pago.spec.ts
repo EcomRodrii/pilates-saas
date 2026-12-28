@@ -112,9 +112,9 @@ async function montar(page: Page, slug: string, tamano: Tamano, conSocia: boolea
         user: { id: 'auth-e2e', email: 'socia-f4@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
       }));
     });
-    await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-f4@example.com' })));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-f4@example.com' })));
   } else {
-    await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 404)));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 404)));
   }
 }
 

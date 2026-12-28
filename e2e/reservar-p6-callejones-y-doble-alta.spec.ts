@@ -81,7 +81,7 @@ test.describe('A — ?sesion= no tapa la ficha con la página genérica alrededo
     await mocksBase(page);
     // Sin sesión: el deep-link `?sesion=` funciona también para visitantes
     // anónimas (comentario junto a `sesionDeepLink` en page.tsx).
-    await page.route('**/api/public/session', r => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+    await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
 
     await page.goto(`/reservar/${SLUG}?tab=clases&sesion=ses-r`);
 
@@ -106,7 +106,7 @@ test.describe('A — ?sesion= no tapa la ficha con la página genérica alrededo
   // distingue — SOLO la pone ese redirect interno.
   test('`directo=1` salta la ficha de invitación y entra derecho al flujo de reserva', async ({ page }) => {
     await mocksBase(page);
-    await page.route('**/api/public/session', r => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+    await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
 
     await page.goto(`/reservar/${SLUG}?tab=clases&sesion=ses-r&directo=1`);
 
@@ -125,7 +125,7 @@ test.describe('B — "Acceder" ya autenticada no deja a la walk-in en un callej�
     await seedSesionAutenticada(page);
     // 404: autenticada por Supabase pero SIN ficha en `socios` de este
     // estudio — el caso walk-in que describe use-socia-session.ts.
-    await page.route('**/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+    await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
 
     await page.goto(`/reservar/${SLUG}?tab=misreservas`);
 
@@ -146,7 +146,7 @@ test.describe('C — doble clic en "Aceptar y continuar" no da de alta dos ficha
   test('el segundo clic no dispara una segunda petición de alta', async ({ page }) => {
     await mocksBase(page);
     await seedSesionAutenticada(page);
-    await page.route('**/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+    await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
 
     let altas = 0;
     let altasRespondidas = 0;

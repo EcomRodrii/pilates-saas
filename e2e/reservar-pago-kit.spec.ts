@@ -33,7 +33,7 @@ test('con el kit activo y tema propio, el formulario de pago se ve y conserva la
   await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
   await page.route('**/api/theme**', (r) => r.fulfill(json({})));
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(datos)));
-  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
   await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
   let checkouts = 0;
   await page.route('**/api/public/checkout-embebido', (r) => { checkouts += 1; return r.fulfill(json({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000' })); });
@@ -81,7 +81,7 @@ test('en escritorio, «Contratar» y «Reservar cita» salen con el radio del ki
   await page.route('**/api/**', (r) => r.fulfill(json({})));
   await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
   await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
-  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json({
     ...datos,
     citasServicios: [{ id: 'serv-1', studioId: S, nombre: 'Sesión privada', tipo: 'PRIVADA', duracionMin: 50, precio: 45, autoReservable: true, color: '#7C6A52', descripcion: 'Uno a uno.', activo: true, orden: 0, creadoEn: '2026-01-01T00:00:00Z' }],
@@ -114,7 +114,7 @@ for (const caso of [
     await page.route('**/api/**', (r) => r.fulfill(json({})));
     await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
     await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
-    await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
     await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ ...datos, studio: { ...datos.studio, direccion: caso.direccion, ciudad: caso.ciudad } })));
 
     await page.goto(`/reservar/${SLUG}?tab=clases${caso.consulta}`);

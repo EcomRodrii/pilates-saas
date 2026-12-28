@@ -46,7 +46,7 @@ async function amigaSinFicha(page: Page) {
       user: { id: 'u-amiga', email: 'amiga@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   });
-  await page.route('**/api/public/session', (r) => json(r, {}, 404));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => json(r, {}, 404));
 }
 
 /** El alta (`registrar`) con su contador; las demás acciones de /api/public/socio, bien. */
@@ -81,7 +81,7 @@ test.describe('Reservar · invitar a una amiga a ESA clase', () => {
 
   test('sin sesión, el enlace abre la ficha de esa clase (no el horario entero)', async ({ page }) => {
     await base(page);
-    await page.route('**/api/public/session', (r) => json(r, {}, 401));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => json(r, {}, 401));
     await page.goto(`/reservar/${SLUG}?sesion=${SESION}&invita=${AMIGA}`);
     await expect(page.getByRole('button', { name: 'Reservar mi plaza' })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('button', { name: 'Mis reservas' })).not.toBeVisible();
@@ -123,7 +123,7 @@ test.describe('Reservar · invitar a una amiga a ESA clase', () => {
 
   test('sin sesión, el correo para entrar vuelve con quién invita', async ({ page }) => {
     await base(page);
-    await page.route('**/api/public/session', (r) => json(r, {}, 401));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => json(r, {}, 401));
     const envios: string[] = [];
     await page.route('**/auth/v1/otp*', (r) => {
       envios.push(r.request().url());

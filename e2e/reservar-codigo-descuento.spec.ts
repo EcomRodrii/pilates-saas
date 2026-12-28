@@ -100,7 +100,7 @@ async function abrirPlanes(page: Page, soloEste?: { nombre: string } & Record<st
   await page.route('**/rest/v1/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: STUDIO_ID }) }));
   await page.route('**/api/theme**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) }));
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sin sesión' }) }));
   await page.goto(`/reservar/${SLUG}?tab=planes&embed=1`);
   await expect(page.getByText(soloEste?.nombre ?? BONO_10.nombre)).toBeVisible({ timeout: 60_000 });
 }
@@ -248,7 +248,7 @@ test('planes: una cuota sin sesión confirma el correo con un código y sigue al
   await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: cors }) : r.fulfill(json(usuario)));
   await page.route('**/api/auth/otp/verificar', (r) => r.fulfill(json({ ok: true, session: { access_token: tokenDeSesion('auth-p'), refresh_token: 'e2e-refresh' } })));
   // Con sesión y sin ficha: no es alumna todavía.
-  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin ficha' }, 404)));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin ficha' }, 404)));
   const checkouts: { socioEmail: unknown; conSesion: boolean }[] = [];
   await page.route('**/api/stripe/checkout', (r) => {
     const conSesion = !!r.request().headers().authorization;

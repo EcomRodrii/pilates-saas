@@ -383,7 +383,7 @@ test.describe('web, tienda y correo', () => {
     await page.route('**/api/**', (r) => r.fulfill(respuesta({})));
     await page.route('**/rest/v1/**', (r) => r.fulfill(respuesta({ id: 'studio-test' })));
     await page.route('**/auth/v1/**', (r) => r.fulfill(respuesta({})));
-    await page.route('**/api/public/session', (r) => r.fulfill(respuesta({ error: 'sin sesión' }, 401)));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(respuesta({ error: 'sin sesión' }, 401)));
     await page.route(/js\.stripe\.com/, (r) => r.abort());
     await fotosDeEjemplo(page);
     await page.route('**/api/public/studio-data', (r) => r.fulfill(respuesta({

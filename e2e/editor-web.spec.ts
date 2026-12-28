@@ -32,7 +32,7 @@ async function preparar(page: Page) {
     citasServicios: [], citasDisponibilidad: [], aforoReservas: [], socia: null,
     bloquesReservar: BLOQUES, reservarTitular: 'Reserva tu clase',
   })));
-  await page.route('**/api/public/session', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   return peticiones;
 }
 
