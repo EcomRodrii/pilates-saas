@@ -1,6 +1,6 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
-import { anotarCobroInvitada, ERROR_SIN_REGISTRO, registrarCompraInvitada } from '@/lib/billing/compra-invitada';
-import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { crearConRegistro } from '@/lib/billing/compra-invitada';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPoderDecidir, MENSAJE_POLITICA_NO_DISPONIBLE } from '@/lib/politica-datos';
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
@@ -947,13 +947,6 @@ export async function POST(req: NextRequest) {
   // PaymentIntent no caduca solo: si se abandona, la plaza vuelve cuando el
   // siguiente comprador la necesita y Stripe confirma que se puede cancelar
   // (recuperarPlazasCaducadas).
-  // Plan sin ficha y sin fila de `pagos_clase`: se anota antes de crear nada que se pueda cobrar.
-  const registroInvitada = !socioId && !pagoClase ? idemKey : null;
-  if (registroInvitada && !await registrarCompraInvitada(admin, { studioId: body.studioId, email: socioEmail, clave: registroInvitada })) {
-    if (cupoMatriculaReservado && !pagoClaseRecreado) await soltarMatriculaPropia(cupoMatriculaReservado);
-    return conCorsWidget(req, NextResponse.json({ error: ERROR_SIN_REGISTRO }, { status: 503 }));
-  }
-
   let plaza: PlazaReservada | null = null;
   try {
     await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, stripeAccount);
@@ -1131,14 +1124,11 @@ export async function POST(req: NextRequest) {
   // las pestañas usan la misma; si la ocupa el cobro cancelado, la repetición lo
   // dice y el camino 'nuevo' deriva la siguiente igual para todas.
   const claveBase = plaza ? claveStripe(idemKey, plaza.intento) : idemKey;
-  // Cada cobro que se obtiene (nuevo o repetido) se anota al momento: así vale también en las salidas «ya pagado».
-  const anotarCobro = async (cobro: Stripe.PaymentIntent) => {
-    if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId!, clave: registroInvitada, referencia: cobro.id });
-    return cobro;
-  };
+  // Plan sin ficha y sin fila de `pagos_clase`: cada creación deja su rastro antes (lib/billing/compra-invitada).
+  const invitada = !socioId && !pagoClase ? { studioId: body.studioId!, email: socioEmail ?? null } : null;
   const crearCobro = async (clave: string): Promise<Stripe.PaymentIntent> => {
     try {
-      return await anotarCobro(await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave }));
+      return await crearConRegistro(admin, invitada, () => stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave }));
     } catch (e) {
       // El Customer guardado en la ficha es de OTRA cuenta de Stripe (el estudio reconectó la
       // suya): el cobro no puede llevarlo. Se olvida (solo si sigue siendo ese) y se cobra sin
@@ -1151,7 +1141,7 @@ export async function POST(req: NextRequest) {
         const { customer: _sinCliente, ...resto } = parametros;
         void _sinCliente;
         parametros = resto;
-        return await anotarCobro(await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` }));
+        return await crearConRegistro(admin, invitada, () => stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` }));
       }
       throw e;
     }

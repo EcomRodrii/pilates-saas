@@ -16,17 +16,18 @@ alter table public.supresiones add column if not exists correo_comprobado_en tim
 
 -- Planes comprados sin ficha: se anotan ANTES de crear el pago (lib/billing/compra-invitada). Solo la huella del correo.
 create table if not exists public.compras_invitada (
+  id         uuid primary key,
   studio_id  text not null references public.studios(id) on delete cascade,
-  clave      text not null,
   pagador    text not null,
   referencia text,
   recibo_id  text,
   creado_en  timestamptz not null default now(),
-  primary key (studio_id, clave)
+  -- Un cobro, una fila. Las que aún no tienen referencia no chocan entre sí.
+  unique (studio_id, referencia)
 );
 alter table public.compras_invitada enable row level security;
 revoke all on public.compras_invitada from public, anon, authenticated;
-grant select, insert, update on public.compras_invitada to service_role;
+grant select, insert, update, delete on public.compras_invitada to service_role;
 
 create or replace function public.anonimizar_socio_con_pendientes(
   p_studio_id text,
@@ -83,14 +84,15 @@ begin
      where p.studio_id = p_studio_id and p.socio_id is null and p.pagador = v_pagador
        and p.estado = 'ABIERTO' and p.payment_intent_id is null and p.referencia_stripe is not null;
 
-    -- Plan sin ficha anotado y sin recibo: puede estar pagable o cobrado sin entregar. Entregado = ya lo cubre su recibo.
+    -- Plan sin ficha anotado y sin entregar: pagable o cobrado. Un recibo SIN ficha (retenido para revisar) no es entrega.
     select v_compras || coalesce(jsonb_agg(jsonb_build_object(
-             'tercero', 'stripe_customer', 'ref', 'sin-verificar:' || coalesce(ci.referencia, ci.clave), 'cuenta', null,
+             'tercero', 'stripe_customer', 'ref', 'sin-verificar:' || coalesce(ci.referencia, ci.id::text), 'cuenta', null,
              'motivo', 'Compra de plan con su correo sin entregar: revísala en Stripe', 'en', now())), '[]'::jsonb)
       into v_compras
       from public.compras_invitada ci
      where ci.studio_id = p_studio_id and ci.pagador = v_pagador
-       and not exists (select 1 from public.recibos r where r.studio_id = p_studio_id and r.id = ci.recibo_id);
+       and not exists (select 1 from public.recibos r
+                        where r.studio_id = p_studio_id and r.id = ci.recibo_id and r.socio_id is not null);
   end if;
 
   v_resultado := public.anonimizar_socio(p_studio_id, p_socio_id, p_ejecutada_por, p_origen);

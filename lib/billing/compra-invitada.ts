@@ -1,45 +1,40 @@
 // I-124/I-125: un plan comprado sin ficha no dejaba rastro, y la supresión de esa persona no podía saber que había un
-// cobro a medias. Se anota ANTES de crear el pago: sin anotación no se crea. Solo la huella del correo, sin importes.
+// cobro a medias. Cada llamada que crea algo cobrable deja su fila ANTES: sin fila no se llama a Stripe. Solo la
+// huella del correo, sin importes.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { quienPaga } from './clave-checkout-embebido';
 import { idsDe } from './ids-compra';
 
 const TABLA = 'compras_invitada';
-
-export const ERROR_SIN_REGISTRO = 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.';
+const YA_ANOTADO = '23505';
 
 /**
- * Idempotente por (estudio, clave del intento). Repetir el intento borra la referencia anterior: mientras no se anote
- * la nueva, la compra cuenta como no comprobable. `false` = no se ha guardado y NO se puede crear el pago.
+ * Envuelve la creación de una sesión o un cobro. Una fila por intento: si no se llega a anotar qué se creó, se queda
+ * sin referencia y la supresión la trata como no comprobable. Repetir un intento que devuelve el mismo objeto no
+ * duplica. `invitada: null` = compra con ficha o de recibo: no se anota.
  */
-export async function registrarCompraInvitada(
-  admin: SupabaseClient, p: { studioId: string; email: string | null; clave: string },
-): Promise<boolean> {
-  try {
-    const { error } = await admin.from(TABLA).upsert({
-      studio_id: p.studioId, clave: p.clave, pagador: quienPaga(null, p.email), referencia: null, recibo_id: null,
-    }, { onConflict: 'studio_id,clave' });
-    if (error) console.error('[compra-invitada] no se pudo registrar', p.studioId, error.message);
-    return !error;
-  } catch (e) {
-    console.error('[compra-invitada] no se pudo registrar', p.studioId, e);
-    return false;
-  }
+export async function crearConRegistro<T extends { id: string }>(
+  admin: SupabaseClient, invitada: { studioId: string; email: string | null } | null, crear: () => Promise<T>,
+): Promise<T> {
+  if (!invitada) return crear();
+  const id = globalThis.crypto.randomUUID();
+  const { error } = await admin.from(TABLA)
+    .insert({ id, studio_id: invitada.studioId, pagador: quienPaga(null, invitada.email) });
+  if (error) throw new Error(`No se pudo registrar la compra antes de crear el pago: ${error.message}`);
+  const creado = await crear();
+  await anotar(admin, invitada.studioId, id, creado.id);
+  return creado;
 }
 
-/**
- * Qué cobro es (`cs_…`/`pi_…`) y qué recibo lo entregaría. Si falla, la fila se queda sin referencia: la supresión la
- * trata como no comprobable, así que el cobro sigue adelante.
- */
-export async function anotarCobroInvitada(
-  admin: SupabaseClient, p: { studioId: string; clave: string; referencia: string },
-): Promise<void> {
+/** Nunca lanza: el cobro ya existe, y sin referencia la fila sigue contando como no comprobable. */
+async function anotar(admin: SupabaseClient, studioId: string, id: string, referencia: string) {
   try {
     const { error } = await admin.from(TABLA)
-      .update({ referencia: p.referencia, recibo_id: idsDe(p.referencia).reciboId })
-      .eq('studio_id', p.studioId).eq('clave', p.clave);
-    if (error) console.error('[compra-invitada] no se pudo anotar el cobro', p.studioId, error.message);
+      .update({ referencia, recibo_id: idsDe(referencia).reciboId }).eq('studio_id', studioId).eq('id', id);
+    // Ese cobro ya tiene su fila (Stripe repitió la respuesta): esta sobra.
+    if (error?.code === YA_ANOTADO) await admin.from(TABLA).delete().eq('studio_id', studioId).eq('id', id);
+    else if (error) console.error('[compra-invitada] no se pudo anotar el cobro', studioId, error.message);
   } catch (e) {
-    console.error('[compra-invitada] no se pudo anotar el cobro', p.studioId, e);
+    console.error('[compra-invitada] no se pudo anotar el cobro', studioId, e);
   }
 }

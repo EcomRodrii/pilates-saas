@@ -1,5 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
-import { anotarCobroInvitada, ERROR_SIN_REGISTRO, registrarCompraInvitada } from '@/lib/billing/compra-invitada';
+import { crearConRegistro } from '@/lib/billing/compra-invitada';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -1096,16 +1096,6 @@ export async function POST(req: NextRequest) {
   // Cupo EXACTO de una etapa de lanzamiento «Cerrar la venta» (Opening OS): la
   // plaza se reserva bajo lock ANTES de crear el cobro, con la misma clave del
   // intento. null = el plan no tiene cupo ahora y la compra sigue como siempre.
-  // Plan sin ficha: se anota antes de crear la sesión que se puede pagar.
-  const registroInvitada = !socioId && !body.reciboId && body.planId
-    ? (clavePlan ?? `sin-clave:${globalThis.crypto.randomUUID()}`) : null;
-  if (registroInvitada && !await registrarCompraInvitada(admin, { studioId: body.studioId, email: socioEmail, clave: registroInvitada })) {
-    if (cupoMatriculaReservado) {
-      await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
-    }
-    return conCorsWidget(req, NextResponse.json({ error: ERROR_SIN_REGISTRO }, { status: 503 }));
-  }
-
   let plaza: PlazaReservada | null = null;
   if (!body.reciboId && body.planId) {
     try {
@@ -1246,15 +1236,12 @@ export async function POST(req: NextRequest) {
         // vuelto a reservar necesita otra sesión, no la caducada.
         ? (plaza ? claveStripe(clavePlan, plaza.intento) : clavePlan)
         : null;
-    // Cada sesión que se obtiene (nueva o repetida) se anota al momento: así vale también en las salidas «ya pagado».
-    const crearSesion = async (clave: string | null) => {
-      const nueva = await stripe.checkout.sessions.create(parametrosSesion, {
-        stripeAccount: studio.stripe_account_id,
-        ...(clave ? { idempotencyKey: clave } : {}),
-      });
-      if (registroInvitada) await anotarCobroInvitada(admin, { studioId: body.studioId!, clave: registroInvitada, referencia: nueva.id });
-      return nueva;
-    };
+    // Plan sin ficha: cada creación deja su rastro antes (lib/billing/compra-invitada).
+    const invitada = !socioId && !body.reciboId && body.planId ? { studioId: body.studioId!, email: socioEmail ?? null } : null;
+    const crearSesion = (clave: string | null) => crearConRegistro(admin, invitada, () => stripe.checkout.sessions.create(parametrosSesion, {
+      stripeAccount: studio.stripe_account_id!,
+      ...(clave ? { idempotencyKey: clave } : {}),
+    }));
     // Las sesiones de ESTA compra (clase, plan y persona) en la cuenta del estudio.
     const enCuenta = { stripeAccount: studio.stripe_account_id! };
     const compra = body.sesionId && body.planId
