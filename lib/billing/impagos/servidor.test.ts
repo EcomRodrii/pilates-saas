@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { atenderFalloDePago, avisarSiToca, type IncidenteFila } from './servidor.ts';
+import { atenderFalloDePago, avisarSiToca, leerTrasElPago, type IncidenteFila } from './servidor.ts';
 import { POLITICA_POR_DEFECTO, avisosEnviados, diasOmitidosPorBaja } from './reglas.ts';
 
 // Sin clave de correo nada sale: un intento de envío se ve como 'no_se_pudo_enviar'.
@@ -50,4 +50,28 @@ test('los omitidos por la baja no cuentan como enviados y se pueden decir aparte
   const avisos = [{ dia: 0, tipo: 'primero' }, { dia: 2, tipo: 'saltado' }, { dia: 5, tipo: 'baja' }, { dia: 7, tipo: 'baja' }];
   assert.deepEqual(avisosEnviados(avisos).map((a) => a.dia), [0]);
   assert.deepEqual(diasOmitidosPorBaja(avisos), [5, 7]);
+});
+
+// Lo que dice Stripe tras cobrar: suscripciones del cliente y facturas sin pagar.
+const trasPago = (subs: string[], abiertas: string[] = [], incobrables: string[] = []) => leerTrasElPago({
+  invoices: {
+    retrieve: async () => ({ customer: 'cus_1' }),
+    list: async ({ status }: { status: string }) => ({ data: (status === 'open' ? abiertas : incobrables).map((id) => ({ id })) }),
+  },
+  subscriptions: { list: async () => ({ data: subs.map((status) => ({ status })) }) },
+} as unknown as Stripe, 'in_1');
+
+test('tras el pago se lee la suscripción y la deuda reales', async () => {
+  assert.deepEqual(await trasPago(['active']), { activa: true, deBaja: false, quedaDeuda: false });
+  assert.deepEqual(await trasPago(['canceled']), { activa: false, deBaja: true, quedaDeuda: false });
+  assert.deepEqual(await trasPago(['canceled', 'active']), { activa: true, deBaja: false, quedaDeuda: false }, 'volvió a contratar');
+  assert.deepEqual(await trasPago(['past_due']), { activa: false, deBaja: false, quedaDeuda: false }, 'sin asentar: no se afirma nada');
+  assert.equal((await trasPago(['active'], ['in_2']))?.quedaDeuda, true);
+  assert.equal((await trasPago(['canceled'], [], ['in_3']))?.quedaDeuda, true, 'incobrable sigue sin pagar');
+  assert.equal((await trasPago(['active'], ['in_1']))?.quedaDeuda, false, 'la que se acaba de pagar no cuenta');
+});
+
+test('si Stripe no contesta no se afirma nada', async () => {
+  const roto = { invoices: { retrieve: async () => { throw new Error('caído'); } } } as unknown as Stripe;
+  assert.equal(await leerTrasElPago(roto, 'in_1'), undefined);
 });

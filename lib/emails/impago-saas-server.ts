@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import { correoImpagoSaas } from '@/lib/emails/tentare/cuenta';
+import { ASUNTO_PAGO_RECIBIDO, correoImpagoSaas, estaAlDia, type TrasElPago } from '@/lib/emails/tentare/cuenta';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from '@/lib/emails/remitente';
 
@@ -24,6 +24,7 @@ export async function enviarEmailImpagoSaas(params: {
   motivo?: string | null;
   proximoIntento?: string | null;
   urlActualizar: string;
+  tras?: TrasElPago;
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -32,12 +33,12 @@ export async function enviarEmailImpagoSaas(params: {
   try {
     const html = correoImpagoSaas({
       fase: params.fase, estudioNombre: params.estudioNombre, plan: params.plan, importe: params.importe,
-      motivo: params.motivo, proximoIntento: params.proximoIntento, urlActualizar: params.urlActualizar,
+      motivo: params.motivo, proximoIntento: params.proximoIntento, urlActualizar: params.urlActualizar, tras: params.tras,
     });
     const { error } = await new Resend(apiKey).emails.send({
       from: remitentePorMarca('Tentare'),
       to: [params.to],
-      subject: ASUNTOS[params.fase](params.plan),
+      subject: params.fase === 'recuperado' && !estaAlDia(params.tras) ? ASUNTO_PAGO_RECIBIDO : ASUNTOS[params.fase](params.plan),
       html,
     });
     if (error) { console.error('[impago-saas-server]', error); return { ok: false, error: error.message }; }

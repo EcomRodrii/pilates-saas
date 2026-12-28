@@ -2,6 +2,7 @@ import 'server-only';
 import * as Sentry from '@sentry/nextjs';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { TrasElPago } from '@/lib/emails/tentare/cuenta';
 import { enviarEmailImpagoSaas } from '@/lib/emails/impago-saas-server';
 import { LEGAL } from '@/lib/legal-info';
 import { OMITIDO_POR_BAJA, avisosEnviados, diasOmitidosPorBaja, avisoPendiente, CLAVE_POLITICA, debeEscalar, leerPolitica, textoDelMotivo, type PoliticaImpagos } from '@/lib/billing/impagos/reglas';
@@ -123,12 +124,36 @@ export async function avisarSiToca(
   return 'enviado';
 }
 
+/**
+ * Lo que dice Stripe tras cobrar: si el cliente tiene suscripción (la que sea: pudo contratar otra
+ * después de la baja) y si le queda alguna factura sin pagar. Si Stripe no contesta, `undefined`.
+ */
+export async function leerTrasElPago(stripe: Stripe, invoiceId: string): Promise<TrasElPago | undefined> {
+  try {
+    const { customer } = await stripe.invoices.retrieve(invoiceId);
+    const cliente = typeof customer === 'string' ? customer : customer?.id;
+    if (!cliente) return undefined;
+    const subs = (await stripe.subscriptions.list({ customer: cliente, status: 'all', limit: 100 })).data;
+    const vivas = subs.filter((s) => s.status !== 'canceled' && s.status !== 'incomplete_expired');
+    let quedaDeuda = false;
+    for (const status of ['open', 'uncollectible'] as const) {
+      const { data } = await stripe.invoices.list({ customer: cliente, status, limit: 2 });
+      quedaDeuda ||= data.some((f) => f.id !== invoiceId);
+    }
+    return { activa: vivas.length > 0 && vivas.every((s) => s.status === 'active' || s.status === 'trialing'), deBaja: vivas.length === 0, quedaDeuda };
+  } catch (err) {
+    Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-recuperacion-estado' }, extra: { invoiceId } });
+    return undefined;
+  }
+}
+
 /** «Ya está al día»: solo si se le había avisado antes (si nunca supo del fallo, no se le habla de él). */
-export async function avisarRecuperacion(admin: SupabaseClient, inc: IncidenteFila): Promise<void> {
+export async function avisarRecuperacion(admin: SupabaseClient, inc: IncidenteFila, stripe?: Stripe | null): Promise<void> {
   if (avisosEnviados(inc.avisos).length === 0) return;
   const dest = await destinatario(admin, inc);
   if (!dest) return;
   await enviarEmailImpagoSaas({
+    tras: stripe ? await leerTrasElPago(stripe, inc.stripe_invoice_id) : undefined,
     to: dest.email, fase: 'recuperado', estudioNombre: dest.nombre, plan: dest.plan,
     importe: eur(inc.importe_cents), urlActualizar: urlActualizarTarjeta(),
   });
@@ -189,7 +214,7 @@ export async function barrerImpagos(admin: SupabaseClient, stripe: Stripe | null
           await admin.rpc('billing_cerrar_incidente', {
             p_stripe_invoice_id: inc.stripe_invoice_id, p_en: ahora.toISOString(), p_estado: pagada ? 'RECUPERADO' : 'CANCELADO',
           });
-          if (pagada) await avisarRecuperacion(admin, inc);
+          if (pagada) await avisarRecuperacion(admin, inc, stripe);
           resumen.cerrados++;
           continue;
         }

@@ -218,7 +218,7 @@ export async function POST(req: NextRequest) {
       }
     } else if (libro.incidenteCerrado === 'recuperado' && libro.facturaId) {
       const inc = await leerIncidente(admin, libro.facturaId);
-      if (inc) await avisarRecuperacion(admin, inc);
+      if (inc) await avisarRecuperacion(admin, inc, stripe);
     }
   } catch (err) {
     Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-aviso' }, extra: { eventId: event.id, eventType: event.type } });
