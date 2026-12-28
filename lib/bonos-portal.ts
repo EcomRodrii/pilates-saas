@@ -7,7 +7,7 @@
 // progreso que miente sobre el saldo de un bono pagado es de las peores cosas
 // que puede hacer esta pantalla.
 
-import { clasesDeCuota, resumenReparto, type ClasesIncluidas } from './planes/reparto-texto.ts';
+import { clasesDeCuota, resumenReparto, type ClasesIncluidas, saldoDeBolsas, type SaldoDeBolsa } from './planes/reparto-texto.ts';
 import { textoTopes } from './student/saldo-bono.ts';
 import type { PlanTarifa, PlazaFija, Sala, Suscripcion, TipoClase } from './types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from './suscripcion-estado.ts';
@@ -83,6 +83,8 @@ export interface BonoActivo {
     clasesIncluidas?: ClasesIncluidas[];
     /** Cuota con sesiones por actividad: la suscripción cuyo saldo por actividad hay que pedir al servidor. */
     repartoDe?: string;
+    /** Bono combinado: lo que queda en la bolsa de cada actividad. Va en la propia compra, no hay que pedirlo. */
+    porActividad?: SaldoDeBolsa[];
     /** Ya sin sesiones: se enseña apagado, no se esconde (lo pagó). */
     agotado: boolean;
   }[];
@@ -223,7 +225,7 @@ export function bonoActivo(
       const estadoB = calcularEstadoSuscripcion(b, p);
       const nombresTipo = Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre]));
       // Con sesiones por actividad, o sin saldo que contar pero con topes: se dicen, para no llamarlo «sin límite».
-      const incluye = p!.repartoSesiones?.length
+      const incluye = p!.tipo === 'MENSUAL' && p!.repartoSesiones?.length
         ? resumenReparto(p!.repartoSesiones, p!.descripcion)
         : b.sesionesRestantes === null
           ? textoTopes({
@@ -237,11 +239,12 @@ export function bonoActivo(
       const clasesIncluidas = esCuota && !tipoEnElNombre ? clasesDeCuota(p!, nombresTipo) : [];
       return {
         ...(incluye ? { incluye } : {}),
-        ...(p!.repartoSesiones?.length ? { repartoDe: b.id } : {}),
+        ...(p!.tipo === 'MENSUAL' && p!.repartoSesiones?.length ? { repartoDe: b.id } : {}),
+        ...(b.bolsas ? { porActividad: saldoDeBolsas(b.bolsas, new Map(tiposClase.map(tc => [tc.id, tc.nombre]))) } : {}),
         ...(clasesIncluidas.length > 0 ? { clasesIncluidas } : {}),
         nombre: tipoEnElNombre ? `${p!.nombre} · ${tipoEnElNombre}` : p!.nombre,
         restantes: b.sesionesRestantes ?? null,
-        total: p!.sesiones ?? null,
+        total: b.bolsas?.reduce((n, x) => n + x.sesiones, 0) ?? p!.sesiones ?? null,
         caducaEn: b.fechaFin,
         textoCaducidad: textoCaducidad(estadoB),
         agotado: (b.sesionesRestantes ?? Infinity) <= 0,

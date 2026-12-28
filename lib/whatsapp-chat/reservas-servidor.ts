@@ -277,7 +277,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
     async bonos() {
       const hoy = hoyEnEstudio();
       const { data, error } = await admin.from('suscripciones')
-        .select('sesiones_restantes, fecha_fin, planes_tarifa(nombre, tipo, reparto_sesiones)')
+        .select('sesiones_restantes, fecha_fin, bolsas, planes_tarifa(nombre, tipo, reparto_sesiones)')
         .eq('studio_id', e.studioId).eq('socio_id', socia.id).eq('estado', 'ACTIVA');
       if (error) throw new Error(`whatsapp: bonos: ${error.message}`);
       return (data ?? []).flatMap((s) => {
@@ -290,7 +290,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
           quedan: cuota ? null : (s.sesiones_restantes as number | null),
           // En una cuota `fecha_fin` es el próximo cobro, no una caducidad.
           caducaEl: cuota ? null : fin,
-          repartido: !!plan.reparto_sesiones?.length,
+          repartido: !!plan.reparto_sesiones?.length || Array.isArray(s.bolsas),
         }];
       });
     },

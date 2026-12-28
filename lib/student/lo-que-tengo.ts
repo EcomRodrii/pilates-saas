@@ -12,6 +12,7 @@
 //
 // Puro y sin `@/`: lo prueba `node --test` (lo-que-tengo.test.ts).
 
+import { candidatasARenovar } from '../bolsas.ts';
 import { compararPorElegibilidad, esCuota } from './bono-cubre.ts';
 import { saldoBono } from './saldo-bono.ts';
 import type { Bono, PlazaFijaVista, RecuperacionesVista } from './tipos.ts';
@@ -31,6 +32,8 @@ export interface LoQueTengo {
   otros: Bono[];
   /** Lo que ya no está activo (agotado, caducado, en pausa, cancelado), lo más reciente primero. */
   anteriores: Bono[];
+  /** La compra que renovaría «Renovar» (la misma que elige el servidor). Si es de pago único no se ofrece: se compra otra. */
+  renueva: Bono | null;
   /** Sin nada activo y con la cuota en pausa: no se le ofrece «Renovar» (decisión del fundador, 5-oct). */
   cuotaEnPausa: boolean;
   /** Sus clases fijas vigentes (`proyectarPlazasFijas` ya deja fuera las de baja y las vencidas), activas o en pausa. */
@@ -56,6 +59,11 @@ export function loQueTengo({ bonos, plazas = [], recuperaciones }: {
   const anteriores = bonos
     .filter((b) => b.estado !== 'activo')
     .sort((a, b) => (b.compradoEn ?? '').localeCompare(a.compradoEn ?? ''));
+  // Como la ruta (`renovar-plan`): las ACTIVA mandan aunque estén agotadas o vencidas; si no hay, la más reciente.
+  const compras = [...bonos].sort((a, b) => (b.compradoEn ?? '').localeCompare(a.compradoEn ?? ''))
+    .map((b) => ({ b, estado: b.estadoCompra ?? null }));
+  const candidatas = candidatasARenovar(compras, (c) => c.b.pagoUnico === true);
+  const renueva = (candidatas.find((c) => c.estado === 'ACTIVA') ?? candidatas[0])?.b ?? null;
   return {
     cuota,
     bono,
@@ -64,6 +72,7 @@ export function loQueTengo({ bonos, plazas = [], recuperaciones }: {
     bonosConSesiones: deSesiones.length,
     otros: activos.filter((b) => b.id !== cuota?.id && b.id !== bono?.id),
     anteriores,
+    renueva,
     cuotaEnPausa: activos.length === 0 && anteriores.some((b) => b.estado === 'pausado' && esCuota(b)),
     fijas: [...plazas],
     recuperaciones: {

@@ -20,3 +20,11 @@ test('leerBonosPorCaducar va acotada al estudio, paginada y lanza si falla', () 
 test('el cron sigue avisando de los bonos de los próximos 7 días con la función compartida', () => {
   assert.match(src, /leerBonosPorCaducar\(admin, studioId, \{ desde: hoy, hasta: en7 \}\)/);
 });
+
+test('a un bono de pago único no le dice «Renueva»: mira su foto y si su tarifa reparte hoy, en su estudio', () => {
+  assert.match(cuerpo, /sesiones_restantes, bolsas'/);
+  const aviso = src.slice(src.indexOf('async function bonos('));
+  assert.match(aviso, /from\('planes_tarifa'\)\.select\('id, tipo, reparto_sesiones'\)\.eq\('studio_id', studioId\)/);
+  assert.match(aviso, /exigir\(planesR\.error/);
+  assert.match(aviso, /esDePagoUnico\(su\.bolsas, planes\.get\(su\.plan_id \?\? ''\)\)/);
+});

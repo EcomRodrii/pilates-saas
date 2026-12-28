@@ -91,10 +91,11 @@ export default function DetalleBonoPage() {
           {/* Un mensual ilimitado trae `creditosTotales: Infinity`: «0 / Infinity» no es un dato, es un fallo. */}
           {saldo.ilimitado
             ? <Fila k="Clases" v={textoTopes(b, {}) ?? 'Sin máximo semanal'} />
-            : saldo.de != null && <Fila k="Usadas / total" v={`${saldo.de - saldo.quedan} / ${saldo.de}`} />}
+            : saldo.de != null && !b.bolsas && <Fila k="Usadas / total" v={`${saldo.de - saldo.quedan} / ${saldo.de}`} />}
           {cuota
             ? <Fila k="Vigencia" v={textoRenovacionCuota(b)} />
             : <Fila k="Caducidad" v={b.expiraEn ? fechaCorta(b.expiraEn) : 'Sin caducidad'} />}
+          {b.bolsas && <Fila k="Pago" v="Único, no se renueva" />}
           {/* ⚠️ `tap`: este enlace mide 19 px de alto y el mínimo táctil de
               WCAG 2.5.8 son 24. La clase crece la zona sensible a 44 px con un
               `::after` SIN tocar la caja pintada — la solución que el sistema

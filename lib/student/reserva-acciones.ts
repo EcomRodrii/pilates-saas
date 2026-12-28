@@ -43,6 +43,9 @@ export const ACCIONES_POR_CODIGO: Record<CodigoReserva, readonly TipoAccion[]> =
   // Derechos: lo que se arregla comprando.
   'sin-plan': ['comprar_plan'],
   'bono-no-cubre': ['comprar_plan', 'ver_clases_incluidas'],
+  'bolsa-agotada': ['comprar_plan', 'ver_clases_incluidas'],
+  'bono-caduca-antes': ['comprar_plan', 'elegir_otra_clase'],
+  'bono-caducado': ['comprar_plan'],
   // Topes de la cuota: no se arreglan comprando; el estudio decide si hace una excepción.
   'limite-semanal': ['elegir_otra_clase', 'contactar_estudio'],
   'limite-semanal-actividad': ['elegir_otra_clase', 'ver_clases_incluidas', 'contactar_estudio'],

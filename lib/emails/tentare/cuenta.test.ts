@@ -164,8 +164,24 @@ test('el aviso de restricción dice «podríamos», sin fecha ni borrado de dato
 });
 
 test('«ya está al día» no lleva botón ni la regla roja', () => {
-  const html = correoImpagoSaas({ ...impago, fase: 'recuperado' });
+  const html = correoImpagoSaas({ ...impago, fase: 'recuperado', tras: { activa: true, deBaja: false, quedaDeuda: false } });
   assert.match(html, /Tu suscripción está al día/);
   assert.ok(!html.includes(`${URL}/suscripcion?tarjeta=1`));
   assert.ok(!conReglaAlerta(html));
+});
+
+test('pagada la deuda tras la baja: no dice «al día» ni que no haga nada, y no promete acceso', () => {
+  const html = correoImpagoSaas({ ...impago, fase: 'recuperado', tras: { activa: false, deBaja: true, quedaDeuda: false } });
+  assert.match(html, /Hemos recibido el pago pendiente de Casa Pilates \(79 €\)\./);
+  assert.match(html, /está cancelada y este pago no la reactiva/);
+  assert.ok(!/al día|hacer nada|pago pendiente\. |acceso/i.test(html.replace(/el pago pendiente de/, '')));
+});
+
+test('si queda deuda se dice; si no se sabe nada, solo se confirma el pago', () => {
+  const conDeuda = correoImpagoSaas({ ...impago, fase: 'recuperado', tras: { activa: true, deBaja: false, quedaDeuda: true } });
+  assert.match(conDeuda, /Todavía queda algún pago pendiente/);
+  assert.ok(!/al día|hacer nada|cancelada/i.test(conDeuda));
+  const sinSaber = correoImpagoSaas({ ...impago, fase: 'recuperado' });
+  assert.match(sinSaber, /Hemos recibido el pago pendiente/);
+  assert.ok(!/al día|hacer nada|cancelada|Todavía queda/i.test(sinSaber));
 });

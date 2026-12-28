@@ -111,3 +111,45 @@ export function textoAlAsignar(nombre: string, alumnas: unknown): string {
       : (a.total ?? 0) > 0 ? `avisados ${a.avisadas ?? 0} de ${a.total} clientes` : null;
   return `${[`La clase la da ${nombre}`, avisos].filter(Boolean).join(' · ')}.`;
 }
+
+/** Plazas de UNA clase desde Manager. El mínimo es el del panel (una clase sin plazas no se puede reservar). */
+export const AFORO_MAXIMO_MANAGER = 500;
+export function aforoValido(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= AFORO_MAXIMO_MANAGER;
+}
+
+export interface AvisoAforo { ocupadas: number; aforo: number; capacidadSala: number | null }
+
+/** Lo que pide confirmación antes de guardar: menos plazas que reservas, o más de las que caben en la sala. */
+export function aforoPideConfirmacion(c: AvisoAforo): boolean {
+  return c.aforo < c.ocupadas || (c.capacidadSala != null && c.aforo > c.capacidadSala);
+}
+
+/**
+ * ¿Falta confirmar? `aceptadas` son las reservas que se le enseñaron a quien confirmó (`null`: no ha confirmado nada).
+ * Si ha entrado alguna más, la confirmación ya no vale.
+ */
+export function faltaConfirmarAforo(c: AvisoAforo, aceptadas: number | null): boolean {
+  if (aceptadas == null) return aforoPideConfirmacion(c);
+  return c.ocupadas > Math.max(c.aforo, aceptadas);
+}
+
+export function textoConfirmarAforo(c: AvisoAforo): string {
+  const partes: string[] = [];
+  if (c.aforo < c.ocupadas) {
+    const sobran = c.ocupadas - c.aforo;
+    partes.push(`Ya hay ${c.ocupadas} plazas reservadas: ${sobran === 1 ? '1 quedará' : `${sobran} quedarán`} por encima del aforo. No se cancela ni se mueve a nadie.`);
+  }
+  if (c.capacidadSala != null && c.aforo > c.capacidadSala) partes.push(`La sala tiene ${c.capacidadSala} plazas.`);
+  return partes.join(' ');
+}
+
+/** Subir el aforo NO apunta a nadie de la lista de espera: se dice, para que se ofrezca la plaza a mano. */
+export function textoTrasAforo(r: { aforo: number; anterior: number; ocupadas: number; enEspera: number; sinCambios: boolean }): string {
+  if (r.sinCambios) return 'No había nada que cambiar.';
+  const base = `Aforo guardado: ${r.aforo}. Solo para esta clase.`;
+  if (r.enEspera > 0 && r.aforo > r.anterior && r.aforo > r.ocupadas) {
+    return `${base} Nadie pasa solo de la lista de espera: ofrece la plaza desde esta pantalla.`;
+  }
+  return base;
+}

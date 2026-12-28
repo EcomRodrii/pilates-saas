@@ -12,7 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { EstadoReserva, Reserva, Sesion, Suscripcion, TipoClase } from '../types.ts';
-import type { MovimientoBonoVista } from '../student/movimientos-bono.ts';
+import { conBolsa, type MovimientoBonoVista } from '../student/movimientos-bono.ts';
 import { fechaCorta } from '../student/formato.ts';
 import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
@@ -128,14 +128,14 @@ export function textoMovimientoEquipo(m: MovimientoBonoVista): { cifra: string; 
     case 'renovacion':
       return { cifra, titulo: 'Renovación', detalle: null };
     case 'consumo':
-      return { cifra, titulo: clase ?? 'Reserva', detalle: estadoReservaTexto(m.estadoReserva, m.canceladaTarde, m.sinComprobar === true) };
+      return { cifra, titulo: clase ?? 'Reserva', detalle: conBolsa(estadoReservaTexto(m.estadoReserva, m.canceladaTarde, m.sinComprobar === true), m) };
     case 'devolucion': {
       const porque = m.claseCancelada
         ? 'Devuelta: se canceló la clase'
         : m.estadoReserva === 'CANCELADA' && m.canceladaTarde === false
           ? 'Devuelta: cancelada a tiempo'
           : 'Sesión devuelta';
-      return { cifra, titulo: porque, detalle: clase };
+      return { cifra, titulo: porque, detalle: conBolsa(clase, m) };
     }
     default:
       return { cifra, titulo: 'Ajuste del saldo', detalle: null };

@@ -32,9 +32,15 @@ export async function estadoTrasError(
 
 export const MENSAJE_PAGO_SIN_COMPROBAR = 'No hemos podido comprobar si el pago se ha hecho. Antes de volver a intentarlo, mira tus reservas.';
 
+/** El texto de Stripe solo se enseña si está escrito para quien paga (tarjeta rechazada o dato mal puesto). El resto
+ *  («setup_future_usage», integración, API) es para quien programa: en inglés, y puede empujar a pagar dos veces. */
+export function textoParaElla(error: { type?: string; message?: string }, respaldo: string): string {
+  return (error.type === 'card_error' || error.type === 'validation_error') && error.message ? error.message : respaldo;
+}
+
 /** Qué decir cuando `confirmPayment` dio error y el cobro no consta como hecho. `estado` sin valor = no se sabe cómo quedó. */
 export function mensajeTrasError(estado: string | undefined, error: { type?: string; message?: string }): string {
-  const sinCobro = error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.';
+  const sinCobro = textoParaElla(error, 'El pago no se ha completado. No te hemos cobrado nada.');
   // Un dato mal escrito no llega a intentar el cobro.
   if (error.type === 'validation_error') return sinCobro;
   if (estado === undefined) return MENSAJE_PAGO_SIN_COMPROBAR;

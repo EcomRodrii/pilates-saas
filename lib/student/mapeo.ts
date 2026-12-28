@@ -26,6 +26,9 @@ import {
 import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe as nivelDeCreditos, recompensasDe, retosDe, type LogroDef, type NivelDef, type ProgresoMin, type RecompensaDef, type ReglaDef, type RetoDef } from './gamificacion.ts';
 import type { Alumna, Bono, Clase, EstadoBono, EstadoPago, EstadoReserva, GamificacionVista, HuellaSocia, Instructora, NivelClase, Pago, PlazaFijaVista, RecuperacionesVista, Reserva, TipoPlanBono } from './tipos.ts';
 import { generoDe } from '../genero.ts';
+import { esDePagoUnico } from '../bolsas.ts';
+import { saldoDeBolsas } from '../planes/reparto-texto.ts';
+import type { Bolsa } from '../types.ts';
 import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 import { resolverObjetivos } from '../reservar/objetivos.ts';
 import type { PlazaCalendario, ReservaCalendario, SesionCalendario } from '../plazas-fijas-calendario.ts';
@@ -156,6 +159,9 @@ export interface SuscripcionMin {
   sesionesRestantes: number | null;
   /** `suscripciones.baja_al_vencer` (`mapSuscripcion`): termina en su fecha de fin y no se renueva. */
   bajaAlVencer?: boolean;
+  /** Bono combinado: la foto de lo que compró, con el saldo de cada actividad. Manda sobre la tarifa. */
+  bolsas?: Bolsa[];
+  pagoUnico?: true;
 }
 
 /** Lo mínimo de una fila de `planes_tarifa`. */
@@ -212,11 +218,12 @@ function topesPorTipoDe(plan: PlanMin | undefined): Record<string, number> {
 export function bonoDeSuscripcion(
   s: SuscripcionMin, plan: PlanMin | undefined, ahora: number,
   /** Se ha renovado alguna vez (`proyectarBonos` lo saca de sus recibos `es_renovacion`). */
-  opciones: { renovado?: boolean; precioPorClase?: number | null } = {},
+  opciones: { renovado?: boolean; precioPorClase?: number | null; nombresTipo?: ReadonlyMap<string, string> } = {},
 ): Bono {
   const ilimitado = s.sesionesRestantes === null;
   const tipoPlan = tipoPlanDe(plan?.tipo);
-  const delPlan = plan?.sesiones ?? null;
+  const delPlan = s.bolsas?.reduce((n, b) => n + b.sesiones, 0) ?? plan?.sesiones ?? null;
+  const etiquetas = s.bolsas ? saldoDeBolsas(s.bolsas, opciones.nombresTipo ?? new Map()) : [];
   const restantes = s.sesionesRestantes ?? 0;
   // ⚠️ SALDO REAL. Era `totales = plan.sesiones` y `usados = max(0, totales − restantes)`: renovar SUMA al mismo bono
   // (`renovar_bono_idempotente`), así que con 3 del ciclo anterior y 8 nuevas (11) la app decía «Te quedan 8». Con
@@ -255,12 +262,15 @@ export function bonoDeSuscripcion(
   return {
     // A qué tipos de clase está acotado: lo necesita la hoja de clase para no
     // prometer «no pagas nada hoy» con un bono que no cubre esa clase.
-    tiposClaseIds: plan?.tiposClaseIds,
+    tiposClaseIds: s.bolsas?.flatMap((b) => b.tipos) ?? plan?.tiposClaseIds,
     limiteSemanal: plan?.limiteSemanal ?? null,
     limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
     ...(plan?.cancelacionTardiaGastaClase ? { gastaClaseSiCancelaTarde: true } : {}),
-    ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
+    ...(tipoPlan === 'MENSUAL' && plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
+    ...(s.bolsas ? { bolsas: s.bolsas.map((b, i) => ({ ...b, actividades: etiquetas[i].actividades })) } : {}),
+    ...(esDePagoUnico(s.pagoUnico ?? s.bolsas, { tipo: plan?.tipo, reparto: plan?.repartoSesiones }) ? { pagoUnico: true } : {}),
+    estadoCompra: s.estado,
     tipoPlan,
     ...(s.estado === 'CANCELADA' ? { cancelada: true } : {}),
     sesionesDelPlan: delPlan,
@@ -363,6 +373,7 @@ export interface PayloadMin {
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
       bonoSuscripcionId?: string | null;
+      bonoCicloAnterior?: boolean;
       /** `reservas.asistencia_origen` (`mapReserva`): con SISTEMA, un NO_ASISTIO es «sin comprobar», no una falta suya. */
       asistenciaOrigen?: string | null;
       /** Qué pasó con la sesión de una cancelada (solo en sus datos, lo decide el servidor). */
@@ -829,6 +840,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     posicionEspera: r.posicionEspera ?? undefined,
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
+    ...(r.bonoCicloAnterior ? { bonoCicloAnterior: true } : {}),
     ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
     ...(r.desenlace ? { desenlace: r.desenlace } : {}),
   }));
@@ -841,11 +853,12 @@ export function proyectarBonos(d: PayloadMin, ahora: number): Bono[] {
   // Las suscripciones que ya se renovaron alguna vez: desde entonces «de M» deja de ser verdad (renovar SUMA al mismo
   // bono). Se calcula aquí, una vez, para que la tarjeta, la ficha, Perfil y Bonos lo decidan igual sin pasarse recibos.
   const renovadas = new Set((socia.recibos ?? []).filter((r) => r.esRenovacion === true && r.suscripcionId).map((r) => r.suscripcionId as string));
+  const nombresTipo = new Map((d.tiposClase ?? []).map((t) => [t.id, t.nombre]));
   return (socia.suscripciones ?? []).map((s) => {
     const plan = planes.get(s.planId);
     const renovado = renovadas.has(s.id);
     return bonoDeSuscripcion(s, plan, ahora, {
-      renovado,
+      renovado, nombresTipo,
       precioPorClase: precioPorClaseDe(plan, renovado, (socia.recibos ?? []).filter((r) => r.suscripcionId === s.id)),
     });
   });

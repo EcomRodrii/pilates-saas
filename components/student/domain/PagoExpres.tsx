@@ -5,7 +5,7 @@ import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stri
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { codigoDeError, resumenMetodos, SIN_STRIPE_JS } from '@/lib/student/diagnostico-wallet';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
-import { estadoTrasError, mensajeTrasError } from '@/lib/billing/error-de-pago';
+import { estadoTrasError, mensajeTrasError, textoParaElla } from '@/lib/billing/error-de-pago';
 
 // Apple Pay / Google Pay con UN toque desde la pantalla «Reserva», como la referencia.
 //
@@ -95,7 +95,7 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
     onPagando(true);
     try {
       const { error: alRecoger } = await elements.submit();
-      if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(alRecoger.message ?? 'No se ha podido usar este método de pago. No te hemos cobrado nada.'); return; }
+      if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(textoParaElla(alRecoger, 'No se ha podido usar este método de pago.')); return; }
       const cobro = await crearCobro();
       if (!cobro.ok) { ev.paymentFailed({ reason: 'fail' }); onFallo(cobro.mensaje); cobro.luego?.(); return; }
       if (centimos(cobro.total) !== importe) {

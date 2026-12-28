@@ -53,6 +53,10 @@ export type CodigoReserva =
   // Gate de derechos (`crearReservaPublica`): rechazos ANTES de tocar el aforo.
   | 'sin-plan'
   | 'bono-no-cubre'
+  // Bono combinado: esa actividad ya está gastada, o el bono caduca antes de la clase, o ya caducó. El mensaje lo concreta.
+  | 'bolsa-agotada'
+  | 'bono-caduca-antes'
+  | 'bono-caducado'
   | 'max-simultaneas'
   // Tope de clases al día (studios.reserva_max_por_dia): el mensaje lleva la fecha.
   | 'max-por-dia'
@@ -88,7 +92,7 @@ const CODIGOS_DE_NEGOCIO: ReadonlySet<string> = new Set<CodigoReserva>([
   'ya-reservada', 'conflicto-horario', 'aforo-lleno', 'limite-semanal', 'limite-semanal-actividad', 'limite-mensual',
   'spot-ocupado', 'spot-no-disponible', 'sesion-no-encontrada', 'no-autorizado',
   'clase-cancelada', 'clase-ya-empezada', 'fuera-ventana-minima', 'fuera-ventana-maxima',
-  'sin-plan', 'bono-no-cubre', 'max-simultaneas', 'max-por-dia', 'necesita-autorizacion',
+  'sin-plan', 'bono-no-cubre', 'bolsa-agotada', 'bono-caduca-antes', 'bono-caducado', 'max-simultaneas', 'max-por-dia', 'necesita-autorizacion',
   'impago', 'estudio-cerrado', 'apertura-suave', 'faltan-preguntas', 'falta-firma', 'en-pausa',
 ]);
 
@@ -238,6 +242,9 @@ function desenlaceDeRechazo(codigo: string | undefined, mensaje: string | undefi
     case 'spot-no-disponible':
     case 'sin-plan':
     case 'bono-no-cubre':
+    case 'bolsa-agotada':
+    case 'bono-caduca-antes':
+    case 'bono-caducado':
     case 'max-simultaneas':
     case 'max-por-dia':
     case 'necesita-autorizacion':

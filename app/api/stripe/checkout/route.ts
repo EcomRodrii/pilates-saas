@@ -59,6 +59,8 @@ import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPod
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
+import { avisoPagoUnicoAlumna, pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
 import { correoParaElPago } from '@/lib/billing/correo-del-pago';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -76,6 +78,7 @@ import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apert
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -393,12 +396,24 @@ export async function POST(req: NextRequest) {
     }
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-        .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
+        .select('estado, plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
       if (errCuota) {
         return conCorsWidget(req, NextResponse.json({ error: 'No hemos podido comprobar tu plan. Inténtalo en un momento.' }, { status: 503 }));
       }
       if (!pagoOnlineDeRenovacionPermitido({ es_renovacion: true }, (cuota?.estado as string | null) ?? null)) {
         return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_EN_PAUSA, codigo: CODIGO_CUOTA_EN_PAUSA }, { status: 409 }));
+      }
+      // Un bono de pago único no lo recarga la base: cobrar su renovación sería cobrar sin dar nada. Igual que en
+      // `renovar-plan`, va antes de reutilizar o abrir cualquier sesión: la tarifa pudo pasar a repartir sesiones
+      // con el recibo ya emitido.
+      const pagoUnico = await renovacionDePagoUnico(admin, body.studioId, cuota);
+      if (pagoUnico === null) {
+        return conCorsWidget(req, NextResponse.json({ error: 'No hemos podido comprobar tu plan. Inténtalo en un momento.' }, { status: 503 }));
+      }
+      if (pagoUnico) {
+        const previo = await pagoPrevioDelRecibo(admin, body.studioId, body.reciboId, recibo, req.nextUrl.origin);
+        const { status, ...aviso } = avisoPagoUnicoAlumna(previo);
+        return conCorsWidget(req, NextResponse.json(aviso, { status }));
       }
     }
     // Se le está cobrando AHORA en la Caja (datáfono o Bizum del mostrador): lo mismo,
@@ -493,6 +508,10 @@ export async function POST(req: NextRequest) {
     }
     if (!plan.activo) {
       return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible' }, { status: 409 }));
+    }
+    const sinVenta = await rechazoDeVenta(admin, body.studioId, body.planId);
+    if (sinVenta) {
+      return conCorsWidget(req, NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status }));
     }
     // La identidad de la socia sale del JWT verificado, nunca del body — mismo
     // criterio que /api/public/checkout-embebido (auditoría 19-ago, c5539af3).

@@ -28,6 +28,7 @@
 // Puro, sin Supabase, para probarlo con node --test.
 
 import { cobroManualDeRecibo, PREFIJO_RECIBO_PENALIZACION, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
+import { esDePagoUnico } from '../bolsas.ts';
 import { renovacionDeCuotaEnEspera, tipoPlanEmbebido, type MotivoRenovacionEnEspera } from './renovacion-adoptable.ts';
 
 /**
@@ -51,7 +52,7 @@ export const COLUMNAS_COBRO_EN_MARCHA = [
 
 type ColumnaCobroEnMarcha = (typeof COLUMNAS_COBRO_EN_MARCHA)[number];
 
-type CuotaEmbebida = { estado?: string | null; fecha_fin?: string | null; planes_tarifa?: unknown };
+type CuotaEmbebida = { estado?: string | null; fecha_fin?: string | null; bolsas?: unknown; planes_tarifa?: unknown };
 
 export type FilaReciboRemesa = { id: string; estado: string | null } & { [K in ColumnaCobroEnMarcha]?: string | null } & {
   // Para no meter en la remesa la renovación de una cuota que no toca cobrar
@@ -63,7 +64,7 @@ export type FilaReciboRemesa = { id: string; estado: string | null } & { [K in C
 
 /** Lo que lee `dbLeerRecibosParaRemesa`: las columnas de «cobro en marcha» y la cuota del recibo. */
 export const SELECT_RECIBOS_REMESA =
-  `id, estado, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}, es_renovacion, tras_cancelar_cuota, suscripciones(estado, fecha_fin, planes_tarifa(tipo))`;
+  `id, estado, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}, es_renovacion, tras_cancelar_cuota, suscripciones(estado, fecha_fin, bolsas, planes_tarifa(tipo, reparto_sesiones))`;
 
 /**
  * Lo leído de la base justo antes de marcar. `ok: false` = no se pudo leer. `hoy`
@@ -92,6 +93,14 @@ export function renovacionEnEsperaDeFila(fila: FilaReciboRemesa, hoy: string): M
   }, hoy);
 }
 
+/** ¿Renovación de un bono de pago único? La base no lo recarga: domiciliarla sería cobrar sin dar nada. */
+export function renovacionPagoUnicoDeFila(fila: FilaReciboRemesa): boolean {
+  const cuota = Array.isArray(fila.suscripciones) ? fila.suscripciones[0] : fila.suscripciones;
+  if (!cuota || fila.es_renovacion !== true) return false;
+  const plan = (Array.isArray(cuota.planes_tarifa) ? cuota.planes_tarifa[0] : cuota.planes_tarifa) as { reparto_sesiones?: unknown } | null | undefined;
+  return esDePagoUnico(cuota.bolsas, { tipo: tipoPlanEmbebido(cuota.planes_tarifa), reparto: plan?.reparto_sesiones });
+}
+
 export function tieneCobroEnMarcha(fila: FilaReciboRemesa): boolean {
   return COLUMNAS_COBRO_EN_MARCHA.some(col => !!fila[col]);
 }
@@ -116,17 +125,20 @@ export interface RemesaSinCobroEnMarcha<R> {
   fueraSinComprobar: number;
   /** La renovación de una cuota que todavía no toca cobrar (`renovacionEnEsperaDeFila`). */
   fueraRenovacionEnEspera?: number;
+  /** La renovación de un bono de pago único: no se cobra por ninguna vía. */
+  fueraPagoUnico?: number;
 }
 
 export function recibosSinCobroEnMarcha<R extends { id: string }>(
   recibos: readonly R[], lectura: LecturaRecibosRemesa,
 ): RemesaSinCobroEnMarcha<R> {
-  const out: RemesaSinCobroEnMarcha<R> = { entran: [], fueraCobroEnMarcha: 0, fueraYaNoPendientes: 0, fueraSinComprobar: 0, fueraRenovacionEnEspera: 0 };
+  const out: RemesaSinCobroEnMarcha<R> = { entran: [], fueraCobroEnMarcha: 0, fueraYaNoPendientes: 0, fueraSinComprobar: 0, fueraRenovacionEnEspera: 0, fueraPagoUnico: 0 };
   for (const r of recibos) {
     if (!lectura.ok) { out.fueraSinComprobar++; continue; }
     const fila = lectura.filas.get(r.id);
     if (!fila || fila.estado !== 'PENDIENTE') out.fueraYaNoPendientes++;
     else if (tieneCobroEnMarcha(fila) || reciboSinReintentosSinCuota(fila)) out.fueraCobroEnMarcha++;
+    else if (renovacionPagoUnicoDeFila(fila)) out.fueraPagoUnico = (out.fueraPagoUnico ?? 0) + 1;
     else if (lectura.hoy && renovacionEnEsperaDeFila(fila, lectura.hoy)) out.fueraRenovacionEnEspera = (out.fueraRenovacionEnEspera ?? 0) + 1;
     else out.entran.push(r);
   }
@@ -145,6 +157,10 @@ export function avisoCobrosEnMarchaFueraDeRemesa(f: Omit<RemesaSinCobroEnMarcha<
   const enEspera = f.fueraRenovacionEnEspera ?? 0;
   if (enEspera > 0) {
     partes.push(`${recibos(enEspera)} no ${enEspera === 1 ? 'entra' : 'entran'}: ${enEspera === 1 ? 'es la renovación' : 'son renovaciones'} de una cuota que todavía no toca cobrar (sin vencer, en pausa o cancelada).`);
+  }
+  const unico = f.fueraPagoUnico ?? 0;
+  if (unico > 0) {
+    partes.push(`${recibos(unico)} no ${unico === 1 ? 'entra: es la renovación de un bono' : 'entran: son renovaciones de bonos'} de pago único, que no se renueva.`);
   }
   if (f.fueraSinComprobar > 0) {
     partes.push(`${recibos(f.fueraSinComprobar)} no ${f.fueraSinComprobar === 1 ? 'entra' : 'entran'}: no hemos podido comprobar si ya se ${f.fueraSinComprobar === 1 ? 'está' : 'están'} cobrando. Vuelve a prepararlo en un momento.`);
@@ -166,7 +182,8 @@ export type ResultadoMarca = { ok: true; idsActualizados: string[] } | { ok: fal
 /** El marcado devuelve, por id, el día de cargo que fijó la base de datos. */
 export type ResultadoMarcaRemesa =
   | { ok: true; idsActualizados: string[]; cargoPedidoPara: ReadonlyMap<string, string | null> }
-  | { ok: false };
+  // `sinConfirmar`: se perdió la respuesta; la base pudo marcarlos.
+  | { ok: false; sinConfirmar?: boolean };
 
 /** Acceso a datos y generación del fichero, inyectados para probar el orden sin Supabase. */
 export interface IoRemesa {
@@ -179,8 +196,8 @@ export interface IoRemesa {
 }
 
 export type ResultadoRemesa =
-  /** El marcado dio error: no se tocó nada y no hay fichero. */
-  | { paso: 'SIN_MARCAR' }
+  /** El marcado dio error: no hay fichero. Sin `sinConfirmar`, no se tocó nada. */
+  | { paso: 'SIN_MARCAR'; sinConfirmar?: true }
   /** Ninguno seguía pendiente al marcar: no hay fichero. */
   | { paso: 'NINGUNO_PENDIENTE'; caidos: number }
   /** Fichero con `ids`, todos marcados EN_CURSO, y el día de cargo que lleva. `caidos`: los que se quedaron fuera al marcar. */
@@ -192,7 +209,7 @@ export type ResultadoRemesa =
 
 export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa): Promise<ResultadoRemesa> {
   const marca = await io.marcar([...candidatos]);
-  if (!marca.ok) return { paso: 'SIN_MARCAR' };
+  if (!marca.ok) return marca.sinConfirmar ? { paso: 'SIN_MARCAR', sinConfirmar: true } : { paso: 'SIN_MARCAR' };
   const marcados = new Set(marca.idsActualizados);
   const ids = candidatos.filter(id => marcados.has(id));
   const caidos = candidatos.length - ids.length;
@@ -217,11 +234,28 @@ export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa
   return { paso: 'LISTA', xml, ids, caidos, fechaCargo };
 }
 
-/** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */
-export function avisoXmlFallido(sinDeshacer: number): string {
-  if (sinDeshacer === 0) return 'No se pudo generar el fichero de la remesa. Los recibos siguen pendientes: inténtalo de nuevo.';
-  return `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. Usa «No llegó a ir al banco» en ${sinDeshacer === 1 ? 'él' : 'ellos'} para devolverlos a pendientes, y no los subas ni los cobres por otro lado.`;
+/** Fin de la remesa, con el fichero ya descargado. Sin constancia confirmada puede haberse guardado o no: ni se
+ *  repite ni se devuelven sus recibos, que podrían cargarse dos veces. */
+export function avisoFicheroDescargado(resumen: string, conConstancia: boolean): string {
+  if (conConstancia) return `${resumen} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
+  return `${resumen} No se ha podido confirmar que se guardara su constancia. Conserva el fichero, no generes otro ni devuelvas esos recibos a pendientes. Mira en «Remesas y banco»: si aparece, sigue desde ahí; si no aparece, concilia esos cobros uno a uno con tu banco.`;
 }
+
+/** Lo que dice la pantalla cuando el marcado no contesta que sí. No se deshace solo: no se sabe qué quedó escrito. */
+export function avisoSinMarcar(sinConfirmar: boolean): string {
+  if (!sinConfirmar) return 'No se pudo preparar la remesa. Inténtalo de nuevo.';
+  return 'No sabemos si los recibos han quedado como enviados al banco: este intento no ha generado ningún fichero. No repitas la remesa ni uses «No llegó a ir al banco» solo porque un recibo salga como enviado, puede ir en el fichero de otra remesa: concílialos uno a uno con tus ficheros y tu banco.';
+}
+
+/** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */
+export function avisoXmlFallido(sinDeshacer: number, cuales: readonly string[] = []): string {
+  if (sinDeshacer === 0) return 'No se pudo generar el fichero de la remesa. Los recibos siguen pendientes: inténtalo de nuevo.';
+  const quedan = `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. No los subas ni los cobres por otro lado.`;
+  // Solo se manda devolver lo que se puede señalar: sin nombrarlos, se confundirían con los de otra remesa.
+  if (cuales.length !== sinDeshacer || sinDeshacer > MAX_RECIBOS_NOMBRADOS) return `${quedan} No devuelvas a pendientes ningún recibo que no sepas que es de este intento: concílialos a mano con tus ficheros y tu banco.`;
+  return `${quedan} Devuelve a pendientes con «No llegó a ir al banco» solo ${sinDeshacer === 1 ? 'este' : 'estos'}: ${cuales.join('; ')}.`;
+}
+const MAX_RECIBOS_NOMBRADOS = 10;
 
 // ── Vista previa ─────────────────────────────────────────────────────────────
 
@@ -237,7 +271,9 @@ export type MotivoFueraDeRemesa =
   /** No se pudo comprobar: fuera, por si acaso. */
   | 'SIN_COMPROBAR'
   /** La renovación de una cuota que aún no toca cobrar: cuál, en `detalle`. */
-  | 'RENOVACION_EN_ESPERA';
+  | 'RENOVACION_EN_ESPERA'
+  /** La renovación de un bono de pago único. */
+  | 'PAGO_UNICO';
 
 const DETALLE_COBRO_EN_MARCHA: Record<ColumnaCobroEnMarcha, string> = {
   proximo_reintento: 'se cobra solo con su tarjeta o domiciliación',
@@ -258,6 +294,7 @@ export const TEXTO_MOTIVO_FUERA: Record<Exclude<MotivoFueraDeRemesa, 'COBRO_EN_M
   PENALIZACION_SIN_APROBAR: 'es una penalización sin el cobro aprobado',
   YA_NO_PENDIENTE: 'ya no está pendiente',
   SIN_COMPROBAR: 'no hemos podido comprobar si ya se está cobrando',
+  PAGO_UNICO: 'es la renovación de un bono de pago único, que no se renueva',
 };
 
 export interface VistaPreviaRemesa<R> {
@@ -303,6 +340,7 @@ export function vistaPreviaRemesa<R extends { id: string; socioId: string | null
     if (columna) { out.fuera.push({ recibo: r, motivo: 'COBRO_EN_MARCHA', detalle: DETALLE_COBRO_EN_MARCHA[columna] }); continue; }
     // Misma regla que al generar: un recibo marcado «sin reintentos» sin cuota no entra, y la vista previa no lo suma al total.
     if (reciboSinReintentosSinCuota(fila)) { out.fuera.push({ recibo: r, motivo: 'REVISION_PENDIENTE', detalle: TEXTO_MOTIVO_FUERA.REVISION_PENDIENTE }); continue; }
+    if (renovacionPagoUnicoDeFila(fila)) { out.fuera.push({ recibo: r, motivo: 'PAGO_UNICO', detalle: TEXTO_MOTIVO_FUERA.PAGO_UNICO }); continue; }
     const espera = p.cobrosEnMarcha.hoy ? renovacionEnEsperaDeFila(fila, p.cobrosEnMarcha.hoy) : null;
     if (espera) { out.fuera.push({ recibo: r, motivo: 'RENOVACION_EN_ESPERA', detalle: DETALLE_RENOVACION_EN_ESPERA[espera] }); continue; }
     out.entran.push(r);

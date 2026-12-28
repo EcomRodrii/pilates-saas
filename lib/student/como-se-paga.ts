@@ -12,6 +12,10 @@ interface BonoMin { nombre: string; creditosTotales: number; creditosUsados: num
  */
 export { esCuota };
 
+/** Su bono no paga esta clase: el motivo exacto (`porQueNoCubreSuBono`) o, si solo se sabe que no, el de siempre. */
+type NoCubre = boolean | string | null;
+const razonDe = (n: NoCubre): string | null => (typeof n === 'string' ? n : n ? 'Tu bono no incluye este tipo de clase' : null);
+
 /** Sin límite y sin ser cuota: un bono ilimitado (p. ej. anual). No gasta sesiones, pero tampoco es «tu cuota». */
 function ilimitadoNoCuota(bono: BonoMin | null): boolean {
   return !!bono && !Number.isFinite(bono.creditosTotales) && !esCuota(bono);
@@ -37,7 +41,7 @@ function ilimitadoNoCuota(bono: BonoMin | null): boolean {
 export function comoSePaga(
   clase: ClaseMin,
   bono: BonoMin | null,
-  bonoNoCubre: boolean,
+  bonoNoCubre: NoCubre,
 ): { texto: string; tono: TonoPago } {
   // Una cuota la cubre y no gasta ningún bono. «Mensualidad» se queda: es la palabra que fija la hoja
   // (student-auditoria) y la que ya leen las alumnas; los textos nuevos dicen «cuota».
@@ -56,10 +60,11 @@ export function comoSePaga(
       tono: 'ok',
     };
   }
-  if (bonoNoCubre) {
+  const razon = razonDe(bonoNoCubre);
+  if (razon) {
     return clase.sinPrecioSuelto
-      ? { texto: 'Tu bono no incluye este tipo de clase, y esta solo se reserva con bono.', tono: 'bloqueo' }
-      : { texto: `Tu bono no incluye este tipo de clase: se cobra como suelta, ${euros(clase.precioSuelto)}.`, tono: 'coste' };
+      ? { texto: `${razon}, y esta solo se reserva con bono.`, tono: 'bloqueo' }
+      : { texto: `${razon}: se cobra como suelta, ${euros(clase.precioSuelto)}.`, tono: 'coste' };
   }
   return clase.sinPrecioSuelto
     ? { texto: 'Esta clase solo se reserva con bono o cuota.', tono: 'bloqueo' }
@@ -156,9 +161,10 @@ export function precioDeCuota(importe: number, meses: number): string {
 }
 
 /** La nota de la hoja para cada caso (el tono es el de `CARA`). */
-export function notaSinBono(c: ComoVieneSinBono, bonoNoCubre: boolean): { texto: string; tono: TonoPago } {
+export function notaSinBono(c: ComoVieneSinBono, bonoNoCubre: NoCubre): { texto: string; tono: TonoPago } {
   const cuota = c.caso === 'PAGA_AQUI' ? c.cuotaCadaMeses : undefined;
-  const necesita = bonoNoCubre ? 'Tu bono no incluye este tipo de clase.' : `Para esta clase necesitas ${cuota ? 'una cuota' : 'un bono'}.`;
+  const razon = razonDe(bonoNoCubre);
+  const necesita = razon ? `${razon}.` : `Para esta clase necesitas ${cuota ? 'una cuota' : 'un bono'}.`;
   switch (c.caso) {
     case 'PIDE_BONO_EN_ESTUDIO':
       if (c.motivo === 'precio-especial') return { texto: 'Esta clase tiene un precio especial: resérvala en el estudio.', tono: 'bloqueo' };

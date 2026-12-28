@@ -195,14 +195,14 @@ export function construirSlots(entrada: EntradaConstruirSlots): ReservaSlot[] {
         abreEl: apertura
           ? aperturaPendiente(s.inicio, nowMs, heredaOverride(s.tipo?.reservaAntelacionMaximaDias, apertura.dias), apertura.hora)
           : null,
-        precio: precioDeCobertura(cobertura(s.tipoClaseId)),
+        precio: precioDeCobertura(cobertura(s.tipoClaseId, s.inicio)),
         // Lo que de verdad cierra "nunca llegar al checkout sin saber qué
         // reservas": de qué bono sale y cuánto queda después. La ficha lo dice
         // en dos sitios (F4 del rediseño): en corto junto a las plazas, y en
         // largo solo cuando añade algo (ver `notaCobertura`).
-        coberturaCorta: textoCoberturaCorto(cobertura(s.tipoClaseId)),
-        coberturaTexto: notaCobertura(cobertura(s.tipoClaseId)),
-        pagoPrevisto: pagoPrevisto(cobertura(s.tipoClaseId)),
+        coberturaCorta: textoCoberturaCorto(cobertura(s.tipoClaseId, s.inicio)),
+        coberturaTexto: notaCobertura(cobertura(s.tipoClaseId, s.inicio)),
+        pagoPrevisto: pagoPrevisto(cobertura(s.tipoClaseId, s.inicio)),
       } satisfies ReservaSlot;
     });
 }

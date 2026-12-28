@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Suscripcion, PlanTarifa, TipoPlan } from '@/lib/types';
+import { bolsaDe, esRechazoDeBonoCombinado, porQueNoPaga } from './bolsas.ts';
 import { hoyEnEstudio } from './utils.ts';
 
 // ── ¿Este plan cubre ESTA clase? ─────────────────────────────────────────────
@@ -46,6 +47,20 @@ export function planLimitaSemanaDeClase(plan: PlanTarifa, tipoClaseId?: string |
   return (plan.limiteSemanal ?? 0) > 0 && planCubreTipoClase(plan, tipoClaseId);
 }
 
+// ¿Puede ESTE bono pagar esa clase? Sin bolsas, la regla de siempre: la cobertura de la tarifa y que no haya caducado HOY.
+// Con bolsas (bono combinado), que le quede de esa actividad y que siga vivo el día de LA CLASE. Espejo de
+// `bono_paga_clase` (migr 20261228120000), que es quien manda.
+function bonoPagaClase(
+  s: Suscripcion, plan: PlanTarifa, hoyISO: string, tipoClaseId: string | null | undefined, diaClaseISO: string | null | undefined,
+): boolean {
+  if (s.bolsas) return porQueNoPaga({ bolsas: s.bolsas, fechaFin: s.fechaFin }, { tipoClaseId, hoyISO, diaClaseISO }) === null;
+  return planCubreTipoClase(plan, tipoClaseId) && (!s.fechaFin || s.fechaFin >= hoyISO);
+}
+
+/** Acotado a unas actividades: se gasta antes que el que vale para todo. Un bono combinado siempre lo está. */
+export const esBonoAcotado = (s: Pick<Suscripcion, 'bolsas'>, plan: Pick<PlanTarifa, 'tiposClaseIds'> | undefined): boolean =>
+  !!s.bolsas || (plan?.tiposClaseIds?.length ?? 0) > 0;
+
 // Encuentra la suscripción activa de bono/puntual de la socia sobre la que se
 // descuenta o devuelve una sesión. Devuelve null si no aplica (sin suscripción
 // activa, plan no de sesiones, o saldo no gestionado por sesiones).
@@ -59,10 +74,12 @@ export function bonoConsumible(
   // con un "Bono Reformer" y un "Bono Mat" a la vez se descontaría del que
   // caduque antes, aunque no fuera el que cubre la clase.
   tipoClaseId?: string | null,
+  // El día de la clase. Solo lo mira un bono combinado: la clase tiene que caer dentro de su caducidad.
+  diaClaseISO?: string | null,
 ): { suscripcion: Suscripcion; plan: PlanTarifa; sesionesRestantes: number } | null {
   return elegirBono(socioId, suscripciones, planesTarifa, hoyISO, tipoClaseId,
     // Para CONSUMIR hace falta que quede algo que descontar.
-    (restantes) => restantes > 0);
+    (restantes) => restantes > 0, diaClaseISO);
 }
 
 // I-5: el espejo de `bonoConsumible` para DEVOLVER. Parece el mismo problema y
@@ -86,7 +103,8 @@ export function bonoDevolvible(
   return elegirBono(socioId, suscripciones, planesTarifa, hoyISO, tipoClaseId,
     // Para DEVOLVER hace falta sitio por debajo del total del plan. Un plan sin
     // `sesiones` (saldo no acotado) siempre admite la devolución.
-    (restantes, plan) => restantes < (plan.sesiones ?? Number.POSITIVE_INFINITY));
+    // Un bono combinado no entra: sin saber de qué bolsa salió, devolverle una sesión sería inventársela.
+    (restantes, plan, s) => !s.bolsas && restantes < (plan.sesiones ?? Number.POSITIVE_INFINITY));
 }
 
 // El cuerpo común. Lo único que cambia entre consumir y devolver es qué hace
@@ -99,7 +117,8 @@ function elegirBono(
   planesTarifa: PlanTarifa[],
   hoyISO: string,
   tipoClaseId: string | null | undefined,
-  esApto: (sesionesRestantes: number, plan: PlanTarifa) => boolean,
+  esApto: (sesionesRestantes: number, plan: PlanTarifa, s: Suscripcion) => boolean,
+  diaClaseISO?: string | null,
 ): { suscripcion: Suscripcion; plan: PlanTarifa; sesionesRestantes: number } | null {
   // ⚠️ LA MENSUAL GANA. `lib/reservar/cobertura.ts:112` lo dice desde que existe
   // («si la cubre, no se le descuenta ninguna sesión de bono, y decirle "te
@@ -156,12 +175,11 @@ function elegirBono(
     // solo error por ningún lado.
     // Para DEVOLVER la aptitud es la CONTRARIA (hace falta hueco, no saldo), y
     // usar la de consumir para las dos cosas era el bug I-5.
-    if (!esApto(s.sesionesRestantes, plan)) return false;
-    if (!planCubreTipoClase(plan, tipoClaseId)) return false;
-    // Vigente: mismo criterio que tieneEntitlementActivo. Un bono ACTIVA pero
+    if (!esApto(s.sesionesRestantes, plan, s)) return false;
+    // Cubre la clase y está vigente: mismo criterio que tieneEntitlementActivo. Un bono ACTIVA pero
     // CADUCADO (fechaFin < hoy) NO se consume ni se devuelve — antes se descontaba
     // igual cuando la política del estudio no exigía plan (se saltaba esa puerta).
-    return !s.fechaFin || s.fechaFin >= hoyISO;
+    return bonoPagaClase(s, plan, hoyISO, tipoClaseId, diaClaseISO);
   });
   if (candidatas.length === 0) return null;
   // Con varias activas, elección DETERMINISTA (antes cogía la primera que devolvía
@@ -172,7 +190,7 @@ function elegirBono(
   // si cambia uno, cambia el otro, o el panel anunciaría un bono y el servidor
   // descontaría otro.
   const planDe = (s: Suscripcion) => planesTarifa.find(p => p.id === s.planId);
-  const especificidad = (s: Suscripcion) => ((planDe(s)?.tiposClaseIds?.length ?? 0) > 0 ? 0 : 1);
+  const especificidad = (s: Suscripcion) => (esBonoAcotado(s, planDe(s)) ? 0 : 1);
   candidatas.sort((a, b) => {
     const ea = especificidad(a);
     const eb = especificidad(b);
@@ -183,7 +201,8 @@ function elegirBono(
   });
   const sus = candidatas[0];
   const plan = planesTarifa.find(p => p.id === sus.planId)!;
-  return { suscripcion: sus, plan, sesionesRestantes: sus.sesionesRestantes! };
+  // Con bolsas, lo que le queda PARA ESTA CLASE: el total incluye sesiones de otras actividades.
+  return { suscripcion: sus, plan, sesionesRestantes: sus.bolsas ? bolsaDe(sus.bolsas, tipoClaseId)!.restantes : sus.sesionesRestantes! };
 }
 
 // Nuevo saldo tras consumir una sesión (nunca baja de 0) y si el bono queda
@@ -212,13 +231,19 @@ export function tieneEntitlementActivo(
   // Con una clase concreta delante, un plan que no la cubra no vale (un bono de
   // Reformer no da derecho a reservar Mat). Sin ella se responde por el plan.
   tipoClaseId?: string | null,
+  // El día de la clase: solo lo mira un bono combinado (ver `bonoConsumible`).
+  diaClaseISO?: string | null,
 ): boolean {
   return suscripciones.some(sus => {
     if (sus.socioId !== socioId || sus.estado !== 'ACTIVA') return false;
     const plan = planesTarifa.find(p => p.id === sus.planId);
     if (!plan) return false;
-    if (!planCubreTipoClase(plan, tipoClaseId)) return false;
     const vigente = !sus.fechaFin || sus.fechaFin >= hoyISO;
+    // Sin una clase delante se responde por el bono entero: le queda algo y no ha caducado.
+    if (sus.bolsas) {
+      return tipoClaseId || diaClaseISO ? bonoPagaClase(sus, plan, hoyISO, tipoClaseId, diaClaseISO) : vigente && (sus.sesionesRestantes ?? 0) > 0;
+    }
+    if (!planCubreTipoClase(plan, tipoClaseId)) return false;
     if (plan.tipo === 'MENSUAL') return vigente;
     return (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') && (sus.sesionesRestantes ?? 0) > 0 && vigente;
   });
@@ -266,14 +291,16 @@ export function saldoSesionesBono(
     if (s.socioId !== socioId || s.estado !== 'ACTIVA' || s.sesionesRestantes === null) continue;
     const plan = planesTarifa.find(p => p.id === s.planId);
     if (!plan || (plan.tipo !== 'BONO' && plan.tipo !== 'PUNTUAL')) continue;
-    if (!planCubreTipoClase(plan, tipoClaseId)) continue;
+    const bolsa = s.bolsas && tipoClaseId ? bolsaDe(s.bolsas, tipoClaseId) : null;
+    if (s.bolsas ? !!tipoClaseId && !bolsa : !planCubreTipoClase(plan, tipoClaseId)) continue;
     // Mismo criterio de vigencia que `bonoConsumible`/`tieneEntitlementActivo`:
     // un bono caducado no se puede gastar, así que no es saldo.
     if (s.fechaFin && s.fechaFin < hoyISO) continue;
-    restantes += s.sesionesRestantes;
+    restantes += bolsa ? bolsa.restantes : s.sesionesRestantes;
     // Sin `sesiones` en el plan no hay total conocido; se usa lo que le queda
-    // para no inventar un denominador menor que el numerador.
-    total += plan.sesiones ?? s.sesionesRestantes;
+    // para no inventar un denominador menor que el numerador. Un bono combinado
+    // cuenta lo que COMPRÓ: la tarifa puede haber cambiado después.
+    total += bolsa ? bolsa.sesiones : s.bolsas ? s.bolsas.reduce((n, b) => n + b.sesiones, 0) : plan.sesiones ?? s.sesionesRestantes;
     bonos += 1;
   }
   return bonos > 0 ? { restantes, total, bonos } : null;
@@ -594,7 +621,7 @@ export const ERROR_BONO_NO_CUBRE = 'Tu bono no incluye este tipo de clase';
  * donde no toca.
  */
 export function seArreglaComprando(mensajeError: string): boolean {
-  return mensajeError.includes(ERROR_SIN_PLAN) || mensajeError.includes(ERROR_BONO_NO_CUBRE);
+  return mensajeError.includes(ERROR_SIN_PLAN) || mensajeError.includes(ERROR_BONO_NO_CUBRE) || esRechazoDeBonoCombinado(mensajeError);
 }
 
 /**
@@ -654,7 +681,7 @@ export function cuotaDeBajaParaEsaClase(
   if (cuotas.length === 0 || !cuotas.every(s => s.bajaAlVencer && s.fechaFin && s.fechaFin < diaClaseISO)) return null;
   return {
     ultimoDia: cuotas.map(s => s.fechaFin as string).sort().reverse()[0],
-    bono: bonoConsumible(socioId, suscripciones.filter(s => !esCuota(s)), planesTarifa, hoyISO, tipoClaseId),
+    bono: bonoConsumible(socioId, suscripciones.filter(s => !esCuota(s)), planesTarifa, hoyISO, tipoClaseId, diaClaseISO),
   };
 }
 

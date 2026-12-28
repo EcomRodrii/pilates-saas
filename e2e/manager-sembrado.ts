@@ -144,6 +144,7 @@ export async function montar(page: Page, opciones: {
       if (r.request().method() === 'PATCH') { Object.assign(estudio, apuntar('studios', r)); return json(r, [{ id: STUDIO }]); }
       return json(r, r.request().headers().accept?.includes('vnd.pgrst.object') ? estudio : [estudio]);
     });
+    await page.route('**/rest/v1/salas**', (r) => json(r, [{ id: 'sala-1', nombre: 'Sala Reformer', capacidad: 8 }]));
     await page.route('**/rest/v1/studio_horario**', (r) => {
       if (r.request().method() === 'POST') { semana = apuntar('studio_horario', r); return json(r, semana.map((d) => ({ dia_semana: d.dia_semana })), 201); }
       return json(r, semana);

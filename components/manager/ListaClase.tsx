@@ -23,6 +23,7 @@ import { HojaAcciones, type AccionHoja } from './hojas';
 import { Abriendo, Cabecera, cuandoEs, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
+import { HojaAforo } from './HojaAforo';
 import { AnadirPersona } from './AnadirPersona';
 import { QuienLaDa } from './QuienLaDa';
 import { SinPlaza } from './SinPlaza';
@@ -62,6 +63,7 @@ export function ListaClase() {
   const [quitar, setQuitar] = useState<AlumnaEnLista | null>(null);
   const [escaner, setEscaner] = useState(false);
   const [mover, setMover] = useState(false);
+  const [aforo, setAforo] = useState(false);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
@@ -207,6 +209,11 @@ export function ListaClase() {
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
+      {puedeMover && clase.aforo != null && (
+        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setAforo(true)}>
+          Aforo: {clase.aforo} {clase.aforo === 1 ? 'plaza' : 'plazas'} · Cambiar
+        </button>
+      )}
       {puedeEscanear && (
         <button type="button" className="gm-boton gm-ancho" onClick={() => setEscaner(true)}>
           <QrCode aria-hidden size={20} />
@@ -351,6 +358,15 @@ export function ListaClase() {
         <HojaClase
           modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
           alCerrar={() => setMover(false)}
+          alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
+        />
+      )}
+
+      {equipo && (
+        <HojaAforo
+          clase={aforo && clase.aforo != null ? { sesionId, titulo: `${clase.tipo} · ${sub}`, aforo: clase.aforo } : null}
+          alCerrar={() => setAforo(false)}
+          alCaducar={alCaducar}
           alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
         />
       )}

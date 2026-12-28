@@ -66,7 +66,7 @@ const fuente = readFileSync(new URL('../db/supabase-data-admin.ts', import.meta.
 
 test('la reserva mira antes si ya estaba y no lo anota como intento fallido', () => {
   const cuerpo = fuente.slice(fuente.indexOf('export async function crearReservaPublica('));
-  assert.match(cuerpo.slice(0, cuerpo.indexOf('topesDeReservaTS(')), /const ya = await yaApuntada\(admin, params\);\s+if \(ya\) return ya;\s+const tieneAlgunPlan[\s\S]{0,300}?registrarIntentoFallido\(/);
+  assert.match(cuerpo.slice(0, cuerpo.indexOf('topesDeReservaTS(')), /const ya = await yaApuntada\(admin, params\);\s+if \(ya\) return ya;\s+const combinado = rechazoDeBonoCombinado\([\s\S]{0,300}?registrarIntentoFallido\(/);
   assert.match(cuerpo, /includes\('SIN_ENTITLEMENT'\)\) \{\s+const ya = await yaApuntada\(admin, params\);\s+if \(ya\) return ya;\s+registrarIntentoFallido\(/);
 });
 

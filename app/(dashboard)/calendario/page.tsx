@@ -2896,7 +2896,7 @@ export default function Calendario() {
             // La clase suelta del mostrador lleva el id de la reserva (`crearReservaMostrador`).
             claseSuelta: suscripciones.some(x => x.id === `sus-suelta-${r.id}`),
             cobertura: coberturaDeClase({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId, precioClaseSuelta: null, diaClaseISO: hoyEnEstudio(new Date(sesionActual.inicio)) }),
-            pagoCon: pagoConocido(r.bonoSuscripcionId, suscripciones, planesTarifa, todayStr),
+            pagoCon: pagoConocido(r.bonoSuscripcionId, suscripciones, planesTarifa, todayStr, sesionActual.tipoClaseId),
             bonoAgotado: bonoAgotadoQueCubre({ socioId: r.socioId, suscripciones, planesTarifa, hoyISO: todayStr, tipoClaseId: sesionActual.tipoClaseId }),
           })
           : null,

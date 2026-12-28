@@ -7,6 +7,8 @@ import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
+import { avisoPagoUnicoAlumna, pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
 import { cancelarPagoPorConfirmar, PI_CON_DINERO } from '@/lib/billing/confirmacion-pago';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
   try {
     const socioId = await socioAutenticado(usuario.userId, studioId);
     const { data: recibo, error } = await admin.from('recibos')
-      .select('socio_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id, cobro_off_session_clave, cobro_mostrador_pi, confirmacion_pendiente_desde, stripe_payment_intent_id')
+      .select('socio_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id, cobro_off_session_clave, cobro_mostrador_pi, confirmacion_pendiente_desde, stripe_payment_intent_id, checkout_session_id, cobro_mostrador_checkout_session_id')
       .eq('id', reciboId).eq('studio_id', studioId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!recibo || !socioId || recibo.socio_id !== socioId) return NextResponse.json({ error: 'Recibo no encontrado' }, { status: 404 });
@@ -41,13 +43,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Este pago ya no está por confirmar.' }, { status: 409 });
     }
     if (recibo.cobro_off_session_clave || recibo.cobro_mostrador_pi) return NextResponse.json({ estado: 'procesando' });
+    let renovada: { plan_id?: unknown; bolsas?: unknown } | null = null;
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: e2 } = await admin.from('suscripciones')
-        .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', studioId).maybeSingle();
+        .select('estado, plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', studioId).maybeSingle();
       if (e2) throw new Error(e2.message);
       if (!pagoOnlineDeRenovacionPermitido({ es_renovacion: true }, (cuota?.estado as string | null) ?? null)) {
         return NextResponse.json({ error: 'Tu plan está en pausa: no se cobra.' }, { status: 409 });
       }
+      renovada = cuota;
     }
     const { data: studio, error: e3 } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
     if (e3) throw new Error(e3.message);
@@ -58,6 +62,17 @@ export async function POST(req: NextRequest) {
     const pi = await stripe.paymentIntents.retrieve(piId, {}, { stripeAccount: cuenta });
     if (pi.metadata?.reciboId !== reciboId) return NextResponse.json({ error: 'Este pago no corresponde a este recibo.' }, { status: 409 });
     if (PI_CON_DINERO.has(pi.status)) return NextResponse.json({ estado: 'procesando' });
+
+    // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. Ni se cancela ni se suelta nada, y
+    // antes de contestar se miran TODOS los pagos del recibo: otro intento (un checkout) pudo cobrarlo.
+    if (renovada) {
+      const pagoUnico = await renovacionDePagoUnico(admin, studioId, renovada);
+      if (pagoUnico === null) throw new Error('No se ha podido comprobar la tarifa');
+      if (pagoUnico) {
+        const { status, ...aviso } = avisoPagoUnicoAlumna(await pagoPrevioDelRecibo(admin, studioId, reciboId, recibo, req.nextUrl.origin));
+        return NextResponse.json(aviso, { status });
+      }
+    }
 
     const soltar = async () => {
       const { error: e4 } = await admin.from('recibos').update({ stripe_payment_intent_id: null })
@@ -82,6 +97,7 @@ export async function POST(req: NextRequest) {
     if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
     return NextResponse.json({ estado: 'confirmar', clientSecret: pi.client_secret, paymentMethodId });
   } catch (err) {
-    return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido preparar el pago. Inténtalo en un momento.');
+    // No se sabe en qué quedó un pago ya iniciado: nunca se invita a repetirlo.
+    return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido comprobar tu pago. No vuelvas a pagar: espera unos minutos y míralo otra vez.');
   }
 }

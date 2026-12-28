@@ -7,8 +7,8 @@ import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { uid } from '@/lib/utils';
 import { cambiosDeCliente, type DatosCliente } from '@/lib/gestion/clientes-reglas';
 
-// Dar de alta y editar a un cliente desde Tentare Manager: nombre, correo y teléfono. Nada más: ni su bono o cuota, ni
-// cobros, ni salud, ni el NIF.
+// Dar de alta y editar a un cliente desde Tentare Manager: nombre, correo, teléfono y, al editar, el género. Ni su bono o
+// cuota, ni cobros, ni salud. El NIF va por su ruta de siempre (`/api/socios/[id]/nif`), que comprueba el rol.
 //
 // ⚠️ Service-role: aquí no frena la RLS. Quien llama ya ha comprobado `puedeGestionarClientas`, y todo va acotado al
 // `studioId` de la sesión. Se repite a mano lo que en el panel hacen el formulario y la base: el trigger de «no admitir
@@ -77,7 +77,7 @@ export async function crearCliente(quien: Quien, c: { id: string; datos: DatosCl
 export async function editarCliente(quien: Quien, c: { id: string; datos: Partial<DatosCliente> }): Promise<Guardado> {
   const db = admin();
   const noEsta = { ok: false, status: 404, error: 'No encontramos a esa persona en este estudio.' } as const;
-  const { data: antes, error } = await db.from('socios').select('nombre, apellidos, email, telefono')
+  const { data: antes, error } = await db.from('socios').select('nombre, apellidos, email, telefono, genero')
     .eq('id', c.id).eq('studio_id', quien.studioId).is('borrado_en', null).maybeSingle();
   if (error) throw error;
   if (!antes) return noEsta;

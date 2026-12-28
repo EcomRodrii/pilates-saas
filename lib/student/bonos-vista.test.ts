@@ -143,7 +143,8 @@ test('el payload trae lo que el héroe y la cuota necesitan: el bono que pagó c
         { id: 'q1', planId: 'pm', estado: 'ACTIVA', fechaInicio: '2026-10-01', fechaFin: '2026-11-01', sesionesRestantes: null, bajaAlVencer: true },
       ],
       recibos: [{ id: 'r1', estado: 'COBRADO', importe: 96, suscripcionId: 'b1' }],
-      reservas: [{ id: 'res', sesionId: 's1', socioId: 'soc', estado: 'CONFIRMADA', creadoEn: '2026-10-02T09:00:00Z', posicionEspera: null, bonoSuscripcionId: 'b1' }],
+      reservas: [{ id: 'res', sesionId: 's1', socioId: 'soc', estado: 'CONFIRMADA', creadoEn: '2026-10-02T09:00:00Z', posicionEspera: null, bonoSuscripcionId: 'b1' },
+        { id: 'otra', sesionId: 's2', socioId: 'soc', estado: 'CONFIRMADA', creadoEn: '2026-09-02T09:00:00Z', posicionEspera: null, bonoSuscripcionId: 'b1', bonoCicloAnterior: true }],
     },
   } as unknown as PayloadMin;
   const [b1, q1] = proyectarBonos(d, Date.parse('2026-10-07T10:00:00Z'));
@@ -152,6 +153,8 @@ test('el payload trae lo que el héroe y la cuota necesitan: el bono que pagó c
   assert.equal(q1.bajaAlVencer, true);
   assert.equal(b1.bajaAlVencer, false);
   assert.equal(proyectarReservas(d)[0].bonoId, 'b1');
+  // La que pagó una compra anterior del mismo bono: la app no promete que cancelándola vuelva la sesión.
+  assert.deepEqual(proyectarReservas(d).map((r) => r.bonoCicloAnterior), [undefined, true]);
 });
 
 test('proyectarReservas conserva «no-asistida» y marca «sin comprobar» solo si lo cerró el sistema', () => {

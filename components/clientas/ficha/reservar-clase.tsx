@@ -69,7 +69,7 @@ function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: 
           libres: aforo === null ? null : Math.max(0, aforo - ocupadas),
           yaLaTiene: suyas.has(s.id),
           cubre: baja ? ultimoDiaSinCoberturaPorBaja(socio.id, suscripciones, planesTarifa, recuperaciones, hoy, hoyEnEstudio(new Date(s.inicio)), s.tipoClaseId,
-            exigePlanAlReservar(tipo?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa)) === null : tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
+            exigePlanAlReservar(tipo?.reservaExigirPlan ?? studio?.reservaExigirPlan ?? true, planesTarifa)) === null : tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId, hoyEnEstudio(new Date(s.inicio))),
           dia: hoyEnEstudio(new Date(s.inicio)),
           enPausa: pausa !== null && enPausaElDia(pausa, hoyEnEstudio(new Date(s.inicio))),
         };

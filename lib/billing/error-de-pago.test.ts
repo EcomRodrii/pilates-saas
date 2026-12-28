@@ -60,3 +60,11 @@ test('sin saber cómo quedó el cobro no se afirma que no se ha cobrado; un dato
   assert.equal(mensajeTrasError('requires_payment_method', { type: 'card_error', message: 'Tarjeta rechazada' }), 'Tarjeta rechazada');
   assert.equal(mensajeTrasError('canceled', { message: 'x' }), MENSAJE_PAGO_CERRADO);
 });
+
+test('el texto técnico de Stripe no llega a la pantalla; el de la tarjeta sí', async () => {
+  const { mensajeTrasError, textoParaElla } = await import('./error-de-pago.ts');
+  const integracion = { type: 'invalid_request_error', message: 'The provided setup_future_usage (null) does not match the expected setup_future_usage (off_session).' };
+  assert.equal(mensajeTrasError('requires_payment_method', integracion), 'El pago no se ha completado. No te hemos cobrado nada.');
+  assert.equal(textoParaElla(integracion, 'respaldo'), 'respaldo');
+  assert.equal(textoParaElla({ type: 'card_error', message: 'Tarjeta rechazada' }, 'respaldo'), 'Tarjeta rechazada');
+});

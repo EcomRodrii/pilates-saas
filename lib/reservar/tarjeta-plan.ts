@@ -19,7 +19,7 @@ export interface ResumenPlan {
   vigencia: string;
   /** «/mes» detrás del precio de una cuota; vacío en bonos y sueltas. */
   sufijoPrecio: string;
-  /** «2 de Reformer y 2 de Yoga, al mes». Solo en una cuota con sesiones por actividad. */
+  /** «2 de Reformer y 2 de Yoga, al mes» (en un bono, sin «al mes»). Solo con sesiones por actividad. */
   incluye?: string;
 }
 
@@ -55,6 +55,9 @@ export function resumenPlan(p: Plan, nombresTipo: Record<string, string> = {}): 
   // La suelta dice qué es («1 clase») antes de su caducidad, como en la
   // referencia; sin eso «Clase suelta · Sin caducidad» parecía un bono raro.
   const vigencia = tipo === 'suelta' ? `1 clase · ${vigenciaDeDias(p.validezDias)}` : vigenciaDeDias(p.validezDias);
+  // Repartido por actividad: qué lleva de cada una, y los días exactos («1 mes» no son siempre 30 días).
+  const incluye = textoReparto(p.repartoSesiones, nombresTipo, { pagoUnico: true });
+  if (incluye) return { tipo, porClase, vigencia: `${p.validezDias} días · pago único`, sufijoPrecio: '', incluye };
   return { tipo, porClase, vigencia, sufijoPrecio: '' };
 }
 

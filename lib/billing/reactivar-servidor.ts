@@ -36,7 +36,8 @@ export type ResultadoReactivarTx =
 
 export type CodigoReactivar =
   | 'SUSCRIPCION_NO_ENCONTRADA' | 'NO_CANCELADA' | 'CUOTA_PAUSADA' | 'CUOTA_STRIPE' | 'CUOTA_DUPLICADA' | 'PLAN_NO_VALIDO'
-  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'REVISAR_PAGO' | 'RECIBO_IMPAGADO' | 'ERROR';
+  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'REVISAR_PAGO' | 'RECIBO_IMPAGADO'
+  | 'BONO_COMBINADO_SALDO_PARCIAL' | 'ERROR';
 
 export interface DepsReactivar extends Pick<DepsCortesia, 'ajusteRecepcion' | 'cobroProporcional' | 'leerPlan' | 'ahoraISO' | 'hoy'> {
   /** La suscripción (de este estudio) que se quiere reactivar; `'ERROR'` si no se pudo leer. */
@@ -59,6 +60,7 @@ const MENSAJES: Record<Exclude<CodigoReactivar, 'ERROR'>, [number, string]> = {
   SIN_PERMISO_CORTESIA: [403, 'Es una cortesía: reactivarla necesita el permiso de dar cortesías.'],
   REACTIVACION_CAMBIADA: [409, 'El importe ha cambiado mientras tanto. Revísalo y confirma otra vez.'],
   CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento: no queda plaza para reactivarla.'],
+  BONO_COMBINADO_SALDO_PARCIAL: [409, 'No consta de qué actividad son las sesiones que le quedan, así que no se puede reactivar con ellas. Asígnale un bono nuevo.'],
   RECIBO_IMPAGADO: [409, 'Tiene un recibo impagado de esta suscripción (fallaron los reintentos de cobro). Cóbralo o anúlalo en Pagos antes de reactivarla.'],
   REVISAR_PAGO: [409, 'No consta cómo se pagó su periodo actual (no tiene recibo propio ni venta cobrada). Revisa sus recibos antes: no se le cobra otra vez ni se reactiva gratis.'],
 };

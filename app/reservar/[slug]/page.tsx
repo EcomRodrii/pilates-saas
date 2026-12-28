@@ -34,6 +34,7 @@ import { apuntarseEnListaDeEspera } from '@/lib/student/comprar';
 import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { rechazoDeBonoCombinado } from '@/lib/bolsas';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
@@ -1599,16 +1600,16 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           // En la vista de prueba, el precio de la oferta (0 € = gratis: sin cifra).
           precio: modoPrueba
             ? ((ofertaPruebaPara(s.tipoClaseId)?.precio ?? 0) > 0 ? ofertaPruebaPara(s.tipoClaseId)!.precio : null)
-            : precioDeCobertura(cobertura(s.tipoClaseId)),
+            : precioDeCobertura(cobertura(s.tipoClaseId, s.inicio)),
           // F4: la ficha dice lo que cuesta en corto, junto a las plazas, y en
           // largo solo cuando añade algo (lib/reservar/cobertura.ts). En la
           // vista de prueba lo explica la frase larga («Tu clase de prueba»).
           coberturaTexto: modoPrueba
             ? ((ofertaPruebaPara(s.tipoClaseId)?.precio ?? 0) > 0 ? 'Tu clase de prueba' : 'Tu clase de prueba, gratis')
-            : notaCobertura(cobertura(s.tipoClaseId)),
-          coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId)),
-          coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId)),
-          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId)),
+            : notaCobertura(cobertura(s.tipoClaseId, s.inicio)),
+          coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId, s.inicio)),
+          coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId, s.inicio)),
+          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId, s.inicio)),
         } satisfies ReservaSlot;
       });
   }, [sesionesRich, nowMs, configWidget, modoPrueba, ofertaPruebaPara, filtroTipo, filtroNivel, filtroHorario, filtroDias, filtroInstructor, filtroSala, busqueda, filtroObjetivo, miReservaPorSesion, ocupadasPorSesion, spotsActivosPorSala, spotsOcupadosPorSesion, cobertura, studio?.reservaAntelacionMaximaDias, studio?.reservaAntelacionHora]);
@@ -1952,9 +1953,13 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     // venta solo bloquea (ver `hayAlgoQueContratar`).
     if (exigirPlan && !conPrueba && hayAlgoQueContratar(planesTarifa)) {
       const ok = socioId
-        ? tieneEntitlementActivo(socioId, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId)
+        ? tieneEntitlementActivo(socioId, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId, inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null)
         : false;
       if (!ok) {
+        const combinado = socioId && inicioISO ? rechazoDeBonoCombinado(socioId, suscripciones, {
+          tipoClaseId, hoyISO: hoyEnEstudio(now), diaClaseISO: hoyEnEstudio(new Date(inicioISO)),
+        }) : null;
+        if (combinado) return `${combinado.error}. Puedes reservarla pagando la clase suelta.`;
         // Se distingue "no tienes bono" de "tu bono no cubre esta clase": con el
         // mensaje genérico, quien tiene 8 sesiones de Reformer no entendería por
         // qué no puede apuntarse a Mat.
@@ -2873,11 +2878,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const avisoRequisitoCompra = (() => {
     if (!studio) return null;
     if (!hayAlgoQueContratar(planesTarifa)) return null;
-    return (tipoClaseId: string | null) => {
+    return (tipoClaseId: string | null, inicioISO?: string) => {
       const tipo = tipoClaseId ? tiposClase.find(t => t.id === tipoClaseId) : undefined;
       if (!heredaOverride(tipo?.reservaExigirPlan, studio.reservaExigirPlan)) return null;
       const socioIdActual = socia?.socioId ?? null;
-      if (socioIdActual && tieneEntitlementActivo(socioIdActual, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId ?? undefined)) return null;
+      if (socioIdActual && tieneEntitlementActivo(socioIdActual, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId ?? undefined, inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null)) return null;
       return {
         texto: 'Para reservar necesitas un bono o plan activo.',
         href: `/portal/${slug}/comprar`,
@@ -5161,7 +5166,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     contrato para rechazar la reserva dos pantallas después. */}
                 {(() => {
                   const sesionEnCurso = bookingSesionId ? sesiones.find(s => s.id === bookingSesionId) : null;
-                  const aviso = avisoRequisitoCompra?.(sesionEnCurso?.tipoClaseId ?? null) ?? null;
+                  const aviso = avisoRequisitoCompra?.(sesionEnCurso?.tipoClaseId ?? null, sesionEnCurso?.inicio) ?? null;
                   if (!aviso) return null;
                   return (
                     <div className="mb-5 px-3.5 py-3 rounded-xl border border-[var(--portal-line)]" style={{ backgroundColor: 'var(--portal-surface-2)' }}>
@@ -5417,7 +5422,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {(() => {
                   // Con la clase llena el aviso ya va arriba, en la línea de la lista de espera.
                   if (avisoEsperaConfirm && bookingSesion.ocupadas >= bookingSesion.aforoMaximo) return null;
-                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId));
+                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId, bookingSesion.inicio));
                   const vista = vistaCobertura(coberturaConfirm, { hora: fmtTime(bookingSesion.inicio), nombre: '', visto: previsto?.origen ?? 'bono' });
                   if (!vista) return null;
                   if (vista.tipo === 'rechazo') {
