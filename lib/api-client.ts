@@ -127,7 +127,7 @@ export type ResultadoPublicar =
  */
 export async function publicarThemeApi(campos?: CamposPublicables): Promise<ResultadoPublicar> {
   const res = await fetch('/api/theme/publish', campos
-    ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) }, body: JSON.stringify({ campos }) }
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) }, body: JSON.stringify({ campos, conoceBotonContraste: true }) }
     : { method: 'POST', headers: await authHeader() });
   if (res.status === 422) {
     const b = (await res.json()) as { errores?: ErrorContraste[] };

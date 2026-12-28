@@ -31,6 +31,7 @@ import {
   esFaviconDeBorrador,
   fusionarCampos,
   siguienteVersionTheme,
+  conservarBotonElegido,
   soloLoEnviado,
   type CamposPublicables,
   conSenalDeApariencia,
@@ -141,6 +142,14 @@ export class ConflictoTheme extends Error {
   constructor() {
     super('THEME_CONFLICTO');
     this.name = 'ConflictoTheme';
+  }
+}
+
+/** Una pestaña anterior al despliegue iba a pisar la elección de botón (`conservarBotonElegido`). */
+export class PestanaAntigua extends Error {
+  constructor() {
+    super('THEME_PESTANA_ANTIGUA');
+    this.name = 'PestanaAntigua';
   }
 }
 
@@ -299,6 +308,12 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
     const borrador = sanearFavicon(resolveTheme(fila?.config_draft ?? null), studioId);
     const contraste = validarContrasteTheme(borrador);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
+    // Publicar el borrador entero no lo hace ningún editor actual: solo una pestaña anterior.
+    if (fila?.config_published) {
+      const appAlumna = conservarBotonElegido(resolveTheme(fila.config_published).appAlumna, borrador.appAlumna);
+      if (appAlumna === null) throw new PestanaAntigua();
+      borrador.appAlumna = appAlumna;
+    }
 
     const publicado: ThemeConfig = conSenalDeApariencia({ ...borrador, faviconUrl: await favicon(borrador.faviconUrl) }, true);
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
@@ -325,10 +340,14 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
  * publicado borraba el favicon pendiente. El contraste se comprueba aquí, sobre
  * lo que se va a publicar, fusionado desde la misma lectura que se escribe.
  */
-export async function publicarCamposTheme(studioId: string, campos: CamposPublicables): Promise<ResultadoPublicacion> {
+export async function publicarCamposTheme(
+  studioId: string,
+  pedidos: CamposPublicables,
+  { conoceBotonContraste = false }: { conoceBotonContraste?: boolean } = {},
+): Promise<ResultadoPublicacion> {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('THEME_SIN_ADMIN');
-  if (!faviconPermitido(campos.faviconUrl, studioId)) throw new Error('THEME_FAVICON_AJENO');
+  if (!faviconPermitido(pedidos.faviconUrl, studioId)) throw new Error('THEME_FAVICON_AJENO');
   const favicon = publicadorDeFavicon(admin, studioId);
 
   for (let intento = 0; intento < INTENTOS_ESCRITURA; intento++) {
@@ -339,6 +358,13 @@ export async function publicarCamposTheme(studioId: string, campos: CamposPublic
     const borradorActual = fila?.config_draft
       ? sanearFavicon(resolveTheme(fila.config_draft), studioId)
       : publicadoActual;
+
+    let campos = pedidos;
+    if (!conoceBotonContraste && pedidos.appAlumna !== undefined) {
+      const appAlumna = conservarBotonElegido(publicadoActual.appAlumna, pedidos.appAlumna);
+      if (appAlumna === null) throw new PestanaAntigua();
+      campos = { ...pedidos, appAlumna };
+    }
 
     const contraste = validarContrasteTheme(fusionarCampos(publicadoActual, borradorActual, campos).publicado);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
