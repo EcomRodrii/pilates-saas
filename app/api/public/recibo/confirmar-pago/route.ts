@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Este pago ya no está por confirmar.' }, { status: 409 });
     }
     if (recibo.cobro_off_session_clave || recibo.cobro_mostrador_pi) return NextResponse.json({ estado: 'procesando' });
+    let renovada: { plan_id?: unknown; bolsas?: unknown } | null = null;
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: e2 } = await admin.from('suscripciones')
         .select('estado, plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', studioId).maybeSingle();
@@ -49,12 +50,7 @@ export async function POST(req: NextRequest) {
       if (!pagoOnlineDeRenovacionPermitido({ es_renovacion: true }, (cuota?.estado as string | null) ?? null)) {
         return NextResponse.json({ error: 'Tu plan está en pausa: no se cobra.' }, { status: 409 });
       }
-      // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. El cobro a medias no se toca.
-      const pagoUnico = await renovacionDePagoUnico(admin, studioId, cuota);
-      if (pagoUnico === null) throw new Error('No se ha podido comprobar la tarifa');
-      if (pagoUnico) {
-        return NextResponse.json({ error: 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.', codigo: 'BONO_DE_PAGO_UNICO' }, { status: 409 });
-      }
+      renovada = cuota;
     }
     const { data: studio, error: e3 } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
     if (e3) throw new Error(e3.message);
@@ -65,6 +61,19 @@ export async function POST(req: NextRequest) {
     const pi = await stripe.paymentIntents.retrieve(piId, {}, { stripeAccount: cuenta });
     if (pi.metadata?.reciboId !== reciboId) return NextResponse.json({ error: 'Este pago no corresponde a este recibo.' }, { status: 409 });
     if (PI_CON_DINERO.has(pi.status)) return NextResponse.json({ estado: 'procesando' });
+
+    // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. Va después de mirar el pago, y ni lo
+    // cancela ni lo suelta: solo si ya no puede cobrarse se invita a comprar otro, que si no serían dos pagos.
+    if (renovada) {
+      const pagoUnico = await renovacionDePagoUnico(admin, studioId, renovada);
+      if (pagoUnico === null) throw new Error('No se ha podido comprobar la tarifa');
+      if (pagoUnico) {
+        const error = pi.status === 'canceled'
+          ? 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.'
+          : 'Este bono es de pago único y no se renueva: no completes este pago. Antes de comprar otro, pregunta a tu estudio.';
+        return NextResponse.json({ error, codigo: 'BONO_DE_PAGO_UNICO' }, { status: 409 });
+      }
+    }
 
     const soltar = async () => {
       const { error: e4 } = await admin.from('recibos').update({ stripe_payment_intent_id: null })
@@ -89,6 +98,7 @@ export async function POST(req: NextRequest) {
     if (enPrueba) return NextResponse.json({ error: enPrueba }, { status: 409 });
     return NextResponse.json({ estado: 'confirmar', clientSecret: pi.client_secret, paymentMethodId });
   } catch (err) {
-    return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido preparar el pago. Inténtalo en un momento.');
+    // No se sabe en qué quedó un pago ya iniciado: nunca se invita a repetirlo.
+    return errorInterno('public/recibo/confirmar-pago', err, 'No hemos podido comprobar tu pago. No vuelvas a pagar: espera unos minutos y míralo otra vez.');
   }
 }

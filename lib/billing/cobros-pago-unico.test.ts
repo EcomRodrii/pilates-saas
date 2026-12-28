@@ -77,7 +77,8 @@ async function intentar(camino: string, c: typeof CASOS.cuota) {
 }
 
 for (const camino of Object.keys(CAMINOS)) {
-  for (const nombre of ['pagoUnico', 'conBolsas'] as const) {
+  // El 3DS mira antes en qué quedó su pago: sus casos de pago único están en confirmar-pago-unico.test.ts.
+  for (const nombre of camino === '3DS' ? [] : (['pagoUnico', 'conBolsas'] as const)) {
     test(`${camino} · ${nombre}: se rechaza sin tocar Stripe ni escribir`, async () => {
       const r = await intentar(camino, CASOS[nombre]);
       assert.ok(CODIGOS.includes(r.codigo ?? ''), `${r.status} ${r.codigo} ${r.error} stripe=${r.stripe}`);
