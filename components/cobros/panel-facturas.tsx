@@ -516,7 +516,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 Fecha de emisión: <strong className="text-foreground">{fecha(previewFactura.fechaEmision)}</strong>
               </div>
 
-              <div className="mt-6 border border-border rounded-xl overflow-hidden">
+              <div className="mt-6 border border-border rounded-xl overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted border-b border-border">

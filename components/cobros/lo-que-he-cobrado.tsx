@@ -110,7 +110,7 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { dat
           {PERIODOS.map(p => (
             <button
               key={p.id} type="button" onClick={() => elegirPeriodo(p.id)} aria-pressed={periodo === p.id}
-              className={cn('min-h-8 rounded-lg px-3 text-[13px] font-medium transition-colors', periodo === p.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+              className={cn('max-md:min-h-11 min-h-8 rounded-lg px-3 text-[13px] font-medium transition-colors', periodo === p.id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}
             >
               {p.texto}
             </button>
@@ -135,7 +135,7 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { dat
           <button
             type="button" onClick={() => void descargas.descargar(visible)} disabled={descargas.ocupado}
             className={cn(
-              'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors',
+              'max-md:min-h-11 inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors',
               descarga === 'done' ? 'border-success/30 bg-success/10 text-success' : 'border-border bg-card text-foreground hover:bg-muted',
             )}
           >

@@ -115,7 +115,7 @@ function BotonDescargar({ fase, ocupado, onClick, texto }: { fase: 'idle' | 'loa
     <button
       type="button" onClick={onClick} disabled={ocupado}
       className={cn(
-        'inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors disabled:opacity-60',
+        'max-md:min-h-11 inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors disabled:opacity-60',
         fase === 'done' ? 'border-success/30 bg-success/10 text-success' : 'border-border bg-card text-foreground hover:bg-muted',
       )}
     >
