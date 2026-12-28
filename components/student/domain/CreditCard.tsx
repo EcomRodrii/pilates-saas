@@ -24,7 +24,7 @@ export function CreditCard({ bono }: { bono: Bono }) {
   const base = bono.sesionesDelPlan && bono.sesionesDelPlan > 0 ? bono.sesionesDelPlan : bono.creditosTotales;
   const pct = base > 0 ? quedan / base : 0;
   const tono = bono.estado === 'activo' ? (!ilimitado && quedan <= 1 ? 'few' : 'ok') : 'neutral';
-  const etiqueta = bono.estado === 'activo' ? (!ilimitado && quedan === 0 ? 'Sin sesiones' : 'Activo')
+  const etiqueta = bono.empiezaEl ? `Empieza el ${bono.empiezaEl.slice(8, 10)}/${bono.empiezaEl.slice(5, 7)}` : bono.estado === 'activo' ? (!ilimitado && quedan === 0 ? 'Sin sesiones' : 'Activo')
     : bono.estado === 'agotado' ? 'Agotado'
       : bono.estado === 'pausado' ? 'En pausa'
         : bono.estado === 'cancelado' ? 'Cancelado' : 'Expirado';

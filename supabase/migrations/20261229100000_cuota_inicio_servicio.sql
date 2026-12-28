@@ -39,8 +39,12 @@ create or replace function public.planes_tarifa_inicio_servicio_trg()
 returns trigger language plpgsql security definer set search_path to 'public', 'pg_temp'
 as $function$
 begin
+  -- La Caja cobra antes de entregar: una tarifa que ya esté en cualquier venta suya (abierta, pendiente, pagada sin
+  -- asignar o fallida que aún pueda confirmarse) tampoco puede pasar a venta anticipada.
   if new.inicio_servicio is distinct from old.inicio_servicio and new.inicio_servicio > public.hoy_estudio()
-     and exists (select 1 from public.suscripciones s where s.plan_id = new.id and s.studio_id = new.studio_id) then
+     and (exists (select 1 from public.suscripciones s where s.plan_id = new.id and s.studio_id = new.studio_id)
+       or exists (select 1 from public.ventas_pos_lineas l
+                   where l.referencia_id = new.id and l.studio_id = new.studio_id and l.tipo = 'PLAN')) then
     raise exception 'INICIO_CON_CLIENTES';
   end if;
   return new;
@@ -50,6 +54,27 @@ revoke all on function public.planes_tarifa_inicio_servicio_trg() from public, a
 drop trigger if exists trg_planes_tarifa_inicio_servicio on public.planes_tarifa;
 create trigger trg_planes_tarifa_inicio_servicio before update of inicio_servicio on public.planes_tarifa
   for each row execute function public.planes_tarifa_inicio_servicio_trg();
+
+-- La otra mitad del mismo cerrojo: la línea de Caja espera (`for share`) a quien esté poniendo la fecha, y
+-- `registrar_venta_pos` se deshace entera antes de que se cobre nada.
+create or replace function public.ventas_pos_lineas_inicio_servicio_trg()
+returns trigger language plpgsql security definer set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_inicio date;
+begin
+  if new.tipo = 'PLAN' then
+    select p.inicio_servicio into v_inicio from public.planes_tarifa p
+     where p.id = new.referencia_id and p.studio_id = new.studio_id for share;
+    if v_inicio > public.hoy_estudio() then raise exception 'INICIO_FUTURO'; end if;
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.ventas_pos_lineas_inicio_servicio_trg() from public, anon, authenticated;
+drop trigger if exists trg_ventas_pos_lineas_inicio_servicio on public.ventas_pos_lineas;
+create trigger trg_ventas_pos_lineas_inicio_servicio before insert on public.ventas_pos_lineas
+  for each row execute function public.ventas_pos_lineas_inicio_servicio_trg();
 
 -- El aforo (y la plaza apartada mientras se paga) se cuenta desde el primer día de servicio, no desde hoy.
 do $patch$

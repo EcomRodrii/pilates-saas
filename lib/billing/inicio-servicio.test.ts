@@ -4,6 +4,8 @@ import { derechosDeLaEntrega, inicioFuturo, fraseServicio, textoServicio } from 
 import { prorrateoDeAlta, fechaFinDeEntregaOnline } from './prorrateo.ts';
 import { cicloInicialDe } from '../bono-logic.ts';
 import { suscripcionVigente } from '../ondemand/acceso.ts';
+import { mensajeSinPlan, tieneEntitlementActivo, seArreglaComprando, bonoConsumible, ERROR_SIN_PLAN } from '../bono-logic.ts';
+import type { PlanTarifa, Suscripcion } from '../types.ts';
 
 test('solo un inicio posterior a hoy aplaza', () => {
   assert.equal(inicioFuturo('2027-01-18', '2026-12-28'), '2027-01-18');
@@ -43,4 +45,20 @@ test('clases online: una cuota comprada por adelantado no abre nada antes de su 
   const s = { planId: 'p', tipoPlan: 'MENSUAL' as const, estado: 'ACTIVA' as const, fechaFin: '2027-01-31', sesionesRestantes: null, derechosDesde: '2027-01-18' };
   assert.equal(suscripcionVigente(s, '2027-01-17'), false);
   assert.equal(suscripcionVigente(s, '2027-01-18'), true);
+});
+
+test('reservar con la cuota sin empezar dice su fecha, sin tocar a quien tiene otra cosa que la cubre', () => {
+  const planes = [{ id: 'm', tipo: 'MENSUAL', tiposClaseIds: ['r'] }, { id: 'b', tipo: 'BONO' }] as unknown as PlanTarifa[];
+  const futura = { id: '1', socioId: 'a', planId: 'm', estado: 'ACTIVA', fechaFin: '2027-01-31', derechosDesde: '2027-01-18' } as unknown as Suscripcion;
+  const bono = { id: '2', socioId: 'a', planId: 'b', estado: 'ACTIVA', fechaFin: null, sesionesRestantes: 3 } as unknown as Suscripcion;
+  assert.equal(tieneEntitlementActivo('a', [futura], planes, '2026-12-29', 'r'), false);
+  assert.match(mensajeSinPlan('a', [futura], planes, '2026-12-29', 'r'), /empieza el 18\/01\/2027/);
+  assert.equal(mensajeSinPlan('a', [futura], planes, '2026-12-29', 'mat'), ERROR_SIN_PLAN);
+  assert.equal(mensajeSinPlan('otra', [futura], planes, '2026-12-29', 'r'), ERROR_SIN_PLAN);
+  assert.equal(tieneEntitlementActivo('a', [futura, bono], planes, '2026-12-29', 'r'), true);
+  assert.equal(tieneEntitlementActivo('a', [futura], planes, '2027-01-18', 'r'), true);
+  assert.equal(seArreglaComprando(mensajeSinPlan('a', [futura], planes, '2026-12-29', 'r')), true);
+  // Con un bono que sí cubre, hoy se descuenta del bono; desde el inicio manda la cuota.
+  assert.equal(bonoConsumible('a', [futura, bono], planes, '2026-12-29', 'r')?.suscripcion.id, '2');
+  assert.equal(bonoConsumible('a', [futura, bono], planes, '2027-01-18', 'r'), null);
 });

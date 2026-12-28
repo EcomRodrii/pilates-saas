@@ -31,7 +31,7 @@ import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-te
 import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
 import { apuntarseEnListaDeEspera } from '@/lib/student/comprar';
-import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
+import { tieneEntitlementActivo, hayAlgoQueContratar, avisoCuotaSinEmpezar, mensajeSinPlan, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
 import { rechazoDeBonoCombinado } from '@/lib/bolsas';
@@ -1960,6 +1960,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           tipoClaseId, hoyISO: hoyEnEstudio(now), diaClaseISO: hoyEnEstudio(new Date(inicioISO)),
         }) : null;
         if (combinado) return `${combinado.error}. Puedes reservarla pagando la clase suelta.`;
+        const sinEmpezar = avisoCuotaSinEmpezar(socioId ?? '', suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId);
+        if (sinEmpezar) return `${sinEmpezar}.`;
         // Se distingue "no tienes bono" de "tu bono no cubre esta clase": con el
         // mensaje genérico, quien tiene 8 sesiones de Reformer no entendería por
         // qué no puede apuntarse a Mat.
@@ -1974,7 +1976,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           // tiene visible Y tiene planes contratables, condiciones que este
           // aviso nunca comprobó. El texto ya no nombra ningún destino: quien
           // sabe a dónde se puede ir es el botón de abajo, que lo calcula.
-          : `${ERROR_SIN_PLAN}.`;
+          : `${mensajeSinPlan(socioId ?? '', suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId)}.`;
       }
     }
     if (studio.reservaMaxSimultaneas != null && socioId) {

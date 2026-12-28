@@ -938,7 +938,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia' | 'derechos_desde'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia' | 'derechos_desde'> & { derechos_desde?: string | null }): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -951,6 +951,7 @@ export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' |
     stripeSubscriptionId: r.stripe_subscription_id ?? null,
     bajaAlVencer: (r as { baja_al_vencer?: boolean | null }).baja_al_vencer === true,
     esCortesia: (r as { es_cortesia?: boolean | null }).es_cortesia === true,
+    ...(r.derechos_desde ? { derechosDesde: r.derechos_desde } : {}),
     ...(leerBolsas(r.bolsas) ? { bolsas: leerBolsas(r.bolsas) } : {}),
     ...(r.bolsas != null ? { pagoUnico: true } : {}),
   } as Suscripcion;

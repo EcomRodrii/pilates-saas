@@ -268,6 +268,8 @@ export async function POST(req: NextRequest) {
     for (const id of plazasPOS) await liberarPlaza(admin, id);
     // Los códigos de negocio de la RPC (`SIN_STOCK:Calcetines:1`) se traducen a
     // una frase; el resto es un fallo de verdad y se reporta.
+    // La tarifa pasó a venta anticipada entre la comprobación y el registro: no hay venta ni cobro.
+    if (error.message.includes('INICIO_FUTURO')) return NextResponse.json({ error: AVISO_SOLO_ONLINE, codigo: 'INICIO_FUTURO' }, { status: 409 });
     const codigo = codigoDeErrorPg(error.message);
     // El total no es el que vio quien cobra: no hay venta ni cobro. Se devuelve el de
     // verdad para que la hoja lo enseñe. Nunca el mensaje genérico de ese código, que

@@ -899,6 +899,8 @@ export interface PlanTarifa {
 }
 
 export interface Suscripcion {
+  /** Venta anticipada: sin derecho a reservar antes de este día. Ausente = como siempre. */
+  derechosDesde?: string | null;
   id: string;
   studioId: string;
   socioId: string;

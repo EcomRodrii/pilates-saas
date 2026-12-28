@@ -274,6 +274,8 @@ export interface Bono {
    * límite.
    */
   creditosTotales: number; creditosUsados: number;
+  /** Venta anticipada: comprada pero sin empezar; hasta ese día no cubre ninguna clase. */
+  empiezaEl?: string;
   compradoEn: string; expiraEn: string | null; estado: EstadoBono; precio: number;
   /** Tipos de clase que cubre. Vacío = todos (misma regla que el servidor). */
   tiposClaseIds?: string[];
