@@ -30,6 +30,7 @@ import { configLegalDe } from '@/lib/legal-textos';
 
 import { pedirPrueba } from '@/lib/student/pagar-clase';
 import Link from 'next/link';
+import { anotarReservaSola } from '@/lib/student/marcas-reserva';
 
 // Comprar (P0-5). Hasta ahora la alumna solo podía RESERVAR: no había ningún
 // sitio donde ver qué vende el estudio, así que un bono o una suscripción solo
@@ -350,6 +351,8 @@ function Comprar() {
           nombre: claseDestino.nombre,
           onReservar: () => {
             invalidarCatalogo(estudio.slug);
+            // Deja constancia de quién continúa desde esta compra (la ficha lo comprueba).
+            if (socia?.socioId) anotarReservaSola({ studioId: estudio.id, socioId: socia.socioId, claseId: claseDestino.id });
             // `auto`: la ficha la reserva sola con el bono recién comprado (la reserva de siempre; decide el servidor).
             router.push(`${href(`/reservar/${encodeURIComponent(claseDestino.id)}`)}?reservar=auto`);
           },

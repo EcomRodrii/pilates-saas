@@ -1,6 +1,7 @@
 'use client';
 
 import { anadirSiFalta } from '@/lib/equipo';
+import { estadoDeRespuesta, RESERVA_SIN_COMPROBAR } from '@/lib/reservar/api-publica';
 import { idReciboDeAlta, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { fijarEtiqueta, capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
@@ -4091,8 +4092,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // El estado lo decide la BD bloqueando la fila de la sesión, no la
       // estimación de arriba: con dos socias peleando por la última plaza, la
       // estimación puede decir CONFIRMADA y la BD LISTA_ESPERA.
-      const datos = r.datos as { estado?: EstadoReserva; spotAsignado?: string | null } | null;
-      return { ok: true, estado: datos?.estado ?? estado, spotAsignado: datos?.spotAsignado ?? null };
+      const estadoServidor = estadoDeRespuesta(r.datos);
+      if (!estadoServidor) return { ok: false, error: RESERVA_SIN_COMPROBAR };
+      const datos = r.datos as { spotAsignado?: string | null };
+      return { ok: true, estado: estadoServidor, spotAsignado: datos.spotAsignado ?? null };
     }
 
     // I-2 (auditoría 59ª pasada, 13-sep-2026): el camino público lo rechaza en
@@ -4424,7 +4427,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const cpub = ctxPublico();
     if (!cpub) return { ok: false, error: 'No autorizado' };
     const r = await postPublico('/api/reservas/aceptar-oferta-espera', { studioId: cpub.studioId, reservaId });
-    return r.ok ? { ok: true } : r;
+    if (!r.ok) return r;
+    return estadoDeRespuesta(r.datos) === 'CONFIRMADA' ? { ok: true } : { ok: false, error: RESERVA_SIN_COMPROBAR };
   }
 
   // Gap 4: sin escritura optimista a propósito — `postPublico` ya resincroniza

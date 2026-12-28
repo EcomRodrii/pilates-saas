@@ -40,15 +40,19 @@ export function bonoParaEsperaPendiente(studioId: string, claseId: string, ahora
 
 export function olvidarBonoParaEspera(a = almacen()) { borrar(a, CLAVE_ESPERA); }
 
-type MarcaAuto = { claseId: string; en: number };
+/** De quién y para qué es la compra: estudio, ficha de la persona y clase. */
+export type ParaQuien = { studioId: string; socioId: string; claseId: string };
+type MarcaAuto = ParaQuien & { en: number };
 
-export function anotarReservaSola(claseId: string, ahora = Date.now(), a = almacen()) {
-  escribir(a, CLAVE_AUTO, { claseId, en: ahora } satisfies MarcaAuto);
+/** Solo al continuar desde una compra que el servidor ya ha dado por entregada. */
+export function anotarReservaSola({ studioId, socioId, claseId }: ParaQuien, ahora = Date.now(), a = almacen()) {
+  escribir(a, CLAVE_AUTO, { studioId, socioId, claseId, en: ahora } satisfies MarcaAuto);
 }
 
-/** ¿La puso una compra para ESTA clase hace poco? Se gasta al mirarla, valga o no. */
-export function tomarReservaSola(claseId: string, ahora = Date.now(), a = almacen()): boolean {
+/** ¿La dejó una compra de ESTA cuenta, en ESTE estudio, para ESTA clase y hace poco? Se gasta al mirarla, valga o no. */
+export function tomarReservaSola({ studioId, socioId, claseId }: ParaQuien, ahora = Date.now(), a = almacen()): boolean {
   const m = leer<MarcaAuto>(a, CLAVE_AUTO);
   borrar(a, CLAVE_AUTO);
-  return !!m && m.claseId === claseId && ahora - m.en >= 0 && ahora - m.en < VIDA_AUTO_MS;
+  return !!m && !!socioId && m.studioId === studioId && m.socioId === socioId && m.claseId === claseId
+    && ahora - m.en >= 0 && ahora - m.en < VIDA_AUTO_MS;
 }

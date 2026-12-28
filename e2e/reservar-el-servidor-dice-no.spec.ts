@@ -169,3 +169,27 @@ test('⚠️ máximo de clases al mes de la cuota: el «no» lo dice, no una ave
   expect(txt).not.toContain('¡Reserva confirmada!');
   expect(txt).toContain('máximo de clases por mes');
 });
+
+// Un 200 que no dice en qué estado quedó la reserva no confirma nada: antes la pantalla usaba su propia estimación.
+for (const [caso, body] of [
+  ['vacía', ''],
+  ['rota', '{"ok":true,"estado":"CONF'],
+  ['sin estado', '{"ok":true}'],
+] as const) {
+  test(`⚠️ un 200 con respuesta ${caso} no se anuncia como reserva confirmada`, async ({ page }) => {
+    let intentos = 0;
+    await page.route('**/api/public/reserva', (r) => {
+      intentos += 1;
+      return r.fulfill({ status: 200, contentType: 'application/json', body });
+    });
+
+    await abrirHojaDeClase(page);
+    await pulsarReservar(page);
+    await page.waitForTimeout(3000);
+
+    expect(intentos, 'la reserva no llegó a intentarse: el test no prueba nada').toBeGreaterThan(0);
+    const txt = await page.evaluate(() => document.body.innerText);
+    expect(txt).not.toContain('¡Reserva confirmada!');
+    expect(txt).toContain('No hemos podido comprobar');
+  });
+}

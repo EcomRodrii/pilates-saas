@@ -58,6 +58,7 @@ import { QuienVa } from '@/components/student/domain/QuienVa';
 import { formasDeGanar, premioPorInvitar } from '@/lib/student/gamificacion';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
+import { tomarReservaSola } from '@/lib/student/marcas-reserva';
 
 // Ficha de clase + hoja de reserva (§A.7). Es la pantalla donde la máquina de
 // estados del paquete se conecta al servidor real.
@@ -222,14 +223,16 @@ export default function FichaClasePage() {
     router.replace(href(`/reservar/${c.id}`), { scroll: false });
     // «Reserva automática»: el bono recién comprado PARA esta clase la cubre, así que se reserva sin otro toque. Si se ha
     // llenado mientras compraba, a su lista de espera. El servidor decide, como en cualquier reserva.
-    if (alLlegar === 'auto' && bono && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
+    // Solo como continuación de una compra hecha aquí por esta cuenta; en cualquier otro caso queda la hoja, con su botón.
+    const trasComprar = alLlegar === 'auto' && tomarReservaSola({ studioId: estudio.id, socioId: data.socioId ?? '', claseId: c.id });
+    if (trasComprar && bono && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
       void hoja.confirmar(c.id, null, disp === 'completa' ? 'espera' : 'reservar');
     }
     // El atajo del horario (`?reservar=1`) va a la MISMA pantalla que el botón de aquí: sin nada con qué venir, a pagar.
     if (alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
       queueMicrotask(() => { hoja.cerrar(); setPagar({ spotId: null }); });
     }
-  }, [alLlegar, data?.clase, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
+  }, [alLlegar, data?.clase, data?.socioId, estudio.id, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
 
   const cogerPlaza = async (reservaId: string) => {
     setCogiendo(true); setAvisoPlaza(null);
