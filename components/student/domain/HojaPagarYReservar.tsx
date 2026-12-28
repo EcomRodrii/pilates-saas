@@ -20,7 +20,7 @@ import { diagnosticoPermitido } from '@/lib/student/diagnostico-wallet';
 import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
-import { estadoTrasError, mensajeTrasError } from '@/lib/billing/error-de-pago';
+import { estadoTrasError, mensajeTrasError, textoParaElla } from '@/lib/billing/error-de-pago';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
@@ -396,7 +396,7 @@ export function HojaPagarYReservar({
         // Con Apple/Google Pay esto es cerrar su hoja sin pagar: el texto de Stripe habla de una tarjeta que no hay.
         setFallo(tarjetaPuesta?.cartera
           ? `No se ha completado el pago con ${tarjetaPuesta.cartera}. No te hemos cobrado nada.`
-          : alRecoger.message ?? 'Revisa los datos de la tarjeta. No te hemos cobrado nada.');
+          : textoParaElla(alRecoger, 'Revisa los datos de la tarjeta. No te hemos cobrado nada.'));
         return;
       }
       const cobro = await crearCobro(op, opciones, espera);
@@ -618,6 +618,9 @@ export function HojaPagarYReservar({
                     {conCobro && centimos >= 50 && (
                       <div className="reserva__grupo" hidden={enCartera}>
                         <TarjetaEnLaReserva
+                          // De cuota a suelta (o al revés) se monta OTRO formulario: `elements.update` no quita una opción que
+                          // desaparece, y Stripe se quedaba con `off_session` para un cobro sin él («setup_future_usage»).
+                          key={esCuota ? 'cuota' : 'suelto'}
                           publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
                           sesionTarjetas={sesionTarjetas}
                           guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}

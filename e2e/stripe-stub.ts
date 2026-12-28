@@ -24,6 +24,7 @@
 //                                   Un test de camino de fallo SIN contador es
 //                                   hueco (.claude/tentare-os.md): «no se cobró»
 //                                   puede ser cierto por no haberlo intentado.
+//   · `__TENTARE_CONFIRM_USO_FUTURO` — el `setupFutureUsage` vigente del formulario al confirmar (o null).
 //   · `__TENTARE_EMBEDDED`        — cada Checkout incrustado creado
 //                                   (`createEmbeddedCheckoutPage`): su
 //                                   `clientSecret` y si llegó a montarse.
@@ -115,10 +116,13 @@ window.Stripe = function (pk, opcionesStripe) {
       // Los de Apple Pay (sin intento: llevan \`mode\`) aparte: los tests de siempre miran el del formulario de pago.
       if (opciones && opciones.mode) (window.__TENTARE_ELEMENTS_EXPRES = window.__TENTARE_ELEMENTS_EXPRES || []).push(opciones);
       else (window.__TENTARE_STRIPE_ELEMENTS = window.__TENTARE_STRIPE_ELEMENTS || []).push(opciones || null);
+      // Lo que Stripe recuerda de este Elements: \`update\` mezcla, no quita lo que no se le manda.
+      var vigentes = Object.assign({}, opciones);
       return {
+        __vigentes: vigentes,
         create: mkElement,
         getElement: function () { return null; },
-        update: function () {},
+        update: function (o) { Object.assign(vigentes, o); },
         fetchUpdates: function () { return Promise.resolve({}); },
         submit: function () {
           if (window.__TENTARE_CARTERA_CANCELADA && window.__TENTARE_ELEGIDO === 'apple_pay') {
@@ -140,6 +144,7 @@ window.Stripe = function (pk, opcionesStripe) {
     confirmPayment: function (o) {
       window.__TENTARE_CONFIRM_LLAMADAS = (window.__TENTARE_CONFIRM_LLAMADAS || 0) + 1;
       (window.__TENTARE_CONFIRM_SECRETOS = window.__TENTARE_CONFIRM_SECRETOS || []).push((o && o.clientSecret) || null);
+      window.__TENTARE_CONFIRM_USO_FUTURO = (o && o.elements && o.elements.__vigentes && o.elements.__vigentes.setupFutureUsage) || null;
       // El comportamiento lo elige cada test con window.__TENTARE_CONFIRM.
       var modo = window.__TENTARE_CONFIRM || 'succeeded';
       if (modo === 'throw') { throw new Error('IntegrationError simulado'); }

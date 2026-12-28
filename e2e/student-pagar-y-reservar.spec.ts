@@ -213,6 +213,21 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
+  test('⚠️ mirar la cuota y volver a la clase suelta: el formulario ya no pide guardar la tarjeta', async ({ page }) => {
+    const cuota = { tipo: 'cuota', planId: 'plan-mes', nombre: 'Mensual ilimitado', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 };
+    const c = await montar(page, { opciones: () => ({ body: { ...OK_OPCIONES, opciones: [...OPCIONES, cuota] } }) });
+    await abrirPago(page);
+    await page.locator('.opciones-pago [data-plan="plan-mes"]').click({ timeout: 30_000 });
+    await expect(page.getByTestId('cuota-condiciones')).toBeVisible();
+    await page.getByRole('button', { name: 'Cerrar' }).click();
+    await expect(precio(page)).toHaveText('15 €');
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout[0]).not.toMatchObject({ planId: 'plan-mes' });
+    // Lo que Stripe compara con el cobro del servidor, que para una suelta no lleva `setup_future_usage`.
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_USO_FUTURO?: string | null }).__TENTARE_CONFIRM_USO_FUTURO)).toBeNull();
+  });
+
   test('cuota mensual: se ofrece, dice que se renueva y el cobro va con ella', async ({ page }) => {
     const cuota = { tipo: 'cuota', planId: 'plan-mes', nombre: 'Mensual ilimitado', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 };
     const c = await montar(page, {

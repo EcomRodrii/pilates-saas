@@ -23,7 +23,7 @@ import { semantic } from '@/lib/portal-tokens';
 // «15,3 €», no «15.3 €»: con códigos de porcentaje los céntimos son lo normal.
 // El mismo formato que la app de la alumna (lib/student/formato.ts).
 import { euros } from '@/lib/student/formato';
-import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO } from '@/lib/billing/error-de-pago';
+import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO, textoParaElla } from '@/lib/billing/error-de-pago';
 
 /**
  * El origen de Tentare, de donde el iframe de Stripe pide las letras: el que
@@ -547,7 +547,7 @@ function FormularioPago({
         setError(MENSAJE_PAGO_CERRADO);
         return;
       }
-      setError(err.message ?? 'No se ha podido procesar el pago.');
+      setError(textoParaElla(err, 'No se ha podido procesar el pago. No te hemos cobrado nada.'));
       return;
     }
     if (paymentIntent && (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing')) {
