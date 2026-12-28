@@ -95,7 +95,7 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
     onPagando(true);
     try {
       const { error: alRecoger } = await elements.submit();
-      if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(textoParaElla(alRecoger, 'No se ha podido usar este método de pago. No te hemos cobrado nada.')); return; }
+      if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(textoParaElla(alRecoger, 'No se ha podido usar este método de pago.')); return; }
       const cobro = await crearCobro();
       if (!cobro.ok) { ev.paymentFailed({ reason: 'fail' }); onFallo(cobro.mensaje); cobro.luego?.(); return; }
       if (centimos(cobro.total) !== importe) {

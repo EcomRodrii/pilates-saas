@@ -213,19 +213,55 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
-  test('⚠️ mirar la cuota y volver a la clase suelta: el formulario ya no pide guardar la tarjeta', async ({ page }) => {
-    const cuota = { tipo: 'cuota', planId: 'plan-mes', nombre: 'Mensual ilimitado', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 };
-    const c = await montar(page, { opciones: () => ({ body: { ...OK_OPCIONES, opciones: [...OPCIONES, cuota] } }) });
-    await abrirPago(page);
+  // Cuota y suelta al MISMO precio (el caso real) y con Apple Pay elegido dentro del formulario.
+  const CUOTA_IGUAL = { tipo: 'cuota', planId: 'plan-mes', nombre: 'Mensual ilimitado', importe: 15, sesiones: 0, precioPorClase: 15, meses: 1, validezDias: null, quedanTrasEsta: 0 };
+  const usoFuturoAlConfirmar = (page: Page) =>
+    page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_USO_FUTURO?: string | null }).__TENTARE_CONFIRM_USO_FUTURO);
+  const conApplePayDentro = (page: Page) =>
+    page.addInitScript(() => { (window as unknown as { __TENTARE_PAGA_CON: string }).__TENTARE_PAGA_CON = 'apple_pay'; });
+  const elegirCuota = async (page: Page) => {
     await page.locator('.opciones-pago [data-plan="plan-mes"]').click({ timeout: 30_000 });
     await expect(page.getByTestId('cuota-condiciones')).toBeVisible();
+  };
+  const opcionesConCuota = () => ({ body: { ...OK_OPCIONES, opciones: [...OPCIONES, CUOTA_IGUAL] } });
+
+  test('⚠️ de cuota a clase suelta: el formulario ya no pide guardar la tarjeta, y se cobra una vez', async ({ page }) => {
+    await conApplePayDentro(page);
+    const c = await montar(page, { opciones: opcionesConCuota });
+    await abrirPago(page);
+    await elegirCuota(page);
     await page.getByRole('button', { name: 'Cerrar' }).click();
-    await expect(precio(page)).toHaveText('15 €');
     await boton(page).click({ timeout: 30_000 });
     await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout).toHaveLength(1);
     expect(c.checkout[0]).not.toMatchObject({ planId: 'plan-mes' });
     // Lo que Stripe compara con el cobro del servidor, que para una suelta no lleva `setup_future_usage`.
-    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_USO_FUTURO?: string | null }).__TENTARE_CONFIRM_USO_FUTURO)).toBeNull();
+    expect(await usoFuturoAlConfirmar(page)).toBeNull();
+  });
+
+  test('⚠️ de clase suelta a cuota del mismo precio: el formulario sí declara que la guarda', async ({ page }) => {
+    await conApplePayDentro(page);
+    const c = await montar(page, {
+      opciones: opcionesConCuota,
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
+    });
+    await abrirPago(page);
+    await elegirCuota(page);
+    await page.getByRole('button', { name: /^Comprar ahora/ }).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-mes' });
+    expect(await usoFuturoAlConfirmar(page)).toBe('off_session');
+  });
+
+  test('un rechazo técnico de Stripe se cuenta en español, sin su texto, y reintentar usa el mismo cobro', async ({ page }) => {
+    const c = await montar(page, { confirm: 'integracion' });
+    await abrirPago(page);
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('El pago no se ha completado. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('setup_future_usage')).toHaveCount(0);
+    await boton(page).click();
+    await expect.poll(() => confirmLlamadas(page)).toBe(2);
+    expect(c.checkout).toHaveLength(1);
   });
 
   test('cuota mensual: se ofrece, dice que se renueva y el cobro va con ella', async ({ page }) => {

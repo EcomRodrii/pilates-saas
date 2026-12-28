@@ -396,7 +396,7 @@ export function HojaPagarYReservar({
         // Con Apple/Google Pay esto es cerrar su hoja sin pagar: el texto de Stripe habla de una tarjeta que no hay.
         setFallo(tarjetaPuesta?.cartera
           ? `No se ha completado el pago con ${tarjetaPuesta.cartera}. No te hemos cobrado nada.`
-          : textoParaElla(alRecoger, 'Revisa los datos de la tarjeta. No te hemos cobrado nada.'));
+          : textoParaElla(alRecoger, 'Revisa los datos de la tarjeta.'));
         return;
       }
       const cobro = await crearCobro(op, opciones, espera);

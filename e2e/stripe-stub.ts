@@ -37,6 +37,7 @@
 //       'succeeded' (por defecto) · 'processing' · 'requires_payment_method'
 //       · 'card_error' (rechazo del banco, con `decline_code`) · 'throw'
 //       · 'reject' · 'pending' (NUNCA resuelve) · 'canceled' (el intento ya estaba cancelado)
+//       · 'integracion' (Stripe rechaza la configuración: texto técnico en inglés, sin `payment_intent`)
 //       · 'ya-confirmado' (otra pestaña ya lo confirmó: error SIN `payment_intent`).
 //   · `__TENTARE_CONFIRM_MENSAJE` — el texto del rechazo en 'card_error'.
 //   · `__TENTARE_EXPRESS = true` — hay Apple Pay en el «dispositivo»: el botón exprés se enseña (sin él, como un
@@ -162,6 +163,9 @@ window.Stripe = function (pk, opcionesStripe) {
           type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'Se ha producido un error de procesamiento.',
           payment_intent: { id: 'pi_stub', status: 'canceled' },
         } });
+      }
+      if (modo === 'integracion') {
+        return Promise.resolve({ error: { type: 'invalid_request_error', message: 'The provided setup_future_usage (null) does not match the expected setup_future_usage (off_session).' } });
       }
       if (modo === 'ya-confirmado') {
         return Promise.resolve({ error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'Se ha producido un error de procesamiento.' } });
