@@ -291,7 +291,7 @@ export interface ReservaCalendarioProps {
    * tipo (Configuración → Clases): anunciar «necesitas bono» en una clase que
    * no lo exige es tan malo como no anunciarlo donde sí.
    */
-  avisoRequisitoCompra?: ((tipoClaseId: string | null) => { texto: string; href: string; cta: string } | null) | null;
+  avisoRequisitoCompra?: ((tipoClaseId: string | null, inicioISO: string) => { texto: string; href: string; cta: string } | null) | null;
   /**
    * La calle del estudio, para la fila «Dónde» de la ficha («Calle Larios 1 ·
    * Sala Mat», como en la app de la alumna). Ausente = «Dónde» es solo la sala;
@@ -1251,7 +1251,7 @@ export function ReservaCalendario({
           origenTentare={origenTentare}
           direccionEstudio={direccionEstudio}
           radioBoton={radiosEsc.boton}
-          avisoRequisitoCompra={avisoRequisitoCompra?.(openSlot.tipoClaseId ?? null) ?? null}
+          avisoRequisitoCompra={avisoRequisitoCompra?.(openSlot.tipoClaseId ?? null, openSlot.inicio) ?? null}
           onClose={cerrarHoja}
           onAceptarOferta={onAceptarOferta ? async () => {
             if (!openSlot.miReservaId || enviando) return;

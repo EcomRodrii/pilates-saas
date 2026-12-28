@@ -200,7 +200,7 @@ export const T = {
   sinBono: 'No veo ningún bono ni cuota activos a tu nombre.',
   bonos: (bs: BonoMio[]) => bs.map((b) => {
     // Una cuota repartida por actividad no tiene UN contador: dar uno sería decir un saldo falso.
-    if (b.repartido) return `*${b.nombre}*\nSesiones repartidas por actividad: el detalle está en tu app.`;
+    if (b.repartido) return `*${b.nombre}*\nSesiones repartidas por actividad: el detalle está en tu app.${b.caducaEl ? ` Caduca el ${diaDeCaducidad(b.caducaEl)}.` : ''}`;
     if (b.quedan == null) return `*${b.nombre}*\nActiva.`;
     const caduca = b.caducaEl ? ` · caduca el ${diaDeCaducidad(b.caducaEl)}` : '';
     return `*${b.nombre}*\n${b.quedan === 1 ? 'Te queda 1 sesión' : `Te quedan ${b.quedan} sesiones`}${caduca}`;
@@ -285,7 +285,7 @@ export function textoCondiciones(c: Clase, d: DetalleReserva, ahora = new Date()
 const resumenCancelar = (c: Clase) => ({ sesionId: c.sesionId, nombre: c.tipo, inicioISO: c.inicioISO });
 
 /** Los códigos del motor que SOLO significan «necesitas pagar» (no hay bono ni cuota que cubra la clase). */
-export const CODIGOS_NECESITA_PAGAR: readonly string[] = ['sin-plan', 'bono-no-cubre'];
+export const CODIGOS_NECESITA_PAGAR: readonly string[] = ['sin-plan', 'bono-no-cubre', 'bolsa-agotada', 'bono-caduca-antes', 'bono-caducado'];
 
 export function menuAccion(nombre: string | null, estudio: string, controles: Controles): Accion {
   const filas: Extract<Accion, { t: 'lista' }>['filas'] = [...T.menu];

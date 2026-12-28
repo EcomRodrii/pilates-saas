@@ -28,6 +28,7 @@
 // Sin imports de Next ni de `@/`: se prueba con node --test.
 
 import type { Rol } from '../types.ts';
+import { leerBolsas } from '../bolsas.ts';
 
 export const VERSION_EXPORTACION = 1;
 
@@ -296,7 +297,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
     tabla('reservas_eventos', 'id, reserva_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues', 'id'),
-    tabla('suscripciones', 'id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes'),
+    tabla('suscripciones', 'id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, bolsas'),
     tabla('recibos', 'id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, metodo_cobro, importe_devuelto, terminos_aceptados_en'),
     tabla('pagos_historicos', 'id, fecha, concepto, importe, medio_pago'),
     tabla('ventas_pos', 'id, numero, items, subtotal, descuento, total, metodo_pago, estado, realizada_en, devuelta_en, importe_devuelto, anulada_en'),
@@ -420,7 +421,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
   ]);
   const [tipos, salas, instructoras] = await Promise.all([
     leerPorIds(db, 'tipos_clase', 'id, nombre', studioId, 'id',
-      [...sesiones, ...plazasFijas, ...favoritos, ...autorizadas].map(f => f.tipo_clase_id)),
+      [...[...sesiones, ...plazasFijas, ...favoritos, ...autorizadas].map(f => f.tipo_clase_id),
+        ...suscripciones.flatMap(f => (leerBolsas(f.bolsas) ?? []).flatMap(b => b.tipos))]),
     leerPorIds(db, 'salas', 'id, nombre', studioId, 'id', [...sesiones, ...plazasFijas].map(f => f.sala_id)),
     // Del personal, solo el NOMBRE (minimización de datos de terceros).
     leerPorIds(db, 'instructores', 'id, nombre', studioId, 'id',
@@ -487,6 +489,9 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       })),
       suscripciones: suscripciones.map(x => ({
         plan: nombre(mPlan, x.plan_id), estado: str(x.estado), desde: str(x.fecha_inicio), hasta: str(x.fecha_fin), sesionesRestantes: num(x.sesiones_restantes),
+        ...(leerBolsas(x.bolsas) ? {
+          porActividad: leerBolsas(x.bolsas)!.map(b => ({ actividades: b.tipos.map(t => nombre(mTipo, t)).filter(Boolean), compradas: b.sesiones, restantes: b.restantes })),
+        } : {}),
       })),
       recibos: porFecha(recibos, 'fecha_vencimiento').map(r => ({
         concepto: str(r.concepto), importe: num(r.importe), estado: str(r.estado), vencimiento: str(r.fecha_vencimiento),

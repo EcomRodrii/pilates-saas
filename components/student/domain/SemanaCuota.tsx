@@ -7,6 +7,7 @@ import { textoSemana } from '@/lib/student/semana-cuota';
 import { textoQuedaSemana } from '@/lib/student/mi-plan-vista';
 import { textoMes, textoQuedaMes } from '@/lib/student/mes-cuota';
 import { textoQuedan } from '@/lib/planes/reparto-texto';
+import type { Bono } from '@/lib/student/tipos';
 import { Skeleton } from '@/components/student/ui/States';
 
 // «Esta semana» de una cuota con tope (P4-E, 5-oct-2026; maqueta de Mi plan, 6-oct-2026): cuántas le cuentan de las que
@@ -129,15 +130,28 @@ export function RepartoCuota({ slug, suscripcionId }: { slug: string; suscripcio
         </div>
       )}
       {estado === 'offline' && !filas && <p className="t-small">Sin conexión.</p>}
-      {filas?.map((f) => (
-        <div key={f.actividades} data-testid="reparto-fila" className="stack" style={{ ['--gap' as string]: '6px' }}>
-          <div className="row row--between" style={{ alignItems: 'baseline', gap: 10 }}>
-            <p style={{ margin: 0, fontSize: 'var(--t-body)', fontWeight: 800, minWidth: 0 }}>{f.actividades}</p>
-            <p className="t-meta t-num" style={{ margin: 0, flexShrink: 0 }}>{textoQuedan(f.sesiones, f.usadas)}</p>
-          </div>
-          <BarraSemana cuentan={f.usadas} limite={f.sesiones} />
-        </div>
-      ))}
+      {filas?.map((f) => <FilaActividad key={f.actividades} {...f} />)}
+    </div>
+  );
+}
+
+function FilaActividad({ actividades, sesiones, usadas }: { actividades: string; sesiones: number; usadas: number }) {
+  return (
+    <div data-testid="reparto-fila" className="stack" style={{ ['--gap' as string]: '6px' }}>
+      <div className="row row--between" style={{ alignItems: 'baseline', gap: 10 }}>
+        <p style={{ margin: 0, fontSize: 'var(--t-body)', fontWeight: 800, minWidth: 0 }}>{actividades}</p>
+        <p className="t-meta t-num" style={{ margin: 0, flexShrink: 0 }}>{textoQuedan(sesiones, usadas)}</p>
+      </div>
+      <BarraSemana cuentan={usadas} limite={sesiones} />
+    </div>
+  );
+}
+
+/** Un bono combinado: lo que le queda de cada actividad. Va en la propia compra, sin preguntar al servidor. */
+export function RepartoBono({ bolsas }: { bolsas: NonNullable<Bono['bolsas']> }) {
+  return (
+    <div data-testid="reparto-bono" className="stack" style={{ ['--gap' as string]: '12px' }}>
+      {bolsas.map((b) => <FilaActividad key={b.id} actividades={b.actividades} sesiones={b.sesiones} usadas={b.sesiones - b.restantes} />)}
     </div>
   );
 }

@@ -197,7 +197,8 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
       if (error.message.includes('CUOTA_YA_ACTIVA')) return { ok: false, codigo: 'CUOTA_DUPLICADA', mensaje: error.message };
       const codigos: Exclude<CodigoReactivar, 'ERROR'>[] = ['SUSCRIPCION_NO_ENCONTRADA', 'NO_CANCELADA', 'CUOTA_PAUSADA', 'CUOTA_STRIPE',
-        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO', 'RECIBO_IMPAGADO'];
+        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO', 'RECIBO_IMPAGADO',
+        'BONO_COMBINADO_SALDO_PARCIAL'];
       for (const codigo of codigos) if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       Sentry.captureMessage('[reactivar] transacción', { level: 'error', extra: { error: error.message } });
       return { ok: false, codigo: 'ERROR', mensaje: error.message };

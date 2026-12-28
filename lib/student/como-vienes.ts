@@ -6,7 +6,7 @@
 //
 // Puro, imports relativos con `.ts` (como-vienes.test.ts). Nada de `enlaces-clase.ts`: arrastra el puente nativo.
 
-import { bonoParaClase, esCuota, tieneBonoQueNoCubre } from './bono-cubre.ts';
+import { bonoParaClase, esCuota, porQueNoCubreSuBono, tieneBonoQueNoCubre } from './bono-cubre.ts';
 import { euros } from './formato.ts';
 import { textoSaldoBono, textoTopes } from './saldo-bono.ts';
 import { hayALaVentaQueCubra, type PlanTienda } from './tienda.ts';
@@ -29,7 +29,7 @@ export interface ComoVienesVista {
 
 
 export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planesTarifa, nombresTipo, hoy, sinBono, recuperaciones = 0 }: {
-  clase: Pick<Clase, 'id' | 'tipo' | 'tipoClaseId' | 'precioSuelto' | 'sinPrecioSuelto'>;
+  clase: Pick<Clase, 'id' | 'tipo' | 'tipoClaseId' | 'precioSuelto' | 'sinPrecioSuelto'> & Partial<Pick<Clase, 'fecha'>>;
   bonos: Bono[];
   disp: Disponibilidad;
   reservas: Pick<Reserva, 'id' | 'claseId' | 'estado'>[];
@@ -51,7 +51,7 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
 }): ComoVienesVista | null {
   // La suya, con el mismo criterio que `disponibilidad()` (estados proyectados, en minúscula).
   const mia = reservas.find((r) => r.claseId === clase.id && (tienePlaza(r.estado) || r.estado === 'en-espera'));
-  const pagaria = bonoParaClase(bonos, clase.tipoClaseId);
+  const pagaria = bonoParaClase(bonos, clase.tipoClaseId, clase.fecha);
 
   if (mia && tienePlaza(mia.estado)) {
     // De una reserva YA hecha solo se sabe con certeza con qué viene si es de su clase fija. «Incluida en tu cuota»,
@@ -107,7 +107,10 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
   const conSaldo = bonos.filter((b) => b.estado === 'activo');
   // «Tu Bono Mat no sirve para Reformer»: no es lo mismo que «no tienes bono». Nunca la frase de la hoja («tu bono no
   // incluye este tipo de clase»): saldría dos veces en la misma pantalla.
+  const motivo = porQueNoCubreSuBono(bonos, { tipoClaseId: clase.tipoClaseId, dia: clase.fecha }, hoy);
+  const generico = tieneBonoQueNoCubre(bonos, clase.tipoClaseId, clase.fecha) && motivo === 'Tu bono no incluye este tipo de clase';
   const tituloNoCubre = () => {
+    if (motivo && !generico) return motivo;
     const conCredito = conSaldo.filter((b) => !Number.isFinite(b.creditosTotales) || b.creditosUsados < b.creditosTotales);
     return conCredito.length === 1
       ? `Tu ${conCredito[0].nombre} no sirve para ${clase.tipo}`
@@ -117,8 +120,8 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
   if (sinBono && sinBono.caso !== 'RESERVA_SIN_PAGAR') {
     if (sinBono.caso === 'PAGA_AQUI') {
       return {
-        caso: tieneBonoQueNoCubre(bonos, clase.tipoClaseId) ? 'bono-no-cubre' : 'sin-nada',
-        titulo: sinBono.cuotaCadaMeses ? 'Sin cuota para esta clase' : 'Sin bono para esta clase',
+        caso: motivo ? 'bono-no-cubre' : 'sin-nada',
+        titulo: motivo && !generico ? motivo : sinBono.cuotaCadaMeses ? 'Sin cuota para esta clase' : 'Sin bono para esta clase',
         detalle: sinBono.cuotaCadaMeses
           ? `Cuota, desde ${precioDeCuota(sinBono.desde, sinBono.cuotaCadaMeses)}`
           : `${sinBono.soloBono ? 'Bono' : 'Clase suelta o bono'}, desde ${euros(sinBono.desde)}`,
@@ -131,14 +134,14 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
     }
     // PIDE_BONO_EN_ESTUDIO. Con sus palabras, no con la nota de la hoja (`notaSinBono`): la llevaba de detalle y, con la
     // hoja abierta, la misma frase salía dos veces (lo destapó la fixture con «exigir plan», como en producción).
-    const noCubre = tieneBonoQueNoCubre(bonos, clase.tipoClaseId);
+    const noCubre = motivo !== null;
     if (sinBono.motivo === 'precio-especial') {
       return { caso: noCubre ? 'bono-no-cubre' : 'sin-nada', titulo: noCubre ? tituloNoCubre() : 'Esta clase se reserva en el estudio', detalle: noCubre ? 'Tiene precio especial: se reserva en el estudio' : 'Tiene precio especial', tono: 'bloqueo' };
     }
     return { caso: noCubre ? 'bono-no-cubre' : 'sin-nada', titulo: noCubre ? tituloNoCubre() : 'Esta clase necesita bono', detalle: 'Se consigue en recepción', tono: 'bloqueo' };
   }
 
-  if (tieneBonoQueNoCubre(bonos, clase.tipoClaseId)) {
+  if (motivo) {
     return { caso: 'bono-no-cubre', titulo: tituloNoCubre(), detalle: precio.texto, enlace: tienda, tono: precio.tono };
   }
   return { caso: 'sin-nada', titulo: precio.texto, detalle: null, enlace: tienda, tono: precio.tono };

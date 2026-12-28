@@ -76,6 +76,8 @@ import {
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
 import { yaApuntada } from '../reservas/ya-apuntada.ts';
+import { bolsaDe, esDePagoUnico, leerBolsas, rechazoDeBonoCombinado } from '@/lib/bolsas';
+import { actividadesDe } from '@/lib/planes/reparto-texto';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
@@ -1435,7 +1437,7 @@ async function resolverBonoParaSesion(admin: SupabaseClient, p: {
   studioId: string; socioId: string; sesionId: string;
 }): Promise<ConsumibleBono | null> {
   const c = await carteraParaSesion(admin, p);
-  return bonoConsumible(p.socioId, c.suscripciones, c.planes, undefined, c.tipoClaseId);
+  return bonoConsumible(p.socioId, c.suscripciones, c.planes, undefined, c.tipoClaseId, c.diaClaseISO);
 }
 
 // Lo que tiene la socia para ESTA clase, leído ahora: sus suscripciones, los
@@ -1500,7 +1502,10 @@ async function efectosPostBono(admin: SupabaseClient, p: {
   // llevando el cron `lib/inngest/renovaciones.ts`, intacto.
   if (consumo.saldo === 0 && avisaBonoAgotado(plan)) {
     const { emitirBonoAgotado } = await import('@/lib/notifications/emit');
-    await emitirBonoAgotado(admin, { studioId, socioId, plan: plan.nombre, suscripcionId: sus.id });
+    await emitirBonoAgotado(admin, {
+      studioId, socioId, plan: plan.nombre, suscripcionId: sus.id,
+      pagoUnico: esDePagoUnico(sus.pagoUnico, { tipo: plan.tipo, reparto: plan.repartoSesiones }),
+    });
   }
   return consumo;
 }
@@ -3262,21 +3267,32 @@ export async function comprobarPlazaAntesDeCobrar(admin: SupabaseClient, p: {
 }
 
 /** El nombre del plan y lo que le queda a un bono o cuota: para decir de qué sale una clase. */
-async function planYSaldo(admin: SupabaseClient, studioId: string, suscripcionId: string): Promise<{ nombre: string; quedan: number | null } | null> {
-  const { data: sus } = await admin.from('suscripciones').select('plan_id, sesiones_restantes')
+async function planYSaldo(
+  admin: SupabaseClient, studioId: string, suscripcionId: string,
+  /** De un bono combinado, qué bolsa: la que gastó la reserva o la de la actividad de la clase. */
+  bolsa: { grupoId?: string | null; tipoClaseId?: string | null } = {},
+): Promise<{ nombre: string; quedan: number | null } | null> {
+  const { data: sus } = await admin.from('suscripciones').select('plan_id, sesiones_restantes, bolsas')
     .eq('id', suscripcionId).eq('studio_id', studioId).maybeSingle();
   if (!sus) return null;
   const { data: plan } = await admin.from('planes_tarifa').select('nombre')
     .eq('id', sus.plan_id as string).eq('studio_id', studioId).maybeSingle();
-  return plan ? { nombre: plan.nombre as string, quedan: (sus.sesiones_restantes as number | null) ?? null } : null;
+  if (!plan) return null;
+  const bolsas = leerBolsas(sus.bolsas);
+  const una = bolsas ? bolsas.find((b) => b.id === bolsa.grupoId) ?? bolsaDe(bolsas, bolsa.tipoClaseId) : null;
+  if (!una) return { nombre: plan.nombre as string, quedan: (sus.sesiones_restantes as number | null) ?? null };
+  // «Mix 4 · Reformer»: el saldo es el de esa actividad, así que se dice cuál.
+  const { data: tipos } = await admin.from('tipos_clase').select('id, nombre').eq('studio_id', studioId).in('id', una.tipos);
+  const actividad = actividadesDe(una.tipos, new Map((tipos ?? []).map((t) => [t.id as string, t.nombre as string])));
+  return { nombre: actividad ? `${plan.nombre} · ${actividad}` : plan.nombre as string, quedan: una.restantes };
 }
 
 /** Lo que ha gastado de verdad una reserva ya creada. `null` = no consta (cuota, recuperación, devuelto o sin leer). */
 async function gastoDeReserva(admin: SupabaseClient, studioId: string, reservaId: string) {
-  const { data } = await admin.from('reservas').select('bono_suscripcion_id, bono_devuelto_en')
+  const { data } = await admin.from('reservas').select('bono_suscripcion_id, bono_devuelto_en, bono_grupo_id')
     .eq('id', reservaId).eq('studio_id', studioId).maybeSingle();
   if (!data?.bono_suscripcion_id || data.bono_devuelto_en) return null;
-  return planYSaldo(admin, studioId, data.bono_suscripcion_id as string);
+  return planYSaldo(admin, studioId, data.bono_suscripcion_id as string, { grupoId: data.bono_grupo_id as string | null });
 }
 
 /**
@@ -3321,7 +3337,7 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
   const avisoDeEspera = async () => tipoClaseId
     ? avisoDeListaDeEspera(admin, { studioId: p.studioId, socioId: p.socioId, tipoClaseId, inicioISO }, {
       tieneRecuperacion: () => tieneRecuperacionDisponible(admin, p.studioId, p.socioId),
-      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id))?.nombre ?? null,
+      nombreDePlan: async (id) => (await planYSaldo(admin, p.studioId, id, { tipoClaseId }))?.nombre ?? null,
     })
     : null;
 
@@ -3353,13 +3369,18 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
         const { data: deBaja } = await admin.rpc('cuota_de_baja_ese_dia', {
           p_studio_id: p.studioId, p_socio_id: p.socioId, p_tipo_clase_id: tipoClaseId, p_inicio: inicioISO,
         });
+        if (deBaja !== true) {
+          const { suscripciones, diaClaseISO } = await carteraParaSesion(admin, p);
+          const combinado = rechazoDeBonoCombinado(p.socioId, suscripciones, { tipoClaseId, hoyISO: hoyEnEstudio(), diaClaseISO });
+          if (combinado) return no(combinado.codigo, combinado.error);
+        }
         return no('sin-plan', deBaja === true ? 'Tu cuota termina antes de esta clase: solo cubre hasta su último día.' : ERROR_SIN_PLAN);
       }
       default: return sinDatos;
     }
   }
   const origen = ev.pagador?.origen ?? 'ninguno';
-  const de = ev.pagador?.suscripcion_id ? await planYSaldo(admin, p.studioId, ev.pagador.suscripcion_id) : null;
+  const de = ev.pagador?.suscripcion_id ? await planYSaldo(admin, p.studioId, ev.pagador.suscripcion_id, { tipoClaseId }) : null;
   const avisoEspera = ev.estado === 'LISTA_ESPERA' ? await avisoDeEspera() : null;
   return { puede: true, estado: ev.estado ?? 'CONFIRMADA', paga: { origen, ...(de ?? {}) }, ...(avisoEspera ? { avisoEspera } : {}) };
 }
@@ -3512,10 +3533,17 @@ export async function crearReservaPublica(params: {
     // Sin plan que la cubra, una recuperación DISPONIBLE paga la clase (migr 20261020134420): esa la decide la RPC, que es
     // quien la gasta. Aquí solo no se corta antes de llegar (antes pedía pagar a quien tenía recuperaciones).
     if (exigirPlan && !tieneEntitlementActivo(
-      params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(), tipoDeLaClase,
+      params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(), tipoDeLaClase, hoyEnEstudio(new Date(inicioISO)),
     ) && !(await tieneRecuperacionDisponible(admin, params.studioId, params.socioId))) {
       const ya = await yaApuntada(admin, params);
       if (ya) return ya;
+      const combinado = rechazoDeBonoCombinado(params.socioId, (susRows ?? []).map(mapSuscripcion), {
+        tipoClaseId: tipoDeLaClase, hoyISO: hoyEnEstudio(), diaClaseISO: hoyEnEstudio(new Date(inicioISO)),
+      });
+      if (combinado) {
+        registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'SIN_ENTITLEMENT' });
+        return { error: combinado.error, codigo: combinado.codigo };
+      }
       const tieneAlgunPlan = tieneEntitlementActivo(
         params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(),
       );
@@ -3657,6 +3685,10 @@ export async function crearReservaPublica(params: {
       const ya = await yaApuntada(admin, params);
       if (ya) return ya;
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'SIN_ENTITLEMENT' });
+      // Otra pestaña acaba de gastar la última de esa actividad, o el bono elegido no paga esta clase: se dice cuál es.
+      const { suscripciones, diaClaseISO } = await carteraParaSesion(admin, params);
+      const combinado = rechazoDeBonoCombinado(params.socioId, suscripciones, { tipoClaseId, hoyISO: hoyEnEstudio(), diaClaseISO });
+      if (combinado) return { error: combinado.error, codigo: combinado.codigo };
       return { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
     }
     if (error.message.includes('NECESITA_AUTORIZACION')) {
@@ -3823,10 +3855,16 @@ export async function reservarProximasPublico(p: {
   }
   // Las sesiones que le quedan por bono: se descuenta una por clase, y lo que dice la base de datos al reservar manda.
   const saldos = new Map<string, number>([[bono.suscripcion.id, bono.sesionesRestantes]]);
+  // Todas las clases del lote son de la misma actividad: de un bono combinado solo cuenta esa bolsa.
+  const leerSaldo = async (id: string): Promise<number | null> => {
+    const { data } = await admin.from('suscripciones').select('sesiones_restantes, bolsas').eq('id', id).eq('studio_id', p.studioId).maybeSingle();
+    const fila = data as { sesiones_restantes: number | null; bolsas: unknown } | null;
+    const bolsas = leerBolsas(fila?.bolsas);
+    return bolsas ? bolsaDe(bolsas, tipoClaseId)?.restantes ?? 0 : fila?.sesiones_restantes ?? null;
+  };
   const saldoDe = async (id: string): Promise<number> => {
     if (!saldos.has(id)) {
-      const { data } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', id).eq('studio_id', p.studioId).maybeSingle();
-      saldos.set(id, Number((data as { sesiones_restantes: number | null } | null)?.sesiones_restantes ?? 0));
+      saldos.set(id, await leerSaldo(id) ?? 0);
     }
     return saldos.get(id) as number;
   };
@@ -3916,8 +3954,7 @@ export async function reservarProximasPublico(p: {
   // El saldo de DESPUÉS: en la vista previa, el simulado; reservando, lo que dice la base de datos.
   let saldoDespues = saldos.get(bono.suscripcion.id) ?? bono.sesionesRestantes;
   if (p.accion === 'reservar') {
-    const { data } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono.suscripcion.id).eq('studio_id', p.studioId).maybeSingle();
-    saldoDespues = Number((data as { sesiones_restantes: number | null } | null)?.sesiones_restantes ?? saldoDespues);
+    saldoDespues = await leerSaldo(bono.suscripcion.id) ?? saldoDespues;
   }
   const resumen = resumirLote(resultado);
   return {
@@ -4250,7 +4287,7 @@ export async function crearReservaMostrador(params: {
   const baja = cuotaDeBajaParaEsaClase(params.socioId, cartera.suscripciones, cartera.planes, hoyEnEstudio(),
     hoyEnEstudio(new Date(ses.inicio as string)), cartera.tipoClaseId);
   const consumibleBono = baja ? baja.bono
-    : bonoConsumible(params.socioId, cartera.suscripciones, cartera.planes, undefined, cartera.tipoClaseId);
+    : bonoConsumible(params.socioId, cartera.suscripciones, cartera.planes, undefined, cartera.tipoClaseId, cartera.diaClaseISO);
   // ⚠️ El mostrador decide cobrar la clase suelta con lo que tiene en MEMORIA,
   // y eso puede ser viejo: un bono renovado desde la app o vendido en otro
   // dispositivo no está aún en el iPad de recepción. Entonces la reserva

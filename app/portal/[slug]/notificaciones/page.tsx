@@ -11,7 +11,8 @@ import { useOnline } from '@/lib/student/useOnline';
 import { useAhoraConPlazos, useAhoraMs } from '@/lib/student/use-ahora';
 import { useToast } from '@/components/student/ui/Toast';
 import { getNotificaciones, marcarLeidas } from '@/lib/student/perfil-y-avisos';
-import { getClases, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClases, getInstructoras, getReservas } from '@/lib/student/datos';
+import { loQueTengo } from '@/lib/student/lo-que-tengo';
 import { aceptarOfertaEspera, cancelarReserva } from '@/lib/student/reservas-acciones';
 import { mensajeTrasCancelar } from '@/lib/student/cancelar-mensajes';
 import { alCalendario } from '@/lib/student/calendario-dispositivo';
@@ -74,8 +75,8 @@ export default function NotificacionesPage() {
   // leer, los avisos se ven igual, sin botones: un botón a ciegas es peor.
   const cargarContexto = useCallback(async () => {
     try {
-      const [reservas, clases, instructoras] = await Promise.all([getReservas(estudio.slug), getClases(estudio.slug), getInstructoras(estudio.slug)]);
-      return { reservas, clases, instructoras };
+      const [reservas, clases, instructoras, bonos] = await Promise.all([getReservas(estudio.slug), getClases(estudio.slug), getInstructoras(estudio.slug), getBonos(estudio.slug)]);
+      return { reservas, clases, instructoras, renueva: loQueTengo({ bonos }).renueva };
     } catch {
       return null;
     }
@@ -157,6 +158,10 @@ export default function NotificacionesPage() {
     const tipo = accionDeAviso(n.evento);
     if (!tipo) return null;
     if (tipo === 'renovar') {
+      // De pago único (bono combinado): no hay nada que renovar, se compra otro. Lo demás, como siempre.
+      if (ctx?.renueva?.pagoUnico) {
+        return <div style={{ marginTop: 10 }}><Link href={href('/comprar')} className="btn btn--primary btn--sm tap">Comprar otro bono</Link></div>;
+      }
       return <div style={{ marginTop: 10 }}><Link href={href('/bonos')} className="btn btn--primary btn--sm tap">Renovar</Link></div>;
     }
     if (!ctx || !n.sesionId) return null;

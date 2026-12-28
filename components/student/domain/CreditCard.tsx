@@ -7,6 +7,7 @@ import { hoyISO } from '@/lib/student/formato';
 import { saldoBono, textoCaduca } from '@/lib/student/saldo-bono';
 import { Badge } from '@/components/student/ui/Badge';
 import { AnilloBono } from '@/components/student/domain/TarjetaBono';
+import { RepartoBono } from '@/components/student/domain/SemanaCuota';
 // ⚠️ Los enlaces del paquete son absolutos ('/reservar/…') porque allí la app
 // es la única del proyecto. Aquí cuelgan del slug del estudio, así que pasan
 // por `usePortalHref()`: dejarlos absolutos mandaría a la alumna a la landing
@@ -34,7 +35,12 @@ export function CreditCard({ bono }: { bono: Bono }) {
         <p className="t-card-title" style={{ margin: 0 }}>{bono.nombre}</p>
         <Badge tone={tono}>{etiqueta}</Badge>
       </div>
-      <div className="row" style={{ ['--gap' as string]: '14px', alignItems: 'center', marginTop: 10 }}>
+      {bono.bolsas ? (
+        <div className="stack" style={{ ['--gap' as string]: '12px', marginTop: 10 }}>
+          <RepartoBono bolsas={bono.bolsas} />
+          {caduca && <p className="t-meta t-num">{caduca}</p>}
+        </div>
+      ) : <div className="row" style={{ ['--gap' as string]: '14px', alignItems: 'center', marginTop: 10 }}>
         {/* El color sale del MISMO cálculo que la etiqueta (con `--warning` si queda poco, nunca el verde de «ha ido
             bien»), y lo que ya no se puede gastar, apagado. */}
         {!ilimitado && (
@@ -56,7 +62,7 @@ export function CreditCard({ bono }: { bono: Bono }) {
           )}
           {caduca && <p className="t-meta t-num" style={{ marginTop: 4 }}>{caduca}</p>}
         </div>
-      </div>
+      </div>}
     </Link>
   );
 }

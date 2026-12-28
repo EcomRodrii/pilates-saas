@@ -1,11 +1,11 @@
-// Cómo se dice una cuota repartida por actividad. Puro: lo usan la app de la alumna, la web de venta y el widget.
+// Cómo se dice una cuota o un bono repartidos por actividad. Puro: lo usan la app de la alumna, la web de venta y el widget.
 type Grupo = { sesiones: number; tipos: readonly string[] };
 type Nombres = ReadonlyMap<string, string> | Record<string, string>;
 
 const nombreDe = (nombres: Nombres, id: string): string | undefined =>
   nombres instanceof Map ? nombres.get(id) : (nombres as Record<string, string>)[id];
 
-function enLista(partes: string[], ultima: 'y' | 'o'): string {
+export function enLista(partes: string[], ultima: 'y' | 'o'): string {
   return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} ${ultima} ${partes[partes.length - 1]}`;
 }
 
@@ -47,20 +47,22 @@ const sesiones = (n: number) => `${n} ${n === 1 ? 'sesión' : 'sesiones'}`;
 /**
  * «2 de Reformer y 2 de Yoga o Pilates Fuerza, al mes»; sin los nombres, «4 sesiones al mes». `null` sin reparto.
  * Con `soloTipo`, solo la fila de esa actividad: «2 sesiones al mes de Yoga o Pilates Fuerza».
+ * Con `pagoUnico` (un bono) no se dice «al mes»: esas sesiones no vuelven.
  */
 export function textoReparto(
-  grupos: readonly Grupo[] | null | undefined, nombres: Nombres, opciones: { soloTipo?: string | null } = {},
+  grupos: readonly Grupo[] | null | undefined, nombres: Nombres, opciones: { soloTipo?: string | null; pagoUnico?: boolean } = {},
 ): string | null {
   if (!grupos?.length) return null;
+  const alMes = opciones.pagoUnico ? '' : ' al mes';
   if (opciones.soloTipo) {
     const g = grupos.find((x) => x.tipos.includes(opciones.soloTipo!));
     if (!g) return null;
     const acts = actividadesDe(g.tipos, nombres);
-    return acts ? `${sesiones(g.sesiones)} al mes de ${acts}` : `${sesiones(g.sesiones)} al mes`;
+    return acts ? `${sesiones(g.sesiones)}${alMes} de ${acts}` : `${sesiones(g.sesiones)}${alMes}`;
   }
   const filas = grupos.map((g) => ({ n: g.sesiones, acts: actividadesDe(g.tipos, nombres) }));
-  if (filas.some((f) => !f.acts)) return `${sesiones(grupos.reduce((t, g) => t + g.sesiones, 0))} al mes`;
-  return `${enLista(filas.map((f) => `${f.n} de ${f.acts}`), 'y')}, al mes`;
+  if (filas.some((f) => !f.acts)) return `${sesiones(grupos.reduce((t, g) => t + g.sesiones, 0))}${alMes}`;
+  return `${enLista(filas.map((f) => `${f.n} de ${f.acts}`), 'y')}${opciones.pagoUnico ? '' : ', al mes'}`;
 }
 
 /**
@@ -100,6 +102,27 @@ export function clasesDeCuota(
       })
     : [{ titulo: null, clases: conNombre(plan.tiposClaseIds ?? []) }];
   return filas.every((f) => f.clases.length > 0) ? filas : [];
+}
+
+/** «Yoga y Pilates Fuerza comparten 2 sesiones en total»: solo de las filas con varias actividades, que es donde hay duda. */
+export function textosCompartidas(grupos: readonly Grupo[], nombres: Nombres): string[] {
+  return grupos.flatMap((g) => {
+    const acts = g.tipos.map((t) => nombreDe(nombres, t)).filter((n): n is string => !!n);
+    if (acts.length < 2 || g.sesiones < 1) return [];
+    return [`${enLista(acts, 'y')} comparten ${sesiones(g.sesiones)} en total`];
+  });
+}
+
+export interface SaldoDeBolsa { id: string; actividades: string; sesiones: number; usadas: number }
+
+/** Lo que queda en cada bolsa de un bono combinado, con el nombre de su actividad. `nombres`: todas las del estudio. */
+export function saldoDeBolsas(
+  bolsas: readonly { id: string; sesiones: number; tipos: readonly string[]; restantes: number }[], nombres: ReadonlyMap<string, string>,
+): SaldoDeBolsa[] {
+  const etiquetas = etiquetasDeFilas(bolsas, nombres);
+  return bolsas.map((b, i) => ({
+    id: b.id, actividades: etiquetas[i] || 'Otras actividades', sesiones: b.sesiones, usadas: b.sesiones - b.restantes,
+  }));
 }
 
 /** «Te quedan 1 de 2». Nunca negativo: si el estudio le apuntó una de más, se dice que no le quedan. */

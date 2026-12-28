@@ -551,9 +551,9 @@ test('reparto por actividad: se guardan las filas, cubre su unión y no lleva to
   assert.equal(p.precio, 69);
 });
 
-test('reparto por actividad: una cuota normal o un bono no lo llevan, aunque quede escrito', () => {
+test('reparto por actividad: una cuota normal o una clase suelta no lo llevan, aunque quede escrito', () => {
   assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60', tipo: 'MENSUAL' })).repartoSesiones, null);
-  assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60', tipo: 'BONO', sesiones: '4', reparto: MIX4 })).repartoSesiones, null);
+  assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60', tipo: 'PUNTUAL', sesiones: '1', reparto: MIX4 })).repartoSesiones, null);
 });
 
 test('reparto por actividad: el total se suma, no se escribe', () => {

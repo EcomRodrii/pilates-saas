@@ -30,7 +30,8 @@ test('clases/import: la guardia de permiso sigue ANTES de crear tipos (contrato 
 
 test('suscripciones/import: pide la validez de la tarifa y calcula el ciclo con la regla de las ventas', () => {
   const s = leer('app/api/suscripciones/import/route.ts');
-  assert.match(s, /select\('id, nombre, tipo, sesiones, validez_dias'\)/);
+  assert.match(s, /select\('id, nombre, tipo, sesiones, validez_dias, reparto_sesiones'\)/);
+  assert.match(s, /plan\.combinado && sesionesCsv && sesionesCsv !== plan\.sesiones/, 'un bono combinado a medias no se importa: no se sabe de qué actividad le quedan');
   assert.match(s, /cicloDeMembresiaImportada\(/);
   assert.match(s, /hoyEnEstudio\(\)/, 'hoy es el del estudio (Madrid), no el de UTC');
   assert.ok(!/new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/.test(s.slice(s.indexOf('const hoy'), s.indexOf('const hoy') + 120)));

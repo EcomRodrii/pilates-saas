@@ -87,12 +87,14 @@ export function esCuotaMixta(plan: Pick<PlanTarifa, 'tipo' | 'repartoSesiones' |
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /** Lo que le queda o lo que le permite su membresía. */
-export function saldoDe(s: Pick<Suscripcion, 'sesionesRestantes'>, plan: PlanTarifa | null | undefined): string {
+export function saldoDe(s: Pick<Suscripcion, 'sesionesRestantes' | 'bolsas'>, plan: PlanTarifa | null | undefined): string {
   if (!plan) return '—';
   if (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') {
     if (s.sesionesRestantes === null || s.sesionesRestantes === undefined) return '—';
     if (s.sesionesRestantes <= 0) return 'Sin sesiones';
-    const total = Math.max(plan.sesiones ?? s.sesionesRestantes, s.sesionesRestantes);
+    // De un bono combinado manda lo que compró, no lo que diga hoy la tarifa.
+    const comprado = s.bolsas?.reduce((n, b) => n + b.sesiones, 0) ?? plan.sesiones;
+    const total = Math.max(comprado ?? s.sesionesRestantes, s.sesionesRestantes);
     return `Quedan ${s.sesionesRestantes} de ${plural(total, 'sesión', 'sesiones')}`;
   }
   const reparto = (plan.repartoSesiones ?? []).reduce((n, g) => n + (g.sesiones > 0 ? g.sesiones : 0), 0);

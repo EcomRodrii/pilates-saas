@@ -9,7 +9,8 @@
 import { fechaCorta } from './formato.ts';
 import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
-export const COLUMNAS_LEDGER = 'id, tipo, delta, saldo_despues, reserva_id, creado_en';
+// Del `contexto` solo viaja `bolsas` (qué bolsa de un bono combinado se movió y cuánto): nada de quién ni por qué.
+export const COLUMNAS_LEDGER = 'id, tipo, delta, saldo_despues, reserva_id, creado_en, bolsas:contexto->bolsas';
 
 /**
  * Los tipos de movimiento de un BONO. `REVERSION_VENTA` no la escribe nadie hoy: si apareciera, se pinta como ajuste.
@@ -37,9 +38,11 @@ export interface MovimientoBonoVista {
   sinComprobar?: boolean;
   /** La sesión se canceló (el estudio, el mínimo de asistentes o la baja de la instructora). */
   claseCancelada?: boolean;
+  /** Bono combinado: de qué bolsa salió o a cuál volvió («Yoga o Pilates Fuerza»). Solo si se movió una. */
+  bolsa?: string;
 }
 
-export interface FilaLedger { id: string; tipo: string; delta: number; saldo_despues: number | null; reserva_id: string | null; creado_en: string }
+export interface FilaLedger { id: string; tipo: string; delta: number; saldo_despues: number | null; reserva_id: string | null; creado_en: string; bolsas?: Record<string, number> | null }
 export interface ReservaSuya { id: string; estado: string; sesion_id: string; cancelada_tardia: boolean | null; asistencia_origen?: string | null }
 export interface SesionMin { id: string; inicio: string; tipo_clase_id: string | null; cancelada: boolean | null }
 
@@ -58,10 +61,14 @@ export function serializarMovimiento(
   sesiones: ReadonlyMap<string, SesionMin>,
   nombresTipo: ReadonlyMap<string, string>,
   fechaEstudio: (iso: string) => string,
+  nombresBolsa?: ReadonlyMap<string, string>,
 ): MovimientoBonoVista {
   const m: MovimientoBonoVista = {
     id: f.id, clase: CLASE[f.tipo] ?? 'ajuste', delta: f.delta, saldoDespues: f.saldo_despues, fecha: f.creado_en,
   };
+  const movidas = Object.keys(f.bolsas ?? {});
+  const bolsa = movidas.length === 1 ? nombresBolsa?.get(movidas[0]) : undefined;
+  if (bolsa) m.bolsa = bolsa;
   const r = f.reserva_id ? reservas.get(f.reserva_id) : undefined;
   if (r) {
     m.estadoReserva = r.estado;
@@ -76,6 +83,10 @@ export function serializarMovimiento(
   }
   return m;
 }
+
+/** «Sesión de Yoga o Pilates Fuerza»: la bolsa de un bono combinado, detrás de lo que ya se dice. */
+export const conBolsa = (detalle: string | null, m: Pick<MovimientoBonoVista, 'bolsa'>): string | null =>
+  m.bolsa ? [detalle, `Sesión de ${m.bolsa}`].filter(Boolean).join(' · ') : detalle;
 
 const conSigno = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 
@@ -102,14 +113,14 @@ export function textoMovimiento(m: MovimientoBonoVista, ahoraMs: number | null):
     case 'renovacion':
       return { cifra, titulo: 'Renovación', detalle: diaMes(m.fecha) };
     case 'consumo':
-      return { cifra, titulo: clase ?? `Reserva del ${diaMes(m.fecha)}`, detalle: estadoDelConsumo(m, ahoraMs) };
+      return { cifra, titulo: clase ?? `Reserva del ${diaMes(m.fecha)}`, detalle: conBolsa(estadoDelConsumo(m, ahoraMs), m) };
     case 'devolucion': {
       const porque = m.claseCancelada
         ? 'Devuelta: se canceló la clase'
         : m.estadoReserva === 'CANCELADA' && m.canceladaTarde === false
           ? 'Devuelta: reserva cancelada a tiempo'
           : 'Sesión devuelta';
-      return { cifra, titulo: porque, detalle: clase };
+      return { cifra, titulo: porque, detalle: conBolsa(clase, m) };
     }
     default:
       return { cifra, titulo: 'Ajuste del saldo', detalle: diaMes(m.fecha) };

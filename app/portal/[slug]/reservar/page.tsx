@@ -16,7 +16,7 @@ import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva'
 import { tienePlaza } from '@/lib/student/plaza';
 import { addDias, hoyISO } from '@/lib/student/formato';
 import { accionDeFila, cerradaPorAntelacion, estadoTemporalDeFila, topeSemanalLleno } from '@/lib/student/fila-horario';
-import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
+import { bonoParaClase, porQueNoCubreSuBono } from '@/lib/student/bono-cubre';
 import { seReservaSinPagar } from '@/lib/student/como-se-paga';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { useHojaReserva } from '@/lib/student/use-hoja-reserva';
@@ -300,7 +300,7 @@ export default function HorarioPage() {
             lista.map((c) => {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
               const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
-              const bono = bonoParaClase(data.bonos, c.tipoClaseId);
+              const bono = bonoParaClase(data.bonos, c.tipoClaseId, c.fecha);
               const cerrada = cerradaPorAntelacion(c, ahoraMs);
               const accion = accionDeFila({
                 disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada,
@@ -441,10 +441,10 @@ export default function HorarioPage() {
           desaparecida={!claseViva}
           instructora={data?.instructoras.find((x) => x.id === elegida.instructoraId)}
           disp={dispElegida}
-          bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId, claseViva.fecha) : null}
           pagaRecuperacion={conRecuperacion}
           cuotaPendiente={claseViva && data ? cuotaSinPagarDeLaClase(data.pagos, data.bonos, hoy, claseViva, data.planesTarifa ?? []) : null}
-          bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
+          bonoNoCubre={claseViva && data ? porQueNoCubreSuBono(data.bonos, { tipoClaseId: claseViva.tipoClaseId, dia: claseViva.fecha }, hoy) : null}
           politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
           yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}
           contexto="fila"

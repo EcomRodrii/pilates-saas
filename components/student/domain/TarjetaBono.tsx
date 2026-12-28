@@ -6,6 +6,7 @@ import type { Bono } from '@/lib/student/tipos';
 import { textoPrecioPorClase, textoReservadas, textoSirvePara } from '@/lib/student/bonos-vista';
 import { SE_USA_SI_LA_CUOTA_NO_CUBRE, etiquetaCaducidad, textoHasta, textoSaldoDe } from '@/lib/student/mi-plan-vista';
 import { Icono } from '@/components/student/ui/Icono';
+import { RepartoBono } from '@/components/student/domain/SemanaCuota';
 
 // «Tu bono» en Mi plan (maqueta «Clase fija y bonos, ordenados», 6-oct-2026): el bono que se gasta primero, con el anillo
 // de lo que le queda. Con una cuota además, el rótulo es «También tienes» y dice cuándo se usa («la mensual gana»).
@@ -45,21 +46,23 @@ export function TarjetaBono({ bono, saldo, secundaria = false, reservadas, nombr
         {caduca && caduca.dias <= 30 && <span data-testid="bono-caduca-pronto" className={'badge ' + (caduca.aviso ? 'badge--few' : 'badge--neutral')}>{caduca.texto}</span>}
       </div>
       <Link href={hrefDetalle} transitionTypes={TRANSICION_ADELANTE} className="tap row" style={{ ['--gap' as string]: '14px', color: 'inherit', textDecoration: 'none', alignItems: 'center' }}>
-        <span role="img" aria-label={`Te quedan ${deQue}`} style={{ position: 'relative', width: 112, height: 112, flexShrink: 0 }}>
+        {/* Combinado: sin anillo. La suma de sus actividades haría creer que le queda para una que ya gastó. */}
+        {!bono.bolsas && <span role="img" aria-label={`Te quedan ${deQue}`} style={{ position: 'relative', width: 112, height: 112, flexShrink: 0 }}>
           <AnilloBono pct={pct} color={pocas ? 'var(--warning)' : 'var(--accent)'} />
           <span aria-hidden style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <span className="t-display t-num" data-testid="bono-restantes" style={{ lineHeight: 1 }}>{quedan}</span>
             <span className="t-meta t-num" style={{ marginTop: 2 }}>{de != null ? `de ${de}` : quedan === 1 ? 'sesión' : 'sesiones'}</span>
           </span>
-        </span>
+        </span>}
         <span className="stack" style={{ ['--gap' as string]: '4px', flex: 1, minWidth: 0 }}>
           <b className="t-card-title">{bono.nombre}</b>
-          <span className="t-meta" data-testid="bono-caduca">{deQue} · {textoHasta(bono).toLowerCase()}</span>
-          <span className="t-meta">{textoSirvePara(bono, nombresTipo)}</span>
+          <span className="t-meta" data-testid="bono-caduca">{bono.bolsas ? textoHasta(bono) : `${deQue} · ${textoHasta(bono).toLowerCase()}`}</span>
+          <span className="t-meta">{bono.bolsas ? 'Pago único · no se renueva' : textoSirvePara(bono, nombresTipo)}</span>
           {secundaria && <span className="t-meta" data-testid="bono-se-usa" style={{ color: 'var(--foreground)' }}>{SE_USA_SI_LA_CUOTA_NO_CUBRE}</span>}
           {precio && <span className="t-meta" data-testid="bono-precio-clase">{precio}</span>}
         </span>
       </Link>
+      {bono.bolsas && <RepartoBono bolsas={bono.bolsas} />}
       {aviso && (
         <div data-testid="bono-aviso" className="note note--warn" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span aria-hidden style={{ display: 'flex' }}><Icono nombre="alerta" tamano={18} /></span>

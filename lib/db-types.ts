@@ -59,6 +59,8 @@ export interface RowReservas {
   cuota_grupo_id: string | null;
   // migr 20261221130000.
   asistencia_correccion: string | null;
+  // migr 20261228120000.
+  bono_grupo_id: string | null;
 }
 
 export interface RowAchievementDefinitions {
@@ -1292,6 +1294,14 @@ export interface RowStudios {
   pagos_modo_prueba_cambiado_en: string | null;
   // migr 20261226180000.
   pagos_modo_prueba_cambiado_por: string | null;
+  // migr 20261228120000.
+  bonos_combinados_activo: boolean | null;
+  // migr 20261228131000.
+  bonos_combinados_venta_abierta: boolean | null;
+  // migr 20261228131000.
+  bonos_combinados_tarifa_cerrada: string | null;
+  // migr 20261228131000.
+  bonos_combinados_cobro_abierto: string | null;
 }
 
 export interface RowSuscripciones {
@@ -1316,6 +1326,8 @@ export interface RowSuscripciones {
   baja_solicitada_en: string | null;
   // migr 20261220140000.
   es_cortesia: boolean | null;
+  // migr 20261228120000.
+  bolsas: any | null;
 }
 
 export interface RowTiposClase {
@@ -5512,6 +5524,7 @@ export type ReservasInsert = {
   cuota_suscripcion_id?: string | null | null;
   cuota_grupo_id?: string | null | null;
   asistencia_correccion?: string | null | null;
+  bono_grupo_id?: string | null | null;
 }
 
 export type ReservasUpdate = {
@@ -5547,6 +5560,7 @@ export type ReservasUpdate = {
   cuota_suscripcion_id?: string | null | null;
   cuota_grupo_id?: string | null | null;
   asistencia_correccion?: string | null | null;
+  bono_grupo_id?: string | null | null;
 }
 
 export type AchievementDefinitionsInsert = {
@@ -7093,6 +7107,10 @@ export type StudiosInsert = {
   pagos_modo_prueba?: boolean | null | null;
   pagos_modo_prueba_cambiado_en?: string | null | null;
   pagos_modo_prueba_cambiado_por?: string | null | null;
+  bonos_combinados_activo?: boolean | null | null;
+  bonos_combinados_venta_abierta?: boolean | null | null;
+  bonos_combinados_tarifa_cerrada?: string | null | null;
+  bonos_combinados_cobro_abierto?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7299,6 +7317,10 @@ export type StudiosUpdate = {
   pagos_modo_prueba?: boolean | null | null;
   pagos_modo_prueba_cambiado_en?: string | null | null;
   pagos_modo_prueba_cambiado_por?: string | null | null;
+  bonos_combinados_activo?: boolean | null | null;
+  bonos_combinados_venta_abierta?: boolean | null | null;
+  bonos_combinados_tarifa_cerrada?: string | null | null;
+  bonos_combinados_cobro_abierto?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -7317,6 +7339,7 @@ export type SuscripcionesInsert = {
   baja_efectiva_en?: string | null | null;
   baja_solicitada_en?: string | null | null;
   es_cortesia?: boolean | null | null;
+  bolsas?: any | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -7335,6 +7358,7 @@ export type SuscripcionesUpdate = {
   baja_efectiva_en?: string | null | null;
   baja_solicitada_en?: string | null | null;
   es_cortesia?: boolean | null | null;
+  bolsas?: any | null | null;
 }
 
 export type TiposClaseInsert = {
