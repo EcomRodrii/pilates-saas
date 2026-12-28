@@ -72,3 +72,8 @@ export function recuperarCredencial(d: DepsRecuperar, { forzar = false }: { forz
   enCurso = actual;
   return actual.promesa;
 }
+
+/** `getSession` sin sesión pero con un fallo pasajero y una credencial aún guardada: no es un cierre. */
+export function conservarALaEspera(error: unknown, enDispositivo: string | null): boolean {
+  return !!error && esDeRed(error) && enDispositivo !== null;
+}

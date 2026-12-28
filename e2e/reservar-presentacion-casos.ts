@@ -57,7 +57,7 @@ async function abrir(page: Page, slug: string, opts: { tamano: { width: number; 
   await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
   await page.route('**/api/theme**', (r) => r.fulfill(json({ primary: '#2C352C', radius: 12 })));
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(datos(slug, opts.presentacion ?? {}))));
-  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'no' }, 404)));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'no' }, 404)));
   await page.route('**/storage/v1/**', (r) => {
     const url = r.request().url();
     if (url.includes('rota-e2e') || (url.includes('logo-e2e') && opts.logoRoto)) return r.fulfill({ status: 404, body: '' });

@@ -100,7 +100,7 @@ test.describe('Cancelar una reserva desde el widget (/reservar/[slug])', () => {
     await page.route('**/api/public/studio-data', route =>
       json(route, studioDataFixture(cancelada)));
 
-    await page.route('**/api/public/session', route =>
+    await page.route((u) => u.pathname === '/api/public/session', route =>
       json(route, { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }));
 
     await page.route('**/api/public/reserva', async route => {
@@ -143,7 +143,7 @@ test.describe('Cancelar una reserva desde el widget (/reservar/[slug])', () => {
     await mockRedComun(page);
 
     await page.route('**/api/public/studio-data', route => json(route, studioDataFixture(false)));
-    await page.route('**/api/public/session', route =>
+    await page.route((u) => u.pathname === '/api/public/session', route =>
       json(route, { socioId: SOCIO_ID, nombre: 'Ana Test', email: 'socia-e2e@test.com' }));
     await page.route('**/api/public/reserva', route =>
       json(route, { error: 'Esa reserva ya no se puede cancelar.' }, 400));

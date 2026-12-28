@@ -46,7 +46,7 @@ async function mocks(page: Page) {
   await page.route('**/rest/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: S }) }));
   await page.route('**/api/theme**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fx()) }));
-  await page.route('**/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'no' }) }));
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'no' }) }));
 }
 
 async function abrir(page: Page, q: string) {
@@ -138,7 +138,7 @@ test('ocultar-nivel y ocultar-sustituta apagan cada uno lo suyo', async ({ page 
   // ⚠️ DESPUÉS de `mocks()`: Playwright resuelve el `page.route` registrado
   // MÁS RECIENTE primero — si esta ruta fuera anterior, el 404 genérico de
   // `mocks()` la taparía y la sesión nunca se reconocería.
-  await page.route('**/api/public/session', r => r.fulfill({
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ socioId: 'socio-e2e', nombre: 'Cliente E2E', email: 'e2e@test.com' }),
   }));
@@ -239,7 +239,7 @@ test('⚠️ Modo B (bundle real): data-fuente/data-fuente-display pintan el sha
       user: { id: 'auth-e2e', email: 'e2e@test.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   });
-  await page.route('**/api/public/session', r => r.fulfill({
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ socioId: 'socio-e2e', nombre: 'Cliente E2E', email: 'e2e@test.com' }),
   }));
@@ -359,7 +359,7 @@ test('⚠️ Modo B (bundle real): "Planes" carga el checkout bajo demanda (widg
       user: { id: 'auth-e2e', email: 'e2e@test.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   });
-  await page.route('**/api/public/session', r => r.fulfill({
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ socioId: 'socio-e2e', nombre: 'Cliente E2E', email: 'e2e@test.com' }),
   }));

@@ -65,7 +65,7 @@ async function montar(page: Page) {
   await page.route('**/rest/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ id: S }) }));
   await page.route('**/api/theme**', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }) }));
   await page.route('**/api/public/studio-data', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture()) }));
-  await page.route('**/api/public/session', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: SOCIO_ID, nombre: 'Marta E2E', email: 'socia-citas@test.com' }) }));
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: SOCIO_ID, nombre: 'Marta E2E', email: 'socia-citas@test.com' }) }));
 }
 
 test('en móvil: elegir servicio, instructor y hueco reserva la cita de verdad', async ({ page }) => {

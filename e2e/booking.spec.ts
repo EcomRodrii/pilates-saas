@@ -84,7 +84,7 @@ async function mockBackend(page: Page, opts: {
   await page.route('**/api/public/studio-data', route =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(studioDataFixture(opts.socia ?? undefined)) }));
 
-  await page.route('**/api/public/session', route =>
+  await page.route((u) => u.pathname === '/api/public/session', route =>
     route.fulfill({
       status: opts.sessionStatus ?? (opts.socia ? 200 : 404),
       contentType: 'application/json',

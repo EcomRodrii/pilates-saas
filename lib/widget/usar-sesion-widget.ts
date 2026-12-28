@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { conservarALaEspera } from '@/lib/student/sesion-portal';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import type { SociaSesion } from '@/lib/use-socia-session';
 import { CacheSesion, claveSesion } from './sesion-cache';
@@ -13,6 +14,10 @@ import { useReintentarSinConexion } from '@/lib/auth/usar-reintento-sin-conexion
 class SegundoPasoPendiente extends Error {}
 /** El servidor ha dicho que esta cuenta no tiene ficha en el estudio (404), no que haya fallado. */
 class SinFicha extends Error {}
+/** La consulta del perfil no ha dado respuesta (red, 429, 5xx…): no dice nada sobre la sesión ni sobre la ficha. */
+class Recuperando extends Error {}
+/** El servidor rechaza la credencial y tampoco se puede renovar. */
+class SinSesion extends Error {}
 
 // Compartida por TODAS las instancias del hook (guardia + pantalla + …): una
 // sola petición a /api/public/session por (estudio, usuario), no una por
@@ -22,6 +27,8 @@ const cacheSocia = new CacheSesion<SociaSesion | null>(30_000);
 // Acaba de crearse su ficha (al reservar): todas las instancias montadas vuelven a preguntar.
 // Comparten el vuelo forzado, así que es una sola petición.
 const alCrearFicha = new Set<() => unknown>();
+/** Quién ya gastó su renovación por un 401 en este episodio. De módulo: varias instancias no rotan el token cada una. */
+const renovadas = new Set<string>();
 export function avisarFichaCreada(): Promise<unknown> {
   return Promise.all([...alCrearFicha].map((f) => f()));
 }
@@ -88,34 +95,50 @@ export function useSesionWidget(slug: string, baseUrl = '') {
   const cuentaRef = useRef<string | null>(recordada?.userId ?? null);
   /** Sube cuando la cuenta que había se va o cambia: lo que quedara abierto de ella se cierra. */
   const [relevo, setRelevo] = useState(0);
+  // Sube con cada cierre de sesión: lo que estuviera en vuelo ya no puede escribir nada.
+  const generacionRef = useRef(0);
 
   const resolver = useCallback(async (forzar = false) => {
     const claveRecordada = `${baseUrl}|${slug}`;
     const soloMirar = baseUrl === '' && enMarcoSoloMirar();
+    const generacion = generacionRef.current;
+    const cerradaEntretanto = () => generacionRef.current !== generacion;
+    const vaciar = () => {
+      if (cuentaRef.current !== null) { cuentaRef.current = null; setRelevo(n => n + 1); }
+      recordadas.delete(claveRecordada);
+      cacheSocia.vaciar(); setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setSinFicha(false);
+    };
+    // Autenticación incierta: `isLoading` con `sinConexion` (nadie redirige). Solo se sigue enseñando lo que ya se
+    // había confirmado de ESTA misma persona.
+    const esperarIdentidad = () => {
+      const quien = personaEnElDispositivo();
+      const misma = quien !== null && cuentaRef.current === quien;
+      setSinConexion(true);
+      if (misma && recordadas.get(claveRecordada)?.userId === quien) { setIsLoading(false); return; }
+      if (!misma) vaciar();
+      setIsLoading(true);
+    };
     // ⚠️ `getSession()` da null también cuando el token caducó y la renovación falló por la red: antes de tratarlo
     // como «fuera», se intenta recuperar. Si sigue sin poder, no se toca nada (ni se manda a entrar).
     if (!soloMirar && (await credencialesPortal.leer()).estado === 'recuperable') {
       setSinConexion(true);
       const r = await credencialesPortal.recuperar({});
-      if (!r.ok && r.motivo === 'sin-red') {
-        if (recordadas.has(claveRecordada)) setIsLoading(false);
-        return;
-      }
+      if (cerradaEntretanto()) return;
+      if (!r.ok && r.motivo === 'sin-red' && personaEnElDispositivo() !== null) { esperarIdentidad(); return; }
     }
     setSinConexion(false);
-    const { data: { session: sb } } = soloMirar ? { data: { session: null } } : await supabasePortal.auth.getSession();
-    if (!sb?.access_token) {
-      if (cuentaRef.current !== null) { cuentaRef.current = null; setRelevo(n => n + 1); }
-      recordadas.delete(claveRecordada);
-      cacheSocia.vaciar(); setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setSinFicha(false); setIsLoading(false); return;
-    }
+    const { data: { session: sb }, error } = soloMirar ? { data: { session: null }, error: null } : await supabasePortal.auth.getSession();
+    if (cerradaEntretanto()) return;
+    // Sin red o con el servidor caído al renovar no hay sesión que usar, pero sigue guardada: no es un cierre.
+    if (!sb?.access_token && conservarALaEspera(error, personaEnElDispositivo())) { esperarIdentidad(); return; }
+    if (!sb?.access_token) { vaciar(); setIsLoading(false); return; }
     const token = sb.access_token;
     const cuenta = sb.user?.id ?? token;
     if (cuentaRef.current !== null && cuentaRef.current !== cuenta) {
       setRelevo(n => n + 1); setSocia(null); setUsuarioEmail(null); setSinFicha(false); setSegundoPaso(false); setIsLoading(true);
     }
     cuentaRef.current = cuenta;
-    const atrasada = () => cuentaRef.current !== cuenta;
+    const atrasada = () => cerradaEntretanto() || cuentaRef.current !== cuenta;
     // El paso ANTES de dar la sesión por buena: así ninguna guardia llega a
     // pedir datos con una sesión a la que el servidor se los va a negar. Sin la
     // verificación activada esto no va a la red (ver `pasoDelPortal`).
@@ -127,6 +150,7 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       cacheSocia.vaciar(); setSocia(null); setSegundoPaso(true); setIsLoading(false); return;
     }
     setSegundoPaso(false);
+    let incierto = false;
     try {
       const socia = await cacheSocia.obtener(claveSesion(baseUrl, slug, sb.user?.id ?? token), async () => {
         // ?slug= en la URL (además del body): el preflight CORS no puede leer
@@ -135,15 +159,28 @@ export function useSesionWidget(slug: string, baseUrl = '') {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           body: JSON.stringify({ slug }),
-        });
+        }).catch(() => { throw new Recuperando(); });
         if (res.status === 401) {
           // Por si la sesión del dispositivo aún no sabía del factor (activado en
           // otro dispositivo): el servidor manda, y lo dice con su código.
           const r = await res.json().catch(() => null) as { codigo?: string } | null;
           if (r?.codigo === CODIGO_SEGUNDO_PASO) throw new SegundoPasoPendiente();
+          // Un 401 que llega tarde (ya cerró sesión o entró otra persona) no toca la credencial de nadie.
+          if (atrasada() || personaEnElDispositivo() !== cuenta) throw new Recuperando();
+          if (!renovadas.has(cuenta)) {
+            renovadas.add(cuenta);
+            const renovada = await credencialesPortal.recuperar({ forzar: true });
+            if (!renovada.ok) {
+              renovadas.delete(cuenta);
+              if (renovada.motivo === 'ninguna') throw new SinSesion();
+            }
+          }
         }
         if (res.status === 404) throw new SinFicha();
-        return res.ok ? await res.json() as SociaSesion : null;
+        // 429, 5xx u otra respuesta: no dice que no tenga ficha.
+        if (!res.ok) throw new Recuperando();
+        renovadas.delete(cuenta);
+        return await res.json().catch(() => { throw new Recuperando(); }) as SociaSesion;
       }, Date.now(), forzar);
       if (atrasada()) return;
       if (socia && sb.user?.id) recordadas.set(claveRecordada, { userId: sb.user.id, socia, email: sb.user.email ?? null });
@@ -152,12 +189,14 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       setSinFicha(false);
     } catch (e) {
       if (atrasada()) return;
+      if (e instanceof SinSesion) { incierto = true; vaciar(); setIsLoading(false); return; }
+      if (e instanceof Recuperando) { incierto = true; esperarIdentidad(); return; }
       recordadas.delete(claveRecordada);
       setSocia(null);
       setSinFicha(e instanceof SinFicha);
       if (e instanceof SegundoPasoPendiente) { cacheSocia.vaciar(); setSegundoPaso(true); }
     } finally {
-      if (!atrasada()) setIsLoading(false);
+      if (!incierto && !atrasada()) setIsLoading(false);
     }
   }, [slug, baseUrl]);
 
@@ -168,7 +207,7 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       // auth-js emite SIGNED_IN en CADA vuelta de pestaña, no solo al entrar:
       // no se fuerza. Otra persona tiene otra clave (userId) → falla la caché
       // sola; la misma persona la aprovecha. SIGNED_OUT vacía todo.
-      if (event === 'SIGNED_OUT') { recordadas.clear(); cacheSocia.vaciar(); resolver(); }
+      if (event === 'SIGNED_OUT') { generacionRef.current += 1; renovadas.clear(); recordadas.clear(); cacheSocia.vaciar(); resolver(); }
       else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') resolver();
       // Acaba de escribir el código de la app: la sesión sube a `aal2` y emite
       // este evento, no SIGNED_IN. Lo que hubiera en caché era de antes.

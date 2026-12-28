@@ -74,7 +74,7 @@ async function montar(page: Page, titulo: string, sesion: 'walkin' | 'invitada')
   await page.route('**/api/theme**', r => json(r, { primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }));
   await page.route('**/api/public/studio-data', r => json(r, fixture()));
   // walk-in: autenticada pero sin ficha (404). Invitada: sin sesión (401).
-  await page.route('**/api/public/session', r => r.fulfill({ status: sesion === 'walkin' ? 404 : 401, contentType: 'application/json', body: '{}' }));
+  await page.route((u) => u.pathname === '/api/public/session', r => r.fulfill({ status: sesion === 'walkin' ? 404 : 401, contentType: 'application/json', body: '{}' }));
   if (sesion === 'walkin') {
     await page.addInitScript((s) => localStorage.setItem('sb-portal-auth', JSON.stringify(s)), SESION_WALKIN);
   }

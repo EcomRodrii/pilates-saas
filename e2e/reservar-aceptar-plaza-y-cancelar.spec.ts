@@ -75,7 +75,7 @@ async function montar(page: Page, opc: { ventana: number }) {
       user: { id: 'auth-e2e', email: 'socia-p3@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   });
-  await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-p3@example.com' })));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-p3@example.com' })));
   await page.goto('/reservar/tentare?tab=clases');
   await page.locator('.reserva-slot-row').first().waitFor({ timeout: 150_000 });
   await page.waitForTimeout(900);

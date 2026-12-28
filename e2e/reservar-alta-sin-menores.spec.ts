@@ -36,7 +36,7 @@ async function llegarAAceptarTerminos(page: Page, sinMenores: boolean, consulta 
   await page.route('**/rest/v1/**', r => json(r, { id: STUDIO_ID }));
   await page.route('**/api/theme**', r => json(r, { primary: '#2C352C', secondary: '#6B7A64', logoUrl: null, radius: 12 }));
   await page.route('**/api/public/studio-data', r => json(r, fixture()));
-  await page.route('**/api/public/session', r => json(r, {}, 404));
+  await page.route((u) => u.pathname === '/api/public/session', r => json(r, {}, 404));
   await page.route('**/api/public/politica-alta**', r => json(r, { exigeMayorDeEdad: sinMenores, altaMinima: false }));
   await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
