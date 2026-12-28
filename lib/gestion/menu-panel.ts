@@ -4,7 +4,8 @@
 //
 // Puro (sin `@/`): menu-panel.test.ts.
 
-import { navSections } from '../nav-config.ts';
+import { seccionesDelMenu } from '../nav-panel-nuevo.ts';
+import { itemsDelMenu, type MenuDelEstudio } from '../modulos/items-del-menu.ts';
 import { submenuDe } from '../nav-submenus.ts';
 import { externasVisibles, seccionesVisibles } from '../configuracion/destino.ts';
 import { tarjetaVisible, type TarjetaId } from '../configuracion/secciones.ts';
@@ -21,12 +22,12 @@ const esDelPanel = (href: string): boolean => {
   return pantallaEnMovil(u.pathname, u.searchParams) === null;
 };
 
-/** El menú del panel, con sus vistas. */
-export function gruposDelPanel(quien: QuienMira, enApp = false): GrupoPanel[] {
+/** El menú del panel de este estudio (sus módulos ocultos incluidos), con sus vistas. */
+export function gruposDelPanel(quien: QuienMira, menu: MenuDelEstudio, enApp = false): GrupoPanel[] {
   const ver = (ruta: string) => puedeVer(quien.rol, ruta);
-  return navSections.map((s) => ({
+  return seccionesDelMenu(menu.panelNuevo).map((s) => ({
     titulo: s.label ?? 'Tu estudio',
-    enlaces: s.items.flatMap((item) => {
+    enlaces: itemsDelMenu(s.items, ver, menu).flatMap((item) => {
       // Configuración tiene su propia pantalla, con sus categorías.
       if (item.href === '/configuracion') return [];
       const propio = { href: item.href, texto: item.label };
@@ -46,7 +47,8 @@ const ATAJOS: ReadonlyArray<EnlacePanel & { tarjeta: TarjetaId }> = [
   { tarjeta: 'correos-automaticos', texto: 'Correos automáticos', href: '/configuracion?tab=comunicacion&abrir=correos-automaticos' },
 ];
 
-export function gruposDeConfiguracion({ rol }: QuienMira): GrupoPanel[] {
+export function gruposDeConfiguracion(quien: QuienMira, enApp = false): GrupoPanel[] {
+  const { rol } = quien;
   return [
     { titulo: 'Clases y avisos', enlaces: ATAJOS.filter((a) => tarjetaVisible(a.tarjeta, rol)).map(({ href, texto }) => ({ href, texto })) },
     {
@@ -57,5 +59,8 @@ export function gruposDeConfiguracion({ rol }: QuienMira): GrupoPanel[] {
         ...externasVisibles(rol).filter((f) => f.id !== 'mi-cuenta').map((f) => ({ href: f.href, texto: f.titulo })),
       ],
     },
-  ].filter((g) => g.enlaces.length > 0);
+  ]
+    // La misma puerta que el panel: a quien tiene una ruta cerrada no se le ofrece.
+    .map((g) => ({ ...g, enlaces: g.enlaces.filter((e) => puedeAbrir(e.href, quien, enApp)) }))
+    .filter((g) => g.enlaces.length > 0);
 }

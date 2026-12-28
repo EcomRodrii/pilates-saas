@@ -223,6 +223,8 @@ test('el modo Esencial/Todo SÍ sobrevive a la barra (y con el panel nuevo lo su
   assert.match(src, /\{\(horizontal \|\| !collapsed\) && !panelNuevo && \(\n\s*<div className=\{cn\(horizontal \? 'shrink-0 w-\[132px\]'/,
     'Sin él, quien esté en Esencial se queda encerrada en media aplicación.');
   // Con el panel nuevo, lo que sale lo decide Módulos, que es una entrada del menú que no se puede quitar.
-  assert.match(src, /activoEnModulos\(i\.href/);
+  // El filtro lo comparte con el menú de Manager (lib/modulos/items-del-menu.ts).
+  assert.match(src, /itemsDelMenu\(s\.items, puedeVer/);
+  assert.match(leer('lib/modulos/items-del-menu.ts'), /activoEnModulos\(i\.href/);
   assert.match(leer('lib/modulos/menu.ts'), /export function siempreEnElMenu[\s\S]*href === HREF_MODULOS/);
 });

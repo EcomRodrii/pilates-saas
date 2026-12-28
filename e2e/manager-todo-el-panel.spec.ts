@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { cabeDeLado, montar, UA_IPHONE, type Rol } from './manager-sembrado';
+import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
 import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 
 // Lo que el panel tiene y Manager no pinta se abre desde el móvil (P1, 28-dic-2026): desde Configuración, «Más» y
@@ -9,6 +9,8 @@ test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390
 test.describe.configure({ timeout: 240_000 });
 
 const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36';
+
+const panelDelMarco = (page: Page) => page.locator('[data-panel-contenido]');
 
 async function abrir(page: Page, rol: Rol, ruta: string) {
   await montarPanel(page);
@@ -70,3 +72,53 @@ test('gerencia ve lo suyo: tipos de clase sí, cobros y crear tarifas no', async
   await expect(page.getByTestId('membresia-manager').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('crear-tarifa')).toHaveCount(0);
 });
+
+test('cerrar el editor y recargar dejan en el catálogo del panel, no en el corto de Manager', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/productos?tab=planes&nueva=1');
+  await expect(page.getByRole('heading', { name: 'Nueva tarifa' })).toBeVisible({ timeout: 60_000 });
+  await page.reload();
+  await expect(panelDelMarco(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/productos\?tab=planes$/);
+  await expect(page.getByTestId('membresia-manager')).toHaveCount(0);
+});
+
+test('quien no puede mover dinero no abre el editor ni pidiéndolo en la dirección, ni escribe nada', async ({ page }) => {
+  const escrituras: string[] = [];
+  page.on('request', (r) => { if (r.method() !== 'GET' && /planes_tarifa/.test(r.url())) escrituras.push(r.url()); });
+  await abrir(page, 'MANAGER', '/productos?tab=planes&nueva=1');
+  await expect(panelDelMarco(page)).toBeVisible({ timeout: 60_000 });
+  // La dirección se limpia cuando los datos ya están: a partir de ahí el pedido está atendido.
+  await expect(page).toHaveURL(/\/productos\?tab=planes$/);
+  await expect(page.getByRole('heading', { name: 'Nueva tarifa' })).toHaveCount(0);
+  await page.goto('/productos?tab=planes&editar=pl-mensual');
+  await expect(page).toHaveURL(/\/productos\?tab=planes$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Editar tarifa' })).toHaveCount(0);
+  expect(escrituras).toEqual([]);
+});
+
+test('«Más» no ofrece lo que el estudio quitó de su menú', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await page.route('**/api/layout**', (r) => json(r, { orden: [], ocultos: ['/cobros'], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
+  await page.goto('/manager/mas');
+  await expect(page.getByRole('link', { name: 'Mensajería', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('a[href^="/cobros?"]')).toHaveCount(0);
+});
+
+// Cada enlace ofrecido, abierto de verdad: ninguno rebota a una pantalla corta ni al inicio.
+for (const [origen, nombre] of [['/configuracion', 'Configuración'], ['/manager/mas', '«Más»']] as const) {
+  test(`todos los enlaces de ${nombre} abren el panel`, async ({ page }) => {
+    test.setTimeout(600_000);
+    await abrir(page, 'PROPIETARIO', origen);
+    await expect(page.locator('a[href*="?"], a[href^="/configuracion/"], a[href="/mensajeria"]').first()).toBeVisible({ timeout: 60_000 });
+    const todos = await page.locator('a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
+    const propios = /^\/(manager|soporte|privacidad|terminos|ayuda)|^\/(dashboard|calendario|clientas|cobros|equipo|informes|productos|configuracion)$/;
+    const enlaces = [...new Set(todos.filter((h) => !propios.test(h)))];
+    expect(enlaces.length).toBeGreaterThan(5);
+    for (const href of enlaces) {
+      await page.goto(href);
+      await expect(panelDelMarco(page), href).toBeVisible({ timeout: 60_000 });
+      expect(new URL(page.url()).pathname, href).toBe(new URL(href, page.url()).pathname);
+    }
+  });
+}
