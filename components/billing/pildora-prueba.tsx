@@ -117,7 +117,7 @@ export function PildoraPrueba({ className = '' }: { className?: string }) {
   // En la app Manager no se habla de planes ni de precios (lib/app-manager/reglas.ts).
   if (enApp) return null;
   if (gratis) {
-    if (gratis.fase !== 'CERCA' && gratis.fase !== 'MARGEN') return null;
+    if (gratis.enRevision || (gratis.fase !== 'CERCA' && gratis.fase !== 'MARGEN')) return null;
     const margen = gratis.fase === 'MARGEN';
     return (
       <Link

@@ -10,6 +10,7 @@ import {
   ESTADO_GRATIS, ESTADO_GRATIS_CERRADO, LIMITE_RESERVAS_MES, esPlanGratis, margenDe, sedeAdmiteGratis, type EstadoGratisApi,
 } from './plan-gratis.ts';
 import { leerUsoGratis } from './uso-gratis-servidor.ts';
+import { DIAS_PARA_AVISAR, permisoDeCierre, type EnviarAvisoCierre } from './aviso-cierre-vinculo.ts';
 import {
   COLUMNAS_PARA_GRATIS, avisarUnaVezAlDia, cerrarPlanGratis, convertirAGratisSiToca, leerCadenaParaGratis, preguntarAStripe,
   type FilaParaGratis, type OpcionesConversion, type RespuestaDeStripe, type ResultadoConversion,
@@ -58,7 +59,8 @@ export type EstadoDelPanel = {
 };
 
 export async function estadoDelPanel(
-  admin: SupabaseClient, studio: FilaEstadoPanel, ahora: Date = new Date(), opciones: OpcionesConversion = {},
+  admin: SupabaseClient, studio: FilaEstadoPanel, ahora: Date = new Date(),
+  opciones: OpcionesConversion & { enviarAvisoCierre?: EnviarAvisoCierre } = {},
 ): Promise<EstadoDelPanel> {
   let subscriptionStatus = studio.subscription_status ?? null;
   let plan = studio.plan ?? 'BASE';
@@ -122,6 +124,7 @@ export async function estadoDelPanel(
   // la prueba hasta que el barrido la cierra.
   let activo = accesoProducto({ subscriptionStatus }) && !trial.agotada;
 
+
   const key = process.env.STRIPE_SECRET_KEY;
   const stripeListo = Boolean(key && !key.startsWith('sk_test_XXXX'));
   const configurado = stripeListo && PLANES.every((p) => priceIdDe(p));
@@ -138,12 +141,44 @@ export async function estadoDelPanel(
     let estado = lectura.estado;
     // Ya cerrado en la base: cerrado, digan lo que digan las cifras.
     if (subscriptionStatus === ESTADO_GRATIS_CERRADO && estado.fase !== 'CERRADO') estado = { ...estado, fase: 'CERRADO', diasRestantes: 0 };
+    // Una cuenta vinculada no se cierra (ni se escribe cerrada) sin aviso 48 h antes, ni con el vínculo sin revisar.
+    let retener = false;
+    let cerrarVinculada: (() => Promise<boolean>) | null = null;
+    const porCerrar = estado.fase === 'CERRADO' || (estado.fase === 'MARGEN' && estado.diasRestantes <= DIAS_PARA_AVISAR);
+    if (porCerrar && estado.cierraEl && subscriptionStatus !== ESTADO_GRATIS_CERRADO) {
+      if (estado.fase === 'CERRADO') await preguntar();
+      if (segunStripe !== 'paga-en-stripe' && !sinDecidir) {
+        const puedeAvisar = enforcement && configurado;
+        const permiso = await permisoDeCierre(admin, {
+          studioId: studio.id, ownerId: studio.owner_auth_user_id ?? null, cierraEl: estado.cierraEl, ahora, puedeAvisar,
+          enviar: opciones.enviarAvisoCierre,
+        });
+        retener = permiso.tipo === 'espera' || permiso.tipo === 'revision' || permiso.tipo === 'retenida';
+        if (permiso.tipo === 'cumplido') cerrarVinculada = permiso.cerrar;
+        if (puedeAvisar && (permiso.tipo === 'revision' || permiso.tipo === 'retenida')) {
+          estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
+        } else if (puedeAvisar && permiso.tipo === 'espera'
+          // Acabado el margen heredado, o con el cierre real más tarde que él: se enseña la fecha de verdad.
+          && (estado.fase === 'CERRADO' || hoyEnEstudio(permiso.hasta) > estado.cierraEl!)) {
+          const { hasta } = permiso;
+          estado = {
+            ...estado, fase: 'MARGEN', cierraEl: hoyEnEstudio(hasta), avisoDeCierre: true,
+            diasRestantes: Math.max(1, Math.ceil((hasta.getTime() - ahora.getTime()) / 86_400_000)),
+          };
+        }
+      }
+    }
     // Acabado el margen: se escribe 'gratis_cerrado' para que TODO el servidor
     // (IA, Rendimiento, API pública…) lo vea, no solo esta pantalla. Si Stripe dice
     // que ya paga, o no contesta, no se escribe.
-    if (estado.fase === 'CERRADO' && subscriptionStatus === ESTADO_GRATIS) {
+    if (estado.fase === 'CERRADO' && subscriptionStatus === ESTADO_GRATIS && !retener) {
       await preguntar();
-      if (segunStripe !== 'paga-en-stripe' && !sinDecidir && (await cerrarPlanGratis(admin, studio.id))) subscriptionStatus = ESTADO_GRATIS_CERRADO;
+      if (segunStripe !== 'paga-en-stripe' && !sinDecidir) {
+        const cerrado = await (cerrarVinculada ? cerrarVinculada() : cerrarPlanGratis(admin, studio.id));
+        if (cerrado) subscriptionStatus = ESTADO_GRATIS_CERRADO;
+        // Vinculada que la base no ha cerrado (se apagó, cambió el ciclo o falló): tampoco se enseña cerrada.
+        else if (cerrarVinculada) estado = { ...estado, fase: 'MARGEN', diasRestantes: 0, cierraEl: null, enRevision: true };
+      }
     }
     // El margen de ESTE estudio (30 si se pasó antes de diciembre); sin haberse pasado, el que le tocaría hoy.
     gratis = { ...estado, limites: { reservasMes: LIMITE_RESERVAS_MES }, margenDias: margenDe(lectura.excedidoDesde ?? hoyEnEstudio(ahora)) };

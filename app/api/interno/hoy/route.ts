@@ -161,7 +161,7 @@ export async function GET(req: NextRequest) {
             excedidoDesde: u?.excedido_desde ?? null, medidoEn: u?.medido_en ?? null,
           };
         }), hoyEnEstudio(ahora));
-        return lista.filter(e => estados.has(e.id)).map(e => ({ id: e.id, nombre: nombre(e), estado: estados.get(e.id)! }));
+        return lista.filter(e => estados.has(e.id)).map(e => ({ id: e.id, nombre: nombre(e), estado: estados.get(e.id)!, cerradoEnBase: e.subscription_status === 'gratis_cerrado' }));
       })(),
       // Los de pago son pocos y son los que importan: su salud entera, y la
       // semana anterior para saber si «0 reservas» es una caída o lo de siempre.

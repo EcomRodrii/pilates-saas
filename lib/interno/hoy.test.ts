@@ -197,3 +197,10 @@ test('Customer Success: una tarea con el recuento, urgente si hay alguna alta, y
   assert.equal(tranquila.tono, 'gris');
   assert.equal(tranquila.titulo, '1 alerta de Customer Success');
 });
+
+test('un gratis con el plazo acabado pero sin cerrar en la base no sale como panel cerrado', () => {
+  const estado = { fase: 'CERRADO', diasRestantes: 0, cierraEl: '2026-12-01', uso: null, estudiosDelGrupo: 1 } as never;
+  const de = (cerradoEnBase: boolean) => estudiosAMirar([], [{ id: 'a', nombre: 'Sala', estado, cerradoEnBase }])[0].estado;
+  assert.equal(de(false), 'Plazo acabado, sin cerrar');
+  assert.match(de(true), /Panel cerrado/);
+});

@@ -161,7 +161,7 @@ export async function leerExito(
   const limites = gratis.flatMap((e) => {
     const est = estados.get(e.id);
     if (!est || (est.fase !== 'MARGEN' && est.fase !== 'CERRADO')) return [];
-    return [{ estudioId: e.id, nombre: nombreDe(e), fase: est.fase, diasRestantes: est.diasRestantes, reservas30d: est.uso?.reservas30Dias ?? null, limiteReservas: LIMITE_RESERVAS_MES }];
+    return [{ estudioId: e.id, nombre: nombreDe(e), fase: est.fase, diasRestantes: est.diasRestantes, reservas30d: est.uso?.reservas30Dias ?? null, limiteReservas: LIMITE_RESERVAS_MES, cerradoEnBase: e.subscription_status === 'gratis_cerrado' }];
   });
 
   // ── Varias sedes sueltas de una misma propietaria ──

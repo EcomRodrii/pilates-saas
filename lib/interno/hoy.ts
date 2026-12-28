@@ -375,6 +375,8 @@ export interface EntradaEstudioDePago {
 export interface EntradaEstudioGratis {
   id: string; nombre: string;
   estado: EstadoGratis & { estudiosDelGrupo: number };
+  /** `false`: el plazo acabó pero en la base no está cerrado (p. ej. cuenta vinculada retenida). */
+  cerradoEnBase?: boolean;
 }
 
 export function nombrePlan(plan: string | null): string {
@@ -410,7 +412,7 @@ export function estudiosAMirar(pago: readonly EntradaEstudioDePago[], gratis: re
       : 'Sin medir todavía';
     filas.push({
       id: g.id, nombre: g.nombre, plan: 'Founding Studio gratis', uso,
-      estado: e.fase === 'CERRADO' ? 'Panel cerrado: tiene que elegir plan'
+      estado: e.fase === 'CERRADO' ? (g.cerradoEnBase === false ? 'Plazo acabado, sin cerrar' : 'Panel cerrado: tiene que elegir plan')
         : e.fase === 'MARGEN' ? `Pasó el límite · ${e.diasRestantes} ${plural(e.diasRestantes, 'día', 'días')} de margen`
         : 'Cerca del límite',
       tono: e.fase === 'CERCA' ? 'ambar' : 'rojo',

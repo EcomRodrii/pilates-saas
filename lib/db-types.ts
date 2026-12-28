@@ -4610,6 +4610,10 @@ export interface RowVinculosCuentasGratis {
   detectado_en: string;
   descartado_en: string | null;
   descartado_por: string | null;
+  // migr 20261227090000.
+  revisado_en: string | null;
+  // migr 20261227090000.
+  revisado_por: string | null;
 }
 
 export interface RowHuellasAlta {
@@ -5454,6 +5458,24 @@ export interface RowPagosPruebaEventos {
   pedido_id: string;
   tipo: string;
   recibido_en: string;
+}
+
+export interface RowAvisosCierreVinculo {
+  owner_auth_user_id: string;
+  cierra_el: string;
+  ciclo: number;
+  studio_id: string;
+  horas: number;
+  reclamado_en: string;
+  enviado_en: string | null;
+}
+
+export interface RowInterruptorCierreVinculo {
+  id: boolean;
+  encendido: boolean;
+  ciclo: number;
+  cambiado_en: string;
+  cambiado_por: string | null;
 }
 
 
@@ -13407,6 +13429,8 @@ export type VinculosCuentasGratisInsert = {
   detectado_en?: string | null;
   descartado_en?: string | null | null;
   descartado_por?: string | null | null;
+  revisado_en?: string | null | null;
+  revisado_por?: string | null | null;
 }
 
 export type VinculosCuentasGratisUpdate = {
@@ -13419,6 +13443,8 @@ export type VinculosCuentasGratisUpdate = {
   detectado_en?: string | null;
   descartado_en?: string | null | null;
   descartado_por?: string | null | null;
+  revisado_en?: string | null | null;
+  revisado_por?: string | null | null;
 }
 
 export type HuellasAltaInsert = {
@@ -15073,6 +15099,42 @@ export type PagosPruebaEventosUpdate = {
   pedido_id?: string | null;
   tipo?: string | null;
   recibido_en?: string | null;
+}
+
+export type AvisosCierreVinculoInsert = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  ciclo?: number | null;
+  studio_id?: string | null;
+  horas?: number | null;
+  reclamado_en?: string | null;
+  enviado_en?: string | null | null;
+}
+
+export type AvisosCierreVinculoUpdate = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  ciclo?: number | null;
+  studio_id?: string | null;
+  horas?: number | null;
+  reclamado_en?: string | null;
+  enviado_en?: string | null | null;
+}
+
+export type InterruptorCierreVinculoInsert = {
+  id?: boolean | null;
+  encendido?: boolean | null;
+  ciclo?: number | null;
+  cambiado_en?: string | null;
+  cambiado_por?: string | null | null;
+}
+
+export type InterruptorCierreVinculoUpdate = {
+  id?: boolean | null;
+  encendido?: boolean | null;
+  ciclo?: number | null;
+  cambiado_en?: string | null;
+  cambiado_por?: string | null | null;
 }
 
 export type Database = {
@@ -16787,6 +16849,27 @@ export type Database = {
         Row: RowPagosPruebaEventos;
         Insert: PagosPruebaEventosInsert;
         Update: PagosPruebaEventosUpdate;
+      };
+      avisos_cierre_vinculo: {
+        Row: RowAvisosCierreVinculo;
+        Insert: AvisosCierreVinculoInsert;
+        Update: AvisosCierreVinculoUpdate;
+      };
+      interruptor_cierre_vinculo: {
+        Row: RowInterruptorCierreVinculo;
+        Insert: InterruptorCierreVinculoInsert;
+        Update: InterruptorCierreVinculoUpdate;
+      };
+    };
+    Functions: {
+      cerrar_gratis_vinculada: {
+        Args: {
+          p_studio: string;
+          p_owner: string;
+          p_cierra_el: string;
+          p_ciclo: number;
+        };
+        Returns: boolean;
       };
     };
   };

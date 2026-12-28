@@ -31,7 +31,8 @@ type Accion =
   | { accion: 'desactivar-api' }
   | { accion: 'vincular-wellhub'; gymId?: string; productoId?: string }
   | { accion: 'desvincular-wellhub' }
-  | { accion: 'desvincular-cuenta'; otroId: string };
+  | { accion: 'desvincular-cuenta'; otroId: string }
+  | { accion: 'confirmar-vinculo'; otroId: string };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const g = await exigirPermiso(req, 'studios.update');
@@ -117,6 +118,28 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       antes: { suspendido: false }, despues: { suspendido: true, motivo },
     });
     return NextResponse.json({ ok: true, suspendido: true });
+  }
+
+  if (cuerpo.accion === 'confirmar-vinculo') {
+    // «Sí es el mismo negocio» (aviso-cierre-vinculo.ts): permite cerrar, previo aviso de 48 h al titular.
+    const otroId = typeof cuerpo.otroId === 'string' ? cuerpo.otroId : '';
+    if (!otroId || otroId === id) return NextResponse.json({ error: 'Falta el otro estudio.' }, { status: 400 });
+    const marca = { revisado_en: new Date().toISOString(), revisado_por: g.admin.email };
+    const [a, b] = await Promise.all([[id, otroId], [otroId, id]].map(([nuevo, viejo]) =>
+      db.from('vinculos_cuentas_gratis').update(marca).eq('studio_id', nuevo).eq('vinculado_id', viejo)
+        .eq('cuenta', true).is('descartado_en', null).is('revisado_en', null).select('studio_id')));
+    if (a.error || b.error) return NextResponse.json({ error: 'No se ha podido confirmar.' }, { status: 500 });
+    if ((a.data?.length ?? 0) + (b.data?.length ?? 0) === 0) return NextResponse.json({ error: 'No hay ningún vínculo por revisar entre los dos.' }, { status: 409 });
+    for (const objetivo of [id, otroId]) {
+      await registrar(db, req, {
+        actor: g.admin,
+        accion: 'estudio.vinculo-gratis.confirmado',
+        objetivoTipo: 'studio', objetivoId: objetivo,
+        resumen: `${nombre} y ${otroId}: confirmado que son el mismo negocio.`,
+        antes: { vinculo: [id, otroId], revisado: false }, despues: { vinculo: [id, otroId], revisado: true },
+      });
+    }
+    return NextResponse.json({ ok: true });
   }
 
   if (cuerpo.accion === 'desvincular-cuenta') {

@@ -126,6 +126,10 @@ export interface EstadoGratis {
   diasRestantes: number;
   /** 'YYYY-MM-DD' en que se cierra (MARGEN/CERRADO). */
   cierraEl: string | null;
+  /** Se cerraría, pero el vínculo con otra cuenta está sin revisar (aviso-cierre-vinculo.ts): sin fecha. */
+  enRevision?: boolean;
+  /** Margen acabado, pero aún no han pasado las 48 h del aviso: `cierraEl` es el día antes del cual no se cierra. */
+  avisoDeCierre?: boolean;
 }
 
 const MS_DIA = 86_400_000;

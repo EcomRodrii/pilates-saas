@@ -69,7 +69,7 @@ export function FelicidadesCrecimiento() {
       }
       if (!vivo || !e?.gratis) return;
       const g = e.gratis;
-      if (!tocaFelicitar({ fase: g.fase, esPropietaria: e.esPropietaria, cierraEl: g.cierraEl, yaVista: g.cierraEl ? yaVista(g.cierraEl) : true })) return;
+      if (g.avisoDeCierre || !tocaFelicitar({ fase: g.fase, esPropietaria: e.esPropietaria, cierraEl: g.cierraEl, yaVista: g.cierraEl ? yaVista(g.cierraEl) : true })) return;
       setEstado(e);
       setAbierto(true);
     }).catch(() => undefined);

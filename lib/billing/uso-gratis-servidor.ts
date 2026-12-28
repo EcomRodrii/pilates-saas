@@ -73,7 +73,7 @@ export async function estudiosGratisDeLaDuena(admin: SupabaseClient, studioId: s
 }
 
 /** El grupo, separado: los de la dueña y los de otras cuentas a los que se suma. */
-async function grupoDeLaDuena(
+export async function grupoDeLaDuena(
   admin: SupabaseClient, studioId: string, ownerId: string | null, vinculadosDe = estudiosVinculadosGratis as
     (a: SupabaseClient, g: readonly string[]) => Promise<string[] | null>,
 ): Promise<{ propios: string[]; vinculados: string[] } | null> {
