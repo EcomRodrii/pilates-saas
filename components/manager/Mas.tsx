@@ -10,6 +10,9 @@ import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { HojaAcciones } from './hojas';
 import { Iniciales, Pantalla } from './piezas';
+import { MenuDelPanel } from './DelPanel';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { gruposDelPanel } from '@/lib/gestion/menu-panel';
 import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
@@ -36,6 +39,7 @@ function Fila({ href, texto, Icono, empuja, actual }: { href: string; texto: str
 export function Mas() {
   const { sesion } = useManager();
   const secciones = seccionesDe(sesion);
+  const enApp = useAppManager();
   // De dónde se viene: al abrir el menú, marcada.
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
 
@@ -48,6 +52,7 @@ export function Mas() {
           {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         </ul>
       </nav>
+      <MenuDelPanel grupos={gruposDelPanel(sesion, enApp)} />
       {sesion.rol === 'INSTRUCTOR' ? <DelInstructor /> : <Ayuda />}
     </Pantalla>
   );

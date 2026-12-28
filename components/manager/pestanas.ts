@@ -1,6 +1,6 @@
 // Las secciones de Manager para quien ha entrado: las mismas en la barra, en el menú, en el título y en «Buscar».
-// Son pocas a propósito (Marcos, 26-dic-2026): el móvil es para el día a día y para tocar algo puntual. Lo demás del panel se
-// hace en el ordenador; un enlace a ello (un correo, un aviso) se abre igual, pero aquí no se ofrece.
+// Con pantalla propia son pocas a propósito (Marcos, 26-dic-2026). Lo demás del panel se ofrece debajo, en «Más» y en
+// Configuración (`lib/gestion/menu-panel.ts`): abre la pantalla del panel dentro del marco del móvil.
 import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Settings, Sun, TabletSmartphone, Ticket, Users, type LucideIcon } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
 import { INICIO_MANAGER, RUTA_KIOSCO } from '@/lib/gestion/rutas';

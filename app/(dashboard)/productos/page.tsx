@@ -1,7 +1,8 @@
 'use client';
 
 import type { FijasPorConfirmar } from '@/lib/supabase-data';
-import { Suspense, useState, useMemo, useEffect } from 'react';
+import { Suspense, useState, useMemo, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTutorial } from '@/lib/tutorial-context';
 import { EJEMPLOS } from '@/lib/ayuda/ejemplos';
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
@@ -59,6 +60,24 @@ function EtiquetaStock({ stock, minimo }: { stock?: number | null; minimo?: numb
 function FotoProducto({ url }: { url?: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element -- foto subida por el estudio, no un asset conocido en build
   return url ? <img src={url} alt="" className="size-9 shrink-0 rounded-[var(--pn-radio-interior,0.5rem)] border border-border object-cover" /> : <Miniatura Icono={ShoppingBag} />;
+}
+
+/** `?editar=<id>` o `?nueva=1` (Membresías del móvil): abre el editor una vez, con los datos ya leídos, y limpia la URL. */
+function PedidoDeLaUrl({ listo, abrir }: { listo: boolean; abrir: (id: string | null) => void }) {
+  const consulta = useSearchParams();
+  const editar = consulta.get('editar');
+  const nueva = consulta.get('nueva') === '1';
+  const hecho = useRef(false);
+  useEffect(() => {
+    if (!listo || hecho.current || (!editar && !nueva)) return;
+    hecho.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('editar');
+    url.searchParams.delete('nueva');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    abrir(editar);
+  }, [listo, editar, nueva, abrir]);
+  return null;
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -285,7 +304,25 @@ export default function Productos() {
     </Suspense>
   );
 
-  const envolver = (contenido: React.ReactNode) => <>{urlVista}{contenido}{avisos}</>;
+  const envolver = (contenido: React.ReactNode) => (
+    <>
+      {urlVista}
+      <Suspense fallback={null}>
+        <PedidoDeLaUrl
+          listo={dataLoaded}
+          abrir={(id) => {
+            if (!mueveDinero) return;
+            const plan = id === null ? 'new' as const : planesTarifa.find(p => p.id === id);
+            if (!plan) return;
+            setTab('planes');
+            setPlanModal(plan);
+          }}
+        />
+      </Suspense>
+      {contenido}
+      {avisos}
+    </>
+  );
 
   // Crear y editar ocupan la pantalla entera; la lista, con su filtro, se queda como estaba al volver.
   if (planModal) {
