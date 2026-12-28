@@ -52,9 +52,10 @@ export interface EntradaFila {
 export const ORDEN: readonly ClaveAviso[] = ['web-sin-autorizar', 'solo-horario', 'desfase', 'version', 'codigo-antiguo', 'diseno-propio', 'boton-de-antes'];
 
 /** El nombre del botón que la publica en su web (decisión 1: un solo verbo). */
-const PUBLICAR = '«Publicar en mi web»';
+/** El botón que publica; en el editor es «Guardar». */
+const PUBLICAR = 'Publicar en mi web';
 
-type Regla = (f: EntradaFila, ahora: number | null) => AvisoFila | null;
+type Regla = (f: EntradaFila, ahora: number | null, boton: string) => AvisoFila | null;
 
 /**
  * Cada tipo de aviso, con su condición, su texto y su botón. Un `Record` sobre
@@ -72,10 +73,10 @@ export const REGLAS: Record<ClaveAviso, Regla> = {
     const texto = textosEnTuWeb(f.pieza.estado, ahora).version;
     return texto ? { clave: 'version', texto, accion: { texto: f.esEnlace ? 'Copiar el enlace nuevo' : 'Copiar el código nuevo', hace: 'copiar' } } : null;
   },
-  'codigo-antiguo': f => (f.codigoAntiguo
+  'codigo-antiguo': (f, _ahora, boton) => (f.codigoAntiguo
     ? {
       clave: 'codigo-antiguo',
-      texto: `Tu web tiene ${f.esEnlace ? 'un enlace' : 'un código'} de antes: si cambias qué enseña, tendrás que pegarlo otra vez. Cámbialo una sola vez por el de ahora y esos cambios llegarán con ${PUBLICAR}.`
+      texto: `Tu web tiene ${f.esEnlace ? 'un enlace' : 'un código'} de antes: si cambias qué enseña, tendrás que pegarlo otra vez. Cámbialo una sola vez por el de ahora y esos cambios llegarán con «${boton}».`
         + (f.pieza.botonCongelado ? ' Con el de ahora, el botón que abre la ventana también seguirá el estilo de tus widgets.' : ''),
       accion: { texto: f.esEnlace ? 'Copiar el enlace de ahora' : 'Copiar el código de ahora', hace: 'copiar' },
     }
@@ -111,10 +112,10 @@ export const REGLAS: Record<ClaveAviso, Regla> = {
  * copiarlo, el estado es «Tu web tiene lo de antes» aunque su web se haya visto
  * hace un rato: lo que se ve es lo de antes.
  */
-export function filaDePortada(f: EntradaFila, ahora: number | null): FilaPortada {
+export function filaDePortada(f: EntradaFila, ahora: number | null, boton: string = PUBLICAR): FilaPortada {
   let aviso: AvisoFila | null = null;
   for (const clave of ORDEN) {
-    aviso = REGLAS[clave](f, ahora);
+    aviso = REGLAS[clave](f, ahora, boton);
     if (aviso) break;
   }
   if (ahora === null) return { chip: null, aviso };

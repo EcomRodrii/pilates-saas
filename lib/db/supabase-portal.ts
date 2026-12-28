@@ -4,6 +4,7 @@ import { fetchSinCerrarPorLimite } from '@/lib/db/refresco-sin-cerrar';
 import { alQuitarSesion, cerrarAqui } from '@/lib/db/cerrar-aqui';
 import { soltarSinSesion } from '@/lib/notifications/push-dueno';
 import { esRetornoAuthStaff } from '@/lib/auth/rutas-retorno-auth-staff';
+import { opcionesAuthPreviewReservas } from '@/lib/reservar/auth-preview';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -66,6 +67,7 @@ export const supabasePortal = {
     // leyera esa URL, guardaría la sesión del widget encima de la de la alumna.
     detectSessionInUrl: !esRetornoAuthStaff(typeof window !== 'undefined' ? window.location.pathname : null)
       && !(typeof window !== 'undefined' && window.location.pathname === '/widget-auth-retorno'),
+    ...opcionesAuthPreviewReservas(),
   })),
 };
 
@@ -85,6 +87,7 @@ export function crearClienteAuxiliarPortal() {
     persistSession: true,
     autoRefreshToken: false,
     detectSessionInUrl: false,
+    ...opcionesAuthPreviewReservas(),
   });
 }
 

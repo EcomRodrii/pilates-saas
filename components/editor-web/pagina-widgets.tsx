@@ -29,7 +29,7 @@ export function PaginaWidgets({ slug, onPagina }: PropsPagina) {
   const miWebNueva = useMiWebNueva();
   const nueva = panelNuevo && miWebNueva;
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
-  const s = useConstructorWidgets({ slug, showToast: (texto, o) => setAviso({ texto, error: o?.variant === 'error' }), ...(nueva ? { textos: 'v2' as const } : {}) });
+  const s = useConstructorWidgets({ slug, botonPublicar: 'Guardar', showToast: (texto, o) => setAviso({ texto, error: o?.variant === 'error' }), ...(nueva ? { textos: 'v2' as const } : {}) });
   const barra = usePublicarEnMiWeb(s);
   // Copiar conserva su contrato de aplicar la pieza por id, pero comparte el
   // cerrojo y el estado de publicación de Guardar. Fuera del editor no cambia.

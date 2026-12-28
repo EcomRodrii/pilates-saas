@@ -1,5 +1,7 @@
 'use client';
 
+import { Link2 } from 'lucide-react';
+import { PantallaVacia } from '@/components/dashboard/vivo';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { EditorWeb } from '@/components/editor-web/editor-web';
@@ -20,5 +22,14 @@ function EntradaEditor() {
   if (!puedeGestionarPortalHome(rol)) return <p className="p-6 text-sm">No tienes acceso a este editor. <Link href="/configuracion">Volver a Configuración</Link></p>;
   return studio.slug
     ? <EditorWeb key={studio.id} slug={studio.slug} disponibles={encendido && rol === 'PROPIETARIO' ? ['app', 'widgets', 'reservas'] : ['app', 'widgets']} />
-    : <p className="p-6 text-sm text-muted-foreground">Tu estudio aún no tiene dirección pública.</p>;
+    : (
+      <PantallaVacia
+        imagen="integraciones"
+        tono="azul"
+        Icono={Link2}
+        titulo="Primero, la dirección de tu página"
+        texto="Tu app, tus widgets y tu página de reservas necesitan la dirección de tu página para funcionar."
+        accion={{ label: 'Poner mi dirección', href: '/configuracion?tab=web#direccion-y-enlaces' }}
+      />
+    );
 }

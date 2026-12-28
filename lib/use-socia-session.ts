@@ -13,6 +13,7 @@ import { senalConLimite } from './senal-con-limite.ts';
 import { sessionIdWidget } from './reservar/eventos.ts';
 import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
+import { enMarcoPreviewReservas } from './reservar/auth-preview.ts';
 import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 
@@ -91,6 +92,13 @@ export function useSociaSession(slug: string) {
       if (!ficha) { try { localStorage.removeItem('ps_portal_socia'); } catch { /* ignore */ } }
       if (ficha) recargarRef.current?.();
     };
+
+    // Vista previa de «Reservas» del panel: no se usa ninguna sesión de cliente, aunque la haya en este
+    // navegador. Resolverla puede vincular una ficha (`/api/public/session`) y da de alta avisos: escrituras de verdad.
+    if (enMarcoPreviewReservas()) {
+      setUsuarioEmail(null); setSocia(null); setIsLoading(false);
+      return;
+    }
 
     const leida = await supabasePortal.auth.getSession().catch((error: unknown) => ({ data: { session: null }, error }));
     if (atrasada()) return;

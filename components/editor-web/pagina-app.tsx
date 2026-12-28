@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useEditorComun } from './contexto-editor';
-import { hrefEditor, seccionDe, origenDe, SECCIONES_APP } from '@/lib/editor-web/navegacion';
+import { hrefEditor, seccionDe, origenDe, SECCIONES_APP, estadoSinNext } from '@/lib/editor-web/navegacion';
 import dynamic from 'next/dynamic';
 import { useRol } from '@/lib/permisos';
 import { Check, ExternalLink } from 'lucide-react';
@@ -140,7 +140,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
           <nav aria-label="Secciones de tu app" className="flex flex-wrap gap-2">
             {SECCIONES_APP.map((s, i) => <button key={s} type="button" aria-current={seccion === s ? 'page' : undefined}
               className={cn('rounded-lg border px-3 py-2 text-[13px]', seccion === s && 'bg-muted font-semibold')}
-              onClick={() => window.history.replaceState({ ...window.history.state }, '', hrefEditor('app', s, origenDe(params.get('volver'), 'app')))}>
+              onClick={() => window.history.replaceState(estadoSinNext(window.history.state), '', hrefEditor('app', s, origenDe(params.get('volver'), 'app')))}>
               {['Estilo', 'Colores', 'Tipografía', 'Entrada', 'Fotos', 'Contenido del inicio', 'Instalar'][i]}
             </button>)}
           </nav>

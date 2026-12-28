@@ -47,7 +47,8 @@ export interface BarraPublicar {
   pedir: () => void;
   publicar: () => Promise<void>;
   /** Copiar por id aplica esa pieza, con el mismo cerrojo del editor. No publica el estilo. */
-  publicarDesdeCopia: (id: string, copiados: Record<string, Copiado>) => void;
+  /** `false` si al copiar no se ha podido publicar: quien copia tiene que saberlo. */
+  publicarDesdeCopia: (id: string, copiados: Record<string, Copiado>) => Promise<boolean>;
   descartar: () => void;
   deshacer: () => Promise<void>;
 }
@@ -120,23 +121,26 @@ export function usePublicarEnMiWeb(s: ConstructorWidgets): BarraPublicar {
     setSoloEstilo(resultados.length === 1 && resultados[0].que.tipo === 'estilo' && resultados[0].ok);
   }
 
-  function publicarDesdeCopia(id: string, copiados: Record<string, Copiado>) {
-    if (s.rol !== 'PROPIETARIO' || enVuelo.current) return;
+  async function publicarDesdeCopia(id: string, copiados: Record<string, Copiado>) {
+    if (s.rol !== 'PROPIETARIO') return false;
+    // Con otra publicación en marcha no se avisa de fallo: aún no lo es.
+    if (enVuelo.current) return true;
     enVuelo.current = true;
     setConfirmando(false);
     setFase('publicando');
     setResumen(null);
     setSoloEstilo(false);
-    void (async () => {
-      try {
-        const r = await s.aplicarPieza(id, { copiados, silencioso: true });
-        const que = { tipo: 'pieza' as const, id, nombre: widgetPorId(id)?.nombre ?? id };
-        setResumen(resumenPublicacion([r.ok ? { que, ok: true } : { que, ok: false, error: r.error, motivo: r.motivo }]));
-      } finally {
-        enVuelo.current = false;
-        setFase('reposo');
-      }
-    })();
+    try {
+      const r = await s.aplicarPieza(id, { copiados, silencioso: true });
+      const que = { tipo: 'pieza' as const, id, nombre: widgetPorId(id)?.nombre ?? id };
+      setResumen(resumenPublicacion([r.ok ? { que, ok: true } : { que, ok: false, error: r.error, motivo: r.motivo }]));
+      return r.ok;
+    } catch {
+      return false;
+    } finally {
+      enVuelo.current = false;
+      setFase('reposo');
+    }
   }
 
   /** «Descartar»: lo de aquí vuelve a lo que hay en su web. Sin una sola petición a publicar. */

@@ -9,7 +9,7 @@ import { estiloPorId } from '@/lib/student/apariencia';
 import { filaDePortada, type AccionAviso } from '@/lib/widgets/fila-portada';
 import { unirGrupos } from '@/lib/widgets/en-tu-web';
 import { nombrePlataforma, type EstadoWeb } from '@/lib/widgets/recetas';
-import { FOCO, TACTIL } from '../piezas';
+import { FOCO, TACTIL, useTextosPublicar } from '../piezas';
 import type { ConstructorWidgets } from '../usar-constructor';
 import { FilaWidget } from './fila-widget';
 import { VacioQueEnsena } from './vacio-que-ensena';
@@ -33,6 +33,7 @@ export function PortadaTusWidgets({ s, onEmpezar, onCambiar, onCopiar, onAccion,
   onCambiarEstilo: () => void;
   onVerResultados?: (etiqueta: string | null) => void;
 }) {
+  const { boton } = useTextosPublicar();
   if (!s.conCopias) {
     return <VacioQueEnsena slug={s.slug} origen={s.origenPanel} colorEstudio={s.colorEstudio} onEmpezar={onEmpezar} />;
   }
@@ -54,7 +55,7 @@ export function PortadaTusWidgets({ s, onEmpezar, onCambiar, onCopiar, onAccion,
             <FilaWidget
               key={f.id}
               f={f}
-              fila={filaDePortada(f, s.ahora)}
+              fila={filaDePortada(f, s.ahora, boton)}
               onCambiar={() => onCambiar(f.id)}
               onCopiar={() => onCopiar(f.id)}
               onAccion={hace => onAccion(f.id, hace)}

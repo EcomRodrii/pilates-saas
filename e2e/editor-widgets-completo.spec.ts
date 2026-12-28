@@ -43,7 +43,7 @@ test('la publicación real confirma encima del editor y solo cambia el estilo de
   await guardar.click();
   const dialogo = page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' });
   await expect(dialogo).toBeVisible();
-  await dialogo.getByRole('button', { name: 'Publicar en mi web', exact: true }).click();
+  await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(guardar).toBeDisabled();
   const resultado = await page.evaluate(() => ({ pedidos: (window as any).__estilos, tema: (window as any).__tema, envios: (window as any).__envios }));
   expect(resultado.pedidos).toHaveLength(1);

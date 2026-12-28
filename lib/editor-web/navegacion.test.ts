@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { destinoApariencia, enlaceDelEditor, hrefEditor, paginaDe, retornoEditor, origenDe, SECCIONES_APP } from './navegacion.ts';
+import { destinoApariencia, enlaceDelEditor, hrefEditor, paginaDe, retornoEditor, origenDe, SECCIONES_APP, estadoSinNext } from './navegacion.ts';
+
+test('navegar conserva la guardia propia y no copia las marcas internas de Next ni muta el historial previo', () => {
+  const previo = { __NA: true, _N: true, __PRIVATE_NEXTJS_INTERNALS_TREE: ['arbol'], editorConCambios: true, propio: { seccion: 'inicio' } };
+  assert.deepEqual(estadoSinNext(previo), { editorConCambios: true, propio: { seccion: 'inicio' } });
+  assert.equal(previo.__NA, true);
+  assert.equal(previo._N, true);
+  assert.deepEqual(previo.__PRIVATE_NEXTJS_INTERNALS_TREE, ['arbol']);
+  assert.deepEqual(estadoSinNext(null), {});
+});
 
 test('todos los pasos antiguos llegan al modo App y conservan su sección', () => {
   for (const paso of SECCIONES_APP) {

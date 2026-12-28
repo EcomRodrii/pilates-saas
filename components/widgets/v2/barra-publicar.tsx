@@ -121,7 +121,8 @@ export function BarraPublicarEnMiWeb({ s, barra, sinBotonPublicar = false }: { s
           piezas={s.piezas}
           borrador={estiloWeb.borrador}
           titulo="¿Publicar este estilo en tu web?"
-          verbo="Publicar en mi web"
+          // Sin botón propio se está en el editor, y allí se publica con «Guardar».
+          verbo={sinBotonPublicar ? 'Guardar' : 'Publicar en mi web'}
           extra={extra}
           onConfirmar={() => void barra.publicar()}
         />

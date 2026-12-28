@@ -37,3 +37,16 @@ export function enlaceDelEditor(href: string, origen: string): { pagina: PaginaE
   if (url.pathname === '/configuracion' && url.searchParams.get('abrir') === 'widgets' && !url.searchParams.has('vista')) return { pagina: 'widgets' };
   return null;
 }
+
+/**
+ * El estado del historial sin las marcas internas de Next. Si viajan, `pushState`/`replaceState`
+ * se toman por una llamada del propio Next y `useSearchParams` no se entera de la URL nueva;
+ * Next las vuelve a poner él. Lo demás (la marca de «cambios sin guardar») se conserva.
+ */
+export function estadoSinNext(estado: unknown): Record<string, unknown> {
+  const resto = { ...(estado as Record<string, unknown> | null) };
+  delete resto.__NA;
+  delete resto._N;
+  delete resto.__PRIVATE_NEXTJS_INTERNALS_TREE;
+  return resto;
+}

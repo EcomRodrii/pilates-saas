@@ -12,7 +12,7 @@ import { TabCrecimientoWeb } from '@/components/configuracion/tab-crecimiento-we
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { WIDGETS, esDisponible, type WidgetDisponible } from '@/lib/widgets/catalogo';
 import type { AccionAviso } from '@/lib/widgets/fila-portada';
-import { EtiquetasDeCambio, FOCO, PUBLICAR_V2, TextosDePublicar } from '../piezas';
+import { EtiquetasDeCambio, FOCO, PUBLICAR_V2, PUBLICAR_V2_EN_EDITOR, TextosDePublicar } from '../piezas';
 import { useConstructorWidgets } from '../usar-constructor';
 import { llevarAlTitulo } from '../lleva-al-titulo';
 import { AsistenteWidgets, PASOS_V2, type PasoV2 } from './asistente';
@@ -124,7 +124,7 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
   const verResultados = s.veResultados ? (e: string | null) => { setEnfoque(e); setVista('crecimiento'); } : undefined;
 
   return (
-    <TextosDePublicar.Provider value={PUBLICAR_V2}>
+    <TextosDePublicar.Provider value={enEditor ? PUBLICAR_V2_EN_EDITOR : PUBLICAR_V2}>
       {/* Sin las etiquetas de cómo llega cada cambio, tarjeta a tarjeta (decisión 2). */}
       <EtiquetasDeCambio.Provider value={false}>
         <TarjetaAjuste id="widgets" marco={false}>

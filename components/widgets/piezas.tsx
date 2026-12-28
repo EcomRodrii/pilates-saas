@@ -35,9 +35,18 @@ export const PUBLICAR_DE_SIEMPRE: TextosPublicar = {
   boton: 'Aplicar en mi web',
   estiloSinAplicar: 'Tienes cambios de estilo sin aplicar. No van en el código: aplícalos en «Cómo se ve».',
 };
+/** En el editor no hay barra propia: se publica con «Guardar», en la cabecera. */
+export const PUBLICAR_EN_EDITOR: TextosPublicar = {
+  boton: 'Guardar',
+  estiloSinAplicar: PUBLICAR_DE_SIEMPRE.estiloSinAplicar,
+};
 export const PUBLICAR_V2: TextosPublicar = {
   boton: 'Publicar en mi web',
   estiloSinAplicar: 'Tienes cambios de estilo sin publicar. No van en el código: llegan a tu web con «Publicar en mi web».',
+};
+export const PUBLICAR_V2_EN_EDITOR: TextosPublicar = {
+  boton: 'Guardar',
+  estiloSinAplicar: 'Tienes cambios de estilo sin publicar. No van en el código: llegan a tu web con «Guardar».',
 };
 export const TextosDePublicar = createContext<TextosPublicar>(PUBLICAR_DE_SIEMPRE);
 export const useTextosPublicar = () => useContext(TextosDePublicar);

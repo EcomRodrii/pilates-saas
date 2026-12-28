@@ -37,8 +37,10 @@ export function MarcoRaiz({ children }: { children: ReactNode }) {
   const editor = useEditorComun();
   const [cabeceras] = useState(crearCabeceras);
   const raiz = useRef<HTMLDivElement>(null);
+  // z-50, como las hojas y diálogos del panel: se montan en `body` después que el editor y
+  // así quedan encima. Con z-[60] se abrían debajo y no había forma de cerrarlos.
   return createPortal(<Cabeceras.Provider value={cabeceras}>
-    <div ref={raiz} className="fixed inset-0 z-[60] flex flex-col bg-muted text-foreground" data-testid="editor-web"
+    <div ref={raiz} className="fixed inset-0 z-50 flex flex-col bg-muted text-foreground" data-testid="editor-web"
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
       onClickCapture={e => {
         if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

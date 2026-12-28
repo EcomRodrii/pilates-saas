@@ -18,7 +18,7 @@ import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { puedeVer } from '@/lib/permisos-reglas';
 import { nadaParaSinMarco } from '@/lib/widget/estilo-nativa';
 import { leerWeb, nombrePlataforma, type EstadoWeb, type PlataformaWeb } from '@/lib/widgets/recetas';
-import { FOCO, TACTIL, fechaCorta } from './piezas';
+import { FOCO, TACTIL, fechaCorta, PUBLICAR_DE_SIEMPRE, PUBLICAR_EN_EDITOR, TextosDePublicar } from './piezas';
 import { PasoPlataforma } from './paso-plataforma';
 import { PasoQue } from './paso-que';
 import { PasoComo } from './paso-como';
@@ -236,6 +236,7 @@ export function ContenidoConstructorWidgets({ estado, onVerResultados, enEditor 
   }
 
   return (
+    <TextosDePublicar.Provider value={enEditor ? PUBLICAR_EN_EDITOR : PUBLICAR_DE_SIEMPRE}>
     <div className="space-y-5">
       {paginaOculta && (
         <div role="note" data-testid="aviso-pagina-oculta" className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-[13px] leading-relaxed text-foreground">
@@ -310,6 +311,7 @@ export function ContenidoConstructorWidgets({ estado, onVerResultados, enEditor 
             <EstadoGuardadoLinea
               estado={guardado}
               porId={porId}
+              boton={enEditor ? PUBLICAR_EN_EDITOR.boton : PUBLICAR_DE_SIEMPRE.boton}
               pendiente={copia?.pieza && sinAplicar.length > 0 ? 'aplicar' : desfase ? 'pegar' : null}
             />
           )}
@@ -531,14 +533,17 @@ export function ContenidoConstructorWidgets({ estado, onVerResultados, enEditor 
         )}
       </div>
     </div>
+    </TextosDePublicar.Provider>
   );
 }
 
 // El estado de lo guardado, sin que parezca que su web ya ha cambiado: lo
 // guardado es lo de esta pantalla; lo que va en el código llega a su web cuando
 // lo pega. (El estilo de sus widgets no pasa por aquí: se aplica con su botón.)
-function EstadoGuardadoLinea({ estado, porId, pendiente }: {
+function EstadoGuardadoLinea({ estado, porId, pendiente, boton }: {
   estado: EstadoGuardado;
+  /** El botón que lleva los cambios a su web, según dónde se pinte. */
+  boton: string;
   porId: boolean;
   /** Lo guardado aquí aún no está en su web: qué falta para que llegue. */
   pendiente: 'aplicar' | 'pegar' | null;
@@ -547,10 +552,10 @@ function EstadoGuardadoLinea({ estado, porId, pendiente }: {
     <p role="status" aria-live="polite" className={cn('flex min-h-5 items-center gap-1.5 text-[12px] text-muted-foreground', estado === 'error' && 'text-destructive')}>
       {estado === 'guardando' && <><Loader2 size={12} className="animate-spin" aria-hidden />Guardando tus ajustes…</>}
       {/* «Guardado» con un ✓ verde se lee como «ya está en mi web»: con algo pendiente, se dice que aquí sí y allí aún no. */}
-      {estado === 'guardado' && pendiente === 'aplicar' && 'Guardado aquí. En tu web, aún no: pulsa «Aplicar en mi web».'}
+      {estado === 'guardado' && pendiente === 'aplicar' && `Guardado aquí. En tu web, aún no: pulsa «${boton}».`}
       {estado === 'guardado' && pendiente === 'pegar' && 'Guardado aquí. En tu web, aún no: copia el código y pégalo en lugar del de antes.'}
       {estado === 'guardado' && !pendiente && <><CheckCircle2 size={12} className="text-success" aria-hidden />{porId
-        ? 'Tus ajustes están guardados. Llegan a tu web al pulsar «Aplicar en mi web» o al copiar el código.'
+        ? `Tus ajustes están guardados. Llegan a tu web al pulsar «${boton}» o al copiar el código.`
         : 'Tus ajustes están guardados. Lo que va en el código llega a tu web cuando lo pegues.'}</>}
       {estado === 'error' && 'No se han guardado tus ajustes. El código que copies sigue valiendo.'}
     </p>

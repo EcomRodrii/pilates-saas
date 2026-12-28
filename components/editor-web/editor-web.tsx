@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import { MarcoRaiz } from './marco';
 import { ContextoEditor } from './contexto-editor';
 import { useAvisoAlSalir } from './aviso-al-salir';
-import { hrefEditor, paginaDe, seccionDe, origenDe, retornoEditor, type PaginaEditor, type SeccionApp } from '@/lib/editor-web/navegacion';
+import { hrefEditor, paginaDe, seccionDe, origenDe, retornoEditor, type PaginaEditor, type SeccionApp, estadoSinNext } from '@/lib/editor-web/navegacion';
 
 const PaginaApp = dynamic(() => import('./pagina-app').then(m => m.PaginaApp));
 const PaginaWidgets = dynamic(() => import('./pagina-widgets').then(m => m.PaginaWidgets));
@@ -44,7 +44,7 @@ export function EditorWeb({ slug, disponibles = ['app', 'widgets', 'reservas'] }
     if (!disponibles.includes(modo)) return;
     // Navegación nativa integrada con Next: conserva los árboles y borradores ya abiertos.
     if (modo === pagina && !seccion) return;
-    window.history.pushState({ ...window.history.state }, '', hrefEditor(modo, modo === 'app' ? seccion ?? seccionApp.current : undefined, origen));
+    window.history.pushState(estadoSinNext(window.history.state), '', hrefEditor(modo, modo === 'app' ? seccion ?? seccionApp.current : undefined, origen));
   };
   useEffect(() => {
     // Incluye también los modos alcanzados con atrás/adelante del navegador.

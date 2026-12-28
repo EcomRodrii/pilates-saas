@@ -263,7 +263,11 @@ for (const t of [{ ancho: 1440, alto: 900 }, { ancho: 375, alto: 812 }]) {
     test.setTimeout(240_000);
     await page.setViewportSize({ width: t.ancho, height: t.alto });
     await montar(page, { panelNuevo: true, plataforma: 'wordpress', copiados: true });
-    const abajo = () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    // En el editor quien se desplaza es su recuadro, no la ventana: se bajan los dos.
+    const abajo = () => page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      for (const el of document.querySelectorAll<HTMLElement>('[data-testid="editor-web"] .overflow-y-auto')) el.scrollTop = el.scrollHeight;
+    });
     // 5 · portada → 1 · qué y dónde
     await expect(page.getByRole('region', { name: 'Lo que tienes en tu web' })).toBeVisible({ timeout: 90_000 });
     await abajo();

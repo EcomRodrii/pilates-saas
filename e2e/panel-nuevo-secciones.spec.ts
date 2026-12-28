@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, ir, STUDIO_ID } from './panel-sembrado';
+import { montar, ir, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las secciones del panel nuevo (interruptor `panelNuevo`, 14-oct-2026). El
@@ -53,6 +53,8 @@ for (const ruta of SECCIONES) {
 
 test('Apariencia: el editor nuevo navega por secciones y muestra sus controles', async ({ page }) => {
   await preparar(page, { nuevo: true });
+  // Guardar la apariencia pide suscripción activa, aquí y en el servidor.
+  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, plan: 'ESTUDIO', subscription_status: 'active' }));
   await ir(page, 'configuracion/apariencia');
   await expect(page.getByTestId('editor-web')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByLabel('Página que editas')).toHaveValue('app');
