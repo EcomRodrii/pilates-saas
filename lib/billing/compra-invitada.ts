@@ -21,7 +21,15 @@ export async function crearConRegistro<T extends { id: string }>(
   const { error } = await admin.from(TABLA)
     .insert({ id, studio_id: invitada.studioId, pagador: quienPaga(null, invitada.email) });
   if (error) throw new Error(`No se pudo registrar la compra antes de crear el pago: ${error.message}`);
-  const creado = await crear();
+  let creado: T;
+  try {
+    creado = await crear();
+  } catch (e) {
+    // Stripe rechazó la petición: no se creó nada y la fila sobra. Cualquier otro fallo (red, plazo, 5xx) es
+    // ambiguo y la fila se queda como no comprobable.
+    if ((e as { type?: string } | null)?.type === 'StripeInvalidRequestError') await descartar(admin, invitada.studioId, id);
+    throw e;
+  }
   await anotar(admin, invitada.studioId, id, creado.id);
   return creado;
 }
@@ -32,9 +40,19 @@ async function anotar(admin: SupabaseClient, studioId: string, id: string, refer
     const { error } = await admin.from(TABLA)
       .update({ referencia, recibo_id: idsDe(referencia).reciboId }).eq('studio_id', studioId).eq('id', id);
     // Ese cobro ya tiene su fila (Stripe repitió la respuesta): esta sobra.
-    if (error?.code === YA_ANOTADO) await admin.from(TABLA).delete().eq('studio_id', studioId).eq('id', id);
+    if (error?.code === YA_ANOTADO) await descartar(admin, studioId, id);
     else if (error) console.error('[compra-invitada] no se pudo anotar el cobro', studioId, error.message);
   } catch (e) {
     console.error('[compra-invitada] no se pudo anotar el cobro', studioId, e);
+  }
+}
+
+/** Nunca lanza: si no se puede quitar, la fila de más solo pide una revisión a mano. */
+async function descartar(admin: SupabaseClient, studioId: string, id: string) {
+  try {
+    const { error } = await admin.from(TABLA).delete().eq('studio_id', studioId).eq('id', id);
+    if (error) console.error('[compra-invitada] no se pudo descartar el intento', studioId, error.message);
+  } catch (e) {
+    console.error('[compra-invitada] no se pudo descartar el intento', studioId, e);
   }
 }

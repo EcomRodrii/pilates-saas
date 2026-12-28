@@ -62,6 +62,15 @@ test('si la creación o la anotación fallan, queda el intento sin referencia (n
   assert.deepEqual(b.refs(), [null]);
 });
 
+test('petición rechazada por Stripe: no queda intento; una clave repetida con otros datos tampoco borra el de antes', async () => {
+  const b = base();
+  await crearConRegistro(b.admin, invitada, sesion('pi_previo'));
+  for (const type of ['StripeInvalidRequestError', 'StripeConnectionError']) {
+    await assert.rejects(crearConRegistro(b.admin, invitada, async () => { throw Object.assign(new Error('x'), { type }); }));
+  }
+  assert.deepEqual(b.refs(), ['pi_previo', null]);
+});
+
 test('compra con ficha: no se anota nada', async () => {
   const b = base();
   await crearConRegistro(b.admin, null, sesion('pi_ficha'));

@@ -3243,6 +3243,10 @@ export interface RowSupresiones {
   origen: string;
   terceros_pendientes: any;
   reaplicada_en: string | null;
+  // migr 20261227130000.
+  terceros_verificados_en: string | null;
+  // migr 20261227130000.
+  correo_comprobado_en: string | null;
 }
 
 export interface RowSolicitudesDerechos {
@@ -5476,6 +5480,15 @@ export interface RowInterruptorCierreVinculo {
   ciclo: number;
   cambiado_en: string;
   cambiado_por: string | null;
+}
+
+export interface RowComprasInvitada {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  referencia: string | null;
+  recibo_id: string | null;
+  creado_en: string;
 }
 
 
@@ -10798,6 +10811,8 @@ export type SupresionesInsert = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SupresionesUpdate = {
@@ -10811,6 +10826,8 @@ export type SupresionesUpdate = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SolicitudesDerechosInsert = {
@@ -15137,6 +15154,24 @@ export type InterruptorCierreVinculoUpdate = {
   cambiado_por?: string | null | null;
 }
 
+export type ComprasInvitadaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ComprasInvitadaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16859,6 +16894,11 @@ export type Database = {
         Row: RowInterruptorCierreVinculo;
         Insert: InterruptorCierreVinculoInsert;
         Update: InterruptorCierreVinculoUpdate;
+      };
+      compras_invitada: {
+        Row: RowComprasInvitada;
+        Insert: ComprasInvitadaInsert;
+        Update: ComprasInvitadaUpdate;
       };
     };
     Functions: {
