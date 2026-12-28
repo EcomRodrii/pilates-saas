@@ -3385,6 +3385,8 @@ async function tieneRecuperacionDisponible(admin: SupabaseClient, studioId: stri
   return (count ?? 0) > 0;
 }
 
+const SIN_COMPROBAR = 'No hemos podido comprobar si tu reserva ha quedado hecha. Mira «Mis reservas» antes de volver a intentarlo.';
+
 export async function crearReservaPublica(params: {
   studioId: string; sesionId: string; socioId: string; authUserId: string | null; spotId?: string | null;
   /**
@@ -3685,7 +3687,9 @@ export async function crearReservaPublica(params: {
     return { error: error.message, codigo: 'error' as const };
   }
   const row = Array.isArray(data) ? data[0] : data;
-  const estado: string = row?.estado ?? 'CONFIRMADA';
+  // Sin fila no se sabe en qué quedó: no se anuncia plaza ni se manda confirmación.
+  const estado: string | undefined = row?.estado;
+  if (!estado) return { error: SIN_COMPROBAR, codigo: 'error' as const };
 
   // ⚠️ ¿Se ha gastado una recuperación? La RPC la consume EN SILENCIO al topar
   // el límite semanal y no lo dice en su retorno, así que la alumna pasaba de 2
@@ -4825,7 +4829,8 @@ export async function aceptarOfertaListaEspera(params: {
     return { error: error.message };
   }
   const fila = Array.isArray(data) ? data[0] : data;
-  const resultado = (fila?.estado as string | undefined) ?? 'CONFIRMADA';
+  const resultado = fila?.estado as string | undefined;
+  if (!resultado) return { error: SIN_COMPROBAR };
 
   const { data: res } = await admin.from('reservas').select('sesion_id').eq('id', params.reservaId).maybeSingle();
   const sesionId = res?.sesion_id as string | undefined;
