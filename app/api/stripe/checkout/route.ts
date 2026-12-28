@@ -59,6 +59,7 @@ import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPod
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
 import { correoParaElPago } from '@/lib/billing/correo-del-pago';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -393,12 +394,25 @@ export async function POST(req: NextRequest) {
     }
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-        .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
+        .select('estado, plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', body.studioId).maybeSingle();
       if (errCuota) {
         return conCorsWidget(req, NextResponse.json({ error: 'No hemos podido comprobar tu plan. Inténtalo en un momento.' }, { status: 503 }));
       }
       if (!pagoOnlineDeRenovacionPermitido({ es_renovacion: true }, (cuota?.estado as string | null) ?? null)) {
         return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_EN_PAUSA, codigo: CODIGO_CUOTA_EN_PAUSA }, { status: 409 }));
+      }
+      // Un bono de pago único no lo recarga la base: cobrar su renovación sería cobrar sin dar nada. Igual que en
+      // `renovar-plan`, va antes de reutilizar o abrir cualquier sesión: la tarifa pudo pasar a repartir sesiones
+      // con el recibo ya emitido.
+      const pagoUnico = await renovacionDePagoUnico(admin, body.studioId, cuota);
+      if (pagoUnico === null) {
+        return conCorsWidget(req, NextResponse.json({ error: 'No hemos podido comprobar tu plan. Inténtalo en un momento.' }, { status: 503 }));
+      }
+      if (pagoUnico) {
+        return conCorsWidget(req, NextResponse.json(
+          { error: 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.', codigo: 'BONO_DE_PAGO_UNICO' },
+          { status: 409 },
+        ));
       }
     }
     // Se le está cobrando AHORA en la Caja (datáfono o Bizum del mostrador): lo mismo,
