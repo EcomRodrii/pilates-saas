@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Stripe from 'stripe';
 
-// Confirmar un 3DS de un bono que hoy es de pago único: antes de decir nada se mira en qué quedó ese pago. Solo se
-// invita a comprar otro cuando ya no puede cobrarse. Ruta real; base y Stripe inventados.
+// Confirmar un 3DS de un bono que hoy es de pago único: antes de decir nada se mira en qué quedó ese pago. Nunca se
+// manda a pagar otro: un intento anulado no prueba que no se cobrara por otro lado. Ruta real; base y Stripe inventados.
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= 'https://example.supabase.co';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= 'dummy-anon-key-for-ci';
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'dummy-service-role-key-for-ci';
@@ -13,6 +13,8 @@ let estadoPi: string | 'CAIDO' = 'succeeded';
 let estadoRecibo = 'PENDIENTE';
 let tarifaCaida = false;
 let escrituras = 0;
+let otrasRefs: Record<string, string> = {};
+let sesiones: Record<string, unknown> | 'CAIDO' = 'CAIDO';
 const otrasLlamadas: string[] = [];
 const proto = Object.getPrototypeOf(new Stripe('sk_test_prueba').paymentIntents) as Record<string, unknown>;
 proto.retrieve = async () => {
@@ -20,6 +22,8 @@ proto.retrieve = async () => {
   return { id: 'pi_1', status: estadoPi, amount: 4000, metadata: { reciboId: 'r1' }, payment_method: 'pm_1', client_secret: 'secreto' };
 };
 for (const m of ['create', 'cancel', 'confirm', 'update']) proto[m] = async () => { otrasLlamadas.push(m); return {}; };
+
+Object.getPrototypeOf(new Stripe('sk_test_prueba').checkout.sessions).retrieve = async () => { if (sesiones === 'CAIDO') throw new Error('Stripe no responde'); return sesiones; };
 
 const USUARIA = '11111111-1111-4111-8111-111111111111';
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -35,7 +39,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   if ((init.method ?? 'GET') !== 'GET') { escrituras++; return responder(uno ? {} : []); }
   if (tabla === 'planes_tarifa' && tarifaCaida) return responder({ message: 'base caída' }, 500);
   const filas: Record<string, unknown[]> = url.search.includes('exigir') ? {} : {
-    recibos: [{ id: 'r1', importe: 40, importe_devuelto: 0, estado: estadoRecibo, studio_id: 'e1', socio_id: 's1', suscripcion_id: 'sus1', es_renovacion: true, confirmacion_pendiente_desde: '2027-01-01T00:00:00Z', stripe_payment_intent_id: 'pi_1' }],
+    recibos: [{ id: 'r1', importe: 40, importe_devuelto: 0, estado: estadoRecibo, studio_id: 'e1', socio_id: 's1', suscripcion_id: 'sus1', es_renovacion: true, confirmacion_pendiente_desde: '2027-01-01T00:00:00Z', stripe_payment_intent_id: 'pi_1', ...otrasRefs }],
     suscripciones: [{ estado: 'ACTIVA', plan_id: 'p1', bolsas: null }],
     planes_tarifa: [{ tipo: 'BONO', reparto_sesiones: [{ tipos: ['t1'], sesiones: 4 }] }],
     studios: [{ id: 'e1', stripe_account_id: 'acct_prueba' }],
@@ -58,7 +62,7 @@ async function confirmar(pi: typeof estadoPi, o: { recibo?: string; tarifaCaida?
   assert.deepEqual([otrasLlamadas, escrituras, c.clientSecret], [[], 0, undefined]);
   return { status: res.status, estado: c.estado, error: c.error ?? '' };
 }
-const INVITA = /cómpralo de nuevo|vuelve a comprar/i;
+const INVITA = /cómpralo de nuevo|vuelve a comprar|para tener otro/i;
 
 for (const pi of ['succeeded', 'processing', 'requires_capture']) {
   test(`pago ya cobrado o en curso (${pi}): procesando, también si pide otra tarjeta`, async () => {
@@ -70,14 +74,40 @@ for (const pi of ['requires_action', 'requires_confirmation', 'requires_payment_
     const r = await confirmar(pi);
     assert.equal(r.status, 409);
     assert.doesNotMatch(r.error, INVITA);
-    assert.match(r.error, /no completes este pago/i);
+    assert.match(r.error, /no lo completes ni pagues otra vez/i);
   });
 }
-test('pago anulado (no puede cobrarse): entonces sí, comprar otro', async () => {
+test('pago anulado y sin otro intento: se pide comprobar, sin mandar a pagar', async () => {
   const r = await confirmar('canceled');
   assert.equal(r.status, 409);
-  assert.match(r.error, INVITA);
+  assert.doesNotMatch(r.error, INVITA);
+  assert.match(r.error, /no confirma que no se haya cobrado/i);
 });
+for (const [nombre, sesion, status, texto] of [
+  ['pagada', { status: 'complete', payment_status: 'paid' }, 409, /ya está cobrado/i],
+  ['abierta', { status: 'open' }, 409, /pago empezado/i],
+  ['sin respuesta', 'CAIDO', 503, /no vuelvas a pagar/i],
+] as const) {
+  test(`pago anulado, con un checkout del mismo recibo ${nombre}`, async () => {
+    for (const pi of ['canceled', 'requires_action']) {
+      otrasRefs = { checkout_session_id: 'cs_1' }; sesiones = sesion;
+      const r = await confirmar(pi);
+      otrasRefs = {};
+      assert.equal(r.status, status, r.error);
+      // Con el cargo aún sin anular y sin respuesta del checkout, lo incierto gana a lo pendiente.
+      assert.match(r.error, texto);
+      assert.doesNotMatch(r.error, INVITA);
+    }
+  });
+}
+for (const [nombre, refs] of [['SumUp en la Caja', { cobro_mostrador_pi: 'sumup:abc' }], ['tarjeta guardada en marcha', { cobro_off_session_clave: 'clave-1' }]] as const) {
+  test(`${nombre}: procesando, sin invitar a nada`, async () => {
+    otrasRefs = refs;
+    const r = await confirmar('canceled');
+    otrasRefs = {};
+    assert.deepEqual(r, { status: 200, estado: 'procesando', error: '' });
+  });
+}
 for (const [nombre, hacer] of [['Stripe no responde', () => confirmar('CAIDO')], ['no se lee la tarifa', () => confirmar('requires_action', { tarifaCaida: true })]] as const) {
   test(`sin saber (${nombre}): esperar, sin invitar a pagar`, async () => {
     const r = await hacer();

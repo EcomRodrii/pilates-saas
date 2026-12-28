@@ -90,12 +90,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No hemos podido comprobar ese bono. Inténtalo en un momento.' }, { status: 503 });
     }
     if (pagoUnico) {
-      // «Véndele uno nuevo» solo si no hay un pago anterior que pueda haber cobrado o cobrar.
+      // Sin un pago vivo tampoco se manda a cobrar otro: una referencia ausente o caducada no prueba que no se cobrara.
       const previo = await pagoPrevioDelRecibo(admin, sesion.studioId, reciboId, recibo, req.nextUrl.origin);
       const error = previo === 'pagado' ? 'Ya hay un pago cobrado en este recibo. No cobres otra vez ni le vendas otro: revísalo en Cobros.'
         : previo === 'pendiente' ? 'Hay un pago empezado en este recibo. No cobres ni le vendas otro hasta saber en qué queda.'
         : previo === 'incierto' ? 'No hemos podido comprobar si ya hay un pago en este recibo. No le vendas otro todavía: compruébalo en un momento.'
-        : 'Este bono es de pago único: no se renueva. Véndele uno nuevo.';
+        : 'Este bono es de pago único: no se renueva. No vemos ningún pago en curso, pero eso no confirma que no se haya cobrado: compruébalo antes de cobrar o venderle otro.';
       const sinPago = previo === 'ninguno' || previo === 'fallido';
       return NextResponse.json(
         { error, codigo: sinPago ? 'BONO_DE_PAGO_UNICO' : 'PAGO_PREVIO_SIN_RESOLVER' },

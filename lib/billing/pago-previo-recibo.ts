@@ -45,3 +45,16 @@ export async function pagoPrevioDelRecibo(
   }));
   return (['pagado', 'incierto', 'pendiente'] as const).find((e) => estados.includes(e)) ?? 'fallido';
 }
+
+/**
+ * Lo que se le dice a la alumna cuando su bono ya no se renueva. Sin un pago vivo tampoco se la manda a pagar: que no
+ * haya referencia, o que la que hay esté anulada o caducada, no demuestra que no se cobrara.
+ */
+export function avisoPagoUnicoAlumna(previo: PagoPrevio): { status: number; codigo: string; error: string } {
+  const sinPago = previo === 'ninguno' || previo === 'fallido';
+  const error = previo === 'pagado' ? 'Ese pago ya está cobrado. No vuelvas a pagar: habla con tu estudio.'
+    : previo === 'pendiente' ? 'Este bono es de pago único y ya hay un pago empezado. No lo completes ni pagues otra vez; pregunta a tu estudio.'
+    : previo === 'incierto' ? 'No hemos podido comprobar tu pago. No vuelvas a pagar: espera unos minutos y míralo otra vez.'
+    : 'Este bono es de pago único y no se renueva. No vemos ningún pago en curso, pero eso no confirma que no se haya cobrado: compruébalo con tu estudio antes de pagar nada más.';
+  return { status: previo === 'incierto' ? 503 : 409, codigo: sinPago ? 'BONO_DE_PAGO_UNICO' : 'PAGO_PREVIO_SIN_RESOLVER', error };
+}

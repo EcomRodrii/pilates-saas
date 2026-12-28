@@ -60,7 +60,7 @@ import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/me
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
-import { pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
+import { avisoPagoUnicoAlumna, pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
 import { correoParaElPago } from '@/lib/billing/correo-del-pago';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -410,17 +410,9 @@ export async function POST(req: NextRequest) {
         return conCorsWidget(req, NextResponse.json({ error: 'No hemos podido comprobar tu plan. Inténtalo en un momento.' }, { status: 503 }));
       }
       if (pagoUnico) {
-        // «Cómpralo de nuevo» solo si no hay un pago anterior que pueda haber cobrado o cobrar.
         const previo = await pagoPrevioDelRecibo(admin, body.studioId, body.reciboId, recibo, req.nextUrl.origin);
-        const error = previo === 'pagado' ? 'Ese pago ya está cobrado. No vuelvas a pagar: habla con tu estudio.'
-          : previo === 'pendiente' ? 'Este bono es de pago único y ya hay un pago empezado. No lo completes ni pagues otra vez; pregunta a tu estudio.'
-          : previo === 'incierto' ? 'No hemos podido comprobar tu pago. No vuelvas a pagar: espera unos minutos y míralo otra vez.'
-          : 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.';
-        const sinPago = previo === 'ninguno' || previo === 'fallido';
-        return conCorsWidget(req, NextResponse.json(
-          { error, codigo: sinPago ? 'BONO_DE_PAGO_UNICO' : 'PAGO_PREVIO_SIN_RESOLVER' },
-          { status: previo === 'incierto' ? 503 : 409 },
-        ));
+        const { status, ...aviso } = avisoPagoUnicoAlumna(previo);
+        return conCorsWidget(req, NextResponse.json(aviso, { status }));
       }
     }
     // Se le está cobrando AHORA en la Caja (datáfono o Bizum del mostrador): lo mismo,

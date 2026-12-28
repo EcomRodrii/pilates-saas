@@ -8,6 +8,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
+import { avisoPagoUnicoAlumna, pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
 import { cancelarPagoPorConfirmar, PI_CON_DINERO } from '@/lib/billing/confirmacion-pago';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   try {
     const socioId = await socioAutenticado(usuario.userId, studioId);
     const { data: recibo, error } = await admin.from('recibos')
-      .select('socio_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id, cobro_off_session_clave, cobro_mostrador_pi, confirmacion_pendiente_desde, stripe_payment_intent_id')
+      .select('socio_id, estado, importe, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, es_renovacion, suscripcion_id, cobro_off_session_clave, cobro_mostrador_pi, confirmacion_pendiente_desde, stripe_payment_intent_id, checkout_session_id, cobro_mostrador_checkout_session_id')
       .eq('id', reciboId).eq('studio_id', studioId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!recibo || !socioId || recibo.socio_id !== socioId) return NextResponse.json({ error: 'Recibo no encontrado' }, { status: 404 });
@@ -62,16 +63,14 @@ export async function POST(req: NextRequest) {
     if (pi.metadata?.reciboId !== reciboId) return NextResponse.json({ error: 'Este pago no corresponde a este recibo.' }, { status: 409 });
     if (PI_CON_DINERO.has(pi.status)) return NextResponse.json({ estado: 'procesando' });
 
-    // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. Va después de mirar el pago, y ni lo
-    // cancela ni lo suelta: solo si ya no puede cobrarse se invita a comprar otro, que si no serían dos pagos.
+    // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. Ni se cancela ni se suelta nada, y
+    // antes de contestar se miran TODOS los pagos del recibo: otro intento (un checkout) pudo cobrarlo.
     if (renovada) {
       const pagoUnico = await renovacionDePagoUnico(admin, studioId, renovada);
       if (pagoUnico === null) throw new Error('No se ha podido comprobar la tarifa');
       if (pagoUnico) {
-        const error = pi.status === 'canceled'
-          ? 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.'
-          : 'Este bono es de pago único y no se renueva: no completes este pago. Antes de comprar otro, pregunta a tu estudio.';
-        return NextResponse.json({ error, codigo: 'BONO_DE_PAGO_UNICO' }, { status: 409 });
+        const { status, ...aviso } = avisoPagoUnicoAlumna(await pagoPrevioDelRecibo(admin, studioId, reciboId, recibo, req.nextUrl.origin));
+        return NextResponse.json(aviso, { status });
       }
     }
 
