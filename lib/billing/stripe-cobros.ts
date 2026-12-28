@@ -1,3 +1,4 @@
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -42,7 +43,9 @@ export type CobroErrorCode = 'PENDIENTE_CONFIRMAR' | 'NO_CONFIGURADO' | 'NO_ENCO
   // cobro diario, un pago online): no se ha cobrado. Ver cobro-off-session-marca.ts.
   | 'COBRO_EN_MARCHA'
   // La renovación de una cuota que aún no ha vencido: el cobro automático espera.
-  | 'CUOTA_SIN_VENCER';
+  | 'CUOTA_SIN_VENCER'
+  // La renovación de un bono de pago único: la base no lo recarga, así que no se cobra por ninguna vía.
+  | 'PAGO_UNICO';
 
 export interface ResultadoCobro {
   ok: boolean;
@@ -141,12 +144,19 @@ export async function cobrarReciboOffSession(params: {
   let cuota: CuotaParaCobrar | null = null;
   if (recibo.suscripcion_id) {
     const { data: sus, error: susError } = await admin
-      .from('suscripciones').select('estado, fecha_fin, planes_tarifa(tipo)').eq('id', recibo.suscripcion_id).eq('studio_id', params.studioId).maybeSingle();
+      .from('suscripciones').select('estado, fecha_fin, plan_id, bolsas, planes_tarifa(tipo)').eq('id', recibo.suscripcion_id).eq('studio_id', params.studioId).maybeSingle();
     // Sin poder leer la cuota no se cobra: el siguiente intento lo repite.
     if (susError) return { ok: false, error: 'No se ha podido comprobar la cuota de este recibo', errorCode: 'ERROR_TRANSITORIO' };
     cuota = sus
       ? { estado: sus.estado as string, tipoPlan: tipoPlanEmbebido(sus.planes_tarifa), fechaFin: (sus.fecha_fin as string | null) ?? null }
       : null;
+    // Un bono de pago único no lo recarga la base: cobrar su renovación sería cobrar sin dar nada. Aquí pasan el cobro
+    // diario, los reintentos y todo cobro a mano con el método guardado.
+    if (recibo.es_renovacion === true) {
+      const pagoUnico = await renovacionDePagoUnico(admin, params.studioId, sus);
+      if (pagoUnico === null) return { ok: false, error: 'No se ha podido comprobar la cuota de este recibo', errorCode: 'ERROR_TRANSITORIO' };
+      if (pagoUnico) return { ok: false, error: 'Es un bono de pago único: no se cobra su renovación', errorCode: 'PAGO_UNICO' };
+    }
   }
   // Un recibo de PENALIZACIÓN marcado «sin reintentos» (su clase se canceló) no se cobra por NINGUNA vía de cobro: ni el cobro online
   // de Cobros, ni el cargo manual, ni la aprobación. Lo revisa una persona autorizada. La marca de una cuota cancelada (recibos que no son

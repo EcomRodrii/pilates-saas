@@ -40,6 +40,7 @@ const STATUS_POR_ERROR: Record<CobroErrorCode, number> = {
   COBRO_EN_MARCHA: 409,
   // Solo en el cobro automático (la renovación de una cuota aún sin vencer espera): aquí no llega.
   CUOTA_SIN_VENCER: 409,
+  PAGO_UNICO: 409,
 };
 
 export async function POST(req: NextRequest) {

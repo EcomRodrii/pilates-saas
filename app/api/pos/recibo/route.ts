@@ -8,6 +8,7 @@ import { MAX_CENTIMOS_POS } from '@/lib/pos/terminal';
 import { prepararCobroNuevo } from '@/lib/pos/cobro-del-estudio';
 import { preparadorDeStripe, soltarPagosEnMarchaAntesDeCobrar } from '@/lib/cobros/antes-de-cobrar-a-mano-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
 import { MENSAJE_RECIBO_COBRANDOSE_CON_METODO_GUARDADO } from '@/lib/billing/cobro-off-session-marca';
 import { bizumPermitidoPara, MENSAJE_BIZUM_EN_CUOTA } from '@/lib/billing/bizum-permitido';
 import { tipoDePlanDelRecibo } from '@/lib/billing/tipo-plan-de-recibo';
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: recibo } = await admin.from('recibos')
-    .select('id, concepto, importe, estado, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, checkout_session_id, cobro_mostrador_pi, cobro_off_session_clave, entrega_tipo, suscripcion_id')
+    .select('id, concepto, importe, estado, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, checkout_session_id, cobro_mostrador_pi, cobro_off_session_clave, entrega_tipo, suscripcion_id, es_renovacion')
     .eq('id', reciboId).eq('studio_id', sesion.studioId)
     .maybeSingle();
   if (!recibo) return NextResponse.json({ error: 'No encontramos ese recibo' }, { status: 404 });
@@ -78,6 +79,21 @@ export async function POST(req: NextRequest) {
   // devuelto.
   if (!esReciboCobrable(recibo)) {
     return NextResponse.json({ error: 'Ese recibo ya no se puede cobrar.' }, { status: 409 });
+  }
+  // La renovación de un bono de pago único no da nada: se le vende otro. Antes de cerrar o abrir ningún cobro.
+  if (recibo.es_renovacion === true && recibo.suscripcion_id) {
+    const { data: sus, error: errSus } = await admin.from('suscripciones')
+      .select('plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', sesion.studioId).maybeSingle();
+    const pagoUnico = errSus ? null : await renovacionDePagoUnico(admin, sesion.studioId, sus);
+    if (pagoUnico === null) {
+      return NextResponse.json({ error: 'No hemos podido comprobar ese bono. Inténtalo en un momento.' }, { status: 503 });
+    }
+    if (pagoUnico) {
+      return NextResponse.json(
+        { error: 'Este bono es de pago único: no se renueva. Véndele uno nuevo.', codigo: 'BONO_DE_PAGO_UNICO' },
+        { status: 409 },
+      );
+    }
   }
   // Se está cobrando AHORA con su tarjeta o domiciliación guardada: pasar la
   // tarjeta en el datáfono a la vez sería un segundo cargo. El compare-and-set de

@@ -7,6 +7,7 @@ import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
+import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
 import { cancelarPagoPorConfirmar, PI_CON_DINERO } from '@/lib/billing/confirmacion-pago';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
@@ -43,10 +44,16 @@ export async function POST(req: NextRequest) {
     if (recibo.cobro_off_session_clave || recibo.cobro_mostrador_pi) return NextResponse.json({ estado: 'procesando' });
     if (recibo.es_renovacion === true && recibo.suscripcion_id) {
       const { data: cuota, error: e2 } = await admin.from('suscripciones')
-        .select('estado').eq('id', recibo.suscripcion_id as string).eq('studio_id', studioId).maybeSingle();
+        .select('estado, plan_id, bolsas').eq('id', recibo.suscripcion_id as string).eq('studio_id', studioId).maybeSingle();
       if (e2) throw new Error(e2.message);
       if (!pagoOnlineDeRenovacionPermitido({ es_renovacion: true }, (cuota?.estado as string | null) ?? null)) {
         return NextResponse.json({ error: 'Tu plan está en pausa: no se cobra.' }, { status: 409 });
+      }
+      // Terminar el 3DS cobraría la renovación de un bono que ya no se recarga. El cobro a medias no se toca.
+      const pagoUnico = await renovacionDePagoUnico(admin, studioId, cuota);
+      if (pagoUnico === null) throw new Error('No se ha podido comprobar la tarifa');
+      if (pagoUnico) {
+        return NextResponse.json({ error: 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.', codigo: 'BONO_DE_PAGO_UNICO' }, { status: 409 });
       }
     }
     const { data: studio, error: e3 } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
