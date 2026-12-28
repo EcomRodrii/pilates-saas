@@ -279,6 +279,8 @@ export interface Bono {
   limiteSemanal?: number | null;
   /** Cuota con sesiones por actividad (`planes_tarifa.reparto_sesiones`). `null`/ausente = cuota normal. */
   reparto?: { id: string; sesiones: number; tipos: string[] }[] | null;
+  /** Bono combinado: su saldo por actividad, con el nombre ya escrito. Ausente = un bono de un solo saldo. */
+  bolsas?: (import('../types.ts').Bolsa & { actividades: string })[];
   /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
   limiteMensual?: number | null;
   /**

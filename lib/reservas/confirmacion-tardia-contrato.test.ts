@@ -71,12 +71,15 @@ test('⚠️ elegir_bono_consumible: la misma elección que `elegirBono` (TS)', 
   assert.match(cuerpo, /p\.tipo = 'MENSUAL'/);
   assert.match(cuerpo, /s\.sesiones_restantes > 0/, 'un bono agotado no es candidato');
   assert.match(cuerpo, /p\.tipo in \('BONO', 'PUNTUAL'\)/);
-  assert.match(cuerpo, /plan_cubre_tipo_clase\(p\.id, p_tipo_clase_id\)/);
-  assert.match(cuerpo, /s\.fecha_fin is null or s\.fecha_fin >= p_hoy/, 'vigente');
+  // Cubre la clase y sigue vigente: desde los bonos combinados (migr 20261228120000) lo dice `bono_paga_clase`.
+  assert.match(cuerpo, /bono_paga_clase\(s\.bolsas, p\.id, s\.fecha_fin, p_tipo_clase_id, p_hoy, p_dia_clase\)/);
+  const paga = cuerpoVigente('bono_paga_clase');
+  assert.match(paga, /plan_cubre_tipo_clase\(p_plan_id, p_tipo_clase_id\)/);
+  assert.match(paga, /p_fecha_fin is null or p_fecha_fin >= p_hoy/, 'vigente');
   // El orden de `elegirBono` (TS): primero el bono ACOTADO a tipos de clase (decisión de producto del 2-oct-2026,
   // migr 20261002134242), luego el que caduca antes, luego el id. El id en orden binario (como el de JS): sin
   // `collate "C"`, en_US pondría «sus-a1» antes que «sus-B1».
-  assert.match(cuerpo, /order by case when exists \([\s\S]*?plan_tipos_clase[\s\S]*?\) then 0 else 1 end,\s*coalesce\(s\.fecha_fin, '9999-12-31'::date\),\s*s\.id collate "C"/);
+  assert.match(cuerpo, /order by case when s\.bolsas is not null or exists \([\s\S]*?plan_tipos_clase[\s\S]*?\) then 0 else 1 end,\s*coalesce\(s\.fecha_fin, '9999-12-31'::date\),\s*s\.id collate "C"/);
 });
 
 test('la migración no borra ni cambia la firma de nada, y cierra los permisos', () => {

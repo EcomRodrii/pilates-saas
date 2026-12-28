@@ -7,6 +7,7 @@ import type { FilaCobrada } from '@/lib/billing/export-cobrado';
 import type { CampanaEnlace, DatosCampana } from '@/lib/crecimiento/campanas';
 import { paginarTodo } from '@/lib/paginar-todo';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
+import { leerBolsas } from '@/lib/bolsas';
 import { unaVez } from '@/lib/una-vez';
 import { esFalloDeSesion } from '@/lib/recuperar-sesion';
 import { mapLimit } from '@/lib/concurrency';
@@ -949,6 +950,7 @@ export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' |
     stripeSubscriptionId: r.stripe_subscription_id ?? null,
     bajaAlVencer: (r as { baja_al_vencer?: boolean | null }).baja_al_vencer === true,
     esCortesia: (r as { es_cortesia?: boolean | null }).es_cortesia === true,
+    ...(leerBolsas(r.bolsas) ? { bolsas: leerBolsas(r.bolsas) } : {}),
   } as Suscripcion;
 }
 
@@ -2592,6 +2594,13 @@ export type FalloCoberturaTarifa = { ok: false; error: string; filaEscrita: true
 export interface FijasPorConfirmar { reservas: number; clientas: number; politica: string | null; huella: string; cambiado?: boolean }
 export type ResultadoTarifa = ResultadoEscritura | FalloCoberturaTarifa | { ok: false; error: string; fijas: FijasPorConfirmar };
 
+/** Los «no» de la base al guardar una tarifa repartida por actividad, dichos para quien la edita. */
+function motivoReparto(mensaje: string | undefined): string | null {
+  if (mensaje?.includes('TARIFA_CON_CLIENTES')) return 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.';
+  if (mensaje?.includes('BONOS_COMBINADOS_NO_ACTIVO')) return 'Tu estudio aún no tiene activados los bonos repartidos por actividad.';
+  return null;
+}
+
 const NO_SE_HA_GUARDADO = 'No se ha podido comprobar qué reservas quedan afectadas, así que no se ha guardado nada.';
 
 /** El guardado entero en una sola transacción del servidor (`guardar_tarifa`). */
@@ -2600,9 +2609,8 @@ async function guardarTarifaConCobertura(
 ): Promise<ResultadoTarifa> {
   const tipos = changes.tiposClaseIds?.map(t => ({ tipo_clase_id: t, limite_semanal: changes.limitePorTipo?.[t] ?? null }));
   const { data, error } = await supabase.rpc('guardar_tarifa', { p_plan_id: id, p_cambios: db, p_tipos: tipos ?? null, p_huella: huella });
-  if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
-    return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
-  }
+  const noDeja = motivoReparto(error?.message);
+  if (noDeja) return { ok: false, error: noDeja };
   const r = data as ({ guardado?: boolean } & Partial<FijasPorConfirmar>) | null;
   if (!error && r?.guardado === true) return ESCRITURA_OK;
   if (!error && r?.guardado === false && typeof r.huella === 'string') {
@@ -2622,6 +2630,8 @@ async function estrechaCobertura(planId: string, tipos: string[]): Promise<boole
 
 export async function dbInsertPlanTarifa(plan: PlanTarifa): Promise<ResultadoTarifa> {
   const { error } = await supabase.from('planes_tarifa').insert(planTarifaToDb(plan));
+  const noDeja = motivoReparto(error?.message);
+  if (noDeja) return { ok: false, error: noDeja };
   if (error) return falloEscritura('[dbInsertPlanTarifa]', error);
   // «Todas las clases» es no tener filas, y una tarifa nueva no tiene ninguna.
   if (!plan.tiposClaseIds?.length) return ESCRITURA_OK;
@@ -2669,9 +2679,8 @@ export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa
     .from('planes_tarifa').update(db).eq('id', id).select('id');
   // El cerrojo de la base: nada escrito todavía; se vuelve a intentar por el camino que cuenta y pide confirmación.
   if (error?.message?.includes('CONFIRMAR_FIJAS')) return guardarTarifaConCobertura(id, db, changes, null);
-  if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
-    return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
-  }
+  const noDeja = motivoReparto(error?.message);
+  if (noDeja) return { ok: false, error: noDeja };
   if (error) return falloEscritura('[dbUpdatePlanTarifa]', error);
   if (!tocadas?.length) return { ok: false, error: await motivoSinEfecto(id, 'cambiar') };
   if ('tiposClaseIds' in changes) {
@@ -5822,6 +5831,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     cobroProporcionalAltaActivo: r.cobro_proporcional_alta_activo ?? false,
     cobroProporcionalDiasMinimos: normalizarDiasMinimos(r.cobro_proporcional_dias_minimos),
     cobroDia1Modo: r.cobro_dia_1_modo === 'PROPORCIONAL' ? 'PROPORCIONAL' : 'ENTERA',
+    ...(r.bonos_combinados_activo === true ? { bonosCombinadosActivo: true } : {}),
     reembolsosActivos: r.reembolsos_activos ?? false,
     reembolsoPlazoDias: r.reembolso_plazo_dias ?? 14,
     reembolsoSoloSinUsar: r.reembolso_solo_sin_usar ?? true,
@@ -6074,7 +6084,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     // Paginadas como sus hermanas: sin `fetchAllRows`, PostgREST corta en 1.000
     // filas sin avisar, y el estado de cada clienta (lib/clientas/estado.ts) se
     // calcula con TODAS sus suscripciones — una cortada es un estado falso.
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia, bolsas').eq('studio_id', sid).order('id').range(from, to)),
     db.from('salas').select('*').eq('studio_id', sid),
     db.from('spots').select('*').eq('studio_id', sid),
     db.from('tipos_clase').select('*').eq('studio_id', sid),
@@ -6312,7 +6322,7 @@ export async function fetchCriticalStudioData(studioId?: string) {
 // listas escritas a mano acaban leyendo cosas distintas del mismo recibo.
 const COLUMNAS_RECIBO_PANEL = 'id, studio_id, socio_id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, intentos_reintento, metodo_cobro, sepa_estado, disputa_estado, disputa_stripe_id, stripe_payment_intent_id, entrega_sesiones_despues, reembolso_solicitado_en, reembolso_stripe_id, reembolso_fallido_en, reembolso_fallo_motivo, tras_cancelar_cuota, importe_devuelto, proximo_reintento, es_renovacion, conciliado_por, factura_pendiente_sellar, checkout_session_id, cobro_mostrador_pi, cobrado_en, enviado_al_banco_en, cargo_pedido_para, confirmacion_pendiente_desde' as const;
 const COLUMNAS_FACTURA_PANEL = 'id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto' as const;
-const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia' as const;
+const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia, bolsas' as const;
 
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
@@ -6360,7 +6370,7 @@ export async function fetchTarifasYSuscripciones(studioId?: string) {
   const db = supabase;
   const [planesRes, suscripcionesRes, planTiposClaseRes] = await Promise.all([
     db.from('planes_tarifa').select('*').eq('studio_id', sid),
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia, bolsas').eq('studio_id', sid).order('id').range(from, to)),
     // Los tipos que cubre cada plan (0111), como en la carga del panel. Sin
     // ellos, al volver a la pestaña todo plan «cubría» cualquier clase: el
     // mostrador daba por incluida una clase que el bono no cubre, y no ofrecía

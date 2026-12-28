@@ -152,7 +152,7 @@ export interface PlanParaTarjeta {
   /** Cuota combinada: tope semanal por tipo de clase (`PlanTarifa.limitePorTipo`). */
   limitePorTipo?: Record<string, number | null>;
   periodicidadMeses?: number | null;
-  /** Cuota repartida por actividad (`PlanTarifa.repartoSesiones`). */
+  /** Cuota o bono repartidos por actividad (`PlanTarifa.repartoSesiones`). */
   repartoSesiones?: { sesiones: number }[] | null;
 }
 
@@ -189,7 +189,7 @@ export function datosDeTarjeta(plan: PlanParaTarjeta): DatosDeTarjeta {
   if (plan.tipo === 'PUNTUAL') return { sesiones: '1 sesión', caducidad, porSesion: null };
   const n = plan.sesiones && plan.sesiones > 0 ? plan.sesiones : null;
   return {
-    sesiones: n ? plural(n, 'sesión', 'sesiones') + (tope ? `, ${tope} por semana` : '') : 'Sin sesiones puestas',
+    sesiones: n ? plural(n, 'sesión', 'sesiones') + (plan.repartoSesiones?.length ? ', por actividad' : tope ? `, ${tope} por semana` : '') : 'Sin sesiones puestas',
     caducidad,
     porSesion: n && n > 1 && plan.precio > 0 ? Math.round((plan.precio / n) * 100) / 100 : null,
   };

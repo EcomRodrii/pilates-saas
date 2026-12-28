@@ -26,6 +26,7 @@ import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { cuotaSinPagarDeLaClase, opcionesParaClase, textoCuotaSinPagar } from '@/lib/student/como-viene-sin-bono';
 import { etiquetaDia, euros, hoyISO } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
+import { textoReparto } from '@/lib/planes/reparto-texto';
 import { configLegalDe } from '@/lib/legal-textos';
 
 import { pedirPrueba } from '@/lib/student/pagar-clase';
@@ -179,11 +180,11 @@ function Comprar() {
               <div className="ficha-bono">
                 <p className="ficha-bono__familia">{TITULO_FAMILIA[detalle.familia]}</p>
                 <h2>{detalle.nombre}</h2>
-                {[vigenciaDeCompra(detalle, data?.ahora ?? new Date()), renovacionDeCuota(detalle), paraQueClases(detalle, nombresTipo)].filter(Boolean).map((x) => <p key={x}>{x}</p>)}
+                {[combinado(detalle) ? resumenProducto(detalle, nombresTipo) : null, vigenciaDeCompra(detalle, data?.ahora ?? new Date()), renovacionDeCuota(detalle), paraQueClases(detalle, nombresTipo)].filter(Boolean).map((x) => <p key={x}>{x}</p>)}
                 <p>{precioDeTienda(detalle)}</p>
                 {detalle.agotada && <p data-testid="cuota-agotada">Completa: ahora no quedan plazas.</p>}
                 <p className="ficha-bono__estudio">{estudio.nombre}</p>
-                {(detalle.descripcion || resumenProducto(detalle, nombresTipo)) && (
+                {(detalle.descripcion || (!combinado(detalle) && resumenProducto(detalle, nombresTipo))) && (
                   <>
                     <h3>Descripción</h3>
                     <p>{detalle.descripcion || resumenProducto(detalle, nombresTipo)}</p>
@@ -326,7 +327,9 @@ function Comprar() {
         // bug real de precio arrastrado entre planes distintos).
         key={comprando?.id}
         plan={comprando}
-        cobertura={coberturaDeTipos(comprando?.tiposClaseIds, nombresTipo)}
+        cobertura={comprando?.tipo === 'BONO' && comprando.repartoSesiones
+          ? textoReparto(comprando.repartoSesiones, nombresTipo, { pagoUnico: true })
+          : coberturaDeTipos(comprando?.tiposClaseIds, nombresTipo)}
         studioId={estudio.id}
         socioId={socia?.socioId ?? null}
         socioEmail={socia?.email ?? null}
@@ -358,6 +361,9 @@ function Comprar() {
     </StudentShell>
   );
 }
+
+/** Bono de pago único con sesiones por actividad. */
+const combinado = (p: ProductoTienda) => p.familia === 'bono' && !!p.reparto;
 
 /**
  * Una tarjeta que se lee sin hacer cuentas (P09): el nombre entero, el precio en

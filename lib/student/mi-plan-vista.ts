@@ -14,6 +14,7 @@ import type { Bono, Pago, PlazaFijaVista } from './tipos.ts';
 import { nombreDia } from './plaza-fija.ts';
 import { pagosPendientes } from './pagos-agrupados.ts';
 import { textoTopes } from './saldo-bono.ts';
+import { enLista } from '../planes/reparto-texto.ts';
 
 /** «31 oct», sin el día de la semana. */
 export function diaMes(iso: string): string {
@@ -84,6 +85,11 @@ export function textoQuedaSemana(s: { limite: number | null; cuentan: number }):
 export function textoSaldoDe(saldo: { quedan: number; de: number | null }): string {
   const ud = (n: number) => (n === 1 ? 'sesión' : 'sesiones');
   return saldo.de != null ? `${saldo.quedan} de ${saldo.de} ${ud(saldo.de)}` : `${saldo.quedan} ${ud(saldo.quedan)}`;
+}
+
+/** «1 de Reformer y 2 de Yoga o Pilates Fuerza»: lo que queda en cada bolsa de un bono combinado, en una línea. */
+export function textoSaldoPorActividad(bolsas: NonNullable<Bono['bolsas']>): string {
+  return enLista(bolsas.map((b) => `${b.restantes} de ${b.actividades}`), 'y');
 }
 
 /** La etiqueta de caducidad del bono: «Caduca en 26 días», «Caduca mañana», «Caduca hoy». `aviso` = en una semana o menos. */

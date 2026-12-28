@@ -20,7 +20,8 @@ import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, 
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
-import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
+import { FilasSaldo, SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
+import { saldoDeBolsas } from '@/lib/planes/reparto-texto';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
@@ -1171,10 +1172,18 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
       return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
     });
-  // Cuota repartida por actividad: lo que le queda de cada una (la ven quienes gestionan clientes).
-  const saldoPorActividad = gestionaClientas && plan?.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
-    ? <SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />
-    : null;
+  // Lo que le queda de cada actividad. De un bono combinado lo trae su suscripción, uno por bono vigente (pueden convivir
+  // dos); el de una cuota repartida se cuenta en el servidor y lo ven quienes gestionan clientes.
+  const nombresTipo = new Map(tiposClase.map(t => [t.id, t.nombre]));
+  const combinados = suscripciones.filter(s => s.socioId === id && s.estado === 'ACTIVA' && s.bolsas && (!s.fechaFin || s.fechaFin.slice(0, 10) >= hoyTxt));
+  const saldosPorActividad = [
+    ...(gestionaClientas && plan?.tipo === 'MENSUAL' && plan.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
+      ? [<SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />] : []),
+    ...combinados.map(s => (
+      <FilasSaldo key={s.id} filas={saldoDeBolsas(s.bolsas!, nombresTipo)}
+        titulo={`${planesTarifa.find(p => p.id === s.planId)?.nombre ?? 'Bono'}${s.fechaFin ? ` · vale hasta el ${fecha(s.fechaFin)}` : ''} · pago único`} />
+    )),
+  ];
   const planNuevo = plan && suscripcion ? {
     nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
     lineas: [
@@ -1186,7 +1195,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
           <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
-      ...(saldoPorActividad ? [saldoPorActividad] : []),
+      ...saldosPorActividad,
     ],
   } : null;
   const accionesPlanNuevo = (
@@ -1663,7 +1672,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         </div>
                       )}
 
-                      {saldoPorActividad}
+                      {saldosPorActividad}
 
                       {/* Baja programada: «Próxima renovación en N días» sería mentira,
                           así que se dice la fecha de baja y cómo deshacerla. */}

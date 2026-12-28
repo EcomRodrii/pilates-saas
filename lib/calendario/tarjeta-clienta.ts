@@ -20,6 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { lineaCoberturaMostrador } from './cobertura-mostrador.ts';
+import { bolsaDe } from '../bolsas.ts';
 import { planCubreTipoClase } from '../bono-logic.ts';
 import type { Cobertura } from '../reservar/cobertura.ts';
 import type { PlanTarifa, Suscripcion } from '../types.ts';
@@ -101,7 +102,7 @@ export function saludVisible(t: TarjetaClase, rol: { verSemaforo: boolean; verFi
 type Texto = { texto: string; aviso: boolean };
 
 /** El bono que pagó ESTA reserva (`reservas.bono_suscripcion_id`), tal como está hoy. */
-export interface PagoConocido { planNombre: string; sesionesRestantes: number | null; vigente: boolean }
+export interface PagoConocido { planNombre: string; sesionesRestantes: number | null; vigente: boolean; porActividad?: true }
 
 /**
  * Con qué viene quien ya está en la lista. Parte de la regla del mostrador al
@@ -130,7 +131,7 @@ export function conQueVieneFila(d: {
   }
   if (d.pagoCon) {
     return d.pagoCon.vigente && d.pagoCon.sesionesRestantes === 0
-      ? { texto: `${d.pagoCon.planNombre} · le quedan 0`, aviso: false }
+      ? { texto: `${d.pagoCon.planNombre} · le quedan 0${d.pagoCon.porActividad ? ' de esta actividad' : ''}`, aviso: false }
       : { texto: `Pagada con ${d.pagoCon.planNombre}`, aviso: false };
   }
   if (d.bonoAgotado) return { texto: `${d.bonoAgotado.planNombre} · le quedan 0`, aviso: false };
@@ -147,12 +148,18 @@ export function pagoConocido(
   suscripciones: readonly Suscripcion[],
   planesTarifa: readonly PlanTarifa[],
   hoyISO: string,
+  tipoClaseId?: string | null,
 ): PagoConocido | null {
   if (!bonoSuscripcionId) return null;
   const s = suscripciones.find(x => x.id === bonoSuscripcionId);
   if (!s) return null;
   const plan = planesTarifa.find(p => p.id === s.planId);
-  return { planNombre: plan?.nombre ?? 'su bono', sesionesRestantes: s.sesionesRestantes, vigente: vigenteHoy(s, hoyISO) };
+  // De un bono combinado, lo que le queda de la actividad de ESTA clase.
+  const bolsa = s.bolsas ? bolsaDe(s.bolsas, tipoClaseId) : null;
+  return {
+    planNombre: plan?.nombre ?? 'su bono', sesionesRestantes: bolsa ? bolsa.restantes : s.sesionesRestantes, vigente: vigenteHoy(s, hoyISO),
+    ...(bolsa ? { porActividad: true as const } : {}),
+  };
 }
 
 /**
@@ -169,9 +176,12 @@ export function bonoAgotadoQueCubre(d: {
 }): { planNombre: string } | null {
   const planPorId = new Map(d.planesTarifa.map(p => [p.id, p]));
   for (const s of d.suscripciones) {
-    if (s.socioId !== d.socioId || !vigenteHoy(s, d.hoyISO) || s.sesionesRestantes !== 0) continue;
+    if (s.socioId !== d.socioId || !vigenteHoy(s, d.hoyISO)) continue;
     const plan = planPorId.get(s.planId);
-    if (!plan || plan.tipo !== 'BONO' || !planCubreTipoClase(plan, d.tipoClaseId)) continue;
+    if (!plan || plan.tipo !== 'BONO') continue;
+    // De un bono combinado cuenta la bolsa de esa actividad, aunque le queden sesiones de otras.
+    if (s.bolsas ? bolsaDe(s.bolsas, d.tipoClaseId)?.restantes !== 0
+      : s.sesionesRestantes !== 0 || !planCubreTipoClase(plan, d.tipoClaseId)) continue;
     return { planNombre: plan.nombre };
   }
   return null;

@@ -23,7 +23,7 @@
 // `node --test` — la advertencia de arriba es sobre `@/`, no sobre compartir
 // código. Y compartir aquí importa: el nombre del periodo lo decide un solo
 // sitio para el panel y para el escaparate.
-import { textoReparto } from '../planes/reparto-texto.ts';
+import { textoReparto, textosCompartidas } from '../planes/reparto-texto.ts';
 import { cicloInicialDe, nombrePeriodo } from '../bono-logic.ts';
 import { ahorroPorcentaje } from '../reservar/ahorro-plan.ts';
 import { precioSueltaParaTipos, type PlanPrecio } from './precio-suelta.ts';
@@ -95,7 +95,7 @@ export interface ProductoTienda {
    * después de comprar.
    */
   limitePorTipo: Record<string, number>;
-  /** Cuota con sesiones por actividad. Ausente = no lo es. */
+  /** Cuota o bono con sesiones por actividad. Ausente = no lo es. */
   reparto?: { sesiones: number; tipos: string[] }[];
 }
 
@@ -201,7 +201,7 @@ export function catalogoTienda(
         // su caducidad, y un «/mes» ahí sería sencillamente falso.
         periodicidadMeses: familia === 'suscripcion' ? (p.periodicidadMeses ?? 1) : null,
         tiposClaseIds: p.tiposClaseIds ?? [],
-        ...(familia === 'suscripcion' && p.repartoSesiones?.length ? { reparto: p.repartoSesiones } : {}),
+        ...(familia !== 'suelta' && p.repartoSesiones?.length ? { reparto: p.repartoSesiones } : {}),
         // Un plan no tiene foto: lo que se vende es lo que incluye, no una imagen.
         imagenUrl: null,
         ...(p.agotada ? { agotada: true, conEspera: p.conEspera === true } : {}),
@@ -325,7 +325,10 @@ export function resumenProducto(
   nombresTipo?: ReadonlyMap<string, string>,
 ): string {
   const partes: string[] = [];
-  if (p.familia === 'suscripcion') {
+  // Un bono combinado dice cuántas de cada: «4 clases» a secas haría creer que valen todas para lo mismo.
+  const porActividad = p.familia === 'bono' ? textoReparto(p.reparto, nombresTipo ?? {}, { pagoUnico: true }) : null;
+  if (porActividad) partes.push(porActividad);
+  else if (p.familia === 'suscripcion') {
     const periodo = nombrePeriodo({ periodicidadMeses: p.periodicidadMeses });
     const reparto = textoReparto(p.reparto, nombresTipo ?? {});
     // El máximo es del mes natural, se cobre la cuota cada lo que se cobre. Con cualquier tope ya no son «ilimitadas».
@@ -430,6 +433,8 @@ export function vigenciaDeCompra(p: ProductoTienda, ahora: Date): string | null 
  * estudio.
  */
 export function renovacionDeCuota(p: ProductoTienda): string | null {
+  // El bono combinado se vende al lado de cuotas que reparten igual: se dice que este no se vuelve a cobrar.
+  if (p.familia === 'bono' && p.reparto) return 'Pago único: no se renueva.';
   if (p.familia !== 'suscripcion') return null;
   return `Se renueva sola cada ${nombrePeriodo({ periodicidadMeses: p.periodicidadMeses })} hasta que te des de baja.`;
 }
@@ -467,6 +472,8 @@ function nombresDeTipos(ids: readonly string[], nombres: ReadonlyMap<string, str
 export function paraQueClases(p: ProductoTienda, nombres: ReadonlyMap<string, string>): string | null {
   if (p.familia !== 'suscripcion' && p.familia !== 'bono' && p.familia !== 'suelta') return null;
   if (p.tiposClaseIds.length === 0) return 'Para todas las clases';
+  // En uno combinado las clases ya van con sus sesiones en el resumen: aquí, lo único que falta, cuáles se comparten.
+  if (p.familia === 'bono' && p.reparto) return textosCompartidas(p.reparto, nombres).join('. ') || null;
   const legibles = nombresDeTipos(p.tiposClaseIds, nombres);
   return legibles.length ? `Para ${enLista(legibles)}` : null;
 }

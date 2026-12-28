@@ -11,7 +11,7 @@ import { ratioOcupacion } from './ocupacion.ts';
 import { tieneEntitlementActivo } from './bono-logic.ts';
 import { diaEnEstudio } from './calendario-hora-estudio.ts';
 import { esReservaPlazaFija } from './reservas/plaza-fija-id.ts';
-import { fechaLargaEstudio, franjaLocalDe, instanteEnEstudio, masDias } from './utils.ts';
+import { fechaLargaEstudio, franjaLocalDe, hoyEnEstudio, instanteEnEstudio, masDias } from './utils.ts';
 
 // ─── Política de cancelación (C-2) y de reservas (C-4) ────────────────────────
 
@@ -317,7 +317,7 @@ export function candidatasParaHueco(params: {
     if (yaReservadas.has(s.id)) return false;
     // Con el tipo de ESTA clase: mandarle un WhatsApp de "queda hueco en
     // Reformer" a quien solo tiene bono de Mat la haría venir para nada.
-    if (!tieneEntitlementActivo(s.id, suscripciones, planesTarifa, hoyISO, sesion.tipoClaseId)) return false;
+    if (!tieneEntitlementActivo(s.id, suscripciones, planesTarifa, hoyISO, sesion.tipoClaseId, hoyEnEstudio(new Date(sesion.inicio)))) return false;
     return socioIdsConAsistenciaTipo.has(s.id);
   });
 }

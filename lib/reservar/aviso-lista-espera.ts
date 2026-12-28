@@ -3,6 +3,7 @@
 // cuota» a quien luego se salta en silencio, o a quien se le gastará un bono sin haberlo nombrado. Solo lee, con las
 // mismas funciones y en el mismo orden que la promoción. No decide nada: las reglas siguen en la base de datos.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyEnEstudio } from '../utils.ts';
 
 export const SIN_PLAZA_POR_CUOTA = 'Tu cuota no tiene clases disponibles para esta: si se libera una plaza, no se te asignará.';
 export const SIN_PLAZA_POR_BAJA = 'Tu cuota termina antes de esta clase: si se libera una plaza, no se te asignará.';
@@ -33,7 +34,7 @@ export async function avisoDeListaDeEspera(
   const conRecuperacion = async () => !delMes && excede && await consultas.tieneRecuperacion();
   const RECUPERACION = 'Si se libera una plaza, usarás una de tus recuperaciones.';
   if (!deBaja && await conRecuperacion()) return RECUPERACION;
-  const bono = await admin.rpc('bono_de_respaldo', quien);
+  const bono = await admin.rpc('bono_de_respaldo', { ...quien, p_dia_clase: hoyEnEstudio(new Date(p.inicioISO)) });
   if (bono.error) throw new Error(`bono_de_respaldo: ${bono.error.message}`);
   if (bono.data) {
     const nombre = await consultas.nombreDePlan(bono.data as string);

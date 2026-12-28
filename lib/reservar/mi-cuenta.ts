@@ -14,7 +14,7 @@
 //
 // Relativo y con `.ts`: `node --test` no resuelve el alias `@/`.
 
-import type { ClasesIncluidas } from '../planes/reparto-texto.ts';
+import type { ClasesIncluidas, SaldoDeBolsa } from '../planes/reparto-texto.ts';
 import { fechaCorta } from '../student/formato.ts';
 
 /** Un bono tal como lo da `bonoActivo(…).bonos`. */
@@ -28,6 +28,8 @@ export interface BonoDeLaSocia {
   incluye?: string | null;
   /** Cuota repartida: la suscripción cuyo saldo por actividad se pide al servidor. */
   repartoDe?: string;
+  /** Bono combinado: lo que queda de cada actividad. */
+  porActividad?: SaldoDeBolsa[];
   /** Cuota acotada a ciertas clases: cuáles. Se despliegan. */
   clasesIncluidas?: ClasesIncluidas[];
 }

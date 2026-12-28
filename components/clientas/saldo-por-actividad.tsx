@@ -38,16 +38,21 @@ export function SaldoPorActividad({ socioId, suscripcionId }: { socioId: string;
       </p>
     );
   }
+  return <FilasSaldo filas={filas} titulo="Sesiones de este periodo de cobro" />;
+}
+
+/** Una fila por actividad, con lo que queda. También la usa un bono combinado, que ya trae su saldo y no pide nada. */
+export function FilasSaldo({ filas, titulo }: { filas: Pick<FilaSaldoReparto, 'actividades' | 'sesiones' | 'usadas'>[]; titulo: string }) {
   if (filas.length === 0) return null;
   return (
     <div data-testid="saldo-por-actividad" className="mt-3">
-      <p className="mb-1.5 text-[12px] text-muted-foreground">Sesiones de este periodo de cobro</p>
+      <p className="mb-1.5 text-[12px] text-muted-foreground">{titulo}</p>
       <ul className="space-y-2">
         {filas.map((f) => {
           const quedan = Math.max(0, f.sesiones - f.usadas);
           return (
             <li key={f.actividades}>
-              <div className="flex items-baseline justify-between gap-2 text-[12.5px]">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-[12.5px]">
                 <span className="min-w-0 text-foreground">{f.actividades}</span>
                 <span className="shrink-0 font-semibold tabular-nums text-foreground">Quedan {quedan} de {f.sesiones}</span>
               </div>

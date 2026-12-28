@@ -202,9 +202,15 @@ export type FormularioPlan = {
 
 export type FilaReparto = { id: string; sesiones: string; tipos: string[] };
 
+/** Las sesiones de una fila, o `null` si no es un entero de 1 a 999 (lo mismo que exige la base): «1,5» no es 1. */
+export function sesionesDeFila(v: string): number | null {
+  const n = /^\d{1,3}$/.test(v.trim()) ? Number(v) : 0;
+  return n > 0 ? n : null;
+}
+
 /** Cuántas sesiones suman las filas. El total no se escribe nunca: sale de aquí. */
 export function totalReparto(filas: readonly FilaReparto[]): number {
-  return filas.reduce((t, f) => t + (enteroPositivo(f.sesiones) ?? 0), 0);
+  return filas.reduce((t, f) => t + (sesionesDeFila(f.sesiones) ?? 0), 0);
 }
 
 /** Una cuota normal solo puede contar para el aforo con ciclo de un mes, un tope de clases y las clases elegidas. */
@@ -214,7 +220,12 @@ export function puedeContarSinReparto(f: Pick<FormularioPlan, 'periodicidadMeses
 }
 
 function conReparto(f: FormularioPlan): f is FormularioPlan & { reparto: FilaReparto[] } {
-  return f.tipo === 'MENSUAL' && f.reparto !== null;
+  return f.tipo !== 'PUNTUAL' && f.reparto !== null;
+}
+
+/** Un bono con bolsas de sesiones por actividad («2 de Reformer y 2 de Yoga»): se paga una vez y caduca. */
+export function esBonoCombinado(f: FormularioPlan): f is FormularioPlan & { reparto: FilaReparto[] } {
+  return f.tipo === 'BONO' && conReparto(f);
 }
 
 /** Lo que se guarda: un plan sin los campos que pone el sistema. */
@@ -324,10 +335,11 @@ export function precioANumero(v: string): number {
 // Un entero positivo o null. Evita que un "0", un "-3" o un "abc" acaben en la
 // base de datos: 0 sesiones o 0 días de validez sería un bono nacido muerto, y
 // NaN revienta más abajo sin decir dónde.
+//
+// Entero de verdad: `parseInt('1.5')` es 1, y guardaba otra cosa de la que se acababa de escribir.
 function enteroPositivo(v: string): number | null {
-  if (!v.trim()) return null;
-  const n = parseInt(v, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = /^\d+$/.test(v.trim()) ? Number(v) : 0;
+  return n > 0 && Number.isSafeInteger(n) ? n : null;
 }
 
 /** Formulario → lo que se guarda. Es LA regla, y solo vive aquí. */
@@ -335,7 +347,7 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
   const conCaducidad = caducaPorDias(f.tipo);
   const precio = precioANumero(f.precio);
   const reparto = conReparto(f)
-    ? f.reparto.map(g => ({ id: g.id, sesiones: enteroPositivo(g.sesiones) ?? 0, tipos: [...g.tipos] }))
+    ? f.reparto.map(g => ({ id: g.id, sesiones: sesionesDeFila(g.sesiones) ?? 0, tipos: [...g.tipos] }))
     : null;
   return {
     nombre: f.nombre.trim(),
@@ -344,7 +356,8 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // no se sabe de dónde salió.
     precio: Number.isFinite(precio) && precio >= 0 ? precio : 0,
     tipo: f.tipo,
-    sesiones: conCaducidad ? enteroPositivo(f.sesiones) : null,
+    // En un bono repartido, el total es la suma de sus filas (la base lo exige con un CHECK).
+    sesiones: esBonoCombinado(f) ? totalReparto(f.reparto) : conCaducidad ? enteroPositivo(f.sesiones) : null,
     validezDias: conCaducidad ? enteroPositivo(f.validezDias) : null,
     // Con reparto mandan sus filas: ni tope semanal ni máximo mensual (la base lo exige con un CHECK).
     limiteSemanal: reparto ? null : enteroPositivo(f.limiteSemanal),
@@ -356,7 +369,7 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // Siempre se emite: en la edición lo `undefined` no se escribe, y quitar el reparto tiene que borrarlo.
     repartoSesiones: reparto,
     // Solo se emite con reparto: sin él no significa nada.
-    ...(reparto ? { plazaFijaConReparto: f.plazaFijaConReparto === true } : {}),
+    ...(reparto ? { plazaFijaConReparto: f.tipo === 'MENSUAL' && f.plazaFijaConReparto === true } : {}),
     // Con reparto, lo que cubre la tarifa es la unión de sus filas.
     tiposClaseIds: reparto ? reparto.flatMap(g => g.tipos) : f.tiposClaseIds,
     // Solo de los tipos MARCADOS: un número dejado atrás al desmarcar no puede
@@ -399,7 +412,7 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     controlaCapacidad: f.tipo === 'MENSUAL' && f.controlaCapacidad && (reparto !== null || puedeContarSinReparto(f)),
     // Una cuota nunca es prueba (se renovaría a precio de prueba). Siempre se
     // emite, como `ofertaHasta`: en la edición lo `undefined` no se escribe.
-    esPrueba: f.tipo !== 'MENSUAL' && f.esPrueba,
+    esPrueba: f.tipo !== 'MENSUAL' && !reparto && f.esPrueba,
   };
 }
 
@@ -451,7 +464,7 @@ export function erroresPlan(f: FormularioPlan): Partial<Record<CampoPlan, string
   else if (!Number.isFinite(precio)) e.precio = 'Escribe el precio en números, por ejemplo 59,00';
   else if (precio < 0) e.precio = 'El precio no puede ser negativo';
 
-  if (caducaPorDias(f.tipo) && !enteroPositivo(f.sesiones)) {
+  if (caducaPorDias(f.tipo) && !conReparto(f) && !enteroPositivo(f.sesiones)) {
     e.sesiones = f.sesiones.trim()
       ? 'Tiene que ser un número entero mayor que 0'
       : 'Un bono necesita cuántas sesiones incluye';
@@ -460,9 +473,13 @@ export function erroresPlan(f: FormularioPlan): Partial<Record<CampoPlan, string
   // «sin tope». Solo se protesta cuando hay algo escrito que no vale.
   if (conReparto(f)) {
     const tipos = f.reparto.flatMap(g => g.tipos);
-    if (mesesDeCiclo({ periodicidadMeses: parseInt(f.periodicidadMeses, 10) }) !== 1) e.reparto = 'Repartir por actividad es solo para cuotas que se cobran cada mes';
+    if (f.tipo === 'MENSUAL' && mesesDeCiclo({ periodicidadMeses: parseInt(f.periodicidadMeses, 10) }) !== 1) e.reparto = 'Repartir por actividad es solo para cuotas que se cobran cada mes';
     else if (f.reparto.length === 0) e.reparto = 'Añade al menos una fila de sesiones';
-    else if (f.reparto.some(g => !enteroPositivo(g.sesiones) || enteroPositivo(g.sesiones)! > 999)) e.reparto = 'Cada fila necesita cuántas sesiones incluye';
+    else if (f.reparto.some(g => sesionesDeFila(g.sesiones) === null)) {
+      e.reparto = f.reparto.some(g => g.sesiones.trim() && sesionesDeFila(g.sesiones) === null)
+        ? 'Las sesiones de cada fila tienen que ser un número entero, de 1 a 999'
+        : 'Cada fila necesita cuántas sesiones incluye';
+    }
     else if (f.reparto.some(g => g.tipos.length === 0)) e.reparto = 'Cada fila necesita al menos una actividad';
     else if (new Set(tipos).size !== tipos.length) e.reparto = 'Una actividad no puede estar en dos filas';
   }
@@ -476,6 +493,8 @@ export function erroresPlan(f: FormularioPlan): Partial<Record<CampoPlan, string
   }
   if (f.validezDias.trim() && !enteroPositivo(f.validezDias)) {
     e.validezDias = 'Tiene que ser un número de días mayor que 0';
+  } else if (esBonoCombinado(f) && !enteroPositivo(f.validezDias)) {
+    e.validezDias = 'Un bono repartido por actividad necesita caducidad: ¿en cuántos días hay que usarlo?';
   }
   if (!conReparto(f) && f.limiteSemanal.trim() && !enteroPositivo(f.limiteSemanal)) {
     e.limiteSemanal = 'Tiene que ser un número de clases mayor que 0';
@@ -559,11 +578,12 @@ export function resumenCondicionesPlan(f: FormularioPlan): string[] {
   if (f.tipo === 'PUNTUAL') {
     lineas.push('Una clase, pago único');
   } else {
-    const n = enteroPositivo(f.sesiones);
+    const n = esBonoCombinado(f) ? totalReparto(f.reparto) : enteroPositivo(f.sesiones);
     if (n) lineas.push(`${n} ${n === 1 ? 'sesión' : 'sesiones'}`);
   }
   const dias = enteroPositivo(f.validezDias);
   lineas.push(dias ? `Válido durante ${dias} días desde la compra` : 'Sin fecha de caducidad');
+  if (esBonoCombinado(f)) return conMatricula([...lineas, 'Pago único: no se renueva']);
   const tope = enteroPositivo(f.limiteSemanal);
   if (tope) lineas.push(`Máximo ${tope} ${tope === 1 ? 'clase' : 'clases'} por semana`);
   return conMatricula(lineas);

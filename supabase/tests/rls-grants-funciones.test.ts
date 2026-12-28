@@ -90,7 +90,7 @@ const CASOS: Caso[] = [
   { firma: 'devolver_sesion_bono_por_reserva(text, text)', anon: false, authenticated: false, serviceRole: true },
   // Reglas de elegibilidad (migr 20261002134242): solo las llama el servidor, y el cambio de cuerpo no toca sus permisos.
   { firma: 'calcular_excede_limite_semanal(text, text, text, timestamp with time zone)', anon: false, authenticated: false, serviceRole: true },
-  { firma: 'elegir_bono_consumible(text, text, text, date)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'elegir_bono_consumible(text, text, text, date, date)', anon: false, authenticated: false, serviceRole: true },
   // Cierre de integridad (migr 20261002144018): la devolución a ciegas ya no es del navegador, y la cancelación atómica de
   // las reservas de una clase solo la llama el servidor.
   { firma: 'devolver_sesion_bono(text, text)', anon: false, authenticated: false, serviceRole: true },

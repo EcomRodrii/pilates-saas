@@ -145,13 +145,13 @@ const ctaPrincipal = {
   boxShadow: '0 14px 30px -14px rgba(15,15,15,.45)',
 } as const;
 
-type EstadoSaldo = FilaSaldoReparto[] | 'cargando' | 'error';
+type EstadoSaldo = Pick<FilaSaldoReparto, 'actividades' | 'sesiones' | 'usadas'>[] | 'cargando' | 'error';
 
 /**
- * Lo que le queda de cada actividad en este periodo de cobro. La barra se llena con lo que QUEDA, como la de un bono.
+ * Lo que le queda de cada actividad: en una cuota, en este periodo de cobro; en un bono combinado, hasta que caduque. La barra se llena con lo que QUEDA, como la de un bono.
  * Mientras carga o si falla no hay cifra: un «2 de 2» inventado le diría que puede reservar.
  */
-function SaldoPorActividad({ t, saldo, onReintentar }: { t: ModoTokens; saldo: EstadoSaldo; onReintentar: () => void }) {
+function SaldoPorActividad({ t, saldo, titulo, onReintentar }: { t: ModoTokens; saldo: EstadoSaldo; titulo: string; onReintentar: () => void }) {
   if (saldo === 'cargando') return <p role="status" style={{ margin: '12px 0 0', fontSize: 12.5, color: t.muted }}>Contando tus sesiones…</p>;
   if (saldo === 'error') {
     return (
@@ -169,8 +169,7 @@ function SaldoPorActividad({ t, saldo, onReintentar }: { t: ModoTokens; saldo: E
   if (saldo.length === 0) return null;
   return (
     <div data-testid="saldo-por-actividad" style={{ margin: '12px 0 0' }}>
-      {/* La cifra es del periodo en curso: una clase reservada para el siguiente cuenta en el siguiente. */}
-      <p style={{ margin: '0 0 6px', fontSize: 12, color: t.muted }}>Sesiones de este periodo de cobro</p>
+      <p style={{ margin: '0 0 6px', fontSize: 12, color: t.muted }}>{titulo}</p>
       <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
       {saldo.map((f) => (
         <li key={f.actividades}>
@@ -207,6 +206,8 @@ function TarjetaBono({ t, nombre, bono, saldo, onReintentar, hoy, urgente, orden
   const [abierto, setAbierto] = useState(false);
   const idClases = useId();
   const clases = bono.clasesIncluidas ?? [];
+  // Un bono combinado no enseña el total en grande: «te quedan 2» con el Reformer ya gastado haría creer que puede ir.
+  const conTotal = s.cifra != null && !bono.porActividad;
   // Ámbar solo en lo que cuenta la urgencia (la barra y la fecha), medido
   // contra la tarjeta que se ve: el `#A65A0A` fijo daba 3,1:1 en Carbón.
   const aviso = urgente ? textoSemantico('warning', t) : null;
@@ -226,7 +227,7 @@ function TarjetaBono({ t, nombre, bono, saldo, onReintentar, hoy, urgente, orden
         <InsigniaEstado t={t} texto={s.etiqueta} tono={s.etiqueta === 'Activo' ? 'reservada' : 'neutro'} />
       </div>
 
-      {s.progreso != null && (
+      {s.progreso != null && !bono.porActividad && (
         // La cifra de abajo ya lo dice: la barra es solo el gesto.
         <div aria-hidden="true" style={{ height: 6, borderRadius: 999, background: t.surface2, marginTop: 12, overflow: 'hidden' }}>
           <div style={{
@@ -243,13 +244,17 @@ function TarjetaBono({ t, nombre, bono, saldo, onReintentar, hoy, urgente, orden
         </p>
       )}
 
-      {saldo !== undefined && <SaldoPorActividad t={t} saldo={saldo} onReintentar={onReintentar} />}
+      {/* La cifra es del periodo en curso: una clase reservada para el siguiente cuenta en el siguiente. */}
+      {saldo !== undefined && <SaldoPorActividad t={t} saldo={saldo} titulo="Sesiones de este periodo de cobro" onReintentar={onReintentar} />}
+      {bono.porActividad && <SaldoPorActividad t={t} saldo={bono.porActividad} titulo="Lo que te queda de cada actividad" onReintentar={onReintentar} />}
 
       <div style={{
-        display: 'flex', flexWrap: 'wrap', alignItems: s.cifra != null ? 'flex-end' : 'center', justifyContent: 'space-between',
-        gap: '0 12px', marginTop: s.cifra != null ? 12 : 8,
+        display: 'flex', flexWrap: 'wrap', alignItems: conTotal ? 'flex-end' : 'center', justifyContent: 'space-between',
+        gap: '0 12px', marginTop: conTotal || bono.porActividad ? 12 : 8,
       }}>
-        {s.cifra != null ? (
+        {bono.porActividad ? (
+          <p style={{ margin: 0, fontSize: 12.5, color: t.muted }}>Pago único · no se renueva</p>
+        ) : s.cifra != null ? (
           // Una sola frase para el lector de pantalla («Te quedan 5 de 8
           // sesiones»), en tres líneas para el ojo: los espacios entre los
           // `span` en bloque son los que la mantienen legible al leerla.

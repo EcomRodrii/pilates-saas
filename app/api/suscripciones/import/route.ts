@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
   // Catálogo del estudio para emparejar: socias por email + planes por nombre.
   const [{ data: socios, error: errS }, { data: planes, error: errP }, { data: susExist, error: errX }] = await Promise.all([
     catalogo<{ id: string; email: string | null }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', sesion.studioId).order('id').range(d, h)),
-    catalogo<{ id: string; nombre: string; tipo: string; sesiones: number | null; validez_dias: number | null }>((d, h) => admin.from('planes_tarifa').select('id, nombre, tipo, sesiones, validez_dias').eq('studio_id', sesion.studioId).order('id').range(d, h)),
+    catalogo<{ id: string; nombre: string; tipo: string; sesiones: number | null; validez_dias: number | null; reparto_sesiones: unknown }>((d, h) => admin.from('planes_tarifa').select('id, nombre, tipo, sesiones, validez_dias, reparto_sesiones').eq('studio_id', sesion.studioId).order('id').range(d, h)),
     catalogo<{ socio_id: string; plan_id: string; estado: string; fecha_inicio: string | null }>((d, h) => admin.from('suscripciones').select('socio_id, plan_id, estado, fecha_inicio').eq('studio_id', sesion.studioId).order('id').range(d, h)),
   ]);
   if (errS || errP || errX) {
@@ -86,8 +86,8 @@ export async function POST(req: NextRequest) {
   if (errE) return errorInterno('suscripciones:import:etapas', errE, 'No se ha podido comprobar el catálogo. Inténtalo de nuevo.');
   const planesConCupo = new Set((etapasCupo ?? []).map(e => e.plan_id as string));
 
-  const planPorNombre = new Map<string, { id: string; tipo: string; sesiones: number | null; validezDias: number | null }>();
-  for (const p of planes ?? []) planPorNombre.set(normPlan(p.nombre), { id: p.id, tipo: p.tipo, sesiones: p.sesiones, validezDias: p.validez_dias });
+  const planPorNombre = new Map<string, { id: string; tipo: string; sesiones: number | null; validezDias: number | null; combinado: boolean }>();
+  for (const p of planes ?? []) planPorNombre.set(normPlan(p.nombre), { id: p.id, tipo: p.tipo, sesiones: p.sesiones, validezDias: p.validez_dias, combinado: p.tipo === 'BONO' && p.reparto_sesiones != null });
 
   // Dedup: no recrear una membresía ACTIVA que ya existe (socia + plan). Permite
   // reimportar sin duplicar y no bloquea planes distintos para la misma socia.
@@ -174,6 +174,12 @@ export async function POST(req: NextRequest) {
       return;
     }
     const sesionesCsv = typeof saldoBruto === 'number' ? Math.max(0, Math.trunc(saldoBruto)) : null;
+
+    // Un bono combinado lleva un saldo por actividad y el archivo trae uno solo: entero o agotado se entiende; a medias, no.
+    if (plan.combinado && sesionesCsv && sesionesCsv !== plan.sesiones) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: `«${planNombre}» reparte sus sesiones por actividad y el archivo no dice de cuál le quedan: asígnaselo desde su ficha` });
+      return;
+    }
 
     // Fecha de fin por la validez de la tarifa y estado: un bono que ya caducó
     // entra EXPIRADA (antes: «Activa, quedan 20 de 20» para siempre).

@@ -368,6 +368,9 @@ export interface Studio {
   // fin del mes siguiente; PROPORCIONAL = solo los días hasta fin de mes y el día 1 la entera.
   // SOLO LECTURA desde el navegador: la cambia `/api/cobros/alineacion-dia1` tras la vista previa.
   cobroDia1Modo: 'ENTERA' | 'PROPORCIONAL';
+  // Puede crear bonos que reparten sesiones por actividad (migr 20261228120000). Apagado de serie. SOLO LECTURA desde el
+  // navegador; lo ya comprado funciona igual aunque se apague.
+  bonosCombinadosActivo?: boolean;
   // true (default) = comportamiento de siempre: alguien del estudio marca su
   // asistencia (escaneando su QR de acceso o en la lista de la clase) antes de que
   // la reserva cuente como asistida. false = el estudio confía en que quien
@@ -777,6 +780,9 @@ export interface RespuestaSesionRow {
 /** Una fila de «Repartir por actividad»: tantas sesiones por periodo para cualquiera de esos tipos de clase. */
 export type GrupoSesiones = { id: string; sesiones: number; tipos: string[] };
 
+/** Una bolsa de un bono combinado ya comprado: la fila de la tarifa el día de la compra, más lo que le queda. */
+export type Bolsa = GrupoSesiones & { restantes: number };
+
 export interface PlanTarifa {
   id: string;
   studioId: string;
@@ -795,7 +801,8 @@ export interface PlanTarifa {
   limiteMensual?: number | null;
   // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
   cancelacionTardiaGastaClase?: boolean;
-  // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
+  // Sesiones repartidas por actividad. En una cuota MENSUAL, cada periodo (migr 20261217010000); en un BONO, una sola vez
+  // (bono combinado, migr 20261228120000): cada compra guarda su foto en `Suscripcion.bolsas`. Ausente o null = sin reparto.
   repartoSesiones?: GrupoSesiones[] | null;
   // Cuota repartida cuyas clientas pueden tener clase fija: cada fecha gasta de la bolsa de su actividad (migr 20261224100000).
   plazaFijaConReparto?: boolean;
@@ -901,6 +908,11 @@ export interface Suscripcion {
   bajaAlVencer?: boolean;
   /** Dada sin cobrar (cortesía): ni recibo ni renovación. Solo la marca el servidor. */
   esCortesia?: boolean;
+  /**
+   * Bono combinado: lo que compró, por actividad, y lo que le queda a cada una. `sesionesRestantes` es siempre su suma.
+   * Ausente = bono o cuota sin bolsas. Solo lo escribe la base de datos.
+   */
+  bolsas?: Bolsa[];
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza

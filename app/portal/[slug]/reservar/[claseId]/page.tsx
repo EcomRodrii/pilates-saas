@@ -15,7 +15,7 @@ import { useOnline } from '@/lib/student/useOnline';
 import { getBonos, getClases, getClasesFrescas, getInstructoras, getReservas, getPagos } from '@/lib/student/datos';
 import { cuotaSinPagar } from '@/lib/student/mi-plan-vista';
 import { getFavoritos } from '@/lib/student/favoritos';
-import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
+import { bonoParaClase, porQueNoCubreSuBono } from '@/lib/student/bono-cubre';
 import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { hoyISO } from '@/lib/student/formato';
@@ -171,7 +171,7 @@ export default function FichaClasePage() {
   const aunNoAbre = useAunNoAbre(clase && disp !== 'reservada' && disp !== 'lista-espera' ? clase.seAbreEl : null);
   // El que de VERDAD paga esta clase: la cuota que la cubre, si la hay («la mensual gana», como el servidor), o el bono
   // que gastaría. Un plan puede estar acotado a ciertos tipos, y el servidor lo aplica al reservar.
-  const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId) : null;
+  const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId, clase.fecha) : null;
   const enEsperaId = disp === 'lista-espera' ? (data?.reservas ?? []).find((r) => r.claseId === claseId && r.estado === 'en-espera')?.id ?? null : null;
   // Lo decide la base (sitio, derecho, orden, plazo; si no le tocara a ella, no sale): aquí solo se le pregunta cuando hay sitio libre.
   const mirarPlaza = enEsperaId && !!clase && clase.plazasLibres > 0 ? enEsperaId : null;
@@ -181,7 +181,7 @@ export default function FichaClasePage() {
     void puedeCogerPlaza(estudio.id, mirarPlaza).then((r) => { if (vivo) setPlaza(r && { id: mirarPlaza, paga: r.paga }); });
     return () => { vivo = false; };
   }, [mirarPlaza, estudio.id]);
-  const bonoNoCubre = clase ? tieneBonoQueNoCubre(data?.bonos ?? [], clase.tipoClaseId) : false;
+  const bonoNoCubre = clase ? porQueNoCubreSuBono(data?.bonos ?? [], { tipoClaseId: clase.tipoClaseId, dia: clase.fecha }, hoyISO()) : null;
   const aviso = clase ? avisoCancelacion(clase, estudio.politicaCancelacionHoras) : null;
   const favorita = favoritaLocal ?? (clase ? (data?.favoritos.has(clase.tipoClaseId) ?? false) : false);
 
