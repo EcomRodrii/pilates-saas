@@ -9,6 +9,11 @@ test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 375
 test.describe.configure({ timeout: 600_000 });
 
 const PANTALLAS: Array<[nombre: string, ruta: string]> = [
+  ['configuracion', '/configuracion'],
+  ['salas', '/configuracion?tab=salas'],
+  ['plantillas-correo', '/configuracion?tab=plantillas'],
+  ['fidelizacion', '/configuracion?tab=niveles'],
+  ['avisos', '/notificaciones'],
   ['mensajeria', '/mensajeria'],
   ['conversaciones', '/mensajeria?tab=conversaciones'],
   ['cobros-deudas', '/cobros?tab=deudas'],

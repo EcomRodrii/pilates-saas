@@ -133,7 +133,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
             type="button"
             onClick={() => (seleccionando ? salirDeSeleccion() : setSeleccionando(true))}
             aria-pressed={seleccionando}
-            className="zona-tactil inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="max-md:min-h-11 zona-tactil inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
           >
             {seleccionando ? <X size={15} aria-hidden /> : <CheckSquare size={15} aria-hidden />}
             {seleccionando ? 'Dejar de seleccionar' : 'Seleccionar varias'}

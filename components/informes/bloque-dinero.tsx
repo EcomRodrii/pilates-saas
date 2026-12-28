@@ -130,7 +130,7 @@ function Plataformas({ filas, onDescargar }: { filas: ResumenPlataforma[]; onDes
       {abierto && (
         <div className="mt-3 space-y-3">
           <p className="text-[12.5px] text-muted-foreground">Pagan por visita: cuádralo con «Vinieron».</p>
-          <div className="overflow-x-auto">
+          <div data-tabla-ancha className="overflow-x-auto">
             <table className="w-full text-[13px]">
               <thead>
                 <tr className="text-left text-[12px] text-muted-foreground">
@@ -154,7 +154,7 @@ function Plataformas({ filas, onDescargar }: { filas: ResumenPlataforma[]; onDes
               </tbody>
             </table>
           </div>
-          <button type="button" onClick={onDescargar} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted">
+          <button type="button" onClick={onDescargar} className="max-md:min-h-11 zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted">
             <Download size={15} aria-hidden />Descargar detalle
           </button>
         </div>

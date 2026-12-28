@@ -224,7 +224,7 @@ function FilaTipoClase({
         {onEliminar && (
           <button
             onClick={onEliminar}
-            className="ml-auto flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive @2xl/config:ml-0"
+            className="max-md:min-h-11 ml-auto flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive @2xl/config:ml-0"
           >
             <Trash2 size={12} aria-hidden />
             Eliminar
@@ -263,7 +263,7 @@ function FilaArchivado({ tc, quedan, recuperando, onRecuperar, onEliminar }: {
           onClick={onRecuperar}
           disabled={recuperando}
           aria-label={`Recuperar ${tc.nombre}`}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="max-md:min-h-11 flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
         >
           <Undo2 size={11} />
           {recuperando ? 'Recuperando…' : 'Recuperar'}
@@ -271,7 +271,7 @@ function FilaArchivado({ tc, quedan, recuperando, onRecuperar, onEliminar }: {
         {onEliminar && (
           <button
             onClick={onEliminar}
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+            className="max-md:min-h-11 flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
           >
             <Trash2 size={11} />
             Eliminar
