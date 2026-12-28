@@ -124,7 +124,7 @@ export async function montar(page: Page, opciones: {
     membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false, clases: ['Mat', 'Reformer'], ofertaHasta: '2099-08-31' }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
   ];
   // El panel como está para todos: sin ninguna variable puesta.
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
+  if (opciones.sobreElPanel) await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
   if (!opciones.sobreElPanel) {
     // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
     await page.route('**/rest/v1/**', (r) => json(r, []));
@@ -132,6 +132,9 @@ export async function montar(page: Page, opciones: {
       registro.sinSembrar.push(new URL(r.request().url()).pathname);
       return json(r, { error: 'sin sembrar' }, 404);
     });
+    // El panel como está para todos, y el menú del estudio sin nada tocado: «Más» los lee.
+    await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
+    await page.route((u) => u.pathname === '/api/layout', (r) => json(r, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
     // Lo que «Hoy» dice del estudio: nadie ha escrito y nada pendiente de aceptar.
     await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [] }));
     await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: false }));
