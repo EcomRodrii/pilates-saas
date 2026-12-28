@@ -13,13 +13,15 @@ test('nadie del cliente lee ni escribe compras_invitada ni ejecuta la supresión
   try {
     const { error } = await admin.from('compras_invitada').insert({ id, studio_id: a.studioId, pagador: 'eprueba' });
     assert.ifError(error);
-    for (const cliente of [a.comoPropietaria, clienteAnonLocal()]) {
-      const { data: lee } = await cliente.from('compras_invitada').select('id');
-      assert.deepEqual(lee ?? [], []);
-      assert.ok((await cliente.from('compras_invitada').insert({ id: randomUUID(), studio_id: a.studioId, pagador: 'x' })).error);
-      assert.equal((await cliente.from('compras_invitada').update({ pagador: 'y' }).eq('id', id).select('id')).data?.length ?? 0, 0);
-      assert.equal((await cliente.from('compras_invitada').delete().eq('id', id).select('id')).data?.length ?? 0, 0);
-      assert.ok((await cliente.rpc('anonimizar_socio_con_pendientes', { p_studio_id: a.studioId, p_socio_id: 'no' })).error);
+    // 42501 y no «cualquier error»: una columna mal escrita o una función que no existe no acreditan el permiso.
+    const denegado = async (op: PromiseLike<{ error: { code?: string } | null }>, que: string) =>
+      assert.equal((await op).error?.code, '42501', que);
+    for (const [quien, cliente] of [['propietaria', a.comoPropietaria], ['anónimo', clienteAnonLocal()]] as const) {
+      await denegado(cliente.from('compras_invitada').select('id'), `${quien}: leer`);
+      await denegado(cliente.from('compras_invitada').insert({ id: randomUUID(), studio_id: a.studioId, pagador: 'x' }), `${quien}: crear`);
+      await denegado(cliente.from('compras_invitada').update({ pagador: 'y' }).eq('id', id), `${quien}: cambiar`);
+      await denegado(cliente.from('compras_invitada').delete().eq('id', id), `${quien}: borrar`);
+      await denegado(cliente.rpc('anonimizar_socio_con_pendientes', { p_studio_id: a.studioId, p_socio_id: 'no' }), `${quien}: suprimir`);
     }
     const { data: sigue } = await admin.from('compras_invitada').select('pagador').eq('id', id).single();
     assert.equal(sigue?.pagador, 'eprueba', 'control: la fila sigue igual');
