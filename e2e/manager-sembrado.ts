@@ -92,6 +92,8 @@ export async function montar(page: Page, opciones: {
   sesion?: 'ok' | 'sin-sesion' | 'doble-factor';
   sedes?: Array<{ id: string; nombre: string; rol: string }>;
   avisoAlQuitar?: string;
+  /** Las siguientes de la serie que manda `/api/gestion/lista` en una clase ya empezada. */
+  proximas?: Array<{ id: string; fecha: string; hora: string }>;
   /** El estudio usa el control de acceso con QR (se ofrece «Escanear»). */
   qrAcceso?: boolean;
   /** El estudio deja que el instructor cree sus clases. Por defecto, no. */
@@ -215,7 +217,7 @@ export async function montar(page: Page, opciones: {
   // getUser solo se pide para distinguir «sin equipo» de «sin sesión».
   await page.route('**/auth/v1/user**', (r) => json(r, { error: 'invalid' }, 401));
 
-  const leerLista = () => ({ clase: { ...clases[0] }, alumnas });
+  const leerLista = () => ({ clase: { ...clases[0] }, alumnas, ...(opciones.proximas ? { proximas: opciones.proximas } : {}) });
   const escribir = async (r: Route, ruta: string) => {
     const b = r.request().postDataJSON() as { accion: string; reservaId?: string; sesionId: string; slug?: string };
     if (b.accion === 'leer') { registro.llamadas.push(`leer:${ruta}`); return json(r, leerLista()); }

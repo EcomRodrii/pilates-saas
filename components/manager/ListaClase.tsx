@@ -44,6 +44,7 @@ import {
   type EstadoFila,
 } from '@/lib/asistencia/lista-clase';
 import { horaEnZona, puedePasarLista, ventanaLista, type AlumnaEnLista, type ListaDeClase } from '@/lib/student/agenda-instructora';
+import { fechaCorta } from '@/lib/student/formato';
 
 const TEXTO_ACCION: Record<AccionLista, string> = {
   asistio: 'Ha venido',
@@ -218,6 +219,25 @@ export function ListaClase() {
           <Pencil aria-hidden size={18} />
           Editar clase
         </button>
+      )}
+      {equipo && !clase.cancelada && ahora >= Date.parse(clase.inicio) && (
+        <p className="gm-aviso" role="status" data-testid="clase-sin-cambios">
+          {terminada ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
+        </p>
+      )}
+      {equipo && data.proximas && (
+        <section aria-label="Próximas de esta serie" className="gm-seccion">
+          <p className="gm-nota">Es de una serie. Puedes cambiar las próximas, una a una:</p>
+          <ul className="gm-lista">
+            {data.proximas.map((c) => (
+              <li key={c.id}>
+                <button type="button" className="gm-fila gm-fila-boton" onClick={() => router.push(`/manager/clase/${c.id}`, { transitionTypes: EMPUJE })}>
+                  <span className="gm-fila-centro"><span className="gm-fila-titulo">{fechaCorta(c.fecha)} · {c.hora}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {puedeEscanear && (
         <button type="button" className="gm-boton gm-ancho" onClick={() => setEscaner(true)}>

@@ -42,6 +42,8 @@ const CASOS: Caso[] = [
   // Importador de reservas: cada lote revalida el aforo bajo el cerrojo de la clase (migr 20261222131000); solo servidor.
   { firma: 'importar_reservas_lote(text, jsonb, jsonb)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'mover_clase_gestion(text, text, timestamp with time zone, timestamp with time zone, text, boolean)', anon: false, authenticated: false, serviceRole: true },
+  // Tipo de una clase desde Manager (migr 20261228140000): mismo cerrojo que reservar_plaza; solo servidor.
+  { firma: 'cambiar_tipo_clase_gestion(text, text, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'cancelar_reserva_plaza(text, text, text, boolean)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'mis_estudios()', anon: false, authenticated: true, serviceRole: true },
   // Créditos y stock del catálogo: solo servidor (migr 20261019122718). Ninguna pantalla las llama; las

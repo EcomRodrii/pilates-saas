@@ -148,6 +148,40 @@ test('«Editar clase» reúne día, hora, duración, sala, tipo y aforo, y en un
   expect(peticiones[1]).toEqual({ accion: 'tipo', sesionId: 'c-futura', tipoClaseId: 't2' });
 });
 
+test('una futura sin reservas y una con reservas tienen «Editar clase»; con reservas el tipo se explica y no se ofrece', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  const peticiones = await sembrarClase(page, () => ({ body: { ok: true } }));
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
+  await page.getByRole('dialog', { name: 'Editar clase' }).getByRole('button', { name: 'Tipo de clase' }).tap();
+  const tipos = page.getByRole('dialog', { name: 'Tipo de clase' });
+  await expect(tipos).toContainText('Hay personas apuntadas o esperando');
+  await expect(tipos.getByRole('list')).toHaveCount(0);
+  await foto(page, 'editar-4-tipo-con-reservas');
+  expect(peticiones).toHaveLength(0);
+});
+
+for (const [caso, alumnas] of [['vacía', []], ['con historial', [{ reservaId: 'r1', nombre: 'Laura M.', estado: 'asistio' as const }]]] as const) {
+  test(`una clase pasada ${caso} dice que no se puede cambiar y no ofrece editarla`, async ({ page }) => {
+    await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-antes', -840)], alumnas: [...alumnas] });
+    await page.goto('/manager/clase/c-antes');
+    await expect(page.getByTestId('clase-sin-cambios')).toHaveText('Esta clase ya ha terminado; no se puede cambiar.', { timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Editar clase' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
+    await foto(page, `editar-5-pasada-${alumnas.length}`);
+  });
+}
+
+test('una pasada de una serie lleva a las próximas', async ({ page }) => {
+  await montar(page, { rol: 'RECEPCION', clases: [clase('c-antes', -840, { serie: true })], alumnas: [], proximas: [{ id: 'c-siguiente', fecha: '2027-01-04', hora: '09:00' }] });
+  await page.goto('/manager/clase/c-antes');
+  const proximas = page.getByRole('region', { name: 'Próximas de esta serie' });
+  await expect(proximas.getByRole('button')).toHaveCount(1, { timeout: 60_000 });
+  await foto(page, 'editar-6-pasada-serie');
+  await proximas.getByRole('button').tap();
+  await expect(page).toHaveURL(/\/manager\/clase\/c-siguiente$/);
+});
+
 test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no lo saben', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: true } }));

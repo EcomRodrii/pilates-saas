@@ -1,5 +1,5 @@
 // «Editar clase» desde Tentare Manager (tipo, duración y «solo esta» de una serie), contra la ruta de verdad y una base en
-// memoria. Datos inventados. Que la función de la base mueva de verdad lo prueba `supabase/tests/gestion-clase-puntual`.
+// memoria. Datos inventados. Que las funciones de la base escriban y bloqueen de verdad lo prueba `supabase/tests/gestion-clase-puntual`.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { arrancarArnes, baseEnMemoria, comoEstudio, reiniciar, usarBase, type BaseMemoria } from '../billing/stripe-mock-arnes.ts';
@@ -14,22 +14,15 @@ const CENTRO = 'st-centro';
 const INICIO = new Date(Math.floor((Date.now() + 3 * 86_400_000) / 86_400_000) * 86_400_000 + 10 * 3_600_000).toISOString();
 const FIN = new Date(Date.parse(INICIO) + 55 * 60_000).toISOString();
 
-function preparar(reservas: { estado: string }[] = [], rol: 'PROPIETARIO' | 'INSTRUCTOR' = 'PROPIETARIO', rpcError?: { code: string; message: string }): BaseMemoria {
+function preparar(rol: 'PROPIETARIO' | 'INSTRUCTOR' = 'PROPIETARIO', rpcError?: { code: string; message: string }): BaseMemoria {
   reiniciar();
+  const rpc = (data: unknown) => () => (rpcError ? { data: null, error: rpcError } : { data, error: null });
   const db = baseEnMemoria({
     studios: [{ id: CENTRO, subscription_status: 'active' }],
-    tipos_clase: [
-      { id: 't-reformer', studio_id: CENTRO, nombre: 'Reformer', archivado_en: null },
-      { id: 't-mat', studio_id: CENTRO, nombre: 'Mat', archivado_en: null },
-      { id: 't-viejo', studio_id: CENTRO, nombre: 'Barre', archivado_en: INICIO },
-      { id: 't-norte', studio_id: 'st-norte', nombre: 'Yoga', archivado_en: null },
-    ],
-    sesiones: [{ id: 'ses-1', studio_id: CENTRO, serie_id: 'serie-1', es_excepcion: false, tipo_clase_id: 't-reformer', inicio: INICIO, fin: FIN, cancelada: false }],
-    reservas: reservas.map((r, i) => ({ id: `r${i}`, studio_id: CENTRO, sesion_id: 'ses-1', ...r })),
+    sesiones: [{ id: 'ses-1', studio_id: CENTRO, serie_id: 'serie-1', inicio: INICIO, fin: FIN, cancelada: false }],
   }, {
-    mover_clase_gestion: () => (rpcError
-      ? { data: null, error: rpcError }
-      : { data: [{ cambio_hora: false, cambio_sala: false, aforo_ajustado: false, nuevo_inicio: INICIO }], error: null }),
+    cambiar_tipo_clase_gestion: rpc(true),
+    mover_clase_gestion: rpc([{ cambio_hora: false, cambio_sala: false, aforo_ajustado: false, nuevo_inicio: INICIO }]),
   });
   usarBase(db);
   comoEstudio({ userId: 'u-1', studioId: CENTRO, rol });
@@ -42,34 +35,26 @@ async function llamar(cuerpo: Record<string, unknown>) {
   }));
   return { status: res.status, json: await res.json() as Record<string, unknown> };
 }
-const tipoDe = (db: BaseMemoria) => db.tablas.sesiones[0].tipo_clase_id;
-
-test('sin nadie apuntado se cambia el tipo; una reserva anulada no cuenta', async () => {
-  const db = preparar([{ estado: 'CANCELADA' }]);
-  const r = await llamar({ accion: 'tipo', tipoClaseId: 't-mat' });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.tipo, 'Mat');
-  assert.equal(tipoDe(db), 't-mat');
-});
-
-test('con alguien apuntado, esperando o por aprobar no se cambia: no se toca ni la clase ni la reserva', async () => {
-  for (const estado of ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', 'ASISTIDA']) {
-    const db = preparar([{ estado }]);
+test('el tipo lo decide la función de la base: se le pasa la sede de la sesión y sus códigos se traducen', async () => {
+  let db = preparar();
+  assert.equal((await llamar({ accion: 'tipo', tipoClaseId: 't-mat', studioId: 'st-norte' })).status, 200);
+  assert.deepEqual(db.rpcsLlamadas, [{ nombre: 'cambiar_tipo_clase_gestion', args: { p_studio_id: CENTRO, p_sesion_id: 'ses-1', p_tipo_clase_id: 't-mat' } }]);
+  for (const [codigo, status, texto] of [['CON_RESERVAS', 409, /con qué bono se paga/], ['TIPO_NO_ENCONTRADO', 404, /ya no está disponible/]] as const) {
+    preparar('PROPIETARIO', { code: 'P0001', message: codigo });
     const r = await llamar({ accion: 'tipo', tipoClaseId: 't-mat' });
-    assert.equal(r.status, 409, estado);
-    assert.match(String(r.json.error), /con qué bono se paga/);
-    assert.deepEqual(db.escrituras, [], estado);
+    assert.equal(r.status, status, codigo);
+    assert.match(String(r.json.error), texto);
   }
+  db = preparar('INSTRUCTOR');
+  assert.equal((await llamar({ accion: 'tipo', tipoClaseId: 't-mat' })).status, 403);
+  assert.deepEqual(db.rpcsLlamadas, []);
 });
 
-test('ni un tipo archivado, ni de otro estudio, ni el instructor', async () => {
-  for (const tipoClaseId of ['t-viejo', 't-norte', 'no-existe']) {
-    const db = preparar();
-    assert.equal((await llamar({ accion: 'tipo', tipoClaseId })).status, 404, tipoClaseId);
-    assert.deepEqual(db.escrituras, []);
-  }
-  const db = preparar([], 'INSTRUCTOR');
-  assert.equal((await llamar({ accion: 'tipo', tipoClaseId: 't-mat' })).status, 403);
+test('sin la función en la base el tipo NO se cambia de ninguna otra forma', async () => {
+  const db = preparar('PROPIETARIO', { code: 'PGRST202', message: 'Could not find the function' });
+  const r = await llamar({ accion: 'tipo', tipoClaseId: 't-mat' });
+  assert.equal(r.status, 409);
+  assert.match(String(r.json.error), /todavía no está disponible/);
   assert.deepEqual(db.escrituras, []);
 });
 
@@ -94,7 +79,7 @@ test('una duración imposible no llega a la base', async () => {
 });
 
 test('sin la función nueva en la base, una clase de serie dice que se haga en el panel', async () => {
-  preparar([], 'PROPIETARIO', { code: 'PGRST202', message: 'Could not find the function' });
+  preparar('PROPIETARIO', { code: 'PGRST202', message: 'Could not find the function' });
   const r = await llamar({ accion: 'mover', duracionMin: 45, soloEsta: true });
   assert.equal(r.status, 409);
   assert.match(String(r.json.error), /panel en el ordenador/);

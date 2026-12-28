@@ -87,6 +87,16 @@ async function suClase(admin: Admin, p: ClaseDeActor): Promise<FilaClase | null>
   return (data as FilaClase | null) ?? null;
 }
 
+/** Las siguientes clases de la serie de una que ya ha empezado: la pasada no se cambia, esas sí. */
+async function proximasDeLaSerie(admin: Admin, studioId: string, clase: FilaClase): Promise<{ id: string; fecha: string; hora: string }[]> {
+  if (!clase.serie_id || Date.parse(clase.inicio) > Date.now()) return [];
+  const { data, error } = await admin.from('sesiones').select('id, inicio')
+    .eq('studio_id', studioId).eq('serie_id', clase.serie_id).eq('cancelada', false)
+    .gt('inicio', new Date().toISOString()).order('inicio', { ascending: true }).limit(4);
+  if (error) throw error;
+  return ((data ?? []) as { id: string; inicio: string }[]).map((s) => ({ id: s.id, fecha: fechaEnZona(s.inicio), hora: horaEnZona(s.inicio) }));
+}
+
 /** Nombre de cada sitio (`spots`) del estudio; sin nombre, su número. */
 async function nombresDeSitios(admin: Admin, studioId: string, ids: (string | null)[]): Promise<Map<string, string>> {
   const unicos = [...new Set(ids.filter((id): id is string => Boolean(id)))];
@@ -209,8 +219,8 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
   );
 
   const delEquipo = p.tipo === 'equipo'
-    ? await Promise.all([quienNoTienePlaza(admin, clase, filas), quienLaDa(admin, p.studioId, clase)])
-      .then(([sinPlaza, instructora]) => ({ ...sinPlaza, instructora }))
+    ? await Promise.all([quienNoTienePlaza(admin, clase, filas), quienLaDa(admin, p.studioId, clase), proximasDeLaSerie(admin, p.studioId, clase)])
+      .then(([sinPlaza, instructora, proximas]) => ({ ...sinPlaza, instructora, ...(proximas.length ? { proximas } : {}) }))
     : {};
 
   return {

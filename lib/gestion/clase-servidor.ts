@@ -281,63 +281,38 @@ export async function cambiarAforoClaseGestion(
 }
 
 export type ResultadoTipoClase =
-  | { ok: true; sesionId: string; tipo: string; sinCambios: boolean }
-  | { ok: false; status: 400 | 404 | 409; error: string };
+  | { ok: true; sesionId: string; sinCambios: boolean }
+  | { ok: false; status: 404 | 409; error: string };
+
+const ERRORES_TIPO: Record<string, [404 | 409, string]> = {
+  SESION_NO_ENCONTRADA: [404, 'Esa clase ya no existe.'],
+  SESION_CANCELADA: [409, 'Esa clase está cancelada.'],
+  SESION_EMPEZADA: [409, 'Esta clase ya ha empezado: no se cambia.'],
+  TIPO_NO_ENCONTRADO: [404, 'Ese tipo de clase ya no está disponible.'],
+  CON_RESERVAS: [409, 'Esta clase tiene reservas y el tipo decide con qué bono se paga: no se cambia. Cancélala y crea otra, o quita antes las reservas.'],
+};
 
 /**
- * Cambia el tipo (el nombre) de UNA clase. El tipo decide con qué bono o créditos se reserva, así que con alguien
- * apuntado o esperando no se cambia: habría que decidir qué pasa con lo que ya ha gastado. No se toca ninguna reserva.
- * Se vuelve a contar después de escribir; si ha entrado alguien, se deja como estaba.
+ * Cambia el tipo (el nombre) de UNA clase. Todo lo decide `public.cambiar_tipo_clase_gestion` en una transacción bajo el
+ * cerrojo de la clase que usa `reservar_plaza`. Sin esa función en la base NO se cambia: no hay forma segura de hacerlo
+ * desde aquí sin que una reserva pueda descontar el bono del tipo equivocado.
  */
 export async function cambiarTipoClaseGestion(
   p: { studioId: string; sesionId: string; tipoClaseId: string },
-  ahoraMs: number = Date.now(),
 ): Promise<ResultadoTipoClase> {
   const admin = adminOLanza();
-  const [clase, tipo] = await Promise.all([
-    admin.from('sesiones').select('inicio, tipo_clase_id, cancelada, es_excepcion').eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle(),
-    admin.from('tipos_clase').select('nombre, archivado_en').eq('id', p.tipoClaseId).eq('studio_id', p.studioId).maybeSingle(),
-  ]);
-  if (clase.error) throw clase.error;
-  if (tipo.error) throw tipo.error;
-  if (!clase.data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
-  const ses = clase.data as { inicio: string; tipo_clase_id: string; cancelada: boolean | null; es_excepcion: boolean | null };
-  if (ses.cancelada) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
-  if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se cambia.' };
-  const t = tipo.data as { nombre: string | null; archivado_en: string | null } | null;
-  if (!t || t.archivado_en) return { ok: false, status: 404, error: 'Ese tipo de clase ya no está disponible.' };
-  const hecho = { ok: true as const, sesionId: p.sesionId, tipo: t.nombre || 'Clase' };
-  if (ses.tipo_clase_id === p.tipoClaseId) return { ...hecho, sinCambios: true };
-
-  const hayApuntadas = async () => {
-    const { data, error } = await admin.from('reservas').select('id').eq('studio_id', p.studioId)
-      .eq('sesion_id', p.sesionId).neq('estado', 'CANCELADA').limit(1);
-    if (error) throw error;
-    return (data?.length ?? 0) > 0;
-  };
-  const conReservas = {
-    ok: false as const, status: 409 as const,
-    error: 'Esta clase tiene reservas y el tipo decide con qué bono se paga: no se cambia. Cancélala y crea otra, o quita antes las reservas.',
-  };
-  if (await hayApuntadas()) return conReservas;
-
-  const escribir = (a: string, desde: string) => admin.from('sesiones').update({ tipo_clase_id: a })
-    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('tipo_clase_id', desde).eq('cancelada', false)
-    .gt('inicio', new Date(ahoraMs).toISOString()).select('id');
-  const { data: escritas, error } = await escribir(p.tipoClaseId, ses.tipo_clase_id);
-  if (error) throw error;
-  if (!escritas?.length) return { ok: false, status: 409, error: 'La clase ha cambiado mientras guardabas. Vuelve a abrirla.' };
-  if (!(await hayApuntadas())) return { ...hecho, sinCambios: false };
-  const { data: vueltas, error: errorVuelta } = await escribir(ses.tipo_clase_id, p.tipoClaseId);
-  if (errorVuelta || !vueltas?.length) {
-    console.error('[gestion/clase:tipo] no se pudo deshacer', errorVuelta?.message);
-    return { ok: false, status: 409, error: 'Ha entrado una reserva mientras guardabas y la clase ha quedado con el tipo nuevo. Revísala.' };
+  const { data, error } = await conReintentoPorInterbloqueo(() => admin.rpc('cambiar_tipo_clase_gestion', {
+    p_studio_id: p.studioId, p_sesion_id: p.sesionId, p_tipo_clase_id: p.tipoClaseId,
+  }));
+  if (error) {
+    if (error.code === 'PGRST202') {
+      return { ok: false, status: 409, error: 'Cambiar el tipo de clase todavía no está disponible desde el móvil. Hazlo desde el panel en el ordenador.' };
+    }
+    const conocido = Object.entries(ERRORES_TIPO).find(([codigo]) => (error.message ?? '').includes(codigo));
+    if (conocido) return { ok: false, status: conocido[1][0], error: conocido[1][1] };
+    throw error;
   }
-  if (ses.es_excepcion === false) {
-    const { error: e } = await admin.from('sesiones').update({ es_excepcion: false }).eq('id', p.sesionId).eq('studio_id', p.studioId);
-    if (e) console.error('[gestion/clase:tipo] no se pudo restaurar la marca de serie', e.message);
-  }
-  return conReservas;
+  return { ok: true, sesionId: p.sesionId, sinCambios: data === false };
 }
 
 const ESTADOS_ACTIVOS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];
