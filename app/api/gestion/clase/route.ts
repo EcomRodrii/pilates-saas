@@ -6,7 +6,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarCalendario, puedeMoverDinero } from '@/lib/permisos-reglas';
 import { clasesParaAviso, enviarAvisoCambioClase } from '@/lib/avisos-clase-servidor';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
-import { cambiarAforoClaseGestion, cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
+import { cambiarAforoClaseGestion, cambiarTipoClaseGestion, cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
 import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
@@ -23,7 +23,7 @@ import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 // `/api/portal/instructora/clases`). Mover avisa a las apuntadas con el MISMO envío que el panel
 // (`enviarAvisoCambioClase`): si el aviso falla, el cambio sigue en pie y se dice (`avisoFallido`).
 // ⚠️ SIN `export` de nada que no sea un método HTTP (ver la nota de `portal/instructora/clases`).
-const ACCIONES = ['opciones', 'crear', 'mover', 'aforo', 'cancelar'] as const;
+const ACCIONES = ['opciones', 'crear', 'mover', 'aforo', 'tipo', 'cancelar'] as const;
 const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 export async function POST(req: NextRequest) {
@@ -120,9 +120,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (accion === 'tipo') {
+      const tipoClaseId = texto(body.tipoClaseId);
+      if (!tipoClaseId) return NextResponse.json({ error: 'Elige el tipo de clase.' }, { status: 400 });
+      const t = await cambiarTipoClaseGestion({ studioId: sesion.studioId, sesionId, tipoClaseId });
+      if (!t.ok) return NextResponse.json({ error: t.error }, { status: t.status });
+      return NextResponse.json(t);
+    }
+
     // mover
     const r = await moverClaseGestion({
       studioId: sesion.studioId, sesionId, fecha: texto(body.fecha), hora: texto(body.hora), salaId: texto(body.salaId),
+      duracionMin: typeof body.duracionMin === 'number' ? body.duracionMin : null, soloEsta: body.soloEsta === true,
     });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     if (r.sinCambios) return NextResponse.json({ ok: true, sinCambios: true, porCorreo: 0, enApp: 0 });

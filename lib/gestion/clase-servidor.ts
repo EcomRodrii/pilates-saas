@@ -133,17 +133,26 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
  * `reservar_plaza`, así que una reserva concurrente no se cuela entre la comprobación y el cambio.
  */
 export async function moverClaseGestion(
-  p: { studioId: string; sesionId: string; fecha?: string | null; hora?: string | null; salaId?: string | null },
+  p: {
+    studioId: string; sesionId: string; fecha?: string | null; hora?: string | null; salaId?: string | null;
+    duracionMin?: number | null;
+    /** La clase es de una serie y se cambia SOLO esta. */
+    soloEsta?: boolean;
+  },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoMoverClase> {
   const admin = adminOLanza();
   const conHora = !!(p.fecha || p.hora);
   if (conHora && !(p.fecha && p.hora)) return { ok: false, status: 400, error: 'Elige el día y la hora.' };
-  if (!conHora && !p.salaId) return { ok: false, status: 400, error: 'No hay nada que cambiar.' };
+  const duracion = p.duracionMin ?? null;
+  if (duracion != null && !(Number.isInteger(duracion) && duracion >= 5 && duracion <= 480)) {
+    return { ok: false, status: 400, error: 'La duración va de 5 minutos a 8 horas.' };
+  }
+  if (!conHora && !p.salaId && duracion == null) return { ok: false, status: 400, error: 'No hay nada que cambiar.' };
 
   let nuevoInicio: string | null = null;
   let nuevoFin: string | null = null;
-  if (conHora) {
+  if (conHora || duracion != null) {
     // La duración sale de la fila (solo lectura: nada se decide con ella salvo el fin).
     const { data, error } = await admin.from('sesiones').select('inicio, fin')
       .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
@@ -151,17 +160,19 @@ export async function moverClaseGestion(
     // De otro estudio responde igual que si no existiera.
     if (!data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
     const ses = data as { inicio: string; fin: string };
-    const instante = instanteEnEstudio(p.fecha!, p.hora!);
+    const instante = conHora ? instanteEnEstudio(p.fecha!, p.hora!) : ses.inicio;
     if (!instante) return { ok: false, status: 400, error: 'Elige un día y una hora que existan.' };
     const ms = Date.parse(instante);
-    if (ms <= ahoraMs) return { ok: false, status: 400, error: 'Esa hora ya ha pasado: una clase solo se mueve a una hora por venir.' };
-    if (ms > ahoraMs + MAX_DIAS_ANTELACION_NUEVA_CLASE * 86_400_000) {
-      return { ok: false, status: 400, error: `Como mucho con ${MAX_DIAS_ANTELACION_NUEVA_CLASE} días de antelación.` };
+    if (conHora) {
+      if (ms <= ahoraMs) return { ok: false, status: 400, error: 'Esa hora ya ha pasado: una clase solo se mueve a una hora por venir.' };
+      if (ms > ahoraMs + MAX_DIAS_ANTELACION_NUEVA_CLASE * 86_400_000) {
+        return { ok: false, status: 400, error: `Como mucho con ${MAX_DIAS_ANTELACION_NUEVA_CLASE} días de antelación.` };
+      }
     }
-    const duracionMs = Date.parse(ses.fin) - Date.parse(ses.inicio);
+    const duracionMs = duracion != null ? duracion * 60_000 : Date.parse(ses.fin) - Date.parse(ses.inicio);
     nuevoInicio = instante;
     nuevoFin = new Date(ms + duracionMs).toISOString();
-    if (fechaEnZona(nuevoFin) !== p.fecha) {
+    if (fechaEnZona(nuevoFin) !== fechaEnZona(instante)) {
       return { ok: false, status: 400, error: 'La clase terminaría pasada la medianoche: elige una hora antes.' };
     }
   }
@@ -170,8 +181,13 @@ export async function moverClaseGestion(
   const { data: filas, error } = await conReintentoPorInterbloqueo(() => admin.rpc('mover_clase_gestion', {
     p_studio_id: p.studioId, p_sesion_id: p.sesionId,
     p_inicio: nuevoInicio, p_fin: nuevoFin, p_sala_id: p.salaId ?? null,
+    // Solo cuando hace falta: así una clase puntual se mueve igual con la función anterior a la 20261228140000.
+    ...(p.soloEsta ? { p_solo_esta: true } : {}),
   }));
   if (error) {
+    if (p.soloEsta && error.code === 'PGRST202') {
+      return { ok: false, status: 409, error: 'Todavía no se puede cambiar desde el móvil la hora ni la sala de una clase de serie. Hazlo desde el panel en el ordenador.' };
+    }
     const traducido = traducirErrorMover(error.message ?? '', error.code);
     if (traducido) return traducido;
     throw error;
@@ -262,6 +278,66 @@ export async function cambiarAforoClaseGestion(
     if (e) console.error('[gestion/clase:aforo] no se pudo restaurar la marca de serie', e.message);
   }
   return pedir(ahora);
+}
+
+export type ResultadoTipoClase =
+  | { ok: true; sesionId: string; tipo: string; sinCambios: boolean }
+  | { ok: false; status: 400 | 404 | 409; error: string };
+
+/**
+ * Cambia el tipo (el nombre) de UNA clase. El tipo decide con qué bono o créditos se reserva, así que con alguien
+ * apuntado o esperando no se cambia: habría que decidir qué pasa con lo que ya ha gastado. No se toca ninguna reserva.
+ * Se vuelve a contar después de escribir; si ha entrado alguien, se deja como estaba.
+ */
+export async function cambiarTipoClaseGestion(
+  p: { studioId: string; sesionId: string; tipoClaseId: string },
+  ahoraMs: number = Date.now(),
+): Promise<ResultadoTipoClase> {
+  const admin = adminOLanza();
+  const [clase, tipo] = await Promise.all([
+    admin.from('sesiones').select('inicio, tipo_clase_id, cancelada, es_excepcion').eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle(),
+    admin.from('tipos_clase').select('nombre, archivado_en').eq('id', p.tipoClaseId).eq('studio_id', p.studioId).maybeSingle(),
+  ]);
+  if (clase.error) throw clase.error;
+  if (tipo.error) throw tipo.error;
+  if (!clase.data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
+  const ses = clase.data as { inicio: string; tipo_clase_id: string; cancelada: boolean | null; es_excepcion: boolean | null };
+  if (ses.cancelada) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
+  if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se cambia.' };
+  const t = tipo.data as { nombre: string | null; archivado_en: string | null } | null;
+  if (!t || t.archivado_en) return { ok: false, status: 404, error: 'Ese tipo de clase ya no está disponible.' };
+  const hecho = { ok: true as const, sesionId: p.sesionId, tipo: t.nombre || 'Clase' };
+  if (ses.tipo_clase_id === p.tipoClaseId) return { ...hecho, sinCambios: true };
+
+  const hayApuntadas = async () => {
+    const { data, error } = await admin.from('reservas').select('id').eq('studio_id', p.studioId)
+      .eq('sesion_id', p.sesionId).neq('estado', 'CANCELADA').limit(1);
+    if (error) throw error;
+    return (data?.length ?? 0) > 0;
+  };
+  const conReservas = {
+    ok: false as const, status: 409 as const,
+    error: 'Esta clase tiene reservas y el tipo decide con qué bono se paga: no se cambia. Cancélala y crea otra, o quita antes las reservas.',
+  };
+  if (await hayApuntadas()) return conReservas;
+
+  const escribir = (a: string, desde: string) => admin.from('sesiones').update({ tipo_clase_id: a })
+    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('tipo_clase_id', desde).eq('cancelada', false)
+    .gt('inicio', new Date(ahoraMs).toISOString()).select('id');
+  const { data: escritas, error } = await escribir(p.tipoClaseId, ses.tipo_clase_id);
+  if (error) throw error;
+  if (!escritas?.length) return { ok: false, status: 409, error: 'La clase ha cambiado mientras guardabas. Vuelve a abrirla.' };
+  if (!(await hayApuntadas())) return { ...hecho, sinCambios: false };
+  const { data: vueltas, error: errorVuelta } = await escribir(ses.tipo_clase_id, p.tipoClaseId);
+  if (errorVuelta || !vueltas?.length) {
+    console.error('[gestion/clase:tipo] no se pudo deshacer', errorVuelta?.message);
+    return { ok: false, status: 409, error: 'Ha entrado una reserva mientras guardabas y la clase ha quedado con el tipo nuevo. Revísala.' };
+  }
+  if (ses.es_excepcion === false) {
+    const { error: e } = await admin.from('sesiones').update({ es_excepcion: false }).eq('id', p.sesionId).eq('studio_id', p.studioId);
+    if (e) console.error('[gestion/clase:tipo] no se pudo restaurar la marca de serie', e.message);
+  }
+  return conReservas;
 }
 
 const ESTADOS_ACTIVOS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];

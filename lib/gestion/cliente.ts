@@ -429,8 +429,11 @@ export const crearClasePuntualGestion = (
   ? escribirClase({ accion: 'crear', instructorId, ...c })
   : escribirClase({ slug: s.slug, accion: 'crear', ...c }, '/api/portal/instructora/clases'));
 
-export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string }) =>
+export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string; duracionMin?: number; soloEsta?: true }) =>
   escribirClase({ accion: 'mover', ...c });
+
+export const cambiarTipoClaseGestionCliente = (c: { sesionId: string; tipoClaseId: string }) =>
+  escribirClase({ accion: 'tipo', ...c });
 
 export type ResultadoAforo =
   | { ok: true; aforo: number; anterior: number; ocupadas: number; enEspera: number; sinCambios: boolean }

@@ -13,9 +13,9 @@
 // - «Escanear QR» (si el estudio usa el control de acceso): la cámara encima de la lista, contra esta clase.
 //   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CalendarClock, CalendarX, Check, Ellipsis, Minus, QrCode, X } from 'lucide-react';
+import { CalendarClock, CalendarX, Check, Ellipsis, Minus, Pencil, QrCode, X } from 'lucide-react';
 import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
@@ -24,6 +24,7 @@ import { Abriendo, Cabecera, cuandoEs, Pantalla, Vacio } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { HojaAforo } from './HojaAforo';
+import { HojaTipo } from './HojaTipo';
 import { AnadirPersona } from './AnadirPersona';
 import { QuienLaDa } from './QuienLaDa';
 import { SinPlaza } from './SinPlaza';
@@ -64,6 +65,9 @@ export function ListaClase() {
   const [escaner, setEscaner] = useState(false);
   const [mover, setMover] = useState(false);
   const [aforo, setAforo] = useState(false);
+  const [editar, setEditar] = useState(false);
+  const [cambiarTipo, setCambiarTipo] = useState(false);
+  const quienLaDa = useRef<{ abrir: () => void }>(null);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
@@ -209,9 +213,10 @@ export function ListaClase() {
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
-      {puedeMover && clase.aforo != null && (
-        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setAforo(true)}>
-          Aforo: {clase.aforo} {clase.aforo === 1 ? 'plaza' : 'plazas'} · Cambiar
+      {puedeMover && (
+        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
+          <Pencil aria-hidden size={18} />
+          Editar clase
         </button>
       )}
       {puedeEscanear && (
@@ -313,6 +318,7 @@ export function ListaClase() {
 
       {puedeMover && (
         <QuienLaDa
+          ref={quienLaDa}
           key={data.instructora?.id}
           sesionId={sesionId}
           clase={`${clase.tipo}, ${sub.toLowerCase()}`}
@@ -355,8 +361,34 @@ export function ListaClase() {
       )}
 
       {equipo && (
+        <HojaAcciones
+          abierta={editar}
+          titulo="Editar clase"
+          sub={clase.serie ? `Solo esta clase (${sub.toLowerCase()}). La serie se edita desde el panel en el ordenador.` : `${clase.tipo} · ${sub}`}
+          alCerrar={() => setEditar(false)}
+          acciones={[
+            { texto: 'Día, hora, duración y sala', alElegir: () => setMover(true) },
+            { texto: 'Tipo de clase', alElegir: () => setCambiarTipo(true) },
+            ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
+            ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
+          ]}
+        />
+      )}
+
+      {equipo && (
+        <HojaTipo
+          clase={cambiarTipo ? { sesionId, titulo: `${clase.tipo} · ${sub}`, tipo: clase.tipo, conReservas: data.alumnas.length + (data.espera?.length ?? 0) + (data.porAprobar?.length ?? 0) > 0 } : null}
+          alCerrar={() => setCambiarTipo(false)}
+          alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
+        />
+      )}
+
+      {equipo && (
         <HojaClase
-          modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
+          modo={mover ? {
+            tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora,
+            duracionMin: Math.round((Date.parse(clase.fin) - Date.parse(clase.inicio)) / 60_000), serie: clase.serie,
+          } : null}
           alCerrar={() => setMover(false)}
           alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
         />

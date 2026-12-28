@@ -120,6 +120,34 @@ test('mover una clase futura: la hora se manda solo si cambia y se dicen los avi
   expect(peticiones[1]).toEqual({ accion: 'mover', sesionId: 'c-futura', fecha: manana, hora: '18:15' });
 });
 
+test('«Editar clase» reúne día, hora, duración, sala, tipo y aforo, y en una serie cambia solo esta', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { serie: true })], alumnas: [] });
+  const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: false } }));
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
+  const menu = page.getByRole('dialog', { name: 'Editar clase' });
+  await expect(menu).toContainText('Solo esta clase');
+  await expect(menu.getByRole('button', { name: 'Aforo (8 plazas)' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Quién la da' })).toBeVisible();
+  await foto(page, 'editar-1-menu');
+  await menu.getByRole('button', { name: 'Día, hora, duración y sala' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Mover clase' });
+  await hoja.getByLabel('Duración').selectOption('45');
+  await foto(page, 'editar-2-duracion');
+  await hoja.getByRole('button', { name: 'Guardar' }).tap();
+  await expect.poll(() => peticiones.length).toBe(1);
+  expect(peticiones[0]).toEqual({ accion: 'mover', sesionId: 'c-futura', duracionMin: 45, soloEsta: true });
+
+  await page.getByRole('button', { name: 'Editar clase' }).tap();
+  await menu.getByRole('button', { name: 'Tipo de clase' }).tap();
+  const tipos = page.getByRole('dialog', { name: 'Tipo de clase' });
+  await expect(tipos).toContainText('La hora, la duración y el aforo no cambian.');
+  await foto(page, 'editar-3-tipo');
+  await tipos.getByRole('list').getByRole('button').first().tap();
+  await expect.poll(() => peticiones.length).toBe(2);
+  expect(peticiones[1]).toEqual({ accion: 'tipo', sesionId: 'c-futura', tipoClaseId: 't2' });
+});
+
 test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no lo saben', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: true } }));

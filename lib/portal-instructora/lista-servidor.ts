@@ -49,7 +49,7 @@ import { accionPermitida, equipoPuedeTocarClase, noVinoYaPuede, type AccionLista
 // `studio_id` + `instructor_id` del token, y la reserva, dentro de esa clase.
 // De la alumna sale lo mínimo (RGPD): nombre e inicial del apellido.
 
-interface FilaClase { id: string; inicio: string; fin: string; cancelada: boolean | null; tipo_clase_id: string | null; instructor_id: string | null; aforo_maximo: number }
+interface FilaClase { id: string; inicio: string; fin: string; cancelada: boolean | null; tipo_clase_id: string | null; instructor_id: string | null; aforo_maximo: number; serie_id?: string | null }
 interface Socia { nombre: string | null; apellidos: string | null }
 interface FilaReserva {
   id: string; estado: string; socio_id: string | null; origen?: string | null; nombre_externo?: string | null;
@@ -80,7 +80,7 @@ function adminOLanza(): Admin {
 }
 
 async function suClase(admin: Admin, p: ClaseDeActor): Promise<FilaClase | null> {
-  const base = admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id, instructor_id, aforo_maximo')
+  const base = admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id, instructor_id, aforo_maximo, serie_id')
     .eq('id', p.sesionId).eq('studio_id', p.studioId);
   const { data, error } = await (p.tipo === 'instructora' ? base.eq('instructor_id', p.instructorId) : base).maybeSingle();
   if (error) throw error;
@@ -225,6 +225,7 @@ export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null
       horaFin: horaEnZona(clase.fin),
       cancelada: clase.cancelada === true,
       aforo: clase.aforo_maximo,
+      ...(clase.serie_id ? { serie: true as const } : {}),
     },
     alumnas,
   };

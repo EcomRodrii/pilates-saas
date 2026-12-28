@@ -318,7 +318,7 @@ export interface PersonaSinPlaza {
 }
 
 export interface ListaDeClase {
-  clase: { id: string; tipo: string; inicio: string; fin: string; fecha: string; hora: string; horaFin: string; cancelada: boolean; aforo?: number };
+  clase: { id: string; tipo: string; inicio: string; fin: string; fecha: string; hora: string; horaFin: string; cancelada: boolean; aforo?: number; serie?: true };
   alumnas: AlumnaEnLista[];
   /** Quién la da. Como lo de abajo, solo para el equipo (Tentare Manager): decidirlo es cosa del estudio. */
   /** `cubierta`: ya hay una sustitución confirmada en esta clase, y solo cabe una. */
