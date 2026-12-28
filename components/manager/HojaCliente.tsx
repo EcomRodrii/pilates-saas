@@ -1,13 +1,17 @@
 'use client';
 
-// Dar de alta a un cliente o corregir su contacto (el equipo). Solo nombre, correo y teléfono: ni bono, ni cobro, ni salud.
+// Dar de alta a un cliente o corregir sus datos (el equipo): contacto y, al editar, género y NIF (este, solo quien lo ve en
+// el panel). Ni bono, ni cobro, ni salud.
 
 import { useEffect, useState } from 'react';
+import { UserRound } from 'lucide-react';
 import { useManager } from './contexto';
-import { FilaInterruptor, FilaTexto, FormularioDeHoja, Grupo, textoFalta } from './formulario';
+import { FilaElegir, FilaInterruptor, FilaTexto, FormularioDeHoja, Grupo, textoFalta } from './formulario';
 import { HojaCompleta } from './hojas';
 import { ErrorGestion, type FichaDeClienta } from '@/lib/gestion/cliente';
-import { darDeAlta, editarContacto, leerOpcionesAlta, type ContactoCliente, type OpcionesAlta } from '@/lib/gestion/cliente-fichas';
+import { darDeAlta, editarContacto, guardarNif, leerMasDatos, leerOpcionesAlta, type ContactoCliente, type MasDatos, type OpcionesAlta } from '@/lib/gestion/cliente-fichas';
+import { ETIQUETA_GENERO, GENEROS } from '@/lib/genero';
+import { puedeVerDatosPrivadosSocia } from '@/lib/permisos-reglas';
 import { camposTocados } from '@/lib/gestion/clientes-reglas';
 import { emailValido } from '@/lib/csv';
 import { uid } from '@/lib/utils';
@@ -23,13 +27,16 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
   alCerrar: () => void;
   alGuardar: (id: string) => void;
 }) {
-  const { alCaducar } = useManager();
+  const { alCaducar, sesion } = useManager();
   const crear = cliente === null;
   const [id, setId] = useState('');
   const [campos, setCampos] = useState<ContactoCliente>(VACIO);
   const [alAbrir, setAlAbrir] = useState<ContactoCliente>(VACIO);
   const [mayorDeEdad, setMayorDeEdad] = useState(false);
   const [opciones, setOpciones] = useState<OpcionesAlta | null>(null);
+  /** Género y NIF: hasta que no se leen no se enseñan, para no guardar un vacío encima de lo que hay. */
+  const [mas, setMas] = useState<{ alAbrir: MasDatos; ahora: MasDatos } | null>(null);
+  const [falloMas, setFalloMas] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Ya se ha pulsado el botón: desde entonces se marca lo que falta. */
@@ -46,6 +53,8 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
       setAlAbrir(inicial);
       // Se vuelve a leer en cada alta: si la vez anterior falló, no se arrastra lo que se supuso.
       setOpciones(null);
+      setMas(null);
+      setFalloMas(false);
       setMayorDeEdad(false);
       setGuardando(false);
       setError(null);
@@ -68,6 +77,18 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
     return () => { vivo = false; };
   }, [abierta, crear, opciones, alCaducar]);
 
+  const idEditado = cliente?.id;
+  const verNif = puedeVerDatosPrivadosSocia(sesion.rol);
+  useEffect(() => {
+    if (!abierta || !idEditado) return;
+    let vivo = true;
+    leerMasDatos(sesion.studioId, idEditado, verNif).then(
+      (d) => { if (vivo) setMas({ alAbrir: d, ahora: d }); },
+      () => { if (vivo) setFalloMas(true); },
+    );
+    return () => { vivo = false; };
+  }, [abierta, idEditado, verNif, sesion.studioId]);
+
   const falta = {
     nombre: !campos.nombre.trim(),
     apellidos: crear && Boolean(opciones?.pideApellidos) && !campos.apellidos.trim(),
@@ -89,7 +110,13 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
     setError(null);
     if (Object.values(falta).some(Boolean)) return;
     setGuardando(true);
-    const r = crear ? await darDeAlta(id, campos, mayorDeEdad) : await editarContacto(id, camposTocados(alAbrir, campos));
+    const genero = mas && mas.ahora.genero !== mas.alAbrir.genero ? { genero: mas.ahora.genero } : {};
+    let r = crear ? await darDeAlta(id, campos, mayorDeEdad) : await editarContacto(id, { ...camposTocados(alAbrir, campos), ...genero });
+    if (r.ok && mas?.ahora.nif != null && mas.ahora.nif !== mas.alAbrir.nif) {
+      const n = await guardarNif(id, mas.ahora.nif);
+      // Lo demás ya está guardado: se dice, para que no parezca que no ha entrado nada.
+      if (!n.ok) r = n.sesionCaducada ? n : { ...n, error: `Lo demás se ha guardado; el NIF no. ${n.error}` };
+    }
     setGuardando(false);
     if (!r.ok) {
       if (r.sesionCaducada) { alCaducar(); return; }
@@ -125,6 +152,18 @@ export function HojaCliente({ abierta, cliente, nombre, alCerrar, alGuardar }: {
           <FilaTexto nombre="Correo" {...campo('email')} falta={intentado && falta.correo} placeholder={opcional('email')} type="email" inputMode="email" maxLength={254} autoCapitalize="none" autoCorrect="off" enterKeyHint="next" />
           <FilaTexto nombre="Teléfono" {...campo('telefono')} placeholder={opcional('telefono')} type="tel" inputMode="tel" maxLength={40} enterKeyHint="done" />
         </Grupo>
+        {mas && (
+          <Grupo>
+            <FilaElegir
+              Icono={UserRound} nombre="Género" valor={GENEROS.find((g) => g === mas.ahora.genero) ? ETIQUETA_GENERO[mas.ahora.genero as keyof typeof ETIQUETA_GENERO] : null} vacio="Sin indicar"
+              control={{ tipo: 'lista', opciones: GENEROS.map((g) => ({ id: g, nombre: ETIQUETA_GENERO[g] })), ninguna: 'Sin indicar', value: mas.ahora.genero, alCambiar: (genero) => setMas((m) => m && { ...m, ahora: { ...m.ahora, genero } }) }}
+            />
+            {mas.ahora.nif != null && (
+              <FilaTexto nombre="NIF" value={mas.ahora.nif} alCambiar={(nif) => setMas((m) => m && { ...m, ahora: { ...m.ahora, nif } })} autoComplete="off" autoCapitalize="characters" autoCorrect="off" maxLength={32} />
+            )}
+          </Grupo>
+        )}
+        {falloMas && <p className="gm-nota" role="status">No hemos podido cargar el resto de sus datos: puedes cambiar el contacto.</p>}
         {crear && opciones?.pideMayoriaDeEdad && (
           <Grupo><FilaInterruptor nombre="Tiene 18 años o más" puesto={mayorDeEdad} falta={intentado && falta.edad} alCambiar={setMayorDeEdad} /></Grupo>
         )}
