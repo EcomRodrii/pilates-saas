@@ -183,7 +183,10 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
         return;
       }
       if (r.paso === 'XML_FALLIDO' || r.paso === 'SIN_FECHA_DE_CARGO') {
-        setAviso(avisoXmlFallido(r.sinDeshacer.length));
+        setAviso(avisoXmlFallido(r.sinDeshacer.length, r.sinDeshacer.flatMap(id => {
+          const q = porId.get(id);
+          return q ? [`${nombreSocio(q.socioId)}, ${q.concepto} (${q.importe} €)`] : [];
+        })), { variant: 'error' });
         return;
       }
 

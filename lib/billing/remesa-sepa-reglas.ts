@@ -221,14 +221,18 @@ export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa
 /** Lo que dice la pantalla cuando el marcado no contesta que sí. No se deshace solo: no se sabe qué quedó escrito. */
 export function avisoSinMarcar(sinConfirmar: boolean): string {
   if (!sinConfirmar) return 'No se pudo preparar la remesa. Inténtalo de nuevo.';
-  return 'No sabemos si los recibos han quedado como enviados al banco: no se ha generado ningún fichero. Recarga la página antes de repetir; los que salgan como enviados, devuélvelos con «No llegó a ir al banco».';
+  return 'No sabemos si los recibos han quedado como enviados al banco: este intento no ha generado ningún fichero. No repitas la remesa ni uses «No llegó a ir al banco» solo porque un recibo salga como enviado, puede ir en el fichero de otra remesa: concílialos uno a uno con tus ficheros y tu banco.';
 }
 
 /** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */
-export function avisoXmlFallido(sinDeshacer: number): string {
+export function avisoXmlFallido(sinDeshacer: number, cuales: readonly string[] = []): string {
   if (sinDeshacer === 0) return 'No se pudo generar el fichero de la remesa. Los recibos siguen pendientes: inténtalo de nuevo.';
-  return `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. Usa «No llegó a ir al banco» en ${sinDeshacer === 1 ? 'él' : 'ellos'} para devolverlos a pendientes, y no los subas ni los cobres por otro lado.`;
+  const quedan = `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. No los subas ni los cobres por otro lado.`;
+  // Solo se manda devolver lo que se puede señalar: sin nombrarlos, se confundirían con los de otra remesa.
+  if (cuales.length !== sinDeshacer || sinDeshacer > MAX_RECIBOS_NOMBRADOS) return `${quedan} No devuelvas a pendientes ningún recibo que no sepas que es de este intento: concílialos a mano con tus ficheros y tu banco.`;
+  return `${quedan} Devuelve a pendientes con «No llegó a ir al banco» solo ${sinDeshacer === 1 ? 'este' : 'estos'}: ${cuales.join('; ')}.`;
 }
+const MAX_RECIBOS_NOMBRADOS = 10;
 
 // ── Vista previa ─────────────────────────────────────────────────────────────
 
