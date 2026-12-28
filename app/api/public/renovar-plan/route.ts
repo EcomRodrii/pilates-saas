@@ -118,10 +118,11 @@ export async function POST(req: NextRequest) {
     if (!plan) return NextResponse.json({ error: 'Tu plan ya no existe. Habla con tu estudio.' }, { status: 404 });
     // Un bono combinado (sesiones por actividad) es de pago único: la base no lo recarga, así que cobrar su renovación sería
     // cobrar sin dar nada. Se mira la compra y también la tarifa: una compra anterior al reparto no tiene bolsas. Va antes
-    // de reutilizar un recibo pendiente: tampoco se le entrega uno que ya existiera.
+    // de reutilizar un recibo pendiente: tampoco se le entrega uno que ya existiera. Aquí no se mira si hay un pago hecho o en
+    // curso, así que no se la manda a comprar otro: serían dos pagos.
     if (esDePagoUnico(sus.bolsas, { tipo: plan.tipo, reparto: plan.reparto_sesiones })) {
       return NextResponse.json(
-        { error: 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.', codigo: 'BONO_DE_PAGO_UNICO' },
+        { error: 'Este bono es de pago único y no se renueva. Antes de comprar otro, pregunta a tu estudio si ya tienes un pago hecho o en curso.', codigo: 'BONO_DE_PAGO_UNICO' },
         { status: 409 },
       );
     }

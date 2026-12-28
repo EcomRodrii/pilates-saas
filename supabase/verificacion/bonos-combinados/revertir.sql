@@ -1,15 +1,25 @@
 -- Deshace 20261228120000_bonos_combinados y deja la base como estaba. Solo si NADIE ha usado los bonos combinados: con una
 -- compra o una tarifa de ese tipo se para sin tocar nada (sin sus bolsas, esa compra valdría para cualquier actividad).
 --
--- Con compras hechas, la marcha atrás es otra, y no pierde ninguna: apagarlos y archivar sus tarifas.
+-- Con compras hechas, la marcha atrás es otra, y no pierde ninguna ni toca las tarifas: apagarlos, que cierra su venta.
 --   update public.studios set bonos_combinados_activo = false where bonos_combinados_activo;
---   update public.planes_tarifa set activo = false, venta_interna = false where tipo = 'BONO' and reparto_sesiones is not null;
 --
--- ⚠️ ORDEN: antes se vuelve al código anterior (el nuevo pide `suscripciones.bolsas` por su nombre). En una transacción:
---   psql -1 -v ON_ERROR_STOP=1 -f revertir.sql
+-- ⚠️ ORDEN: antes se vuelve al código anterior (el nuevo pide `suscripciones.bolsas` por su nombre). Los tres ficheros en UNA
+-- transacción: si este se para porque hay compras, la venta sigue cerrada. Con las guardias aún puestas, también se para.
+--   psql -1 -v ON_ERROR_STOP=1 -f revertir-venta.sql -f revertir-remesa.sql -f revertir.sql
 -- Quita los parches de las definiciones VIVAS, así que no pisa lo que haya cambiado después. Para comprobarlo:
 -- la foto de `foto-esquema.sql` de antes de aplicar la migración y la de después de revertir tienen que ser idénticas.
 set lock_timeout = '5s';
+
+do $orden$
+begin
+  if to_regprocedure('public.estado_venta_tarifa(text,text)') is not null
+     or to_regprocedure('public.suscripcion_de_pago_unico(text,text)') is not null then
+    raise exception 'ORDEN: antes, revertir-venta.sql y revertir-remesa.sql';
+  end if;
+end
+$orden$;
+
 lock table public.planes_tarifa, public.suscripciones, public.reservas in share row exclusive mode;
 
 do $guarda$
@@ -23,7 +33,7 @@ begin
   -- Sin su marca, cancelar una clase pagada con un combinado le daría la sesión al ciclo normal que vino después.
   select count(*) into v_reservas from public.reservas where bono_grupo_id is not null;
   if v_compras + v_tarifas + v_reservas > 0 then
-    raise exception 'BONOS_COMBINADOS_EN_USO: % compras, % tarifas y % reservas. Apágalos y archiva las tarifas en vez de revertir.', v_compras, v_tarifas, v_reservas;
+    raise exception 'BONOS_COMBINADOS_EN_USO: % compras, % tarifas y % reservas. Apágalos en vez de revertir.', v_compras, v_tarifas, v_reservas;
   end if;
 end
 $guarda$;

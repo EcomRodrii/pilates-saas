@@ -1,0 +1,353 @@
+// Bonos combinados con la venta cerrada de serie, y su renovación fuera de la remesa SEPA. Contra una base de datos real, con las
+// migraciones 20261228130000 y 20261228131000 ya aplicadas. Datos inventados y sin red. Lo de antes, en bonos-combinados.test.ts.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  clienteAdminLocal, crearSocia, crearStudioConPropietaria, ddlSinBloquear, limpiarFixtures, sqlLocal, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
+import { entregarPlanComprado } from '../../lib/billing/entregar-plan-comprado.ts';
+import { entregarVentaPOS } from '../../lib/pos/venta-servidor.ts';
+import { leerPresupuesto } from '../../lib/pos/total-esperado.ts';
+
+const admin = clienteAdminLocal();
+let n = 0;
+const idUnico = (p: string) => `${p}-gv-${process.pid}-${Date.now()}-${n++}`;
+const dia = (d: number) => new Date(Date.parse(`${HOY}T12:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+const HOY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+// Sin su espera de 5 s: aquí manda la de `ddlSinBloquear`, que cede antes ante los demás ficheros.
+const sqlDe = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/^set lock_timeout = '5s';$/m, '');
+const VENTA = 'migrations/20261228131000_venta_bonos_combinados_cerrada.sql', REMESA = 'migrations/20261228130000_remesa_bono_pago_unico.sql';
+const REVERTIR = 'verificacion/bonos-combinados/';
+/** El error, con su código y el recibo que lo paró. */
+const rechazo = (r: { error: { code: string; message: string; details: string } | null }) => [r.error?.code, r.error?.message, r.error?.details];
+const RECHAZO = (id: string) => ['P0001', 'BONO_DE_PAGO_UNICO', `recibo=${id}`];
+type Fila = Record<string, unknown>;
+
+async function conEstudio(prueba: (c: Awaited<ReturnType<typeof montar>>) => Promise<void>) {
+  const studio = await crearStudioConPropietaria(admin);
+  try { await prueba(await montar(studio)); } finally {
+    // Sus ventas y recibos no caen con el estudio (`on delete restrict`): primero las líneas.
+    const ventas = ((await admin.from('ventas_pos').select('id').eq('studio_id', studio.studioId)).data ?? []).map((v) => v.id as string);
+    if (ventas.length) await admin.from('ventas_pos_lineas').delete().in('venta_id', ventas);
+    for (const t of ['ventas_pos', 'reservas', 'recibos', 'suscripciones', 'planes_tarifa', 'socios']) await admin.from(t).delete().eq('studio_id', studio.studioId);
+    await limpiarFixtures(admin, [studio]);
+  }
+}
+
+async function montar(studio: StudioFixture) {
+  const studioId = studio.studioId;
+  const meter = async (tabla: string, fila: Fila) => {
+    const { error } = await admin.from(tabla).insert(fila);
+    assert.ok(!error, `${tabla}: ${error?.message}`);
+    return fila.id as string;
+  };
+  const ajustar = (cambios: Fila) => admin.from('studios').update(cambios).eq('id', studioId);
+  const bien = async (p: PromiseLike<{ error: { message: string } | null }>) => { const { error } = await p; assert.ok(!error, error?.message); };
+  await bien(ajustar({ bonos_combinados_activo: true, cancelacion_ventana_horas: 1 }));
+  const [a, b] = [idUnico('tc'), idUnico('tc')];
+  for (const id of [a, b]) await meter('tipos_clase', { id, studio_id: studioId, nombre: id });
+  const socio = await crearSocia(admin, studioId);
+  const REPARTO = [{ id: 'g1', sesiones: 2, tipos: [a] }, { id: 'g2', sesiones: 2, tipos: [b] }];
+  const plan = (o: Fila) => meter('planes_tarifa', { id: idUnico('plan'), studio_id: studioId, nombre: 'Tarifa', activo: true, ...o });
+  const combinada = async (o: Fila = {}) => {
+    const id = await plan({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, reparto_sesiones: REPARTO, ...o });
+    for (const t of [a, b]) await meter('plan_tipos_clase', { studio_id: studioId, plan_id: id, tipo_clase_id: t });
+    return id;
+  };
+  return {
+    studio, studioId, socio, a, b, REPARTO, meter, ajustar, bien, plan, combinada,
+    bono: () => plan({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30 }),
+    cuota: () => plan({ tipo: 'MENSUAL', precio: 80, periodicidad_meses: 1 }),
+    abrir: () => bien(ajustar({ bonos_combinados_tarifa_cerrada: 'VISIBLES', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: true })),
+    cerrar: () => bien(ajustar({ bonos_combinados_venta_abierta: false })),
+    comprar: (planId: string, o: Fila = {}) => meter('suscripciones', { id: idUnico('sus'), studio_id: studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA', fecha_inicio: HOY, ...o }),
+    renovacion: (sus: string, o: Fila = {}) => meter('recibos', {
+      id: idUnico('rec'), studio_id: studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Renovación', importe: 60, estado: 'PENDIENTE', es_renovacion: true, fecha_vencimiento: HOY, ...o,
+    }),
+    // El mismo UPDATE que `dbUpdateRecibosBatch`, con el rol del navegador.
+    alBanco: (ids: string[], de = 'PENDIENTE', a2 = 'EN_CURSO') => studio.comoPropietaria.from('recibos').update({ estado: a2 }).in('id', ids).eq('estado', de).select('id, cargo_pedido_para'),
+    estados: async (ids: string[]) => {
+      const { data } = await admin.from('recibos').select('id, estado').in('id', ids);
+      return ids.map((i) => (data as { id: string; estado: string }[]).find((r) => r.id === i)?.estado);
+    },
+    venta: (planId: string, estado: string, clave: string | null = null) => vender(studio, socio, planId, estado, clave),
+    asignar: (planId: string) => asignar(studio, socio, planId),
+    reactivar: (sus: string, caso: string, importe = 0, ciclo: Fila = {}) => admin.rpc('reactivar_suscripcion', {
+      p_studio_id: studioId, p_suscripcion_id: sus, p_hoy: HOY, p_ciclo: { ...ciclo, caso_esperado: caso }, p_recibo_id: idUnico('rec'),
+      p_cortesia_autorizada: false, p_confirmar: true, p_importe_esperado: importe,
+      p_auditoria: { studio_id: studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'UPDATE', contexto: { accion: 'SUSCRIPCION_REACTIVADA' } },
+    }),
+    compras: async () => ((await admin.from('suscripciones').select('id, plan_id, estado, sesiones_restantes, bolsas').eq('studio_id', studioId).order('id')).data ?? []) as Fila[],
+    estadoVenta: async (planId: string) => (await admin.rpc('estado_venta_tarifa', { p_studio_id: studioId, p_plan_id: planId })).data as string | null,
+  };
+}
+
+async function vender(studio: StudioFixture, socio: string, planId: string, estado: string, clave: string | null) {
+  const base = {
+    p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: planId, cantidad: 1 }],
+    p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+    p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: clave, p_estado_inicial: estado, p_notas: null,
+  };
+  const calculo = await admin.rpc('registrar_venta_pos', { ...base, p_idempotencia_clave: null, p_venta_id: idUnico('vpos'), p_solo_calcular: true });
+  const p = leerPresupuesto(calculo.error?.message ?? '');
+  const id = idUnico('vpos');
+  // Aunque el cálculo se rechace, se intenta la venta: la guardia tiene que estar en las dos.
+  const r = await admin.rpc('registrar_venta_pos', { ...base, p_venta_id: id, p_total_esperado: p?.total ?? 69, p_solo_calcular: false });
+  return { id, calculo: p ? null : calculo.error?.message ?? null, error: r.error?.message ?? null, data: r.data as unknown };
+}
+
+async function asignar(studio: StudioFixture, socio: string, planId: string) {
+  const id = idUnico('sus');
+  const { error } = await admin.rpc('asignar_plan_completo', {
+    p_studio_id: studio.studioId, p_socio_id: socio,
+    p_suscripcion: { id, studio_id: studio.studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA', fecha_inicio: HOY, fecha_fin: dia(30), sesiones_restantes: 4, es_cortesia: false, baja_al_vencer: false },
+    p_recibo_cuota: { id: idUnico('rec'), studio_id: studio.studioId, socio_id: socio, suscripcion_id: id, concepto: 'Alta', importe: 69, estado: 'PENDIENTE', fecha_vencimiento: HOY, fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
+    p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: idUnico('rec-m'), p_cancelar: [],
+    p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: id, operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'PLAN_ASIGNADO' }, antes: null, despues: null, motivo: null },
+  });
+  return { id, error: error?.message ?? null };
+}
+
+// ── Remesa ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('remesa mixta con el rol del navegador: error con nombre, cero marcados; sin el de pago único salen todas', async () => {
+  await conEstudio(async (c) => {
+    const [cuota, normal, unico] = [await c.renovacion(await c.comprar(await c.cuota())), await c.renovacion(await c.comprar(await c.bono())), await c.renovacion(await c.comprar(await c.combinada()))];
+    const compra = await c.renovacion(await c.comprar(await c.combinada()), { es_renovacion: false, concepto: 'Compra' });
+    const mixta = await c.alBanco([cuota, normal, compra, unico]);
+    assert.equal(mixta.status, 400);
+    assert.deepEqual(rechazo(mixta), RECHAZO(unico));
+    assert.equal(mixta.data, null);
+    assert.deepEqual(await c.estados([cuota, normal, compra, unico]), Array(4).fill('PENDIENTE'));
+    const buena = await c.alBanco([cuota, normal, compra]);
+    assert.ok(!buena.error, buena.error?.message);
+    assert.deepEqual(buena.data!.map((r) => r.id).sort(), [cuota, normal, compra].sort());
+    assert.ok(buena.data!.every((r) => r.cargo_pedido_para), 'con su día de cargo');
+    assert.deepEqual(await c.estados([unico]), ['PENDIENTE']);
+    // Deshacer la remesa sigue igual.
+    assert.equal((await c.alBanco([cuota, normal, compra], 'EN_CURSO', 'PENDIENTE')).data?.length, 3);
+  });
+});
+
+test('conciliar, corregir, deshacer y SEPA de Stripe no se miran, ni en un bono de pago único', async () => {
+  await conEstudio(async (c) => {
+    const sus = await c.comprar(await c.combinada());
+    const cambiar = (id: string, x: Fila) => c.bien(admin.from('recibos').update(x).eq('id', id));
+    // Uno que ya estaba en el banco antes de poner la guardia.
+    const r = await c.renovacion(sus, { estado: 'EN_CURSO' });
+    await cambiar(r, { estado: 'COBRADO', fecha_cobro: HOY });
+    await cambiar(r, { estado: 'EN_CURSO', fecha_cobro: null });
+    await cambiar(r, { estado: 'DEVUELTO' });
+    const otraVez = await admin.from('recibos').update({ estado: 'EN_CURSO' }).eq('id', r);
+    assert.equal(otraVez.error?.message, 'BONO_DE_PAGO_UNICO', 'devuelto y otra vez al banco sí es un cobro nuevo');
+    const enBanco = await c.renovacion(sus, { estado: 'EN_CURSO' });
+    assert.equal((await c.alBanco([enBanco], 'EN_CURSO', 'PENDIENTE')).data?.length, 1);
+    const stripe = await c.renovacion(sus);
+    await cambiar(stripe, { estado: 'EN_CURSO', metodo_cobro: 'SEPA', sepa_estado: 'processing', stripe_payment_intent_id: idUnico('pi') });
+    await cambiar(await c.renovacion(sus), { estado: 'COBRADO', fecha_cobro: HOY, metodo_cobro: 'EFECTIVO' });
+  });
+});
+
+test('crear el recibo desde el navegador: el de pago único no, la cuota sí; restaurar una copia que lo lleva entra entera', async () => {
+  await conEstudio(async (c) => {
+    const [susCuota, susUnico] = [await c.comprar(await c.cuota()), await c.comprar(await c.combinada())];
+    const fila = (sus: string) => ({ id: idUnico('rec'), studio_id: c.studioId, socio_id: c.socio, suscripcion_id: sus, concepto: 'Renovación', importe: 60, estado: 'PENDIENTE', es_renovacion: true, fecha_vencimiento: HOY });
+    const mala = fila(susUnico);
+    assert.equal((await c.studio.comoPropietaria.from('recibos').insert(mala)).error?.message, 'BONO_DE_PAGO_UNICO');
+    await c.bien(c.studio.comoPropietaria.from('recibos').insert(fila(susCuota)));
+    const plantilla = (await admin.from('recibos').select('*').eq('studio_id', c.studioId).limit(1).single()).data as Fila;
+    const [copiaMala, copiaBuena] = [{ ...plantilla, ...fila(susUnico) }, { ...plantilla, ...fila(susCuota) }];
+    await c.bien(admin.rpc('restaurar_backup', { p_studio_id: c.studioId, p_snapshot: { _meta: { studio_id: c.studioId }, recibos: [copiaMala, copiaBuena] } }));
+    assert.deepEqual(await c.estados([copiaMala.id, copiaBuena.id]), ['PENDIENTE', 'PENDIENTE']);
+    assert.deepEqual(rechazo(await c.alBanco([copiaMala.id])), RECHAZO(copiaMala.id), 'restaurado, pero al banco no llega');
+  });
+});
+
+test('convertir la tarifa y mandar al banco a la vez: espera y decide con la tarifa nueva; las cuotas no esperan', async () => {
+  await conEstudio(async (c) => {
+    const plan = await c.bono();
+    const viejo = await c.renovacion(await c.comprar(plan, { estado: 'EXPIRADA', sesiones_restantes: 0, fecha_fin: dia(-3) }), { tras_cancelar_cuota: 'SIN_REINTENTOS' });
+    const cuota = await c.renovacion(await c.comprar(await c.cuota()));
+    const sql = sqlLocal();
+    try {
+      let espera!: Promise<Awaited<ReturnType<typeof c.alBanco>>>;
+      let resuelto = false;
+      await sql.begin(async (t) => {
+        await t`update public.planes_tarifa set reparto_sesiones = ${t.json(c.REPARTO)} where id = ${plan}`;
+        espera = Promise.resolve(c.alBanco([viejo])).then((r) => { resuelto = true; return r; });
+        assert.equal((await c.alBanco([cuota])).data?.length, 1, 'la cuota no espera a nadie');
+        await new Promise((r) => setTimeout(r, 500));
+        assert.equal(resuelto, false, 'el del bono espera a que acabe la conversión');
+      });
+      assert.deepEqual(rechazo(await espera), RECHAZO(viejo));
+    } finally { await sql.end(); }
+  });
+});
+
+// ── Venta ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+test('de serie cerrada y sin decidir; no se abre sin las dos decisiones, ni apagado, ni desde el panel; encender no abre', async () => {
+  await conEstudio(async (c) => {
+    const plan = await c.combinada();
+    assert.equal(await c.estadoVenta(plan), 'CERRADA_SIN_DECIDIR');
+    const decidida = /studios_venta_bonos_combinados_decidida/;
+    for (const x of [{}, { bonos_combinados_tarifa_cerrada: 'VISIBLES' }, { bonos_combinados_cobro_abierto: 'RESPETAR' }]) {
+      assert.match((await c.ajustar({ ...x, bonos_combinados_venta_abierta: true })).error?.message ?? 'abierta', decidida);
+    }
+    assert.ok((await c.ajustar({ bonos_combinados_tarifa_cerrada: 'OTRA' })).error);
+    for (const x of [{ bonos_combinados_venta_abierta: true }, { bonos_combinados_tarifa_cerrada: 'OCULTAS' }, { bonos_combinados_cobro_abierto: 'CANCELAR' }]) {
+      assert.equal((await c.studio.comoPropietaria.from('studios').update(x).eq('id', c.studioId)).error?.code, '42501', 'el panel no lo cambia');
+    }
+    await c.abrir();
+    assert.equal(await c.estadoVenta(plan), 'ABIERTA');
+    await c.bien(c.ajustar({ bonos_combinados_activo: false }));
+    assert.equal(await c.estadoVenta(plan), 'CERRADA_VISIBLE');
+    assert.match((await c.ajustar({ bonos_combinados_venta_abierta: true })).error?.message ?? 'abierta', decidida);
+    await c.bien(c.ajustar({ bonos_combinados_activo: true }));
+    assert.equal(await c.estadoVenta(plan), 'CERRADA_VISIBLE', 'encender no abre');
+    await c.bien(c.ajustar({ bonos_combinados_tarifa_cerrada: 'OCULTAS' }));
+    assert.equal(await c.estadoVenta(plan), 'CERRADA_OCULTA');
+    assert.equal(await c.estadoVenta(await c.bono()), 'ABIERTA');
+    assert.equal(await c.estadoVenta('no-existe'), null, 'lo que no conoce no es ABIERTA');
+    assert.ok((await c.studio.comoPropietaria.rpc('estado_venta_tarifa', { p_studio_id: c.studioId, p_plan_id: plan })).error, 'no es para el navegador');
+  });
+});
+
+test('cerrada: ni Caja, ni alta, ni ciclo nuevo; abierta, los tres. Lo que no es combinado, siempre. Las tarifas no cambian', async () => {
+  await conEstudio(async (c) => {
+    const [combinada, interna, bono, cuota] = [await c.combinada(), await c.combinada({ activo: false, venta_interna: true }), await c.bono(), await c.cuota()];
+    const tarifas = async () => (await admin.from('planes_tarifa').select('*').eq('studio_id', c.studioId).order('id')).data;
+    const antes = await tarifas();
+    const terminada = await c.comprar(combinada, { estado: 'CANCELADA', sesiones_restantes: 0, fecha_fin: dia(-2) });
+    const ciclo = { importe: 69, fecha_fin: dia(30), sesiones_restantes: 4 };
+    const compras = await c.compras();
+    for (const p of [combinada, interna]) {
+      const v = await c.venta(p, 'PAGADA');
+      assert.match(v.calculo ?? 'calculó', /PLAN_INACTIVO/); assert.match(v.error ?? 'vendió', /PLAN_INACTIVO/);
+      assert.equal((await c.asignar(p)).error, 'PLAN_NO_VALIDO');
+    }
+    assert.equal((await c.reactivar(terminada, 'NUEVO_CICLO', 69, ciclo)).error?.message, 'PLAN_NO_VALIDO');
+    assert.deepEqual(await c.compras(), compras, 'ni una compra nueva ni un cambio');
+    for (const p of [bono, cuota]) { assert.equal((await c.venta(p, 'PAGADA')).error, null); }
+    assert.equal((await c.asignar(bono)).error, null);
+
+    await c.abrir();
+    for (const p of [combinada, interna]) { assert.equal((await c.venta(p, 'PAGADA')).error, null); assert.equal((await c.asignar(p)).error, null); }
+    assert.equal((await c.reactivar(terminada, 'NUEVO_CICLO', 69, ciclo)).error, null);
+    await c.cerrar();
+    await c.bien(c.ajustar({ bonos_combinados_activo: false }));
+    assert.deepEqual(await tarifas(), antes, 'precio, publicación y archivado, iguales');
+  });
+});
+
+test('cerrar un estudio no cierra otro', async () => {
+  await conEstudio((uno) => conEstudio(async (otro) => {
+    const [a, b] = [await uno.combinada(), await otro.combinada()];
+    await uno.abrir(); await otro.abrir(); await uno.cerrar();
+    assert.deepEqual([await uno.estadoVenta(a), await otro.estadoVenta(b)], ['CERRADA_VISIBLE', 'ABIERTA']);
+    assert.equal(await uno.estadoVenta(b), null, 'la tarifa de otro no se contesta');
+  }));
+});
+
+test('lo empezado antes de cerrar se entrega: Caja a medias, su reintento, el pago online y el aviso repetido', async () => {
+  await conEstudio(async (c) => {
+    const plan = await c.combinada();
+    await c.abrir();
+    const clave = idUnico('clave');
+    const v = await c.venta(plan, 'PENDIENTE_PAGO', clave);
+    assert.equal(v.error, null);
+    await c.bien(c.ajustar({ bonos_combinados_activo: false }));
+    // El mismo cobro, repetido por un doble toque: devuelve la venta que ya había, no un «no».
+    assert.equal((await c.venta(plan, 'PENDIENTE_PAGO', clave)).error, null);
+    await c.bien(admin.from('ventas_pos').update({ estado: 'PAGADA' }).eq('id', v.id));
+    const entrega = { studioId: c.studioId, ventaId: v.id };
+    assert.equal((await entregarVentaPOS(admin, entrega)).suscripcionesCreadas, 1);
+    assert.equal((await entregarVentaPOS(admin, entrega)).suscripcionesCreadas, 0);
+
+    const pago = `pi_${process.pid}${Date.now()}`.padEnd(27, '0');
+    const online = () => entregarPlanComprado(admin, {
+      sessionId: pago, studioId: c.studioId, planId: plan, socioId: c.socio, email: null, nombre: null, importeCobradoCentimos: 6900, paymentIntentId: pago, origenLead: null,
+    } as Parameters<typeof entregarPlanComprado>[1], {
+      notificar: async () => {}, enviarEmail: async () => {}, apuntarCaja: async () => {}, otorgarCreditos: async () => {}, renovar: async () => ({}), reevaluarEspera: async () => {},
+      sellar: async () => ({ ok: true }),
+    });
+    assert.ok((await online()).ok); assert.ok((await online()).ok);
+    const compras = await c.compras();
+    assert.deepEqual(compras.map((s) => [s.estado, s.sesiones_restantes, (s.bolsas as unknown[]).length]), Array(2).fill(['ACTIVA', 4, 2]));
+  });
+});
+
+test('lo ya comprado sigue entero con todo apagado: reactivar el periodo pagado, reservar, cancelar y subir de la lista de espera', async () => {
+  await conEstudio(async (c) => {
+    const plan = await c.combinada();
+    const sus = await c.comprar(plan, { estado: 'CANCELADA', sesiones_restantes: 4, fecha_fin: dia(20) });
+    await c.renovacion(sus, { es_renovacion: false, concepto: 'Compra', importe: 69, estado: 'COBRADO', fecha_cobro: HOY });
+    await c.bien(c.ajustar({ bonos_combinados_activo: false }));
+    await c.bien(c.reactivar(sus, 'PERIODO_PAGADO'));
+    const clase = (tipo: string, d: number, aforo = 10) => c.meter('sesiones', {
+      id: idUnico('ses'), studio_id: c.studioId, tipo_clase_id: tipo, aforo_maximo: aforo, inicio: `${dia(d)}T09:00:00Z`, fin: `${dia(d)}T09:50:00Z`,
+    });
+    const reservar = async (sesion: string, socio = c.socio) => {
+      const id = idUnico('res');
+      const { data, error } = await admin.rpc('reservar_plaza', { p_studio_id: c.studioId, p_sesion_id: sesion, p_socio_id: socio, p_reserva_id: id, p_suscripcion_id: 'elige-la-base' });
+      return { id, error: error?.message ?? null, estado: (data as { estado: string }[] | null)?.[0]?.estado };
+    };
+    const saldo = async () => (((await c.compras()).find((s) => s.id === sus)!.bolsas) as { restantes: number }[]).map((x) => x.restantes);
+    const una = await reservar(await clase(c.a, 1));
+    assert.deepEqual([una.error, una.estado, await saldo()], [null, 'CONFIRMADA', [1, 2]]);
+    await c.bien(admin.rpc('cancelar_reserva_plaza', { p_studio_id: c.studioId, p_reserva_id: una.id, p_socio_id: null, p_omitir_penalizacion: false }));
+    await c.bien(admin.rpc('devolver_sesion_bono_por_reserva', { p_studio_id: c.studioId, p_reserva_id: una.id }));
+    assert.deepEqual(await saldo(), [2, 2]);
+    const otra = await crearSocia(admin, c.studioId);
+    await c.comprar(plan, { socio_id: otra });
+    const llena = await clase(c.b, 3, 1);
+    const titular = await reservar(llena, otra), espera = await reservar(llena);
+    assert.deepEqual([titular.estado, espera.estado], ['CONFIRMADA', 'LISTA_ESPERA']);
+    await c.bien(admin.from('reservas').update({ estado: 'CANCELADA' }).eq('id', titular.id));
+    await c.bien(admin.rpc('promocionar_siguiente_espera', { p_studio_id: c.studioId, p_sesion_id: llena, p_plazo_minutos: 0 }));
+    assert.equal((await admin.from('reservas').select('estado').eq('id', espera.id).single()).data?.estado, 'CONFIRMADA');
+    assert.deepEqual(await saldo(), [2, 1]);
+  });
+});
+
+// ── Marcha atrás. Siempre en una transacción que se deshace; las demás pruebas usan estas tablas a la vez. ───────────────────────
+
+async function ensayar(guion: string): Promise<string> {
+  const sql = sqlLocal();
+  try {
+    await ddlSinBloquear(sql, `${guion}\ndo $$ begin raise exception 'ENSAYO_OK'; end $$;`);
+    return 'sin ENSAYO_OK';
+  } catch (e) { return (e as Error).message; } finally { await sql.end(); }
+}
+
+test('quitar la guardia con una tarifa publicada y la venta cerrada se para; quitar antes los bonos combinados, también', async () => {
+  await conEstudio(async (c) => {
+    const plan = await c.combinada();
+    assert.match(await ensayar(sqlDe(`${REVERTIR}revertir-venta.sql`)), /^VENTA_CERRADA: \d+ /);
+    assert.match(await ensayar(sqlDe(`${REVERTIR}revertir.sql`)), /^ORDEN: /);
+    assert.equal(await c.estadoVenta(plan), 'CERRADA_SIN_DECIDIR', 'la guardia sigue puesta');
+  });
+});
+
+test('ida, vuelta y otra vez ida: quitar las dos no deja nada suyo, y volver a ponerlas deja las funciones iguales', async () => {
+  const comprobar = (que: string, paso: string) => `do $$ begin if not (${que}) then raise exception '${paso}'; end if; end $$;`;
+  const PARCHEADAS = "('registrar_venta_pos', 'asignar_plan_completo', 'reactivar_suscripcion')";
+  const definiciones = `(select string_agg(pg_get_functiondef(p.oid), '' order by p.proname) from pg_proc as p where p.pronamespace = 'public'::regnamespace and p.proname in ${PARCHEADAS})`;
+  const suyo = `(select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('estado_venta_tarifa', 'studios_venta_bonos_combinados_trg', 'suscripcion_de_pago_unico', 'recibos_pago_unico_trg'))
+    + (select count(*) from pg_trigger where tgname in ('trg_studios_venta_bonos_combinados', 'trg_recibos_pago_unico_al_banco', 'trg_recibos_pago_unico_al_crear'))
+    + (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'studios' and column_name in ('bonos_combinados_venta_abierta', 'bonos_combinados_tarifa_cerrada', 'bonos_combinados_cobro_abierto'))`;
+  assert.equal(await ensayar([
+    // Las tarifas de las demás pruebas, con la venta abierta solo en esta transacción: si no, se pararía por ellas.
+    'lock table public.studios, public.planes_tarifa in share row exclusive mode;',
+    `update public.studios as s set bonos_combinados_activo = true, bonos_combinados_tarifa_cerrada = 'VISIBLES', bonos_combinados_cobro_abierto = 'RESPETAR', bonos_combinados_venta_abierta = true
+      where exists (select 1 from public.planes_tarifa as p where p.studio_id = s.id and p.tipo = 'BONO' and p.reparto_sesiones is not null);`,
+    `create temp table antes on commit drop as select ${definiciones} as texto;`,
+    comprobar(`${suyo} = 10`, 'no están las diez piezas'),
+    sqlDe(`${REVERTIR}revertir-venta.sql`), sqlDe(`${REVERTIR}revertir-remesa.sql`),
+    comprobar(`${suyo} = 0`, 'queda algo sin quitar'),
+    comprobar(`strpos(${definiciones}, 'estado_venta_tarifa') = 0`, 'queda un parche'),
+    sqlDe(REMESA), sqlDe(VENTA),
+    comprobar(`${suyo} = 10 and ${definiciones} = (select texto from antes)`, 'al volver a ponerlas no queda igual'),
+  ].join('\n')), 'ENSAYO_OK');
+});

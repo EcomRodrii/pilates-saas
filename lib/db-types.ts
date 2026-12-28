@@ -1296,6 +1296,12 @@ export interface RowStudios {
   pagos_modo_prueba_cambiado_por: string | null;
   // migr 20261228120000.
   bonos_combinados_activo: boolean | null;
+  // migr 20261228131000.
+  bonos_combinados_venta_abierta: boolean | null;
+  // migr 20261228131000.
+  bonos_combinados_tarifa_cerrada: string | null;
+  // migr 20261228131000.
+  bonos_combinados_cobro_abierto: string | null;
 }
 
 export interface RowSuscripciones {
@@ -7102,6 +7108,9 @@ export type StudiosInsert = {
   pagos_modo_prueba_cambiado_en?: string | null | null;
   pagos_modo_prueba_cambiado_por?: string | null | null;
   bonos_combinados_activo?: boolean | null | null;
+  bonos_combinados_venta_abierta?: boolean | null | null;
+  bonos_combinados_tarifa_cerrada?: string | null | null;
+  bonos_combinados_cobro_abierto?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7309,6 +7318,9 @@ export type StudiosUpdate = {
   pagos_modo_prueba_cambiado_en?: string | null | null;
   pagos_modo_prueba_cambiado_por?: string | null | null;
   bonos_combinados_activo?: boolean | null | null;
+  bonos_combinados_venta_abierta?: boolean | null | null;
+  bonos_combinados_tarifa_cerrada?: string | null | null;
+  bonos_combinados_cobro_abierto?: string | null | null;
 }
 
 export type SuscripcionesInsert = {

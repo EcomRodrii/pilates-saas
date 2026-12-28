@@ -84,6 +84,7 @@ test('un recibo de renovación que ya estuviera pendiente no se entrega para pag
   assert.equal(r.status, 409, JSON.stringify(r.cuerpo));
   assert.deepEqual([r.cuerpo.codigo, r.cuerpo.reciboId], ['BONO_DE_PAGO_UNICO', undefined]);
   assert.deepEqual(r.recibos, [DEBE]);
+  assert.match(String(r.cuerpo.error), /Antes de comprar otro, pregunta a tu estudio si ya tienes un pago/, 'no la manda a pagar otra vez');
 });
 
 test('con una cuota normal activa y un combinado más nuevo, renovar es la cuota; pidiendo el combinado, 409', async () => {

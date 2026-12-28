@@ -20,6 +20,8 @@ const FUSION: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2',
 const madrid = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d);
 const sumar = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const HOY = madrid(new Date());
+/** Encender no abre la venta. Los dos ajustes son de prueba: la decisión comercial está sin tomar. */
+const VENTA_ABIERTA = { bonos_combinados_tarifa_cerrada: 'VISIBLES', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: true };
 
 interface Ctx {
   studio: StudioFixture;
@@ -46,8 +48,9 @@ async function conEstudio(prueba: (c: Ctx) => Promise<void>, o: { activo?: boole
     assert.ok(!error, `${tabla}: ${error?.message}`);
   };
   try {
+    const activo = o.activo ?? true;
     const { error } = await admin.from('studios')
-      .update({ bonos_combinados_activo: o.activo ?? true, cancelacion_ventana_horas: 1 }).eq('id', studioId);
+      .update({ bonos_combinados_activo: activo, cancelacion_ventana_horas: 1, ...(activo ? VENTA_ABIERTA : {}) }).eq('id', studioId);
     assert.ok(!error, error?.message);
     const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc'), otra: idUnico('tc') };
     for (const [nombre, id] of Object.entries(tipos)) await meter('tipos_clase', { id, studio_id: studioId, nombre });
