@@ -5,7 +5,7 @@
 // todo lo demás se configura en el ordenador.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarCheck, CalendarOff, CalendarX, ChevronRight, Clock3, Store, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarOff, CalendarX, ChevronRight, Clock3, DoorOpen, Store, type LucideIcon } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { consecuenciasDelCierre, diasDeCierre, textoTrasCerrar } from '@/lib/cierres/dias-de-cierre';
 import { accionCierre, lineaCierre, repartirCierres, type CierreGuardado } from '@/lib/cierres/quitar-cierre';
@@ -22,6 +22,7 @@ import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { fechaCorta } from '@/lib/student/formato';
 import { hoyEnEstudio } from '@/lib/utils';
 import { AccesoConQr } from './AccesoConQr';
+import { Salas } from './Salas';
 import { useManager } from './contexto';
 import Link from './enlace';
 import { FilaElegir, FilaTexto, FormularioDeHoja, Grupo, textoFalta } from './formulario';
@@ -30,7 +31,7 @@ import { hayKiosco, KIOSCO } from './pestanas';
 import { Seccion } from './piezas';
 import { EMPUJE } from './recorrido';
 
-type Cual = 'datos' | 'horario' | 'cierres';
+type Cual = 'datos' | 'horario' | 'cierres' | 'salas';
 
 export function TuEstudio() {
   const { sesion } = useManager();
@@ -50,6 +51,7 @@ export function TuEstudio() {
       <Seccion titulo="Tu estudio" plana>
         {propietaria && <Fila Icono={Store} texto="Datos del estudio" alPulsar={() => abrir('datos')} />}
         {sede && <Fila Icono={Clock3} texto="Horario" alPulsar={() => abrir('horario')} />}
+        {sede && <Fila Icono={DoorOpen} texto="Salas" alPulsar={() => abrir('salas')} />}
         {sede && <Fila Icono={CalendarOff} texto="Cerrar el centro" alPulsar={() => abrir('cierres')} />}
         {propietaria && <AccesoConQr />}
         {hayKiosco(sesion) && (
@@ -68,6 +70,9 @@ export function TuEstudio() {
       </HojaCompleta>
       <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={cerrar}>
         {hoja.cual === 'horario' && <Horario key={hoja.vez} alGuardar={guardado} />}
+      </HojaCompleta>
+      <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={cerrar} textoCerrar="Cerrar">
+        {hoja.cual === 'salas' && <Salas key={hoja.vez} alGuardar={guardado} />}
       </HojaCompleta>
       <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={cerrar} textoCerrar="Cerrar">
         {hoja.cual === 'cierres' && <Cierres key={hoja.vez} />}
