@@ -84,6 +84,8 @@ const RPCS_BASE: Record<string, Rpc> = {
     return { data: null, error: null };
   },
   guardar_cuenta_stripe_webhook: () => ({ data: null, error: null }),
+  // Las tarifas del arnés se venden. La guardia cerrada, `null` y el error se prueban en venta-tarifa.test.ts.
+  estado_venta_tarifa: () => ({ data: 'ABIERTA', error: null }),
 };
 
 function baseEstudio(extra: Record<string, Record<string, unknown>[]> = {}, socia: Record<string, unknown> = {}, rpcs: Record<string, Rpc> = {}): BaseMemoria {
