@@ -78,6 +78,7 @@ import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apert
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -507,6 +508,10 @@ export async function POST(req: NextRequest) {
     }
     if (!plan.activo) {
       return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible' }, { status: 409 }));
+    }
+    const sinVenta = await rechazoDeVenta(admin, body.studioId, body.planId);
+    if (sinVenta) {
+      return conCorsWidget(req, NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status }));
     }
     // La identidad de la socia sale del JWT verificado, nunca del body — mismo
     // criterio que /api/public/checkout-embebido (auditoría 19-ago, c5539af3).
