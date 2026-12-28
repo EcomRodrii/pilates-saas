@@ -9,6 +9,7 @@ import { prepararCobroNuevo } from '@/lib/pos/cobro-del-estudio';
 import { preparadorDeStripe, soltarPagosEnMarchaAntesDeCobrar } from '@/lib/cobros/antes-de-cobrar-a-mano-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { renovacionDePagoUnico } from '@/lib/billing/recibo-pago-unico';
+import { pagoPrevioDelRecibo } from '@/lib/billing/pago-previo-recibo';
 import { MENSAJE_RECIBO_COBRANDOSE_CON_METODO_GUARDADO } from '@/lib/billing/cobro-off-session-marca';
 import { bizumPermitidoPara, MENSAJE_BIZUM_EN_CUOTA } from '@/lib/billing/bizum-permitido';
 import { tipoDePlanDelRecibo } from '@/lib/billing/tipo-plan-de-recibo';
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: recibo } = await admin.from('recibos')
-    .select('id, concepto, importe, estado, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, checkout_session_id, cobro_mostrador_pi, cobro_off_session_clave, entrega_tipo, suscripcion_id, es_renovacion')
+    .select('id, concepto, importe, estado, importe_devuelto, reembolso_stripe_id, reembolso_solicitado_en, checkout_session_id, cobro_mostrador_pi, cobro_off_session_clave, entrega_tipo, suscripcion_id, es_renovacion, stripe_payment_intent_id, cobro_mostrador_checkout_session_id')
     .eq('id', reciboId).eq('studio_id', sesion.studioId)
     .maybeSingle();
   if (!recibo) return NextResponse.json({ error: 'No encontramos ese recibo' }, { status: 404 });
@@ -89,9 +90,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No hemos podido comprobar ese bono. Inténtalo en un momento.' }, { status: 503 });
     }
     if (pagoUnico) {
+      // «Véndele uno nuevo» solo si no hay un pago anterior que pueda haber cobrado o cobrar.
+      const previo = await pagoPrevioDelRecibo(admin, sesion.studioId, reciboId, recibo, req.nextUrl.origin);
+      const error = previo === 'pagado' ? 'Ya hay un pago cobrado en este recibo. No cobres otra vez ni le vendas otro: revísalo en Cobros.'
+        : previo === 'pendiente' ? 'Hay un pago empezado en este recibo. No cobres ni le vendas otro hasta saber en qué queda.'
+        : previo === 'incierto' ? 'No hemos podido comprobar si ya hay un pago en este recibo. No le vendas otro todavía: compruébalo en un momento.'
+        : 'Este bono es de pago único: no se renueva. Véndele uno nuevo.';
+      const sinPago = previo === 'ninguno' || previo === 'fallido';
       return NextResponse.json(
-        { error: 'Este bono es de pago único: no se renueva. Véndele uno nuevo.', codigo: 'BONO_DE_PAGO_UNICO' },
-        { status: 409 },
+        { error, codigo: sinPago ? 'BONO_DE_PAGO_UNICO' : 'PAGO_PREVIO_SIN_RESOLVER' },
+        { status: previo === 'incierto' ? 503 : 409 },
       );
     }
   }
