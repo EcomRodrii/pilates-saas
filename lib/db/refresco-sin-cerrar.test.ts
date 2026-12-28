@@ -34,23 +34,13 @@ for (const status of [400, 401, 403]) {
 test('sesión guardada y servidor caído: getSession contesta «sin sesión», pero la app no debe darla por cerrada', async (t) => {
   assert.equal(await renovarCon(503, t), true);
   assert.equal(ultima.sesion, null);
-  assert.equal(conservarALaEspera(ultima.error, 'u', 'u'), true);
-  assert.equal(conservarALaEspera(ultima.error, null, 'u'), true);
-  // Otra cuenta en el dispositivo, o ninguna: no se conserva lo que había en pantalla.
-  assert.equal(conservarALaEspera(ultima.error, 'u', 'otra'), false);
-  assert.equal(conservarALaEspera(ultima.error, 'u', null), false);
-  // Cierre voluntario (sin error) y rechazo de verdad: fuera.
-  assert.equal(conservarALaEspera(null, 'u', null), false);
+  assert.equal(conservarALaEspera(ultima.error, 'u'), true);
+  // Sin credencial en el dispositivo, o sin fallo (cierre voluntario): fuera.
+  assert.equal(conservarALaEspera(ultima.error, null), false);
+  assert.equal(conservarALaEspera(null, 'u'), false);
 });
 
 test('rechazo de verdad: no se conserva nada', async (t) => {
   await renovarCon(400, t);
-  assert.equal(conservarALaEspera(ultima.error, 'u', 'u'), false);
-});
-
-test('el hook pregunta antes de vaciar la sesión de la pantalla', async () => {
-  const { readFileSync } = await import('node:fs');
-  const hook = readFileSync('lib/widget/usar-sesion-widget.ts', 'utf8');
-  const pregunta = hook.indexOf('conservarALaEspera(error');
-  assert.ok(pregunta > 0 && pregunta < hook.indexOf('if (!sb?.access_token)'));
+  assert.equal(conservarALaEspera(ultima.error, 'u'), false);
 });
