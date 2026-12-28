@@ -27,6 +27,8 @@ const cacheSocia = new CacheSesion<SociaSesion | null>(30_000);
 // Acaba de crearse su ficha (al reservar): todas las instancias montadas vuelven a preguntar.
 // Comparten el vuelo forzado, así que es una sola petición.
 const alCrearFicha = new Set<() => unknown>();
+/** Quién ya gastó su renovación por un 401 en este episodio. De módulo: varias instancias no rotan el token cada una. */
+const renovadas = new Set<string>();
 export function avisarFichaCreada(): Promise<unknown> {
   return Promise.all([...alCrearFicha].map((f) => f()));
 }
@@ -163,12 +165,21 @@ export function useSesionWidget(slug: string, baseUrl = '') {
           // otro dispositivo): el servidor manda, y lo dice con su código.
           const r = await res.json().catch(() => null) as { codigo?: string } | null;
           if (r?.codigo === CODIGO_SEGUNDO_PASO) throw new SegundoPasoPendiente();
-          const renovada = await credencialesPortal.recuperar({ forzar: true });
-          if (!renovada.ok && renovada.motivo === 'ninguna') throw new SinSesion();
+          // Un 401 que llega tarde (ya cerró sesión o entró otra persona) no toca la credencial de nadie.
+          if (atrasada() || personaEnElDispositivo() !== cuenta) throw new Recuperando();
+          if (!renovadas.has(cuenta)) {
+            renovadas.add(cuenta);
+            const renovada = await credencialesPortal.recuperar({ forzar: true });
+            if (!renovada.ok) {
+              renovadas.delete(cuenta);
+              if (renovada.motivo === 'ninguna') throw new SinSesion();
+            }
+          }
         }
         if (res.status === 404) throw new SinFicha();
         // 429, 5xx u otra respuesta: no dice que no tenga ficha.
         if (!res.ok) throw new Recuperando();
+        renovadas.delete(cuenta);
         return await res.json().catch(() => { throw new Recuperando(); }) as SociaSesion;
       }, Date.now(), forzar);
       if (atrasada()) return;
@@ -196,7 +207,7 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       // auth-js emite SIGNED_IN en CADA vuelta de pestaña, no solo al entrar:
       // no se fuerza. Otra persona tiene otra clave (userId) → falla la caché
       // sola; la misma persona la aprovecha. SIGNED_OUT vacía todo.
-      if (event === 'SIGNED_OUT') { generacionRef.current += 1; recordadas.clear(); cacheSocia.vaciar(); resolver(); }
+      if (event === 'SIGNED_OUT') { generacionRef.current += 1; renovadas.clear(); recordadas.clear(); cacheSocia.vaciar(); resolver(); }
       else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') resolver();
       // Acaba de escribir el código de la app: la sesión sube a `aal2` y emite
       // este evento, no SIGNED_IN. Lo que hubiera en caché era de antes.

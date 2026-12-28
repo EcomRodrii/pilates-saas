@@ -129,3 +129,50 @@ test('credencial revocada (401 y la renovación rechazada): fuera', async (t) =>
   const s = (await montar('r1'))();
   assert.deepEqual([s.socia, s.autenticado, s.isLoading], [null, false, false]);
 });
+
+const no401 = () => Response.json({}, { status: 401 });
+const contarRenovaciones = () => {
+  const n = { veces: 0 };
+  G.__f.alRecuperar = () => { n.veces += 1; return { ok: true, token: 'tk2' }; };
+  return n;
+};
+
+test('401 que persiste tras renovar: una sola renovación, también con varias instancias; al volver a ir bien se rearma', async (t) => {
+  let mal = true;
+  preparar(t, () => (mal ? no401() : ficha()));
+  mundo.quien = 'cora';
+  const n = contarRenovaciones();
+  const una = await montar('x1');
+  const refrescarUna = una().refrescar;
+  await refrescarUna(); await refrescarUna();
+  const otra = await montar('x2');
+  await otra().refrescar();
+  assert.equal(n.veces, 1);
+  assert.equal(otra().isLoading, true);
+  mal = false; await otra().refrescar();
+  mal = true; await otra().refrescar();
+  assert.equal(n.veces, 2);
+});
+
+test('renovación sin red ante un 401: se vuelve a intentar', async (t) => {
+  preparar(t, no401);
+  mundo.quien = 'dani';
+  let veces = 0;
+  G.__f.alRecuperar = () => { veces += 1; return { ok: false, motivo: 'sin-red' }; };
+  const ver = await montar('x3');
+  await ver().refrescar();
+  assert.equal(veces, 2);
+});
+
+for (const [n, cambiar] of [['cierre de sesión', () => { Object.assign(mundo, { token: null, quien: null }); mundo.alOir('SIGNED_OUT'); }], ['cambio de cuenta', () => { mundo.quien = 'eva'; }]] as const) {
+  test(`401 que llega tarde, tras ${n}: no renueva nada`, async (t) => {
+    let soltar!: (r: Response) => void;
+    preparar(t, () => new Promise<Response>((r) => { soltar = r; }));
+    mundo.quien = `f-${n}`;
+    const veces = contarRenovaciones();
+    await montar(`y-${n}`);
+    cambiar(); await reposo();
+    soltar(no401()); await reposo();
+    assert.equal(veces.veces, 0);
+  });
+}
