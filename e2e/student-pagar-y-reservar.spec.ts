@@ -422,14 +422,84 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.checkout, 'el mismo cobro: no se crea otro').toHaveLength(1);
   });
 
-  test('«atrás» cierra la hoja y deja en la ficha', async ({ page }) => {
+  // El historial de verdad, con el router de Next: una entrada mientras la hoja está abierta, y ninguna de más.
+  const largo = (page: Page) => page.evaluate(() => window.history.length);
+  const hojaPago = (page: Page) => page.locator('.opciones-pago');
+
+  test('⚠️ «atrás» y la X cierran la hoja, dejan en la ficha y no acumulan entradas', async ({ page }) => {
     await montar(page);
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
     await abrirPago(page);
-    await expect(page.locator('.opciones-pago')).toBeVisible({ timeout: 30_000 });
+    await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
     const direccion = page.url();
+    const abierta = await largo(page);
+
     await page.goBack();
-    await expect(page.locator('.opciones-pago')).toHaveCount(0);
+    await expect(hojaPago(page)).toHaveCount(0);
     expect(page.url()).toBe(direccion);
+
+    for (const cerrar of ['X', 'atrás', 'X']) {
+      await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+      await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
+      expect(await largo(page)).toBe(abierta);
+      if (cerrar === 'X') await page.getByRole('button', { name: 'Cerrar' }).click();
+      else await page.goBack();
+      await expect(hojaPago(page)).toHaveCount(0);
+      expect(page.url()).toBe(direccion);
+    }
+    // Cerrada la hoja, un solo «atrás» sale de la ficha.
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
+  });
+
+  test('⚠️ con la hoja del código encima, «atrás» cierra solo esa; la opción, el descuento y la casilla siguen', async ({ page }) => {
+    await montar(page, { opciones: () => ({ body: OK_OPCIONES }) });
+    await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: true, descuento: 3 })));
+    await abrirPago(page);
+    await page.locator('.opciones-pago [data-plan="plan-bono"]').click({ timeout: 30_000 });
+    await page.locator('.reserva__campo').click();
+    const campo = page.getByLabel('Código promocional');
+    await expect(campo).toBeVisible();
+    await page.goBack();
+    await expect(campo).toHaveCount(0);
+    await expect(page.locator('.opciones-pago [data-plan="plan-bono"] input')).toBeChecked();
+  });
+
+  test('⚠️ con el pago en curso «atrás» no cierra; al salir por «Ver mi reserva», un «atrás» vuelve a la ficha y otro sale', async ({ page }) => {
+    let confirmada = false;
+    await montar(page, { estado: () => ({ body: confirmada ? { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } : { estado: 'en_proceso' } }) });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await abrirPago(page);
+    const direccion = page.url();
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    for (let i = 0; i < 2; i++) {
+      await page.goBack();
+      await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible();
+      expect(page.url()).toBe(direccion);
+    }
+    confirmada = true;
+    await adelantar(page, 2);
+    await page.getByRole('link', { name: 'Ver mi reserva' }).click({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/mis-reservas/);
+    await page.goBack();
+    await expect(page).toHaveURL(direccion);
+    await expect(hojaPago(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
+  });
+
+  test('recargar con la hoja abierta no deja una ficha repetida detrás', async ({ page }) => {
+    await montar(page);
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await abrirPago(page);
+    await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
+    const direccion = page.url();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /^Reservar clase$/ }).first()).toBeVisible({ timeout: 45_000 });
+    await expect.poll(() => page.evaluate(() => !!(window.history.state as { hojaAbierta?: boolean } | null)?.hojaAbierta)).toBe(false);
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
   });
 
   test('elegir el bono: el cobro lleva ESE plan', async ({ page }) => {

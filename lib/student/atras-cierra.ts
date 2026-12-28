@@ -9,24 +9,27 @@ export interface Ventana {
   removeEventListener(tipo: 'popstate', f: () => void): void;
 }
 
-const marcada = (v: Ventana) => !!(v.history.state as Record<string, unknown> | null)?.[MARCA];
+export const marcada = (v: Ventana) => !!(v.history.state as Record<string, unknown> | null)?.[MARCA];
 
-export function atarAtras(v: Ventana, { alCerrar, bloqueada }: { alCerrar: () => void; bloqueada: () => boolean }) {
+export function atarAtras(v: Ventana, { alCerrar, retiene }: { alCerrar: () => void; retiene: () => boolean }) {
   // Se conserva lo que haya en el estado: el router guarda ahí lo suyo.
   const marcar = () => v.history.pushState({ ...(v.history.state as object | null), [MARCA]: true }, '');
   if (!marcada(v)) marcar();
+  // Que hay una entrada nuestra se recuerda aquí y no se lee del historial: cualquier navegación o refresco del
+  // router reescribe el estado de la entrada y se llevaría la marca, pero la entrada sigue estando.
+  let puesta = true;
   let cerrando = false;
   const atras = () => {
     cerrando = false;
-    // Con un pago en marcha no se cierra: se repone la entrada.
-    if (bloqueada()) marcar();
-    else alCerrar();
+    // La hoja se queda con este «atrás» (pago en marcha, o una hoja encima): se repone la entrada.
+    if (retiene()) marcar();
+    else { puesta = false; alCerrar(); }
   };
   v.addEventListener('popstate', atras);
   return {
     cerrar() {
       if (cerrando) return; // dos toques seguidos no retroceden dos veces
-      if (!marcada(v)) { alCerrar(); return; }
+      if (!puesta) { alCerrar(); return; }
       cerrando = true;
       v.history.back();
     },

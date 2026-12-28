@@ -1,16 +1,27 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { atarAtras } from '@/lib/student/atras-cierra';
+import { atarAtras, marcada } from '@/lib/student/atras-cierra';
 
-/** Mientras `abierta`, «atrás» llama a `cerrar` en vez de salir. Devuelve el cierre que usan la X y Escape. */
-export function useAtrasCierra(abierta: boolean, cerrar: () => void, bloqueada: { readonly current: boolean }): () => void {
+/**
+ * Mientras `abierta`, «atrás» llama a `cerrar` en vez de salir. Devuelve el cierre que usan la X y Escape.
+ * `retiene` es de la hoja: devuelve true cuando ese «atrás» no debe cerrarla.
+ */
+export function useAtrasCierra(abierta: boolean, cerrar: () => void, retiene: { readonly current: () => boolean }): () => void {
   const alCerrar = useRef(cerrar);
   useEffect(() => { alCerrar.current = cerrar; });
+  // Recargar con la hoja abierta deja su entrada con la hoja ya cerrada: se retrocede sobre ella, que es la misma
+  // ficha, para que no haya que pulsar «atrás» dos veces.
+  const mirado = useRef(false);
+  useEffect(() => {
+    if (mirado.current) return;
+    mirado.current = true;
+    if (!abierta && marcada(window)) window.history.back();
+  }, [abierta]);
   const atado = useRef<ReturnType<typeof atarAtras> | null>(null);
   useEffect(() => {
     if (!abierta) return;
-    const a = atarAtras(window, { alCerrar: () => alCerrar.current(), bloqueada: () => bloqueada.current });
+    const a = atarAtras(window, { alCerrar: () => alCerrar.current(), retiene: () => retiene.current() });
     atado.current = a;
     return () => { a.soltar(); atado.current = null; };
-  }, [abierta, bloqueada]);
+  }, [abierta, retiene]);
   return useCallback(() => { if (atado.current) atado.current.cerrar(); else alCerrar.current(); }, []);
 }

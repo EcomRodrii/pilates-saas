@@ -44,7 +44,7 @@ const cuota = { tipo: 'cuota', planId: 'c', nombre: 'Mensual', importe: 89, sesi
 
 function montarHoja({ conCondiciones = false } = {}) {
   const pedidos: { codigo: string; subtotal: number; responder: (r: unknown) => void }[] = [];
-  const bloqueos: boolean[] = [];
+  const atrasRef = { current: () => false };
   let cierres = 0;
   const simulados: Record<string, Record<string, unknown>> = {
     react,
@@ -78,7 +78,7 @@ function montarHoja({ conCondiciones = false } = {}) {
     slug: 'a', studioId: 'st', socioId: 'so', spotId: null, planes: [], stripeAccountId: 'acct',
     clase: { id: 'ses', nombre: 'Reformer', fecha: '2030-01-01', hora: '10:00' },
     textosLegales: conCondiciones ? { politicaPrivacidad: 'p', terminosServicio: 't' } : null,
-    onCerrar: () => { cierres++; }, onBloqueo: (b: boolean) => { bloqueos.push(b); },
+    onCerrar: () => { cierres++; }, atrasRef,
   };
   const m = { n: 0, huecos: [] as unknown[], efectos: [] as (() => void)[], sucio: false };
   let arbol: unknown;
@@ -108,7 +108,7 @@ function montarHoja({ conCondiciones = false } = {}) {
   const uno = (si: (n: Nodo) => boolean) => { const n = todos(arbol).find(si); assert.ok(n, 'no está en pantalla'); return n; };
 
   return {
-    pedidos, bloqueos, cierres: () => cierres,
+    pedidos, atrasRef, cierres: () => cierres,
     async asentar() { for (let i = 0; i < 5; i++) { await new Promise((r) => setImmediate(r)); pintar(); } },
     hay: (n: string) => todos(arbol).some((x) => nombre(x) === n),
     nodo: (n: string) => uno((x) => nombre(x) === n),
@@ -200,7 +200,7 @@ test('con condiciones del estudio no se confirma sin la casilla, también tras c
   assert.equal(h.boton().disabled, true);
 });
 
-test('con el pago en curso no se cambia de opción ni se cierra, y se avisa a quien la abrió', async () => {
+test('con el pago en curso no se cambia de opción ni se cierra, tampoco con «atrás»', async () => {
   const h = montarHoja();
   await h.asentar();
   h.ponerTarjeta(() => new Promise(() => {}));
@@ -210,7 +210,7 @@ test('con el pago en curso no se cambia de opción ni se cierra, y se avisa a qu
   assert.equal((h.nodo('Sheet').props.completa as { sinCerrar: boolean }).sinCerrar, true);
   (h.nodo('Sheet').props.onClose as () => void)();
   assert.equal(h.cierres(), 0);
-  assert.equal(h.bloqueos.at(-1), true);
+  assert.equal(h.atrasRef.current(), true);
 });
 
 function historial() {
@@ -231,13 +231,15 @@ function historial() {
 test('«atrás» cierra la hoja sin salir, la X no deja entradas de más y con un pago en curso no cierra', () => {
   const { v, pila } = historial();
   let cerradas = 0, bloqueada = false;
-  const a = atarAtras(v, { alCerrar: () => { cerradas++; }, bloqueada: () => bloqueada });
+  const a = atarAtras(v, { alCerrar: () => { cerradas++; }, retiene: () => bloqueada });
   assert.equal(pila.length, 2);
   assert.equal((pila[1] as { delRouter: number }).delRouter, 1, 'se conserva lo que guardaba el router');
   bloqueada = true;
   v.history.back();
   assert.deepEqual([cerradas, pila.length], [0, 2]);
   bloqueada = false;
+  // Un refresco del router reescribe la entrada y se lleva la marca: cerrar sigue consumiéndola.
+  pila[1] = { delRouter: 2 };
   a.cerrar();
   assert.deepEqual([cerradas, pila.length], [1, 1]);
   a.soltar();

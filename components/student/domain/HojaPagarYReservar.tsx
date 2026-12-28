@@ -75,7 +75,7 @@ const totalDe = (o: OpcionDeClase, descuento: number) => (o.gratis ? 0 : Math.ma
 
 export function HojaPagarYReservar({
   slug, studioId, socioId, clase, spotId, planes, stripeAccountId, textosLegales, onCerrar, onReservada,
-  onSesionCaducada, onSegundoPaso, hrefPagos, hrefMisReservas, hrefMensajes, onBloqueo,
+  onSesionCaducada, onSegundoPaso, hrefPagos, hrefMisReservas, hrefMensajes, atrasRef,
 }: {
   /** El estudio, para apuntarla a la lista de espera tras comprar el bono (la reserva de siempre). */
   slug: string;
@@ -97,8 +97,8 @@ export function HojaPagarYReservar({
   hrefPagos: string;
   hrefMisReservas: string;
   hrefMensajes: string;
-  /** Con un pago en marcha no se cierra: quien la abre lo necesita para «atrás». */
-  onBloqueo?: (bloqueada: boolean) => void;
+  /** «Atrás» del navegador: aquí se deja dicho si la hoja se lo queda (devuelve true) en vez de cerrarse. */
+  atrasRef?: { current: () => boolean };
 }) {
   const condicionesListas = useCondicionesAlAbrir(onCerrar);
   const [estado, setEstado] = useState<Fase>({ fase: 'comprobando' });
@@ -378,7 +378,15 @@ export function HojaPagarYReservar({
   const puedeSeguir = puedeConfirmar({ op, hayCondiciones: !!textosLegales, acepta, dicho: codigoDicho });
   const conOpciones = !!opciones && !(sinCobro && !opciones.some((o) => o.gratis));
 
-  useEffect(() => { onBloqueo?.(bloqueada); }, [bloqueada, onBloqueo]);
+  useEffect(() => {
+    if (!atrasRef) return;
+    atrasRef.current = () => {
+      if (bloqueada) return true;
+      if (pidiendoCodigo) { setPidiendoCodigo(false); return true; }
+      return false;
+    };
+    return () => { atrasRef.current = () => false; };
+  }, [atrasRef, bloqueada, pidiendoCodigo]);
 
   // Al cambiar de opción, el código se vuelve a preguntar para su importe: hasta entonces no se enseña descuento ni se
   // puede confirmar. Una respuesta que llega para una opción que ya no está elegida se descarta.
@@ -547,7 +555,7 @@ export function HojaPagarYReservar({
               <h3>{estado.titulo}</h3>
               <p role="alert" className="note note--warn">{estado.mensaje}</p>
               <div className="reserva__botones">
-                {estado.impago && <Link href={hrefPagos} className="btn btn--primary" style={{ flex: 1 }}>Pagar lo pendiente</Link>}
+                {estado.impago && <Link replace href={hrefPagos} className="btn btn--primary" style={{ flex: 1 }}>Pagar lo pendiente</Link>}
                 <Button variant="secondary" full={!estado.impago} onClick={onCerrar}>Cerrar</Button>
               </div>
             </section>
@@ -733,7 +741,7 @@ function Desenlace({ d, cobrado, clase, onCerrar, hrefMisReservas, hrefMensajes,
         <Sello />
         <h3 className="t-title" style={{ marginTop: 14 }}>Reservada</h3>
         <p className="t-meta" data-testid="reserva-pagada-confirmada" style={{ marginTop: 6 }}>{clase.nombre} · {fechaLarga(clase.fecha)} · {clase.hora}</p>
-        <Link href={hrefMisReservas} className="btn btn--primary" style={{ display: 'flex', marginTop: 14 }}>Ver mi reserva</Link>
+        <Link replace href={hrefMisReservas} className="btn btn--primary" style={{ display: 'flex', marginTop: 14 }}>Ver mi reserva</Link>
         <Button full variant="secondary" onClick={onCerrar} style={{ marginTop: 8 }}>Cerrar</Button>
       </div>
     );
@@ -775,8 +783,8 @@ function Desenlace({ d, cobrado, clase, onCerrar, hrefMisReservas, hrefMensajes,
       <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
         {d.tipo === 'bono-sin-apuntar' && <Button onClick={onApuntar} style={{ flex: 1 }}>Intentar apuntarme</Button>}
         {d.tipo === 'tarda' || d.tipo === 'fallida' || d.tipo === 'bono-tarda'
-          ? <Link href={hrefMensajes} className="btn btn--secondary" style={{ flex: 1 }}>Escribir al estudio</Link>
-          : <Link href={hrefMisReservas} className="btn btn--secondary" style={{ flex: 1 }}>Mis reservas</Link>}
+          ? <Link replace href={hrefMensajes} className="btn btn--secondary" style={{ flex: 1 }}>Escribir al estudio</Link>
+          : <Link replace href={hrefMisReservas} className="btn btn--secondary" style={{ flex: 1 }}>Mis reservas</Link>}
         <Button variant="secondary" onClick={onCerrar}>Cerrar</Button>
       </div>
     </div>
