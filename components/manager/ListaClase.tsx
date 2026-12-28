@@ -25,7 +25,6 @@ import { estadoClase } from '@/lib/gestion/agenda-reglas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { HojaAforo } from './HojaAforo';
-import { HojaTipo } from './HojaTipo';
 import { AnadirPersona } from './AnadirPersona';
 import { QuienLaDa } from './QuienLaDa';
 import { SinPlaza } from './SinPlaza';
@@ -69,7 +68,7 @@ export function ListaClase() {
   const [mover, setMover] = useState(false);
   const [aforo, setAforo] = useState(false);
   const [editar, setEditar] = useState(false);
-  const [cambiarTipo, setCambiarTipo] = useState(false);
+  const [tipoNoSeCambia, setTipoNoSeCambia] = useState(false);
   const quienLaDa = useRef<{ abrir: () => void }>(null);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
@@ -392,18 +391,23 @@ export function ListaClase() {
           alCerrar={() => setEditar(false)}
           acciones={[
             { texto: 'Día, hora, duración y sala', alElegir: () => setMover(true) },
-            { texto: 'Tipo de clase', alElegir: () => setCambiarTipo(true) },
+            { texto: 'Tipo de clase', alElegir: () => setTipoNoSeCambia(true) },
             ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
             ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
           ]}
         />
       )}
 
+      {/* Desactivado: el tipo decide con qué bono se paga y no hay forma de ver un pago a medias de esta clase. */}
       {equipo && (
-        <HojaTipo
-          clase={cambiarTipo ? { sesionId, titulo: `${clase.tipo} · ${sub}`, tipo: clase.tipo, conReservas: data.alumnas.length + (data.espera?.length ?? 0) + (data.porAprobar?.length ?? 0) > 0 } : null}
-          alCerrar={() => setCambiarTipo(false)}
-          alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
+        <HojaAcciones
+          confirmar
+          abierta={tipoNoSeCambia}
+          titulo="El tipo no se cambia desde el móvil"
+          sub="El tipo decide con qué bono se paga y puede haber un pago a medias. Por ahora, si la clase no tiene reservas, cancélala y crea otra."
+          textoCerrar="Entendido"
+          alCerrar={() => setTipoNoSeCambia(false)}
+          acciones={[]}
         />
       )}
 

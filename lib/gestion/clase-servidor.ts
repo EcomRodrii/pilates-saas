@@ -280,41 +280,6 @@ export async function cambiarAforoClaseGestion(
   return pedir(ahora);
 }
 
-export type ResultadoTipoClase =
-  | { ok: true; sesionId: string; sinCambios: boolean }
-  | { ok: false; status: 404 | 409; error: string };
-
-const ERRORES_TIPO: Record<string, [404 | 409, string]> = {
-  SESION_NO_ENCONTRADA: [404, 'Esa clase ya no existe.'],
-  SESION_CANCELADA: [409, 'Esa clase está cancelada.'],
-  SESION_EMPEZADA: [409, 'Esta clase ya ha empezado: no se cambia.'],
-  TIPO_NO_ENCONTRADO: [404, 'Ese tipo de clase ya no está disponible.'],
-  CON_RESERVAS: [409, 'Esta clase tiene reservas y el tipo decide con qué bono se paga: no se cambia. Cancélala y crea otra, o quita antes las reservas.'],
-};
-
-/**
- * Cambia el tipo (el nombre) de UNA clase. Todo lo decide `public.cambiar_tipo_clase_gestion` en una transacción bajo el
- * cerrojo de la clase que usa `reservar_plaza`. Sin esa función en la base NO se cambia: no hay forma segura de hacerlo
- * desde aquí sin que una reserva pueda descontar el bono del tipo equivocado.
- */
-export async function cambiarTipoClaseGestion(
-  p: { studioId: string; sesionId: string; tipoClaseId: string },
-): Promise<ResultadoTipoClase> {
-  const admin = adminOLanza();
-  const { data, error } = await conReintentoPorInterbloqueo(() => admin.rpc('cambiar_tipo_clase_gestion', {
-    p_studio_id: p.studioId, p_sesion_id: p.sesionId, p_tipo_clase_id: p.tipoClaseId,
-  }));
-  if (error) {
-    if (error.code === 'PGRST202') {
-      return { ok: false, status: 409, error: 'Cambiar el tipo de clase todavía no está disponible desde el móvil. Hazlo desde el panel en el ordenador.' };
-    }
-    const conocido = Object.entries(ERRORES_TIPO).find(([codigo]) => (error.message ?? '').includes(codigo));
-    if (conocido) return { ok: false, status: conocido[1][0], error: conocido[1][1] };
-    throw error;
-  }
-  return { ok: true, sesionId: p.sesionId, sinCambios: data === false };
-}
-
 const ESTADOS_ACTIVOS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];
 /** Asistencia ya registrada (check-in anticipado, «Ha venido», «No vino»): en una clase futura que se cancela se CORRIGE. */
 const ESTADOS_ASISTENCIA = ['ASISTIDA', 'NO_ASISTIO'];

@@ -432,9 +432,6 @@ export const crearClasePuntualGestion = (
 export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string; duracionMin?: number; soloEsta?: true }) =>
   escribirClase({ accion: 'mover', ...c });
 
-export const cambiarTipoClaseGestionCliente = (c: { sesionId: string; tipoClaseId: string }) =>
-  escribirClase({ accion: 'tipo', ...c });
-
 export type ResultadoAforo =
   | { ok: true; aforo: number; anterior: number; ocupadas: number; enEspera: number; sinCambios: boolean }
   | { ok: false; error: string; sesionCaducada?: boolean; requiereConfirmacion?: { ocupadas: number; aforo: number; capacidadSala: number | null } };

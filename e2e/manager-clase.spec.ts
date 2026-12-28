@@ -140,25 +140,20 @@ test('«Editar clase» reúne día, hora, duración, sala, tipo y aforo, y en un
 
   await page.getByRole('button', { name: 'Editar clase' }).tap();
   await menu.getByRole('button', { name: 'Tipo de clase' }).tap();
-  const tipos = page.getByRole('dialog', { name: 'Tipo de clase' });
-  await expect(tipos).toContainText('La hora, la duración y el aforo no cambian.');
-  await foto(page, 'editar-3-tipo');
-  await tipos.getByRole('list').getByRole('button').first().tap();
-  await expect.poll(() => peticiones.length).toBe(2);
-  expect(peticiones[1]).toEqual({ accion: 'tipo', sesionId: 'c-futura', tipoClaseId: 't2' });
+  const aviso = page.getByRole('dialog', { name: 'El tipo no se cambia desde el móvil' });
+  await expect(aviso).toContainText('puede haber un pago a medias');
+  await foto(page, 'editar-3-tipo-desactivado');
+  await aviso.getByRole('button', { name: 'Entendido' }).tap();
+  await expect(aviso).toBeHidden();
+  expect(peticiones).toHaveLength(1);
 });
 
-test('una futura sin reservas y una con reservas tienen «Editar clase»; con reservas el tipo se explica y no se ofrece', async ({ page }) => {
+test('una futura con reservas también se puede editar', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
-  const peticiones = await sembrarClase(page, () => ({ body: { ok: true } }));
+  await sembrarClase(page, () => ({ body: { ok: true } }));
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
-  await page.getByRole('dialog', { name: 'Editar clase' }).getByRole('button', { name: 'Tipo de clase' }).tap();
-  const tipos = page.getByRole('dialog', { name: 'Tipo de clase' });
-  await expect(tipos).toContainText('Hay personas apuntadas o esperando');
-  await expect(tipos.getByRole('list')).toHaveCount(0);
-  await foto(page, 'editar-4-tipo-con-reservas');
-  expect(peticiones).toHaveLength(0);
+  await expect(page.getByTestId('alumna-en-lista')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Editar clase' })).toBeVisible();
 });
 
 for (const [caso, alumnas] of [['vacía', []], ['con historial', [{ reservaId: 'r1', nombre: 'Laura M.', estado: 'asistio' as const }]]] as const) {
