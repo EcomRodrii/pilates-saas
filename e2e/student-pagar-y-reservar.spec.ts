@@ -230,7 +230,8 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     const c = await montar(page, { opciones: opcionesConCuota });
     await abrirPago(page);
     await elegirCuota(page);
-    await page.getByRole('button', { name: 'Cerrar' }).click();
+    // El selector sigue a la vista: se vuelve a la suelta sin salir de la hoja.
+    await page.locator('.opciones-pago [data-plan="plan-suelta"]').click();
     await boton(page).click({ timeout: 30_000 });
     await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
     expect(c.checkout).toHaveLength(1);
@@ -419,6 +420,16 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await boton(page).click();
     await expect.poll(() => confirmLlamadas(page), { timeout: 15_000 }).toBe(1);
     expect(c.checkout, 'el mismo cobro: no se crea otro').toHaveLength(1);
+  });
+
+  test('«atrás» cierra la hoja y deja en la ficha', async ({ page }) => {
+    await montar(page);
+    await abrirPago(page);
+    await expect(page.locator('.opciones-pago')).toBeVisible({ timeout: 30_000 });
+    const direccion = page.url();
+    await page.goBack();
+    await expect(page.locator('.opciones-pago')).toHaveCount(0);
+    expect(page.url()).toBe(direccion);
   });
 
   test('elegir el bono: el cobro lleva ESE plan', async ({ page }) => {
