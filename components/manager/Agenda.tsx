@@ -26,7 +26,7 @@ const mayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export function Agenda() {
   const { sesion, sinRed, alCaducar } = useManager();
-  const ahora = useAhora();
+  const ahora = useAhora(5_000);
   const hoy = hoyISO(new Date(ahora));
   // `?fecha=` y `?nueva=1`, como en el calendario del ordenador.
   const pedido = useSearchParams();

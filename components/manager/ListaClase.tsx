@@ -20,7 +20,8 @@ import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { HojaAcciones, type AccionHoja } from './hojas';
-import { Abriendo, Cabecera, cuandoEs, Pantalla, Vacio } from './piezas';
+import { Abriendo, Cabecera, cuandoEs, EtiquetaEstado, Pantalla, Vacio } from './piezas';
+import { estadoClase } from '@/lib/gestion/agenda-reglas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { HojaAforo } from './HojaAforo';
@@ -57,7 +58,8 @@ export function ListaClase() {
   const { id: sesionId } = useParams<{ id: string }>();
   const { sesion, alCaducar } = useManager();
   const router = useRouter();
-  const ahora = useAhora();
+  // Cada 5 s: el estado de la clase cambia de tramo sin refrescar.
+  const ahora = useAhora(5_000);
   const enLinea = useEnLinea();
   const equipo = sesion.capacidades.equipo;
   const actor = equipo ? 'equipo' as const : 'instructora' as const;
@@ -115,6 +117,7 @@ export function ListaClase() {
 
   const { clase } = data;
   const terminada = ahora > Date.parse(clase.fin);
+  const tramo = estadoClase(clase, ahora);
   const puedeMarcar = abierta && enLinea;
   const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
@@ -206,6 +209,7 @@ export function ListaClase() {
           </>
         ) : null}
       />
+      <div><EtiquetaEstado estado={tramo} /></div>
       {puedeCompletar && (
         <button type="button" className="gm-boton gm-ancho" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación
@@ -220,9 +224,9 @@ export function ListaClase() {
           Editar clase
         </button>
       )}
-      {equipo && !clase.cancelada && ahora >= Date.parse(clase.inicio) && (
+      {equipo && (tramo === 'en-curso' || tramo === 'finalizada') && (
         <p className="gm-aviso" role="status" data-testid="clase-sin-cambios">
-          {terminada ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
+          {tramo === 'finalizada' ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
         </p>
       )}
       {equipo && data.proximas && (

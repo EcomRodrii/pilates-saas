@@ -9,7 +9,7 @@ import { useRef, useState, ViewTransition, type CSSProperties, type ReactNode } 
 import { Check, ChevronDown, ChevronLeft, Search, X } from 'lucide-react';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
 import { etiquetaDia } from '@/lib/student/formato';
-import { enCurso } from '@/lib/gestion/agenda-reglas';
+import { estadoClase, NOMBRE_ESTADO, type EstadoClase } from '@/lib/gestion/agenda-reglas';
 import { iniciales } from '@/lib/mensajeria/presentacion';
 import Link, { useRouter } from './enlace';
 import { MenuDelTitulo, primerCampo } from './hojas';
@@ -179,6 +179,13 @@ export function Buscador({ valor, alCambiar, etiqueta, primero }: {
 /** «Hoy · 18:00–18:55». Lo dice la pantalla de la clase bajo su título. */
 export const cuandoEs = (c: Pick<ClaseGestion, 'fecha' | 'hora' | 'horaFin'>): string => `${etiquetaDia(c.fecha)} · ${c.hora}–${c.horaFin}`;
 
+const TONO_ESTADO: Partial<Record<EstadoClase, string>> = { proxima: 'info', 'en-curso': 'exito' };
+
+/** Próxima, en curso, finalizada o cancelada: con palabras, no solo con color. */
+export function EtiquetaEstado({ estado }: { estado: EstadoClase }) {
+  return <span className="gm-etiqueta" data-tono={TONO_ESTADO[estado]} data-testid="estado-clase">{NOMBRE_ESTADO[estado]}</span>;
+}
+
 /**
  * Una clase en una lista: su hora en un mosaico del color de la clase, qué y quién, y a la derecha en qué está.
  * `ocupacion`: «6/8» (quien lleva el negocio y la instructora) o «6 reservas» (recepción, que no mira cifras).
@@ -190,7 +197,6 @@ export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion, soloLectu
   /** Calendario general del instructor: se ve, pero no se abre (la clase puede no ser suya). */
   soloLectura?: boolean;
 }) {
-  const vivo = enCurso(clase, ahoraMs);
   const quien = [conInstructora ? clase.instructora : null, clase.sala].filter(Boolean).join(' · ');
   const cuantas = ocupacion === 'plazas' ? `${clase.confirmadas}/${clase.aforo}`
     : `${clase.confirmadas} ${clase.confirmadas === 1 ? 'reserva' : 'reservas'}`;
@@ -208,13 +214,12 @@ export function FilaClase({ clase, ahoraMs, conInstructora, ocupacion, soloLectu
             dia && <span key="d" data-fuerte="">{dia}</span>,
             !clase.cancelada && <span key="n" className="gm-num" data-fuerte="">{cuantas}</span>,
             !clase.cancelada && clase.enEspera > 0 && <span key="e" className="gm-num" data-espera="">+{clase.enEspera} en espera</span>,
+            !clase.cancelada && completa && <span key="c">Completa</span>,
             quien && <span key="q">{quien}</span>,
           ]}
         </Datos>
       </span>
-      {clase.cancelada ? <span className="gm-etiqueta">Cancelada</span>
-        : vivo ? <span className="gm-etiqueta" data-tono="exito">En curso</span>
-          : completa ? <span className="gm-etiqueta" data-tono="info">Completa</span> : null}
+      <EtiquetaEstado estado={estadoClase(clase, ahoraMs)} />
     </>
   );
   const props = { className: 'gm-fila gm-fila-clase', 'data-cancelada': clase.cancelada || undefined, 'data-testid': 'clase-manager' };

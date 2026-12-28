@@ -182,6 +182,31 @@ test('una pasada de una serie lleva a las próximas', async ({ page }) => {
   await expect(page).toHaveURL(/\/manager\/clase\/c-siguiente$/);
 });
 
+for (const ancho of [320, 375]) {
+  test(`agenda a ${ancho}px: cada clase dice si está próxima, en curso, finalizada o cancelada`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 700 });
+    await montar(page, { rol: 'PROPIETARIO', clases: [
+      clase('c-fin', -120, { tipo: 'Mat' }), clase('c-ahora', -10, { tipo: 'Yoga' }),
+      clase('c-luego', 30, { tipo: 'Reformer' }), clase('c-no', 45, { tipo: 'Barre', cancelada: true }),
+    ] });
+    await page.goto('/manager/agenda');
+    for (const [tipo, estado] of [['Mat', 'Finalizada'], ['Yoga', 'En curso'], ['Reformer', 'Próxima'], ['Barre', 'Cancelada']]) {
+      await expect(page.getByTestId('clase-manager').filter({ hasText: tipo }).getByTestId('estado-clase')).toHaveText(estado, { timeout: 60_000 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    await foto(page, `estado-agenda-${ancho}`);
+  });
+}
+
+test('el estado de la ficha cambia solo de próxima a en curso', async ({ page }) => {
+  await page.clock.install();
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 10)] });
+  await page.goto('/manager/clase/c-futura');
+  await expect(page.getByTestId('estado-clase')).toHaveText('Próxima', { timeout: 60_000 });
+  await page.clock.fastForward(11 * 60_000);
+  await expect(page.getByTestId('estado-clase')).toHaveText('En curso');
+});
+
 test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no lo saben', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: true } }));
