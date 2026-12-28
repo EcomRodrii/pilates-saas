@@ -8,6 +8,7 @@
 // más simple que una cola, y ya no hace falta pagar por cada paso.
 // ─────────────────────────────────────────────────────────────────────────────
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { esDePagoUnico } from '@/lib/bolsas';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { idsEstudios } from '@/lib/inngest/estudios.ts';
 import { publish } from '@/lib/notifications/engine';
@@ -74,6 +75,7 @@ export interface BonoPorCaducar {
   plan_id: string | null;
   fecha_fin: string;
   sesiones_restantes: number;
+  bolsas?: unknown;
 }
 
 /**
@@ -87,7 +89,7 @@ export async function leerBonosPorCaducar(
 ): Promise<BonoPorCaducar[]> {
   const subsR = await fetchAllRows<BonoPorCaducar>(
     studioId, 'suscripciones',
-    (from, to) => admin.from('suscripciones').select('id, socio_id, plan_id, fecha_fin, sesiones_restantes')
+    (from, to) => admin.from('suscripciones').select('id, socio_id, plan_id, fecha_fin, sesiones_restantes, bolsas')
       .eq('studio_id', studioId).eq('estado', 'ACTIVA')
       .not('sesiones_restantes', 'is', null).gt('sesiones_restantes', 0)
       .not('fecha_fin', 'is', null).gte('fecha_fin', tramo.desde).lte('fecha_fin', tramo.hasta)
@@ -111,11 +113,21 @@ async function bonos(admin: SupabaseClient, studioId: string) {
   exigir(studioR.error, 'leyendo el estudio');
   const slug = (studioR.data?.slug as string | null) ?? '';
   let publicados = 0;
+  // De un bono de pago único no se dice «Renueva»: no se renueva. Lo es por su foto o porque su tarifa reparte hoy.
+  const planIds = [...new Set(subs.flatMap((s) => (s.bolsas == null && s.plan_id ? [s.plan_id] : [])))];
+  const planesR = planIds.length
+    ? await admin.from('planes_tarifa').select('id, tipo, reparto_sesiones').eq('studio_id', studioId).in('id', planIds)
+    : { data: [], error: null };
+  exigir(planesR.error, 'leyendo las tarifas');
+  const planes = new Map((planesR.data ?? []).map((p) => [p.id as string, { tipo: p.tipo as string, reparto: p.reparto_sesiones as unknown }]));
   for (const su of subs) {
     if (!su.socio_id) continue;
     await publish({
       type: EVENTOS.BONO_POR_CADUCAR, studioId,
-      data: { sesiones: su.sesiones_restantes, fecha: fecha(su.fecha_fin as string), slug, socioId: su.socio_id },
+      data: {
+        sesiones: su.sesiones_restantes, fecha: fecha(su.fecha_fin as string), slug, socioId: su.socio_id,
+        seguir: esDePagoUnico(su.bolsas, planes.get(su.plan_id ?? '')) ? 'Úsalas antes: este bono no se renueva.' : 'Renueva para no perderlas.',
+      },
       resource: { type: 'suscripcion', id: su.id as string },
       dedupKey: `bono-caduca:${su.id}`,
     });

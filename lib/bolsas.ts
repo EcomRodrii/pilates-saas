@@ -18,6 +18,24 @@ export function bolsaDe<T extends { tipos: readonly string[] }>(bolsas: readonly
   return tipoClaseId ? bolsas.find((b) => b.tipos.includes(tipoClaseId)) ?? null : null;
 }
 
+/**
+ * ¿Es de pago único? Un bono combinado no se renueva: la base no lo recarga, así que se compra otro. Lo dice la compra
+ * (`bolsas` con algo, también la marca `[]` de una importada ya terminada) o su tarifa, si reparte sesiones: una compra
+ * anterior al reparto no lleva bolsas.
+ */
+export function esDePagoUnico(bolsas: unknown, tarifa: { tipo?: string | null; reparto?: unknown } | null | undefined): boolean {
+  return bolsas != null || (tarifa?.tipo === 'BONO' && tarifa.reparto != null);
+}
+
+/**
+ * Entre cuáles de sus compras se elige la que se renueva cuando no dice cuál. La usan la ruta y la app, para que el botón
+ * no ofrezca lo que el servidor va a rechazar: una de pago único no le tapa la cuota o el bono normal que tenga activo.
+ */
+export function candidatasARenovar<T extends { estado: string | null }>(filas: readonly T[], pagoUnico: (fila: T) => boolean): readonly T[] {
+  const normales = filas.filter((f) => f.estado === 'ACTIVA' && !pagoUnico(f));
+  return normales.length ? normales : filas;
+}
+
 export type NoPaga = 'CADUCADO' | 'NO_CUBRE' | 'BOLSA_AGOTADA' | 'CADUCA_ANTES';
 
 /**

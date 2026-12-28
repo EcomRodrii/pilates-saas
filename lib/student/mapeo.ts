@@ -26,6 +26,7 @@ import {
 import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe as nivelDeCreditos, recompensasDe, retosDe, type LogroDef, type NivelDef, type ProgresoMin, type RecompensaDef, type ReglaDef, type RetoDef } from './gamificacion.ts';
 import type { Alumna, Bono, Clase, EstadoBono, EstadoPago, EstadoReserva, GamificacionVista, HuellaSocia, Instructora, NivelClase, Pago, PlazaFijaVista, RecuperacionesVista, Reserva, TipoPlanBono } from './tipos.ts';
 import { generoDe } from '../genero.ts';
+import { esDePagoUnico } from '../bolsas.ts';
 import { saldoDeBolsas } from '../planes/reparto-texto.ts';
 import type { Bolsa } from '../types.ts';
 import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
@@ -160,6 +161,7 @@ export interface SuscripcionMin {
   bajaAlVencer?: boolean;
   /** Bono combinado: la foto de lo que compró, con el saldo de cada actividad. Manda sobre la tarifa. */
   bolsas?: Bolsa[];
+  pagoUnico?: true;
 }
 
 /** Lo mínimo de una fila de `planes_tarifa`. */
@@ -267,6 +269,8 @@ export function bonoDeSuscripcion(
     ...(plan?.cancelacionTardiaGastaClase ? { gastaClaseSiCancelaTarde: true } : {}),
     ...(tipoPlan === 'MENSUAL' && plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     ...(s.bolsas ? { bolsas: s.bolsas.map((b, i) => ({ ...b, actividades: etiquetas[i].actividades })) } : {}),
+    ...(esDePagoUnico(s.pagoUnico ?? s.bolsas, { tipo: plan?.tipo, reparto: plan?.repartoSesiones }) ? { pagoUnico: true } : {}),
+    estadoCompra: s.estado,
     tipoPlan,
     ...(s.estado === 'CANCELADA' ? { cancelada: true } : {}),
     sesionesDelPlan: delPlan,
@@ -369,6 +373,7 @@ export interface PayloadMin {
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
       bonoSuscripcionId?: string | null;
+      bonoCicloAnterior?: boolean;
       /** `reservas.asistencia_origen` (`mapReserva`): con SISTEMA, un NO_ASISTIO es «sin comprobar», no una falta suya. */
       asistenciaOrigen?: string | null;
       /** Qué pasó con la sesión de una cancelada (solo en sus datos, lo decide el servidor). */
@@ -835,6 +840,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     posicionEspera: r.posicionEspera ?? undefined,
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
+    ...(r.bonoCicloAnterior ? { bonoCicloAnterior: true } : {}),
     ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
     ...(r.desenlace ? { desenlace: r.desenlace } : {}),
   }));

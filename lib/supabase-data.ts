@@ -951,6 +951,7 @@ export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' |
     bajaAlVencer: (r as { baja_al_vencer?: boolean | null }).baja_al_vencer === true,
     esCortesia: (r as { es_cortesia?: boolean | null }).es_cortesia === true,
     ...(leerBolsas(r.bolsas) ? { bolsas: leerBolsas(r.bolsas) } : {}),
+    ...(r.bolsas != null ? { pagoUnico: true } : {}),
   } as Suscripcion;
 }
 
@@ -1178,6 +1179,7 @@ export function mapReserva(r: RowReservas): Reserva {
     origen: origenDe(r.origen),
     nombreExterno: r.nombre_externo ?? null,
     bonoSuscripcionId: r.bono_suscripcion_id ?? null,
+    ...(r.bono_grupo_id === 'ciclo-anterior' ? { bonoCicloAnterior: true as const } : {}),
     asistenciaOrigen: r.asistencia_origen === 'PERSONA' || r.asistencia_origen === 'SISTEMA' ? r.asistencia_origen : null,
     ...(r.gasta_clase_cuota ? { gastaClaseCuota: true } : {}),
   } as Reserva;

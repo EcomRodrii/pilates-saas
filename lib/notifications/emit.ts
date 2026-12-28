@@ -880,13 +880,16 @@ export async function emitirPagoRealizado(
 
 // Bono agotado: a la socia (ha usado la última sesión → renovar).
 export async function emitirBonoAgotado(
-  admin: SupabaseClient, p: { studioId: string; socioId: string; plan: string; suscripcionId: string },
+  admin: SupabaseClient, p: { studioId: string; socioId: string; plan: string; suscripcionId: string; pagoUnico?: boolean },
 ): Promise<void> {
   try {
     const { data: studio } = await admin.from('studios').select('slug').eq('id', p.studioId).maybeSingle();
     await publish({
       type: EVENTOS.BONO_AGOTADO, studioId: p.studioId,
-      data: { plan: p.plan, socioId: p.socioId, slug: (studio?.slug as string | null) ?? '' },
+      data: {
+        plan: p.plan, socioId: p.socioId, slug: (studio?.slug as string | null) ?? '',
+        seguir: p.pagoUnico ? 'Compra otro para seguir reservando.' : 'Renueva para seguir reservando.',
+      },
       resource: { type: 'suscripcion', id: p.suscripcionId },
       dedupKey: `bono-agotado:${p.suscripcionId}`,
     });

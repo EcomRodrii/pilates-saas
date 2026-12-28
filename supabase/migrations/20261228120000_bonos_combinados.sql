@@ -89,7 +89,7 @@ alter table public.suscripciones add constraint suscripciones_bolsas_check check
   or (public.bolsas_validas(bolsas) and coalesce(sesiones_restantes, -1) = public.bolsas_total(bolsas, 'restantes')));
 
 alter table public.reservas add column if not exists bono_grupo_id text;
-comment on column public.reservas.bono_grupo_id is 'De qué bolsa del bono (`suscripciones.bolsas`) salió la sesión de esta reserva. La devolución vuelve a esa misma.';
+comment on column public.reservas.bono_grupo_id is 'De qué bolsa del bono (`suscripciones.bolsas`) salió la sesión de esta reserva. La devolución vuelve a esa misma. `ciclo-anterior`: la pagó una compra que después se reactivó con otro ciclo, y ya no devuelve.';
 
 -- El navegador las lee; escribirlas, solo las funciones de la base.
 grant select (bonos_combinados_activo) on public.studios to authenticated;
@@ -130,6 +130,21 @@ begin
                   where s.plan_id = new.id and s.studio_id = new.studio_id and s.estado in ('ACTIVA', 'PAUSADA')) then
     raise exception 'TARIFA_CON_CLIENTES';
   end if;
+  -- Ni con una renovación a medio cobrar o entregar, aunque esa compra ya haya terminado: un bono combinado no se renueva,
+  -- así que se cobraría sin darle nada.
+  if tg_op = 'UPDATE' and new.tipo = 'BONO' and new.reparto_sesiones is not null
+     and (old.tipo <> 'BONO' or old.reparto_sesiones is null)
+     and exists (select 1 from public.suscripciones as s
+                   join public.recibos as r on r.suscripcion_id = s.id and r.studio_id = s.studio_id
+                  where s.plan_id = new.id and s.studio_id = new.studio_id
+                    and r.es_renovacion and r.tras_cancelar_cuota is null
+                    and ((r.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO', 'DEVUELTO') and r.importe_devuelto < r.importe)
+                      -- Recién cobrada y aún sin decidir qué entregó: el cobro y la entrega son dos pasos. Por el día y no por
+                      -- `cobrado_en`, que en SEPA, transferencia y conciliador se queda sin poner.
+                      or (r.estado = 'COBRADO' and (r.entrega_pendiente_desde is not null
+                        or (r.entrega_tipo is null and r.fecha_cobro >= public.hoy_estudio() - 1))))) then
+    raise exception 'TARIFA_CON_CLIENTES';
+  end if;
   return new;
 end;
 $$;
@@ -145,6 +160,7 @@ declare
   v_validez int;
   -- `current_user` y no el JWT: dentro de una función SECURITY DEFINER llamada por el personal, quien escribe es la base.
   v_navegador boolean := current_user in ('authenticated', 'anon');
+  v_otra_foto boolean;
 begin
   if tg_op = 'INSERT' then
     if v_navegador then new.bolsas := null; end if;
@@ -179,18 +195,22 @@ begin
   if v_navegador then new.bolsas := old.bolsas; end if;
   if old.bolsas is null and new.bolsas is null then return new; end if;
   -- Reactivar una cancelada empieza un ciclo nuevo: foto nueva, la de la tarifa de hoy, entera (si ya no reparte, sin
-  -- bolsas y con las sesiones que da). Lo que se reservó con la compra anterior deja de poder devolver a esta (las bolsas podrían ser ya de
-  -- otras actividades).
-  if old.estado in ('CANCELADA', 'EXPIRADA') and new.estado = 'ACTIVA' and new.bolsas is distinct from old.bolsas then
-    if not exists (select 1 from public.planes_tarifa as p
+  -- bolsas y con las sesiones que da). Se reconoce por las bolsas o por la fecha: las de antes podían estar igual de llenas.
+  if old.estado in ('CANCELADA', 'EXPIRADA') and new.estado = 'ACTIVA' then
+    v_otra_foto := new.bolsas is distinct from old.bolsas or new.fecha_inicio is distinct from old.fecha_inicio;
+    if v_otra_foto and not exists (select 1 from public.planes_tarifa as p
                     where p.id = new.plan_id and p.studio_id = new.studio_id
                       and new.bolsas is not distinct from case when p.tipo = 'BONO' then public.bolsas_desde(p.reparto_sesiones, true) end
                       and new.sesiones_restantes is not distinct from case when p.tipo <> 'MENSUAL' then p.sesiones end) then
       raise exception 'BONO_COMBINADO_FOTO_FIJA';
     end if;
-    update public.reservas as r set bono_grupo_id = null
-     where r.bono_suscripcion_id = new.id and r.studio_id = new.studio_id and r.bono_grupo_id is not null;
-    return new;
+    -- Cancelar lo que se reservó con la compra anterior no le suma a esta, sea de bolsas o normal: se marca, y ninguna
+    -- admite esa marca. Con las bolsas llenas tampoco queda nada suyo por devolver.
+    if v_otra_foto or coalesce(new.bolsas = public.bolsas_desde(new.bolsas, true), false) then
+      update public.reservas as r set bono_grupo_id = 'ciclo-anterior'
+       where r.bono_suscripcion_id = new.id and r.studio_id = new.studio_id and r.bono_devuelto_en is null;
+    end if;
+    if v_otra_foto then return new; end if;
   end if;
   if new.plan_id is distinct from old.plan_id then
     raise exception 'BONO_COMBINADO_NO_CAMBIA_DE_TARIFA';
@@ -390,7 +410,7 @@ begin
       (322, 'public.devolver_sesion_bono_por_reserva(text,text)', 'returning r\.bono_suscripcion_id into v_suscripcion_id;', 'returning r.bono_suscripcion_id, r.bono_grupo_id into v_suscripcion_id, v_bolsa;', 1),
       (323, 'public.devolver_sesion_bono_por_reserva(text,text)', 'set sesiones_restantes = s\.sesiones_restantes \+ 1', E'set sesiones_restantes = s.sesiones_restantes + 1,\n         bolsas = public.bolsas_mover(s.bolsas, v_bolsa, 1)', 1),
       (324, 'public.devolver_sesion_bono_por_reserva(text,text)', 'and \(p\.sesiones is null or s\.sesiones_restantes < p\.sesiones\)',
-        'and case when s.bolsas is null then (p.sesiones is null or s.sesiones_restantes < p.sesiones) else public.bolsa_admite(s.bolsas, v_bolsa, 1) end', 1),
+        'and case when s.bolsas is null then v_bolsa is null and (p.sesiones is null or s.sesiones_restantes < p.sesiones) else public.bolsa_admite(s.bolsas, v_bolsa, 1) end', 1),
       -- Estas dos no saben de qué reserva (o de qué bolsa) viene la sesión: a un bono combinado no le suman nada.
       (331, 'public.devolver_sesion_bono(text,text)', 'and \(p\.sesiones is null or s\.sesiones_restantes < p\.sesiones\)', E'and s.bolsas is null\n     and (p.sesiones is null or s.sesiones_restantes < p.sesiones)', 1),
       (332, 'public.devolver_sesion_bono_legado_por_reserva(text,text,text)', 'and \(p\.sesiones is null or s\.sesiones_restantes < p\.sesiones\)', E'and s.bolsas is null\n     and (p.sesiones is null or s.sesiones_restantes < p.sesiones)', 1),

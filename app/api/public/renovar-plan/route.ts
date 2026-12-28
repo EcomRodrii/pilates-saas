@@ -11,6 +11,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
 import { ventaCajaConPlanSinEntregar } from '@/lib/billing/primer-plan';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { candidatasARenovar, esDePagoUnico } from '@/lib/bolsas';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import {
   bloqueoRenovacionCuota, CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
@@ -61,9 +62,19 @@ export async function POST(req: NextRequest) {
     if (susErr) throw new Error(susErr.message);
     const suyas = (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; fecha_fin: string | null; es_cortesia?: boolean | null; bolsas?: unknown }>;
     const pedida = typeof body.suscripcionId === 'string' && body.suscripcionId ? body.suscripcionId : null;
-    // La app no dice cuál: un bono combinado (que no se renueva) no le tapa la cuota o el bono normal que tenga activo.
-    const normales = pedida ? [] : suyas.filter((f) => f.estado === 'ACTIVA' && f.bolsas == null);
-    const elegida = elegirSuscripcionARenovar(normales.length ? normales : suyas, pedida);
+    // La app no dice cuál: un bono combinado (que no se renueva) no le tapa la cuota o el bono normal que tenga activo. Con
+    // varias activas se mira también la tarifa: un bono anterior al reparto no lleva bolsas y tampoco se renueva.
+    const activas = pedida ? [] : suyas.filter((f) => f.estado === 'ACTIVA' && f.plan_id);
+    const reparten = new Set<string>();
+    if (activas.length > 1) {
+      const { data: tarifas, error: tarErr } = await admin
+        .from('planes_tarifa').select('id, tipo, reparto_sesiones').eq('studio_id', body.studioId).in('id', [...new Set(activas.map((f) => f.plan_id as string))]);
+      if (tarErr) throw new Error(tarErr.message);
+      for (const t of tarifas ?? []) if (esDePagoUnico(null, { tipo: t.tipo, reparto: t.reparto_sesiones })) reparten.add(t.id as string);
+    }
+    const elegida = elegirSuscripcionARenovar(
+      pedida ? suyas : candidatasARenovar(suyas, (f) => f.bolsas != null || reparten.has(f.plan_id ?? '')), pedida,
+    );
     if (!elegida.ok) {
       return NextResponse.json({ error: elegida.error, ...(elegida.codigo ? { codigo: elegida.codigo } : {}) }, { status: elegida.status });
     }
@@ -108,7 +119,7 @@ export async function POST(req: NextRequest) {
     // Un bono combinado (sesiones por actividad) es de pago único: la base no lo recarga, así que cobrar su renovación sería
     // cobrar sin dar nada. Se mira la compra y también la tarifa: una compra anterior al reparto no tiene bolsas. Va antes
     // de reutilizar un recibo pendiente: tampoco se le entrega uno que ya existiera.
-    if (sus.bolsas != null || (plan.tipo === 'BONO' && plan.reparto_sesiones != null)) {
+    if (esDePagoUnico(sus.bolsas, { tipo: plan.tipo, reparto: plan.reparto_sesiones })) {
       return NextResponse.json(
         { error: 'Este bono es de pago único. Para tener otro, cómpralo de nuevo.', codigo: 'BONO_DE_PAGO_UNICO' },
         { status: 409 },

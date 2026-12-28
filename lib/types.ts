@@ -913,6 +913,8 @@ export interface Suscripcion {
    * Ausente = bono o cuota sin bolsas. Solo lo escribe la base de datos.
    */
   bolsas?: Bolsa[];
+  /** La fila lleva `bolsas`, también la marca `[]` de una importada terminada (que no trae saldo que enseñar): no se renueva. */
+  pagoUnico?: true;
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza
@@ -1337,6 +1339,8 @@ export interface Reserva {
    * es anterior a que se rastreara.
    */
   bonoSuscripcionId?: string | null;
+  /** La pagó una compra que después se reactivó con otro ciclo: cancelarla ya no devuelve la sesión. */
+  bonoCicloAnterior?: true;
   /**
    * Quién decidió ASISTIDA/NO_ASISTIO (`reservas.asistencia_origen`, migr 20261112233833): 'PERSONA' o
    * 'SISTEMA'; null fuera de esos estados. NO_ASISTIO + 'SISTEMA' es «sin comprobar»

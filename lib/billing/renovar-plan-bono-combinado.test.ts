@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { arrancarArnes, baseEnMemoria, comoAlumna, fueraDeLocal, usarBase } from './stripe-mock-arnes.ts';
 
 let POST: (req: unknown) => Promise<Response>;
+/** Lo que la app cree que se renovaría, a partir de las mismas filas. */
+let enLaApp: (suscripciones: Fila[], planes: Fila[]) => { id: string; pagoUnico?: boolean } | null;
 let Req: new (url: string, init: RequestInit) => unknown;
 const STUDIO = 'studio-arnes';
 
@@ -12,6 +14,12 @@ before(async () => {
   await arrancarArnes();
   Req = (await import('next/server.js')).NextRequest as unknown as typeof Req;
   POST = (await import('../../app/api/public/renovar-plan/route.ts')).POST as unknown as typeof POST;
+  const { mapPlanTarifa, mapSuscripcion } = await import('../supabase-data.ts');
+  const { proyectarBonos } = await import('../student/mapeo.ts');
+  const { loQueTengo } = await import('../student/lo-que-tengo.ts');
+  enLaApp = (suscripciones, planes) => loQueTengo({ bonos: proyectarBonos({
+    planesTarifa: planes.map((f) => mapPlanTarifa(f as never)), socia: { suscripciones: suscripciones.map((f) => mapSuscripcion(f as never)) },
+  } as never, Date.parse('2026-12-20T10:00:00Z')) }).renueva;
 });
 
 type Fila = Record<string, unknown>;
@@ -41,7 +49,14 @@ async function renovar(sus: Fila, plan: Fila, o: { recibos?: Fila[]; suscripcion
     method: 'POST', headers: { authorization: 'Bearer x', 'content-type': 'application/json' },
     body: JSON.stringify({ studioId: STUDIO, ...(o.suscripcionId ? { suscripcionId: o.suscripcionId } : {}) }),
   }));
-  return { status: res.status, cuerpo: await res.json() as { reciboId?: string; codigo?: string; error?: string }, recibos: db.tablas.recibos };
+  const cuerpo = await res.json() as { reciboId?: string; codigo?: string; error?: string };
+  if (!o.suscripcionId) {
+    // El botón de la app: «Renovar» solo cuando la ruta lo aceptaría, y sobre la misma compra.
+    const suya = enLaApp(db.tablas.suscripciones as Fila[], db.tablas.planes_tarifa as Fila[]);
+    assert.equal(suya?.pagoUnico === true, cuerpo.codigo === 'BONO_DE_PAGO_UNICO', JSON.stringify([suya, cuerpo]));
+    if (res.status === 200) assert.equal((db.tablas.recibos as Fila[]).find((r) => r.id === cuerpo.reciboId)?.suscripcion_id, suya?.id);
+  }
+  return { status: res.status, cuerpo, recibos: db.tablas.recibos };
 }
 
 const casos: [string, Fila, Fila, { recibos?: Fila[]; suscripcionId?: string }?][] = [
@@ -77,6 +92,14 @@ test('con una cuota normal activa y un combinado más nuevo, renovar es la cuota
   assert.deepEqual(r.recibos.map((x) => [x.suscripcion_id, x.importe]), [['sus-2', 50]]);
   const pedida = await renovar({ bolsas: bolsas(0) }, combinada(), { cuota: true, suscripcionId: 'sus-1' });
   assert.deepEqual([pedida.status, pedida.cuerpo.codigo, pedida.recibos.length], [409, 'BONO_DE_PAGO_UNICO', 0]);
+});
+
+test('un bono normal que sigue activo, de una tarifa que después pasó a repartir, tampoco tapa la cuota', async () => {
+  const r = await renovar({ bolsas: null }, combinada(), { cuota: true });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  assert.deepEqual(r.recibos.map((x) => [x.suscripcion_id, x.importe]), [['sus-2', 50]]);
+  const solo = await renovar({ bolsas: null }, combinada());
+  assert.deepEqual([solo.status, solo.cuerpo.codigo, solo.recibos.length], [409, 'BONO_DE_PAGO_UNICO', 0]);
 });
 
 test('lo demás se renueva como siempre: bono normal, cuota y cuota que reparte por actividad', async () => {

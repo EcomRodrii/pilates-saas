@@ -13,6 +13,7 @@ import { enPilotoVoz } from '@/lib/piloto-ficha-viva';
 import { estructurarNotaIA } from '@/lib/ai/instructor-note-client';
 import { resumenSocio } from '@/lib/socio-resumen';
 import { saldoSesionesBono, nombrePeriodo } from '@/lib/bono-logic';
+import { esDePagoUnico } from '@/lib/bolsas';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
 import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
@@ -1666,7 +1667,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               por qué no puede reservarle); el botón, solo quien cobra. */}
                           {sesionesRestantes <= 2 && puedeCobrar && (
                             <button type="button" onClick={() => membresia.abrirAsignar()} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
-                              {sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
+                              {esDePagoUnico(suscripcion.pagoUnico, { tipo: plan.tipo, reparto: plan.repartoSesiones }) ? 'Asignarle otro bono'
+                                : sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
                             </button>
                           )}
                         </div>

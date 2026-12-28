@@ -789,3 +789,158 @@ test('reactivar con ciclo nuevo hace una foto nueva; la reserva pagada con otro 
     assert.deepEqual(await c.queda(sus), { total: 2, bolsas: [0, 2] });
   });
 });
+
+test('una renovación por cobrar o por entregar impide que su tarifa pase a repartir: se cobraría sin poder darla', async () => {
+  await conEstudio(async c => {
+    const reparto = MIX.map(g => ({ ...g, tipos: g.tipos.map(c.tipoId) }));
+    const probar = async (recibo: Record<string, unknown>) => {
+      const plan = idUnico('plan');
+      await c.meter('planes_tarifa', { id: plan, studio_id: c.studioId, nombre: 'Bono 4', precio: 60, tipo: 'BONO', sesiones: 4, validez_dias: 30 });
+      const sus = await c.comprar(plan, { estado: 'EXPIRADA', sesiones_restantes: 0, fecha_fin: dia(-3) });
+      const id = idUnico('rec');
+      await c.meter('recibos', { id, studio_id: c.studioId, socio_id: c.socio, suscripcion_id: sus, concepto: 'Renovación', importe: 60, es_renovacion: true, fecha_vencimiento: HOY, ...recibo });
+      const { error } = await admin.from('planes_tarifa').update({ reparto_sesiones: reparto }).eq('id', plan);
+      return { id, sus, error: error?.message ?? null };
+    };
+    const cobrado = { estado: 'COBRADO', fecha_cobro: HOY };
+    // Cobrada hace un momento y sin decir aún qué entregó: el cobro y la entrega son dos pasos.
+    for (const recibo of [{ estado: 'PENDIENTE' }, { estado: 'EN_CURSO' }, { estado: 'FALLIDO' }, { estado: 'DEVUELTO' }, { ...cobrado, entrega_pendiente_desde: new Date().toISOString() }, cobrado,
+      { ...cobrado, metodo_cobro: 'SEPA' }, { ...cobrado, conciliado_por: 'conciliador' }]) {
+      const r = await probar(recibo);
+      assert.match(r.error ?? 'cambió', /TARIFA_CON_CLIENTES/, JSON.stringify(recibo));
+      // Sigue siendo la renovación de siempre: al cobrarla, se entrega.
+      await admin.from('recibos').update(cobrado).eq('id', r.id);
+      assert.equal((await admin.rpc('renovar_bono_idempotente', { p_studio_id: c.studioId, p_recibo_id: r.id, p_sesiones: 4 })).data, 4);
+      assert.deepEqual(await compra(r.sus), { estado: 'ACTIVA', sesiones_restantes: 4, bolsas: null });
+      await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', r.sus);
+    }
+    // Lo ya cerrado, lo que no renueva y la deuda de una cuota cancelada (que no entrega nada) no estorban.
+    for (const recibo of [{ ...cobrado, entrega_tipo: 'BONO' }, { ...cobrado, fecha_cobro: dia(-40) }, { estado: 'ANULADO', anulado_en: new Date().toISOString() }, { estado: 'PENDIENTE', es_renovacion: false },
+      { estado: 'PENDIENTE', tras_cancelar_cuota: 'SIN_REINTENTOS' }, { estado: 'DEVUELTO', importe_devuelto: 60 }]) {
+      assert.equal((await probar(recibo)).error, null, JSON.stringify(recibo));
+    }
+  });
+});
+
+test('cancelar lo reservado con la compra anterior: vuelve a su bolsa si es la misma compra, y nunca a un ciclo nuevo', async () => {
+  await conEstudio(async c => {
+    const plan = await c.tarifa(MIX);
+    const reparto = MIX.map(g => ({ ...g, tipos: g.tipos.map(c.tipoId) }));
+    const poner = async (tabla: string, id: string, cambio: Record<string, unknown>) => {
+      const { error } = await admin.from(tabla).update(cambio).eq('id', id);
+      assert.ok(!error, error?.message);
+    };
+    const vencer = (sus: string, extra: Record<string, unknown> = {}) => poner('suscripciones', sus, { estado: 'CANCELADA', fecha_inicio: dia(-31), fecha_fin: dia(-1), ...extra });
+    const cicloNuevo = async (sus: string, sesiones: number) => {
+      const { error } = await reactivar(c, sus, 'NUEVO_CICLO', 69, { importe: 69, fecha_fin: dia(30), sesiones_restantes: sesiones });
+      assert.ok(!error, error?.message);
+    };
+
+    // La misma compra, que vuelve con lo que le quedaba: lo suyo es suyo, una sola vez.
+    const misma = await c.comprar(plan);
+    await pagada(c, misma);
+    const suya = await c.si('reformer', dia(1));
+    await poner('suscripciones', misma, { estado: 'CANCELADA' });
+    assert.ok(!(await reactivar(c, misma, 'PERIODO_PAGADO')).error);
+    assert.deepEqual((await c.queda(misma)).bolsas, [1, 2]);
+    for (let n = 0; n < 2; n++) await c.cancelar(suya);
+    assert.deepEqual((await c.queda(misma)).bolsas, [2, 2]);
+
+    // Caducada y con otra compra aparte: vuelve a la caducada (que no revive), no a la nueva.
+    const vieja = await c.si('yoga', dia(2));
+    await poner('suscripciones', misma, { estado: 'EXPIRADA', fecha_fin: dia(-1) });
+    const nueva = await c.comprar(plan);
+    await c.si('yoga', dia(3));
+    await c.cancelar(vieja);
+    assert.deepEqual([(await c.queda(misma)).bolsas, (await c.queda(nueva)).bolsas], [[2, 2], [2, 1]]);
+    assert.equal((await compra(misma))?.estado, 'EXPIRADA');
+    await vencer(nueva);
+
+    // Ciclo nuevo con las bolsas igual de llenas que estaban (el estudio las había rellenado a mano).
+    const rellenada = await c.comprar(plan);
+    const [deAntes, deDosAntes] = [await c.si('reformer', dia(4)), await c.si('yoga', dia(10))];
+    await poner('suscripciones', rellenada, { sesiones_restantes: 4 });
+    await vencer(rellenada);
+    await cicloNuevo(rellenada, 4);
+    await c.si('reformer', dia(5));
+    await c.cancelar(deAntes);
+    assert.deepEqual((await c.queda(rellenada)).bolsas, [1, 2]);
+    const marca = async (id: string) => (await admin.from('reservas').select('bono_grupo_id').eq('id', id).single()).data?.bono_grupo_id;
+    assert.equal(await marca(deDosAntes), 'ciclo-anterior');
+
+    // La tarifa deja de repartir: el ciclo nuevo es un bono normal, y lo de la bolsa de antes tampoco se le suma.
+    const deBolsa = await c.si('yoga', dia(6));
+    await vencer(rellenada);
+    await poner('planes_tarifa', plan, { reparto_sesiones: null, sesiones: 4 });
+    await cicloNuevo(rellenada, 4);
+    const deNormal = await c.si('yoga', dia(7));
+    // Ni la del ciclo anterior ni la de dos ciclos antes.
+    for (const id of [deBolsa, deDosAntes]) await c.cancelar(id);
+    assert.deepEqual(await compra(rellenada), { estado: 'ACTIVA', sesiones_restantes: 3, bolsas: null });
+    // Lo reservado con el bono normal sí vuelve, como siempre.
+    await c.cancelar(deNormal);
+    assert.equal((await compra(rellenada))?.sesiones_restantes, 4);
+
+    // Y vuelve a repartir: lo reservado sin bolsa no entra en ninguna.
+    const sinBolsa = await c.si('fuerza', dia(8));
+    await vencer(rellenada);
+    await poner('planes_tarifa', plan, { reparto_sesiones: reparto, sesiones: 4 });
+    await cicloNuevo(rellenada, 4);
+    await c.si('fuerza', dia(9));
+    await c.cancelar(sinBolsa);
+    assert.deepEqual((await c.queda(rellenada)).bolsas, [2, 1]);
+    await vencer(rellenada);
+
+    // Todo el mismo día, devuelto el primer pago, con las bolsas llenas y la misma fecha: tampoco.
+    const deHoy = await c.comprar(plan);
+    await c.meter('recibos', { id: idUnico('rec'), studio_id: c.studioId, socio_id: c.socio, suscripcion_id: deHoy, concepto: 'Compra', importe: 69, importe_devuelto: 69, estado: 'DEVUELTO', fecha_vencimiento: HOY });
+    const primera = await c.si('reformer', dia(11));
+    await poner('suscripciones', deHoy, { sesiones_restantes: 4 });
+    await poner('suscripciones', deHoy, { estado: 'CANCELADA' });
+    await cicloNuevo(deHoy, 4);
+    await c.si('reformer', dia(12));
+    await c.cancelar(primera);
+    assert.deepEqual((await c.queda(deHoy)).bolsas, [1, 2]);
+  });
+});
+
+test('al cambiar de mes la cuota vuelve a 2 + 2 sin arrastrar; el bono no se rellena y vale hasta su día, sean los que sean los de su tarifa', async () => {
+  await conEstudio(async c => {
+    // Dos meses enteros por delante: así da igual qué día se ejecute.
+    const mes = (n: number, d: number) => { const [a, m] = HOY.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + n, d, 12)).toISOString().slice(0, 10); };
+    const cuota = idUnico('plan');
+    await c.meter('planes_tarifa', {
+      id: cuota, studio_id: c.studioId, nombre: 'Cuota', precio: 69, tipo: 'MENSUAL', periodicidad_meses: 1,
+      reparto_sesiones: MIX.map(g => ({ ...g, tipos: g.tipos.map(c.tipoId) })),
+    });
+    for (const t of ['reformer', 'yoga', 'fuerza'] as const) await c.meter('plan_tipos_clase', { studio_id: c.studioId, plan_id: cuota, tipo_clase_id: c.tipoId(t) });
+    // La misma cuota ya renovada: pagada hasta fin del segundo mes.
+    const conCuota = await crearSocia(admin, c.studioId);
+    await c.meter('suscripciones', { id: idUnico('sus'), studio_id: c.studioId, socio_id: conCuota, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: HOY, fecha_fin: mes(3, 0) });
+    const pide = async (t: Tipo, d: string) => {
+      const r = await c.reservar(await c.clase(t, d), { socio: conCuota });
+      return r.error === null ? r.estado : /[A-Z_]{6,}/.exec(r.error)?.[0];
+    };
+    const deLaCuota: unknown[] = [];
+    for (const [t, d] of [['reformer', mes(1, 5)], ['yoga', mes(1, 6)]] as const) deLaCuota.push(await pide(t, d));
+    for (const [t, d] of [['reformer', mes(2, 5)], ['reformer', mes(2, 6)], ['reformer', mes(2, 7)], ['yoga', mes(2, 8)], ['fuerza', mes(2, 9)], ['yoga', mes(2, 10)]] as const) deLaCuota.push(await pide(t, d));
+    const [SI, NO] = ['CONFIRMADA', 'LIMITE_MENSUAL'];
+    assert.deepEqual(deLaCuota, [SI, SI, SI, SI, NO, SI, SI, NO], 'cada mes 2 + 2, sin sumar lo que sobró');
+
+    // El bono, con una caducidad que llega al segundo mes: la que diga su tarifa, contada desde la compra.
+    const dias = Math.round((Date.parse(mes(2, 10)) - Date.parse(HOY)) / 86_400_000);
+    const bono = await c.comprar(await c.tarifa(MIX, { validez_dias: dias }));
+    assert.equal((await admin.from('suscripciones').select('fecha_fin').eq('id', bono).single()).data?.fecha_fin, mes(2, 10));
+    await c.si('reformer', mes(1, 5));
+    await c.si('yoga', mes(1, 6));
+    assert.deepEqual((await c.queda(bono)).bolsas, [1, 1]);
+    await c.si('reformer', mes(2, 5));
+    await c.no('reformer', mes(2, 6));
+    // Lo que queda en la otra bolsa entra el último día y ni uno después.
+    await c.no('fuerza', mes(2, 11));
+    await c.si('fuerza', mes(2, 10));
+    assert.deepEqual(await c.queda(bono), { total: 0, bolsas: [0, 0] });
+    const { data } = await admin.from('recibos').select('id').eq('studio_id', c.studioId);
+    assert.deepEqual(data, [], 'ni la base crea recibos por su cuenta');
+  });
+});

@@ -76,7 +76,7 @@ import {
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
 import { yaApuntada } from '../reservas/ya-apuntada.ts';
-import { bolsaDe, leerBolsas, rechazoDeBonoCombinado } from '@/lib/bolsas';
+import { bolsaDe, esDePagoUnico, leerBolsas, rechazoDeBonoCombinado } from '@/lib/bolsas';
 import { actividadesDe } from '@/lib/planes/reparto-texto';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
@@ -1502,7 +1502,10 @@ async function efectosPostBono(admin: SupabaseClient, p: {
   // llevando el cron `lib/inngest/renovaciones.ts`, intacto.
   if (consumo.saldo === 0 && avisaBonoAgotado(plan)) {
     const { emitirBonoAgotado } = await import('@/lib/notifications/emit');
-    await emitirBonoAgotado(admin, { studioId, socioId, plan: plan.nombre, suscripcionId: sus.id });
+    await emitirBonoAgotado(admin, {
+      studioId, socioId, plan: plan.nombre, suscripcionId: sus.id,
+      pagoUnico: esDePagoUnico(sus.pagoUnico, { tipo: plan.tipo, reparto: plan.repartoSesiones }),
+    });
   }
   return consumo;
 }
