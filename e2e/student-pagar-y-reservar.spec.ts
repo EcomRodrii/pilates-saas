@@ -456,25 +456,34 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   });
 
   test('⚠️ con la hoja del código encima, «atrás» cierra solo esa; la opción, el descuento y la casilla siguen', async ({ page }) => {
-    await montar(page, { condiciones: true });
+    const c = await montar(page, {
+      condiciones: true,
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 93, descuento: 3, matricula: 0, total: 93 } }),
+    });
     await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: true, descuento: 3 })));
     await abrirPago(page);
     const bono = page.locator('.opciones-pago [data-plan="plan-bono"]');
     await bono.click({ timeout: 30_000 });
     const casilla = page.getByRole('dialog').getByRole('checkbox');
     await casilla.check();
-    const codigo = page.locator('.reserva__campo');
-    await codigo.click();
-    await page.getByLabel('Código promocional').fill('VERANO');
-    await page.getByRole('button', { name: 'Aplicar' }).click();
-    await expect(precio(page)).toHaveText('93 €');
-    await codigo.click();
-    await expect(page.getByLabel('Código promocional')).toBeVisible();
+    const codigo = page.getByLabel('Código promocional');
+    await page.locator('.reserva__campo').click();
+    await expect(codigo).toBeVisible();
     await page.goBack();
-    await expect(page.getByLabel('Código promocional')).toHaveCount(0);
+    await expect(codigo).toHaveCount(0);
     await expect(bono.locator('input')).toBeChecked();
     await expect(casilla).toBeChecked();
+    // Con el código puesto y el pago en marcha, «atrás» tampoco se lleva nada.
+    await page.locator('.reserva__campo').click();
+    await codigo.fill('VERANO');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
     await expect(precio(page)).toHaveText('93 €');
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible();
+    expect(c.checkout).toHaveLength(1);
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-bono', codigoDescuento: 'VERANO', aceptaCondiciones: true });
   });
 
   test('⚠️ con el pago en curso «atrás» no cierra; al salir por «Ver mi reserva», un «atrás» vuelve a la ficha y otro sale', async ({ page }) => {
