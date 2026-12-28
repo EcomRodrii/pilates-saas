@@ -1328,6 +1328,8 @@ export interface RowSuscripciones {
   es_cortesia: boolean | null;
   // migr 20261228120000.
   bolsas: any | null;
+  // migr 20261229090000.
+  derechos_desde: string | null;
 }
 
 export interface RowTiposClase {
@@ -7340,6 +7342,7 @@ export type SuscripcionesInsert = {
   baja_solicitada_en?: string | null | null;
   es_cortesia?: boolean | null | null;
   bolsas?: any | null | null;
+  derechos_desde?: string | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -7359,6 +7362,7 @@ export type SuscripcionesUpdate = {
   baja_solicitada_en?: string | null | null;
   es_cortesia?: boolean | null | null;
   bolsas?: any | null | null;
+  derechos_desde?: string | null | null;
 }
 
 export type TiposClaseInsert = {
