@@ -24,6 +24,9 @@ test.describe('Student PWA · aislamiento', () => {
     //
     // Lo que la guardia no deja ver es el INTERIOR: ni la navegación ni nada de lo suyo.
     await sembrarSociaLista(page);
+    // El mock compartido da por buena la sesión en CUALQUIER slug, y de un estudio que no se puede leer el servidor
+    // de verdad no contesta eso: aquí contesta lo que contesta sin base de datos, un error.
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
     await page.goto('/portal/estudio-que-no-existe');
     // Sin portada (maqueta de oct-2026), la guardia tapa la pantalla entera con su marco ocupado.
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible({ timeout: 30_000 });
