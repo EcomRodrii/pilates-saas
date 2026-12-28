@@ -76,6 +76,11 @@ export function correoFalloPagoSaas(p: {
   });
 }
 
+/** Cómo queda la cuenta después de cobrar una deuda, según Stripe. */
+export interface TrasElPago { activa: boolean; deBaja: boolean; quedaDeuda: boolean }
+export const estaAlDia = (t: TrasElPago | undefined): boolean => !!t && t.activa && !t.quedaDeuda;
+export const ASUNTO_PAGO_RECIBIDO = 'Hemos recibido tu pago';
+
 /**
  * Los avisos de la recuperación de impagos (lib/billing/impagos): el primero, los
  * recordatorios, el aviso de posible restricción y el «ya está al día». Mismo marco
@@ -96,8 +101,24 @@ export function correoImpagoSaas(p: {
   proximoIntento?: string | null;
   /** Enlace que abre directamente el cambio de tarjeta. */
   urlActualizar: string;
+  /** Solo en 'recuperado': lo que dice Stripe AHORA. Ausente = no se sabe y no se afirma nada. */
+  tras?: TrasElPago;
 }): string {
   const importe = p.importe ? ` (${p.importe})` : '';
+  if (p.fase === 'recuperado' && !estaAlDia(p.tras)) {
+    const frases = [`Hemos recibido el pago pendiente de ${p.estudioNombre}${importe}.`];
+    if (p.tras?.deBaja) frases.push('Tu suscripción está cancelada y este pago no la reactiva.');
+    if (p.tras?.quedaDeuda) frases.push('Todavía queda algún pago pendiente.');
+    return correoTentare({
+      preheader: ASUNTO_PAGO_RECIBIDO,
+      antetitulo: 'Tu suscripción',
+      titular: ASUNTO_PAGO_RECIBIDO,
+      parrafos: [frases.join(' ')],
+      boton: null,
+      acento: TENTARE.realce,
+      motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
+    });
+  }
   if (p.fase === 'recuperado') {
     return correoTentare({
       preheader: 'Tu suscripción está al día',

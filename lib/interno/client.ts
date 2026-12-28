@@ -140,6 +140,7 @@ export interface IncidenteImpago {
   facturaId: string; estado: string; tipo: 'estudio' | 'cadena'; id: string | null; nombre: string; plan: string | null;
   suspendido: boolean; importeCents: number; intentos: number; motivo: string | null; siguienteIntento: string | null;
   abiertoEn: string; diasAbierto: number; recuperadoEn: string | null; avisos: Array<{ dia: number; tipo: string; en: string }>;
+  diasOmitidosPorBaja: number[];
 }
 export interface ImpagosSaas {
   abiertos: IncidenteImpago[]; recientes: IncidenteImpago[];

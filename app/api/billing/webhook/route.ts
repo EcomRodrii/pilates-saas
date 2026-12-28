@@ -21,6 +21,7 @@ import { decidirAcreditacion, disputaRetiraElPack, efectoDelReembolso, esDePack,
 import { acreditarPack, retirarPackPorPago } from '@/lib/asistente/packs-libro';
 import { apuntarEnElLibro, type ResultadoLibro } from '@/lib/billing/libro/servidor';
 import { atenderFalloDePago, avisarRecuperacion, leerIncidente } from '@/lib/billing/impagos/servidor';
+import { avisarRespaldoUnaVez } from '@/lib/billing/impagos/respaldo';
 
 // Webhook de Stripe Billing (suscripción del estudio al SaaS). Distinto del
 // webhook de Connect (pagos de socias). Fuente de verdad del estado de la
@@ -217,7 +218,7 @@ export async function POST(req: NextRequest) {
       }
     } else if (libro.incidenteCerrado === 'recuperado' && libro.facturaId) {
       const inc = await leerIncidente(admin, libro.facturaId);
-      if (inc) await avisarRecuperacion(admin, inc);
+      if (inc) await avisarRecuperacion(admin, inc, stripe);
     }
   } catch (err) {
     Sentry.captureException(err, { tags: { area: 'billing', tipo: 'impago-aviso' }, extra: { eventId: event.id, eventType: event.type } });
@@ -702,11 +703,16 @@ async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoic
   // auth.users), no `studios.email` (contacto público del estudio, de cara a
   // sus socias) — mismo criterio que ya usa la ficha 360º del panel interno
   // (app/api/interno/estudios/[id]/route.ts).
+  // Un correo por factura y no por intento; el último intento (sin próximo) sí se cuenta aparte.
+  const motivo = alta ? (alta.pendiente ? 'alta-pendiente' : 'alta-cancelada') : proximoIntento ? 'fallo' : 'ultimo-intento';
+  const enviar = (p: Parameters<typeof enviarEmailFalloPagoSaas>[0]) =>
+    avisarRespaldoUnaVez(admin, invoice.id as string, motivo, () => enviarEmailFalloPagoSaas(p));
+
   const { data: studio } = await admin.from('studios').select('nombre, plan, owner_auth_user_id').eq('stripe_customer_id', customerId).maybeSingle();
   if (studio?.owner_auth_user_id) {
     const { data: userRes } = await admin.auth.admin.getUserById(studio.owner_auth_user_id as string);
     if (userRes?.user?.email) {
-      await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (studio.nombre as string) ?? 'tu estudio', plan: alta?.plan ?? (studio.plan as string) ?? 'actual', proximoIntento, alta: !!alta, pendiente: alta?.pendiente });
+      await enviar({ to: userRes.user.email, estudioNombre: (studio.nombre as string) ?? 'tu estudio', plan: alta?.plan ?? (studio.plan as string) ?? 'actual', proximoIntento, alta: !!alta, pendiente: alta?.pendiente });
     }
     return;
   }
@@ -714,6 +720,6 @@ async function avisarFalloPagoSaas(admin: SupabaseClient, invoice: Stripe.Invoic
   if (!cadena?.owner_auth_user_id) return;
   const { data: userRes } = await admin.auth.admin.getUserById(cadena.owner_auth_user_id as string);
   if (userRes?.user?.email) {
-    await enviarEmailFalloPagoSaas({ to: userRes.user.email, estudioNombre: (cadena.nombre as string) ?? 'tu cadena', plan: alta?.plan ?? (cadena.plan as string) ?? 'actual', proximoIntento, alta: !!alta, pendiente: alta?.pendiente });
+    await enviar({ to: userRes.user.email, estudioNombre: (cadena.nombre as string) ?? 'tu cadena', plan: alta?.plan ?? (cadena.plan as string) ?? 'actual', proximoIntento, alta: !!alta, pendiente: alta?.pendiente });
   }
 }
