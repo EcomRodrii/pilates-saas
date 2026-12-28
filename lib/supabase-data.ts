@@ -5834,6 +5834,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     cobroProporcionalDiasMinimos: normalizarDiasMinimos(r.cobro_proporcional_dias_minimos),
     cobroDia1Modo: r.cobro_dia_1_modo === 'PROPORCIONAL' ? 'PROPORCIONAL' : 'ENTERA',
     ...(r.bonos_combinados_activo === true ? { bonosCombinadosActivo: true } : {}),
+    ...(r.bonos_combinados_venta_abierta === true ? { bonosCombinadosVentaAbierta: true } : {}),
     reembolsosActivos: r.reembolsos_activos ?? false,
     reembolsoPlazoDias: r.reembolso_plazo_dias ?? 14,
     reembolsoSoloSinUsar: r.reembolso_solo_sin_usar ?? true,

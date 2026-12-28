@@ -86,7 +86,7 @@ export function NuevoCliente({
   onEtiquetas: (v: string[]) => void;
   etiquetasDelEstudio: readonly string[];
   planes: readonly PlanTarifa[];
-  studio: Pick<Studio, 'cobroProporcionalAltaActivo' | 'cobroProporcionalDiasMinimos' | 'modoFacturacion'> | null | undefined;
+  studio: Pick<Studio, 'cobroProporcionalAltaActivo' | 'cobroProporcionalDiasMinimos' | 'modoFacturacion' | 'bonosCombinadosVentaAbierta'> | null | undefined;
   textoLegal: string;
   campos: CampoPersonalizado[];
   veDatosPrivados: boolean;
@@ -325,7 +325,7 @@ export function NuevoCliente({
                 <span className="relative block">
                   <select className={cn(campoCl, 'appearance-none pr-8')} value={plan.planId} onChange={e => setPlan({ ...plan, planId: e.target.value })}>
                     <option value="">Sin plan</option>
-                    {planes.filter(asignableEnPanel).map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatEuro(p.precio)}</option>)}
+                    {planes.filter(p => asignableEnPanel(p, studio)).map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatEuro(p.precio)}</option>)}
                   </select>
                   <ChevronsUpDown size={14} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--cl-gris)]" />
                 </span>

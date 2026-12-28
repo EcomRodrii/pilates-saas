@@ -291,7 +291,7 @@ export interface ReservaCalendarioProps {
    * tipo (Configuración → Clases): anunciar «necesitas bono» en una clase que
    * no lo exige es tan malo como no anunciarlo donde sí.
    */
-  avisoRequisitoCompra?: ((tipoClaseId: string | null, inicioISO: string) => { texto: string; href: string; cta: string } | null) | null;
+  avisoRequisitoCompra?: ((tipoClaseId: string | null, inicioISO: string) => { texto: string; href?: string; cta?: string } | null) | null;
   /**
    * La calle del estudio, para la fila «Dónde» de la ficha («Calle Larios 1 ·
    * Sala Mat», como en la app de la alumna). Ausente = «Dónde» es solo la sala;
@@ -1740,7 +1740,7 @@ function BookingSheet({
    *
    * `null` cuando no aplica (no se exige plan, o quien mira ya tiene uno).
    */
-  avisoRequisitoCompra?: { texto: string; href: string; cta: string } | null;
+  avisoRequisitoCompra?: { texto: string; href?: string; cta?: string } | null;
   /** Si al apuntarse a la espera se avisó de algo, el mensaje de después lo repite. */
   avisoApuntada?: string | null;
   /** Lo que ha contestado el servidor sobre cómo se paga esta clase. */
@@ -1955,12 +1955,14 @@ function BookingSheet({
       {avisoRequisitoCompra && !tieneReserva && (
         <p style={{ margin: 0, fontSize: 12.5, color: t.ink, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'baseline' }}>
           <span>{avisoRequisitoCompra.texto}</span>
-          <a
-            href={avisoRequisitoCompra.href}
-            style={{ color: MARCA_TEXTO, fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 }}
-          >
-            {avisoRequisitoCompra.cta}
-          </a>
+          {avisoRequisitoCompra.href && (
+            <a
+              href={avisoRequisitoCompra.href}
+              style={{ color: MARCA_TEXTO, fontWeight: 800, textDecoration: 'underline', textUnderlineOffset: 3 }}
+            >
+              {avisoRequisitoCompra.cta}
+            </a>
+          )}
         </p>
       )}
       {!slot.yaHaVenido && <button

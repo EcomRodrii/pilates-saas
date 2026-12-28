@@ -5,6 +5,7 @@ import { enviarWhatsAppBotones, enviarWhatsAppEnlace, enviarWhatsAppTexto, type 
 import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
+import { conVentaCerrada } from '../planes/venta-cerrada.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
 import { emitirConsultaContacto } from '../notifications/emit.ts';
 import { uid } from '../utils.ts';
@@ -131,7 +132,7 @@ async function apuntarConsulta(c: Contexto, telefono: string, nombre: string, or
 async function escaparate(c: Contexto, slug: string | null, baseUrl: string) {
   const nada = { clases: [] as ClaseResumen[], tarifas: [], enlace: null };
   const { data: st, error } = await c.admin.from('studios')
-    .select('pagina_publica_oculta, pagina_publica_clave_hash').eq('id', c.studioId).maybeSingle();
+    .select('pagina_publica_oculta, pagina_publica_clave_hash, bonos_combinados_venta_abierta').eq('id', c.studioId).maybeSingle();
   if (error || !st || st.pagina_publica_oculta || st.pagina_publica_clave_hash) return nada;
   if (await bloqueoPorSuspension(c.studioId)) return nada;
   if ((await estudiosEnPausa(c.admin, c.studioId)).has(c.studioId)) return nada;
@@ -140,13 +141,13 @@ async function escaparate(c: Contexto, slug: string | null, baseUrl: string) {
   const [ses, planes] = await Promise.all([
     c.admin.from('sesiones').select('id').eq('studio_id', c.studioId).eq('cancelada', false)
       .gt('inicio', desde).lt('inicio', hasta).order('inicio', { ascending: true }).limit(5),
-    c.admin.from('planes_tarifa').select('nombre, precio, tipo, sesiones, activo, es_prueba, archivado_en').eq('studio_id', c.studioId),
+    c.admin.from('planes_tarifa').select('nombre, precio, tipo, sesiones, activo, es_prueba, archivado_en, reparto_sesiones').eq('studio_id', c.studioId),
   ]);
   const idsSesion = (ses.data ?? []).map((s) => s.id as string);
   const resumenes = await resumenesDeSesiones(c.admin, c.studioId, idsSesion);
   return {
     clases: idsSesion.map((id) => resumenes.get(id)).filter((x): x is ClaseResumen => !!x),
-    tarifas: tarifasPublicas((planes.data ?? []).filter((p) => !p.archivado_en).map((p) => ({
+    tarifas: tarifasPublicas(conVentaCerrada(planes.data ?? [], st.bonos_combinados_venta_abierta).filter((p) => !p.archivado_en).map((p) => ({
       nombre: p.nombre as string, precio: Number(p.precio), tipo: p.tipo as string,
       sesiones: p.sesiones as number | null, activo: p.activo === true, esPrueba: p.es_prueba === true,
     }))).slice(0, 5),

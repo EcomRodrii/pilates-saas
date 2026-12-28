@@ -3,6 +3,7 @@ import { estadoCobroCuenta } from '../billing/cuenta-puede-cobrar.ts';
 import { stripeServidor, TIMEOUT_STRIPE_MS } from '../opening/servidor.ts';
 import { horaHHMM } from '../booking-logic.ts';
 import { hoyEnEstudio } from '../utils.ts';
+import { conVentaCerrada } from '../planes/venta-cerrada.ts';
 import {
   esVendibleDesdeElEnlace, puedeReservarAlumnaNueva, veredictoSinPreguntarAStripe,
   type DatosPuedeReservar, type PlanPuedeReservar, type ResultadoPuedeReservar,
@@ -33,7 +34,7 @@ export async function cargarDatosPuedeReservar(
     // La clave de la página oculta solo se lee para saber si HAY una (la misma
     // pregunta que `huellaClave`); ni sale de aquí ni se compara con nada.
     admin.from('studios')
-      .select('stripe_account_id, reserva_exigir_plan, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, reserva_antelacion_hora, apertura_suave, fecha_apertura, pagina_publica_oculta, pagina_publica_clave_hash')
+      .select('stripe_account_id, reserva_exigir_plan, reserva_ventana_minima_minutos, reserva_antelacion_maxima_dias, reserva_antelacion_hora, apertura_suave, fecha_apertura, pagina_publica_oculta, pagina_publica_clave_hash, bonos_combinados_venta_abierta')
       .eq('id', studioId).maybeSingle(),
     // `is not true`: `cancelada` admite NULL, y un `= false` se las dejaría fuera.
     admin.from('sesiones').select('inicio, cancelada, aforo_maximo, tipo_clase_id')
@@ -44,7 +45,7 @@ export async function cargarDatosPuedeReservar(
       .eq('studio_id', studioId),
     // Todas, no solo las vendibles: `exigePlanAlReservar` decide con TODAS si
     // hay algo que contratar, igual que el gate.
-    admin.from('planes_tarifa').select('id, activo, precio, es_prueba').eq('studio_id', studioId),
+    admin.from('planes_tarifa').select('id, activo, precio, es_prueba, tipo, reparto_sesiones').eq('studio_id', studioId),
     // Sin `motivo`: es texto libre de la propietaria y aquí no hace falta.
     admin.from('cierres_estudio').select('id, desde, hasta')
       .eq('studio_id', studioId).gte('hasta', hoyEnEstudio(now)),
@@ -54,8 +55,8 @@ export async function cargarDatosPuedeReservar(
   if (!studioR.data) throw new Error('Estudio no encontrado');
   const s = studioR.data;
 
-  const planes: PlanPuedeReservar[] = (planesR.data ?? []).map(p => ({
-    id: p.id as string, activo: Boolean(p.activo), precio: Number(p.precio), esPrueba: p.es_prueba === true,
+  const planes: PlanPuedeReservar[] = conVentaCerrada(planesR.data ?? [], s.bonos_combinados_venta_abierta).map(p => ({
+    id: p.id as string, activo: Boolean(p.activo), precio: Number(p.precio), esPrueba: p.es_prueba === true, ventaCerrada: p.ventaCerrada === true,
   }));
   // Qué tipos cubre cada plan, solo de los que se pueden comprar desde el enlace:
   // los demás no le sirven de salida a una alumna nueva.

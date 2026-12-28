@@ -1,0 +1,25 @@
+// Un bono combinado con la venta cerrada no se enseña como algo que se compra. La regla es la de la base
+// (`estado_venta_tarifa`, migr 20261228131000) y la que manda es la suya: el cobro, la Caja y el alta la vuelven a
+// preguntar. Esto solo evita ofrecer lo que van a rechazar.
+//
+// ⚠️ No mira `bonos_combinados_tarifa_cerrada`: mientras no se decida otra cosa, cerrada es oculta. Y ante la duda (no se ha
+// podido leer el estudio) también: se deja de ofrecer un combinado, nunca una tarifa normal.
+import { esDePagoUnico } from '../bolsas.ts';
+
+/** Vale con la fila de la base o con el `PlanTarifa` ya mapeado. */
+interface Tarifa { tipo?: string | null; activo?: boolean | null; repartoSesiones?: unknown; reparto_sesiones?: unknown }
+
+/** `abierta`: `studios.bonos_combinados_venta_abierta`. Solo `true` abre. */
+export function ventaCerrada(t: Tarifa, abierta: boolean | null | undefined): boolean {
+  return abierta !== true && esDePagoUnico(null, { tipo: t.tipo, reparto: t.repartoSesiones ?? t.reparto_sesiones });
+}
+
+/**
+ * Las tarifas tal como se enseñan a quien compra. La cerrada NO se quita: sale con `activo: false`, que es lo que ya
+ * filtra todo el que vende, y así quien la compró sigue viendo su nombre y lo que cubre. `ventaCerrada` la distingue de una
+ * retirada: el estudio sigue exigiendo plan para reservar (`hayAlgoQueContratar`). La que ya estaba retirada o en borrador se
+ * queda como está: esa nunca ha contado.
+ */
+export function conVentaCerrada<T extends Tarifa>(tarifas: readonly T[], abierta: boolean | null | undefined): (T & { ventaCerrada?: boolean })[] {
+  return tarifas.map((t) => (t.activo !== false && ventaCerrada(t, abierta) ? { ...t, activo: false, ventaCerrada: true } : t));
+}

@@ -2859,6 +2859,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // pintar las tarjetas y para decidir si la sección existe siquiera.
   // La «clase de prueba» no se vende en el catálogo normal (lib/billing/clase-prueba.ts).
   const planesContratables = planesTarifa.filter(p => p.activo && p.precio > 0 && p.esPrueba !== true);
+  // Solo queda un bono combinado con la venta cerrada: el estudio sigue exigiendo plan, pero la tienda está vacía. Se dice lo
+  // que hace falta sin mandar a comprar a un sitio donde no hay nada.
+  const nadaALaVenta = !planesTarifa.some(p => p.activo);
 
   // ¿Hay que comprar algo antes de poder reservar aquí? Se resuelve una vez y
   // se enseña AL PRINCIPIO del flujo, no al final.
@@ -2869,8 +2872,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // decirle que no podía reservar. Quien llega a ese punto no vuelve.
   //
   // `null` cuando no aplica: el estudio no exige plan, no hay nada a la venta
-  // (entonces el gate tampoco bloquea, ver `hayAlgoQueContratar`) o quien mira
-  // ya tiene un bono que le sirve.
+  // (entonces el gate tampoco bloquea, ver `hayAlgoQueContratar`; la excepción
+  // es `nadaALaVenta`) o quien mira ya tiene un bono que le sirve.
   // Sin useMemo: este bloque vive DESPUÉS del `if (!mounted) return`, así que un
   // hook aquí se llamaría condicionalmente. Y no hace falta — el React Compiler
   // ya memoiza, y el cálculo es una búsqueda en una lista corta (mismo criterio
@@ -2883,6 +2886,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       if (!heredaOverride(tipo?.reservaExigirPlan, studio.reservaExigirPlan)) return null;
       const socioIdActual = socia?.socioId ?? null;
       if (socioIdActual && tieneEntitlementActivo(socioIdActual, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId ?? undefined, inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null)) return null;
+      if (nadaALaVenta) return { texto: 'Para reservar necesitas un bono o plan activo. Pregunta al estudio.' };
       return {
         texto: 'Para reservar necesitas un bono o plan activo.',
         href: `/portal/${slug}/comprar`,
@@ -5171,9 +5175,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                   return (
                     <div className="mb-5 px-3.5 py-3 rounded-xl border border-[var(--portal-line)]" style={{ backgroundColor: 'var(--portal-surface-2)' }}>
                       <p className="text-[13px] text-[var(--portal-ink)]">{aviso.texto}</p>
-                      <a href={aviso.href} className="text-[13px] font-semibold underline underline-offset-2 text-[var(--portal-brand-texto)]">
-                        {aviso.cta}
-                      </a>
+                      {aviso.href && (
+                        <a href={aviso.href} className="text-[13px] font-semibold underline underline-offset-2 text-[var(--portal-brand-texto)]">
+                          {aviso.cta}
+                        </a>
+                      )}
                     </div>
                   );
                 })()}
@@ -5378,8 +5384,10 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                         existe en esta página, scroll; si no, la tienda del
                         portal, que existe siempre. Y si no hubiera nada a la
                         venta, el gate ni siquiera bloquea (`hayAlgoQueContratar`),
-                        así que no queda ningún camino sin salida. */}
-                    {seArreglaComprando(gateError) && (() => {
+                        salvo que lo único que haya sea un bono combinado con la
+                        venta cerrada: ahí no se ofrece comprar. */}
+                    {nadaALaVenta && seArreglaComprando(gateError) && `${gateError.endsWith('.') ? '' : '.'} Pregunta al estudio.`}
+                    {!nadaALaVenta && seArreglaComprando(gateError) && (() => {
                       const seccionEnEstaPagina = haySeccionBonos;
                       if (seccionEnEstaPagina) {
                         return (

@@ -175,6 +175,8 @@ export interface PlanMin {
   /** El checkout exige `activo`; enseñar el precio de un plan apagado
       llevaría a un cobro que la ruta rechaza. */
   activo?: boolean | null;
+  /** Bono combinado que el estudio no vende ahora (`conVentaCerrada`): llega con `activo: false`. */
+  ventaCerrada?: boolean;
   /** Tipos de clase a los que está acotado. Vacío = todos. Lo cuelga
       `hidratarTiposDePlanes` en el payload público. */
   tiposClaseIds?: string[];
@@ -459,7 +461,7 @@ function exigePlanDe(d: PayloadMin, tipo: { reservaExigirPlan?: boolean | null }
   const delEstudio = d.studio?.reservaExigirPlan;
   if (delEstudio == null) return null;
   const ajuste = tipo?.reservaExigirPlan ?? delEstudio;
-  return exigePlanAlReservar(ajuste, (d.planesTarifa ?? []).map((p) => ({ activo: p.activo !== false, esPrueba: p.esPrueba === true })));
+  return exigePlanAlReservar(ajuste, (d.planesTarifa ?? []).map((p) => ({ activo: p.activo !== false, esPrueba: p.esPrueba === true, ventaCerrada: p.ventaCerrada === true })));
 }
 
 export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
