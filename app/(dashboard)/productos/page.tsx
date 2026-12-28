@@ -173,6 +173,7 @@ export default function Productos() {
   async function savePlan(f: FormularioPlan, huellaFijas?: string): Promise<string | FijasPorConfirmar | null> {
     // La derivación (qué caduca, qué se descarta, qué es null) vive en
     // lib/planes/formulario.ts y la comparte con el formulario de Configuración.
+    if (!mueveDinero) return 'No tienes permiso para esto.';
     const datos = formularioAPlan(f);
     const editando = planModal && planModal !== 'new';
     const res = editando ? await updatePlan(planModal.id, datos, huellaFijas) : await addPlan(datos);
@@ -325,7 +326,7 @@ export default function Productos() {
   );
 
   // Crear y editar ocupan la pantalla entera; la lista, con su filtro, se queda como estaba al volver.
-  if (planModal) {
+  if (planModal && mueveDinero) {
     return envolver(
         <EditorTarifa
           initial={planModal !== 'new' ? planModal : undefined}

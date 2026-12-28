@@ -15,7 +15,7 @@ import type { TarifaInstructor } from '../lib/api-client.ts';
 
 export const STUDIO_ID = 'studio-test';
 const STORAGE_KEY = 'sb-example-auth-token';
-const UID = 'auth-e2e-duena';
+export const UID = 'auth-e2e-duena';
 
 // Fechas y horas en hora del ESTUDIO (Madrid), como las piensa la app — nunca en
 // la del proceso de Playwright. Con la del proceso, en CI (UTC) entre las 22:00 y
@@ -66,7 +66,7 @@ export const STUDIO_ROW: Record<string, unknown> = {
   iva_por_defecto: 21, nif: 'B12345678', direccion: 'Calle Mayor 4', ciudad: 'Almería',
 };
 
-const EQUIPO = [
+export const EQUIPO = [
   { id: 'ins-cloe', studio_id: STUDIO_ID, nombre: 'Cloe', activo: true, rol: 'PROPIETARIO', color: '#343825', auth_user_id: UID },
   { id: 'ins-marta', studio_id: STUDIO_ID, nombre: 'Marta Ruiz', activo: true, rol: 'INSTRUCTOR', color: '#D9C29E', auth_user_id: 'auth-marta' },
   { id: 'ins-ana', studio_id: STUDIO_ID, nombre: 'Ana Peña', activo: true, rol: 'RECEPCION', color: '#8B7355', auth_user_id: 'auth-ana' },

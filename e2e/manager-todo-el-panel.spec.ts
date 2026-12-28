@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
-import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { montar as montarPanel, EQUIPO, STUDIO_ID, STUDIO_ROW, UID } from './panel-sembrado';
 
 // Lo que el panel tiene y Manager no pinta se abre desde el móvil (P1, 28-dic-2026): desde Configuración, «Más» y
 // Membresías, hasta el editor de verdad. Sin teclear direcciones.
@@ -15,6 +15,11 @@ const panelDelMarco = (page: Page) => page.locator('[data-panel-contenido]');
 async function abrir(page: Page, rol: Rol, ruta: string) {
   await montarPanel(page);
   await montar(page, { rol, sobreElPanel: { studioId: STUDIO_ID } });
+  // El panel sembrado entra siempre como propietaria: para otro papel hay que decírselo también a lo que él lee.
+  if (rol !== 'PROPIETARIO') {
+    await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, owner_auth_user_id: 'otra-persona' }));
+    await page.route('**/rest/v1/instructores**', (r) => json(r, EQUIPO.map((e) => (e.auth_user_id === UID ? { ...e, rol } : e))));
+  }
   await page.goto(ruta);
 }
 
@@ -89,9 +94,12 @@ test('quien no puede mover dinero no abre el editor ni pidiéndolo en la direcci
   await expect(panelDelMarco(page)).toBeVisible({ timeout: 60_000 });
   // La dirección se limpia cuando los datos ya están: a partir de ahí el pedido está atendido.
   await expect(page).toHaveURL(/\/productos\?tab=planes$/);
+  // El catálogo a la vista: un editor abierto lo habría tapado, así que el 0 de abajo no es por llegar pronto.
+  await expect(page.getByText('Mensual ilimitado').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Nueva tarifa' })).toHaveCount(0);
   await page.goto('/productos?tab=planes&editar=pl-mensual');
   await expect(page).toHaveURL(/\/productos\?tab=planes$/, { timeout: 60_000 });
+  await expect(page.getByText('Mensual ilimitado').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Editar tarifa' })).toHaveCount(0);
   expect(escrituras).toEqual([]);
 });
