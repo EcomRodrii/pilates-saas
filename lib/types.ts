@@ -371,6 +371,8 @@ export interface Studio {
   // Puede crear bonos que reparten sesiones por actividad (migr 20261228120000). Apagado de serie. SOLO LECTURA desde el
   // navegador; lo ya comprado funciona igual aunque se apague.
   bonosCombinadosActivo?: boolean;
+  /** Además, se pueden VENDER (migr 20261228131000). Cerrada de serie. SOLO LECTURA desde el navegador. */
+  bonosCombinadosVentaAbierta?: boolean;
   // true (default) = comportamiento de siempre: alguien del estudio marca su
   // asistencia (escaneando su QR de acceso o en la lista de la clase) antes de que
   // la reserva cuente como asistida. false = el estudio confía en que quien
@@ -824,6 +826,8 @@ export interface PlanTarifa {
   // para ids que estén en `tiposClaseIds`.
   limitePorTipo?: Record<string, number | null>;
   activo: boolean;
+  /** Solo en el catálogo público: bono combinado con la venta cerrada (`conVentaCerrada`), que llega con `activo: false`. */
+  ventaCerrada?: boolean;
   /** Sin estar a la venta, el equipo puede asignarla desde el panel. */
   ventaInterna?: boolean;
   /** Retirado con historial: no se muestra en el panel ni se vende, pero sus suscripciones siguen. */

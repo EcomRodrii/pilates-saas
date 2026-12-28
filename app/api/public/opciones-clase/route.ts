@@ -19,6 +19,7 @@ import { tieneCuotaSinPagar } from '@/lib/billing/cobro-cuota-online';
 import { hoyEnEstudio } from '@/lib/utils';
 import { avisosDeEsperaActivos, cuotaSinPlaza } from '@/lib/cuotas/espera';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { conVentaCerrada } from '@/lib/planes/venta-cerrada';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
     // ¿Se puede pagar aquí? Lo mismo que miran las puertas de cobro antes de crear nada.
     const key = process.env.STRIPE_SECRET_KEY;
     const [{ data: studio }, bloqueoSuscripcion] = await Promise.all([
-      admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle(),
+      admin.from('studios').select('stripe_account_id, bonos_combinados_venta_abierta').eq('id', studioId).maybeSingle(),
       bloqueoCobroAClienta(studioId),
     ]);
     const pagosOnline = !!key && !key.startsWith('sk_test_XXXX') && comprobarModoStripe().puedeCobrar && comprobarParDeClaves().ok
@@ -97,7 +98,8 @@ export async function POST(req: NextRequest) {
       : await comprobarPlazaAntesDeCobrar(admin, { studioId, sesionId, socioId, email: null, spotId: body.spotId ?? null, conCompra: true });
 
     const { data: planRows } = await admin.from('planes_tarifa').select('*').eq('studio_id', studioId);
-    const planes = await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));
+    // El bono combinado con la venta cerrada no se ofrece: el cobro lo rechazaría.
+    const planes = conVentaCerrada(await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa)), studio?.bonos_combinados_venta_abierta);
     const { opciones, precioEspecial } = opcionesDeClase({
       planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null, conCuotas: true,
     });

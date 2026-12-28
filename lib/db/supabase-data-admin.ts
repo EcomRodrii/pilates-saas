@@ -78,6 +78,7 @@ import {
 import { yaApuntada } from '../reservas/ya-apuntada.ts';
 import { bolsaDe, esDePagoUnico, leerBolsas, rechazoDeBonoCombinado } from '@/lib/bolsas';
 import { actividadesDe } from '@/lib/planes/reparto-texto';
+import { conVentaCerrada } from '@/lib/planes/venta-cerrada';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
@@ -909,7 +910,8 @@ export async function fetchPublicStudioData(
     // como las de arriba (`estricto`): sin los tipos, un bono de Mat se vende
     // como «Para todas las clases» y se cachea así un minuto.
     const planesConTiposPub = await hidratarTiposDePlanes(admin as never, studioId, (planesRes.data ?? []).map(mapPlanTarifa), { estricto: true });
-    const planesPublicados = planesConTiposPub.filter((p) => p.activo && !p.archivadoEn);
+    // El bono combinado con la venta cerrada viaja como no comprable: ni la tienda, ni la web, ni el widget lo ofrecen.
+    const planesPublicados = conVentaCerrada(planesConTiposPub.filter((p) => p.activo && !p.archivadoEn), studioRow.bonos_combinados_venta_abierta);
 
     // La media por instructora, agregada AQUÍ y no en la pantalla: al kit le
     // llega la nota ya hecha con su número de valoraciones, y quien la pinta
@@ -996,7 +998,7 @@ export async function fetchPublicStudioData(
       // `bloquesReservar` YA NO viven aquí — ver `camposLayout` más abajo,
       // construido con un `getLayout` pedido FUERA de este caché de 60s.
       planMasElegidoId: planMasElegido(
-        planesPublicados,
+        planesPublicados.filter((p) => p.activo),
         (susPlanesRes.data ?? []).map(r => ({ planId: r.plan_id as string }) as Suscripcion),
       ),
       // P1 auditoría Momence: "Tentare tiene el motor de sustituciones entero

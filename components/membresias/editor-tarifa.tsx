@@ -15,6 +15,7 @@ import type { PlanTarifa, TipoPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { cicloInicialDe, nombrePeriodo } from '@/lib/bono-logic';
 import { textosCompartidas } from '@/lib/planes/reparto-texto';
+import { ventaCerrada } from '@/lib/planes/venta-cerrada';
 import { useStudio } from '@/lib/studio-context';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
@@ -133,7 +134,7 @@ function ejemploCaducidad(f: FormularioPlan, ahoraISO: string): string | undefin
  * huecos: sin nombre pone «Sin nombre» en vez de no pintar nada, porque un
  * resumen que se calla no avisa de que falta algo.
  */
-function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: { id: string; nombre: string }[] }) {
+function ResumenPlan({ form, tiposClase, cerrada }: { form: FormularioPlan; tiposClase: { id: string; nombre: string }[]; cerrada: boolean }) {
   const precio = precioANumero(form.precio);
   const nombres = tiposClase.filter(tc => form.tiposClaseIds.includes(tc.id)).map(tc => tc.nombre);
   const reparto = form.tipo === 'PUNTUAL' ? null : form.reparto;
@@ -197,7 +198,7 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
         </div>
         )}
       </div>
-      {!form.activo && (
+      {!form.activo && !cerrada && (
         <p className="mt-3 text-[12px] text-muted-foreground">
           Ahora mismo está oculto: nadie puede comprarlo hasta que lo pongas a la venta.
         </p>
@@ -505,6 +506,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   const set = (k: keyof FormularioPlan, v: string | boolean | string[] | FormularioPlan['reparto']) => setForm(f => ({ ...f, [k]: v }));
   const { studio } = useStudio();
   const bonoCombinado = esBonoCombinado(form);
+  // Con la venta de bonos combinados cerrada, ni «Disponible para vender» ni «Asignable desde el panel» lo venden.
+  const cerrada = ventaCerrada({ tipo: form.tipo, repartoSesiones: form.reparto }, studio?.bonosCombinadosVentaAbierta);
   const conReparto = form.tipo !== 'PUNTUAL' && form.reparto !== null;
   // Un bono puede repartir por actividad si el estudio lo tiene encendido; el que ya lo hacía se puede seguir editando.
   const bonosCombinados = studio?.bonosCombinadosActivo === true || (initial?.tipo === 'BONO' && !!initial.repartoSesiones);
@@ -613,9 +616,11 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
             <Interruptor activo={form.activo} onChange={v => set('activo', v)} labelledBy={`${uid}-activo-tx`} describedBy={`${uid}-activo-ayuda`} />
           </div>
           <p id={`${uid}-activo-ayuda`} className="mt-1.5 text-[12px] text-muted-foreground">
-            {form.activo
-              ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
-              : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
+            {cerrada
+              ? 'La venta de bonos combinados está cerrada: ahora no se puede comprar ni asignar, aunque lo actives. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'
+              : form.activo
+                ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
+                : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
           </p>
           {!form.activo && (
             <>
@@ -624,14 +629,14 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 <Interruptor activo={form.ventaInterna} onChange={v => set('ventaInterna', v)} labelledBy={`${uid}-interna-tx`} />
               </div>
               <p className="mt-1.5 text-[12px] text-muted-foreground">
-                {form.ventaInterna
+                {form.ventaInterna && !cerrada
                   ? 'No se ve en la web ni en la app, pero tu equipo puede dársela a una clienta, con su cobro y sus límites de siempre.'
                   : 'Tampoco tu equipo puede asignarla.'}
               </p>
             </>
           )}
         </Lateral>
-        <ResumenPlan form={form} tiposClase={tiposClase} />
+        <ResumenPlan form={form} tiposClase={tiposClase} cerrada={cerrada} />
       </>}
     >
           {ejemplo && (

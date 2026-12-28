@@ -1,6 +1,8 @@
 -- Deshace 20261228131000_venta_bonos_combinados_cerrada. En una transacción:
 --   psql -1 -v ON_ERROR_STOP=1 -f revertir-venta.sql
--- ⚠️ ORDEN: 1) las dos rutas de pago dejan de preguntar a `estado_venta_tarifa` (sin ella darían error); 2) esto; 3) `revertir.sql`.
+-- ⚠️ ORDEN: 1) las dos rutas de pago dejan de preguntar a `estado_venta_tarifa` (sin ella darían error) y los catálogos dejan de leer
+-- `studios.bonos_combinados_venta_abierta` (busca los que usan `lib/planes/venta-cerrada.ts`: sin la columna, la Caja no carga y en la
+-- hoja de una clase tampoco se podrían pagar las tarifas normales); 2) esto; 3) `revertir.sql`.
 -- Quita los parches de las definiciones VIVAS, así que no pisa lo que haya cambiado después.
 --
 -- Sin la guardia, una tarifa publicada se vende otra vez. Por eso se para, sin tocar nada, si alguna tiene ahora la venta cerrada: antes

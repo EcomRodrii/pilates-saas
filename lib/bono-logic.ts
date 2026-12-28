@@ -574,11 +574,13 @@ export function nuevaFechaFinTrasCongelar(fechaFin: string | null, desdeISO: str
  * Exigir algo que no se puede conseguir no protege nada: solo bloquea. Cuando la
  * dueña crea su primer plan, el gate empieza a aplicar solo.
  */
-export function hayAlgoQueContratar(planes: { activo: boolean; esPrueba?: boolean }[]): boolean {
+export function hayAlgoQueContratar(planes: { activo: boolean; esPrueba?: boolean; ventaCerrada?: boolean }[]): boolean {
   // La «clase de prueba» no cuenta: quien ya la usó no puede volver a
   // contratarla, así que un estudio cuya única tarifa activa es la prueba no
   // tiene nada que ofrecerle — exigirle plan la dejaría sin salida.
-  return planes.some(p => p.activo && p.esPrueba !== true);
+  // Un bono combinado con la venta cerrada sí cuenta: el catálogo público lo da sin `activo`, y el servidor, que lo lee de la
+  // base, sigue exigiendo plan. Sin esto la app diría «reserva sin plan» y la reserva se rechazaría.
+  return planes.some(p => (p.activo || p.ventaCerrada === true) && p.esPrueba !== true);
 }
 
 /**
@@ -594,7 +596,7 @@ export function hayAlgoQueContratar(planes: { activo: boolean; esPrueba?: boolea
  * decía a la propietaria que cualquiera podía reservar. Quien decide ahora es
  * esta función, y el mismo valor va al chequeo en TS y a la RPC.
  */
-export function exigePlanAlReservar(exigirPlan: boolean, planes: { activo: boolean }[]): boolean {
+export function exigePlanAlReservar(exigirPlan: boolean, planes: { activo: boolean; ventaCerrada?: boolean }[]): boolean {
   return exigirPlan && hayAlgoQueContratar(planes);
 }
 

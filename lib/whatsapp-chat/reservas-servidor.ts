@@ -9,6 +9,7 @@ import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
 import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
+import { conVentaCerrada } from '../planes/venta-cerrada.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
 import { hoyEnEstudio, uid } from '../utils.ts';
 import {
@@ -372,17 +373,17 @@ async function clasesDe(admin: SupabaseClient, studioId: string, ids: string[]):
 /** «Horarios y tarifas»: lo que ya es público en su página. Con la página cerrada, nada (mismo criterio que el escaparate). */
 async function escaparateInfo(admin: SupabaseClient, studioId: string, slug: string | null, baseUrl: string) {
   const vacio = { proximas: [] as Clase[], tarifas: [] as { nombre: string; precio: string; detalle: string | null }[], enlace: null as string | null };
-  const { data: st, error } = await admin.from('studios').select('pagina_publica_oculta, pagina_publica_clave_hash').eq('id', studioId).maybeSingle();
+  const { data: st, error } = await admin.from('studios').select('pagina_publica_oculta, pagina_publica_clave_hash, bonos_combinados_venta_abierta').eq('id', studioId).maybeSingle();
   if (error || !st || st.pagina_publica_oculta || st.pagina_publica_clave_hash) return vacio;
   if (await bloqueoPorSuspension(studioId)) return vacio;
   if ((await estudiosEnPausa(admin, studioId)).has(studioId)) return vacio;
   const [proximas, planes] = await Promise.all([
     clasesProximas(admin, studioId, 5),
-    admin.from('planes_tarifa').select('nombre, precio, tipo, sesiones, activo, es_prueba, archivado_en').eq('studio_id', studioId),
+    admin.from('planes_tarifa').select('nombre, precio, tipo, sesiones, activo, es_prueba, archivado_en, reparto_sesiones').eq('studio_id', studioId),
   ]);
   return {
     proximas,
-    tarifas: tarifasPublicas((planes.data ?? []).filter((p) => !p.archivado_en).map((p) => ({
+    tarifas: tarifasPublicas(conVentaCerrada(planes.data ?? [], st.bonos_combinados_venta_abierta).filter((p) => !p.archivado_en).map((p) => ({
       nombre: p.nombre as string, precio: Number(p.precio), tipo: p.tipo as string,
       sesiones: p.sesiones as number | null, activo: p.activo === true, esPrueba: p.es_prueba === true,
     }))).slice(0, 5),
