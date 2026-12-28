@@ -1,5 +1,6 @@
 'use client';
 
+import { hrefEditor, seccionDe } from '@/lib/editor-web/navegacion';
 import { BuscadorEnLaApp } from '@/components/configuracion/buscador-en-la-app';
 import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, MessageSquareQuote, Palette, Smartphone, Type } from 'lucide-react';
@@ -143,11 +144,11 @@ export function SeccionMarca({ showToast }: { showToast: (m: string) => void }) 
       titulo={tarjetaPorId('color-de-marca').titulo}
       valor={resumenApariencia(tema)}
       descripcion={tarjetaPorId('color-de-marca').frase}
-      href="/configuracion/apariencia"
+      href={hrefEditor('app')}
     />
   );
   if (miWebNueva) {
-    const apariencia = (paso: string) => `/configuracion/apariencia?paso=${paso}`;
+    const apariencia = (paso: string) => hrefEditor('app', seccionDe(paso));
     const acciones: Record<IdPasoMiApp, AccionPaso | null> = {
       logo: { tipo: 'cajon', abrir: () => abrir('logo-y-favicon'), texto: studio?.logoUrl ? 'Cambiar' : 'Subir' },
       estilo: { tipo: 'enlace', href: apariencia('estilo'), texto: 'Editar' },
@@ -225,7 +226,7 @@ export function SeccionMarca({ showToast }: { showToast: (m: string) => void }) 
               titulo="Tu app en la App Store"
               valor={null}
               descripcion="Tu app con tu nombre y tu icono en la App Store: pídela y mira en qué punto está."
-              href="/configuracion/apariencia?paso=instalar"
+              href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app"
             />
           )}
         </GrupoFilas>

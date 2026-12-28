@@ -64,7 +64,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
           )}
           {/* Pedir la app de tienda estaba solo al final del editor: nadie la encontraba. */}
           {datos.appEnTienda && (
-            <Link href="/configuracion/apariencia?paso=instalar" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               <Smartphone size={16} aria-hidden />Publicar en la App Store
             </Link>
           )}

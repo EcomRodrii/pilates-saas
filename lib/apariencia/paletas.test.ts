@@ -15,7 +15,7 @@ test('«De serie» es el color con el que nace el portal, y va la primera en el 
 });
 
 test('Apariencia y el alta usan esta lista, no una copia', () => {
-  const editor = readFileSync(new URL('../../components/apariencia/editor-apariencia-app.tsx', import.meta.url), 'utf8');
+  const editor = readFileSync(new URL('../../components/editor-web/pagina-app.tsx', import.meta.url), 'utf8');
   assert.match(editor, /from '@\/lib\/apariencia\/paletas'/);
   assert.doesNotMatch(editor, /const PALETAS\b/, 'la lista vive en lib/apariencia/paletas.ts');
 });

@@ -1,10 +1,15 @@
 'use client';
 
 // La app de la alumna dentro del editor: estilo, color y tipografía sobre la app
-// real, con las mismas piezas que «Apariencia de tu app». Fotos, título de
-// entrada y lo demás siguen en esa pantalla (se guardan al momento).
+// real, con las mismas piezas que «Apariencia de tu app». Fotos y título de
+// entrada se editan aquí y conservan su guardado inmediato.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEditorComun } from './contexto-editor';
+import { hrefEditor, seccionDe, origenDe, SECCIONES_APP } from '@/lib/editor-web/navegacion';
+import dynamic from 'next/dynamic';
+import { useRol } from '@/lib/permisos';
 import { Check, ExternalLink } from 'lucide-react';
 import {
   CampoColor, ColorPropio, Segmentado, VistaPrevia, borradorDe, mismaApp,
@@ -18,7 +23,7 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useStudio } from '@/lib/studio-context';
 import { tieneFeature } from '@/lib/billing/entitlements';
 import { fetchThemeParaEditar, publicarThemeApi } from '@/lib/api-client';
-import { activacionPendiente, aparienciaAplicada } from '@/lib/theme-publicar-campos';
+import { activacionPendiente } from '@/lib/theme-publicar-campos';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { ESTILOS, TIPOGRAFIAS, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
 import { PALETAS } from '@/lib/apariencia/paletas';
@@ -26,7 +31,12 @@ import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/
 import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
 import { cn } from '@/lib/utils';
 import type { ThemeConfig } from '@/lib/theme-schema';
+import { camposApp } from '@/lib/editor-web/apariencia';
 import { Marco, type PropsPagina } from './marco';
+
+const ContenidoDeTuApp = dynamic(() => import('@/components/configuracion/contenido-app/contenido-de-tu-app').then(m => m.ContenidoDeTuApp));
+const SeccionesDelInicio = dynamic(() => import('@/components/configuracion/contenido-app/secciones-del-inicio').then(m => m.SeccionesDelInicio));
+const TabDescubre = dynamic(() => import('@/components/configuracion/tab-descubre').then(m => m.TabDescubre));
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const rotulo = 'text-[13px] font-semibold';
@@ -37,8 +47,16 @@ const OTRAS_FOTOS = [
 ];
 
 export function PaginaApp({ slug, onPagina }: PropsPagina) {
+  const editor = useEditorComun();
+  const params = useSearchParams();
+  const rol = useRol();
+  const soloContenido = rol !== 'PROPIETARIO';
+  const controles = useRef<HTMLDivElement>(null);
+  const [seccion, setSeccion] = useState(() => soloContenido ? 'inicio' : seccionDe(params.get('seccion')));
+  const [inicioVisitado, setInicioVisitado] = useState(seccion === 'inicio');
   const { studio } = useStudio();
   const pedirApp = useInterruptor('pedirApp', studio?.id);
+  const contenidoNuevo = useInterruptor('miWebNueva', studio?.id);
   const [publicado, setPublicado] = useState<ThemeConfig | null>(null);
   const [hist, setHist] = useState<Historial<Borrador> | null>(null);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
@@ -47,6 +65,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   const [pantalla, setPantalla] = useState<PantallaId>('inicio');
   const [paginaOculta, setPaginaOculta] = useState(false);
   const [tituloPendiente, setTituloPendiente] = useState(false);
+  const [contenidoPendiente, setContenidoPendiente] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -58,6 +77,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   }, []);
 
   const b = hist?.presente ?? null;
+  const hayBorrador = b !== null;
   const inicial = useMemo(() => (publicado ? borradorDe(publicado) : null), [publicado]);
   const hayCambios = !!b && !!inicial && !!publicado && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app) || activacionPendiente(publicado));
   const coloresValidos = !!b && [b.primary, b.secondary, b.app.acento, b.app.botonColor].every((c) => c === undefined || HEX.test(c));
@@ -66,6 +86,16 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
     () => (b ? temaAppCssText(HEX.test(b.primary) ? b.primary : publicado?.primary, b.app, '.student-app.student-app', { completo: true }) : ''),
     [b, publicado],
   );
+  useEffect(() => {
+    if (editor.activa !== 'app') return;
+    const s = soloContenido ? 'inicio' : seccionDe(params.get('seccion'));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSeccion(s);
+    if (s === 'inicio') setInicioVisitado(true);
+    setPantalla(s === 'entrada' || s === 'fotos' ? 'entrada' : 'inicio');
+    const el = controles.current?.querySelector<HTMLElement>(`[data-seccion-app="${s}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [editor.activa, params, hayBorrador, soloContenido]);
 
   function cambiar(cambio: (x: Borrador) => Borrador, clave?: string) {
     setAviso(null);
@@ -74,20 +104,17 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   const setApp = (c: Partial<AparienciaApp>, clave?: string) => cambiar((x) => ({ ...x, app: { ...x.app, ...c } }), clave);
 
   async function publicar() {
-    if (!b || !publicado || !inicial) return;
+    if (!b || !publicado || !inicial || rol !== 'PROPIETARIO') return;
     setPublicando(true);
     setAviso(null);
     try {
-      const res = await publicarThemeApi({
-        ...(b.primary !== publicado.primary ? { primary: b.primary } : {}),
-        ...(b.secondary !== publicado.secondary ? { secondary: b.secondary } : {}),
-        ...(!mismaApp(b.app, inicial.app) || !aparienciaAplicada(publicado) ? { appAlumna: b.app } : {}),
-      });
+      const res = await publicarThemeApi(camposApp(publicado, b));
       if (!res.ok) throw new Error(res.errores[0]?.mensaje ?? 'Ese color no tiene contraste suficiente para leerse encima.');
       setPublicado(res.theme);
       setHist(crearHistorial(borradorDe(res.theme)));
       window.dispatchEvent(new CustomEvent('tentare-theme-changed'));
       setRecarga((n) => n + 1);
+      editor.publicado();
       setAviso({ texto: 'Guardado. Tus clientes ya ven tu app así.', error: false });
     } catch (e) {
       setAviso({ texto: mensajeSeguro((e as Error).message, ERROR_RED), error: true });
@@ -104,17 +131,29 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
         deshacer: () => setHist((h) => h && deshacer(h)), rehacer: () => setHist((h) => h && rehacer(h)),
       }}
       verHref={`/portal/${slug}`}
-      guardar={{ onClick: publicar, disabled: !hayCambios || !coloresValidos || !incluidoEnPlan || publicando, guardando: publicando }}
-      hayCambios={hayCambios || tituloPendiente}
+      guardar={{ onClick: publicar, disabled: !hayCambios || !coloresValidos || !incluidoEnPlan || rol !== 'PROPIETARIO' || publicando, guardando: publicando }}
+      hayCambios={hayCambios || tituloPendiente || contenidoPendiente}
       aviso={aviso}
-      izquierda={!b ? <p className="p-4 text-sm text-muted-foreground">Cargando…</p> : (
-        <div className="space-y-6 p-4">
+      izquierda={soloContenido ? <p className="p-4 text-sm">Contenido del inicio de tu app. La apariencia y la publicación de marca las gestiona la persona propietaria.</p> : !b ? <p className="p-4 text-sm text-muted-foreground">Cargando…</p> : (
+        <div ref={controles} className="space-y-6 p-4">
+          <nav aria-label="Secciones de tu app" className="flex flex-wrap gap-2">
+            {SECCIONES_APP.map((s, i) => <button key={s} type="button" aria-current={seccion === s ? 'page' : undefined}
+              className={cn('rounded-lg border px-3 py-2 text-[13px]', seccion === s && 'bg-muted font-semibold')}
+              onClick={() => window.history.replaceState({ ...window.history.state }, '', hrefEditor('app', s, origenDe(params.get('volver'), 'app')))}>
+              {['Estilo', 'Colores', 'Tipografía', 'Entrada', 'Fotos', 'Contenido del inicio', 'Instalar'][i]}
+            </button>)}
+          </nav>
+          <p className="text-[12.5px] text-muted-foreground">Guardar publica la apariencia de tu app. El titular y las fotos se guardan con sus propios controles, al momento.</p>
+          <button type="button" className="text-[13px] underline" disabled={!hayCambios || publicando}
+            onClick={() => { if (publicado) { setHist(crearHistorial(borradorDe(publicado))); setAviso(null); } }}>
+            Descartar apariencia
+          </button>
           {!incluidoEnPlan && (
             <p className="rounded-lg border border-border bg-muted p-3 text-[12.5px]">
               Puedes probarlo todo. Para guardarlo necesitas una suscripción activa: la app con tu marca va incluida en todos los planes.
             </p>
           )}
-          <section className="space-y-2">
+          <section data-seccion-app="estilo" className="space-y-2">
             <h2 className={rotulo}>Estilo</h2>
             <div role="radiogroup" aria-label="Estilo de la app" className="grid grid-cols-2 gap-3">
               {ESTILOS.map((e) => (
@@ -122,7 +161,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
           </section>
-          <section className="space-y-3 border-t border-border pt-4">
+          <section data-seccion-app="color" className="space-y-3 border-t border-border pt-4">
             <h2 className={rotulo}>Colores</h2>
             <div role="radiogroup" aria-label="Paletas" className="flex flex-wrap gap-2">
               {PALETAS.map((p) => (
@@ -144,10 +183,10 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             <Segmentado
               etiqueta="Color del botón principal" valor={b.app.boton}
               opciones={[{ valor: 'tinta', texto: 'Oscuro' }, { valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
-              onChange={(boton) => setApp(boton === 'propio' ? { boton, botonColor: b.app.botonColor ?? b.primary } : { boton, botonColor: undefined })}
+              onChange={(boton) => setApp(boton === 'propio' ? { boton, botonColor: b.app.botonColor ?? b.primary, botonContraste: 'texto' } : { boton, botonColor: undefined, botonContraste: undefined })}
             />
             {b.app.boton === 'propio' && b.app.botonColor !== undefined && (
-              <ColorPropio etiqueta="Color de los botones" valor={b.app.botonColor} app={b.app} onChange={(botonColor) => setApp({ botonColor }, 'botonColor')} />
+              <ColorPropio boton etiqueta="Color de los botones" valor={b.app.botonColor} app={b.app} onChange={(botonColor) => setApp({ botonColor, botonContraste: 'texto' }, 'botonColor')} />
             )}
             <p className="text-[12.5px]">Detalles de tu app</p>
             <Segmentado
@@ -159,7 +198,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento }, 'acento')} />
             )}
           </section>
-          <section className="space-y-2 border-t border-border pt-4">
+          <section data-seccion-app="letra" className="space-y-2 border-t border-border pt-4">
             <h2 className={rotulo}>Tipografía</h2>
             <div role="radiogroup" aria-label="Tipografía de la app" className="grid gap-2">
               {TIPOGRAFIAS.map((t) => (
@@ -173,7 +212,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
           </section>
-          <section className="space-y-4 border-t border-border pt-4">
+          <section data-seccion-app="fotos" className="space-y-4 border-t border-border pt-4">
             <h2 className={rotulo}>Fotos</h2>
             <PortadaApp
               encuadre={b.app.encuadre}
@@ -191,7 +230,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </ul>
           </section>
-          <section className="space-y-3 border-t border-border pt-4">
+          <section data-seccion-app="entrada" className="space-y-3 border-t border-border pt-4">
             <h2 className={rotulo}>Pantalla de entrada</h2>
             <TituloEntrada
               onEditar={() => setAviso(null)}
@@ -203,7 +242,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             />
           </section>
           {studio && publicado && (
-            <section className="space-y-3 border-t border-border pt-4">
+            <section data-seccion-app="instalar" className="space-y-3 border-t border-border pt-4">
               <h2 className={rotulo}>Instalar en el móvil</h2>
               <AppEnElMovil
                 studioId={studio.id} nombre={studio.nombre} slug={slug}
@@ -221,8 +260,13 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
         </div>
       )}
     >
-      <div className="flex w-full items-start justify-center overflow-y-auto py-3">
-        {b && <VistaPrevia slug={slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />}
+      <div className="w-full overflow-y-auto p-3">
+        <div style={{ display: seccion === 'inicio' ? 'none' : 'flex', justifyContent: 'center' }}>
+          {b && <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />}
+        </div>
+        {inicioVisitado && <div hidden={seccion !== 'inicio'} className="@container/config space-y-5"><SeccionesDelInicio />
+          {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} /> : <TabDescubre />}
+        </div>}
       </div>
     </Marco>
   );

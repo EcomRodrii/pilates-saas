@@ -41,7 +41,7 @@ test('lo que se edita se ve en la vista previa y «Guardar» publica solo eso', 
   const peticiones = await preparar(page);
   await ir(page, 'configuracion/editor-web');
 
-  const editor = page.getByTestId('editor-web');
+  const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
   await expect(editor).toBeVisible({ timeout: 30_000 });
   const vista = page.frameLocator('iframe[title="Vista previa de la página de reservas"]');
   await expect(vista.locator('h1')).toHaveText('Reserva tu clase', { timeout: 30_000 });
@@ -87,14 +87,15 @@ test('un clic en la vista previa selecciona la sección', async ({ page }) => {
 test('sin el interruptor no hay editor', async ({ page }) => {
   await montar(page);
   await ir(page, 'configuracion/editor-web');
-  await expect(page.getByText('no está disponible')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('combobox', { name: 'Página que editas' })).toHaveValue('app', { timeout: 30_000 });
+  await expect(page.getByRole('option', { name: 'Página de reservas' })).toBeDisabled();
 });
 
 test('el selector de página lleva a los widgets y a la app, y la app publica solo lo cambiado', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const peticiones = await preparar(page);
   await ir(page, 'configuracion/editor-web');
-  const editor = page.getByTestId('editor-web');
+  const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
   const selector = editor.getByRole('combobox', { name: 'Página que editas' });
 
   await selector.selectOption('widgets');
@@ -117,7 +118,7 @@ test('el código de los widgets se copia sin salir del editor', async ({ page })
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await ir(page, 'configuracion/editor-web?pagina=widgets');
-  const editor = page.getByTestId('editor-web');
+  const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
   await editor.getByRole('button', { name: 'Código para tu web' }).click();
   await expect(editor.getByRole('button', { name: /Copiar/ }).first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: 'test-results/editor-web-codigo.png' });
@@ -144,7 +145,7 @@ test('«atrás» del navegador pregunta si hay cambios sin guardar', async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await ir(page, 'configuracion/editor-web');
-  const editor = page.getByTestId('editor-web');
+  const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
   await editor.getByRole('button', { name: 'Portada', exact: true }).click({ timeout: 30_000 });
   await editor.getByLabel('Titular').fill('Otro titular');
 
@@ -159,7 +160,7 @@ test('cada sección fija enseña lo suyo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page);
   await ir(page, 'configuracion/editor-web');
-  const editor = page.getByTestId('editor-web');
+  const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
   const panel = (nombre: string) => editor.getByRole('complementary', { name: `Ajustes de ${nombre}` });
 
   await expect(page.frameLocator('iframe[title="Vista previa de la página de reservas"]').locator('h1')).toHaveText('Reserva tu clase', { timeout: 45_000 });

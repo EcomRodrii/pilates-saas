@@ -1,94 +1,107 @@
 'use client';
 
-// La armazón común del editor, como la del editor de temas de Shopify: barra
-// con el selector de página en el centro, panel izquierdo, vista real en medio
-// y panel derecho. Cada página (reservas, widgets, app) pone lo suyo dentro.
-
-import type { ReactNode } from 'react';
+// Un solo marco y una sola cabecera. Los paneles visitados conservan su estado.
+import { createContext, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Monitor, Redo2, Smartphone, Undo2 } from 'lucide-react';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { cn } from '@/lib/utils';
-import { useAvisoAlSalir } from './aviso-al-salir';
-
-export const PAGINAS = [
-  { id: 'reservas', nombre: 'Página de reservas' },
-  { id: 'widgets', nombre: 'Widgets de tu web' },
-  { id: 'app', nombre: 'App de tus clientes' },
-] as const;
-export type PaginaEditor = (typeof PAGINAS)[number]['id'];
+import { useEditorComun } from './contexto-editor';
+import { PAGINAS, enlaceDelEditor, type PaginaEditor, type SeccionApp } from '@/lib/editor-web/navegacion';
+export { PAGINAS, type PaginaEditor } from '@/lib/editor-web/navegacion';
 
 export const campo = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-[13px]';
 export const icono = 'grid size-8 place-items-center rounded-lg text-foreground hover:bg-muted disabled:opacity-35 disabled:hover:bg-transparent';
-
-export interface PropsPagina {
-  slug: string;
-  onPagina: (p: PaginaEditor) => void;
-}
-
-export function Marco({ pagina, onPagina, modos, historia, movil, verHref, guardar, hayCambios, aviso, izquierda, derecha, children }: {
-  pagina: PaginaEditor;
-  onPagina: (p: PaginaEditor) => void;
-  modos?: ReactNode;
+export interface PropsPagina { slug: string; onPagina: (p: PaginaEditor, seccion?: SeccionApp) => void; }
+interface PropsMarco {
+  pagina: PaginaEditor; onPagina: PropsPagina['onPagina']; modos?: ReactNode;
   historia?: { puedeDeshacer: boolean; puedeRehacer: boolean; deshacer: () => void; rehacer: () => void };
-  movil?: { activo: boolean; alternar: () => void };
-  verHref: string;
-  guardar: { onClick: () => void; disabled: boolean; guardando: boolean };
-  hayCambios: boolean;
-  aviso: { texto: string; error: boolean } | null;
-  izquierda: ReactNode;
-  derecha?: ReactNode;
-  children: ReactNode;
-}) {
-  const router = useRouter();
+  movil?: { activo: boolean; alternar: () => void }; verHref: string;
+  guardar: { onClick: () => void; disabled: boolean; guardando: boolean }; hayCambios: boolean;
+  aviso: { texto: string; error: boolean } | null; izquierda: ReactNode; derecha?: ReactNode; children: ReactNode;
+}
+type DatosCabecera = Pick<PropsMarco, 'modos' | 'historia' | 'movil' | 'verHref' | 'guardar'>;
+function crearCabeceras() {
+  const datos = new Map<PaginaEditor, DatosCabecera>();
+  const oyentes = new Set<() => void>();
+  return {
+    leer: (pagina: PaginaEditor) => datos.get(pagina),
+    suscribir: (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f); }; },
+    poner: (pagina: PaginaEditor, valor: DatosCabecera) => { datos.set(pagina, valor); oyentes.forEach(f => f()); },
+  };
+}
+const Cabeceras = createContext<ReturnType<typeof crearCabeceras> | null>(null);
 
-  const sePuedeDejar = useAvisoAlSalir(hayCambios);
-
-  return createPortal(
-    <div className="fixed inset-0 z-[60] flex flex-col bg-muted text-foreground" data-testid="editor-web">
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background px-3">
-        <button type="button" onClick={() => { if (sePuedeDejar()) router.push('/configuracion?tab=web'); }} className={icono} aria-label="Salir del editor"><ArrowLeft size={18} /></button>
-        {modos}
+export function MarcoRaiz({ children }: { children: ReactNode }) {
+  const editor = useEditorComun();
+  const [cabeceras] = useState(crearCabeceras);
+  return createPortal(<Cabeceras.Provider value={cabeceras}>
+    <div className="fixed inset-0 z-[60] flex flex-col bg-muted text-foreground" data-testid="editor-web"
+      style={{ paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)', paddingLeft: 'env(safe-area-inset-left, 0px)', paddingRight: 'env(safe-area-inset-right, 0px)' }}
+      onClickCapture={e => {
+        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const enlace = (e.target as Element).closest('a');
+        if (!enlace || enlace.target === '_blank') return;
+        const destino = enlaceDelEditor(enlace.href, window.location.origin);
+        if (!destino || !editor.disponibles.includes(destino.pagina)) return;
+        e.preventDefault(); editor.cambiar(destino.pagina, destino.seccion);
+      }}>
+      <CabeceraEditor />
+      {children}
+    </div>
+  </Cabeceras.Provider>, anfitrionPortal());
+}
+function CabeceraEditor() {
+  const editor = useEditorComun();
+  const cabeceras = useContext(Cabeceras)!;
+  const datos = useSyncExternalStore(cabeceras.suscribir, () => cabeceras.leer(editor.activa), () => undefined);
+  return (
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-2 md:flex-nowrap">
+        <button type="button" onClick={editor.salir} className={icono} aria-label="Salir del editor"><ArrowLeft size={18} /></button>
+        {datos?.modos}
         <select
-          aria-label="Página que editas" value={pagina}
-          onChange={(e) => { if (sePuedeDejar()) onPagina(e.target.value as PaginaEditor); }}
-          className="mx-auto h-8 min-w-0 rounded-lg border border-border bg-background px-2 text-[13px] font-semibold"
+          aria-label="Página que editas" value={editor.activa}
+          onChange={(e) => editor.cambiar(e.target.value as PaginaEditor)}
+          className="mx-auto h-11 min-w-[140px] max-w-full flex-1 rounded-lg border border-border bg-background px-2 text-[13px] font-semibold md:h-8"
         >
-          {PAGINAS.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+          {PAGINAS.map((p) => <option key={p.id} value={p.id} disabled={!editor.disponibles.includes(p.id)}>{p.nombre}</option>)}
         </select>
-        {movil && (
-          <button type="button" onClick={movil.alternar} className={cn(icono, movil.activo && 'bg-muted')} aria-label={movil.activo ? 'Ver como escritorio' : 'Ver como móvil'} aria-pressed={movil.activo}>
-            {movil.activo ? <Smartphone size={18} /> : <Monitor size={18} />}
+        {datos?.movil && (
+          <button type="button" onClick={datos.movil.alternar} className={cn(icono, datos.movil.activo && 'bg-muted')} aria-label={datos.movil.activo ? 'Ver como escritorio' : 'Ver como móvil'} aria-pressed={datos.movil.activo}>
+            {datos.movil.activo ? <Smartphone size={18} /> : <Monitor size={18} />}
           </button>
         )}
-        {historia && (
+        {datos?.historia && (
           <>
-            <button type="button" onClick={historia.deshacer} disabled={!historia.puedeDeshacer} className={icono} aria-label="Deshacer"><Undo2 size={18} /></button>
-            <button type="button" onClick={historia.rehacer} disabled={!historia.puedeRehacer} className={icono} aria-label="Rehacer"><Redo2 size={18} /></button>
+            <button type="button" onClick={datos.historia.deshacer} disabled={!datos.historia.puedeDeshacer} className={icono} aria-label="Deshacer"><Undo2 size={18} /></button>
+            <button type="button" onClick={datos.historia.rehacer} disabled={!datos.historia.puedeRehacer} className={icono} aria-label="Rehacer"><Redo2 size={18} /></button>
           </>
         )}
-        <a href={verHref} target="_blank" rel="noreferrer" className={icono} aria-label="Ver la página"><ExternalLink size={18} /></a>
+        <a href={datos?.verHref ?? '#'} target="_blank" rel="noreferrer" className={icono} aria-label="Ver la página"><ExternalLink size={18} /></a>
         <button
-          type="button" onClick={guardar.onClick} disabled={guardar.disabled}
-          className={cn('h-8 rounded-lg px-4 text-[13px] font-semibold', guardar.disabled ? '!bg-muted !text-muted-foreground' : '!bg-foreground !text-background')}
+          type="button" onClick={datos?.guardar.onClick} disabled={!datos || datos.guardar.disabled}
+          className={cn('h-8 rounded-lg px-4 text-[13px] font-semibold', !datos || datos.guardar.disabled ? '!bg-muted !text-muted-foreground' : '!bg-foreground !text-background')}
         >
-          {guardar.guardando ? 'Guardando…' : 'Guardar'}
+          {datos?.guardar.guardando ? 'Guardando…' : 'Guardar'}
         </button>
       </header>
 
-      <p role="status" className={cn('shrink-0 px-4 text-[12px]', aviso ? 'py-1.5' : 'sr-only', aviso?.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}>
-        {aviso?.texto ?? ''}
-      </p>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row">
-        <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : 'md:w-[380px]')}>
-          {izquierda}
-        </aside>
-        <main className="flex min-h-0 min-w-0 flex-1 justify-center">{children}</main>
-        {derecha}
-      </div>
-    </div>,
-    anfitrionPortal(),
   );
+}
+export function Marco({ pagina, modos, historia, movil, verHref, guardar, hayCambios, aviso, izquierda, derecha, children }: PropsMarco) {
+  const editor = useEditorComun();
+  const cabeceras = useContext(Cabeceras)!;
+  const visible = editor.activa === pagina;
+  const marcarPendiente = editor.pendiente;
+  useEffect(() => { marcarPendiente(pagina, hayCambios); }, [marcarPendiente, pagina, hayCambios]);
+  // El almacén solo repinta la cabecera; no fuerza a remontar los formularios.
+  useLayoutEffect(() => { cabeceras.poner(pagina, { modos, historia, movil, verHref, guardar }); });
+  return <section className="min-h-0 flex-1 flex-col" data-modo-editor={pagina} data-cambios-pendientes={hayCambios}
+    style={{ display: visible ? 'flex' : 'none' }} aria-hidden={!visible} inert={!visible}>
+    <p role={aviso?.error ? 'alert' : 'status'} className={cn('shrink-0 px-4 text-[12px]', aviso ? 'py-1.5' : 'sr-only', aviso?.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}>{aviso?.texto ?? ''}</p>
+    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row">
+      <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : 'md:w-[380px]')}>{izquierda}</aside>
+      <main className="flex min-h-0 min-w-0 flex-1 justify-center">{children}</main>{derecha}
+    </div>
+  </section>;
 }

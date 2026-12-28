@@ -4,7 +4,8 @@
 // siempre (`useConstructorWidgets`): borrador, contraste, confirmación antes de
 // cambiar todas sus webs y el 409 si otra pestaña lo cambió.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useEditorComun } from './contexto-editor';
 import { Code2, Paintbrush } from 'lucide-react';
 import { PasoPonlo } from '@/components/widgets/paso-ponlo';
 import { GestionDominios } from '@/components/widgets/dominios';
@@ -19,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { Marco, campo, icono, type PropsPagina } from './marco';
 
 export function PaginaWidgets({ slug, onPagina }: PropsPagina) {
+  const editor = useEditorComun();
+  const ultimaVersion = useRef(editor.version);
   const [aviso, setAviso] = useState<{ texto: string; error: boolean } | null>(null);
   const [movil, setMovil] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
@@ -34,10 +37,18 @@ export function PaginaWidgets({ slug, onPagina }: PropsPagina) {
   // Ver el código prepara lo publicado de ese widget, como «Ponlo en tu web».
   const verCodigo = () => { prepararCodigo(w.id); setVista('codigo'); };
   const aplicando = web.envio === 'aplicando';
+  useEffect(() => {
+    if (editor.activa !== 'widgets' || ultimaVersion.current === editor.version) return;
+    ultimaVersion.current = editor.version;
+    // Relee la base publicada y conserva el borrador propio (la misma regla del 409).
+    web.releer();
+  }, [editor.activa, editor.version, web]);
 
   async function aplicar() {
     setConfirmando(false);
+    if (rol !== 'PROPIETARIO') return;
     const r = await web.aplicar();
+    if (r.ok) { ultimaVersion.current = editor.version + 1; editor.publicado(); }
     setAviso(r.ok ? { texto: 'Guardado. Tus widgets ya se ven así en tu web.', error: false } : { texto: r.mensaje, error: true });
   }
 
@@ -52,7 +63,7 @@ export function PaginaWidgets({ slug, onPagina }: PropsPagina) {
       )}
       movil={vista === 'estilo' ? { activo: movil, alternar: () => setMovil((m) => !m) } : undefined}
       verHref={`/reservar/${slug}`}
-      guardar={{ onClick: () => setConfirmando(true), disabled: !web.pendiente || web.errores.length > 0 || aplicando || web.relectura !== null, guardando: aplicando }}
+      guardar={{ onClick: () => setConfirmando(true), disabled: rol !== 'PROPIETARIO' || !web.pendiente || web.errores.length > 0 || aplicando || web.relectura !== null, guardando: aplicando }}
       hayCambios={web.pendiente}
       aviso={aviso}
       izquierda={(
@@ -66,14 +77,15 @@ export function PaginaWidgets({ slug, onPagina }: PropsPagina) {
           {web.pendiente && (
             <button type="button" onClick={web.descartar} className="text-[13px] font-medium text-[#005bd3]">Descartar los cambios</button>
           )}
-          <EstiloWeb estado={web} metodo={metodo} soloLectura={false} verApariencia piezas={piezas} sinBarra variante="v2" />
+          <a href="/configuracion?tab=web&abrir=widgets&vista=resultados" target="_blank" rel="noreferrer" className="text-[13px] underline">Cómo le va a tu página</a>
+          <EstiloWeb estado={web} metodo={metodo} soloLectura={rol !== 'PROPIETARIO'} verApariencia={rol === 'PROPIETARIO'} piezas={piezas} sinBarra variante="v2" />
           {vista === 'estilo' && (
             <button type="button" onClick={verCodigo} className="block w-full border-t border-border pt-3 text-left text-[13px] font-medium text-[#005bd3]">
               Copiar el código y ponerlo en tu web
             </button>
           )}
           <ConfirmarEstiloEnTuWeb
-            abierto={confirmando} onAbierto={setConfirmando} piezas={piezas} borrador={web.borrador}
+            abierto={confirmando && rol === 'PROPIETARIO'} onAbierto={setConfirmando} piezas={piezas} borrador={web.borrador}
             titulo="¿Aplicar este estilo en tu web?" verbo="Aplicar en mi web" onConfirmar={aplicar}
           />
         </div>

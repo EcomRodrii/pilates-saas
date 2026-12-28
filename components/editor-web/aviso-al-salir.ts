@@ -12,6 +12,7 @@ const PREGUNTA = 'Tienes cambios sin guardar. ¿Salir sin guardarlos?';
 export function useAvisoAlSalir(pendiente: boolean) {
   const hayPendiente = useRef(pendiente);
   const conEntrada = useRef(false);
+  const salidaConfirmada = useRef(false);
 
   const anadirEntrada = () => {
     window.history.pushState({ ...window.history.state, [MARCA]: true }, '');
@@ -23,7 +24,10 @@ export function useAvisoAlSalir(pendiente: boolean) {
     if (!pendiente) return;
     if (!conEntrada.current && !window.history.state?.[MARCA]) anadirEntrada();
     conEntrada.current = true;
-    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    const avisar = (e: BeforeUnloadEvent) => {
+      // Atrás ya preguntó antes de abandonar este documento: no pedirlo dos veces.
+      if (!salidaConfirmada.current) e.preventDefault();
+    };
     window.addEventListener('beforeunload', avisar);
     return () => window.removeEventListener('beforeunload', avisar);
   }, [pendiente]);
@@ -34,11 +38,22 @@ export function useAvisoAlSalir(pendiente: boolean) {
       if (!conEntrada.current || window.history.state?.[MARCA]) return;
       conEntrada.current = false;
       // Sin cambios, la entrada de más no se nota: se sigue hacia atrás.
-      if (!hayPendiente.current || window.confirm(PREGUNTA)) window.history.back();
-      else anadirEntrada();
+      if (!hayPendiente.current || window.confirm(PREGUNTA)) {
+        salidaConfirmada.current = true;
+        window.history.back();
+      } else anadirEntrada();
+    }
+    function alRestaurar(e: PageTransitionEvent) {
+      if (!e.persisted) return;
+      salidaConfirmada.current = false;
+      if (hayPendiente.current && !window.history.state?.[MARCA]) anadirEntrada();
     }
     window.addEventListener('popstate', alVolver);
-    return () => window.removeEventListener('popstate', alVolver);
+    window.addEventListener('pageshow', alRestaurar);
+    return () => {
+      window.removeEventListener('popstate', alVolver);
+      window.removeEventListener('pageshow', alRestaurar);
+    };
   }, []);
 
   /** Para los enlaces y botones de la propia pantalla. */
