@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conVentaCerrada, ventaCerrada } from './venta-cerrada.ts';
+import { conVentaCerrada, estadoDeVenta, ventaCerrada } from './venta-cerrada.ts';
 import { asignableEnPanel } from './asignable.ts';
 import { catalogoTienda, hayALaVentaQueCubra, tarifaALaVista } from '../student/tienda.ts';
 import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
 import { planesComprablesParaReservar } from '../reserva-planes-comprables.ts';
+import { cifrasPaquetes } from './cifras-paquetes.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { exigePlanAlReservar } from '../bono-logic.ts';
 import { proyectarClases } from '../student/mapeo.ts';
@@ -66,6 +67,20 @@ test('panel: no se puede asignar con la venta cerrada, tampoco de venta interna;
     assert.equal(asignableEnPanel({ ...COMBINADO, activo: false, ventaInterna: true }, estudio), false);
     for (const n of NORMALES) assert.equal(asignableEnPanel(n, estudio), true, n.id);
   }
+});
+
+test('Membresías: el combinado cerrado no figura «A la venta» ni se cuenta; retirada, borrador y normales, como siempre', () => {
+  const estados = (abierta: boolean | undefined) => [COMBINADO, { ...COMBINADO, activo: false }, { ...COMBINADO, activo: false, precio: 0 }, ...NORMALES].map((p) => estadoDeVenta(p, abierta));
+  const normales = NORMALES.map(() => 'A_LA_VENTA');
+  assert.deepEqual(estados(true), ['A_LA_VENTA', 'RETIRADA', 'BORRADOR', ...normales]);
+  for (const cerrada of [false, undefined]) assert.deepEqual(estados(cerrada), ['VENTA_CERRADA', 'RETIRADA', 'BORRADOR', ...normales]);
+
+  const suscripciones = [{ planId: 'combinado', socioId: 's1', estado: 'ACTIVA', fechaInicio: '2026-12-01', fechaFin: null }];
+  const cifras = (abierta: boolean) => cifrasPaquetes({ planes: conVentaCerrada([COMBINADO, ...NORMALES], abierta), suscripciones, hoy: '2026-12-29' });
+  assert.deepEqual([cifras(true).aLaVenta, cifras(false).aLaVenta, cifras(false).total], [5, 4, 5]);
+  // Lo ya vendido se sigue contando igual.
+  assert.deepEqual([cifras(false).bonosMes, cifras(false).clientasConPlan], [cifras(true).bonosMes, cifras(true).clientasConPlan]);
+  assert.deepEqual([cifras(false).bonosMes, cifras(false).clientasConPlan], [1, 1]);
 });
 
 test('un estudio que solo tiene el combinado sigue exigiendo plan: la app no promete una reserva que el servidor rechaza', () => {
@@ -138,13 +153,13 @@ test('catálogo público: cerrada llega sin poder comprarse, a cualquiera y a qu
 
 test('todo el que ofrece tarifas desde la base pasa por la misma regla', () => {
   const leer = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
-  for (const f of ['app/api/public/opciones-clase/route.ts', 'app/api/v1/tarifas/route.ts', 'lib/onboarding/puede-reservar-servidor.ts',
+  for (const f of ['app/api/pos/catalogo/route.ts', 'app/api/public/opciones-clase/route.ts', 'app/api/v1/tarifas/route.ts', 'lib/onboarding/puede-reservar-servidor.ts',
     'lib/whatsapp-chat/servidor.ts', 'lib/whatsapp-chat/reservas-servidor.ts']) {
     assert.match(leer(f), /conVentaCerrada\([\s\S]*?bonos_combinados_venta_abierta\)/, f);
     assert.match(leer(f), /from\('studios'\)\s*\.select\('[^']*bonos_combinados_venta_abierta[^']*'\)/, `${f}: lee el interruptor`);
   }
   // Sin la columna del reparto la regla no reconoce el combinado y lo dejaría a la venta.
-  for (const f of ['app/api/v1/tarifas/route.ts', 'lib/onboarding/puede-reservar-servidor.ts', 'lib/whatsapp-chat/servidor.ts', 'lib/whatsapp-chat/reservas-servidor.ts']) {
+  for (const f of ['app/api/pos/catalogo/route.ts', 'app/api/v1/tarifas/route.ts', 'lib/onboarding/puede-reservar-servidor.ts', 'lib/whatsapp-chat/servidor.ts', 'lib/whatsapp-chat/reservas-servidor.ts']) {
     assert.match(leer(f), /from\('planes_tarifa'\)\s*\.select\(['`][^'`]*reparto_sesiones[^'`]*['`]\)/, f);
   }
   for (const f of ['app/(dashboard)/clientas/page.tsx', 'components/clientas/nuevo-cliente.tsx', 'components/membresias/gestion-membresia.tsx']) {

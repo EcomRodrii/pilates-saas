@@ -14,6 +14,14 @@ export function ventaCerrada(t: Tarifa, abierta: boolean | null | undefined): bo
   return abierta !== true && esDePagoUnico(null, { tipo: t.tipo, reparto: t.repartoSesiones ?? t.reparto_sesiones });
 }
 
+export type EstadoDeVenta = 'A_LA_VENTA' | 'VENTA_CERRADA' | 'RETIRADA' | 'BORRADOR';
+
+/** En qué está una tarifa para quien la gestiona. «Venta cerrada»: puesta a la venta, pero hoy no la puede comprar nadie. */
+export function estadoDeVenta(t: Tarifa & { precio: number }, abierta: boolean | null | undefined): EstadoDeVenta {
+  if (t.activo) return ventaCerrada(t, abierta) ? 'VENTA_CERRADA' : 'A_LA_VENTA';
+  return t.precio > 0 ? 'RETIRADA' : 'BORRADOR';
+}
+
 /**
  * Las tarifas tal como se enseñan a quien compra. La cerrada NO se quita: sale con `activo: false`, que es lo que ya
  * filtra todo el que vende, y así quien la compró sigue viendo su nombre y lo que cubre. `ventaCerrada` la distingue de una
