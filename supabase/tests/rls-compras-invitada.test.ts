@@ -41,6 +41,7 @@ test('la supresión señala lo no entregado y el recibo sin ficha, no el entrega
     assert.ifError((await admin.from('compras_invitada').insert([
       ...['entregado', 'retenido', 'sin_recibo'].map((n) => ({ id: randomUUID(), studio_id: a.studioId, pagador, referencia: ref(n), recibo_id: recibo(n) })),
       { id: randomUUID(), studio_id: a.studioId, pagador: 'eotra', referencia: ref('ajeno'), recibo_id: recibo('ajeno') },
+      { id: randomUUID(), studio_id: a.studioId, pagador: 'guest', referencia: ref('sin_correo'), recibo_id: recibo('sin_correo') },
     ])).error);
     const fila = { studio_id: a.studioId, concepto: 'Prueba', importe: 1, estado: 'COBRADO', fecha_vencimiento: '2027-01-01' };
     assert.ifError((await admin.from('recibos').insert([
@@ -53,6 +54,7 @@ test('la supresión señala lo no entregado y el recibo sin ficha, no el entrega
     const refs = (data?.terceros_pendientes as { ref: string }[]).map((p) => p.ref);
     assert.ok(refs.includes(`sin-verificar:${ref('retenido')}`));
     assert.ok(refs.includes(`sin-verificar:${ref('sin_recibo')}`));
+    assert.ok(refs.includes('sin-verificar:sin-correo'), 'una compra sin correo sin entregar no se puede descartar');
     assert.ok(!refs.some((r) => r.includes('_entregado') || r.includes('_ajeno')));
   } finally {
     await admin.from('compras_invitada').delete().eq('studio_id', a.studioId);

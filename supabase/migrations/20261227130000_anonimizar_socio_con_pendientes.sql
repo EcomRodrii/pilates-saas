@@ -138,19 +138,34 @@ begin
      and (exists (select 1 from public.pagos_clase p
                    where p.studio_id = p_studio_id and p.socio_id is null and p.estado <> 'CANCELADO')
        or exists (select 1 from public.compras_plan_abiertas c
-                   where c.studio_id = p_studio_id and c.socio_id is null and c.payment_intent_id is not null));
+                   where c.studio_id = p_studio_id and c.socio_id is null and c.payment_intent_id is not null)
+       or exists (select 1 from public.compras_invitada ci
+                   where ci.studio_id = p_studio_id
+                     and not exists (select 1 from public.recibos r
+                                      where r.studio_id = p_studio_id and r.id = ci.recibo_id and r.socio_id is not null)));
 
-  -- Antes del registro no se anotaban. Donde el estudio vende planes sin ficha no se puede acreditar que no hubiera
-  -- una compra suya: indeterminada.
+  -- Compra sin correo y sin entregar: no se sabe de quién es, así que tampoco que no sea suya.
+  update public.supresiones sp
+     set terceros_pendientes = sp.terceros_pendientes || jsonb_build_array(jsonb_build_object(
+           'tercero', 'stripe_customer', 'ref', 'sin-verificar:sin-correo', 'cuenta', null,
+           'motivo', 'Hay compras sin correo y sin entregar que no se pueden atribuir a nadie', 'en', now()))
+   where sp.studio_id = p_studio_id and sp.socio_id = p_socio_id
+     and not sp.terceros_pendientes @> '[{"ref": "sin-verificar:sin-correo"}]'::jsonb
+     and exists (select 1 from public.compras_invitada ci
+                  where ci.studio_id = p_studio_id and ci.pagador = 'guest'
+                    and not exists (select 1 from public.recibos r
+                                     where r.studio_id = p_studio_id and r.id = ci.recibo_id and r.socio_id is not null));
+
+  -- Hay pagos que no dejan anotación (anteriores al registro, tarjeta regalo, cobros de mostrador): en un estudio con
+  -- Stripe no se puede acreditar que ninguno sea suyo, venda hoy con ficha o sin ella. Indeterminada.
   update public.supresiones sp
      set terceros_pendientes = sp.terceros_pendientes || jsonb_build_array(jsonb_build_object(
            'tercero', 'stripe_customer', 'ref', 'sin-verificar:historico', 'cuenta', null,
-           'motivo', 'El estudio vende sin ficha y las compras antiguas no se anotaban', 'en', now()))
+           'motivo', 'Hay pagos del estudio que no se pueden cotejar con ninguna persona', 'en', now()))
    where sp.studio_id = p_studio_id and sp.socio_id = p_socio_id
      and not sp.terceros_pendientes @> '[{"ref": "sin-verificar:historico"}]'::jsonb
      and exists (select 1 from public.studios st
-                  where st.id = p_studio_id and coalesce(st.compra_publica_modo, 'EXIGIR_REGISTRO') <> 'EXIGIR_REGISTRO'
-                    and coalesce(st.stripe_account_id, st.stripe_account_id_anterior) is not null);
+                  where st.id = p_studio_id and coalesce(st.stripe_account_id, st.stripe_account_id_anterior) is not null);
 
   return v_resultado;
 end
