@@ -26,6 +26,7 @@ import { fetchThemeParaEditar, publicarThemeApi } from '@/lib/api-client';
 import { activacionPendiente } from '@/lib/theme-publicar-campos';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { ESTILOS, TIPOGRAFIAS, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
+import { TEXTO_RESERVAS_Y_WIDGET, TEXTO_SECUNDARIO } from '@/lib/student/textos-apariencia';
 import { PALETAS } from '@/lib/apariencia/paletas';
 import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/lib/editor-web/borrador';
 import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
@@ -144,6 +145,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             </button>)}
           </nav>
           <p className="text-[12.5px] text-muted-foreground">Guardar publica la apariencia de tu app. El titular y las fotos se guardan con sus propios controles, al momento.</p>
+          <p className="text-[12.5px] text-muted-foreground">{TEXTO_RESERVAS_Y_WIDGET}</p>
           <button type="button" className="text-[13px] underline" disabled={!hayCambios || publicando}
             onClick={() => { if (publicado) { setHist(crearHistorial(borradorDe(publicado))); setAviso(null); } }}>
             Descartar apariencia
@@ -176,7 +178,10 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
             <CampoColor etiqueta="Color de tu marca" valor={b.primary} onChange={(v) => cambiar((x) => ({ ...x, primary: v }), 'primary')} />
-            <CampoColor etiqueta="Color secundario" valor={b.secondary} onChange={(v) => cambiar((x) => ({ ...x, secondary: v }), 'secondary')} />
+            <div className="space-y-2">
+              <p className="text-[12.5px] text-muted-foreground">{TEXTO_SECUNDARIO}</p>
+              <CampoColor etiqueta="Color secundario" valor={b.secondary} onChange={(v) => cambiar((x) => ({ ...x, secondary: v }), 'secondary')} />
+            </div>
             <p className="text-[12.5px]">Intensidad</p>
             <Segmentado etiqueta="Intensidad del color" valor={b.app.marca} opciones={[{ valor: 'suave', texto: 'Suave' }, { valor: 'fiel', texto: 'Tal cual' }]} onChange={(marca) => setApp({ marca })} />
             <p className="text-[12.5px]">Botón principal</p>
