@@ -117,7 +117,7 @@ function FilaTipoClase({
   const plazas = plazasSiPropias(String(tc.aforoPorDefecto ?? ''));
   if (plazas) meta.push(plazas);
 
-  const accion = 'flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
+  const accion = 'flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs max-md:min-h-11 max-md:px-3 max-md:text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
   return (
     <li
