@@ -32,12 +32,15 @@ async function montar(page: Page, o: {
   checkout?: (n: number) => Resp;
   estado?: (n: number) => Resp;
   confirm?: string;
+  /** El estudio con sus propias condiciones: hay casilla que marcar antes de confirmar. */
+  condiciones?: boolean;
   /** Otro id de estudio en todo lo que devuelve `studio-data` (el diagnóstico va por estudio). */
   estudio?: string;
 } = {}) {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown> | unknown[]>;
   Object.assign(f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+  if (o.condiciones) Object.assign(f.studio as Record<string, unknown>, { politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' });
   f.planesTarifa = [SUELTA, BONO, { ...BONO, id: 'plan-mes', nombre: 'Mensual ilimitado', tipo: 'MENSUAL', sesiones: null, precio: 89 }];
   // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
   // El portal resuelve el id del estudio por su slug contra `rest/v1`: con otro estudio, también aquí.
@@ -230,7 +233,8 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     const c = await montar(page, { opciones: opcionesConCuota });
     await abrirPago(page);
     await elegirCuota(page);
-    await page.getByRole('button', { name: 'Cerrar' }).click();
+    // El selector sigue a la vista: se vuelve a la suelta sin salir de la hoja.
+    await page.locator('.opciones-pago [data-plan="plan-suelta"]').click();
     await boton(page).click({ timeout: 30_000 });
     await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
     expect(c.checkout).toHaveLength(1);
@@ -419,6 +423,104 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await boton(page).click();
     await expect.poll(() => confirmLlamadas(page), { timeout: 15_000 }).toBe(1);
     expect(c.checkout, 'el mismo cobro: no se crea otro').toHaveLength(1);
+  });
+
+  // El historial de verdad, con el router de Next: una entrada mientras la hoja está abierta, y ninguna de más.
+  const largo = (page: Page) => page.evaluate(() => window.history.length);
+  const hojaPago = (page: Page) => page.locator('.opciones-pago');
+
+  test('⚠️ «atrás» y la X cierran la hoja, dejan en la ficha y no acumulan entradas', async ({ page }) => {
+    await montar(page);
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await abrirPago(page);
+    await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
+    const direccion = page.url();
+    const abierta = await largo(page);
+
+    await page.goBack();
+    await expect(hojaPago(page)).toHaveCount(0);
+    expect(page.url()).toBe(direccion);
+
+    for (const cerrar of ['X', 'atrás', 'X']) {
+      await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+      await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
+      expect(await largo(page)).toBe(abierta);
+      if (cerrar === 'X') await page.getByRole('button', { name: 'Cerrar' }).click();
+      else await page.goBack();
+      await expect(hojaPago(page)).toHaveCount(0);
+      expect(page.url()).toBe(direccion);
+    }
+    // Cerrada la hoja, un solo «atrás» sale de la ficha.
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
+  });
+
+  test('⚠️ con la hoja del código encima, «atrás» cierra solo esa; la opción, el descuento y la casilla siguen', async ({ page }) => {
+    const c = await montar(page, {
+      condiciones: true,
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 93, descuento: 3, matricula: 0, total: 93 } }),
+    });
+    await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: true, descuento: 3 })));
+    await abrirPago(page);
+    const bono = page.locator('.opciones-pago [data-plan="plan-bono"]');
+    await bono.click({ timeout: 30_000 });
+    const casilla = page.getByRole('dialog').getByRole('checkbox');
+    await casilla.check();
+    const codigo = page.getByLabel('Código promocional');
+    await page.locator('.reserva__campo').click();
+    await expect(codigo).toBeVisible();
+    await page.goBack();
+    await expect(codigo).toHaveCount(0);
+    await expect(bono.locator('input')).toBeChecked();
+    await expect(casilla).toBeChecked();
+    // Con el código puesto y el pago en marcha, «atrás» tampoco se lleva nada.
+    await page.locator('.reserva__campo').click();
+    await codigo.fill('VERANO');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(precio(page)).toHaveText('93 €');
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible();
+    expect(c.checkout).toHaveLength(1);
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-bono', codigoDescuento: 'VERANO', aceptaCondiciones: true });
+  });
+
+  test('⚠️ con el pago en curso «atrás» no cierra; al salir por «Ver mi reserva», un «atrás» vuelve a la ficha y otro sale', async ({ page }) => {
+    let confirmada = false;
+    await montar(page, { estado: () => ({ body: confirmada ? { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } : { estado: 'en_proceso' } }) });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await abrirPago(page);
+    const direccion = page.url();
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    for (let i = 0; i < 2; i++) {
+      await page.goBack();
+      await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible();
+      expect(page.url()).toBe(direccion);
+    }
+    confirmada = true;
+    await adelantar(page, 2);
+    await page.getByRole('link', { name: 'Ver mi reserva' }).click({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/mis-reservas/);
+    await page.goBack();
+    await expect(page).toHaveURL(direccion);
+    await expect(hojaPago(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
+  });
+
+  test('recargar con la hoja abierta no deja una ficha repetida detrás', async ({ page }) => {
+    await montar(page);
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await abrirPago(page);
+    await expect(hojaPago(page)).toBeVisible({ timeout: 30_000 });
+    const direccion = page.url();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /^Reservar clase$/ }).first()).toBeVisible({ timeout: 45_000 });
+    await expect.poll(() => page.evaluate(() => !!(window.history.state as { hojaAbierta?: boolean } | null)?.hojaAbierta)).toBe(false);
+    await page.goBack();
+    await expect(page).not.toHaveURL(direccion);
   });
 
   test('elegir el bono: el cobro lleva ESE plan', async ({ page }) => {

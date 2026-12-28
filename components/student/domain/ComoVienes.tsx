@@ -8,16 +8,20 @@ import type { ComoVienesVista } from '@/lib/student/como-vienes';
 import { Icono } from '@/components/student/ui/Icono';
 import { CARA } from '@/components/student/domain/BookingSummary';
 
+const ESTILO_ENLACE = { fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 2 } as const;
+
 /**
  * «Cómo vienes» (P02): con SUS datos, con qué viene a esta clase. La cara (icono y fondo) es la MISMA que la de la hoja
  * para el mismo tono (`CARA`), así que un muro se ve como un muro aquí y allí. Solo informa: no vende ni cobra.
  */
-export function ComoVienes({ vista, claseId, children }: {
+export function ComoVienes({ vista, claseId, onVerOpciones, children }: {
   vista: ComoVienesVista | null;
   /** Lo que va DENTRO de la tarjeta, debajo (con bono: «Reservar las próximas»). Una tarjeta del bono, no dos. */
   children?: ReactNode;
   /** La clase de la ficha: la tienda se abre con sus opciones (`/comprar?para=`) y vuelve aquí tras comprar. */
   claseId?: string;
+  /** Las opciones se abren AQUÍ (una hoja sobre la ficha) en vez de ir a la tienda. Sin él, el enlace de siempre. */
+  onVerOpciones?: () => void;
 }) {
   const href = usePortalHref();
   if (!vista) return null;
@@ -33,19 +37,25 @@ export function ComoVienes({ vista, claseId, children }: {
         <p className="t-card-title" style={{ margin: 0 }}>{vista.titulo}</p>
         {vista.detalle && <p className="t-meta" style={{ margin: '2px 0 0' }}>{vista.detalle}</p>}
       </div>
-      {enlace && (
+      {enlace && (enlace.destino === 'tienda' && onVerOpciones ? (
+        <button type="button" onClick={onVerOpciones} aria-haspopup="dialog" className="tap no-shrink"
+          style={{ ...ESTILO_ENLACE, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+          {enlace.texto}
+          <Icono nombre="chevron-derecha" tamano={16} />
+        </button>
+      ) : (
         <Link
           href={enlace.destino === 'bono'
             ? href(`/bonos/${enlace.bonoId}`)
             : claseId ? `${href('/comprar')}?para=${encodeURIComponent(claseId)}` : href('/comprar')}
           transitionTypes={enlace.destino === 'bono' ? TRANSICION_ADELANTE : undefined}
           className="tap no-shrink"
-          style={{ fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 2 }}
+          style={ESTILO_ENLACE}
         >
           {enlace.texto}
           <Icono nombre="chevron-derecha" tamano={16} />
         </Link>
-      )}
+      ))}
       </div>
       {children}
     </section>

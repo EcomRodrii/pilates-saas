@@ -151,7 +151,8 @@ test.describe('Alta de cliente con el código del correo', () => {
     await page.addInitScript(() => {
       const w = window as unknown as { __vioTusDatos?: boolean };
       new MutationObserver(() => {
-        if ([...document.querySelectorAll('h2')].some((h) => h.textContent === 'Tus datos')) w.__vioTusDatos = true;
+        // Por la casilla y no por el título, que cambia según lo que ya se sepa de ella.
+        if (document.querySelector('[role="checkbox"][aria-label^="Acepto las condiciones"]')) w.__vioTusDatos = true;
       }).observe(document, { childList: true, subtree: true });
     });
     const codigo = await pedirCodigo(page, '/acceso/registro');
@@ -182,7 +183,7 @@ test.describe('Alta de cliente con el código del correo', () => {
     const suCodigo = await pedirCodigo(otra, '/acceso/login');
     await suCodigo.fill(CODIGO_BUENO);
 
-    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('checkbox', { name: /Acepto las condiciones/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('codigo-correo')).toHaveCount(0);
   });
 
@@ -195,7 +196,7 @@ test.describe('Alta de cliente con el código del correo', () => {
       }));
     }, tokenDeSesion('auth-nueva'));
     await page.goto(`${base}/acceso/registro?ref=socio-quien-invita`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('checkbox', { name: /Acepto las condiciones/ })).toBeVisible({ timeout: 30_000 });
   });
 
   test('un código equivocado lo dice y no da de alta a nadie', async ({ page }) => {
@@ -208,7 +209,7 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(c.intentos, 'el código tenía que comprobarse en el servidor').toEqual(['000000']);
     expect(c.fichas).toHaveLength(0);
     await expect(page).toHaveURL(/\/acceso\/registro/);
-    await expect(page.getByRole('heading', { name: 'Tus datos' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: /Acepto las condiciones/ })).toHaveCount(0);
   });
 
   test('desde «Entra en…» con un email nuevo también: código y, después, sus datos', async ({ page }) => {

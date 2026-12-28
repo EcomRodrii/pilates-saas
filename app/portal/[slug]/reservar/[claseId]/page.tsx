@@ -59,6 +59,7 @@ import { formasDeGanar, premioPorInvitar } from '@/lib/student/gamificacion';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 import { tomarReservaSola } from '@/lib/student/marcas-reserva';
+import { useAtrasCierra } from '@/lib/student/use-atras-cierra';
 
 // Ficha de clase + hoja de reserva (§A.7). Es la pantalla donde la máquina de
 // estados del paquete se conecta al servidor real.
@@ -107,6 +108,10 @@ export default function FichaClasePage() {
   const reservarAlVolver = alLlegar === 'abrir' || alLlegar === 'auto';
   // P06 · Fase A: la pantalla de pagar y reservar ESTA clase (con el sitio que eligió en la hoja de reserva, si lo hay).
   const [pagar, setPagar] = useState<{ spotId: string | null } | null>(() => (alLlegar === 'pagar' ? { spotId: null } : null));
+  // «Atrás» cierra la hoja de pago y deja en la ficha. No se ata hasta que la dirección está limpia (el `replace` de
+  // la llegada borraría la marca). La hoja decide cuándo se queda con ese «atrás».
+  const atrasDeLaHoja = useRef<() => boolean>(() => false);
+  const cerrarPago = useAtrasCierra(!!pagar && !params.get('pagar') && !params.get('reservar'), () => setPagar(null), atrasDeLaHoja);
 
   const cargar = useCallback(async () => {
     // `getClases` sale del MISMO payload que `getClase`: la ficha de la
@@ -314,7 +319,8 @@ export default function FichaClasePage() {
 
   // Lo que dice y hace la ficha además de presentar la clase: igual en los dos diseños.
   const comoVienesCaja = (
-          <ComoVienes vista={vienes} claseId={clase.id}>
+          <ComoVienes vista={vienes} claseId={clase.id}
+            onVerOpciones={sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa') ? abrirReserva : undefined}>
             {/* Con bono, «Reservar las próximas» va DENTRO de la tarjeta del bono: una tarjeta, no tres menciones. */}
             {autoEnElBono && autoReservable(true)}
           </ComoVienes>
@@ -534,10 +540,11 @@ export default function FichaClasePage() {
           planes={planesQueSeLeVenden}
           stripeAccountId={data?.stripeAccountId ?? null}
           textosLegales={data?.textosLegales ?? null}
-          onCerrar={() => setPagar(null)}
+          onCerrar={cerrarPago}
+          atrasRef={atrasDeLaHoja}
           onReservada={() => void refrescar()}
-          onSesionCaducada={() => router.push(href('/acceso/login'))}
-          onSegundoPaso={() => router.push(`${href('/acceso/dos-pasos')}?next=${encodeURIComponent(href(`/reservar/${clase.id}`))}`)}
+          onSesionCaducada={() => router.replace(href('/acceso/login'))}
+          onSegundoPaso={() => router.replace(`${href('/acceso/dos-pasos')}?next=${encodeURIComponent(href(`/reservar/${clase.id}`))}`)}
           hrefPagos={href('/pagos')}
           hrefMisReservas={href('/mis-reservas')}
           hrefMensajes={href('/mensajes')}
