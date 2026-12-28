@@ -166,7 +166,8 @@ export type ResultadoMarca = { ok: true; idsActualizados: string[] } | { ok: fal
 /** El marcado devuelve, por id, el día de cargo que fijó la base de datos. */
 export type ResultadoMarcaRemesa =
   | { ok: true; idsActualizados: string[]; cargoPedidoPara: ReadonlyMap<string, string | null> }
-  | { ok: false };
+  // `sinConfirmar`: se perdió la respuesta; la base pudo marcarlos.
+  | { ok: false; sinConfirmar?: boolean };
 
 /** Acceso a datos y generación del fichero, inyectados para probar el orden sin Supabase. */
 export interface IoRemesa {
@@ -179,8 +180,8 @@ export interface IoRemesa {
 }
 
 export type ResultadoRemesa =
-  /** El marcado dio error: no se tocó nada y no hay fichero. */
-  | { paso: 'SIN_MARCAR' }
+  /** El marcado dio error: no hay fichero. Sin `sinConfirmar`, no se tocó nada. */
+  | { paso: 'SIN_MARCAR'; sinConfirmar?: true }
   /** Ninguno seguía pendiente al marcar: no hay fichero. */
   | { paso: 'NINGUNO_PENDIENTE'; caidos: number }
   /** Fichero con `ids`, todos marcados EN_CURSO, y el día de cargo que lleva. `caidos`: los que se quedaron fuera al marcar. */
@@ -192,7 +193,7 @@ export type ResultadoRemesa =
 
 export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa): Promise<ResultadoRemesa> {
   const marca = await io.marcar([...candidatos]);
-  if (!marca.ok) return { paso: 'SIN_MARCAR' };
+  if (!marca.ok) return marca.sinConfirmar ? { paso: 'SIN_MARCAR', sinConfirmar: true } : { paso: 'SIN_MARCAR' };
   const marcados = new Set(marca.idsActualizados);
   const ids = candidatos.filter(id => marcados.has(id));
   const caidos = candidatos.length - ids.length;
@@ -217,11 +218,28 @@ export async function prepararRemesa(candidatos: readonly string[], io: IoRemesa
   return { paso: 'LISTA', xml, ids, caidos, fechaCargo };
 }
 
-/** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */
-export function avisoXmlFallido(sinDeshacer: number): string {
-  if (sinDeshacer === 0) return 'No se pudo generar el fichero de la remesa. Los recibos siguen pendientes: inténtalo de nuevo.';
-  return `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. Usa «No llegó a ir al banco» en ${sinDeshacer === 1 ? 'él' : 'ellos'} para devolverlos a pendientes, y no los subas ni los cobres por otro lado.`;
+/** Fin de la remesa, con el fichero ya descargado. Sin constancia confirmada puede haberse guardado o no: ni se
+ *  repite ni se devuelven sus recibos, que podrían cargarse dos veces. */
+export function avisoFicheroDescargado(resumen: string, conConstancia: boolean): string {
+  if (conConstancia) return `${resumen} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
+  return `${resumen} No se ha podido confirmar que se guardara su constancia. Conserva el fichero, no generes otro ni devuelvas esos recibos a pendientes. Mira en «Remesas y banco»: si aparece, sigue desde ahí; si no aparece, concilia esos cobros uno a uno con tu banco.`;
 }
+
+/** Lo que dice la pantalla cuando el marcado no contesta que sí. No se deshace solo: no se sabe qué quedó escrito. */
+export function avisoSinMarcar(sinConfirmar: boolean): string {
+  if (!sinConfirmar) return 'No se pudo preparar la remesa. Inténtalo de nuevo.';
+  return 'No sabemos si los recibos han quedado como enviados al banco: este intento no ha generado ningún fichero. No repitas la remesa ni uses «No llegó a ir al banco» solo porque un recibo salga como enviado, puede ir en el fichero de otra remesa: concílialos uno a uno con tus ficheros y tu banco.';
+}
+
+/** Lo que dice la pantalla cuando el fichero falla después de marcar (o no llega el día de cargo). */
+export function avisoXmlFallido(sinDeshacer: number, cuales: readonly string[] = []): string {
+  if (sinDeshacer === 0) return 'No se pudo generar el fichero de la remesa. Los recibos siguen pendientes: inténtalo de nuevo.';
+  const quedan = `No se pudo generar el fichero de la remesa, y ${recibos(sinDeshacer)} ${sinDeshacer === 1 ? 'se ha quedado' : 'se han quedado'} como enviados al banco sin fichero. No los subas ni los cobres por otro lado.`;
+  // Solo se manda devolver lo que se puede señalar: sin nombrarlos, se confundirían con los de otra remesa.
+  if (cuales.length !== sinDeshacer || sinDeshacer > MAX_RECIBOS_NOMBRADOS) return `${quedan} No devuelvas a pendientes ningún recibo que no sepas que es de este intento: concílialos a mano con tus ficheros y tu banco.`;
+  return `${quedan} Devuelve a pendientes con «No llegó a ir al banco» solo ${sinDeshacer === 1 ? 'este' : 'estos'}: ${cuales.join('; ')}.`;
+}
+const MAX_RECIBOS_NOMBRADOS = 10;
 
 // ── Vista previa ─────────────────────────────────────────────────────────────
 
