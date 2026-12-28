@@ -3,7 +3,7 @@ import { instanteEnEstudio } from '@/lib/utils';
 import { fechaEnZona } from '@/lib/student/agenda-instructora';
 import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/student/nueva-clase';
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
-import { aforoPideConfirmacion, aforoValido, mensajeSolapeEquipo, type AvisoAforo } from '@/lib/gestion/clase-reglas';
+import { aforoValido, faltaConfirmarAforo, mensajeSolapeEquipo, type AvisoAforo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo, ocupaPlaza } from '@/lib/reservas/consumo-bono-reserva';
 import { esReservaPlazaFija } from '@/lib/reservas/plaza-fija-id';
 import { llamarCorregirAsistenciasDeSesion } from '@/lib/reservas/liberacion';
@@ -194,46 +194,74 @@ export type ResultadoAforoClase =
  * Cambia el aforo de UNA clase, también si es de una serie (el trigger `sesiones_marcar_excepcion` la deja como excepción y
  * las demás no se tocan). Es el mismo cambio que «Guardar solo esta clase» del calendario: no cancela reservas ni mueve a
  * nadie de la lista de espera. Como allí, se puede dejar por debajo de lo reservado o por encima de la sala, confirmándolo.
+ *
+ * Carrera con una reserva: todo lo que da plaza bloquea la fila de la clase (`for update`), así que la escritura de aquí
+ * espera a la que esté en marcha y las siguientes ya ven el aforo nuevo. Por eso se vuelve a contar DESPUÉS de escribir:
+ * si ha entrado alguien que nadie ha aceptado, se deja el aforo como estaba y se pide confirmar.
  */
 export async function cambiarAforoClaseGestion(
-  p: { studioId: string; sesionId: string; aforo: unknown; confirmar?: boolean },
+  p: { studioId: string; sesionId: string; aforo: unknown; aceptadas?: number | null },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoAforoClase> {
   if (!aforoValido(p.aforo)) return { ok: false, status: 400, error: 'Escribe un número de plazas entre 1 y 500.' };
   const aforo = p.aforo;
   const admin = adminOLanza();
-  const { data, error } = await admin.from('sesiones').select('inicio, sala_id, aforo_maximo, cancelada')
+  const { data, error } = await admin.from('sesiones').select('inicio, sala_id, aforo_maximo, cancelada, es_excepcion')
     .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
   if (error) throw error;
   if (!data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
-  const ses = data as { inicio: string; sala_id: string | null; aforo_maximo: number; cancelada: boolean | null };
+  const ses = data as { inicio: string; sala_id: string | null; aforo_maximo: number; cancelada: boolean | null; es_excepcion: boolean | null };
   if (ses.cancelada) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
   if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se cambia.' };
+  // Lo de antes de escribir, apartado: es a lo que se vuelve si hay que deshacer.
+  const { aforo_maximo: anterior, es_excepcion: eraExcepcion } = ses;
 
-  const [reservas, sala] = await Promise.all([
-    admin.from('reservas').select('estado').eq('studio_id', p.studioId).eq('sesion_id', p.sesionId),
-    ses.sala_id
-      ? admin.from('salas').select('capacidad').eq('id', ses.sala_id).eq('studio_id', p.studioId).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-  ]);
-  if (reservas.error) throw reservas.error;
+  const sala = ses.sala_id
+    ? await admin.from('salas').select('capacidad').eq('id', ses.sala_id).eq('studio_id', p.studioId).maybeSingle()
+    : { data: null, error: null };
   if (sala.error) throw sala.error;
-  const estados = ((reservas.data ?? []) as { estado: string }[]).map((r) => r.estado);
-  const ocupadas = estados.filter((e) => ocupaPlaza(e)).length;
-  const enEspera = estados.filter((e) => e === 'LISTA_ESPERA').length;
-  const hecho = { ok: true as const, sesionId: p.sesionId, aforo, anterior: ses.aforo_maximo, ocupadas, enEspera };
-  if (aforo === ses.aforo_maximo) return { ...hecho, sinCambios: true };
+  const contar = async () => {
+    const { data: filas, error: e } = await admin.from('reservas').select('estado').eq('studio_id', p.studioId).eq('sesion_id', p.sesionId);
+    if (e) throw e;
+    const estados = ((filas ?? []) as { estado: string }[]).map((r) => r.estado);
+    return { ocupadas: estados.filter((x) => ocupaPlaza(x)).length, enEspera: estados.filter((x) => x === 'LISTA_ESPERA').length };
+  };
+  const { ocupadas, enEspera } = await contar();
+  const hecho = { ok: true as const, sesionId: p.sesionId, aforo, anterior, ocupadas, enEspera };
+  if (aforo === anterior) return { ...hecho, sinCambios: true };
 
+  const aceptadas = p.aceptadas ?? null;
   const aviso: AvisoAforo = { ocupadas, aforo, capacidadSala: (sala.data as { capacidad: number | null } | null)?.capacidad ?? null };
-  if (!p.confirmar && aforoPideConfirmacion(aviso)) {
-    return { ok: false, status: 409, error: 'Confirma el cambio de aforo.', requiereConfirmacion: aviso };
-  }
-  const { data: escritas, error: errorEscritura } = await admin.from('sesiones').update({ aforo_maximo: aforo })
-    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('cancelada', false).gt('inicio', new Date(ahoraMs).toISOString())
-    .select('id');
+  const pedir = (a: AvisoAforo) => ({ ok: false as const, status: 409 as const, error: 'Confirma el cambio de aforo.', requiereConfirmacion: a });
+  if (faltaConfirmarAforo(aviso, aceptadas)) return pedir(aviso);
+
+  const escribir = (cambios: Record<string, unknown>, desde: number) => admin.from('sesiones').update(cambios)
+    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('aforo_maximo', desde).eq('cancelada', false)
+    .gt('inicio', new Date(ahoraMs).toISOString()).select('id');
+  const { data: escritas, error: errorEscritura } = await escribir({ aforo_maximo: aforo }, anterior);
   if (errorEscritura) throw errorEscritura;
   if (!escritas?.length) return { ok: false, status: 409, error: 'La clase ha cambiado mientras guardabas. Vuelve a abrirla.' };
-  return { ...hecho, sinCambios: false };
+  // Subirlo no puede dejar a nadie fuera.
+  if (aforo > anterior) return { ...hecho, sinCambios: false };
+
+  const despues = await contar();
+  const ahora = { ...aviso, ocupadas: despues.ocupadas };
+  if (despues.ocupadas === ocupadas || !faltaConfirmarAforo(ahora, aceptadas ?? ocupadas)) return { ...hecho, ...despues, sinCambios: false };
+  const { data: vueltas, error: errorVuelta } = await escribir({ aforo_maximo: anterior }, aforo);
+  if (errorVuelta || !vueltas?.length) {
+    console.error('[gestion/clase:aforo] no se pudo deshacer', errorVuelta?.message);
+    return {
+      ok: false, status: 409,
+      error: `Ha entrado una reserva mientras guardabas: la clase ha quedado con ${aforo} plazas y ${despues.ocupadas} reservas. Revisa el aforo.`,
+    };
+  }
+  // El trigger ha marcado la clase como excepción de su serie al cambiar y al volver: se deja como estaba. Si fallara, solo
+  // queda marcada de más.
+  if (eraExcepcion === false) {
+    const { error: e } = await admin.from('sesiones').update({ es_excepcion: false }).eq('id', p.sesionId).eq('studio_id', p.studioId);
+    if (e) console.error('[gestion/clase:aforo] no se pudo restaurar la marca de serie', e.message);
+  }
+  return pedir(ahora);
 }
 
 const ESTADOS_ACTIVOS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];

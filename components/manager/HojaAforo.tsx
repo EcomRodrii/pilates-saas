@@ -15,7 +15,7 @@ export function HojaAforo({ clase, alCerrar, alGuardar, alCaducar }: {
 }) {
   const [valor, setValor] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [confirmar, setConfirmar] = useState<{ texto: string; ocupadas: number } | null>(null);
   const [guardando, setGuardando] = useState(false);
   // Se rellena al abrir; mientras está abierta no la pisa la lista, que se refresca sola.
   const [abiertaDe, setAbiertaDe] = useState<string | null>(null);
@@ -31,11 +31,11 @@ export function HojaAforo({ clase, alCerrar, alGuardar, alCaducar }: {
     if (!aforoValido(aforo)) { setError('Escribe un número de plazas entre 1 y 500.'); return; }
     setGuardando(true);
     setError(null);
-    const r = await cambiarAforoClaseGestionCliente({ sesionId: clase.sesionId, aforo, ...(confirmar ? { confirmar: true } : {}) });
+    const r = await cambiarAforoClaseGestionCliente({ sesionId: clase.sesionId, aforo, ...(confirmar ? { aceptadas: confirmar.ocupadas } : {}) });
     setGuardando(false);
     if (!r.ok) {
       if (r.sesionCaducada) { alCaducar(); return; }
-      if (r.requiereConfirmacion) { setConfirmar(textoConfirmarAforo(r.requiereConfirmacion)); return; }
+      if (r.requiereConfirmacion) { setConfirmar({ texto: textoConfirmarAforo(r.requiereConfirmacion), ocupadas: r.requiereConfirmacion.ocupadas }); return; }
       setError(r.error);
       return;
     }
@@ -52,7 +52,7 @@ export function HojaAforo({ clase, alCerrar, alGuardar, alCaducar }: {
             alCambiar={(v) => { setValor(v.replace(/\D/g, '')); setError(null); setConfirmar(null); }}
           />
         </Grupo>
-        {confirmar && <p className="gm-aviso" role="alert">{confirmar}</p>}
+        {confirmar && <p className="gm-aviso" role="alert">{confirmar.texto}</p>}
         <p className="gm-pie">Solo cambia esta clase. Si es de una serie, las demás siguen igual.</p>
       </FormularioDeHoja>
     </HojaCompleta>

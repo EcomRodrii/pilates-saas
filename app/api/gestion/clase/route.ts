@@ -14,7 +14,7 @@ import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 //   POST { accion: 'opciones', sesionId? }                                   → tipos, salas e instructoras (sin las ausentes ese día)
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
 //   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
-//   POST { accion: 'aforo', sesionId, aforo, confirmar? }                   → plazas de ESA clase (409 `requiereConfirmacion` si deja
+//   POST { accion: 'aforo', sesionId, aforo, aceptadas? }                   → plazas de ESA clase (409 `requiereConfirmacion` si deja
 //     reservas por encima o supera la sala)
 //   POST { accion: 'cancelar', sesionId, confirmarCorreccion? }              → { …, reservasCanceladas, porCorreo, sinCorreo, correccion, … }
 //     Con asistencias ya registradas responde 409 `requiereConfirmacion` SIN tocar nada; se repite con `confirmarCorreccion: true`.
@@ -64,7 +64,8 @@ export async function POST(req: NextRequest) {
 
     if (accion === 'aforo') {
       const a = await cambiarAforoClaseGestion({
-        studioId: sesion.studioId, sesionId, aforo: body.aforo, confirmar: body.confirmar === true,
+        studioId: sesion.studioId, sesionId, aforo: body.aforo,
+        aceptadas: typeof body.aceptadas === 'number' && Number.isInteger(body.aceptadas) && body.aceptadas >= 0 ? body.aceptadas : null,
       });
       if (!a.ok) {
         return NextResponse.json({

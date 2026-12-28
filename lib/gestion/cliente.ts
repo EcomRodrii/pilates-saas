@@ -437,7 +437,7 @@ export type ResultadoAforo =
   | { ok: false; error: string; sesionCaducada?: boolean; requiereConfirmacion?: { ocupadas: number; aforo: number; capacidadSala: number | null } };
 
 /** Plazas de UNA clase (solo el equipo). La serie no se toca. */
-export async function cambiarAforoClaseGestionCliente(c: { sesionId: string; aforo: number; confirmar?: boolean }): Promise<ResultadoAforo> {
+export async function cambiarAforoClaseGestionCliente(c: { sesionId: string; aforo: number; aceptadas?: number }): Promise<ResultadoAforo> {
   let res: Response;
   try {
     res = await guardar('/api/gestion/clase', { accion: 'aforo', ...c });

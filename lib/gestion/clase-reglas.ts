@@ -125,6 +125,15 @@ export function aforoPideConfirmacion(c: AvisoAforo): boolean {
   return c.aforo < c.ocupadas || (c.capacidadSala != null && c.aforo > c.capacidadSala);
 }
 
+/**
+ * ¿Falta confirmar? `aceptadas` son las reservas que se le enseñaron a quien confirmó (`null`: no ha confirmado nada).
+ * Si ha entrado alguna más, la confirmación ya no vale.
+ */
+export function faltaConfirmarAforo(c: AvisoAforo, aceptadas: number | null): boolean {
+  if (aceptadas == null) return aforoPideConfirmacion(c);
+  return c.ocupadas > Math.max(c.aforo, aceptadas);
+}
+
 export function textoConfirmarAforo(c: AvisoAforo): string {
   const partes: string[] = [];
   if (c.aforo < c.ocupadas) {

@@ -17,7 +17,7 @@ const AYER = new Date(Date.now() - 86_400_000).toISOString();
 function preparar(rol: 'PROPIETARIO' | 'MANAGER' | 'RECEPCION' | 'INSTRUCTOR' = 'PROPIETARIO'): BaseMemoria {
   reiniciar();
   const clase = (id: string, studio_id: string, extra: Record<string, unknown> = {}) => ({
-    id, studio_id, serie_id: 'serie-1', sala_id: 'sala-1', inicio: MANANA, aforo_maximo: 8, cancelada: false, ...extra,
+    id, studio_id, serie_id: 'serie-1', es_excepcion: false, sala_id: 'sala-1', inicio: MANANA, aforo_maximo: 8, cancelada: false, ...extra,
   });
   const reserva = (id: string, estado: string) => ({ id, studio_id: CENTRO, sesion_id: 'ses-1', estado });
   const db = baseEnMemoria({
@@ -82,7 +82,7 @@ test('bajar de lo reservado o superar la sala pide confirmar; confirmado, guarda
   assert.deepEqual(baja.json.requiereConfirmacion, { ocupadas: 3, aforo: 2, capacidadSala: 10 });
   assert.equal((await cambiar({ sesionId: 'ses-1', aforo: 11 })).status, 409);
   assert.deepEqual(db.escrituras, []);
-  assert.equal((await cambiar({ sesionId: 'ses-1', aforo: 2, confirmar: true })).status, 200);
+  assert.equal((await cambiar({ sesionId: 'ses-1', aforo: 2, aceptadas: 3 })).status, 200);
   assert.equal(aforos(db)['ses-1'], 2);
   assert.deepEqual(db.tablas.reservas.map((x) => x.estado), ['CONFIRMADA', 'CONFIRMADA', 'ASISTIDA', 'LISTA_ESPERA', 'CANCELADA']);
 });
@@ -98,4 +98,38 @@ test('los textos no prometen que la lista de espera entre sola', () => {
   assert.match(textoConfirmarAforo({ ocupadas: 3, aforo: 12, capacidadSala: 10 }), /La sala tiene 10 plazas/);
   assert.match(textoTrasAforo({ aforo: 9, anterior: 8, ocupadas: 8, enEspera: 1, sinCambios: false }), /Nadie pasa solo/);
   assert.doesNotMatch(textoTrasAforo({ aforo: 7, anterior: 8, ocupadas: 6, enEspera: 1, sinCambios: false }), /lista de espera/);
+});
+
+/** Una reserva que se confirma justo cuando se escribe el aforo nuevo (la que tenía la fila bloqueada). */
+function reservaAlEscribir(db: BaseMemoria, nuevo: number) {
+  const fila = db.tablas.sesiones.find((s) => s.id === 'ses-1')!;
+  let valor = fila.aforo_maximo;
+  let hecha = false;
+  Object.defineProperty(fila, 'aforo_maximo', {
+    enumerable: true, configurable: true, get: () => valor,
+    set: (v) => {
+      valor = v;
+      if (v === nuevo && !hecha) { hecha = true; db.tablas.reservas.push({ id: 'r9', studio_id: CENTRO, sesion_id: 'ses-1', estado: 'CONFIRMADA' }); }
+    },
+  });
+}
+
+test('si entra una reserva mientras se baja el aforo, se deja como estaba y se pide confirmar', async () => {
+  const db = preparar();
+  reservaAlEscribir(db, 3);
+  const r = await cambiar({ sesionId: 'ses-1', aforo: 3 });
+  assert.equal(r.status, 409);
+  assert.deepEqual(r.json.requiereConfirmacion, { ocupadas: 4, aforo: 3, capacidadSala: 10 });
+  const fila = db.tablas.sesiones.find((s) => s.id === 'ses-1')!;
+  assert.deepEqual([fila.aforo_maximo, fila.es_excepcion], [8, false]);
+  assert.equal(db.tablas.reservas.find((x) => x.id === 'r9')!.estado, 'CONFIRMADA', 'no se echa a nadie');
+  assert.equal((await cambiar({ sesionId: 'ses-1', aforo: 3, aceptadas: 4 })).status, 200);
+  assert.equal(fila.aforo_maximo, 3);
+});
+
+test('confirmar con 3 reservas a la vista no vale si ya son 4', async () => {
+  const db = preparar();
+  db.tablas.reservas.push({ id: 'r9', studio_id: CENTRO, sesion_id: 'ses-1', estado: 'CONFIRMADA' });
+  assert.equal((await cambiar({ sesionId: 'ses-1', aforo: 2, aceptadas: 3 })).status, 409);
+  assert.deepEqual(db.escrituras, []);
 });
