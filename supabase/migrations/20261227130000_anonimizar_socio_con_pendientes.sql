@@ -29,6 +29,11 @@ alter table public.compras_invitada enable row level security;
 revoke all on public.compras_invitada from public, anon, authenticated;
 grant select, insert, update, delete on public.compras_invitada to service_role;
 
+-- Verificación en dos pasos del equipo: toda tabla de public con RLS lleva esta política restrictiva.
+drop policy if exists exige_doble_factor on public.compras_invitada;
+create policy exige_doble_factor on public.compras_invitada as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+
 create or replace function public.anonimizar_socio_con_pendientes(
   p_studio_id text,
   p_socio_id text,
