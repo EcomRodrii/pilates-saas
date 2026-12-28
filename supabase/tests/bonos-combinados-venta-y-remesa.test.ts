@@ -132,20 +132,21 @@ test('remesa mixta con el rol del navegador: error con nombre, cero marcados; si
 
 test('conciliar, corregir, deshacer y SEPA de Stripe no se miran, ni en un bono de pago único', async () => {
   await conEstudio(async (c) => {
-    const sus = await c.comprar(await c.combinada());
+    // Cada caso, con su compra: una suscripción solo admite una renovación viva a la vez (`recibos_renovacion_viva_por_suscripcion`).
+    const renovacion = async (o: Fila = {}) => c.renovacion(await c.comprar(await c.combinada()), o);
     const cambiar = (id: string, x: Fila) => c.bien(admin.from('recibos').update(x).eq('id', id));
     // Uno que ya estaba en el banco antes de poner la guardia.
-    const r = await c.renovacion(sus, { estado: 'EN_CURSO' });
+    const r = await renovacion({ estado: 'EN_CURSO' });
     await cambiar(r, { estado: 'COBRADO', fecha_cobro: HOY });
     await cambiar(r, { estado: 'EN_CURSO', fecha_cobro: null });
     await cambiar(r, { estado: 'DEVUELTO' });
     const otraVez = await admin.from('recibos').update({ estado: 'EN_CURSO' }).eq('id', r);
     assert.equal(otraVez.error?.message, 'BONO_DE_PAGO_UNICO', 'devuelto y otra vez al banco sí es un cobro nuevo');
-    const enBanco = await c.renovacion(sus, { estado: 'EN_CURSO' });
+    const enBanco = await renovacion({ estado: 'EN_CURSO' });
     assert.equal((await c.alBanco([enBanco], 'EN_CURSO', 'PENDIENTE')).data?.length, 1);
-    const stripe = await c.renovacion(sus);
+    const stripe = await renovacion();
     await cambiar(stripe, { estado: 'EN_CURSO', metodo_cobro: 'SEPA', sepa_estado: 'processing', stripe_payment_intent_id: idUnico('pi') });
-    await cambiar(await c.renovacion(sus), { estado: 'COBRADO', fecha_cobro: HOY, metodo_cobro: 'EFECTIVO' });
+    await cambiar(await renovacion(), { estado: 'COBRADO', fecha_cobro: HOY, metodo_cobro: 'EFECTIVO' });
   });
 });
 
@@ -155,8 +156,11 @@ test('crear el recibo desde el navegador: el de pago único no, la cuota sí; re
     const fila = (sus: string) => ({ id: idUnico('rec'), studio_id: c.studioId, socio_id: c.socio, suscripcion_id: sus, concepto: 'Renovación', importe: 60, estado: 'PENDIENTE', es_renovacion: true, fecha_vencimiento: HOY });
     const mala = fila(susUnico);
     assert.equal((await c.studio.comoPropietaria.from('recibos').insert(mala)).error?.message, 'BONO_DE_PAGO_UNICO');
-    await c.bien(c.studio.comoPropietaria.from('recibos').insert(fila(susCuota)));
-    const plantilla = (await admin.from('recibos').select('*').eq('studio_id', c.studioId).limit(1).single()).data as Fila;
+    const buena = fila(susCuota);
+    await c.bien(c.studio.comoPropietaria.from('recibos').insert(buena));
+    const plantilla = (await admin.from('recibos').select('*').eq('id', buena.id).single()).data as Fila;
+    // Se pierde y se recupera de la copia. Con él aún vivo, la base se salta el de la copia: no caben dos renovaciones de la misma cuota.
+    await c.bien(admin.from('recibos').delete().eq('id', buena.id));
     const [copiaMala, copiaBuena] = [{ ...plantilla, ...fila(susUnico) }, { ...plantilla, ...fila(susCuota) }];
     await c.bien(admin.rpc('restaurar_backup', { p_studio_id: c.studioId, p_snapshot: { _meta: { studio_id: c.studioId }, recibos: [copiaMala, copiaBuena] } }));
     assert.deepEqual(await c.estados([copiaMala.id, copiaBuena.id]), ['PENDIENTE', 'PENDIENTE']);
@@ -229,11 +233,21 @@ test('cerrada: ni Caja, ni alta, ni ciclo nuevo; abierta, los tres. Lo que no es
     }
     assert.equal((await c.reactivar(terminada, 'NUEVO_CICLO', 69, ciclo)).error?.message, 'PLAN_NO_VALIDO');
     assert.deepEqual(await c.compras(), compras, 'ni una compra nueva ni un cambio');
-    for (const p of [bono, cuota]) { assert.equal((await c.venta(p, 'PAGADA')).error, null); }
+    for (const p of [bono, cuota]) {
+      const v = await c.venta(p, 'PAGADA');
+      assert.equal(v.error, null);
+      // Entregada, como hace la ruta: una cuota cobrada y sin entregar no deja reactivar nada de esa persona.
+      assert.equal((await entregarVentaPOS(admin, { studioId: c.studioId, ventaId: v.id })).suscripcionesCreadas, 1);
+    }
     assert.equal((await c.asignar(bono)).error, null);
 
     await c.abrir();
-    for (const p of [combinada, interna]) { assert.equal((await c.venta(p, 'PAGADA')).error, null); assert.equal((await c.asignar(p)).error, null); }
+    const vendida = await c.venta(combinada, 'PAGADA');
+    assert.deepEqual([vendida.calculo, vendida.error], [null, null]);
+    // Caja solo vende lo publicado. «Venta interna» es para asignar desde el panel, y abrir la venta no lo cambia.
+    const enCaja = await c.venta(interna, 'PAGADA');
+    assert.match(enCaja.calculo ?? 'calculó', /PLAN_INACTIVO/); assert.match(enCaja.error ?? 'vendió', /PLAN_INACTIVO/);
+    for (const p of [combinada, interna]) assert.equal((await c.asignar(p)).error, null);
     assert.equal((await c.reactivar(terminada, 'NUEVO_CICLO', 69, ciclo)).error, null);
     await c.cerrar();
     await c.bien(c.ajustar({ bonos_combinados_activo: false }));
@@ -260,7 +274,16 @@ test('lo empezado antes de cerrar se entrega: Caja a medias, su reintento, el pa
     await c.bien(c.ajustar({ bonos_combinados_activo: false }));
     // El mismo cobro, repetido por un doble toque: devuelve la venta que ya había, no un «no».
     assert.equal((await c.venta(plan, 'PENDIENTE_PAGO', clave)).error, null);
-    await c.bien(admin.from('ventas_pos').update({ estado: 'PAGADA' }).eq('id', v.id));
+    // Se paga como en el mostrador: la confirmación del cobro, y su aviso repetido no aplica dos veces.
+    const confirmar = async () => {
+      const { data, error } = await admin.rpc('confirmar_pago_venta_pos', {
+        p_venta_id: v.id, p_studio_id: c.studioId, p_payment_intent_id: `pi_caja_${v.id}`, p_importe_confirmado: 69, p_metodo_pago: 'TARJETA',
+      });
+      assert.ok(!error, error?.message);
+      const [fila] = data as { r_aplicado: boolean; r_estado: string }[];
+      return [fila.r_aplicado, fila.r_estado];
+    };
+    assert.deepEqual([await confirmar(), await confirmar()], [[true, 'PAGADA'], [false, 'PAGADA']]);
     const entrega = { studioId: c.studioId, ventaId: v.id };
     assert.equal((await entregarVentaPOS(admin, entrega)).suscripcionesCreadas, 1);
     assert.equal((await entregarVentaPOS(admin, entrega)).suscripcionesCreadas, 0);
