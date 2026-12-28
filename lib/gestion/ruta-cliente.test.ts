@@ -122,3 +122,14 @@ test('repetir un alta con el id de una ficha de otra sede, o de una borrada, no 
     assert.deepEqual([socio(db, ID)!.nombre, socio(db, ID)!.auth_user_id], ['Nora', 'cuenta-n']);
   }
 });
+
+test('el género se guarda al editar, solo si es uno de los dos o «sin indicar», y no en la ficha de otra sede', async () => {
+  const db = preparar();
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', genero: 'HOMBRE' })).status, 200);
+  assert.equal(socio(db, 'c-1')!.genero, 'HOMBRE');
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', genero: '' })).status, 200);
+  assert.equal(socio(db, 'c-1')!.genero, null);
+  assert.equal((await llamar({ accion: 'editar', id: 'c-1', genero: 'OTRO' })).status, 400);
+  assert.equal((await llamar({ accion: 'editar', id: 'n-1', genero: 'HOMBRE' })).status, 404);
+  assert.equal(socio(db, 'n-1')!.genero, undefined);
+});

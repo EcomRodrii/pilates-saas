@@ -18,7 +18,11 @@ export function leerPeticionClientes(cuerpo: unknown): PeticionClientes | null {
   return { tipo: 'lista', palabras, ...(c.sesionId ? { sesionId: c.sesionId as string } : {}) };
 }
 
-export interface DatosCliente { nombre: string; apellidos: string; email: string | null; telefono: string | null }
+export interface DatosCliente {
+  nombre: string; apellidos: string; email: string | null; telefono: string | null;
+  /** Solo al editar. `null`: sin indicar. */
+  genero?: 'MUJER' | 'HOMBRE' | null;
+}
 
 export type PeticionGuardarCliente =
   /** Qué pide este estudio al dar de alta. */
@@ -56,7 +60,10 @@ export function leerGuardarCliente(cuerpo: unknown): PeticionGuardarCliente | nu
     return { accion: 'crear', id: c.id, datos, mayorDeEdad: c.mayorDeEdad === true };
   }
   if (!ID.test(c.id)) return null;
+  const genero = c.genero === 'MUJER' || c.genero === 'HOMBRE' ? c.genero : null;
+  if (c.genero !== undefined && c.genero !== null && c.genero !== '' && !genero) return null;
   return { accion: 'editar', id: c.id, datos: {
+    ...(c.genero !== undefined && { genero }),
     ...(nombre !== undefined && { nombre }), ...(apellidos !== undefined && { apellidos }),
     ...(email !== undefined && { email: email || null }), ...(telefono !== undefined && { telefono: telefono || null }),
   } };
@@ -75,9 +82,10 @@ export function camposTocados<T extends object>(alAbrir: T, ahora: T): Partial<T
  * seguiría viendo las reservas y los pagos de la nueva. Quien entre con el correo nuevo se enlaza sola (como en el panel).
  */
 export function cambiosDeCliente(
-  antes: { nombre: string | null; apellidos: string | null; email: string | null; telefono: string | null }, ahora: Partial<DatosCliente>,
+  antes: { nombre: string | null; apellidos: string | null; email: string | null; telefono: string | null; genero?: string | null }, ahora: Partial<DatosCliente>,
 ): Partial<DatosCliente> & { auth_user_id?: null } {
   const cambios: Partial<DatosCliente> & { auth_user_id?: null } = {};
+  if (ahora.genero !== undefined && ahora.genero !== (antes.genero || null)) cambios.genero = ahora.genero;
   if (ahora.nombre !== undefined && ahora.nombre !== (antes.nombre ?? '')) cambios.nombre = ahora.nombre;
   if (ahora.apellidos !== undefined && ahora.apellidos !== (antes.apellidos ?? '')) cambios.apellidos = ahora.apellidos;
   if (ahora.telefono !== undefined && ahora.telefono !== (antes.telefono || null)) cambios.telefono = ahora.telefono;

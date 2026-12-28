@@ -432,6 +432,32 @@ export const crearClasePuntualGestion = (
 export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string }) =>
   escribirClase({ accion: 'mover', ...c });
 
+export type ResultadoAforo =
+  | { ok: true; aforo: number; anterior: number; ocupadas: number; enEspera: number; sinCambios: boolean }
+  | { ok: false; error: string; sesionCaducada?: boolean; requiereConfirmacion?: { ocupadas: number; aforo: number; capacidadSala: number | null } };
+
+/** Plazas de UNA clase (solo el equipo). La serie no se toca. */
+export async function cambiarAforoClaseGestionCliente(c: { sesionId: string; aforo: number; aceptadas?: number }): Promise<ResultadoAforo> {
+  let res: Response;
+  try {
+    res = await guardar('/api/gestion/clase', { accion: 'aforo', ...c });
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+    return { ok: false, error: SIN_RED_AL_MARCAR };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as Partial<Extract<ResultadoAforo, { ok: true }>> & {
+    error?: unknown; requiereConfirmacion?: { ocupadas: number; aforo: number; capacidadSala: number | null };
+  };
+  if (!res.ok || !d.ok) {
+    return {
+      ok: false, error: mensajeSeguro(d.error, 'No se ha guardado. Vuelve a intentarlo.'),
+      ...(d.requiereConfirmacion ? { requiereConfirmacion: d.requiereConfirmacion } : {}),
+    };
+  }
+  return { ok: true, aforo: d.aforo ?? c.aforo, anterior: d.anterior ?? c.aforo, ocupadas: d.ocupadas ?? 0, enEspera: d.enEspera ?? 0, sinCambios: d.sinCambios === true };
+}
+
 export type ResultadoCancelar =
   | {
     ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;

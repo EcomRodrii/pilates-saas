@@ -41,7 +41,7 @@ export function seccionesDelEstudio({ capacidades: { equipo, negocio, personal }
     ...(personal ? [{ href: '/manager/equipo', texto: 'Equipo', Icono: IdCard, busca: 'instructores personal' }] : []),
     { href: '/manager/membresias', texto: 'Membresías', Icono: Ticket, busca: 'tarifas bonos cuotas precios productos' },
     ...(negocio ? [{ href: '/manager/informes', texto: 'Informes', Icono: ChartNoAxesColumn, busca: 'cifras ingresos ocupacion' }] : []),
-    { href: AJUSTES_MANAGER, texto: 'Configuración', Icono: Settings, busca: 'ajustes horario cierre festivo qr datos del estudio' },
+    { href: AJUSTES_MANAGER, texto: 'Configuración', Icono: Settings, busca: 'ajustes horario cierre festivo qr datos del estudio salas aforo' },
   ];
 }
 
