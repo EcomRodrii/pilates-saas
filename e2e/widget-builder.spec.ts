@@ -97,7 +97,7 @@ function json(route: Route, body: unknown, status = 200) {
  * `widget_builder._web` como la dejaría una visita anterior. Sin ella, el
  * constructor empieza por la pregunta (un estudio que llega por primera vez).
  */
-async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown>; plataforma?: string; rol?: 'MANAGER' } = {}) {
+async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown>; plataforma?: string; rol?: 'MANAGER'; entrada?: 'configuracion' | 'editor' } = {}) {
   // Nada sale del Mac: lo que no es local se corta. Va el primero, así los mocks de después mandan sobre él,
   // y las peticiones a Tentare (con su token) siguen llegando a sus mocks.
   await page.route((u) => !['localhost', '127.0.0.1'].includes(u.hostname), (r) => r.abort());
@@ -164,8 +164,12 @@ async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown
     aforo_maximo: 8, cancelada: false,
   }]));
 
-  await page.goto('/configuracion?tab=api');
-  await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
+  await page.goto(opts.entrada === 'editor' ? '/configuracion/editor-web?pagina=widgets&volver=web' : '/configuracion?tab=api');
+  if (opts.rol && opts.entrada !== 'editor') {
+    // El alias lleva a Mi web, sección reservada a la propietaria. No se
+    // amplían sus permisos para probar el modo de lectura del editor canónico.
+    await expect(page.getByText('Esta parte la gestiona el propietario.', { exact: true })).toBeVisible({ timeout: 60_000 });
+  } else await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
   return { patches };
 }
 
@@ -775,7 +779,7 @@ const estadoEstilo = (page: Page) => barraEstilo(page).getByRole('status');
 const previa = (page: Page) => page.getByTitle(/^Vista previa:/);
 
 /** En el editor no hay barra de estilo: se publica con «Guardar», en la cabecera, con la misma confirmación. */
-const guardarEditor = (page: Page) => page.getByTestId('editor-web').getByRole('button', { name: 'Guardar', exact: true });
+const guardarEditor = (page: Page) => page.getByTestId('editor-web').getByRole('banner').getByRole('button', { name: 'Guardar', exact: true });
 const dialogoPublicar = (page: Page) => page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' });
 const PUBLICADO = 'Publicado. Tu web lo enseñará en unos minutos.';
 const CAMBIADO_EN_OTRA = 'El estilo de tus widgets acaba de cambiar desde otra pestaña. Hemos vuelto a leer lo que hay en tu web: revísalo y vuelve a publicar.';
@@ -789,6 +793,17 @@ async function aplicarYConfirmar(page: Page) {
   await guardarEditor(page).click();
   await expect(dialogoPublicar(page)).toBeVisible();
   await dialogoPublicar(page).getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(dialogoPublicar(page)).toHaveCount(0);
+}
+
+/** Contadores desde antes de entrar: también detectan un envío previo a montar los handlers del caso. */
+function vigilarEscriturasWidgets(page: Page) {
+  const pedidos: string[] = [];
+  page.on('request', r => {
+    const p = new URL(r.url()).pathname;
+    if ((r.method() === 'POST' && ['/api/estudio/widget-estilo', '/api/estudio/widget-pieza'].includes(p)) || (r.method() === 'PATCH' && p.startsWith('/rest/v1/studios'))) pedidos.push(`${r.method()} ${p}`);
+  });
+  return pedidos;
 }
 
 test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en su web, sin mentir', () => {
@@ -864,6 +879,7 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     // Abrir la confirmación no manda nada todavía.
     expect(cuerpos).toHaveLength(0);
     await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(dialogo).toHaveCount(0);
 
     await expect(page.getByText(PUBLICADO)).toBeVisible();
     expect(cuerpos).toHaveLength(1);
@@ -998,13 +1014,28 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
   });
 
   test('quien no es propietario no publica: «Guardar» apagado y 0 peticiones', async ({ page }) => {
-    await montar(page, { plataforma: 'otra', rol: 'MANAGER' });
+    const pedidos = vigilarEscriturasWidgets(page);
+    const { patches } = await montar(page, { plataforma: 'otra', rol: 'MANAGER', entrada: 'editor' });
     const cuerpos = await servidorDelEstilo(page, escribe);
     await paso(page, 'Cómo se ve');
     await expect(page.getByText('Solo el propietario puede cambiar el estilo de tus widgets.')).toBeVisible();
     await expect(guardarEditor(page)).toBeDisabled();
     await expect(dialogoPublicar(page)).toHaveCount(0);
     expect(cuerpos).toHaveLength(0);
+    expect(pedidos).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  test('el alias de Mi web deniega Manager y no programa publicación ni PATCH', async ({ page }) => {
+    const pedidos = vigilarEscriturasWidgets(page);
+    const { patches } = await montar(page, { plataforma: 'otra', rol: 'MANAGER' });
+    await expect(page.getByTestId('editor-web')).toHaveCount(0);
+    await expect(dialogoPublicar(page)).toHaveCount(0);
+    // Supera el debounce de guardado del constructor: no debe haberse montado
+    // por detrás ni programado una escritura antes de conocer los permisos.
+    await page.waitForTimeout(1500);
+    expect(pedidos).toEqual([]);
+    expect(patches).toEqual([]);
   });
 
   test('fundido sobre una web gris que no se lee: se avisa y «Guardar» no se deja pulsar (0 peticiones)', async ({ page }) => {
