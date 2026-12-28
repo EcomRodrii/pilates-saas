@@ -542,13 +542,147 @@ test('un saldo que no dice de qué bolsa es se rechaza; vaciarlo o llenarlo ente
   });
 });
 
+/** «Reactivar» del panel: la misma función de la base, con el caso que se le enseñó a quien confirma. */
+const reactivar = (c: Ctx, sus: string, caso: string, importe = 0, ciclo: Record<string, unknown> = {}, confirmar = true) => admin.rpc('reactivar_suscripcion', {
+  p_studio_id: c.studioId, p_suscripcion_id: sus, p_hoy: HOY, p_ciclo: { ...ciclo, caso_esperado: caso } as never, p_recibo_id: idUnico('rec'),
+  p_cortesia_autorizada: false, p_confirmar: confirmar, p_importe_esperado: importe,
+  p_auditoria: { studio_id: c.studioId, actor_uid: c.studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'UPDATE', contexto: { accion: 'SUSCRIPCION_REACTIVADA' } } as never,
+});
+const pagada = (c: Ctx, sus: string) => c.meter('recibos', { id: idUnico('rec'), studio_id: c.studioId, socio_id: c.socio, suscripcion_id: sus, concepto: 'Compra', importe: 69, estado: 'COBRADO', fecha_vencimiento: HOY, fecha_cobro: HOY });
+const compra = async (sus: string) => (await admin.from('suscripciones').select('estado, sesiones_restantes, bolsas').eq('id', sus).single()).data;
+
+test('importada cancelada, pagada y vigente, con saldo que no se sabe de qué actividad es: no vuelve a estar viva por ningún camino', async () => {
+  await conEstudio(async c => {
+    const plan = await c.tarifa(MIX);
+    for (const [estado, saldo] of [['CANCELADA', 3], ['EXPIRADA', 1], ['CANCELADA', 9]] as const) {
+      const sus = await c.comprar(plan, { estado, sesiones_restantes: saldo, fecha_fin: dia(20) });
+      await pagada(c, sus);
+      const igual = { estado, sesiones_restantes: saldo, bolsas: [] };
+      assert.deepEqual(await compra(sus), igual, 'conserva la cifra que traía, sin repartirla');
+      // Ni al enseñarle a la recepción qué pasaría, ni al confirmar.
+      for (const confirmar of estado === 'CANCELADA' ? [false, true] : []) {
+        assert.match((await reactivar(c, sus, 'PERIODO_PAGADO', 0, {}, confirmar)).error?.message ?? 'reactivada', /BONO_COMBINADO_SALDO_PARCIAL/);
+      }
+      for (const cliente of [admin, c.studio.comoPropietaria]) {
+        for (const viva of ['ACTIVA', 'PAUSADA']) {
+          await cliente.from('suscripciones').update({ estado: viva }).eq('id', sus);
+          await cliente.from('suscripciones').update({ estado: viva, sesiones_restantes: 4 }).eq('id', sus);
+          assert.deepEqual(await compra(sus), igual, `${viva} a mano`);
+        }
+      }
+    }
+    await c.no('reformer', dia(1));
+  });
+});
+
+test('importada cancelada y vigente con el saldo entero vuelve con sus bolsas; sin saldo, solo como compra nueva por cobrar', async () => {
+  await conEstudio(async c => {
+    const plan = await c.tarifa(MIX);
+    const entera = await c.comprar(plan, { estado: 'CANCELADA', sesiones_restantes: 4, fecha_fin: dia(20) });
+    await pagada(c, entera);
+    assert.ok(!(await reactivar(c, entera, 'PERIODO_PAGADO')).error);
+    assert.deepEqual(await c.queda(entera), { total: 4, bolsas: [2, 2] });
+    for (const n of [1, 2]) await c.si('reformer', dia(n));
+    await c.no('reformer', dia(3));
+
+    for (const saldo of [0, null]) {
+      const sus = await c.comprar(plan, { estado: 'CANCELADA', sesiones_restantes: saldo, fecha_fin: dia(20) });
+      await pagada(c, sus);
+      assert.match((await reactivar(c, sus, 'PERIODO_PAGADO')).error?.message ?? 'gratis', /ciclo no válido|REACTIVACION_CAMBIADA/);
+      const { error } = await reactivar(c, sus, 'NUEVO_CICLO', 69, { importe: 69, fecha_fin: dia(30), sesiones_restantes: 4 });
+      assert.ok(!error, error?.message);
+      assert.deepEqual(await c.queda(sus), { total: 4, bolsas: [2, 2] });
+      const { data } = await admin.from('recibos').select('importe').eq('suscripcion_id', sus).eq('estado', 'PENDIENTE');
+      assert.deepEqual(data, [{ importe: 69 }]);
+    }
+  });
+});
+
+test('volver a estar vivo exige la foto entera de la tarifa de hoy: ni borrarla, ni una a medias, ni quitar la marca', async () => {
+  await conEstudio(async c => {
+    const plan = await c.tarifa(MIX);
+    const importada = await c.comprar(plan, { estado: 'CANCELADA', sesiones_restantes: 3, fecha_fin: dia(20) });
+    const gastada = await c.comprar(plan);
+    await c.si('reformer', dia(1));
+    assert.ok(!(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', gastada)).error);
+    const grupo = (n: number, restantes: number) => ({ ...MIX[n], tipos: MIX[n].tipos.map(c.tipoId), restantes });
+    for (const sus of [importada, gastada]) {
+      const antes = await compra(sus);
+      for (const cambio of [
+        { bolsas: null, estado: 'ACTIVA' }, { bolsas: null, estado: 'PAUSADA' }, { bolsas: null },
+        { bolsas: null, estado: 'ACTIVA', sesiones_restantes: 4 },
+        { bolsas: [grupo(0, 2), grupo(1, 1)], sesiones_restantes: 3, estado: 'ACTIVA' },
+        { bolsas: [{ ...grupo(0, 2), tipos: [c.tipoId('otra')] }, grupo(1, 2)], sesiones_restantes: 4, estado: 'ACTIVA' },
+      ]) {
+        const { error } = await admin.from('suscripciones').update(cambio).eq('id', sus);
+        assert.match(error?.message ?? 'aceptado', /BONO_COMBINADO_FOTO_FIJA/, JSON.stringify(cambio));
+        assert.deepEqual(await compra(sus), antes);
+      }
+    }
+    // Con lo que de verdad le quedaba, la que sí tiene bolsas vuelve como estaba.
+    assert.ok(!(await admin.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', gastada)).error);
+    assert.deepEqual(await c.queda(gastada), { total: 3, bolsas: [1, 2] });
+  });
+});
+
+test('si la tarifa ya no reparte, el ciclo nuevo de una combinada es un bono normal entero', async () => {
+  await conEstudio(async c => {
+    const plan = await c.tarifa(MIX);
+    const sus = await c.comprar(plan, { estado: 'CANCELADA', sesiones_restantes: 3, fecha_fin: dia(-2), fecha_inicio: dia(-30) });
+    const { error } = await admin.from('planes_tarifa').update({ reparto_sesiones: null, sesiones: 5 }).eq('id', plan);
+    assert.ok(!error, error?.message);
+    assert.ok((await admin.from('suscripciones').update({ estado: 'ACTIVA', bolsas: null }).eq('id', sus)).error, 'con lo que traía, no');
+    const r = await reactivar(c, sus, 'NUEVO_CICLO', 69, { importe: 69, fecha_fin: dia(30), sesiones_restantes: 5 });
+    assert.ok(!r.error, r.error?.message);
+    assert.deepEqual(await compra(sus), { estado: 'ACTIVA', sesiones_restantes: 5, bolsas: null });
+  });
+});
+
+test('si la tarifa pasó a cuota o a clase suelta, el ciclo nuevo es el de esa tarifa; con lo que traía, no', async () => {
+  await conEstudio(async c => {
+    for (const [tipo, sesiones, extra] of [['MENSUAL', null, { validez_dias: null, periodicidad_meses: 1 }], ['PUNTUAL', 1, {}]] as const) {
+      const plan = await c.tarifa(MIX);
+      const vencida = { estado: 'CANCELADA', fecha_inicio: dia(-40), fecha_fin: dia(-10) };
+      const suyas = [await c.comprar(plan, { ...vencida, sesiones_restantes: 3 }), await c.comprar(plan, { ...vencida, sesiones_restantes: 4 })];
+      const { error } = await admin.from('planes_tarifa').update({ tipo, reparto_sesiones: null, sesiones, ...extra }).eq('id', plan);
+      assert.ok(!error, error?.message);
+      for (const sus of suyas) {
+        assert.match((await admin.from('suscripciones').update({ estado: 'ACTIVA', bolsas: null }).eq('id', sus)).error?.message ?? 'viva', /BONO_COMBINADO_FOTO_FIJA/);
+        const r = await reactivar(c, sus, 'NUEVO_CICLO', 69, { importe: 69, fecha_fin: dia(30), sesiones_restantes: sesiones });
+        assert.ok(!r.error, `${tipo}: ${r.error?.message}`);
+        assert.deepEqual(await compra(sus), { estado: 'ACTIVA', sesiones_restantes: sesiones, bolsas: null });
+        await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', sus);
+      }
+    }
+  });
+});
+
+test('un bono normal cancelado se reactiva como siempre, también si su tarifa pasó después a repartir', async () => {
+  await conEstudio(async c => {
+    const normal = idUnico('plan');
+    await c.meter('planes_tarifa', { id: normal, studio_id: c.studioId, nombre: 'Bono 10', precio: 100, tipo: 'BONO', sesiones: 10, validez_dias: 60 });
+    const [antes, despues] = [await c.comprar(normal, { estado: 'CANCELADA', sesiones_restantes: 3, fecha_fin: dia(20) }), await c.comprar(normal, { estado: 'CANCELADA', sesiones_restantes: 2, fecha_fin: dia(20) })];
+    for (const s of [antes, despues]) await pagada(c, s);
+    const esperado = (n: number) => ({ estado: 'ACTIVA', sesiones_restantes: n, bolsas: null });
+    assert.ok(!(await reactivar(c, antes, 'PERIODO_PAGADO')).error);
+    assert.deepEqual(await compra(antes), esperado(3));
+    // Lo que se compró sin repartir sigue sin repartir: son las sesiones que pagó.
+    await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', antes);
+    const reparto = MIX.map(g => ({ ...g, tipos: g.tipos.map(c.tipoId) }));
+    const { error } = await admin.from('planes_tarifa').update({ reparto_sesiones: reparto, sesiones: 4 }).eq('id', normal);
+    assert.ok(!error, error?.message);
+    assert.ok(!(await reactivar(c, despues, 'PERIODO_PAGADO')).error);
+    assert.deepEqual(await compra(despues), esperado(2));
+  });
+});
+
 test('una compra ya terminada que entra sin saldo no se inventa ninguno', async () => {
   await conEstudio(async c => {
     const plan = await c.tarifa(MIX);
     for (const estado of ['CANCELADA', 'EXPIRADA']) {
       const sus = await c.comprar(plan, { estado, sesiones_restantes: null, fecha_fin: dia(10) });
       const { data } = await admin.from('suscripciones').select('sesiones_restantes, bolsas').eq('id', sus).single();
-      assert.deepEqual(data, { sesiones_restantes: null, bolsas: null });
+      assert.deepEqual(data, { sesiones_restantes: null, bolsas: [] });
     }
   });
 });
@@ -595,13 +729,13 @@ test('no se renueva: ni a mano ni por el camino de los bonos', async () => {
     assert.ok(data == null || (Array.isArray(data) && data.length === 0), JSON.stringify(data));
     assert.deepEqual(await c.queda(sus), { total: 3, bolsas: [1, 2] });
 
-    // Una compra importada ya terminada no trae bolsas: renovarla la devolvería a la vida con sesiones que valen para todo.
+    // Una compra importada ya terminada no sabe de qué actividad es su saldo: renovarla la devolvería a la vida con sesiones que valen para todo.
     const vieja = await c.comprar(await c.tarifa(MIX), { estado: 'EXPIRADA', sesiones_restantes: 1, fecha_fin: dia(-5) });
     const suyo = idUnico('rec');
     await c.meter('recibos', { id: suyo, studio_id: c.studioId, socio_id: c.socio, suscripcion_id: vieja, concepto: 'Renovación', importe: 69, estado: 'COBRADO', es_renovacion: true, fecha_vencimiento: HOY });
     assert.equal((await admin.rpc('renovar_bono_idempotente', { p_studio_id: c.studioId, p_recibo_id: suyo, p_sesiones: 4 })).data, null);
     const { data: igual } = await admin.from('suscripciones').select('estado, sesiones_restantes, bolsas').eq('id', vieja).single();
-    assert.deepEqual(igual, { estado: 'EXPIRADA', sesiones_restantes: 1, bolsas: null });
+    assert.deepEqual(igual, { estado: 'EXPIRADA', sesiones_restantes: 1, bolsas: [] });
   });
 });
 

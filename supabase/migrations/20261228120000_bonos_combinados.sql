@@ -82,9 +82,10 @@ alter table public.studios add column if not exists bonos_combinados_activo bool
 comment on column public.studios.bonos_combinados_activo is 'Puede crear bonos que reparten sesiones por actividad. Apagado de serie; solo lo cambia el servidor. Apagarlo no toca lo ya comprado.';
 
 alter table public.suscripciones add column if not exists bolsas jsonb;
-comment on column public.suscripciones.bolsas is 'Bono combinado: foto de lo comprado, [{id, sesiones, tipos[], restantes}]. `sesiones_restantes` es siempre la suma de `restantes`. NULL = bono o cuota sin bolsas.';
+comment on column public.suscripciones.bolsas is 'Bono combinado: foto de lo comprado, [{id, sesiones, tipos[], restantes}]. `sesiones_restantes` es siempre la suma de `restantes`. NULL = bono o cuota sin bolsas. [] = compra terminada (importada) cuyo saldo no se sabe de qué actividad es: no puede volver a estar viva con él.';
 alter table public.suscripciones add constraint suscripciones_bolsas_check check (
   bolsas is null
+  or (bolsas = '[]' and estado not in ('ACTIVA', 'PAUSADA'))
   or (public.bolsas_validas(bolsas) and coalesce(sesiones_restantes, -1) = public.bolsas_total(bolsas, 'restantes')));
 
 alter table public.reservas add column if not exists bono_grupo_id text;
@@ -153,10 +154,12 @@ begin
       from public.planes_tarifa as p
      where p.id = new.plan_id and p.studio_id = new.studio_id and p.tipo = 'BONO' and p.reparto_sesiones is not null;
     if v_reparto is null then return new; end if;
-    -- Restaurar una copia vuelve a insertar lo que ya está (y no lo cambia). Y a una compra terminada no se le inventa el
-    -- saldo: si no consta entero o a cero, se queda como viene.
-    if exists (select 1 from public.suscripciones as s where s.id = new.id)
-       or (new.estado not in ('ACTIVA', 'PAUSADA') and coalesce(new.sesiones_restantes, -1) not in (0, public.bolsas_total(v_reparto))) then
+    -- Restaurar una copia vuelve a insertar lo que ya está (y no lo cambia).
+    if exists (select 1 from public.suscripciones as s where s.id = new.id) then return new; end if;
+    -- A una compra terminada no se le inventa el saldo: si no consta entero o a cero, se queda la cifra que trae y se
+    -- marca que no se sabe de qué actividad es.
+    if new.estado not in ('ACTIVA', 'PAUSADA') and coalesce(new.sesiones_restantes, -1) not in (0, public.bolsas_total(v_reparto)) then
+      new.bolsas := '[]';
       return new;
     end if;
     if coalesce(new.sesiones_restantes, public.bolsas_total(v_reparto)) = public.bolsas_total(v_reparto) then
@@ -175,15 +178,29 @@ begin
 
   if v_navegador then new.bolsas := old.bolsas; end if;
   if old.bolsas is null and new.bolsas is null then return new; end if;
-  -- Reactivar una cancelada empieza un ciclo nuevo: foto nueva, la de la tarifa de hoy. Lo que se reservó con la compra
-  -- anterior deja de poder devolver a esta (las bolsas podrían ser ya de otras actividades).
+  -- Reactivar una cancelada empieza un ciclo nuevo: foto nueva, la de la tarifa de hoy, entera (si ya no reparte, sin
+  -- bolsas y con las sesiones que da). Lo que se reservó con la compra anterior deja de poder devolver a esta (las bolsas podrían ser ya de
+  -- otras actividades).
   if old.estado in ('CANCELADA', 'EXPIRADA') and new.estado = 'ACTIVA' and new.bolsas is distinct from old.bolsas then
+    if not exists (select 1 from public.planes_tarifa as p
+                    where p.id = new.plan_id and p.studio_id = new.studio_id
+                      and new.bolsas is not distinct from case when p.tipo = 'BONO' then public.bolsas_desde(p.reparto_sesiones, true) end
+                      and new.sesiones_restantes is not distinct from case when p.tipo <> 'MENSUAL' then p.sesiones end) then
+      raise exception 'BONO_COMBINADO_FOTO_FIJA';
+    end if;
     update public.reservas as r set bono_grupo_id = null
      where r.bono_suscripcion_id = new.id and r.studio_id = new.studio_id and r.bono_grupo_id is not null;
     return new;
   end if;
   if new.plan_id is distinct from old.plan_id then
     raise exception 'BONO_COMBINADO_NO_CAMBIA_DE_TARIFA';
+  end if;
+  -- Un saldo que no se sabe de qué actividad es no vuelve a estar vivo (valdría para todas), y su marca ni se pone ni se quita.
+  if (old.bolsas is null) <> (new.bolsas is null) then raise exception 'BONO_COMBINADO_FOTO_FIJA'; end if;
+  if '[]' in (old.bolsas, new.bolsas) then
+    if new.bolsas <> old.bolsas then raise exception 'BONO_COMBINADO_FOTO_FIJA'; end if;
+    if new.estado in ('ACTIVA', 'PAUSADA') then raise exception 'BONO_COMBINADO_SALDO_PARCIAL'; end if;
+    return new;
   end if;
   if public.bolsas_desde(new.bolsas, false) is distinct from public.bolsas_desde(old.bolsas, false) then
     raise exception 'BONO_COMBINADO_FOTO_FIJA';
@@ -201,7 +218,7 @@ begin
   return new;
 end;
 $$;
-create trigger trg_suscripciones_bolsas before insert or update of sesiones_restantes, bolsas, plan_id
+create trigger trg_suscripciones_bolsas before insert or update of sesiones_restantes, bolsas, plan_id, estado
   on public.suscripciones for each row execute function public.suscripciones_bolsas_trg();
 
 create function public.reservas_bolsa_solo_servidor_trg()
@@ -385,6 +402,9 @@ begin
       -- Reactivar con ciclo nuevo es como comprarlo hoy: foto nueva de la tarifa.
       (342, 'public.reactivar_suscripcion(text,text,date,jsonb,text,boolean,boolean,numeric,jsonb)', '(sesiones_restantes = v_sesiones,)',
         E'\\1\n         bolsas = case when not v_ciclo_nuevo then bolsas\n                       when v_plan.tipo = ''BONO'' then public.bolsas_desde(v_plan.reparto_sesiones, true) end,', 1),
+      -- Lo que le queda y no se sabe de qué actividad es no se recupera reactivando; sin nada vigente, es un ciclo nuevo.
+      (345, 'public.reactivar_suscripcion(text,text,date,jsonb,text,boolean,boolean,numeric,jsonb)', 'and coalesce\(v_sus\.sesiones_restantes, 0\) > 0 end;',
+        E'and coalesce(v_sus.sesiones_restantes, 0) > 0 end;\n  if v_vigente and v_sus.bolsas = ''[]''::jsonb then\n    raise exception ''BONO_COMBINADO_SALDO_PARCIAL'' using errcode = ''P0001'';\n  end if;', 1),
       -- «Sin empezar» se mide contra lo que se compró.
       (343, 'public.devolver_venta_pos(text,text,text,jsonb,text,text,uuid,text,boolean)', 'SELECT s\.sesiones_restantes, pt\.sesiones(\s+INTO v_sesiones, v_sesiones_plan)', 'SELECT s.sesiones_restantes, COALESCE(public.bolsas_total(s.bolsas), pt.sesiones)\1', 1),
       (344, 'public.revertir_compra_de_clase(text,text)', 'select s\.sesiones_restantes, s\.estado, p\.sesiones into', 'select s.sesiones_restantes, s.estado, coalesce(public.bolsas_total(s.bolsas), p.sesiones) into', 1),
