@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test';
+import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
+
+// Lo que la pantalla corta de Manager no tiene sigue al alcance desde el teléfono, pedido a propósito, y con vuelta.
+test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.describe.configure({ timeout: 240_000 });
+
+const PANTALLAS = [
+  ['/calendario', 'Calendario completo'], ['/clientas', 'Importar, etiquetas y más'], ['/cobros', 'Todas las opciones de cobros'],
+  ['/equipo', 'Todas las opciones del equipo'], ['/informes', 'Informes completos'], ['/productos', 'Todas las opciones de cuotas y bonos'],
+] as const;
+
+test('cada pantalla corta abre la completa del panel en el mismo teléfono', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  for (const [ruta, texto] of PANTALLAS) {
+    await page.goto(ruta);
+    const fila = page.getByRole('link', { name: texto });
+    await expect(fila, ruta).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/paridad-${ruta.slice(1)}-corta.png`, fullPage: true });
+    await fila.tap();
+    await expect(page.locator('[data-panel-contenido]'), ruta).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('.gm-esqueleto:visible'), ruta).toHaveCount(0);
+    await cabeDeLado(page, `${ruta} completa`);
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/paridad-${ruta.slice(1)}-completa.png`, fullPage: true });
+  }
+});
+
+test('Ajustes: lo de cada día a la vista, agrupado por tarea', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  await page.goto('/configuracion');
+  for (const nombre of ['Tipos de clase', 'Salas', 'Horario', 'Cómo reservan', 'Cuándo se cobra la cuota']) {
+    await expect(page.getByRole('link', { name: nombre, exact: true }), nombre).toBeVisible({ timeout: 60_000 });
+  }
+  await cabeDeLado(page, 'ajustes');
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/paridad-ajustes.png', fullPage: true });
+});
+
+test('el instructor no recibe accesos al panel', async ({ page }) => {
+  await montar(page, { rol: 'INSTRUCTOR' });
+  await page.goto('/calendario');
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: 'Calendario completo' })).toHaveCount(0);
+});

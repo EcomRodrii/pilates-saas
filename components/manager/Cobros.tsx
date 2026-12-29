@@ -7,6 +7,7 @@
 import { useCallback, useState } from 'react';
 import { ChevronRight, UserRound, Wallet } from 'lucide-react';
 import { useRouter } from './enlace';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { Fallo } from './use-servidor';
 import { AvisoLectura, Cabecera, Datos, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
@@ -38,6 +39,7 @@ function CobrosDelEstudio() {
       <Cabecera titulo="Cobros" />
       {datos ? <><AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} /><Contenido datos={datos} /></>
         : error ? <Fallo error={error} reintentar={reintentar} /> : <CargandoNegocio />}
+      <TodasLasOpciones ruta="/cobros" texto="Todas las opciones de cobros" />
     </Pantalla>
   );
 }

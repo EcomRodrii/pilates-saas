@@ -54,3 +54,13 @@ test('lo que el estudio ocultó no vuelve a aparecer en el móvil, ni sus vistas
   assert.ok(ver({ panelNuevo: true, activados: ['/sustituciones'] }).includes('/sustituciones'));
   assert.ok(ver({ panelNuevo: true }).includes('/explorar-funciones'));
 });
+
+test('los ajustes de cada día salen a un toque, agrupados por tarea', () => {
+  const grupos = gruposDeConfiguracion(equipo('PROPIETARIO'));
+  assert.deepEqual(grupos.map((g) => g.titulo), ['Clases y horario', 'Reservas', 'Cobros y bonos', 'Avisos', 'Toda la configuración']);
+  for (const h of ['/configuracion?tab=estudio&abrir=salas', '/configuracion?tab=estudio#horario', '/configuracion?tab=reservas#cancelar-y-recuperar']) {
+    assert.ok(hrefs(grupos).includes(h), h);
+  }
+  // Gerencia: solo lo de la operación de su sede.
+  assert.deepEqual(gruposDeConfiguracion(equipo('MANAGER')).map((g) => g.titulo), ['Clases y horario', 'Toda la configuración']);
+});

@@ -4,6 +4,7 @@
 // las del panel (la ocupación, la del Inicio); lo cobrado abre Cobros. El detalle por clase, cliente o instructor, en el ordenador.
 
 import { useCallback } from 'react';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { Fallo } from './use-servidor';
 import { AvisoLectura, Cabecera, Pantalla } from './piezas';
@@ -31,6 +32,7 @@ function InformesDelEstudio() {
       <Cabecera titulo="Informes" secciones={seccionesDelEstudio(sesion)} />
       {datos ? <><AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} /><Contenido datos={datos} /></>
         : error ? <Fallo error={error} reintentar={reintentar} /> : <CargandoNegocio />}
+      <TodasLasOpciones ruta="/informes" texto="Informes completos" />
     </Pantalla>
   );
 }
