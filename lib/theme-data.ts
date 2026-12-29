@@ -15,6 +15,7 @@
 // Escrituras (guardarBorrador/publicar): usadas por el route handler del editor
 // en la Fase 3, que verifica antes que el llamante es PROPIETARIO del estudio.
 
+import { esImagenDeBanner, type BannerApp } from '@/lib/banner-app';
 import { cache } from 'react';
 import { invalidarCatalogoPublico } from '@/lib/cache/catalogo-estudio';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -86,6 +87,19 @@ const TEMA_E2E_MARCA: ThemeConfig = {
     alineacion: 'izquierda', altura: 'media', oscurecer: 40,
   },
 };
+
+export class ImagenDeBannerAjena extends Error {
+  constructor() {
+    super('THEME_BANNER_AJENO');
+    this.name = 'ImagenDeBannerAjena';
+  }
+}
+
+/** La misma regla para las dos formas de publicar: el banner no puede apuntar a una imagen que no sea del estudio. */
+function exigirBannerDelEstudio(banner: BannerApp | null | undefined, studioId: string): void {
+  const imagen = banner?.imagenUrl;
+  if (imagen && !esImagenDeBanner(imagen, studioId, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) throw new ImagenDeBannerAjena();
+}
 
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
@@ -317,6 +331,7 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
   for (let intento = 0; intento < INTENTOS_ESCRITURA; intento++) {
     const fila = await leerFila(admin, studioId);
     const borrador = sanearFavicon(resolveTheme(fila?.config_draft ?? null), studioId);
+    exigirBannerDelEstudio(borrador.appBanner, studioId);
     const contraste = validarContrasteTheme(borrador);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
     // Publicar el borrador entero no lo hace ningún editor actual: solo una pestaña anterior.
@@ -359,6 +374,7 @@ export async function publicarCamposTheme(
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('THEME_SIN_ADMIN');
   if (!faviconPermitido(pedidos.faviconUrl, studioId)) throw new Error('THEME_FAVICON_AJENO');
+  exigirBannerDelEstudio(pedidos.appBanner, studioId);
   const favicon = publicadorDeFavicon(admin, studioId);
 
   for (let intento = 0; intento < INTENTOS_ESCRITURA; intento++) {

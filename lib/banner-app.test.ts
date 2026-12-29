@@ -28,6 +28,16 @@ test('la imagen solo puede ser una subida de este estudio', () => {
   assert.equal(esImagenDeBanner(ok, 'estudio-1', base), true);
   assert.equal(esImagenDeBanner(ok, 'estudio-2', base), false);
   assert.equal(esImagenDeBanner('https://otra.example/foto.jpg', 'estudio-1', base), false);
+  const publico = `${base}/storage/v1/object/public`;
+  for (const mala of [
+    `${publico}/avatars/portal-estudio-1-banner-1/../logo-estudio-2`,
+    `${publico}/avatars/portal-estudio-1-banner-1/%2e%2e/portal-estudio-2-banner-1`,
+    `${publico}/avatars/portal-estudio-1-banner-1%2F..%2Flogo-estudio-2`,
+    `${publico}/comunidad-media/portal-estudio-1-banner-1`,
+    `${publico}/avatars/portal-estudio-1-banner-otra`,
+    `https://x.supabase.co.otra.example/storage/v1/object/public/avatars/portal-estudio-1-banner-1`,
+    'javascript:alert(1)',
+  ]) assert.equal(esImagenDeBanner(mala, 'estudio-1', base), false, mala);
 });
 
 test('«Guardar» manda el banner solo si cambió', () => {

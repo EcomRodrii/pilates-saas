@@ -43,9 +43,19 @@ export const rutaDeDestino = (id: DestinoBanner) => DESTINOS_BANNER.find((d) => 
 
 export const mismoBanner = (a: BannerApp | null, b: BannerApp | null) => JSON.stringify(a) === JSON.stringify(b);
 
-/** La imagen de un banner solo puede ser una que este estudio haya subido a nuestro almacén. */
+/**
+ * La imagen de un banner solo puede ser una que este estudio haya subido a nuestro almacén (`subirImagenBanner`).
+ * Se compara la URL ya resuelta, origen y ruta exacta: por comienzo de texto, un `..` acababa en el fichero de otro.
+ */
 export function esImagenDeBanner(url: string, studioId: string, baseSupabase: string): boolean {
-  return url.startsWith(`${baseSupabase.replace(/\/$/, '')}/storage/v1/object/public/avatars/portal-${studioId}-banner`);
+  try {
+    const u = new URL(url);
+    const ruta = `/storage/v1/object/public/avatars/portal-${studioId}-banner-`;
+    return !!studioId && u.origin === new URL(baseSupabase).origin && !u.username && !u.password && !u.search && !u.hash
+      && u.pathname.startsWith(ruta) && /^\d+$/.test(u.pathname.slice(ruta.length));
+  } catch {
+    return false;
+  }
 }
 
 export const MENSAJE_IMAGEN_AJENA = 'Esa imagen no es de tu estudio. Súbela desde el editor.';

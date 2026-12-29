@@ -59,3 +59,37 @@ test('el banner publicado queda guardado, con la marca intacta y sin tocar otro 
     await limpiarFixtures(admin, [uno, otro]);
   }
 });
+
+test('ni campos sueltos ni el borrador entero publican una imagen que no sea del estudio; la propia sí', async () => {
+  const { publicarCamposTheme, publicarTheme, guardarBorradorTheme, ImagenDeBannerAjena } = await import('../../lib/theme-data.ts');
+  const admin = clienteAdminLocal();
+  const studio = await crearStudioConPropietaria(admin);
+  const publicado = async () => {
+    const { data, error } = await admin.from('studio_theme').select('config_published').eq('studio_id', studio.studioId).single();
+    assert.ok(!error, error?.message);
+    return data.config_published as Guardado & { appBanner?: { imagenUrl?: string | null } };
+  };
+  const bucket = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars`;
+  const propia = `${bucket}/portal-${studio.studioId}-banner-1700000000000`;
+  try {
+    const { error } = await admin.from('studio_theme').upsert({ studio_id: studio.studioId, config_published: MARCA, config_draft: null });
+    assert.ok(!error, error?.message);
+    for (const ajena of ['https://otra.example/foto.jpg', `${bucket}/portal-otro-banner-1`, `${propia}/../logo-otro`]) {
+      await assert.rejects(publicarCamposTheme(studio.studioId, { appBanner: { ...BANNER, imagenUrl: ajena } }), ImagenDeBannerAjena);
+      await guardarBorradorTheme(studio.studioId, { appBanner: { ...BANNER, imagenUrl: ajena } });
+      await assert.rejects(publicarTheme(studio.studioId), ImagenDeBannerAjena);
+      assert.equal((await publicado()).appBanner, undefined, ajena);
+    }
+    await guardarBorradorTheme(studio.studioId, { appBanner: { ...BANNER, imagenUrl: propia } });
+    assert.ok((await publicarTheme(studio.studioId)).ok);
+    assert.equal((await publicado()).appBanner?.imagenUrl, propia);
+    assert.ok((await publicarCamposTheme(studio.studioId, { appBanner: { ...BANNER, imagenUrl: propia, titulo: 'Otro' } })).ok);
+    const final = await publicado();
+    assert.equal(final.appBanner?.titulo, 'Otro');
+    assert.equal(final.primary, MARCA.primary);
+    assert.deepEqual(final.appAlumna, MARCA.appAlumna);
+  } finally {
+    await admin.from('studio_theme').delete().eq('studio_id', studio.studioId);
+    await limpiarFixtures(admin, [studio]);
+  }
+});
