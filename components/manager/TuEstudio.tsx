@@ -11,6 +11,7 @@ import { consecuenciasDelCierre, diasDeCierre, textoTrasCerrar } from '@/lib/cie
 import { accionCierre, lineaCierre, repartirCierres, type CierreGuardado } from '@/lib/cierres/quitar-cierre';
 import { DIAS_SEMANA, falloDelHorario, formAHorario, horarioAForm, NOMBRES_DIA, type FilaHorario, type FormHorario } from '@/lib/configuracion/horario-semana';
 import { rangoDeFechas } from '@/lib/configuracion/resumenes';
+import { hayEntradaDeAviso, useAvisoAlSalir } from '@/components/editor-web/aviso-al-salir';
 import { hrefCanal } from '@/lib/canales-estudio';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
 import { guardarHorarioEstudio } from '@/lib/db/horario-estudio';
@@ -46,6 +47,12 @@ export function TuEstudio() {
   // Cada vez que se abre, el formulario empieza de cero y vuelve a leer: lo puede haber cambiado otra persona.
   const abrir = (cual: Cual) => { setHecho(null); setSucio(false); setHoja((h) => ({ cual, vez: h.vez + 1 })); };
   const cerrar = useCallback(() => setHoja((h) => ({ ...h, cual: null })), []);
+  /** Qué hacer si confirma que sale sin guardar; con valor, se está preguntando. */
+  const [salida, setSalida] = useState<(() => void) | null>(null);
+  // «Atrás» con cambios en la hoja abierta: pregunta y, si se va, cierra la hoja sin moverse de Configuración.
+  useAvisoAlSalir(hoja.cual !== null && sucio, (soltar) => setSalida(() => () => { cerrar(); soltar(); }));
+  /** La ✕, deslizar, Escape o tocar fuera: con algo escrito, la misma pregunta que «atrás». */
+  const pedirCerrar = useCallback(() => { if (sucio) setSalida(() => cerrar); else cerrar(); }, [sucio, cerrar]);
   /** `null`: no había nada que guardar. */
   const guardado = useCallback((texto: string | null) => { setHecho(texto); cerrar(); }, [cerrar]);
 
@@ -71,18 +78,27 @@ export function TuEstudio() {
         )}
       </Seccion>
       {hecho && <p role="status" className="gm-nota">{hecho}</p>}
-      <HojaCompleta abierta={hoja.cual === 'datos'} titulo="Datos del estudio" alCerrar={cerrar}>
-        {hoja.cual === 'datos' && <DatosDelEstudio key={hoja.vez} alGuardar={guardado} />}
+      <HojaCompleta abierta={hoja.cual === 'datos'} titulo="Datos del estudio" alCerrar={pedirCerrar}>
+        {hoja.cual === 'datos' && <DatosDelEstudio key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} />}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={cerrar}>
-        {hoja.cual === 'horario' && <><EnElPanel tarjeta="horario" texto="Todas las opciones del horario" sucio={sucio} /><Horario key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
+      <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={pedirCerrar}>
+        {hoja.cual === 'horario' && <><EnElPanel tarjeta="horario" texto="Todas las opciones del horario" sucio={sucio} preguntar={setSalida} /><Horario key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={cerrar} textoCerrar="Cerrar">
-        {hoja.cual === 'salas' && <><EnElPanel tarjeta="salas" texto="Todas las opciones de salas" sucio={sucio} /><Salas key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
+      <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={pedirCerrar} textoCerrar="Cerrar">
+        {hoja.cual === 'salas' && <><EnElPanel tarjeta="salas" texto="Todas las opciones de salas" sucio={sucio} preguntar={setSalida} /><Salas key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={cerrar} textoCerrar="Cerrar">
-        {hoja.cual === 'cierres' && <><EnElPanel tarjeta="cerrar-el-centro" texto="Todas las opciones de cierres" sucio={sucio} /><Cierres key={hoja.vez} alEnsuciar={setSucio} /></>}
+      <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={pedirCerrar} textoCerrar="Cerrar">
+        {hoja.cual === 'cierres' && <><EnElPanel tarjeta="cerrar-el-centro" texto="Todas las opciones de cierres" sucio={sucio} preguntar={setSalida} /><Cierres key={hoja.vez} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
+      <HojaAcciones
+        confirmar
+        abierta={salida !== null}
+        titulo="¿Salir sin guardar?"
+        sub="Lo que has cambiado aquí se perderá."
+        acciones={[{ texto: 'Salir sin guardar', peligro: true, alElegir: () => salida?.() }]}
+        textoCerrar="Seguir editando"
+        alCerrar={() => setSalida(null)}
+      />
     </>
   );
 }
@@ -100,34 +116,29 @@ function Fila({ Icono, texto, alPulsar }: { Icono: LucideIcon; texto: string; al
 }
 
 /** Lo que la hoja corta no tiene (p. ej. las averías de una sala), en la del panel: una sola fila por tarea en Ajustes. */
-function EnElPanel({ tarjeta, texto, sucio }: { tarjeta: TarjetaId; texto: string; sucio: boolean }) {
+function EnElPanel({ tarjeta, texto, sucio, preguntar }: { tarjeta: TarjetaId; texto: string; sucio: boolean; preguntar: (salir: () => () => void) => void }) {
   const { sesion } = useManager();
   const enApp = useAppManager();
   const router = useRouter();
-  const [preguntando, setPreguntando] = useState(false);
   const href = hrefDeTarjeta(tarjeta);
   if (!puedeAbrir(href, sesion, enApp)) return null;
+  // `replace`: la entrada de más que puso el aviso no se queda en el historial.
+  const ir = () => router.replace(href, { transitionTypes: EMPUJE });
   return (
-    <>
-      <Link
-        href={href}
-        transitionTypes={EMPUJE}
-        className="gm-fila gm-fila-boton"
-        onClick={(e) => { if (sucio) { e.preventDefault(); setPreguntando(true); } }}
-      >
-        <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
-        <ChevronRight aria-hidden size={18} className="gm-chevron" />
-      </Link>
-      <HojaAcciones
-        confirmar
-        abierta={preguntando}
-        titulo="¿Salir sin guardar?"
-        sub="Lo que has cambiado aquí se perderá."
-        acciones={[{ texto: 'Salir sin guardar', peligro: true, alElegir: () => router.push(href, { transitionTypes: EMPUJE }) }]}
-        textoCerrar="Seguir editando"
-        alCerrar={() => setPreguntando(false)}
-      />
-    </>
+    <Link
+      href={href}
+      transitionTypes={EMPUJE}
+      className="gm-fila gm-fila-boton"
+      onClick={(e) => {
+        if (!sucio && !hayEntradaDeAviso()) return;
+        e.preventDefault();
+        if (sucio) preguntar(() => ir);
+        else ir();
+      }}
+    >
+      <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
+      <ChevronRight aria-hidden size={18} className="gm-chevron" />
+    </Link>
   );
 }
 
@@ -173,7 +184,7 @@ function Esperando({ fallo, releer }: { fallo: boolean; releer: () => Promise<vo
 const COLUMNAS = ['nombre', 'direccion', 'ciudad', 'codigo_postal', 'telefono', 'email', 'sitio_web'] as const;
 type Datos = Record<(typeof COLUMNAS)[number], string>;
 
-function DatosDelEstudio({ alGuardar }: { alGuardar: (texto: string | null) => void }) {
+function DatosDelEstudio({ alGuardar, alEnsuciar }: { alGuardar: (texto: string | null) => void; alEnsuciar: AlEnsuciar }) {
   const { studioId } = useManager().sesion;
   const leer = useCallback(async () => {
     const { data, error } = await supabase.from('studios').select(COLUMNAS.join(',')).eq('id', studioId).single();
@@ -182,15 +193,17 @@ function DatosDelEstudio({ alGuardar }: { alGuardar: (texto: string | null) => v
     return Object.fromEntries(COLUMNAS.map((c) => [c, fila[c] ?? ''])) as Datos;
   }, [studioId]);
   const { datos, fallo, releer } = useGuardado(leer);
-  return datos ? <FormDatos guardados={datos} alGuardar={alGuardar} /> : <Esperando fallo={fallo} releer={releer} />;
+  return datos ? <FormDatos guardados={datos} alGuardar={alGuardar} alEnsuciar={alEnsuciar} /> : <Esperando fallo={fallo} releer={releer} />;
 }
 
-function FormDatos({ guardados, alGuardar }: { guardados: Datos; alGuardar: (texto: string | null) => void }) {
+function FormDatos({ guardados, alGuardar, alEnsuciar }: { guardados: Datos; alGuardar: (texto: string | null) => void; alEnsuciar: AlEnsuciar }) {
   const { sesion, cambiarSesion } = useManager();
   const [campos, setCampos] = useState(guardados);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tocados = camposTocados(guardados, campos);
+  const sucio = Object.keys(tocados).length > 0;
+  useEffect(() => { alEnsuciar(sucio); }, [sucio, alEnsuciar]);
 
   const sinNombre = !campos.nombre.trim();
 
