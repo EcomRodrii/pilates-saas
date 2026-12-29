@@ -92,8 +92,8 @@ const texto = async (p) => (await p.locator('body').innerText()).replace(/\s+/g,
 const foto = (p, nombre) => p.screenshot({ path: `${SALIDA}${nombre}.png`, fullPage: true });
 const ficha = async (abrir, sesion) => { const p = await abrir(`reservar/${sesion}`); await p.locator('.cta-flotante').getByRole('button').first().waitFor(); return p; };
 const reservar = async (p) => {
-  await p.locator('.cta-flotante').getByRole('button', { name: /^(Reservar|Apuntarme)/ }).first().click();
-  await p.getByRole('dialog').getByRole('button', { name: /^(Confirmar|Reservar|Apuntarme)/ }).first().click();
+  await p.locator('.cta-flotante').getByRole('button', { name: /^(Reservar|Unirme)/ }).first().click();
+  await p.getByRole('dialog').getByRole('button', { name: /^(Confirmar|Reservar|Unirme|Apuntarme)/ }).first().click();
 };
 const cancelarLaProxima = async (abrir) => {
   const p = await abrir('mis-reservas');
