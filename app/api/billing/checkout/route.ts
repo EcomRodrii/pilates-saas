@@ -1,4 +1,5 @@
 import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout, protegeNombreFiscal, faltaParaFacturar, impideAbrirPago, type DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
+import { nifValido } from '@/lib/nif';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -157,10 +158,13 @@ export async function POST(req: NextRequest) {
         }, { status: 409 });
       }
       if (razonSocial !== null || nif !== null) {
-        const guardado = await admin.from('studios').update({ razon_social: datos.razon_social, nif: datos.nif }).eq('id', studio.id);
+        // Un identificador extranjero no se guarda en `studios.nif`: Datos fiscales lo rechazaría y dejaría de poder guardarse.
+        const guardaNif = nifValido(datos.nif ?? '');
+        const guardado = await admin.from('studios')
+          .update({ razon_social: datos.razon_social, ...(guardaNif ? { nif: datos.nif } : {}) }).eq('id', studio.id);
         if (guardado.error) return errorInterno('billing/checkout:guardar-fiscales', guardado.error, 'No se han podido guardar tus datos. Vuelve a intentarlo.');
         studio.razon_social = datos.razon_social;
-        studio.nif = datos.nif;
+        if (guardaNif) studio.nif = datos.nif;
       }
     }
     const sinDatosEnStripe = () => NextResponse.json(
