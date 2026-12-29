@@ -41,7 +41,8 @@ for (const ancho of [390, 375, 320]) {
     await abrir(page);
     for (const [nombre, ruta] of PANTALLAS) {
       await page.goto(ruta);
-      await expect(page.locator('[data-panel-contenido]'), nombre).toBeVisible({ timeout: 60_000 });
+      // Unas son el panel dentro del marco y otras pantallas de Manager.
+      await expect(page.locator('[data-panel-contenido], .gm').first(), nombre).toBeVisible({ timeout: 60_000 });
       await expect(page.locator('.animate-pulse')).toHaveCount(0, { timeout: 30_000 }).catch(() => {});
       await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/${nombre}-${ancho}.png`, fullPage: true });
       await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });

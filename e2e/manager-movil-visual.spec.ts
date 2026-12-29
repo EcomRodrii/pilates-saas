@@ -19,10 +19,13 @@ async function abrir(page: Page, ruta: string) {
 /** Alto mínimo de 44 px (lo que un dedo acierta) y dentro de la pantalla. */
 async function seToca(boton: Locator, ancho: number, que: string) {
   await expect(boton, que).toBeVisible({ timeout: 60_000 });
-  await expect.poll(async () => (await boton.boundingBox())?.height ?? 0, { message: `${que}: alto` }).toBeGreaterThanOrEqual(44);
-  const caja = (await boton.boundingBox())!;
-  expect(caja.x, `${que}: izquierda`).toBeGreaterThanOrEqual(0);
-  expect(caja.x + caja.width, `${que}: derecha a ${ancho}`).toBeLessThanOrEqual(ancho + 0.5);
+  // Se espera: un cajón que aún está entrando mide fuera de la pantalla.
+  await expect(async () => {
+    const caja = (await boton.boundingBox())!;
+    expect(caja.height, `${que}: alto`).toBeGreaterThanOrEqual(44);
+    expect(caja.x, `${que}: izquierda`).toBeGreaterThanOrEqual(0);
+    expect(caja.x + caja.width, `${que}: derecha a ${ancho}`).toBeLessThanOrEqual(ancho + 0.5);
+  }).toPass({ timeout: 10_000 });
 }
 
 test('crear una cuota: volver, descartar y crear se tocan y siguen a la vista al bajar', async ({ page }) => {
@@ -72,7 +75,8 @@ test('editar una cuota: el precio nuevo se guarda desde el móvil', async ({ pag
   const guardado: Array<Record<string, unknown>> = [];
   await page.route('**/rest/v1/planes_tarifa**', (r) => {
     if (r.request().method() === 'PATCH') { guardado.push(r.request().postDataJSON() as Record<string, unknown>); return json(r, [{ id: 'pl-mensual' }]); }
-    return json(r, r.request().headers().accept?.includes('vnd.pgrst.object') ? { studio_id: STUDIO_ID } : PLANES);
+    // Al guardar la cobertura se pide el estudio de ESA tarifa: la base devuelve una sola fila.
+    return json(r, new URL(r.request().url()).searchParams.get('select') === 'studio_id' ? [{ studio_id: STUDIO_ID }] : PLANES);
   });
   await page.goto('/productos?tab=planes&editar=pl-mensual');
   const editor = page.getByRole('dialog', { name: 'Editar tarifa' });
