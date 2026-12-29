@@ -71,13 +71,14 @@ export function VolverFicha({ alPulsar, etiqueta }: { alPulsar: () => void; etiq
   return <button type="button" className={circulo} aria-label={etiqueta} onClick={alPulsar}><ArrowLeft size={20} aria-hidden /></button>;
 }
 
-export function FichaMovil({ avatar, nombre, pastillas, contactoLinea, principal, contactos, alertas, resumen, plan, gestionar, avisosPlan, proximas, secciones, datos, seguimiento }: {
+export function FichaMovil({ avatar, nombre, pastillas, contactoLinea, principal, contactos, avisos, alertas, resumen, plan, gestionar, avisosPlan, proximas, secciones, datos, seguimiento }: {
   avatar: ReactNode;
   nombre: string;
   pastillas: ReactNode;
   contactoLinea: string | null;
   principal: { texto: string; icono: LucideIcon; alPulsar: () => void } | null;
   contactos: ContactoFicha[];
+  avisos: ReactNode;
   alertas: AlertaCabecera[];
   resumen: CeldaCabecera[];
   plan: { nombre: string; lineas: ReactNode[] } | null;
@@ -122,6 +123,8 @@ export function FichaMovil({ avatar, nombre, pastillas, contactoLinea, principal
           )}
         </div>
       )}
+
+      {avisos}
 
       {alertas.length > 0 && (
         <ul className={cn(tarjeta, 'divide-y divide-border')}>

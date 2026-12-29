@@ -1378,6 +1378,91 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       : p.id === 'pagos' && adeudado > 0 ? `${formatEuro(adeudado)} pendiente` : null,
     alAbrir: () => { setActiveTab(p.id); window.scrollTo(0, 0); },
   }));
+  // Los avisos de la ficha: arriba en el panel; en el teléfono, debajo del nombre y las acciones.
+  const avisos = (
+    <>
+        {reboteCorreo && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
+              {reboteCorreo && (
+                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
+                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
+                  <div className="text-[11px] leading-snug text-destructive">
+                    <p>
+                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
+                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
+                      recibir recordatorios, facturas y accesos.
+                    </p>
+                    {/* I-8: si la dirección ya es correcta (typo corregido, o
+                        confirmado con ella que su buzón funciona), esto es lo
+                        único que la desatasca — sin webhook posible que lo
+                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
+                    {gestionaClientas && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
+                            reactivarBuzon();
+                          }
+                        }}
+                        disabled={reactivandoBuzon}
+                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
+                      >
+                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+          </div>
+        )}
+
+        {aviso && !seccionNueva && (
+          <PorQueTeAviso
+            aviso={aviso}
+            atendido={avisoAtendido && ultimoContactoSuyo
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
+              : null}
+            contexto={
+              <>
+                {!avisoAtendido && (ultimoContactoSuyo
+                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
+                  : ultimoCorreoDelEquipo
+                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
+                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
+                {aviso.origen === 'CENTRO_DE_CONTROL' && (
+                  // Directo a SU situación, no a la lista entera.
+                  <Link
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
+                    className="font-semibold text-foreground underline-offset-2 hover:underline"
+                  >
+                    Ver en Rendimiento
+                  </Link>
+                )}
+              </>
+            }
+            acciones={aviso.dinero ? (
+              <>
+                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
+                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
+              </>
+            ) : (
+              <>
+                {!avisoAtendido && (
+                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
+                )}
+              </>
+            )}
+          />
+        )}
+    </>
+  );
   const pastillasMovil = (
     <>
       <NivelGlobal socioId={socio.id} />
@@ -1529,86 +1614,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {reboteCorreo && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
-              {reboteCorreo && (
-                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
-                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
-                  <div className="text-[11px] leading-snug text-destructive">
-                    <p>
-                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
-                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
-                      recibir recordatorios, facturas y accesos.
-                    </p>
-                    {/* I-8: si la dirección ya es correcta (typo corregido, o
-                        confirmado con ella que su buzón funciona), esto es lo
-                        único que la desatasca — sin webhook posible que lo
-                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
-                    {gestionaClientas && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
-                            reactivarBuzon();
-                          }
-                        }}
-                        disabled={reactivandoBuzon}
-                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
-                      >
-                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-          </div>
-        )}
-
-        {aviso && !seccionNueva && (!fichaMovil || activeTab === 'resumen') && (
-          <PorQueTeAviso
-            aviso={aviso}
-            atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
-              : null}
-            contexto={
-              <>
-                {!avisoAtendido && (ultimoContactoSuyo
-                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
-                  : ultimoCorreoDelEquipo
-                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
-                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
-                {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, no a la lista entera.
-                  <Link
-                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
-                    className="font-semibold text-foreground underline-offset-2 hover:underline"
-                  >
-                    Ver en Rendimiento
-                  </Link>
-                )}
-              </>
-            }
-            acciones={aviso.dinero ? (
-              <>
-                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
-                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
-              </>
-            ) : (
-              <>
-                {!avisoAtendido && (
-                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
-                )}
-              </>
-            )}
-          />
-        )}
+        {!fichaMovil && avisos}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
         {!panelNuevo && !fichaMovil && <div
@@ -1655,6 +1661,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               contactoLinea={[socio.telefono ? telefonoLegible(socio.telefono) : null, socio.email || null].filter(Boolean).join(' · ') || null}
               principal={principalMovil}
               contactos={contactosMovil}
+              avisos={avisos}
               alertas={alertas}
               resumen={celdasNuevas}
               plan={planNuevo}
