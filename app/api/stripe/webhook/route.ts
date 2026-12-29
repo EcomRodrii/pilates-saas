@@ -846,6 +846,7 @@ async function procesarEvento(
           matriculaCobradaCentimos: matriculaCentimos,
           // Cobro proporcional: lo prometido al abrir el cobro, nunca recalculado aquí.
           cicloFinISO: session.metadata?.cicloFin ?? null,
+          inicioServicioISO: session.metadata?.inicioServicio ?? null,
           cuotaTexto: session.metadata?.cuotaTexto ?? null,
         });
         // «Clase de prueba» entregada a quien ya tenía otra: el dinero ya está
@@ -1204,6 +1205,7 @@ async function procesarEvento(
         // P-1 (auditoría 26ª pasada): ya decidido al crear el PaymentIntent.
         matriculaCobradaCentimos: Number(pi.metadata.matriculaCentimos ?? 0) || 0,
         cicloFinISO: pi.metadata.cicloFin ?? null,
+        inicioServicioISO: pi.metadata.inicioServicio ?? null,
         cuotaTexto: pi.metadata.cuotaTexto ?? null,
       });
       // «Clase de prueba» entregada a quien ya tenía otra: el dinero ya está

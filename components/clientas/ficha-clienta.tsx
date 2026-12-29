@@ -917,6 +917,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // caducidad, salvo que esté en rojo: eso va aparte y con color).
   const lineaPlan = (() => {
     if (!plan || !suscripcion) return null;
+    if (estadoSus.kind === 'sin_empezar') return textoCaducidadSus;
     const partes = [`Desde ${fechaCorta(suscripcion.fechaInicio.slice(0, 10), hoyTxt)}`];
     const urgente = estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente;
     if (suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && textoCaducidadSus && !urgente) partes.push(textoCaducidadSus.toLowerCase());
@@ -1193,7 +1194,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
         ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
       ...(suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin
-        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
+        ? [<span key="ren">{estadoSus.kind === 'sin_empezar' ? 'Cubrirá' : 'Cubierta'} hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
           <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
       ...saldosPorActividad,
@@ -1627,7 +1628,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               un estudio que cobra a mano y quiere todas el día 1 no tenía dónde corregirla. */}
                           {suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin && (
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground">
-                              <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> Cubierta hasta el {fecha(suscripcion.fechaFin)}</span>
+                              <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> {estadoSus.kind === 'sin_empezar' ? 'Cubrirá' : 'Cubierta'} hasta el {fecha(suscripcion.fechaFin)}</span>
                               {membresia.puede.cambiarFecha && (
                                 <button
                                   type="button" data-testid="cambiar-fecha-renovacion"

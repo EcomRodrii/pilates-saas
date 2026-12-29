@@ -1,3 +1,4 @@
+import { inicioFuturo } from '@/lib/billing/inicio-servicio';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit, rateLimit } from '@/lib/rate-limit';
@@ -98,8 +99,10 @@ export async function POST(req: NextRequest) {
       : await comprobarPlazaAntesDeCobrar(admin, { studioId, sesionId, socioId, email: null, spotId: body.spotId ?? null, conCompra: true });
 
     const { data: planRows } = await admin.from('planes_tarifa').select('*').eq('studio_id', studioId);
-    // El bono combinado con la venta cerrada no se ofrece: el cobro lo rechazaría.
-    const planes = conVentaCerrada(await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa)), studio?.bonos_combinados_venta_abierta);
+    // No se ofrece lo que el cobro rechazaría: el bono combinado con la venta cerrada ni la cuota sin empezar.
+    const hoyVenta = hoyEnEstudio();
+    const planes = conVentaCerrada(await hidratarTiposDePlanes(admin as never, studioId,
+      ((planRows ?? []) as RowPlanesTarifa[]).filter((r) => !inicioFuturo(r.inicio_servicio, hoyVenta)).map(mapPlanTarifa)), studio?.bonos_combinados_venta_abierta);
     const { opciones, precioEspecial } = opcionesDeClase({
       planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null, conCuotas: true,
     });

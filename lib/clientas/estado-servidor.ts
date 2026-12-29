@@ -83,7 +83,7 @@ async function leerYCalcular(
 ): Promise<ClientasServidor | null> {
 
   type FSocio = { id: string; activo: boolean | null; fecha_alta: string | null; lead_stage: string | null };
-  type FSus = { id: string; socio_id: string; plan_id: string; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null };
+  type FSus = { id: string; socio_id: string; plan_id: string; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; derechos_desde: string | null };
   type FPlan = { id: string; tipo: string; es_prueba: boolean | null };
   type FReserva = { id: string; socio_id: string; sesion_id: string; estado: string };
   type FSesion = { id: string; inicio: string };
@@ -97,7 +97,7 @@ async function leerYCalcular(
       return q.order('id').range(d, h) as unknown as Pagina<FSocio>;
     }),
     todasLasFilas<FSus>((d, h) => {
-      let q = admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes').eq('studio_id', studioId);
+      let q = admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, derechos_desde').eq('studio_id', studioId);
       if (ids) q = q.in('socio_id', ids);
       return q.order('id').range(d, h) as unknown as Pagina<FSus>;
     }),
@@ -136,7 +136,7 @@ async function leerYCalcular(
     socios: socios.data.map(s => ({ id: s.id, activo: s.activo ?? true, fechaAlta: s.fecha_alta, leadStage: s.lead_stage ?? undefined }) as Pick<Socio, 'id' | 'activo' | 'fechaAlta' | 'leadStage'>),
     suscripciones: suscripciones.data.map(s => ({
       id: s.id, socioId: s.socio_id, planId: s.plan_id, estado: s.estado, fechaInicio: s.fecha_inicio,
-      fechaFin: s.fecha_fin, sesionesRestantes: s.sesiones_restantes,
+      fechaFin: s.fecha_fin, sesionesRestantes: s.sesiones_restantes, derechosDesde: s.derechos_desde ?? undefined,
     }) as unknown as Suscripcion),
     planesTarifa: planes.data.map(p => ({ id: p.id, tipo: p.tipo, esPrueba: p.es_prueba === true }) as unknown as PlanTarifa),
     reservas: reservasMapeadas,

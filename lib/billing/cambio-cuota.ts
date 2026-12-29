@@ -38,6 +38,7 @@ export interface CuotaDelCambio {
 }
 
 export interface PlanDelCambio {
+  inicioServicio?: string | null;
   id: string;
   nombre: string;
   tipo: string;

@@ -45,10 +45,10 @@ import type { PlanTarifa, Reserva, Sesion, Socio, Suscripcion } from '../types.t
 import { tieneEntitlementActivo } from '../bono-logic.ts';
 import { hoyEnEstudio } from '../utils.ts';
 
-export type EstadoClienta = 'DE_BAJA' | 'PAUSADA' | 'DE_PRUEBA' | 'ACTIVA' | 'SIN_RENOVAR' | 'INACTIVA' | 'INTERESADA';
+export type EstadoClienta = 'DE_BAJA' | 'PAUSADA' | 'POR_EMPEZAR' | 'DE_PRUEBA' | 'ACTIVA' | 'SIN_RENOVAR' | 'INACTIVA' | 'INTERESADA';
 
 /** El orden en que se enseñan (filtros, recuentos). */
-export const ESTADOS_CLIENTA: readonly EstadoClienta[] = ['ACTIVA', 'DE_PRUEBA', 'SIN_RENOVAR', 'PAUSADA', 'INACTIVA', 'DE_BAJA', 'INTERESADA'];
+export const ESTADOS_CLIENTA: readonly EstadoClienta[] = ['ACTIVA', 'POR_EMPEZAR', 'DE_PRUEBA', 'SIN_RENOVAR', 'PAUSADA', 'INACTIVA', 'DE_BAJA', 'INTERESADA'];
 
 /** Días desde la clase de prueba en los que sigue «De prueba». */
 export const DIAS_VENTANA_PRUEBA = 30;
@@ -63,6 +63,7 @@ export const DIAS_SIN_VENIR = 30;
 
 export const ETIQUETA_ESTADO: Record<EstadoClienta, string> = {
   ACTIVA: 'Activa',
+  POR_EMPEZAR: 'Por empezar',
   DE_PRUEBA: 'De prueba',
   SIN_RENOVAR: 'Sin renovar',
   PAUSADA: 'Pausada',
@@ -73,6 +74,7 @@ export const ETIQUETA_ESTADO: Record<EstadoClienta, string> = {
 
 /** Una línea que dice qué significa cada estado, con las mismas reglas de arriba. */
 export const DEFINICION_ESTADO: Record<EstadoClienta, string> = {
+  POR_EMPEZAR: 'Ha comprado una cuota que todavía no ha empezado.',
   ACTIVA: `Puede reservar ahora (cuota vigente o bono con sesiones) o ha venido en los últimos ${DIAS_VINO_HACE_POCO} días.`,
   DE_PRUEBA: 'Tiene su clase de prueba y todavía no ha comprado nada más.',
   SIN_RENOVAR: `Se le acabó el plan o el bono hace ${DIAS_SIN_RENOVAR} días o menos y no ha vuelto a comprar.`,
@@ -184,6 +186,10 @@ export function estadoClienta(e: EntradaEstadoClienta, ahora: Date): ResultadoEs
       && (primeraReserva === null || diasEntre(primeraReserva, primeraCompraReal) <= DIAS_VENTANA_PRUEBA);
     return { estado: 'ACTIVA', desde: minFecha([primeraCompraReal, primeraReserva]), nueva, ...base };
   }
+
+  // Comprada y sin empezar: ni puede reservar con ella todavía ni se ha ido.
+  const empieza = minFecha(reales.filter(s => s.estado === 'ACTIVA' && s.derechosDesde && s.derechosDesde > hoy).map(s => s.derechosDesde));
+  if (empieza) return { estado: 'POR_EMPEZAR', desde: empieza, nueva: false, ...base };
 
   if (soloPrueba) return { estado: 'INACTIVA', desde: fechaPrueba, nueva: false, ...base };
 
@@ -309,7 +315,7 @@ export type ConteosEstado = Record<EstadoClienta, number> & { TOTAL: number; CON
 
 /** Los recuentos de los filtros y del resumen: la misma cuenta, siempre. */
 export function contarPorEstado(estados: ReadonlyMap<string, ResultadoEstado>): ConteosEstado {
-  const c: ConteosEstado = { ACTIVA: 0, DE_PRUEBA: 0, SIN_RENOVAR: 0, PAUSADA: 0, INACTIVA: 0, DE_BAJA: 0, INTERESADA: 0, TOTAL: 0, CON_DERECHO: 0 };
+  const c: ConteosEstado = { ACTIVA: 0, POR_EMPEZAR: 0, DE_PRUEBA: 0, SIN_RENOVAR: 0, PAUSADA: 0, INACTIVA: 0, DE_BAJA: 0, INTERESADA: 0, TOTAL: 0, CON_DERECHO: 0 };
   for (const r of estados.values()) {
     c[r.estado]++;
     c.TOTAL++;

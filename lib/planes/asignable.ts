@@ -1,13 +1,17 @@
 import type { Studio } from '../types.ts';
 import { ventaCerrada } from './venta-cerrada.ts';
+import { inicioFuturo } from '../billing/inicio-servicio.ts';
+import { hoyEnEstudio } from '../utils.ts';
 
 /** ¿Puede el equipo asignar esta tarifa desde el panel? A la venta, o marcada como de venta interna (nunca archivada, ni un
  *  bono combinado con la venta cerrada: `asignar_plan_completo` lo rechaza). Sin `estudio`, el combinado cuenta como cerrado.
  *  La web, el widget y la app NO usan esto: para ellos solo cuenta `activo`. El servidor lo vuelve a comprobar. */
 export function asignableEnPanel(
-  p: { activo: boolean; ventaInterna?: boolean; archivadoEn?: string | null; tipo?: string; repartoSesiones?: unknown },
+  p: { activo: boolean; ventaInterna?: boolean; archivadoEn?: string | null; tipo?: string; repartoSesiones?: unknown; inicioServicio?: string | null },
   estudio?: Pick<Studio, 'bonosCombinadosVentaAbierta'> | null,
 ): boolean {
+  // Con fecha de inicio por llegar solo se vende online: la base rechazaría el alta.
+  if (inicioFuturo(p.inicioServicio, hoyEnEstudio())) return false;
   return !p.archivadoEn && (p.activo || p.ventaInterna === true) && !ventaCerrada(p, estudio?.bonosCombinadosVentaAbierta);
 }
 
