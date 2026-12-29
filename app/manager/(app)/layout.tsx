@@ -8,6 +8,8 @@ import './manager.css';
 // No se indexa: es una herramienta con sesión.
 export const metadata: Metadata = {
   title: 'Tentare Manager',
+  // «Añadir a pantalla de inicio» desde el móvil abre el panel, no la web pública (en iPhone, sin instalarlo no hay avisos).
+  manifest: '/panel.webmanifest',
   robots: { index: false, follow: false },
 };
 

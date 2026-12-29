@@ -316,6 +316,8 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   COBRO_MARCADO_A_MANO: 'Marcó un recibo como cobrado a mano',
   FACTURA_RECTIFICATIVA_EMITIDA: 'Emitió una factura rectificativa',
   DEVOLUCION_CAJA: 'Devolvió una venta de la caja',
+  REEMBOLSO_APUNTADO: 'Apuntó en la caja un reembolso ya hecho en Stripe',
+  DEVOLUCION_PENDIENTE_DE_REVISION: 'Una devolución ya hecha en Stripe quedó pendiente de revisión',
   PENALIZACION_APROBADA: 'Aprobó cobrar una penalización',
   PENALIZACION_CORREGIDA: 'Aprobó una penalización que ya estaba resuelta',
   PENALIZACION_SIN_CONSENTIMIENTO: 'Una penalización se cerró sin cobrar: el contrato no la recoge',

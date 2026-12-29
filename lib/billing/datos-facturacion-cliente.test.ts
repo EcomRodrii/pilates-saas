@@ -144,3 +144,22 @@ test('si el nombre o un NIF español no llegan a Stripe, no se abre el pago', ()
   assert.equal(impideAbrirPago(['nif: boom'], { ...e, nif: 'FR40303265045' }), false);
   assert.equal(impideAbrirPago(['nombre comercial: boom'], e), false);
 });
+
+test('fuera de España: la identificación va escrita en la factura y conserva los demás campos', async () => {
+  const escritos: unknown[] = [];
+  const stripe = {
+    customers: {
+      update: async (_id: string, params: unknown) => { escritos.push(params); },
+      retrieve: async () => ({ invoice_settings: { custom_fields: [{ name: 'Nombre comercial', value: 'CORE' }] } }),
+      listTaxIds: async () => ({ data: [] }),
+      deleteTaxId: async () => {},
+      createTaxId: async () => assert.fail('no es un NIF español'),
+    },
+  };
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: null, identificacion_extranjera: 'CHE-123.456.789' };
+  assert.deepEqual((await sincronizarClienteFacturacion(stripe, 'cus_x', e)).errores, []);
+  assert.deepEqual(escritos.at(-1), { invoice_settings: { custom_fields: [
+    { name: 'Nombre comercial', value: 'CORE' }, { name: 'Identificación fiscal', value: 'CHE-123.456.789' },
+  ] } });
+  assert.equal(impideAbrirPago(['identificación: boom'], e), true);
+});

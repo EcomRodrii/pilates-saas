@@ -1,7 +1,7 @@
 'use client';
 
 // «Configuración» de Tentare Manager para el equipo: lo que se cambia de pie en el estudio, todas las categorías de la
-// Configuración del panel, lo de este dispositivo (solo en la app de iOS), la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
+// Configuración del panel, lo de este dispositivo, la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
 // no se enseña nada— es «Ajustes»: lo mismo sin el estudio.
 
 import { useEffect, useState } from 'react';
@@ -20,6 +20,9 @@ import { TuEstudio } from './TuEstudio';
 import { FilasDelPanel } from './DelPanel';
 import { gruposDeConfiguracion } from '@/lib/gestion/menu-panel';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { hrefDeTarjeta } from '@/lib/configuracion/destino';
+import { tarjetaVisible } from '@/lib/configuracion/secciones';
+import { EMPUJE } from './recorrido';
 
 /** En el navegador, en otra pestaña. En la app se abren dentro, con su «Volver» (`VolverEnApp`). */
 const LEGAL = [
@@ -43,7 +46,7 @@ export function Ajustes() {
       {delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
       {delEquipo && <TuEstudio />}
       {delEquipo && <FilasDelPanel grupos={gruposDeConfiguracion(sesion, enApp)} />}
-      <EnEsteDispositivo studioId={sesion.studioId} />
+      <EnEsteDispositivo studioId={sesion.studioId} tiposDeAviso={!enApp && delEquipo && tarjetaVisible('tus-avisos', sesion.rol)} />
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto, Icono }) => (
           <li key={href}>
@@ -60,17 +63,26 @@ export function Ajustes() {
   );
 }
 
-function EnEsteDispositivo({ studioId }: { studioId: string }) {
+function EnEsteDispositivo({ studioId, tiposDeAviso }: { studioId: string; tiposDeAviso: boolean }) {
   const avisos = useAvisosManager(studioId);
   const bloqueo = useBloqueoManager();
-  if (!avisos && !bloqueo) return null;
+  if (!avisos && !bloqueo && !tiposDeAviso) return null;
   return (
     <>
       <Seccion titulo="En este dispositivo" plana>
-        {avisos && (
+        {avisos && !avisos.sinInstalar && (
           <li className="gm-fila">
             <span className="gm-fila-centro"><span className="gm-fila-titulo">Avisos</span></span>
             <Interruptor on={avisos.activos} ocupado={avisos.ocupado} ariaLabel="Avisos en este dispositivo" onChange={() => void avisos.cambiar()} />
+          </li>
+        )}
+        {/* Elegir cuáles llegan está en la pantalla del panel, que hoy solo tiene la propietaria. */}
+        {tiposDeAviso && (
+          <li>
+            <Link href={hrefDeTarjeta('tus-avisos')} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton gm-fila-ajuste">
+              <span className="gm-fila-centro"><span className="gm-fila-titulo">Tipos de aviso</span></span>
+              <ChevronRight aria-hidden size={18} className="gm-chevron" />
+            </Link>
           </li>
         )}
         {bloqueo && (
@@ -80,6 +92,7 @@ function EnEsteDispositivo({ studioId }: { studioId: string }) {
           </li>
         )}
       </Seccion>
+      {avisos?.sinInstalar && <p className="gm-nota">Para recibir avisos, añade Manager a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrelo desde ahí.</p>}
       {avisos?.error && <p role="alert" className="gm-nota" data-error>{avisos.error}</p>}
     </>
   );

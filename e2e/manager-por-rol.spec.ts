@@ -138,3 +138,19 @@ test('al girar el móvil, las gráficas vuelven a caber', async ({ page }) => {
     }
   }
 });
+
+// Cualquiera del equipo puede encender los avisos de SU dispositivo desde el navegador; elegir los tipos, solo quien ya podía.
+for (const [rol, tipos] of [['PROPIETARIO', 1], ['RECEPCION', 0], ['INSTRUCTOR', 0]] as const) {
+  test(`${rol}: avisos de este dispositivo en Ajustes, sin activar nada al entrar`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'El WebKit de pruebas no tiene PushManager: no se ofrece.');
+    await sembrar(page, rol);
+    const altas: string[] = [];
+    page.on('request', (r) => { if (r.url().includes('/api/notifications/subscribe') && r.method() === 'POST') altas.push(r.url()); });
+    // Como un iPhone con Manager en la pantalla de inicio: sin instalar no se ofrece.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+    await abrir(page, 'ajustes');
+    await expect(page.getByRole('switch', { name: 'Avisos en este dispositivo' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Tipos de aviso' })).toHaveCount(tipos);
+    expect(altas).toEqual([]);
+  });
+}

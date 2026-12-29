@@ -23,9 +23,12 @@ export interface DatosFiscalesEstudio {
   nif?: string | null;
   /** Si la factura de la suscripción enseña además el nombre comercial. Sin definir: no se toca. */
   factura_muestra_nombre_comercial?: boolean | null;
+  /** Identificación de un negocio de fuera de España: va escrita en la factura tal cual (no es un NIF español). */
+  identificacion_extranjera?: string | null;
 }
 
 export const CAMPO_NOMBRE_COMERCIAL = 'Nombre comercial';
+export const CAMPO_IDENTIFICACION = 'Identificación fiscal';
 
 type CampoFactura = { name: string; value: string };
 
@@ -94,25 +97,31 @@ export async function sincronizarClienteFacturacion(
       }
     } catch (e) { errores.push(`nif: ${e instanceof Error ? e.message : String(e)}`); }
   }
-  if (typeof estudio.factura_muestra_nombre_comercial === 'boolean') {
+  const tocaComercial = typeof estudio.factura_muestra_nombre_comercial === 'boolean';
+  const extranjera = estudio.identificacion_extranjera?.trim().slice(0, 140);
+  if (tocaComercial || extranjera) {
     try {
       const cliente = await stripe.customers.retrieve(customerId) as { invoice_settings?: { custom_fields?: CampoFactura[] | null } };
-      const antes = cliente.invoice_settings?.custom_fields ?? [];
-      const comercial = nombreComercialEnFactura(estudio);
-      // Los campos que no son nuestros se conservan; Stripe admite cuatro.
-      const ajenos = antes.filter(c => c.name !== CAMPO_NOMBRE_COMERCIAL).map(c => ({ name: c.name, value: c.value }));
-      const despues = comercial ? [...ajenos.slice(0, 3), { name: CAMPO_NOMBRE_COMERCIAL, value: comercial }] : ajenos;
-      if (JSON.stringify(despues) !== JSON.stringify(antes.map(c => ({ name: c.name, value: c.value })))) {
+      const antes = (cliente.invoice_settings?.custom_fields ?? []).map(c => ({ name: c.name, value: c.value }));
+      const comercial = tocaComercial ? nombreComercialEnFactura(estudio) : null;
+      const nuestros = [
+        ...(extranjera ? [{ name: CAMPO_IDENTIFICACION, value: extranjera }] : []),
+        ...(comercial ? [{ name: CAMPO_NOMBRE_COMERCIAL, value: comercial }] : []),
+      ];
+      // Solo se sustituye lo que esta llamada decide; lo demás se conserva. Stripe admite cuatro.
+      const ajenos = antes.filter(c => !(tocaComercial && c.name === CAMPO_NOMBRE_COMERCIAL) && !(extranjera && c.name === CAMPO_IDENTIFICACION));
+      const despues = [...ajenos.slice(0, 4 - nuestros.length), ...nuestros];
+      if (JSON.stringify(despues) !== JSON.stringify(antes)) {
         await stripe.customers.update(customerId, { invoice_settings: { custom_fields: despues.length ? despues : '' } });
       }
-    } catch (e) { errores.push(`nombre comercial: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { errores.push(`${extranjera ? 'identificación' : 'nombre comercial'}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   return { errores };
 }
 
 /** ¿Saldría la factura con otro titular o sin su NIF español? Entonces no se abre el pago. */
 export function impideAbrirPago(errores: string[], e: DatosFiscalesEstudio): boolean {
-  return errores.some(x => x.startsWith('nombre:') || (x.startsWith('nif:') && nifValido(e.nif ?? '')));
+  return errores.some(x => x.startsWith('nombre:') || x.startsWith('identificación:') || (x.startsWith('nif:') && nifValido(e.nif ?? '')));
 }
 
 /** El nombre del cliente en Stripe ya es el fiscal y la página de pago no debe poder cambiarlo. */

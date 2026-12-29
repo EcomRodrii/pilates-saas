@@ -142,6 +142,7 @@ export async function POST(req: NextRequest) {
     // contesta `alojado` y se canjea cuando la propietaria pulse para pagar. Con la
     // oferta, igual: se termina en la página de Stripe, que enseña el precio rebajado.
     if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });
+    let identificacionExtranjera: string | null = null;
     // Antes de un pago NUEVO de verdad (no en modo de pruebas, ni renovaciones, ni el plan gratis): sin titular y NIF no
     // se abre. Va antes de tocar Stripe y de canjear descuentos.
     // Pasar de un plan suelto a Cadena también abre una suscripción nueva.
@@ -160,6 +161,10 @@ export async function POST(req: NextRequest) {
       if (razonSocial !== null || nif !== null) {
         // Un identificador extranjero no se guarda en `studios.nif`: Datos fiscales lo rechazaría y dejaría de poder guardarse.
         const guardaNif = nifValido(datos.nif ?? '');
+        // Va a la factura tal cual la escribe: cada país tiene su formato.
+        if (nuevos?.noResidente === true && !guardaNif && typeof nuevos.nif === 'string') {
+          identificacionExtranjera = nuevos.nif.trim().slice(0, 30);
+        }
         const guardado = await admin.from('studios')
           .update({ razon_social: datos.razon_social, ...(guardaNif ? { nif: datos.nif } : {}) }).eq('id', studio.id);
         if (guardado.error) return errorInterno('billing/checkout:guardar-fiscales', guardado.error, 'No se han podido guardar tus datos. Vuelve a intentarlo.');
@@ -323,7 +328,8 @@ export async function POST(req: NextRequest) {
 
       // El plan Cadena no recoge datos en la página de pago: la factura sale con lo que haya en su cliente.
       if (studio.razon_social?.trim()) {
-        const syncCadena = await sincronizarClienteFacturacion(stripe, customerId, studio);
+        const syncCadena = await sincronizarClienteFacturacion(stripe, customerId,
+          identificacionExtranjera ? { ...studio, nif: null, identificacion_extranjera: identificacionExtranjera } : studio);
         if (syncCadena.errores.length) console.error('billing/checkout: datos de facturación de la cadena no sincronizados', syncCadena.errores);
         if (impideAbrirPago(syncCadena.errores, studio)) return sinDatosEnStripe();
       }
@@ -453,7 +459,9 @@ export async function POST(req: NextRequest) {
     // esfuerzo: si Stripe lo rechaza se registra y el pago sigue adelante.
     // Aparte y sin mirar el error: si la columna aún no existe, el pago no se cae y la preferencia no se toca.
     const { data: preferencia } = await admin.from('studios').select('factura_muestra_nombre_comercial').eq('id', studio.id).maybeSingle();
-    const sync = await sincronizarClienteFacturacion(stripe, customerId, { ...studio, ...preferencia });
+    const sync = await sincronizarClienteFacturacion(stripe, customerId, {
+      ...studio, ...preferencia, ...(identificacionExtranjera ? { nif: null, identificacion_extranjera: identificacionExtranjera } : {}),
+    });
     if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
     if (studio.razon_social?.trim() && impideAbrirPago(sync.errores, studio)) return sinDatosEnStripe();
