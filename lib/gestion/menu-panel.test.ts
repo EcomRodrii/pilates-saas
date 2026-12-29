@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gruposDeConfiguracion, gruposDelPanel } from './menu-panel.ts';
@@ -53,4 +54,24 @@ test('lo que el estudio ocultó no vuelve a aparecer en el móvil, ni sus vistas
   assert.ok(!ver({ panelNuevo: true }).includes('/sustituciones'));
   assert.ok(ver({ panelNuevo: true, activados: ['/sustituciones'] }).includes('/sustituciones'));
   assert.ok(ver({ panelNuevo: true }).includes('/explorar-funciones'));
+});
+
+test('los ajustes de cada día salen a un toque, agrupados por tarea', () => {
+  const grupos = gruposDeConfiguracion(equipo('PROPIETARIO'));
+  assert.deepEqual(grupos.map((g) => g.titulo), ['Clases y horario', 'Reservas', 'Cobros y bonos', 'Avisos', 'Toda la configuración']);
+  assert.ok(hrefs(grupos).includes('/configuracion?tab=reservas#cancelar-y-recuperar'));
+  // Gerencia: solo lo de la operación de su sede.
+  assert.deepEqual(gruposDeConfiguracion(equipo('MANAGER')).map((g) => g.titulo), ['Clases y horario', 'Toda la configuración']);
+});
+
+test('cada ajuste tiene una sola entrada: ni repetido entre grupos ni con la fila de «Tu estudio»', () => {
+  const tuEstudio = readFileSync(new URL('../../components/manager/TuEstudio.tsx', import.meta.url), 'utf8');
+  const filas = [...tuEstudio.matchAll(/<Fila Icono=\{\w+\} texto="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(filas, ['Datos del estudio', 'Horario', 'Salas', 'Cerrar el centro']);
+  for (const rol of ['PROPIETARIO', 'MANAGER'] as const) {
+    const textos = [...filas, ...gruposDeConfiguracion(equipo(rol)).flatMap((g) => g.enlaces.map((e) => e.texto))];
+    assert.deepEqual(textos.filter((t, i) => textos.indexOf(t) !== i), [], rol);
+  }
+  // Y nada se pierde: desde cada hoja se llega a su tarjeta del panel.
+  for (const tarjeta of ['horario', 'salas', 'cerrar-el-centro']) assert.match(tuEstudio, new RegExp(`<EnElPanel tarjeta="${tarjeta}"`));
 });

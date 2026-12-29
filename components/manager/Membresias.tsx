@@ -6,6 +6,7 @@
 
 import { useCallback, useState } from 'react';
 import { EyeOff, Pencil, Plus, Repeat, Store, Tag, Zap, type LucideIcon } from 'lucide-react';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import Link, { useRouter } from './enlace';
 import { HojaAcciones, type AccionHoja } from './hojas';
@@ -137,6 +138,7 @@ function Catalogo() {
           </dl>
         )}
       </HojaAcciones>
+      <TodasLasOpciones ruta="/productos" texto="Todas las opciones de cuotas y bonos" />
     </Pantalla>
   );
 }

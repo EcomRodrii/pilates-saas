@@ -8,6 +8,7 @@ import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ChevronRight, Mail, Phone } from 'lucide-react';
 import Link from './enlace';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { Fallo, useServidor } from './use-servidor';
 import { AvisoLectura, Cabecera, Datos, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
@@ -74,6 +75,7 @@ function ListaEquipo() {
           )}
         </div>
       )}
+      <TodasLasOpciones ruta="/equipo" texto="Todas las opciones del equipo" />
     </Pantalla>
   );
 }

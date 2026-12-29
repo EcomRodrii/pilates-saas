@@ -4,10 +4,34 @@
 // sus filas.
 
 import { ChevronRight } from 'lucide-react';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { useManager } from './contexto';
 import Link from './enlace';
 import { Seccion } from './piezas';
 import { EMPUJE } from './recorrido';
+import { puedeAbrir } from '@/lib/gestion/destino-aviso';
 import type { GrupoPanel } from '@/lib/gestion/menu-panel';
+
+/**
+ * Lo que la pantalla corta no tiene, en la del panel, pedido a propósito: con `?completo=1` el teléfono no la cambia por la
+ * de Manager (`pantallaEnMovil`). Solo al equipo y solo si su rol la puede abrir.
+ */
+export function TodasLasOpciones({ ruta, texto }: { ruta: string; texto: string }) {
+  const { sesion } = useManager();
+  const enApp = useAppManager();
+  const href = `${ruta}?completo=1`;
+  if (!sesion.capacidades.equipo || !puedeAbrir(href, sesion, enApp)) return null;
+  return (
+    <Seccion etiqueta={texto} plana>
+      <li>
+        <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+          <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
+          <ChevronRight aria-hidden size={18} className="gm-chevron" />
+        </Link>
+      </li>
+    </Seccion>
+  );
+}
 
 export function FilasDelPanel({ grupos }: { grupos: GrupoPanel[] }) {
   return grupos.map((g) => {

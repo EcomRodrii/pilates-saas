@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
 import Link, { useRouter } from './enlace';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { HojaCliente } from './HojaCliente';
@@ -80,6 +81,7 @@ function ClientesDelEquipo() {
         }}
         alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
       />
+      <TodasLasOpciones ruta="/clientas" texto="Importar, etiquetas y más" />
     </Pantalla>
   );
 }
@@ -158,6 +160,7 @@ function FichaDelEquipo({ id }: { id: string }) {
               {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
             </Seccion>
           )}
+          <TodasLasOpciones ruta={`/clientas/${id}`} texto="Ficha completa" />
           {(datos.ultimas ?? []).length > 0 && (
             <Seccion titulo="Últimas clases">
               {datos.ultimas.map((u) => (
