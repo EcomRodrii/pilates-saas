@@ -109,6 +109,8 @@ try {
 
   // Se abre ANTES de gastar: esta pantalla sigue creyendo que quedan dos de Reformer.
   const atrasada = await ficha(ana, 'reformer-3');
+  await atrasada.waitForTimeout(3000);
+  await atrasada.route('**/api/public/studio-data', (r) => r.abort());
   for (const s of ['reformer-1', 'reformer-2']) {
     const p = await ficha(ana, s);
     await reservar(p);
@@ -117,9 +119,14 @@ try {
   }
   igual('Reformer gastado, suelo intacto', await saldo('ana'), [0, 2]);
 
-  const respuesta = atrasada.waitForResponse((r) => r.url().includes('/api/public/reserva') && r.request().method() === 'POST');
+  // La app se refresca sola (tiempo real). Para que el rechazo lo dé el SERVIDOR, a esta pantalla se le corta la
+  // recarga de datos: es el caso de quien reserva con lo que tiene delante desde hace un rato.
+  console.log('   pantalla atrasada antes de pulsar: ' + (await texto(atrasada)).slice(0, 500));
+  await foto(atrasada, 'tercera-antes');
+  atrasada.on('request', (r) => { if (r.url().includes('/api/')) console.log(`   atrasada → ${r.method()} ${new URL(r.url()).pathname}`); });
+  const respuesta = atrasada.waitForResponse((r) => r.url().includes('/api/public/reserva') && r.request().method() === 'POST', { timeout: 60_000 }).catch(() => null);
   await reservar(atrasada);
-  igual('3.ª Reformer: el servidor real la rechaza', (await respuesta).status(), 400);
+  igual('3.ª Reformer: el servidor real la rechaza', (await respuesta)?.status() ?? 'sin petición', 400);
   await atrasada.getByText(/Ya has usado las sesiones de tu bono/).first().waitFor();
   await foto(atrasada, 'tercera-rechazada');
   igual('3.ª: la pantalla no la da por reservada', /Reserva confirmada/.test(await texto(atrasada)), false);
