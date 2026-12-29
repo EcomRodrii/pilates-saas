@@ -326,7 +326,7 @@ function TarjetaInstructora({ instructora: i, tarifa, liq, mes, minutosFichados,
             <p className="text-[11px] text-muted-foreground">{liq ? (liq.estado === 'BORRADOR' ? 'Total estimado' : 'Total') : 'Sin generar'}</p>
             <p className="whitespace-nowrap text-lg font-bold tabular-nums text-foreground">{liq ? formatEuro(liq.totalEur) : '—'}</p>
           </div>
-          <div className="flex w-full items-center gap-2 sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:flex-none">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&>button]:flex-1 [&>button]:whitespace-nowrap sm:[&>button]:flex-none">
             <button onClick={() => setAbierto(!abierto)} aria-expanded={abierto}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-[12px] font-semibold text-foreground hover:bg-muted">
               <SlidersHorizontal size={14} /> Condiciones
