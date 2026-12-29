@@ -1,11 +1,11 @@
-import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout, protegeNombreFiscal } from '@/lib/billing/datos-facturacion-cliente';
+import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout, protegeNombreFiscal, faltaParaFacturar, impideAbrirPago, type DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { complementosALaVenta, priceIdDe, type Intervalo } from '@/lib/billing/billing';
-import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
+import { modoDeClave, comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { METADATA_REGIMEN } from '@/lib/billing/lectura-suscripcion';
 import { PLANES, suscripcionActiva, type Plan } from '@/lib/billing/entitlements';
 import { pagaPlan } from '@/lib/billing/plan-gratis';
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Solo el propietario puede gestionar la suscripción' }, { status: 403 });
   }
 
-  const body = await req.json().catch(() => null) as { plan?: string; intervalo?: unknown; incrustado?: unknown; conOferta?: unknown } | null;
+  const body = await req.json().catch(() => null) as { plan?: string; intervalo?: unknown; incrustado?: unknown; conOferta?: unknown; datosFiscales?: Partial<DatosFacturaNuevos> } | null;
   const plan = body?.plan as Plan | undefined;
   if (!plan || !PLANES.includes(plan)) {
     return NextResponse.json({ error: 'Plan no válido' }, { status: 400 });
@@ -141,6 +141,31 @@ export async function POST(req: NextRequest) {
     // contesta `alojado` y se canjea cuando la propietaria pulse para pagar. Con la
     // oferta, igual: se termina en la página de Stripe, que enseña el precio rebajado.
     if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });
+    // Antes de un pago NUEVO de verdad (no en modo de pruebas, ni renovaciones, ni el plan gratis): sin titular y NIF no
+    // se abre. Va antes de tocar Stripe y de canjear descuentos.
+    if (!yaPaga && modoDeClave(key) !== 'test') {
+      const nuevos = body?.datosFiscales;
+      const razonSocial = typeof nuevos?.razonSocial === 'string' ? nuevos.razonSocial.trim().slice(0, 120) : null;
+      const nif = typeof nuevos?.nif === 'string' ? nuevos.nif.trim().toUpperCase().slice(0, 30) : null;
+      const datos = { nombre: studio.nombre, razon_social: razonSocial ?? studio.razon_social, nif: nif ?? studio.nif };
+      if (faltaParaFacturar(datos, nuevos?.noResidente === true)) {
+        return NextResponse.json({
+          error: 'Para tu factura necesitamos tu nombre fiscal y un NIF válido.',
+          codigo: 'datos_fiscales',
+          datos: { razonSocial: datos.razon_social ?? '', nif: datos.nif ?? '' },
+        }, { status: 409 });
+      }
+      if (razonSocial !== null || nif !== null) {
+        const guardado = await admin.from('studios').update({ razon_social: datos.razon_social, nif: datos.nif }).eq('id', studio.id);
+        if (guardado.error) return errorInterno('billing/checkout:guardar-fiscales', guardado.error, 'No se han podido guardar tus datos. Vuelve a intentarlo.');
+        studio.razon_social = datos.razon_social;
+        studio.nif = datos.nif;
+      }
+    }
+    const sinDatosEnStripe = () => NextResponse.json(
+      { error: 'No hemos podido preparar los datos de tu factura y no se ha abierto ningún pago. Vuelve a intentarlo o escribe a soporte@tentare.app.' },
+      { status: 503 },
+    );
     const metadataOferta: Record<string, string> = oferta ? { oferta: OFERTA_FIN_DE_ANO.id } : {};
     // El descuento en la clave de idempotencia. La oferta no se gasta, así que elegir otro plan
     // y volver en el mismo minuto repetiría la clave y Stripe devolvería el Checkout ya caducado:
@@ -172,8 +197,7 @@ export async function POST(req: NextRequest) {
     function pagoPendiente(): NextResponse {
       return NextResponse.json({ error: MENSAJE_PAGO_PENDIENTE, codigo: 'pago_pendiente' }, { status: 409 });
     }
-    // Se sabe tras sincronizar el cliente del estudio (la rama de cadena no recoge nombre en la página de pago).
-    let nombreSincronizado = true;
+    // Se sabe tras preparar el cliente del estudio (la rama de cadena no recoge nombre en la página de pago).
     let protegeNombre = false;
     let cuponHeredado: string | undefined;
     async function checkoutPrevio(customerId: string): Promise<NextResponse | null> {
@@ -290,6 +314,13 @@ export async function POST(req: NextRequest) {
         customerId = customer.id;
         const guardado = await admin.from('cadenas').update({ stripe_customer_id: customerId }).eq('id', cadena.id);
         if (guardado.error) return errorInterno('billing/checkout:guardar-cliente-cadena', guardado.error, 'No se ha podido preparar el pago. Vuelve a intentarlo.');
+      }
+
+      // El plan Cadena no recoge datos en la página de pago: la factura sale con lo que haya en su cliente.
+      if (studio.razon_social?.trim()) {
+        const syncCadena = await sincronizarClienteFacturacion(stripe, customerId, studio);
+        if (syncCadena.errores.length) console.error('billing/checkout: datos de facturación de la cadena no sincronizados', syncCadena.errores);
+        if (impideAbrirPago(syncCadena.errores, studio)) return sinDatosEnStripe();
       }
 
       // Y al revés que en la rama individual: un Checkout de plan individual que
@@ -420,8 +451,8 @@ export async function POST(req: NextRequest) {
     const sync = await sincronizarClienteFacturacion(stripe, customerId, { ...studio, ...preferencia });
     if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
-    nombreSincronizado = !sync.errores.some(e => e.startsWith('nombre:'));
-    protegeNombre = protegeNombreFiscal(studio, nombreSincronizado);
+    if (studio.razon_social?.trim() && impideAbrirPago(sync.errores, studio)) return sinDatosEnStripe();
+    protegeNombre = protegeNombreFiscal(studio);
     const yaHay = await checkoutPrevio(customerId);
     if (yaHay) return yaHay;
 
@@ -450,7 +481,7 @@ export async function POST(req: NextRequest) {
         // En la página de Stripe siguen todos los de la cuenta.
         ? { ui_mode: 'elements' as const, payment_method_types: ['card' as const], return_url: `${appUrl}/suscripcion?suscripcion=ok` }
         // En la página de Stripe, quien paga puede indicar empresa y NIF, y se guardan en el cliente.
-        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...recogidaDatosFacturaCheckout(studio, nombreSincronizado) }),
+        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...recogidaDatosFacturaCheckout(studio) }),
       locale: 'es',
       // La pantalla incrustada no tiene casilla de código: se canjea en la página de Stripe.
       ...(discounts ? { discounts } : incrustado ? {} : { allow_promotion_codes: true }),

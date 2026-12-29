@@ -1,5 +1,7 @@
 'use client';
 
+import { DatosFacturaPendientes } from '@/components/billing/datos-factura-pendientes';
+import type { DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { loadStripe, type Stripe, type StripeCheckoutExpressCheckoutElementOptions, type StripeElementsUpdateOptions, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
@@ -45,6 +47,7 @@ type Preparado =
   | { paso: 'dentro'; secreto: string; stripe: Promise<Stripe | null> }
   /** Se paga en la página de Stripe: hay un descuento, o el formulario no ha podido cargar. */
   | { paso: 'fuera'; url?: string; porque: 'descuento' | 'sin-formulario' }
+  | { paso: 'datos'; mensaje: string; razonSocial: string; nif: string }
   | { paso: 'error'; mensaje: string };
 
 export function PagoReactivar({ plan, email, complementosAparte, oferta = false, onOfertaAcabada }: {
@@ -57,10 +60,11 @@ export function PagoReactivar({ plan, email, complementosAparte, oferta = false,
   const [preparado, setPreparado] = useState<Preparado>({ paso: 'preparando' });
   const pedido = useRef(false);
 
-  const preparar = useCallback(async () => {
+  const preparar = useCallback(async (datosFiscales?: DatosFacturaNuevos) => {
     const clave = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
     if (!clave?.startsWith('pk_')) { setPreparado({ paso: 'fuera', porque: 'sin-formulario' }); return; }
-    const r = await prepararPagoIncrustado(plan, oferta);
+    const r = await prepararPagoIncrustado(plan, oferta, datosFiscales);
+    if ('error' in r && r.datosFiscales) { setPreparado({ paso: 'datos', mensaje: r.error, ...r.datosFiscales }); return; }
     if ('error' in r) { if (r.ofertaAcabada) onOfertaAcabada?.(); setPreparado({ paso: 'error', mensaje: r.error }); return; }
     if ('alojado' in r) { setPreparado({ paso: 'fuera', porque: 'descuento' }); return; }
     if ('url' in r) { setPreparado({ paso: 'fuera', url: r.url, porque: 'descuento' }); return; }
@@ -85,6 +89,10 @@ export function PagoReactivar({ plan, email, complementosAparte, oferta = false,
   const fallo = useCallback(() => setPreparado({ paso: 'fuera', porque: 'sin-formulario' }), []);
 
   if (preparado.paso === 'preparando') return <Cargando />;
+  if (preparado.paso === 'datos') {
+    return <DatosFacturaPendientes inicial={preparado} mensaje={preparado.mensaje}
+      onEnviar={(d) => { setPreparado({ paso: 'preparando' }); void preparar(d); }} />;
+  }
   if (preparado.paso === 'error') {
     return (
       <div className={estilos.aviso}>
@@ -135,11 +143,14 @@ function PagoEnStripe({ plan, url, porque, complementosAparte, oferta, onOfertaA
 }) {
   const [abriendo, setAbriendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function ir() {
+  const [pideDatos, setPideDatos] = useState<{ mensaje: string; razonSocial: string; nif: string } | null>(null);
+  async function ir(datosFiscales?: DatosFacturaNuevos) {
+    setPideDatos(null);
     setAbriendo(true);
     setError(null);
-    const r = url ? { url } : await iniciarSuscripcion(plan, 'mensual', oferta);
+    const r = url ? { url } : await iniciarSuscripcion(plan, 'mensual', oferta, datosFiscales);
     if ('url' in r) window.location.assign(r.url);
+    else if (r.datosFiscales) { setPideDatos({ mensaje: r.error, ...r.datosFiscales }); setAbriendo(false); }
     else if (r.ofertaAcabada) onOfertaAcabada(r.error);
     else { setError(r.error); setAbriendo(false); }
   }
@@ -151,6 +162,7 @@ function PagoEnStripe({ plan, url, porque, complementosAparte, oferta, onOfertaA
           : 'Termina el pago en la página segura de Stripe.'}
       </p>
       {error && <p role="alert" className={estilos.error}>{error}</p>}
+      {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onEnviar={(d) => void ir(d)} />}
       <button type="button" className={estilos.pagar} disabled={abriendo} onClick={() => void ir()}>
         {abriendo ? 'Abriendo…' : 'Continuar al pago'}
       </button>

@@ -6,6 +6,17 @@
 // Aquí se decide qué mandar a Stripe; la llamada a Stripe va aparte y nunca
 // bloquea el pago.
 
+import { nifValido } from '../nif.ts';
+
+/** Lo que la pantalla de pago manda cuando faltaban datos. */
+export interface DatosFacturaNuevos { razonSocial: string; nif: string; noResidente?: boolean }
+
+/** Antes de abrir un pago NUEVO. El control del NIF español no se aplica a quien está fuera de España. */
+export function faltaParaFacturar(e: DatosFiscalesEstudio, noResidente = false): boolean {
+  const nif = e.nif?.trim();
+  return !e.razon_social?.trim() || !nif || (!noResidente && !nifValido(nif));
+}
+
 export interface DatosFiscalesEstudio {
   nombre: string | null;
   razon_social?: string | null;
@@ -99,9 +110,14 @@ export async function sincronizarClienteFacturacion(
   return { errores };
 }
 
+/** ¿Saldría la factura con otro titular o sin su NIF español? Entonces no se abre el pago. */
+export function impideAbrirPago(errores: string[], e: DatosFiscalesEstudio): boolean {
+  return errores.some(x => x.startsWith('nombre:') || (x.startsWith('nif:') && nifValido(e.nif ?? '')));
+}
+
 /** El nombre del cliente en Stripe ya es el fiscal y la página de pago no debe poder cambiarlo. */
-export function protegeNombreFiscal(e: DatosFiscalesEstudio, nombreSincronizado = true): boolean {
-  return Boolean(e.razon_social?.trim()) && nombreSincronizado;
+export function protegeNombreFiscal(e: DatosFiscalesEstudio): boolean {
+  return Boolean(e.razon_social?.trim());
 }
 
 /**
@@ -113,8 +129,8 @@ export function protegeNombreFiscal(e: DatosFiscalesEstudio, nombreSincronizado 
  * página de pago SUSTITUYE el nombre fiscal en la factura. El NIF que haya en
  * Tentare ya lo pone la sincronización.
  */
-export function recogidaDatosFacturaCheckout(e: DatosFiscalesEstudio, nombreSincronizado = true) {
-  if (protegeNombreFiscal(e, nombreSincronizado)) {
+export function recogidaDatosFacturaCheckout(e: DatosFiscalesEstudio) {
+  if (protegeNombreFiscal(e)) {
     return { billing_address_collection: 'required', customer_update: { address: 'auto' } } as const;
   }
   return {

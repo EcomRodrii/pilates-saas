@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { decidirCheckoutPrevio } from './checkout-saas-previo.ts';
 import assert from 'node:assert/strict';
-import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout } from './datos-facturacion-cliente.ts';
+import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout, faltaParaFacturar, impideAbrirPago } from './datos-facturacion-cliente.ts';
 
 test('el nombre de la factura es la razón social y, sin ella, el nombre comercial', () => {
   assert.equal(nombreFacturacion({ nombre: 'CORE', razon_social: ' Ana Ejemplo Sánchez ' }), 'Ana Ejemplo Sánchez');
@@ -84,9 +84,8 @@ test('con razón social, el pago no pide nombre: no puede pisar el fiscal', () =
   assert.equal('tax_id_collection' in p, false);
   assert.deepEqual(p.customer_update, { address: 'auto' });
   assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: null }), false);
-  // Sin razón social, o si el nombre no llegó a Stripe, se pide en la página de pago.
+  // Sin razón social (solo ocurre fuera de real) se pide en la página de pago.
   assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: null, nif: '12345678Z' }), true);
-  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo' }, false), true);
 });
 
 test('el nombre comercial acompaña a la razón social, nunca la sustituye', () => {
@@ -127,4 +126,21 @@ test('al caducar una sesión para proteger el nombre, el descuento ya canjeado n
   assert.deepEqual(decidirCheckoutPrevio(base), { accion: 'crear', expirar: ['cs_1'], cuponHeredado: 'boost' });
   // La oferta de temporada no se hereda: la decide cada vez su plazo.
   assert.deepEqual(decidirCheckoutPrevio({ ...base, oferta: { cupon: 'boost', toca: false } }), { accion: 'crear', expirar: ['cs_1'] });
+});
+
+test('antes de un pago nuevo: razón social y NIF; fuera de España no se aplica el control español', () => {
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' };
+  assert.equal(faltaParaFacturar(e), false);
+  assert.equal(faltaParaFacturar({ ...e, razon_social: ' ' }), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: '' }, true), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: 'FR40303265045' }), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: 'FR40303265045' }, true), false);
+});
+
+test('si el nombre o un NIF español no llegan a Stripe, no se abre el pago', () => {
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' };
+  assert.equal(impideAbrirPago(['nombre: boom'], e), true);
+  assert.equal(impideAbrirPago(['nif: boom'], e), true);
+  assert.equal(impideAbrirPago(['nif: boom'], { ...e, nif: 'FR40303265045' }), false);
+  assert.equal(impideAbrirPago(['nombre comercial: boom'], e), false);
 });
