@@ -31,7 +31,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import {
   ListChecks, Search, Plus, Users,
   ChevronUp, ChevronDown, ChevronsUpDown, Mail, Pencil,
-  AlertTriangle, CheckCircle2, Upload, X,
+  AlertTriangle, ArrowUpDown, Check, CheckCircle2, Upload, X,
   Tag, FileText, PenLine, ShieldCheck, Loader2,
   CalendarPlus, CreditCard, Download, ArrowUpRight, SlidersHorizontal, MoreHorizontal,
 } from 'lucide-react';
@@ -56,7 +56,9 @@ import { SelectorColumnas } from '@/components/clientas/selector-columnas';
 import { colorDeAvatar as avatarColor, cuandoClase, fechaCorta, haceCuanto, mesYAnio, textoDesde } from '@/lib/clientas/textos';
 import { PastillaAviso, PastillaEstado, PastillaSeguimiento, PuntoEstado } from '@/components/clientas/piezas';
 import dynamic from 'next/dynamic';
+import { HojaMovil } from '@/components/ui/hoja-movil';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { InteresadasYPruebas } from '@/components/clientas/interesadas-y-pruebas';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
@@ -694,6 +696,8 @@ export default function Socios() {
   // Los que viven detrás del botón «Filtros» del móvil (el estado y la búsqueda se ven siempre).
   const nFiltrosPuestos = [filtroPlan, filtroEtiqueta, filtroMasEfectivo, segmentoAplicado, fFrecuencia, fConstancia, fSaldo].filter(Boolean).length;
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [ordenAbierto, setOrdenAbierto] = useState(false);
+  const formaMovil = usePanelMovil() && panelNuevo;
 
   // Una acción en bloque solo puede caer sobre clientas que se están viendo.
   // Antes la selección sobrevivía a un segmento o a un filtro: se marcaban 20,
@@ -1341,10 +1345,11 @@ export default function Socios() {
   const accionRespuestas: AccionMenu[] = camposPersonalizados.some(c => c.activo)
     ? [{ texto: 'Respuestas', icono: ListChecks, nota: 'Lo que ha contestado cada una a tus preguntas', onClick: () => router.push('/clientas/respuestas') }]
     : [];
+  const accionSeleccionar: AccionMenu = { texto: seleccionando ? 'Dejar de seleccionar' : 'Seleccionar varios', icono: CheckCircle2, onClick: () => { setSeleccionando((v) => !v); if (seleccionando) setSelected(new Set()); } };
   const accionesNuevas = (
     <>
       <span className="sm:hidden">
-        <MenuAcciones acciones={[accionImportar, ...accionRespuestas]} claseBoton={BOTON_MENU} />
+        <MenuAcciones acciones={[...(formaMovil && vista === 'clientas' && lista.length > 0 ? [accionSeleccionar] : []), accionImportar, ...accionRespuestas]} claseBoton={BOTON_MENU} />
       </span>
       <button type="button" data-tour="clientas-importar" onClick={() => router.push('/clientas/importar')} className={cn(BOTON_BORDE, 'hidden sm:inline-flex')}>
         <Upload size={15} aria-hidden />
@@ -1363,6 +1368,125 @@ export default function Socios() {
         />
       </span>
     </>
+  );
+
+  // Las mismas piezas en la barra del ordenador y en la del teléfono (`usePanelMovil`), que solo las coloca de otra forma.
+  const pildorasEstado = (
+    <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div data-tour="clientas-estados" className="inline-flex gap-1 rounded-full bg-muted p-1" role="radiogroup" aria-label="Estado">
+        {(['TODAS', ...ESTADOS_CLIENTA] as const)
+          .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
+          .map((e) => {
+            const activo = filtroEstado === e;
+            const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
+            return (
+              <button
+                key={e}
+                role="radio"
+                aria-checked={activo}
+                data-estado-filtro={e}
+                onClick={() => setFiltroEstado(e)}
+                className={cn(
+                  'zona-tactil inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
+                  activo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {e !== 'TODAS' && <PuntoEstado estado={e} />}
+                {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
+                <span className="tabular-nums text-muted-foreground">{n ?? '—'}</span>
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+  const campoBuscar = (
+    <div data-clientas-buscar className="relative min-w-0 flex-1 sm:w-72 sm:flex-none lg:w-80">
+      <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <input
+        ref={buscadorRef}
+        type="search"
+        placeholder="Buscar por nombre, email o teléfono"
+        aria-label="Buscar clientes"
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        className="w-full min-h-11 rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-10 [@media(pointer:fine)]:text-[13.5px]"
+      />
+      {busqueda ? (
+        <button
+          onClick={() => setBusqueda('')}
+          aria-label="Borrar búsqueda"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+        >
+          <X size={15} />
+        </button>
+      ) : (
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground [@media(pointer:fine)]:inline">/</kbd>
+      )}
+    </div>
+  );
+  const selectores = (
+    <>
+      <SelectFiltro
+        etiqueta="Plan"
+        valor={filtroPlan}
+        onCambiar={setFiltroPlan}
+        opciones={planesFiltrables.map((p) => ({ valor: p.id, texto: p.nombre }))}
+        todos="Todos los planes"
+      />
+      {etiquetasDisponibles.length > 0 && (
+        <SelectFiltro
+          etiqueta="Etiqueta"
+          valor={filtroEtiqueta}
+          onCambiar={setFiltroEtiqueta}
+          opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: t }))}
+          todos="Todas las etiquetas"
+        />
+      )}
+      {/* P2.8: solo si el servidor dice que este estudio lo tiene encendido. */}
+      {filtrosNuevos && (
+        <>
+          <SelectFiltro
+            etiqueta="Frecuencia"
+            valor={filtroFrecuencia}
+            onCambiar={(v) => setFiltroFrecuencia(v as Frecuencia | '')}
+            opciones={OPCIONES_FRECUENCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+          <SelectFiltro
+            etiqueta="Constancia"
+            valor={filtroConstancia}
+            onCambiar={(v) => setFiltroConstancia(v as Constancia | '')}
+            opciones={OPCIONES_CONSTANCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+          <SelectFiltro
+            etiqueta="Le quedan"
+            valor={filtroSaldo}
+            onCambiar={(v) => setFiltroSaldo(v as TramoSaldo | '')}
+            opciones={OPCIONES_SALDO.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+        </>
+      )}
+      <SelectFiltro
+        etiqueta="Más filtros"
+        valor={filtroMasEfectivo}
+        onCambiar={(v) => setFiltroMas(v as FiltroMas)}
+        opciones={[...FILTROS_MAS, ...(filtrosNuevos ? FILTROS_MAS_NUEVOS : [])].map((f) => ({ valor: f.id, texto: f.label }))}
+        todos="Sin más filtros"
+      />
+    </>
+  );
+  const segmentos = gestionaClientas && (
+    <ConstructorSegmentos
+      segmentos={segmentosClientes}
+      camposPersonalizados={camposPersonalizados}
+      onCrear={addSegmentoCliente}
+      onActualizar={(id, changes) => updateSegmentoCliente(id, changes)}
+      onEliminar={deleteSegmentoCliente}
+      onAplicar={(seg) => { setSegmentoAplicado(seg); setSelected(new Set()); }}
+    />
   );
 
   function abrirClienta(id: string, e?: MouseEvent) {
@@ -1473,6 +1597,7 @@ export default function Socios() {
       <PageHeader
         className="max-sm:flex-row max-sm:items-start max-sm:justify-between"
         title="Clientes"
+        cuentas={{ '/clientas?vista=interesadas': nInteresadas }}
         description={conteos
           ? [
               `${conteos.ACTIVA} ${conteos.ACTIVA === 1 ? 'activa' : 'activas'}`,
@@ -1614,38 +1739,61 @@ export default function Socios() {
         />
       ) : (
       <>
+      {formaMovil ? (
+        <>
+          {campoBuscar}
+          <div className="pm-fila-filtros">
+            {pildorasEstado}
+            <button type="button" className="pm-redondo" aria-label={nFiltrosPuestos > 0 ? `Filtrar (${nFiltrosPuestos} puestos)` : 'Filtrar'} data-puestos={nFiltrosPuestos > 0 || undefined} onClick={() => setFiltrosAbiertos(true)}>
+              <SlidersHorizontal size={18} aria-hidden />
+            </button>
+            <button type="button" className="pm-redondo" aria-label="Ordenar" onClick={() => setOrdenAbierto(true)}><ArrowUpDown size={18} aria-hidden /></button>
+          </div>
+          <HojaMovil
+            abierta={filtrosAbiertos}
+            titulo="Filtrar"
+            alCerrar={() => setFiltrosAbiertos(false)}
+            pie={<button type="button" className="pm-boton" onClick={() => setFiltrosAbiertos(false)}>{lista.length === 1 ? 'Ver 1 cliente' : `Ver ${lista.length} clientes`}</button>}
+          >
+            {/* Qué cuenta el estado elegido y cada filtro: aquí, no encima de la lista. */}
+            {(filtroEstado !== 'TODAS' || definicionesNuevas.length > 0) && (
+              <ul className="mb-3 space-y-1 px-1 text-[13px] text-muted-foreground text-pretty">
+                {filtroEstado !== 'TODAS' && <li><strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}</li>}
+                {definicionesNuevas.map((d) => <li key={d.titulo}><strong className="font-semibold text-foreground">{d.titulo}:</strong> {d.texto}</li>)}
+              </ul>
+            )}
+            <div className="pm-ajustes">
+              {selectores}
+              {segmentoAplicado && <button type="button" onClick={() => { setSegmentoAplicado(null); setSelected(new Set()); }}><span>Vista: {segmentoAplicado.nombre}</span><X size={18} aria-label="Quitar vista" /></button>}
+              {hayFiltrosActivos && <button type="button" onClick={limpiarFiltros}><span>Quitar filtros</span></button>}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">{segmentos}</div>
+          </HojaMovil>
+          <HojaMovil abierta={ordenAbierto} titulo="Ordenar" alCerrar={() => setOrdenAbierto(false)}>
+            <div className="pm-ajustes" role="radiogroup" aria-label="Ordenar por">
+              {SORT_OPTIONS.map((o) => (
+                <button key={o.key} type="button" role="radio" aria-checked={sortKey === o.key} onClick={() => setSortKey(o.key)}>
+                  <span>{o.label}</span>{sortKey === o.key && <Check size={18} aria-hidden />}
+                </button>
+              ))}
+            </div>
+            <div className="pm-ajustes mt-3" role="radiogroup" aria-label="Sentido">
+              {([['asc', 'De menor a mayor'], ['desc', 'De mayor a menor']] as const).map(([d, texto]) => (
+                <button key={d} type="button" role="radio" aria-checked={sortDir === d} onClick={() => setSortDir(d)}>
+                  <span>{texto}</span>{sortDir === d && <Check size={18} aria-hidden />}
+                </button>
+              ))}
+            </div>
+          </HojaMovil>
+        </>
+      ) : (
+      <>
       {/* ── Estado: un chip por estado con su recuento ──────────────────────── */}
       {panelNuevo ? (
         // Panel nuevo: los estados en píldora segmentada, como el periodo de las
         // gráficas de la home; el punto de color de cada estado se queda.
         <div className="space-y-2">
-          <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-            <div data-tour="clientas-estados" className="inline-flex gap-1 rounded-full bg-muted p-1" role="radiogroup" aria-label="Estado">
-              {(['TODAS', ...ESTADOS_CLIENTA] as const)
-                .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
-                .map((e) => {
-                  const activo = filtroEstado === e;
-                  const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
-                  return (
-                    <button
-                      key={e}
-                      role="radio"
-                      aria-checked={activo}
-                      data-estado-filtro={e}
-                      onClick={() => setFiltroEstado(e)}
-                      className={cn(
-                        'zona-tactil inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
-                        activo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {e !== 'TODAS' && <PuntoEstado estado={e} />}
-                      {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
-                      <span className="tabular-nums text-muted-foreground">{n ?? '—'}</span>
-                    </button>
-                  );
-                })}
-            </div>
-          </div>
+          {pildorasEstado}
           {filtroEstado !== 'TODAS' && (
             <p className="text-[12.5px] text-muted-foreground text-pretty">
               <strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}
@@ -1692,29 +1840,7 @@ export default function Socios() {
           botón que dice cuántos hay puestos. En pantallas grandes, en la misma
           fila; ordenar ahí es pinchar en la cabecera de la columna. */}
       <div data-barra-filtros className="flex flex-wrap items-center gap-2">
-        <div data-clientas-buscar className="relative min-w-0 flex-1 sm:w-72 sm:flex-none lg:w-80">
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            ref={buscadorRef}
-            type="search"
-            placeholder="Buscar por nombre, email o teléfono"
-            aria-label="Buscar clientes"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full min-h-11 rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-10 [@media(pointer:fine)]:text-[13.5px]"
-          />
-          {busqueda ? (
-            <button
-              onClick={() => setBusqueda('')}
-              aria-label="Borrar búsqueda"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
-            >
-              <X size={15} />
-            </button>
-          ) : (
-            <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground [@media(pointer:fine)]:inline">/</kbd>
-          )}
-        </div>
+        {campoBuscar}
 
         <button
           type="button"
@@ -1735,55 +1861,7 @@ export default function Socios() {
         {/* Con los filtros nuevos (P2.8) el grupo se «disuelve» en la fila del
             buscador en pantallas anchas: si no, la barra pasaba a tres filas. */}
         <div className={cn('basis-full flex-wrap items-center gap-2', filtrosNuevos ? 'sm:contents' : 'sm:flex sm:basis-auto', filtrosAbiertos ? 'flex' : 'hidden')}>
-          <SelectFiltro
-            etiqueta="Plan"
-            valor={filtroPlan}
-            onCambiar={setFiltroPlan}
-            opciones={planesFiltrables.map((p) => ({ valor: p.id, texto: p.nombre }))}
-            todos="Todos los planes"
-          />
-          {etiquetasDisponibles.length > 0 && (
-            <SelectFiltro
-              etiqueta="Etiqueta"
-              valor={filtroEtiqueta}
-              onCambiar={setFiltroEtiqueta}
-              opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: t }))}
-              todos="Todas las etiquetas"
-            />
-          )}
-          {/* P2.8: solo si el servidor dice que este estudio lo tiene encendido. */}
-          {filtrosNuevos && (
-            <>
-              <SelectFiltro
-                etiqueta="Frecuencia"
-                valor={filtroFrecuencia}
-                onCambiar={(v) => setFiltroFrecuencia(v as Frecuencia | '')}
-                opciones={OPCIONES_FRECUENCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-              <SelectFiltro
-                etiqueta="Constancia"
-                valor={filtroConstancia}
-                onCambiar={(v) => setFiltroConstancia(v as Constancia | '')}
-                opciones={OPCIONES_CONSTANCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-              <SelectFiltro
-                etiqueta="Le quedan"
-                valor={filtroSaldo}
-                onCambiar={(v) => setFiltroSaldo(v as TramoSaldo | '')}
-                opciones={OPCIONES_SALDO.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-            </>
-          )}
-          <SelectFiltro
-            etiqueta="Más filtros"
-            valor={filtroMasEfectivo}
-            onCambiar={(v) => setFiltroMas(v as FiltroMas)}
-            opciones={[...FILTROS_MAS, ...(filtrosNuevos ? FILTROS_MAS_NUEVOS : [])].map((f) => ({ valor: f.id, texto: f.label }))}
-            todos="Sin más filtros"
-          />
+          {selectores}
           {/* Ordenar: en la tabla, también desde la cabecera de cada columna; «Clase fija»
               no tiene columna propia, así que este selector se ve en todas las pantallas. */}
           <div className="flex shrink-0 items-center gap-1">
@@ -1809,16 +1887,7 @@ export default function Socios() {
               gestiona). La RLS de segmentos_clientes también exige rol
               explícito (migr 20260820130000), este gate es defensa en
               profundidad, no la cerradura real. */}
-          {gestionaClientas && (
-            <ConstructorSegmentos
-              segmentos={segmentosClientes}
-              camposPersonalizados={camposPersonalizados}
-              onCrear={addSegmentoCliente}
-              onActualizar={(id, changes) => updateSegmentoCliente(id, changes)}
-              onEliminar={deleteSegmentoCliente}
-              onAplicar={(seg) => { setSegmentoAplicado(seg); setSelected(new Set()); }}
-            />
-          )}
+          {segmentos}
           {segmentoAplicado && (
             <button
               type="button"
@@ -1846,10 +1915,12 @@ export default function Socios() {
           )}
         </div>
       </div>
+      </>
+      )}
       {/* Qué significa cada filtro nuevo elegido, como la línea de los chips de
           estado. En el móvil, dentro de «Filtros»: abierta encima de la lista no
           dejaba ver ninguna clienta. */}
-      {definicionesNuevas.length > 0 && (
+      {!formaMovil && definicionesNuevas.length > 0 && (
         <ul className={cn('-mt-1 max-w-[75ch] space-y-0.5 text-[12.5px] text-muted-foreground text-pretty', !filtrosAbiertos && 'hidden sm:block')} data-testid="definiciones-filtros">
           {definicionesNuevas.map((d) => (
             <li key={d.titulo}><strong className="font-semibold text-foreground">{d.titulo}:</strong> {d.texto}</li>
@@ -1858,7 +1929,7 @@ export default function Socios() {
       )}
 
       {/* Cuántas salen y, en el móvil, el modo de elegir varias. */}
-      {lista.length > 0 && (
+      {lista.length > 0 && (!formaMovil || seleccionando) && (
         <div className="-mt-1 flex items-center justify-between gap-2 md:hidden">
           <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
             {lista.length === 1 ? '1 cliente' : `${lista.length} clientes`}
@@ -1876,7 +1947,7 @@ export default function Socios() {
 
       {/* ── La lista, y al lado la clienta abierta (pantallas anchas) ────────── */}
       <div className={cn(panelAbierto && 'grid grid-cols-[minmax(320px,380px)_minmax(0,1fr)] items-start gap-4')}>
-      <div className={cn(panelNuevo ? 'rounded-t-card border border-border bg-card shadow-t-card' : 'rounded-2xl border border-border bg-card shadow-xs', columnasExtra.length > 0 && !panelAbierto ? 'overflow-x-auto' : 'overflow-hidden', panelAbierto && 'sticky top-4')}>
+      <div className={cn(formaMovil && 'pm-lista', panelNuevo ? 'rounded-t-card border border-border bg-card shadow-t-card' : 'rounded-2xl border border-border bg-card shadow-xs', columnasExtra.length > 0 && !panelAbierto ? 'overflow-x-auto' : 'overflow-hidden', panelAbierto && 'sticky top-4')}>
         {lista.length === 0 ? (
           // P2 (auditoría de producto): migrado a `EmptyState`, la primitiva
           // extraída en la auditoría del 20-ago (~90 estados vacíos con 6

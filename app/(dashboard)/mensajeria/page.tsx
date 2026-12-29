@@ -506,6 +506,7 @@ export default function Mensajeria() {
       <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = (v ?? 'notificaciones') as Tab; if ((t !== 'enviar' || escribeAClientas) && ['notificaciones', 'comunidad', 'conversaciones', 'enviar'].includes(t)) { setTab(t); setBusqueda(''); setPedida(null); } }} /></Suspense>
       <PageHeader
         title="Mensajería"
+        cuentas={{ '/mensajeria?tab=notificaciones': noLeidas }}
         description="Notificaciones, comunidad y conversaciones con tus clientes"
         actions={
           <>

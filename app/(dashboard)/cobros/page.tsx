@@ -150,6 +150,7 @@ export default function Cobros() {
       <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if (t !== 'historial' || verHistorial) setTab(t); }} /></Suspense>
       <PageHeader
         title="Cobros"
+        cuentas={{ '/cobros?tab=deudas': nDeudas }}
         description={enMovil ? undefined : panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
         actions={panelNuevo ? (
           <div className="flex items-center gap-2">

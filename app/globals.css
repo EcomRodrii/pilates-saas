@@ -5,6 +5,7 @@
 @import "../brand/tailwind-theme.css";
 @import "../brand/legacy-bridge.css";
 @import "./estilos/panel-sistema.css";
+@import "./estilos/panel-movil.css";
 
 @custom-variant dark (&:is(.dark *));
 /* Un ordenador con poca pantalla de alto: los portátiles de 768 a 900 px (1366×768

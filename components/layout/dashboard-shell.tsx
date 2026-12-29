@@ -16,6 +16,8 @@ import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos, nombreAppPorRol } from '@/lib/permisos';
 import { PanelThemeProvider } from '@/lib/panel-theme';
+import { PanelMovilContext } from '@/lib/panel/panel-movil';
+import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
 import { TourProvider, useTour } from '@/lib/tour-context';
 import { TutorialProvider } from '@/lib/tutorial-context';
@@ -456,9 +458,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return <div aria-hidden className="panel-app min-h-dvh bg-background" />;
   }
 
+  const movilNuevo = shellNuevo && esPilotoPanelMovil(studio?.id);
   return (
+    <PanelMovilContext value={movilNuevo}>
     <PanelPrivacyProvider>
-      <PanelThemeProvider className="panel-app min-h-dvh bg-background" panelNuevo={panelNuevo} shellNuevo={shellNuevo}>
+      <PanelThemeProvider className="panel-app min-h-dvh bg-background" panelNuevo={panelNuevo} shellNuevo={shellNuevo} movilNuevo={movilNuevo}>
         <TourProvider>
           {/* El tutorial de cada pantalla (P1.1): dentro de la visita, que manda sobre él. */}
           <TutorialProvider>
@@ -529,5 +533,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </TourProvider>
       </PanelThemeProvider>
     </PanelPrivacyProvider>
+    </PanelMovilContext>
   );
 }

@@ -65,7 +65,7 @@ function guardarMarcaCache(theme: ThemeConfig) {
 // preferencia por-usuario. Lo único personal es el modo claro/oscuro
 // (localStorage). Si la carga del tema falla, se mantiene la marca por defecto
 // de globals.css (fallback robusto).
-export function PanelThemeProvider({ children, className, panelNuevo = false, shellNuevo = false }: {
+export function PanelThemeProvider({ children, className, panelNuevo = false, shellNuevo = false, movilNuevo = false }: {
   children: React.ReactNode;
   className?: string;
   /**
@@ -81,6 +81,8 @@ export function PanelThemeProvider({ children, className, panelNuevo = false, sh
    * React lo borraba (el interruptor llega después del primer pintado).
    */
   shellNuevo?: boolean;
+  /** La forma nueva del panel en el teléfono (piloto): de `data-panel-movil` cuelga `app/estilos/panel-movil.css`. */
+  movilNuevo?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Último tema aplicado: al cambiar de claro a oscuro hay que recalcular el
@@ -151,7 +153,7 @@ export function PanelThemeProvider({ children, className, panelNuevo = false, sh
 
   return (
     <PanelThemeContext.Provider value={{ dark, setDark }}>
-      <div ref={ref} className={className} data-panel-nuevo={panelNuevo ? '' : undefined} data-shell-nuevo={shellNuevo ? '' : undefined}>
+      <div ref={ref} className={className} data-panel-nuevo={panelNuevo ? '' : undefined} data-shell-nuevo={shellNuevo ? '' : undefined} data-panel-movil={movilNuevo ? '' : undefined}>
         {children}
         {/* ⚠️ Anfitrión de los portales del panel. Va AQUÍ y no en
             `document.body` por una razón concreta: la clase `.dark` vive en
