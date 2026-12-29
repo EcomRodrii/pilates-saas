@@ -14,7 +14,10 @@ test('un pago cancelado sin cobro deja de estar pendiente; lo dudoso o fallido s
   assert.deepEqual(quedan.map((x) => x.ref), ['compra:pi_cobrado', 'compra:pi_error', 'sin-verificar:historico', 'cus_1']);
 });
 test('cierre con constancia: solo si nada se puede terminar repitiendo', () => {
-  assert.equal(cierreConConstancia(fila(p('sin-verificar:historico'), p('compra:pi_1'), p(''), p('cus_1', MOTIVO_EN_OTRA_FICHA))), true);
+  assert.equal(cierreConConstancia(fila(p('sin-verificar:historico'), p('compra:pi_1'), p('', '2 de sus pagos no están en ninguna cuenta de Stripe del estudio'), p('cus_1', MOTIVO_EN_OTRA_FICHA))), true);
+  assert.equal(cierreConConstancia(fila(p('', 'Stripe no ha dejado comprobar 2 de sus pagos'))), false);
+  assert.equal(cierreConConstancia(fila(p('', 'No se pudo leer la cuenta de Stripe del estudio'))), false);
+  assert.equal(cierreConConstancia(fila(p('', 'Sin terminar de comprobar sus pagos en Stripe'))), false);
   assert.equal(cierreConConstancia(fila(p('cus_1', 'Stripe: timeout'))), false);
   assert.equal(cierreConConstancia(fila(p('u1', 'x', 'cuenta_acceso'))), false);
   assert.equal(cierreConConstancia({ terceros_pendientes: [] }), false);

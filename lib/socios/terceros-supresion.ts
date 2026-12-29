@@ -92,6 +92,12 @@ export function estadoSupresion(
 /** Motivos que repetir no arregla: ese cliente de Stripe no se borra solo, lo mira una persona. */
 export const MOTIVO_NO_CONSTA_SUYO = 'No consta que este cliente de Stripe sea suyo: revísalo a mano';
 export const MOTIVO_EN_OTRA_FICHA = 'El cliente de Stripe figura también en otra ficha';
+export const MOTIVO_SIN_CUENTA = 'El estudio no tiene cuenta de Stripe conectada';
+export const MOTIVO_SIN_CONFIRMAR = 'Stripe no ha podido confirmar que el cliente esté borrado';
+export const MOTIVO_COMPRA_SIN_PAGO = 'Hay una compra suya sin identificador de pago: revísala en Stripe';
+/** Ninguna cuenta del estudio conoce esos pagos: repetir no los va a encontrar. Un fallo de Stripe NO es esto. */
+export const motivoPagosSinCuenta = (n: number) => `${n} de sus pagos no están en ninguna cuenta de Stripe del estudio`;
+export const ES_MOTIVO_PAGOS_SIN_CUENTA = /^\d+ de sus pagos no están en ninguna cuenta de Stripe del estudio$/;
 
 /**
  * Quita las compras anotadas cuyo pago está cancelado o caducado SIN cobro: no hay nada que revisar. `sinCobro` solo

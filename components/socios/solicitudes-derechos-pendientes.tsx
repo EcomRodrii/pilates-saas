@@ -13,9 +13,11 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
 import { cerrarSolicitudDerechos, ejecutarSupresionSocia, listarSolicitudesDerechos, type SolicitudConSocia } from '@/lib/socios/derechos-cliente';
+import { useRol, puedeBorrarDatosClienta } from '@/lib/permisos';
 import { etiquetaTipoSolicitud, textoPlazo } from '@/lib/socios/solicitudes-derechos';
 
 export function SolicitudesDerechosPendientes() {
+  const borraDatos = puedeBorrarDatosClienta(useRol());
   const [solicitudes, setSolicitudes] = useState<SolicitudConSocia[] | null>(null);
   const [error, setError] = useState(false);
   const [ahoraMs, setAhoraMs] = useState(0);
@@ -117,12 +119,16 @@ export function SolicitudesDerechosPendientes() {
             )}
             {revision?.id === s.id && (
               <div className="w-full space-y-2 border-t border-border pt-2 text-[12px] text-muted-foreground">
-                <p>Revisa en Stripe lo que quede (Clientes y Pagos), borra allí lo que sea suyo y vuelve a comprobar.</p>
+                <p>{borraDatos
+                  ? 'Revisa en Stripe lo que quede (Clientes y Pagos), borra allí lo que sea suyo y vuelve a comprobar.'
+                  : 'Esto lo tiene que terminar la propietaria del estudio.'}</p>
                 {revision.porRevisar && <ul className="list-disc pl-4">{revision.porRevisar.map((t) => <li key={t}>{t}</li>)}</ul>}
-                <button onClick={() => void volverAComprobar(s)} disabled={cerrando !== null}
-                  className="px-3 py-1.5 rounded-lg font-semibold border border-border hover:bg-muted disabled:opacity-50">
-                  Volver a comprobar
-                </button>
+                {borraDatos && (
+                  <button onClick={() => void volverAComprobar(s)} disabled={cerrando !== null}
+                    className="px-3 py-1.5 rounded-lg font-semibold border border-border hover:bg-muted disabled:opacity-50">
+                    Volver a comprobar
+                  </button>
+                )}
                 {revision.admite && (
                   <>
                     <textarea value={revision.nota} onChange={(e) => setRevision({ ...revision, nota: e.target.value })}

@@ -11,7 +11,8 @@ import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
 import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
 import {
   avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
-  MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, quitarSinCobro,
+  MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, MOTIVO_SIN_CONFIRMAR, MOTIVO_SIN_CUENTA,
+  quitarSinCobro,
 } from '@/lib/socios/terceros-supresion';
 
 // Supresión RGPD (art. 17) de una socia, con RETENCIÓN FISCAL.
@@ -247,11 +248,11 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
   for (const tabla of ['pagos_clase', 'compras_plan_abiertas'] as const) {
     let consulta = admin.from(tabla).select('studio_id')
       .eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null);
-    // Cancelado antes de pagar: no hubo cobro.
-    if (tabla === 'pagos_clase') consulta = consulta.neq('estado', 'CANCELADO');
+    // Cancelado o cerrada antes de tener cobro: no hubo dinero.
+    consulta = consulta.neq('estado', tabla === 'pagos_clase' ? 'CANCELADO' : 'CERRADA');
     const sinPago = await consulta.limit(1);
     if (sinPago.error || sinPago.data?.length) {
-      pendientes.push(marca('Hay una compra suya sin identificador de pago: revísala en Stripe'));
+      pendientes.push(marca(sinPago.error ? 'No se han podido comprobar sus compras' : MOTIVO_COMPRA_SIN_PAGO));
       break;
     }
   }
@@ -339,7 +340,7 @@ async function borrarClienteStripe(
   }
   // Los clientes viven en la cuenta del estudio (Connect Standard): sin ella no
   // hay dónde borrarlo, y borrar en la plataforma no alcanzaría el correcto.
-  if (!cuenta) return pendiente('El estudio no tiene cuenta de Stripe conectada', null);
+  if (!cuenta) return pendiente(MOTIVO_SIN_CUENTA, null);
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
   // Un «no existe» al borrar no prueba nada por sí solo: solo cuenta como borrado
@@ -372,6 +373,6 @@ async function borrarClienteStripe(
   }
   if (sinTitular) return pendiente(MOTIVO_NO_CONSTA_SUYO, cuenta);
   // Sin cuenta anotada: el reintento preguntará en la que tenga entonces el estudio.
-  if (sinConfirmar) return pendiente('Stripe no ha podido confirmar que el cliente esté borrado', null);
+  if (sinConfirmar) return pendiente(MOTIVO_SIN_CONFIRMAR, null);
   return null;
 }
