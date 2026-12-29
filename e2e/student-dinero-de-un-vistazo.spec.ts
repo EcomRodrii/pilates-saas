@@ -56,8 +56,8 @@ test('la tienda dice lo que sale cada clase, para poder comparar bonos', async (
 
   const bono8 = page.locator('article').filter({ hasText: 'Bono 8 sesiones' });
   const bono4 = page.locator('article').filter({ hasText: 'Bono 4 sesiones' });
-  await expect(bono8.getByTestId('precio-por-clase')).toHaveText('12 €/clase · ahorras un 25 %');
-  await expect(bono4.getByTestId('precio-por-clase')).toHaveText('14 €/clase · ahorras un 12 %');
+  await expect(bono8.getByTestId('precio-por-clase')).toHaveText('12,00 €/clase · ahorras un 25 %');
+  await expect(bono4.getByTestId('precio-por-clase')).toHaveText('14,00 €/clase · ahorras un 12 %');
 });
 
 test('una suscripción ilimitada NO enseña precio por clase: dependería de cuántas vaya', async ({ page }) => {
@@ -90,7 +90,7 @@ test('Pagos abre diciendo cuánto se debe, y agrupa por mes', async ({ page }) =
 
   const total = page.getByTestId('total-pendiente');
   await expect(total).toContainText('Te queda por pagar');
-  await expect(total).toContainText('89 €');
+  await expect(total).toContainText('89,00 €');
   await expect(total).toContainText('Mensual ilimitado · vence el 1 sep');
 
   // Los tabiques de mes: sin ellos, doce recibos iguales son un muro.
@@ -112,7 +112,7 @@ test('un recibo DEVUELTO por el banco cuenta como deuda, no como reembolso', asy
   // fila ya lo decía bien, así que el total tiene que decir lo mismo.
   await montar(page, { recibos: [recibo('r1', 89, 'DEVUELTO', '2026-09-01')] });
   await page.goto(`${base}/pagos`);
-  await expect(page.getByTestId('total-pendiente')).toContainText('89 €');
+  await expect(page.getByTestId('total-pendiente')).toContainText('89,00 €');
 });
 
 // ── Mi plan ────────────────────────────────────────────────────────────────

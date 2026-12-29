@@ -47,7 +47,7 @@ test('el bono, con su anillo: lo que queda, de cuántas, cuándo caduca, a 12 �
   // Caduca lejos (141 días): sin píldora, ya lo dice «hasta el 31 dic».
   await expect(heroe.getByTestId('bono-caduca-pronto')).toHaveCount(0);
   await expect(heroe.getByText('Te quedan', { exact: true })).toHaveCount(0);
-  await expect(heroe.getByTestId('bono-precio-clase')).toHaveText('12 € por clase');
+  await expect(heroe.getByTestId('bono-precio-clase')).toHaveText('12,00 € por clase');
   await expect(heroe.getByTestId('bono-reservadas')).toHaveText('Ya reservada con este bono: mié 12');
   await expect(heroe).toContainText('Sirve para cualquier clase');
   await expect(heroe.getByRole('link').first()).toHaveAttribute('href', `${BONOS}/sus-1`);
@@ -93,10 +93,10 @@ test('la cuota: «Al día», su semana con lo que le queda, la próxima renovaci
   await expect(cuota.getByTestId('cuota-pagos')).toHaveText('Al día', { timeout: 45_000 });
   await expect(cuota).toContainText('Mensual ilimitado');
   // Una MENSUAL activa sin baja programada se renueva el día siguiente a su fin, por el precio de su plan.
-  await expect(cuota.getByTestId('cuota-vigencia')).toHaveText('Próxima renovación: 1 ene · 89 €');
+  await expect(cuota.getByTestId('cuota-vigencia')).toHaveText('Próxima renovación: 1 ene · 89,00 €');
   await expect(cuota.getByTestId('semana-cifra')).toHaveText('1 de 2');
   await expect(cuota.getByTestId('semana-queda')).toHaveText('Te queda 1 clase hasta el domingo.');
-  await expect(page.getByTestId('mi-plan-recibos')).toContainText('Último: 1 ago · 89 € · Pagado');
+  await expect(page.getByTestId('mi-plan-recibos')).toContainText('Último: 1 ago · 89,00 € · Pagado');
   await expect(page.getByTestId('mi-plan-recibos').getByRole('link')).toHaveAttribute('href', `/portal/${SLUG}/pagos`);
   await expect(page.getByText(/se renueva sola|sin límite/i)).toHaveCount(0);
   // Cubre todas las clases: no hay nada que «quiera más» que la cuota no le dé.

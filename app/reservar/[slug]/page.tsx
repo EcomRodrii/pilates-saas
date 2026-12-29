@@ -25,7 +25,7 @@ import { portalAuthHeader } from '@/lib/api-client';
 import { leerSaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 import { comprobarCodigo } from '@/lib/student/comprar';
 import { avisoTotalBizum } from '@/lib/billing/comprobacion-codigo';
-import { euros } from '@/lib/student/formato';
+import { eurosCortos as euros } from '@/lib/student/formato';
 import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSociaSession } from '@/lib/use-socia-session';

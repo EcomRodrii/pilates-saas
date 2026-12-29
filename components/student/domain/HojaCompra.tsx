@@ -488,6 +488,7 @@ export function HojaCompra({ textosLegales,
             <CheckoutEmbebido
           textosLegales={textosLegales}
             t={tokensDePago()}
+            euros={euros}
             plan={plan}
             clientSecret={estado.clientSecret}
             publishableKey={publishableKey}

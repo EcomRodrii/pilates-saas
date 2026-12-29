@@ -11,7 +11,7 @@ export interface Ventana {
 
 export const marcada = (v: Ventana) => !!(v.history.state as Record<string, unknown> | null)?.[MARCA];
 
-export function atarAtras(v: Ventana, { alCerrar, retiene }: { alCerrar: () => void; retiene: () => boolean }) {
+export function atarAtras(v: Ventana, { alCerrar, retiene }: { alCerrar: () => void; retiene: (conLaX: boolean) => boolean }) {
   // Se conserva lo que haya en el estado: el router guarda ahí lo suyo.
   const marcar = () => v.history.pushState({ ...(v.history.state as object | null), [MARCA]: true }, '');
   if (!marcada(v)) marcar();
@@ -20,9 +20,11 @@ export function atarAtras(v: Ventana, { alCerrar, retiene }: { alCerrar: () => v
   let puesta = true;
   let cerrando = false;
   const atras = () => {
+    const conLaX = cerrando;
     cerrando = false;
-    // La hoja se queda con este «atrás» (pago en marcha, o una hoja encima): se repone la entrada.
-    if (retiene()) marcar();
+    // La hoja se queda con este «atrás»: se repone la entrada. Se pregunta también con la X, que solo puede pararla un pago
+    // que ha empezado mientras se cerraba; el gesto, además, una hoja encima o el segundo paso (vuelve al primero).
+    if (retiene(conLaX)) marcar();
     else { puesta = false; alCerrar(); }
   };
   v.addEventListener('popstate', atras);

@@ -14,7 +14,8 @@ test('una tarifa archivada o desactivada no se le enseña al cliente', () => {
 test('la ficha de la clase pinta precios con ese filtro', () => {
   for (const f of ['../../app/portal/[slug]/reservar/[claseId]/page.tsx']) {
     const s = readFileSync(new URL(f, import.meta.url), 'utf8');
-    assert.match(s, /filter\(tarifaALaVista\)/, f);
+    // Y solo las que sirven para ESA clase: enseñar el precio de una que no la cubre sería un engaño.
+    assert.match(s, /filter\(\(p\) => tarifaALaVista\(p\) && planCubreTipoClase\(p, clase\.tipoClaseId\)\)/, f);
     assert.doesNotMatch(s, /filter\(\((\w)\) => \1\.precio > 0\)/, f);
   }
 });

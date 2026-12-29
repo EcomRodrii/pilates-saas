@@ -127,7 +127,8 @@ test('P07 gratis: confirmada solo con ok+CONFIRMADA; los rechazos de la prueba a
   assert.equal(leerReservaPrueba(200, { ok: true, estado: 'RARO' }).tipo, 'error');
   assert.deepEqual(leerReservaPrueba(409, { codigo: 'prueba-no-cubre', error: 'La clase de prueba no sirve para esta clase.' }),
     { tipo: 'rechazo-prueba', codigo: 'prueba-no-cubre', mensaje: 'La clase de prueba no sirve para esta clase.' });
-  assert.deepEqual(leerReservaPrueba(400, { codigo: 'aforo-lleno', error: 'Clase completa' }), { tipo: 'rechazo', mensaje: 'Clase completa' });
+  assert.deepEqual(leerReservaPrueba(400, { codigo: 'aforo-lleno', error: 'Clase completa' }), { tipo: 'rechazo', mensaje: 'Clase completa', codigo: 'aforo-lleno' });
+  assert.deepEqual(leerReservaPrueba(409, { codigo: 'spot-ocupado', error: 'Ese sitio lo acaba de coger otra persona' }), { tipo: 'rechazo', mensaje: 'Ese sitio lo acaba de coger otra persona', codigo: 'spot-ocupado' });
   const e = leerReservaPrueba(500, { error: 'stack', codigo: 'error' });
   assert.equal(e.tipo, 'error');
   assert.deepEqual(leerReservaPrueba(401, {}), { tipo: 'sesion' });

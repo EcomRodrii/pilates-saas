@@ -75,8 +75,16 @@ async function montar(page: Page, o: {
 
 async function abrirPago(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
+  await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click({ timeout: 45_000 });
   await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
+}
+
+/** El primer paso no cobra: «Continuar» enseña el resumen, con el botón que sí. */
+async function alResumen(page: Page) {
+  await page.getByRole('button', { name: /^Continuar/ }).click({ timeout: 30_000 });
+  await expect(page.getByTestId('pagar-clase-resumen')).toBeVisible();
+  // Recién cambiado de paso no se toca nada: el segundo toque de un doble toque no puede pagar.
+  await expect(page.locator('.pantalla-completa__quieta')).toHaveCount(0);
 }
 
 const confirmLlamadas = (page: Page) =>
@@ -120,6 +128,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
     const radios = page.locator('[role="dialog"] [role="radiogroup"] label');
     await expect(radios.first()).toContainText('Tu primera clase');
     await expect(radios.first()).toContainText('Gratis');
+    await alResumen(page);
     await page.getByRole('button', { name: 'Reservar gratis' }).click();
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(c.reservas).toHaveLength(1);
@@ -130,16 +139,18 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('⚠️ gratis y el servidor dice que no cubre esta clase: lo dice, y las demás opciones siguen', async ({ page }) => {
     const c = await montar(page, { reserva: { status: 409, body: { codigo: 'prueba-no-cubre', error: 'La clase de prueba no sirve para esta clase.' } } });
     await abrirPago(page);
+    await alResumen(page);
     await page.getByRole('button', { name: 'Reservar gratis' }).click();
     await expect(page.getByTestId('aviso-prueba')).toHaveText('La clase de prueba no sirve para esta clase.', { timeout: 20_000 });
     expect(c.reservas.length, 'no llegó a intentarlo: el test no prueba nada').toBeGreaterThan(0);
-    await expect(page.locator('.reserva__precio')).toHaveText('15 €');
+    await expect(page.locator('.reserva__precio')).toHaveText('15,00 €');
     await expect(page.getByTestId('reserva-pagada-confirmada')).toHaveCount(0);
   });
 
   test('gratis con el servidor caído (500): avería, nunca reservada', async ({ page }) => {
     const c = await montar(page, { reserva: { status: 500, body: { error: 'x', codigo: 'error' } } });
     await abrirPago(page);
+    await alResumen(page);
     await page.getByRole('button', { name: 'Reservar gratis' }).click();
     await expect(page.getByText(/No hemos podido reservar tu clase de prueba/)).toBeVisible({ timeout: 20_000 });
     expect(c.reservas.length).toBeGreaterThan(0);
@@ -152,20 +163,22 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
       checkout: { status: 409, body: { codigo: 'prueba-en-curso', error: 'Ya tienes tu clase de prueba a medio pagar en otra clase. No te hemos cobrado nada.' } },
     });
     await abrirPago(page);
-    await expect(page.locator('.reserva__precio')).toHaveText('16 €');
-    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
+    await expect(page.locator('.reserva__precio')).toHaveText('16,00 €');
+    await alResumen(page);
+    await page.getByRole('dialog').getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await expect(page.getByTestId('aviso-prueba')).toContainText('Ya tienes tu clase de prueba a medio pagar', { timeout: 20_000 });
     expect(c.checkout.length).toBeGreaterThan(0);
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-prueba', sesionId: SESION_ID });
     expect(await confirmLlamadas(page)).toBe(0);
-    await expect(page.locator('.reserva__precio')).toHaveText('15 €');
+    await expect(page.locator('.reserva__precio')).toHaveText('15,00 €');
   });
 
   test('control: de pago y válida, se cobra (confirm = 1) y «Reservada» cuando el servidor lo dice', async ({ page }) => {
     const c = await montar(page, { opciones: { body: { pagosOnline: true, plaza: { ok: true }, precioEspecial: false, opciones: [op(16), OP_SUELTA] } } });
     await abrirPago(page);
-    await expect(page.locator('.reserva__precio')).toHaveText('16 €');
-    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
+    await expect(page.locator('.reserva__precio')).toHaveText('16,00 €');
+    await alResumen(page);
+    await page.getByRole('dialog').getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await page.clock.fastForward(9_000);
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(await confirmLlamadas(page)).toBe(1);

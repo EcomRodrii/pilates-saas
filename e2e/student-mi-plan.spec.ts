@@ -81,7 +81,7 @@ test.describe('Mi plan · los tres perfiles', () => {
     await expect(cuota).toContainText('Tu cuota');
     await expect(cuota.getByTestId('semana-cifra')).toHaveText('1 de 2', { timeout: 30_000 });
     await expect(cuota.getByTestId('semana-queda')).toHaveText('Te queda 1 clase hasta el domingo.');
-    await expect(cuota.getByTestId('cuota-vigencia')).toHaveText('Próxima renovación: 1 ene · 89 €');
+    await expect(cuota.getByTestId('cuota-vigencia')).toHaveText('Próxima renovación: 1 ene · 89,00 €');
     const fija = cuota.getByTestId('cuota-fija');
     await expect(fija).toContainText('Tu clase fija: miércoles 10:00');
     await expect(fija).toContainText('Próxima: hoy');
@@ -201,7 +201,7 @@ test.describe('Recibos · pagar lo pendiente', () => {
     const total = page.getByTestId('total-pendiente');
     await expect(total).toContainText('Te queda por pagar');
     await expect(total).toContainText('Cuota de agosto · vence el 20 ago');
-    await total.getByRole('button', { name: 'Pagar 89 €' }).click();
+    await total.getByRole('button', { name: 'Pagar 89,00 €' }).click();
     await expect(page.getByTestId('checkout-incrustado')).toBeVisible({ timeout: 30_000 });
     expect(m.intentos()).toBeGreaterThan(0);
     expect(m.cuerpos[0]).toMatchObject({ studioId: STUDIO_ID, reciboId: RECIBO.id, origen: 'portal', modo: 'incrustado' });
@@ -212,7 +212,7 @@ test.describe('Recibos · pagar lo pendiente', () => {
   test('si el servidor dice que no (400), lo dice, no monta Stripe y deja reintentar', async ({ page }) => {
     const m = await conDeuda(page, { como: 'APP' }, () => ({ status: 400, body: { error: 'Este recibo ya no está pendiente de cobro' } }));
     await abrir(page, '/pagos');
-    await page.getByTestId('total-pendiente').getByRole('button', { name: 'Pagar 89 €' }).click();
+    await page.getByTestId('total-pendiente').getByRole('button', { name: 'Pagar 89,00 €' }).click();
     await expect(page.getByText('Este recibo ya no está pendiente de cobro')).toBeVisible({ timeout: 30_000 });
     expect(m.intentos()).toBeGreaterThan(0);
     await expect(page.getByTestId('checkout-incrustado')).toHaveCount(0);
@@ -223,7 +223,7 @@ test.describe('Recibos · pagar lo pendiente', () => {
   test('servidor caído (500): «no se te ha cobrado nada», sin montar Stripe', async ({ page }) => {
     const m = await conDeuda(page, { como: 'APP' }, () => ({ status: 500, body: { error: 'x' } }));
     await abrir(page, '/pagos');
-    await page.getByTestId('total-pendiente').getByRole('button', { name: 'Pagar 89 €' }).click();
+    await page.getByTestId('total-pendiente').getByRole('button', { name: 'Pagar 89,00 €' }).click();
     await expect(page.getByText(/no se te ha cobrado nada/i).first()).toBeVisible({ timeout: 30_000 });
     expect(m.intentos()).toBeGreaterThan(0);
     await expect(page.getByTestId('checkout-incrustado')).toHaveCount(0);
@@ -257,11 +257,11 @@ test.describe('Recibos · pagar lo pendiente', () => {
     await abrir(page, '/bonos');
     const pendiente = page.getByTestId('pago-pendiente');
     await expect(pendiente).toContainText('Pago pendiente');
-    await expect(pendiente).toContainText('Cuota de agosto · 89 €');
+    await expect(pendiente).toContainText('Cuota de agosto · 89,00 €');
     const yPago = (await pendiente.boundingBox())!.y;
     const yCuota = (await page.getByTestId('cuota-hero').boundingBox())!.y;
     expect(yPago).toBeLessThan(yCuota);
-    await pendiente.getByRole('button', { name: 'Pagar 89 €' }).click();
+    await pendiente.getByRole('button', { name: 'Pagar 89,00 €' }).click();
     await expect(page.getByTestId('checkout-incrustado')).toBeVisible({ timeout: 30_000 });
     expect(m.intentos()).toBeGreaterThan(0);
   });
@@ -288,7 +288,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     const a = await conRecibo(page, { como: 'APP' });
     await abrir(page, '');
     const pago = page.getByRole('region', { name: 'Lo tuyo' }).getByTestId('lo-tuyo-pago');
-    await expect(pago).toContainText('Pago pendiente · 35 €', { timeout: 45_000 });
+    await expect(pago).toContainText('Pago pendiente · 35,00 €', { timeout: 45_000 });
     await expect(pago).toContainText('Taller de suelo pélvico · vence el 20 ago');
     await expect(pago).toHaveAttribute('href', `${base}/pagos`);
     const yPago = (await pago.boundingBox())!.y;
@@ -296,7 +296,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     expect(yPago).toBeLessThan(yBono);
 
     await abrir(page, '/perfil');
-    await expect(page.getByRole('link', { name: /^Pagos/ })).toContainText('35 € por pagar', { timeout: 30_000 });
+    await expect(page.getByRole('link', { name: /^Pagos/ })).toContainText('35,00 € por pagar', { timeout: 30_000 });
     expect(a.sinMockear()).toEqual([]);
   });
 
@@ -322,7 +322,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
       },
     });
     await abrir(page, '');
-    await expect(page.getByTestId('lo-tuyo-cuota')).toContainText('Pago pendiente · 89 €', { timeout: 45_000 });
+    await expect(page.getByTestId('lo-tuyo-cuota')).toContainText('Pago pendiente · 89,00 €', { timeout: 45_000 });
     await expect(page.getByTestId('lo-tuyo-pago')).toHaveCount(0);
   });
 
@@ -340,6 +340,6 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     await expect(page.getByTestId('lo-tuyo-pago')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
     await abrir(page, '/bonos');
-    await expect(page.getByTestId('cuota-vigencia')).toHaveText('Cuota de agosto · 89 €. Lo cobrará tu banco el 20 ago. No tienes que hacer nada.', { timeout: 30_000 });
+    await expect(page.getByTestId('cuota-vigencia')).toHaveText('Cuota de agosto · 89,00 €. Lo cobrará tu banco el 20 ago. No tienes que hacer nada.', { timeout: 30_000 });
   });
 });

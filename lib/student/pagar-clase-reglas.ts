@@ -241,7 +241,7 @@ export type LecturaReservaPrueba =
   /** La prueba no vale aquí (no cubre la clase, ya no es su primera visita…): las demás opciones siguen. */
   | { tipo: 'rechazo-prueba'; codigo: string; mensaje: string }
   /** Rechazo de la reserva (llena sin espera, horario…): su texto. La prueba, si se concedió, sigue disponible. */
-  | { tipo: 'rechazo'; mensaje: string }
+  | { tipo: 'rechazo'; mensaje: string; codigo: string | null }
   | { tipo: 'sesion' }
   | { tipo: 'dos-pasos' }
   | { tipo: 'error'; mensaje: string };
@@ -261,6 +261,6 @@ export function leerReservaPrueba(status: number, cuerpo: unknown): LecturaReser
   if (status >= 400 && status < 500 && typeof c.codigo === 'string' && c.codigo.startsWith('prueba-')) {
     return { tipo: 'rechazo-prueba', codigo: c.codigo, mensaje: mensaje ?? 'Esta oferta no sirve para esta clase.' };
   }
-  if (status >= 400 && status < 500 && mensaje) return { tipo: 'rechazo', mensaje };
+  if (status >= 400 && status < 500 && mensaje) return { tipo: 'rechazo', mensaje, codigo: typeof c.codigo === 'string' ? c.codigo : null };
   return { tipo: 'error', mensaje: 'No hemos podido reservar tu clase de prueba. Inténtalo en un momento.' };
 }

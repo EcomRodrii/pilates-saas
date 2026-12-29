@@ -54,7 +54,7 @@ import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
 import { serif, sans, cq, radius as R, shadow as SH, EASE, pesoTitular, textoSemantico } from '@/lib/reservar-publico-tokens';
 import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
-import { euros } from '@/lib/student/formato';
+import { eurosCortos as euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
 import { leerComprobacion } from '@/lib/billing/comprobacion-codigo';

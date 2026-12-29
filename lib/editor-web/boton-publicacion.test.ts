@@ -23,6 +23,9 @@ test('la vista previa y la app publicada pintan el mismo botón y el mismo detal
     for (const v of ['--primary', '--primary-foreground', '--accent', '--studio-cta', '--studio-cta-foreground']) {
       assert.equal(ultima(publicada, v), ultima(vistaPrevia, v), `${estilo}/${boton}/${acento}: ${v}`);
     }
+    // El tono de los botones suaves solo existe con un botón claro «tal cual»; la vista previa lo anula con `initial`.
+    const tono = (css: string) => { const v = ultima(css, '--studio-cta-tono'); return v === 'initial' ? undefined : v; };
+    assert.equal(tono(publicada), tono(vistaPrevia), `${estilo}/${boton}: tono`);
     if (boton === 'propio') assert.equal(ultima(publicada, '--studio-cta'), '#FFD1DE', estilo);
   }
 });

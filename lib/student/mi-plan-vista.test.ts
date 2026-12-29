@@ -23,7 +23,7 @@ const pago = (extra: Partial<Pago> = {}): Pago => ({
 });
 
 test('una cuota mensual activa se renueva el día siguiente a su fin, por el precio de su plan', () => {
-  assert.equal(textoRenovacionCuota(cuota()), 'Próxima renovación: 1 nov · 89 €');
+  assert.equal(textoRenovacionCuota(cuota()), 'Próxima renovación: 1 nov · 89,00 €');
 });
 
 test('con baja programada NO se dice que se renueva', () => {

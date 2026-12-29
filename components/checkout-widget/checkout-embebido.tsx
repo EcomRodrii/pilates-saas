@@ -21,8 +21,7 @@ import { fuenteDelPago } from '@/lib/widget/fuentes-nativa';
 import { nodoFueraDeLaSombra } from '@/lib/widget/fuera-de-la-sombra';
 import { semantic } from '@/lib/portal-tokens';
 // «15,3 €», no «15.3 €»: con códigos de porcentaje los céntimos son lo normal.
-// El mismo formato que la app de la alumna (lib/student/formato.ts).
-import { euros } from '@/lib/student/formato';
+import { eurosCortos } from '@/lib/student/formato';
 import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO, mensajeTrasError } from '@/lib/billing/error-de-pago';
 
 /**
@@ -42,7 +41,10 @@ export function CheckoutEmbebido({
   t, plan, clientSecret, publishableKey, stripeAccountId, onExito, onBizum, onCerrar,
   resumenClase, textoBoton, ventanaCancelacionHoras, datosPago, fuentePago, radioInput,
   onProcesando, importeTotal, cuotaFrase, textosLegales, origenTentare, customerSessionClientSecret, onPagoCerrado,
+  euros = eurosCortos,
 }: {
+  /** Cómo se escriben los precios: la app de la alumna pone siempre los dos decimales. */
+  euros?: (n: number) => string;
   t: ModoTokens;
   plan: PlanTarifa;
   clientSecret: string;
@@ -376,7 +378,7 @@ export function CheckoutEmbebido({
           textosLegales={textosLegales}
           t={t} plan={plan} clientSecret={clientSecret} onPagoCerrado={onPagoCerrado} onExito={onExito} onBizum={onBizum} onCerrar={onCerrar} textoBoton={textoBoton}
           ventanaCancelacionHoras={ventanaCancelacionHoras} datosPago={datosPago} onProcesando={onProcesando}
-          importeTotal={importeTotal}
+          importeTotal={importeTotal} euros={euros}
         />
       </Elements>
     </div>
@@ -394,8 +396,9 @@ async function estadoDelCobro(stripe: Stripe, clientSecret: string) {
 
 function FormularioPago({
   t, plan, onExito, onBizum, onCerrar, textoBoton, ventanaCancelacionHoras, datosPago, onProcesando, importeTotal,
-  textosLegales, clientSecret, onPagoCerrado,
+  textosLegales, clientSecret, onPagoCerrado, euros,
 }: {
+  euros: (n: number) => string;
   clientSecret: string; onPagoCerrado?: () => void;
   t: ModoTokens; plan: PlanTarifa; onExito: (pago: { enProceso: boolean }) => void; onBizum?: (aceptaCondiciones: boolean) => void; onCerrar: () => void;
   /** Condiciones y privacidad del estudio, para leerlas junto al botón de pago. */

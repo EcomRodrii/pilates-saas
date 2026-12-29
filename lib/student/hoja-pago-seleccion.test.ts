@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as formato from './formato.ts';
+import * as huecosSala from './huecos-sala.ts';
 import * as seleccion from './seleccion-de-pago.ts';
 import { atarAtras, type Ventana } from './atras-cierra.ts';
 
@@ -42,9 +43,13 @@ const suelta = { tipo: 'suelta', planId: 's', nombre: 'Suelta', importe: 15, ses
 const bono = { tipo: 'bono', planId: 'b', nombre: 'Bono 10', importe: 120, sesiones: 10 };
 const cuota = { tipo: 'cuota', planId: 'c', nombre: 'Mensual', importe: 89, sesiones: 0, meses: 1 };
 
-function montarHoja({ conCondiciones = false } = {}) {
+type Cobro = Record<string, unknown>;
+/** `huecos`: los sitios de la sala. `cobrar`: lo que contesta el servidor a cada petición de cobro. */
+function montarHoja({ conCondiciones = false, huecos = null as unknown, cobrar = null as null | ((p: Cobro) => unknown), opciones = [suelta, bono, cuota] as unknown[] } = {}) {
+  const gratis: Cobro[] = [];
+  const cobros: Cobro[] = [];
   const pedidos: { codigo: string; subtotal: number; responder: (r: unknown) => void }[] = [];
-  const atrasRef = { current: () => false };
+  const atrasRef: { current: (conLaX: boolean) => boolean } = { current: () => false };
   let cierres = 0;
   const simulados: Record<string, Record<string, unknown>> = {
     react,
@@ -58,9 +63,13 @@ function montarHoja({ conCondiciones = false } = {}) {
       comprobarCodigo: (_s: string, codigo: string, subtotal: number) => new Promise((responder) => { pedidos.push({ codigo, subtotal, responder }); }),
     },
     '@/lib/student/pagar-clase': {
-      pedirOpcionesClase: async () => ({ tipo: 'opciones', opciones: [suelta, bono, cuota] }),
+      pedirOpcionesClase: async () => ({ tipo: 'opciones', opciones }),
       pedirSesionDeTarjetas: async () => null,
+      iniciarPagoDeClase: async (p: Cobro) => { cobros.push(p); return cobrar ? cobrar(p) : { tipo: 'error', mensaje: 'sin simular' }; },
+      reservarPruebaGratis: async (p: Cobro) => { gratis.push(p); return { tipo: 'confirmada' }; },
     },
+    '@/lib/student/huecos-sala': huecosSala,
+    '@/lib/student/firma-acuerdos': { getEstadoFirma: async () => null },
   };
   const js = ts.transpileModule(readFileSync('components/student/domain/HojaPagarYReservar.tsx', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
@@ -75,7 +84,7 @@ function montarHoja({ conCondiciones = false } = {}) {
   const Hoja = exports.HojaPagarYReservar as (p: Props) => unknown;
 
   const props: Props = {
-    slug: 'a', studioId: 'st', socioId: 'so', spotId: null, planes: [], stripeAccountId: 'acct',
+    slug: 'a', studioId: 'st', socioId: 'so', onReservada: () => {}, huecos, planes: [], stripeAccountId: 'acct',
     clase: { id: 'ses', nombre: 'Reformer', fecha: '2030-01-01', hora: '10:00' },
     textosLegales: conCondiciones ? { politicaPrivacidad: 'p', terminosServicio: 't' } : null,
     onCerrar: () => { cierres++; }, atrasRef,
@@ -108,20 +117,26 @@ function montarHoja({ conCondiciones = false } = {}) {
   const uno = (si: (n: Nodo) => boolean) => { const n = todos(arbol).find(si); assert.ok(n, 'no está en pantalla'); return n; };
 
   return {
-    pedidos, atrasRef, cierres: () => cierres,
+    pedidos, cobros, gratis, atrasRef,
+    /** El aforo en vivo: cambian los sitios cogidos con la pantalla abierta. */
+    sala(h: unknown) { props.huecos = h; pintar(); }, cierres: () => cierres,
     async asentar() { for (let i = 0; i < 5; i++) { await new Promise((r) => setImmediate(r)); pintar(); } },
     hay: (n: string) => todos(arbol).some((x) => nombre(x) === n),
     nodo: (n: string) => uno((x) => nombre(x) === n),
     selector: () => uno((x) => nombre(x) === 'SelectorDeOpciones').props,
-    boton: () => uno((x) => nombre(x) === 'Button' && 'loading' in x.props).props,
+    /** El del pie: «Continuar» en el primer paso, el que cobra en el segundo. */
+    boton: () => uno((x) => x.props.className === 'reserva__pagar').props.children as Nodo,
+    pulsarBoton(this: { boton(): Nodo }) { (this.boton().props.onClick as () => void)(); pintar(); },
+    /** Lo que dura el cambio de paso: mientras, no se toca nada. */
+    async trasElCambio() { await new Promise((r) => setTimeout(r, 450)); pintar(); },
     pantalla: () => texto(arbol),
     precio: () => texto(uno((x) => x.props.className === 'reserva__precio t-num').props.children),
     pulsar: (n: Nodo, evento: string, ...a: unknown[]) => { (n.props[evento] as (...x: unknown[]) => void)(...a); pintar(); },
     buscar: uno,
     /** La tarjeta ya puesta en el formulario de Stripe; `submit` es lo que tarda en contestar. */
-    ponerTarjeta(submit: () => Promise<unknown>) {
+    ponerTarjeta(submit: () => Promise<unknown>, stripe: Record<string, unknown> = {}) {
       const t = uno((x) => nombre(x) === 'TarjetaEnLaReserva').props;
-      (t.puenteRef as { current: unknown }).current = { stripe: {}, elements: { update: () => {}, submit } };
+      (t.puenteRef as { current: unknown }).current = { stripe, elements: { update: () => {}, submit } };
       (t.onListo as (v: boolean) => void)(true);
       (t.onPuesta as (v: unknown) => void)({});
       pintar();
@@ -138,10 +153,34 @@ test('elegir bono o cuota no cambia de pantalla: mismo selector, misma clase, y 
     assert.equal(h.selector().elegida, planId);
     assert.ok(h.hay('TarjetaClase'));
     assert.equal((h.nodo('Sheet').props.completa as { titulo: string }).titulo, 'Reserva');
+    // El primer paso no cobra: el botón que lo hace, con su nombre, solo está en el segundo.
+    h.ponerTarjeta(async () => ({}));
+    assert.ok(h.pantalla().includes('Continuar') && !h.pantalla().includes(rotulo), 'el primer paso no cobra');
+    h.pulsarBoton();
     assert.ok(h.pantalla().includes(rotulo), rotulo);
+    await h.trasElCambio();
+    segundo(h).onVolver!();
+    await h.trasElCambio();
   }
   (h.nodo('Sheet').props.onClose as () => void)();
   assert.equal(h.cierres(), 1);
+});
+
+/** El segundo paso, tal como la hoja se lo pasa a `Sheet`. */
+const segundo = (h: ReturnType<typeof montarHoja>) =>
+  (h.nodo('Sheet').props.completa as { segundo: { abierto: boolean; onVolver?: () => void } }).segundo;
+
+test('«atrás» en el resumen vuelve al primer paso; en el primero, cierra', async () => {
+  const h = montarHoja();
+  await h.asentar();
+  h.ponerTarjeta(async () => ({}));
+  h.pulsarBoton();
+  assert.equal(segundo(h).abierto, true);
+  assert.equal(h.atrasRef.current(true), false, 'la X no se queda en el primer paso: cierra');
+  assert.equal(h.atrasRef.current(false), true);
+  await h.asentar();
+  assert.equal(segundo(h).abierto, false);
+  assert.equal(h.atrasRef.current(false), false);
 });
 
 async function conCodigoEnLaSuelta() {
@@ -163,12 +202,12 @@ test('al cambiar de opción el descuento se vuelve a preguntar y entre tanto no 
   h.ponerTarjeta(async () => ({}));
   assert.equal(h.pedidos.at(-1)!.subtotal, 120);
   assert.equal(h.precio(), formato.euros(120));
-  assert.equal(h.boton().disabled, true);
+  assert.equal(h.boton().props.disabled, true);
   assert.ok(h.pantalla().includes('comprobando…'));
   h.pedidos.at(-1)!.responder({ ok: true, descuento: 40 });
   await h.asentar();
   assert.equal(h.precio(), formato.euros(80));
-  assert.equal(h.boton().disabled, false);
+  assert.equal(h.boton().props.disabled, false);
 });
 
 test('una respuesta del código para una opción que ya no está elegida se descarta', async () => {
@@ -186,31 +225,212 @@ test('una respuesta del código para una opción que ya no está elegida se desc
   assert.ok(h.pantalla().includes('Este código no vale para una cuota.'));
 });
 
-test('con condiciones del estudio no se confirma sin la casilla, también tras cambiar de opción', async () => {
+test('con condiciones del estudio no se pasa al resumen sin aceptarlas, y siguen aceptadas al cambiar de opción', async () => {
   const h = montarHoja({ conCondiciones: true });
   await h.asentar();
   h.ponerTarjeta(async () => ({}));
-  assert.equal(h.boton().disabled, true);
-  h.pulsar(h.buscar((n) => n.props.type === 'checkbox'), 'onChange', { target: { checked: true } });
-  assert.equal(h.boton().disabled, false);
+  assert.equal(h.boton().props.disabled, true);
+  h.pulsar(h.buscar((n) => n.props.children === 'Aceptar'), 'onClick');
+  assert.equal(h.boton().props.disabled, false);
   h.elegir('b');
   h.ponerTarjeta(async () => ({}));
-  assert.equal(h.boton().disabled, false);
-  h.pulsar(h.buscar((n) => n.props.type === 'checkbox'), 'onChange', { target: { checked: false } });
-  assert.equal(h.boton().disabled, true);
+  assert.equal(h.boton().props.disabled, false);
 });
 
 test('con el pago en curso no se cambia de opción ni se cierra, tampoco con «atrás»', async () => {
   const h = montarHoja();
   await h.asentar();
-  h.ponerTarjeta(() => new Promise(() => {}));
-  (h.boton().onClick as () => void)();
+  let intentos = 0;
+  h.ponerTarjeta(() => { intentos++; return new Promise(() => {}); });
+  // Un doble toque en «Continuar»: el segundo cae donde ahora está el botón que cobra, y no cobra.
+  h.pulsarBoton();
+  h.pulsarBoton();
   await h.asentar();
+  assert.equal(intentos, 0, 'el segundo toque de un doble toque no paga');
+  assert.equal(h.selector().ocupado, false);
+  await h.trasElCambio();
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(intentos, 1);
   assert.equal(h.selector().ocupado, true);
   assert.equal((h.nodo('Sheet').props.completa as { sinCerrar: boolean }).sinCerrar, true);
   (h.nodo('Sheet').props.onClose as () => void)();
   assert.equal(h.cierres(), 0);
-  assert.equal(h.atrasRef.current(), true);
+  assert.equal(h.atrasRef.current(false), true);
+  assert.equal(h.atrasRef.current(true), true, 'tampoco con la X, si el pago ha empezado mientras se cerraba');
+});
+
+test('si ha cerrado la hoja antes de que el pago saliera, ya no sale', async () => {
+  const h = montarHoja();
+  await h.asentar();
+  let intentos = 0;
+  h.ponerTarjeta(() => { intentos++; return new Promise(() => {}); });
+  h.pulsarBoton();
+  await h.trasElCambio();
+  assert.equal(h.atrasRef.current(true), false);
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(intentos, 0);
+});
+
+const PLAZAS = { spots: [{ id: 'p1', nombre: '1' }, { id: 'p2', nombre: '2' }, { id: 'p3', nombre: '3' }], ocupados: new Set(['p1']) };
+const plazas = (h: ReturnType<typeof montarHoja>) =>
+  h.nodo('PlazaEnLaReserva').props as { elegido: string | null; falta: boolean; abierta: boolean; huecos: { ocupados: Set<string> } };
+/** Hasta el resumen, con la tarjeta puesta. */
+async function enElResumen(o: Parameters<typeof montarHoja>[0], stripe?: Record<string, unknown>) {
+  const h = montarHoja(o);
+  await h.asentar();
+  h.ponerTarjeta(async () => ({}), stripe);
+  h.pulsarBoton();
+  await h.trasElCambio();
+  return h;
+}
+
+test('con sitios libres en la sala hay que elegir uno antes de pagar, y se dice cuál falta sin salir del resumen', async (t) => {
+  const h = await enElResumen({ huecos: PLAZAS });
+  assert.equal(h.boton().props.disabled, true);
+  // La lleva a la vista: aquí no hay documento que mover.
+  Object.assign(globalThis, { document: { querySelector: () => null } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'document'); });
+  h.pulsar(h.buscar((n) => n.props.className === 'reserva__pagar'), 'onClick');
+  assert.equal(segundo(h).abierto, true);
+  assert.equal(plazas(h).falta, true);
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p2');
+  assert.equal(plazas(h).elegido, 'p2');
+  assert.equal(h.boton().props.disabled, false);
+});
+
+test('sin mapa, o con todos los sitios del mapa cogidos, no se pide ninguno', async () => {
+  for (const huecos of [null, { ...PLAZAS, ocupados: new Set(['p1', 'p2', 'p3']) }]) {
+    const h = await enElResumen({ huecos });
+    assert.equal(h.hay('PlazaEnLaReserva'), false);
+    assert.equal(h.boton().props.disabled, false);
+  }
+});
+
+test('«atrás» con el mapa de plazas abierto cierra el mapa, no el resumen', async () => {
+  const h = await enElResumen({ huecos: PLAZAS });
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onAbierta', true);
+  assert.equal(plazas(h).abierta, true);
+  assert.equal(h.atrasRef.current(false), true);
+  await h.asentar();
+  assert.deepEqual([plazas(h).abierta, segundo(h).abierto], [false, true]);
+});
+
+test('le quitan el sitio al ir a pagar: se dice, se quita y elige otro sin salir del resumen', async () => {
+  const h = await enElResumen({
+    huecos: PLAZAS,
+    cobrar: (p) => (p.spotId === 'p2' ? { tipo: 'rechazo', codigo: 'spot-ocupado', mensaje: 'Ese sitio se acaba de ocupar: elige otro. No te hemos cobrado nada.' } : { tipo: 'error', mensaje: 'x' }),
+  });
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p2');
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(h.cobros[0].spotId, 'p2');
+  assert.ok(h.pantalla().includes('Ese sitio se acaba de ocupar'));
+  assert.equal(segundo(h).abierto, true);
+  assert.equal(plazas(h).elegido, null);
+  assert.ok(plazas(h).huecos.ocupados.has('p2'), 'ya no se le ofrece');
+  assert.equal(h.boton().props.disabled, true);
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p3');
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(h.cobros[1].spotId, 'p3');
+});
+
+test('⚠️ con otra plaza no se reutiliza el cobro de la anterior', async (t) => {
+  Object.assign(globalThis, { window: { location: { href: 'https://estudio.test/' } } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  const cobrados: string[] = [];
+  const h = await enElResumen({
+    huecos: PLAZAS,
+    cobrar: (p) => ({ tipo: 'ok', clientSecret: `pi_${p.spotId}_secret_x`, importe: 15, total: 15, matricula: 0, descuento: 0, motivoCodigo: null }),
+  }, {
+    // El banco la rechaza: el cobro sigue vivo y se puede volver a pagar.
+    confirmPayment: async ({ clientSecret }: { clientSecret: string }) => { cobrados.push(clientSecret); return { error: { type: 'card_error', message: 'rechazada' } }; },
+    retrievePaymentIntent: async () => ({ paymentIntent: { status: 'requires_payment_method' } }),
+  });
+  const pagar = async () => { h.pulsarBoton(); await h.asentar(); };
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p2');
+  await pagar();
+  await pagar();
+  assert.deepEqual(cobrados, ['pi_p2_secret_x', 'pi_p2_secret_x']);
+  assert.equal(h.cobros.length, 1, 'la misma plaza: el mismo cobro');
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p3');
+  await pagar();
+  assert.equal(h.cobros.at(-1)!.spotId, 'p3');
+  assert.equal(cobrados.at(-1), 'pi_p3_secret_x');
+});
+
+test('⚠️ con la hoja de Apple Pay abierta le quitan la plaza: no se pide ningún cobro y se le dice que elija otra', async () => {
+  const h = await enElResumen({ huecos: PLAZAS });
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p2');
+  h.sala({ ...PLAZAS, ocupados: new Set(['p1', 'p2']) });
+  // Stripe llama siempre a la última versión de esta función, con el botón ya desactivado o no.
+  const r = await (h.nodo('PagoExpres').props.crearCobro as () => Promise<{ ok: boolean; mensaje: string; luego?: () => void }>)();
+  assert.equal(r.ok, false);
+  assert.match(r.mensaje, /elige otra/);
+  assert.equal(h.cobros.length, 0);
+  r.luego?.();
+  await h.asentar();
+  assert.equal(plazas(h).falta, true);
+});
+
+test('un pago a medias en el banco y otra plaza: se le dice, y volviendo a la suya lo retoma sin salir del resumen', async (t) => {
+  Object.assign(globalThis, { window: { location: { href: 'https://estudio.test/' } } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  const cobrados: string[] = [];
+  const h = await enElResumen({
+    huecos: PLAZAS,
+    cobrar: (p) => (p.spotId === 'p2'
+      ? { tipo: 'ok', clientSecret: 'pi_p2_secret_x', importe: 15, total: 15, matricula: 0, descuento: 0, motivoCodigo: null }
+      : { tipo: 'rechazo', codigo: 'pago-a-medias', mensaje: 'Tu banco todavía está esperando que confirmes un pago de esta clase.' }),
+  }, {
+    confirmPayment: async ({ clientSecret }: { clientSecret: string }) => { cobrados.push(clientSecret); return { error: { type: 'card_error', message: 'sin terminar' } }; },
+    retrievePaymentIntent: async () => ({ paymentIntent: { status: 'requires_action' } }),
+  });
+  const pagarCon = async (plaza: string) => { h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', plaza); h.pulsarBoton(); await h.asentar(); };
+  await pagarCon('p2');
+  await pagarCon('p3');
+  assert.ok(h.pantalla().includes('Tu banco todavía está esperando'));
+  assert.equal(segundo(h).abierto, true);
+  await pagarCon('p2');
+  assert.deepEqual(cobrados, ['pi_p2_secret_x', 'pi_p2_secret_x']);
+  assert.equal(h.cobros.length, 2);
+});
+
+test('se cogen todos los sitios con el mapa abierto: el mapa se va, y si se libera uno no se reabre solo', async () => {
+  const h = await enElResumen({ huecos: PLAZAS });
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onAbierta', true);
+  h.sala({ ...PLAZAS, ocupados: new Set(['p1', 'p2', 'p3']) });
+  assert.equal(h.hay('PlazaEnLaReserva'), false);
+  h.sala(PLAZAS);
+  assert.equal(plazas(h).abierta, false);
+});
+
+test('⚠️ le quitan la última plaza del mapa: se le dice antes de cobrar, y solo si vuelve a pulsar va sin plaza', async () => {
+  const h = await enElResumen({ huecos: { ...PLAZAS, ocupados: new Set(['p1', 'p3']) } });
+  h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p2');
+  h.sala({ ...PLAZAS, ocupados: new Set(['p1', 'p2', 'p3']) });
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(h.cobros.length, 0);
+  assert.ok(h.pantalla().includes(huecosSala.SIN_MAS_PLAZAS));
+  assert.equal(segundo(h).abierto, true);
+  h.pulsarBoton();
+  await h.asentar();
+  assert.deepEqual(h.cobros.map((c) => c.spotId), [null]);
+});
+
+test('la prueba gratis, con dos toques seguidos, se reserva una sola vez', async () => {
+  const h = montarHoja({ opciones: [{ tipo: 'prueba', planId: 'g', nombre: 'Prueba', importe: 0, sesiones: 1, gratis: true }] });
+  await h.asentar();
+  h.pulsarBoton();
+  await h.trasElCambio();
+  const tocar = h.boton().props.onClick as () => void;
+  tocar();
+  tocar();
+  await h.asentar();
+  assert.equal(h.gratis.length, 1);
 });
 
 function historial() {
@@ -242,5 +462,26 @@ test('«atrás» cierra la hoja sin salir, la X no deja entradas de más y con u
   pila[1] = { delRouter: 2 };
   a.cerrar();
   assert.deepEqual([cerradas, pila.length], [1, 1]);
+  a.soltar();
+});
+
+test('la X cierra también en el segundo paso, donde el gesto de «atrás» vuelve al primero', () => {
+  const { v, pila } = historial();
+  let cerradas = 0;
+  const a = atarAtras(v, { alCerrar: () => { cerradas++; }, retiene: (conLaX) => !conLaX });
+  v.history.back();
+  assert.deepEqual([cerradas, pila.length], [0, 2]);
+  a.cerrar();
+  assert.deepEqual([cerradas, pila.length], [1, 1]);
+  a.soltar();
+});
+
+test('con un pago que empieza mientras se cierra con la X, la hoja se queda', () => {
+  const { v, pila } = historial();
+  let cerradas = 0;
+  // El toque de pagar y el de la X, casi a la vez: cuando el historial contesta, ya se está cobrando.
+  const a = atarAtras(v, { alCerrar: () => { cerradas++; }, retiene: () => true });
+  a.cerrar();
+  assert.deepEqual([cerradas, pila.length], [0, 2]);
   a.soltar();
 });
