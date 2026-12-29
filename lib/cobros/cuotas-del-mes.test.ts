@@ -28,3 +28,11 @@ test('en un mes pasado solo sale quien tuvo recibo ese mes', () => {
   const filas = cuotasDelMes({ mes: '2026-11', mesActual: '2026-12', alineadoDia1: true, planes, suscripciones: [sus('a'), sus('b')], recibos: [r('1', 'a', 'COBRADO', '2026-10-31')] });
   assert.deepEqual(filas.map((f) => f.socioId), ['a']);
 });
+
+test('la parte proporcional al día 1 es del mes que cubre, no del siguiente', () => {
+  // Cuota que acaba el 3 de enero: el recibo parcial paga del 4 al 31 de enero.
+  assert.equal(mesDeLaCuota(r('rec-aline-sus-a-2027-01-03', 'a', 'PENDIENTE', '2027-01-03'), true), '2027-01');
+  assert.equal(mesDeLaCuota(r('rec-aline-sus-a-2027-01-03', 'a', 'COBRADO', '2027-01-03'), false), '2027-01');
+  // Y la cuota entera de febrero sigue siendo de febrero.
+  assert.equal(mesDeLaCuota(r('rec-renov-sus-a-2027-02', 'a', 'PENDIENTE', '2027-01-31'), true), '2027-02');
+});

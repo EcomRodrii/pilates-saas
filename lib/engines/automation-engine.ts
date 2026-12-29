@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
 import { mensajeDe } from './mensajes-automatizacion.ts';
+import { identidadRegla } from './reglas-identicas.ts';
 import type {
   AutomationRule,
   AutomationLog,
@@ -74,6 +75,8 @@ const DIAS_ENTRE_FELICITACIONES = 300;
 
 export interface AutomationCandidato {
   rule: AutomationRule;
+  // Con reglas repetidas, el id que forma el del log si no es el de `rule`.
+  idRegla?: string;
   // La mayoría de candidatos son sobre una socia concreta. CLASE_LLENA_RECURRENTE
   // es un insight de negocio (no va sobre ninguna socia en particular), así que
   // socio queda opcional — la UI ya trata socioNombre nulo como "Sistema".
@@ -166,6 +169,33 @@ export function loCobraElSistemaSolo(r: Recibo, socio: Socio): boolean {
   }).ok;
 }
 
+/**
+ * Reglas idénticas cuentan como una: la base no impide crearlas dos veces y,
+ * como el dedupe va por id de regla, cada copia repetía el envío. Las que
+ * difieren en ajustes, textos o pasos siguen siendo independientes. No se borra
+ * ni se apaga ninguna.
+ *
+ *  · `representante`: por cada id, la copia que hace efecto (la encendida más antigua).
+ *  · `idEstable`: la copia más antigua, encendida o no. Con él se forma el id del
+ *    log (y la Idempotency-Key), para que no cambie al apagar una de las copias
+ *    entre dos ejecuciones simultáneas.
+ */
+function agruparReglasIdenticas(reglas: AutomationRule[]) {
+  const grupos = new Map<string, AutomationRule[]>();
+  for (const r of [...reglas].sort((a, b) => (a.creadaEn ?? '').localeCompare(b.creadaEn ?? '') || a.id.localeCompare(b.id))) {
+    const k = identidadRegla(r);
+    grupos.set(k, [...(grupos.get(k) ?? []), r]);
+  }
+  const representante = new Map<string, string>();
+  const idEstable = new Map<string, string>();
+  for (const copias of grupos.values()) {
+    const efectiva = copias.find(r => r.activa) ?? copias[0];
+    for (const r of copias) representante.set(r.id, efectiva.id);
+    idEstable.set(efectiva.id, copias[0].id);
+  }
+  return { representante, idEstable };
+}
+
 export function computeAutomationCandidatos(
   {
     automationRules, automationLogs, automationLogsHistorico, socios, reservas, recibos, sesiones, tiposClase, suscripciones, planesTarifa,
@@ -188,10 +218,15 @@ export function computeAutomationCandidatos(
   const socioById = new Map(socios.map(s => [s.id, s]));
   const tipoById = new Map(tiposClase.map(t => [t.id, t]));
 
+  const { representante, idEstable } = agruparReglasIdenticas(automationRules);
+  // El historial de todas las copias es el de la que hace efecto.
+  const claveLog = (ruleId: string | null, socioId: string | null | undefined) =>
+    `${representante.get(ruleId ?? '') ?? ruleId}|${socioId ?? ''}`;
+
   // Logs indexados por (ruleId|socioId) para los dedupe .some() de cada regla.
   const logsPorRuleSocio = new Map<string, AutomationLog[]>();
   for (const l of automationLogs) {
-    const k = `${l.ruleId}|${l.socioId ?? ''}`;
+    const k = claveLog(l.ruleId, l.socioId);
     const arr = logsPorRuleSocio.get(k);
     if (arr) arr.push(l); else logsPorRuleSocio.set(k, [l]);
   }
@@ -202,7 +237,7 @@ export function computeAutomationCandidatos(
   // el histórico COMPLETO, sin ventana. Solo lo usan los checks marcados abajo.
   const historicoPorRuleSocio = new Map<string, AutomationLogHistoricoIndice[]>();
   for (const l of automationLogsHistorico) {
-    const k = `${l.ruleId}|${l.socioId ?? ''}`;
+    const k = claveLog(l.ruleId, l.socioId);
     const arr = historicoPorRuleSocio.get(k);
     if (arr) arr.push(l); else historicoPorRuleSocio.set(k, [l]);
   }
@@ -235,7 +270,7 @@ export function computeAutomationCandidatos(
   const reglasCumple = automationRules.filter(r => r.trigger === 'CUMPLEANOS').map(r => r.id);
   const felicitadasEnEstaPasada = new Set<string>();
 
-  automationRules.filter(r => r.activa).forEach(rule => {
+  automationRules.filter(r => r.activa && representante.get(r.id) === r.id).forEach(rule => {
     if (rule.trigger === 'AUSENCIA_DIAS') {
       const diasUmbral = (rule.condicion.dias as number) ?? 7;
       // Paso intermedio: check-in humano, SIN oferta — pesca las razones
@@ -725,5 +760,8 @@ export function computeAutomationCandidatos(
     }
   });
 
-  return candidatos;
+  return candidatos.map(c => {
+    const estable = idEstable.get(c.rule.id);
+    return estable && estable !== c.rule.id ? { ...c, idRegla: estable } : c;
+  });
 }
