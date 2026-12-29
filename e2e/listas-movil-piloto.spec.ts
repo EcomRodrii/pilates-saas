@@ -89,7 +89,8 @@ test('por rol: recepción asigna desde su lista', async ({ page }) => {
 
 test('por rol: el manager sigue sin la lista ni asignar', async ({ page }) => {
   await abrir(page, 'studio-1', 'productos?tab=contratadas', 'MANAGER');
-  await expect(page.getByRole('heading', { name: 'Clientas con plan' }).first()).toBeVisible({ timeout: 60_000 });
+  // Sin permiso de dinero esa vista no existe para el manager: la dirección le deja en el catálogo.
+  await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
 });
