@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nextjs';
 import { dbGetIntegracionConfig } from '../db/supabase-data-admin.ts';
 import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
 import { desenlaceParaChat, mensajePagoResultado } from './pago-resultado.ts';
+import { sigueVinculada } from './enlace-pago-servidor.ts';
 import { enviarAcciones, reservasWhatsappActivas } from './reservas-servidor.ts';
 
 /**
@@ -21,6 +22,7 @@ export async function notificarResultadoPagoWhatsApp(admin: SupabaseClient, p: {
       .select('id, studio_id, socio_id, sesion_id, contacto_ref, notificado_en')
       .eq('id', p.enlaceId).eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('sesion_id', p.sesionId).maybeSingle();
     if (!e || e.notificado_en) return;
+    if (!(await sigueVinculada(admin, p.studioId, p.socioId))) return;
     const cfg = await dbGetIntegracionConfig(p.studioId, 'WHATSAPP');
     const wa = whatsappDelEstudio(cfg);
     if (!wa || !reservasWhatsappActivas(wa, p.studioId)) return;

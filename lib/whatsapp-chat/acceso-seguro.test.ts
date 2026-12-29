@@ -153,7 +153,7 @@ for (const [caso, ruta, value] of [
   ['aplicar una baja', 'whatsapp_identidades', { messages: [{ id: 'wamid.baja', from: '34600000001', type: 'text', text: { body: 'baja' } }] }],
 ] as const) {
   test(`si no se puede ${caso}: 503 para que Meta repita`, async () => {
-    process.env.WHATSAPP_RESERVAS_ACTIVO = 'estudios:est-a';
+    if (ruta !== 'whatsapp_identidades') process.env.WHATSAPP_RESERVAS_ACTIVO = 'estudios:est-a'; // la baja, también apagado
     falla = ruta;
     const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: 'tel-1' }, ...value } }] }] });
     const firma = `sha256=${createHmac('sha256', 'secreto-de-prueba').update(raw).digest('hex')}`;

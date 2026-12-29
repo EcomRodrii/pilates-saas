@@ -11,6 +11,7 @@ import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { conVentaCerrada } from '../planes/venta-cerrada.ts';
 import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
 import { hoyEnEstudio, uid } from '../utils.ts';
+import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import {
   cancelarReservaPublica, comprobarPlazaAntesDeCobrar, crearReservaPublica, previsualizarReservaPublica, solicitarPlazaFijaAlumna,
 } from '../db/supabase-data-admin.ts';
@@ -79,11 +80,38 @@ export async function identificar(admin: SupabaseClient, studioId: string, c: Co
   return (await fichaVigente(admin, studioId, confirmada.socio_id as string)) ?? 'sin-identificar';
 }
 
-/** Meta avisa de un cambio de número o de usuario: esas confirmaciones se borran y la próxima vez se pide el enlace. */
+/**
+ * Meta avisa de un cambio de número o de usuario, o la persona pide la baja: esas confirmaciones se borran. Sin la tabla (el
+ * chat de reservas nunca se activó) no hay nada que retirar; cualquier otro fallo lanza.
+ */
 export async function anularPorAvisoDeMeta(admin: SupabaseClient, studioId: string, refs: string[]): Promise<void> {
   if (!refs.length) return;
   const { error } = await admin.from('whatsapp_identidades').delete().eq('studio_id', studioId).in('contacto_ref', refs);
-  if (error) throw new Error(`whatsapp: anular identidades: ${error.message}`);
+  if (error && !sinTabla(error)) throw new Error(`whatsapp: anular identidades: ${error.message}`);
+}
+const sinTabla = (e: { code?: string }) => e.code === '42P01' || e.code === 'PGRST205';
+
+/**
+ * La baja que escribe la persona. Si Meta no manda su BSUID, el vínculo no se puede buscar por el contacto: se retiran los de
+ * las fichas que tienen ese número (de más, nunca de menos; volver a unirlo es un enlace).
+ */
+export async function retirarPorBaja(admin: SupabaseClient, studioId: string, c: Contacto): Promise<void> {
+  await anularPorAvisoDeMeta(admin, studioId, refsDeBusqueda(c));
+  if (c.bsuid || !c.telefono) return;
+  const fichas = await fichasConElNumero(admin, studioId, c.telefono);
+  if (!fichas.length) return;
+  const { error } = await admin.from('whatsapp_identidades').delete().eq('studio_id', studioId).in('socio_id', fichas);
+  if (error && !sinTabla(error)) throw new Error(`whatsapp: baja: ${error.message}`);
+}
+
+/** Con menos de 9 cifras no se busca: un patrón corto o vacío casaría con cualquiera. */
+async function fichasConElNumero(admin: SupabaseClient, studioId: string, telefono: string): Promise<string[]> {
+  const cifras = telefono.replace(/\D/g, '').slice(-9);
+  if (cifras.length < 9) return [];
+  const { data, error } = await admin.from('socios').select('id, telefono')
+    .eq('studio_id', studioId).ilike('telefono', `%${cifras.split('').join('%')}%`);
+  if (error) throw new Error(`whatsapp: fichas: ${error.message}`);
+  return (data ?? []).filter((x) => telefonoE164(x.telefono as string) === telefono).map((x) => x.id as string);
 }
 
 async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: string): Promise<Socia | null> {
@@ -391,7 +419,9 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
     // La baja ya la ha aplicado el webhook antes de contestar el 200; aquí solo se le cuenta.
     if (e.mensaje.type === 'text' && esBaja(e.mensaje.text?.body)) {
       await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, [
-        { t: 'texto', texto: 'Hecho. Este WhatsApp ya no está unido a tu ficha.' },
+        { t: 'texto', texto: e.contacto.bsuid
+          ? 'Hecho. Este WhatsApp ya no está unido a tu ficha.'
+          : 'He anotado tu baja. Si vuelvo a reconocerte por aquí, avisa al estudio.' },
       ]);
       return;
     }

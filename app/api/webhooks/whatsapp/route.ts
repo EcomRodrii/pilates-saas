@@ -24,7 +24,7 @@ import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
 import { contactoDeMensaje, esBaja, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
-import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { anularPorAvisoDeMeta, retirarPorBaja, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
@@ -234,19 +234,20 @@ export async function POST(req: NextRequest) {
         await marcarWebhookProcesado(admin, clave);
       }
 
-      // Cambio de número o de usuario (aviso de sistema de Meta): la confirmación anterior deja de valer. Antes de contestar el
-      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se pide el reintento: no se da por anulado.
-      if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
-        try {
-          // Y las bajas que pida la propia persona: se aplican aunque el chat esté en pausa o sin cupo.
-          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => {
-            const contacto = m.type === 'text' && esBaja(m.text?.body) ? contactoDeMensaje(m, value.contacts) : null;
-            return [...refsAnuladasPorAviso(m as MensajeSistema), ...(contacto ? refsDeBusqueda(contacto) : [])];
-          }));
-        } catch (e) {
-          Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
-          return NextResponse.json({ ok: false }, { status: 503 });
+      // Cambio de número o de usuario (aviso de sistema de Meta) y bajas que pide la propia persona: la confirmación anterior
+      // deja de valer. Antes de contestar el 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se pide el
+      // reintento. La baja se aplica TAMBIÉN con el interruptor apagado o el chat en pausa: si no, el vínculo revivía al encender.
+      try {
+        if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
+          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
         }
+        for (const m of value.messages ?? []) {
+          const contacto = m.type === 'text' && esBaja(m.text?.body) ? contactoDeMensaje(m, value.contacts) : null;
+          if (contacto) await retirarPorBaja(admin, studioId, contacto);
+        }
+      } catch (e) {
+        Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
+        return NextResponse.json({ ok: false }, { status: 503 });
       }
 
       // Mensajes entrantes: solo si el estudio encendió el chat de reservas. Cada mensaje se reclama por su id (Meta

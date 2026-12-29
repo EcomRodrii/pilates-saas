@@ -2,7 +2,8 @@
 // reconoce a nadie, y un teléfono sin el identificador estable de Meta no identifica nunca.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anularPorAvisoDeMeta, identificar } from './reservas-servidor.ts';
+import { resolverEnlacePago } from './enlace-pago-servidor.ts';
+import { anularPorAvisoDeMeta, identificar, retirarPorBaja } from './reservas-servidor.ts';
 import { contactoDeMensaje, esBaja, refsAnuladasPorAviso } from './contacto.ts';
 
 type Fila = Record<string, unknown>;
@@ -90,4 +91,25 @@ test('el BSUID de otro contacto del mismo aviso no se le asigna a quien escribe'
   const otros = [{ wa_id: '34600000001' }, { user_id: 'ES.otra' }];
   assert.equal(contactoDeMensaje({ from: '34600000001' }, otros)?.bsuid, null);
   assert.equal(contactoDeMensaje({ from: '34600000001' }, [{ user_id: 'ES.suya' }])?.bsuid, 'ES.suya');
+});
+
+test('baja sin BSUID: se retiran los vínculos de las fichas con ese número, solo de ese estudio', async () => {
+  const filas = [fila('bsuid:ES.ana', 'ana'), fila('bsuid:ES.ana', 'ana', 'vinculacion', 'f'), fila('bsuid:ES.berta', 'berta')];
+  await retirarPorBaja(falso(filas, [ficha('ana'), ficha('berta', '600000002')]), 'e', contacto(null));
+  assert.deepEqual(filas.map((f) => `${f.studio_id} ${f.socio_id}`), ['f ana', 'e berta']);
+});
+
+test('el enlace de pago deja de servir tras la baja o si la ficha sale de la lista', async () => {
+  const enlace = { id: 'p1', studio_id: 'e', socio_id: 'ana', sesion_id: 's', plan_id: 'pl', importe_centimos: 100, contacto_ref: `tel:${TEL}`, expira_en: hace(-1) };
+  const abre = async (identidades: Fila[]) => {
+    const base = falso(identidades, [ficha('ana')]) as unknown as { from: (t: string) => unknown };
+    const q = { select: () => q, eq: () => q, maybeSingle: () => Promise.resolve({ data: enlace, error: null }) };
+    return (await resolverEnlacePago({ from: (t: string) => (t === 'whatsapp_enlaces_pago' ? q : base.from(t)) } as never, 'a'.repeat(43))).ok;
+  };
+  assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), true);
+  assert.equal(await abre([]), false);
+  const lista = process.env.WHATSAPP_VINCULACION_FICHAS;
+  process.env.WHATSAPP_VINCULACION_FICHAS = 'berta';
+  assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), false);
+  process.env.WHATSAPP_VINCULACION_FICHAS = lista;
 });
