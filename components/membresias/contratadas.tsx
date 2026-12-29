@@ -309,7 +309,8 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
   }, [suscripcion, planesTarifa, socios, recibos, hoy]);
   const susRecibos = useMemo(() => recibosDeMembresia(recibos, suscripcionId), [recibos, suscripcionId]);
   const { puede } = gestion;
-  const verSaldo = puedeVerFinanzas(useRol());
+  const rol = useRol();
+  const verSaldo = puedeVerFinanzas(rol);
 
   return (
     <DashboardDrawer open onClose={onCerrar} label={fila ? `Membresía de ${fila.cliente}` : 'Membresía'}>
@@ -349,7 +350,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
               </p>
             )}
 
-            <EstadoPausa socioId={socioId} pausas={gestion.pausas} puedeEditar={puede.pausar || puede.reanudar} onEditar={gestion.abrirPausa} onCambio={() => refrescarTrasPausa(socioId)} onAviso={avisos.ok} />
+            <EstadoPausa socioId={socioId} pausas={gestion.pausas} puedeEditar={puedeMoverDinero(rol)} onEditar={gestion.abrirPausa} onCambio={() => refrescarTrasPausa(socioId)} onAviso={avisos.ok} />
 
             {/* Acciones: las mismas que la ficha, con sus avisos de lo que pasa. */}
             <div className="flex flex-wrap gap-2" data-testid="acciones-membresia">

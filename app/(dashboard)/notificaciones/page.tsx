@@ -54,14 +54,22 @@ export default function NotificationCenterPage() {
   const [reintentando, setReintentando] = useState<string | null>(null);
   const [errorReintento, setErrorReintento] = useState<string | null>(null);
   const [buscar, setBuscar] = useState('');
+  // Un fallo al leer no es «no se ha enviado nada».
+  const [falloAlCargar, setFalloAlCargar] = useState(false);
   // Panel nuevo (14-oct-2026): cifras de color, el canal en píldoras y cada
   // entrega con su canal en baldosa. Mismos datos y mismo «Reintentar».
   const panelNuevo = usePanelNuevo();
 
   const cargar = useCallback(async () => {
-    const res = await fetch('/api/notifications/admin', { headers: await authHeader(), cache: 'no-store' });
-    const data = res.ok ? await res.json() : { items: [] };
-    setItems(data.items ?? []);
+    try {
+      const res = await fetch('/api/notifications/admin', { headers: await authHeader(), cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setItems(data.items ?? []);
+      setFalloAlCargar(false);
+    } catch {
+      setFalloAlCargar(true);
+    }
     setCargando(false);
   }, []);
 
@@ -102,7 +110,12 @@ export default function NotificationCenterPage() {
         description="Todo lo que el sistema ha enviado: a quién, por qué canal y con qué resultado."
       />
 
-      {panelNuevo ? (
+      {falloAlCargar ? (
+        <div role="alert" className="mt-4 rounded-2xl border border-border bg-card px-4 py-8 text-center">
+          <p className="text-[15px] font-semibold text-foreground">No hemos podido cargar los avisos</p>
+          <button type="button" onClick={() => { setCargando(true); setFalloAlCargar(false); void cargar(); }} className="mt-3 min-h-11 rounded-full border border-border px-5 text-[13px] font-semibold text-foreground">Reintentar</button>
+        </div>
+      ) : panelNuevo ? (
         <RegistroNuevo
           items={items}
           cargando={cargando}
