@@ -17,6 +17,8 @@ import {
   ArrowUpRight, ChevronDown, CircleHelp, Euro, Plus, Search, UserRound, Users, X,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { useListaMovil } from '@/components/ui/use-lista-movil';
+import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
 import type { Recibo, TipoPlan } from '@/lib/types';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
@@ -79,8 +81,10 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
   planId: string | null;
   onPlanId: (id: string | null) => void;
 }) {
-  const { suscripciones, planesTarifa, socios, recibos } = useStudio();
+  const { suscripciones, planesTarifa, socios, recibos, studio } = useStudio();
   const mueveDinero = puedeMoverDinero(useRol());
+  const movil = useListaMovil(studio?.id);
+  const [verFiltros, setVerFiltros] = useState(false);
   const [hoy] = useState(() => hoyEnEstudio());
   const [filtro, setFiltro] = useState<FiltroContratadas>('vigentes');
   const [tipo, setTipo] = useState<TipoPlan | 'TODOS'>('TODOS');
@@ -112,15 +116,15 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
 
   return (
     <section data-testid="membresias-contratadas" className="space-y-4">
-      {/* Cifras: cada una filtra la lista. */}
-      <div className={cn(tarjetaPn, 'p-2')}>
+      {/* Cifras: cada una filtra la lista. En el teléfono están en la hoja de filtros. */}
+      {!movil && <div className={cn(tarjetaPn, 'p-2')}>
         <TiraMetricas metricas={[
           { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
           { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
           { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
           { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
         ]} />
-      </div>
+      </div>}
 
       {/* Ayuda contextual: qué significa cada cosa y qué pasa al tocarla. */}
       <div className={cn(tarjetaPn, 'px-4 py-2')}>
@@ -138,8 +142,63 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
         )}
       </div>
 
+      {movil && (
+        <div className="space-y-2">
+          {mueveDinero && (
+            <button type="button" onClick={() => setEligiendoCliente(true)} data-testid="asignar-membresia" className={cn(botonPrimario, 'min-h-12 w-full justify-center rounded-full')}>
+              <Plus size={16} aria-hidden /> Asignar membresía
+            </button>
+          )}
+          <div className="flex gap-2">
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">Buscar por cliente o tarifa</span>
+              <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input type="search" value={texto} onChange={e => { setTexto(e.target.value); setVisibles(POR_PAGINA); }} placeholder="Buscar cliente o tarifa" data-testid="buscar-contratadas" className={cn(campoPn, 'min-h-11 w-full pl-9')} />
+            </label>
+            <button type="button" onClick={() => setVerFiltros(true)} aria-haspopup="dialog" className={cn(botonSecundario, 'min-h-11 shrink-0')}>Filtros</button>
+          </div>
+          <p className="px-1 text-[13px] text-muted-foreground" data-testid="resumen-contratadas">
+            <b className="font-semibold text-foreground">{FILTROS_CONTRATADAS.find(f => f.id === filtro)?.etiqueta}: {filtradas.length}</b>
+            {tipo !== 'TODOS' && <> · {NOMBRE_TIPO_PLAN[tipo]}</>}
+            {deudaTotal > 0 && <> · {formatEuro(deudaTotal)} pendientes de cobro</>}
+          </p>
+          <DashboardSheet
+            open={verFiltros}
+            onClose={() => setVerFiltros(false)}
+            label="Filtros"
+            backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+            sheetClassName="bg-card w-full max-w-[560px] max-h-[85dvh] overflow-y-auto rounded-t-3xl p-4 shadow-2xl"
+            sheetStyle={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
+          >
+            <p className="mb-2 text-[13px] font-semibold text-muted-foreground">Estado</p>
+            <div className="space-y-1.5" role="group" aria-label="Filtrar membresías">
+              {FILTROS_CONTRATADAS.map(f => (
+                <button key={f.id} type="button" aria-pressed={filtro === f.id} data-testid={`filtro-${f.id}`} onClick={() => { cambiarFiltro(f.id); setVerFiltros(false); }}
+                  className={cn('flex min-h-12 w-full items-center justify-between rounded-xl border px-4 text-[14px] font-medium', filtro === f.id ? 'border-foreground bg-muted text-foreground' : 'border-border text-muted-foreground')}>
+                  {f.etiqueta}<span className="tabular-nums">{cuentas[f.id]}</span>
+                </button>
+              ))}
+            </div>
+            <label className="mt-4 block">
+              <span className="mb-2 block text-[13px] font-semibold text-muted-foreground">Tipo de membresía</span>
+              <select value={tipo} onChange={e => { setTipo(e.target.value as TipoPlan | 'TODOS'); setVisibles(POR_PAGINA); }} className={cn(campoPn, 'min-h-12 w-full')}>
+                <option value="TODOS">Todos los tipos</option>
+                <option value="MENSUAL">Cuotas</option>
+                <option value="BONO">Bonos</option>
+                <option value="PUNTUAL">Clases sueltas</option>
+              </select>
+            </label>
+            <p className="mt-4 text-[13px] text-muted-foreground">
+              Renuevan en 7 días: <b className="font-semibold text-foreground">{enSieteDias.length}</b>
+              {enSieteDias.length > 0 && <> · {formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)</>}
+            </p>
+            <button type="button" onClick={() => setVerFiltros(false)} className="mt-3 flex min-h-12 w-full items-center justify-center text-[14px] font-semibold text-muted-foreground">Cerrar</button>
+          </DashboardSheet>
+        </div>
+      )}
+
       {/* Filtros */}
-      <div className={cn(tarjetaPn, 'flex flex-col gap-2 p-2 xl:flex-row xl:items-center')}>
+      {!movil && <div className={cn(tarjetaPn, 'flex flex-col gap-2 p-2 xl:flex-row xl:items-center')}>
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:pb-0" role="group" aria-label="Filtrar membresías">
           {FILTROS_CONTRATADAS.map(f => (
             <button
@@ -185,7 +244,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
       {planFiltrado && (
         <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
