@@ -103,7 +103,7 @@ for (const [donde, ancho, alto] of [['móvil', 390, 844], ['ordenador', 1440, 90
     const pedidos = await montar(page, PRUEBA_ACABADA, FALTAN, PAGO);
     await page.goto('/suscripcion#tu-plan');
     await page.getByRole('button', { name: /Continuar con Estudio/ }).click({ timeout: 120_000 });
-    await expect(dialogo(page)).toBeInViewport();
+    await expect(dialogo(page)).toBeInViewport({ ratio: 1 });
     await rellenar(page, 'Ana Ejemplo', '12345678Z');
     await expect(page).toHaveURL(/checkout\.stripe\.com/);
     expect(pedidos[1]).toMatchObject({ plan: 'ESTUDIO', datosFiscales: { nif: '12345678Z' } });
@@ -116,3 +116,23 @@ test('con los datos ya puestos no aparece ningún diálogo', async ({ page }) =>
   await page.getByRole('button', { name: /Continuar con Estudio/ }).click({ timeout: 120_000 });
   await expect(page).toHaveURL(/checkout\.stripe\.com/);
 });
+
+const GRATIS = {
+  estudioId: STUDIO_ID, plan: 'BASE', subscriptionStatus: 'gratis', activo: true, configurado: true, esPropietaria: true,
+  bloqueado: false, enPrueba: false, pruebaTermina: null, periodoTermina: null, trial: { fase: 'SIN_PRUEBA', diasRestantes: 0, finaliza: null },
+  gratis: { fase: 'DENTRO', uso: { alumnasActivas: 42, reservas30Dias: 96 }, motivos: [], diasRestantes: 0, cierraEl: null, limites: { reservasMes: 150 }, margenDias: 30 },
+};
+
+for (const [donde, ancho, alto] of [['móvil', 390, 844], ['ordenador', 1440, 900]] as const) {
+  test(`hoja «Cambia de plan» en ${donde}: el diálogo queda encima, se escribe y lleva al pago`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const pedidos = await montar(page, GRATIS, FALTAN, PAGO);
+    await page.goto('/suscripcion#tu-plan');
+    await page.getByRole('button', { name: 'Cambiar plan' }).click({ timeout: 120_000 });
+    await page.getByRole('dialog', { name: 'Cambia de plan' }).getByRole('button', { name: 'Pasarme a Estudio' }).click();
+    await expect(dialogo(page)).toBeInViewport({ ratio: 1 });
+    await rellenar(page, 'Ana Ejemplo', '12345678Z');
+    await expect(page).toHaveURL(/checkout\.stripe\.com/);
+    expect(pedidos[1]).toMatchObject({ plan: 'ESTUDIO', datosFiscales: { nif: '12345678Z' } });
+  });
+}

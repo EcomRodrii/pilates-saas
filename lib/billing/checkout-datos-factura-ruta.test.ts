@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import https from 'node:https';
 
 // Antes de abrir un pago NUEVO en real hacen falta nombre fiscal y NIF. POST real de /api/billing/checkout con la base
 // inventada y Stripe sustituido en memoria: ningún cargo ni llamada a Stripe es posible. Identificadores ficticios.
@@ -17,6 +18,9 @@ let stripeHecho: { que: string; con: unknown }[];
 let abiertas: Fila[];
 let suscripciones: Fila[];
 let falla: 'nombre' | 'nif' | null;
+
+// El cliente de Stripe en Node sale por `https`, no por `fetch`: se corta también, por si la ruta usara un método sin sustituir.
+https.request = (() => { throw new Error('Stripe cortado en la prueba'); }) as typeof https.request;
 
 const responder = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
