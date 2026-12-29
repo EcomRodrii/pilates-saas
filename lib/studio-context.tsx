@@ -34,7 +34,7 @@ import {
   dbRegistrarConsentimientoMarketing,
   dbPonerExcepcion, dbQuitarExcepcion,
   dbUpsertMandatoSepa, dbCancelarMandatoSepa,
-  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde,
+  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde, dbComprobarAlcanceSerie,
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
@@ -580,7 +580,7 @@ interface StudioContextValue {
     fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
     antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
   ) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
-  editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }) => Promise<ResultadoEscritura & { count?: number }>;
+  editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }, confirmadas: readonly string[]) => Promise<ResultadoEscritura & { count?: number }>;
   cancelarSesionesConAviso: (sesiones: Sesion[]) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   asignarInstructoraASesiones: (ids: string[], instructorId: string | null) => Promise<ResultadoEscritura>;
   cancelarSerieDesde: (sesionId: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
@@ -3947,7 +3947,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function editarSerieDesde(
     sesionId: string,
     changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string },
+    confirmadas: readonly string[],
   ): Promise<ResultadoEscritura & { count?: number }> {
+    // La base cambia todas las clases de la serie desde esta, estén o no en memoria: si no son las confirmadas, no se toca.
+    const alcance = await dbComprobarAlcanceSerie(getCurrentStudioId(), sesionId, confirmadas);
+    if (!alcance.ok) {
+      resetDatosPilates(); // para que la próxima vista previa cuente lo que hay
+      return alcance;
+    }
     const objetivo = sesionesDeSerieDesde(sesionId);
     if (objetivo.length === 0) return { ok: true };
     const uniformes = {

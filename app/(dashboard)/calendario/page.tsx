@@ -1345,7 +1345,7 @@ export default function Calendario() {
   // «Guardar esta y las siguientes» ya no guarda al pulsarlo: primero enseña qué va
   // a pasar (a cuántas alumnas se avisa, plazas fijas, lista de espera…) y guarda
   // al confirmar. Los datos son los mismos que ya tiene el panel en pantalla.
-  const [impactoSerie, setImpactoSerie] = useState<{ desdeId: string; impacto: ImpactoEdicionSerie; cambios: CambioVisible[]; desdeTexto: string } | null>(null);
+  const [impactoSerie, setImpactoSerie] = useState<{ desdeId: string; ids: string[]; impacto: ImpactoEdicionSerie; cambios: CambioVisible[]; desdeTexto: string } | null>(null);
   // Editar «esta y las siguientes» pone la hora nueva también a esta: si es la
   // de hoy y esa hora ya pasó, quedaría en el pasado con sus reservas (y el cron
   // de plantones las daría por no venidas). Las siguientes son de otras semanas.
@@ -1374,12 +1374,12 @@ export default function Calendario() {
     if (impacto.cambian.aforo > 0) cambios.push({ etiqueta: 'Aforo', desde: String(base.aforoMaximo), a: String(form.aforoMaximo) });
     if (impacto.cambian.notas > 0) cambios.push({ etiqueta: 'Notas', desde: '', a: form.notas ? 'se actualizan' : 'se quitan' });
     setImpactoSerie({
-      desdeId, impacto, cambios,
+      desdeId, ids: tramoDeLaSerie(desdeId).map(s => s.id), impacto, cambios,
       desdeTexto: fechaLargaEstudio(new Date(impacto.primeraISO ?? base.inicio)),
     });
   }
 
-  async function editarSerie(desdeId: string) {
+  async function editarSerie(desdeId: string, confirmadas: string[]) {
     if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     // Otra vez al confirmar: entre pedir la confirmación y darle pueden pasar minutos.
     if (serieAlPasado(desdeId)) { showToastError(MENSAJE_HORA_PASADA); return; }
@@ -1397,8 +1397,8 @@ export default function Calendario() {
       notas: form.notas || null,
       horaInicio: form.horaInicio,
       horaFin: form.horaFin,
-    });
-    if (!guardado.ok) { showToastError(guardado.error); return; }
+    }, confirmadas);
+    if (!guardado.ok) { showToastError(guardado.error); void refrescarVista(); return; }
     invalidarHorario();
     if (guardado.count != null && guardado.count !== n) {
       Sentry.captureMessage('[calendario] editar_serie_desde: filas afectadas no coinciden con las esperadas', {
@@ -3873,7 +3873,7 @@ export default function Calendario() {
           desdeTexto={impactoSerie.desdeTexto}
           guardando={guardandoSesion}
           onClose={() => setImpactoSerie(null)}
-          onConfirm={() => { void editarSerie(impactoSerie.desdeId).finally(() => setImpactoSerie(null)); }}
+          onConfirm={() => { void editarSerie(impactoSerie.desdeId, impactoSerie.ids).finally(() => setImpactoSerie(null)); }}
         />
       )}
 

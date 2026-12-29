@@ -188,6 +188,23 @@ test.describe('Editar una serie: primero se ve qué va a pasar', () => {
     expect(c.avisos).toHaveLength(0);
   });
 
+  test('si la base tiene más clases de las confirmadas, no escribe y dice cuántas', async ({ page }) => {
+    const c = await montar(page);
+    await abrirEdicion(page);
+    await page.getByRole('textbox', { name: 'Hora inicio' }).fill('11:00');
+    await page.getByRole('textbox', { name: 'Hora fin' }).fill('11:50');
+    await page.getByRole('button', { name: 'Guardar esta y las siguientes' }).click();
+    // La serie creció después de abrir el panel (renovación, otro dispositivo): 6 en la base, 4 en pantalla.
+    await page.route('**/rest/v1/sesiones**', route => new URL(route.request().url()).searchParams.get('select') === 'id'
+      ? json(route, [1, 2, 3, 4, 5, 6].map(i => ({ id: `ses-${i}` })))
+      : route.fallback());
+    await page.getByTestId('dialogo-impacto-serie').getByTestId('confirmar-serie').click();
+
+    await expect(page.getByText(/hay 6 clases desde esa fecha y aquí salían 4/)).toBeVisible();
+    expect(c.rpc).toHaveLength(0);
+    expect(c.avisos).toHaveLength(0);
+  });
+
   test('sin hora no se puede guardar, y se dice por qué', async ({ page }) => {
     const c = await montar(page);
     await abrirEdicion(page);
