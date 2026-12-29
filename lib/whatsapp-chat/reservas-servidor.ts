@@ -93,7 +93,8 @@ const sinTabla = (e: { code?: string }) => e.code === '42P01' || e.code === 'PGR
 
 /**
  * La baja que escribe la persona. Si Meta no manda su BSUID, el vínculo no se puede buscar por el contacto: se retiran los de
- * las fichas que tienen ese número (de más, nunca de menos; volver a unirlo es un enlace).
+ * las fichas que hoy tienen ese número (puede retirar de más; volver a unirlo es un enlace). Si la ficha ya cambió de teléfono no se
+ * encuentra, y por eso ahí no se le asegura nada.
  */
 export async function retirarPorBaja(admin: SupabaseClient, studioId: string, c: Contacto): Promise<void> {
   await anularPorAvisoDeMeta(admin, studioId, refsDeBusqueda(c));
@@ -421,7 +422,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
       await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, [
         { t: 'texto', texto: e.contacto.bsuid
           ? 'Hecho. Este WhatsApp ya no está unido a tu ficha.'
-          : 'He anotado tu baja. Si vuelvo a reconocerte por aquí, avisa al estudio.' },
+          : 'He recibido tu baja, pero no puedo confirmar que esté aplicada: pídesela también al estudio.' },
       ]);
       return;
     }
