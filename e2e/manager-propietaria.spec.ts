@@ -32,7 +32,8 @@ test('el título deja saltar entre las secciones del estudio, y lo cobrado de In
   await page.goto('/manager/informes');
   await page.getByRole('link', { name: 'Cobrado este mes' }).click();
   await expect(page).toHaveURL(/\/manager\/cobros$/);
-  await page.getByRole('button', { name: 'Atrás' }).click();
+  // Cobros es una pestaña de la barra: no lleva «Atrás» propio.
+  await page.goBack();
   await expect(page).toHaveURL(/\/manager\/informes$/);
   await page.goto('/manager/equipo');
   await page.getByRole('button', { name: 'Equipo', exact: true }).click();

@@ -24,7 +24,7 @@ const enlaces = async (page: Page) => (await secciones(page).getByRole('link').a
 const POR_ROL: Array<{ rol: Rol; barra: string[]; menu: string[] }> = [
   { rol: 'PROPIETARIO', barra: ['Hoy', 'Calendario', 'Clientes', 'Cobros', 'Más'], menu: ['Equipo', 'Membresías', 'Informes', 'Configuración', 'Modo kiosco'] },
   { rol: 'MANAGER', barra: ['Hoy', 'Calendario', 'Clientes', 'Más'], menu: ['Equipo', 'Membresías', 'Configuración', 'Modo kiosco'] },
-  { rol: 'RECEPCION', barra: ['Llegadas', 'Calendario', 'Clientes', 'Cobros', 'Más'], menu: ['Membresías', 'Configuración', 'Modo kiosco'] },
+  { rol: 'RECEPCION', barra: ['Llegadas', 'Calendario', 'Clientes', 'Más'], menu: ['Membresías', 'Configuración', 'Modo kiosco'] },
   { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], menu: [] },
 ];
 

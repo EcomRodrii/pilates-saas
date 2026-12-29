@@ -31,8 +31,9 @@ export function pestanasDe({ rol, capacidades: { llegadas, clientes, equipo } }:
     { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, busca: 'inicio' },
     { href: '/manager/agenda', texto: equipo ? 'Calendario' : 'Agenda', Icono: CalendarDays, busca: 'agenda horario clases' },
     ...(clientes || rol === 'INSTRUCTOR' ? [{ href: '/manager/clientes', texto: 'Clientes', Icono: Users }] : []),
-    // La misma puerta que el panel: quien no puede abrir Cobros no lo ve.
-    ...(puedeVer(rol, '/cobros') ? [{ href: '/manager/cobros', texto: 'Cobros', Icono: Wallet, busca: 'cobrar deudas recibos' }] : []),
+    // La misma puerta que el panel: quien no puede abrir Cobros no lo ve. Recepción tampoco: su barra no cambia
+    // (cobra desde «Te deben» y la ficha) hasta que se decida ofrecérselo.
+    ...(puedeVer(rol, '/cobros') && !llegadas ? [{ href: '/manager/cobros', texto: 'Cobros', Icono: Wallet, busca: 'cobrar deudas recibos' }] : []),
     { href: MENU_MANAGER, texto: 'Más', Icono: Menu },
   ];
 }
