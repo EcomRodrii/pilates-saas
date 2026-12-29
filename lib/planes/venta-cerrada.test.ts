@@ -151,6 +151,18 @@ test('catálogo público: cerrada llega sin poder comprarse, a cualquiera y a qu
   assert.equal(elegidos, n, 'todos los casos enseñan «El más elegido»');
 });
 
+test('cerrar la venta se nota en la petición siguiente, sin esperar al minuto del catálogo; abrirla, también', async () => {
+  const { fetchPublicStudioData } = await import('../db/supabase-data-admin.ts');
+  for (const liviano of [true, false]) {
+    estudioId = `e-minuto-${liviano}`; // El mismo estudio en las tres: la segunda y la tercera salen del catálogo guardado.
+    for (const estado of [true, false, true]) {
+      abierta = estado;
+      const d = await fetchPublicStudioData(estudioId, undefined, { liviano }) as unknown as { planesTarifa: PlanTarifa[] };
+      assert.deepEqual(ids(catalogoTienda(d.planesTarifa, [], [])), estado ? ids([COMBINADO, ...NORMALES]) : ids(NORMALES), `venta=${estado} liviano=${liviano}`);
+    }
+  }
+});
+
 test('todo el que ofrece tarifas desde la base pasa por la misma regla', () => {
   const leer = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
   for (const f of ['app/api/pos/catalogo/route.ts', 'app/api/public/opciones-clase/route.ts', 'app/api/v1/tarifas/route.ts', 'lib/onboarding/puede-reservar-servidor.ts',
