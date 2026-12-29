@@ -906,8 +906,9 @@ test('su bono de la lista de espera ya entregado, cancelado o devuelto, el de la
       if (caso === 'entregado' || caso === 'devuelto') bono.status = 'succeeded';
       if (caso === 'devuelto') bono.devuelto = true;
       if (caso === 'entregado') e.db.tablas.recibos.push({ id: `rec-web-${bono.id.replace(/^pi_(test_)?/, '')}`, studio_id: STUDIO });
+      const comoEstaba = bono.status;
       const b = await claseSinEntrar(e, via);
-      assert.equal(b.status, 200, `${caso}\n${b.detalle}`);
+      assert.deepEqual([b.status, bono.status], [200, comoEstaba], `${caso}: puede pagar y el bono no se toca\n${b.detalle}`);
     }
   }
 });
@@ -958,6 +959,10 @@ test('⚠️ P0 · los dos a la vez, el bono de la lista de espera con su sesió
           assert.ok(otra, caso);
           assert.ok(pagables(e).length <= 1, caso);
           for (const x of [fuera, otra]) assert.ok([200, 409].includes(x.status), caso);
+          // Y ninguna se queda sin poder pagar: el turno queda libre y, si se rechazaron las dos, al reintentar una paga.
+          assert.ok(turnos(e).every(x => x === null), `${caso}: turno sin soltar`);
+          if (!pagables(e).length && (await clase()).status !== 200) assert.equal((await bono()).status, 200, `${caso}: al reintentar`);
+          assert.equal(pagables(e).length, 1, `${caso}: al terminar, uno`);
         }
       }
     }
