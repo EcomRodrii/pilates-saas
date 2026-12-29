@@ -23,7 +23,7 @@ async function preparar(
     id: 'studio-test', nombre: 'Pilates Centro', slug: 'pilates-centro', owner_auth_user_id: 'auth-e2e-duena',
     plan: 'ESTUDIO', subscription_status: 'active', moneda: 'EUR', iva_por_defecto: 21,
   }));
-  const envios: { campos: Record<string, unknown> }[] = [];
+  const envios: { campos: Record<string, unknown>; conoceBotonContraste?: boolean }[] = [];
   const escriturasStudio: Record<string, unknown>[] = [];
   await page.route((u) => u.pathname.startsWith('/rest/v1/studios'), async (r) => {
     if (r.request().method() === 'PATCH') {
@@ -34,7 +34,7 @@ async function preparar(
   });
   await page.route((u) => u.pathname === '/api/theme', (r) => json(r, { ...DEFAULT_THEME, primary: '#666DCC', ...(sinActivar ? {} : { appAlumnaServidor: 1 }) }));
   await page.route((u) => u.pathname === '/api/theme/publish', async (r) => {
-    const cuerpo = r.request().postDataJSON() as { campos: Record<string, unknown> };
+    const cuerpo = r.request().postDataJSON() as { campos: Record<string, unknown>; conoceBotonContraste?: boolean };
     envios.push(cuerpo);
     const res = publicar(cuerpo);
     return json(r, res.cuerpo, res.status);
@@ -127,6 +127,8 @@ test.describe('Apariencia de tu app', () => {
     expect(envios[0].campos).toEqual({
       appAlumna: { estilo: 'arena', tipografia: 'serena', marca: 'suave', boton: 'tinta', encuadre: null },
     });
+    // Sin este indicador el servidor trataría al editor actual como una pestaña anterior.
+    expect(envios[0].conoceBotonContraste).toBe(true);
   });
 
   test('elegir Carbón y «Publicar»: la vista previa lee los colores oscuros y el tema viaja', async ({ page }) => {

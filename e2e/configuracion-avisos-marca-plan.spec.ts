@@ -201,6 +201,7 @@ test.describe('Avisos, marca, tu panel y tu plan, dentro de Configuración', () 
     await expect.poll(() => publicaciones.length).toBe(1);
     expect(publicaciones[0]).toEqual({
       campos: { faviconUrl: expect.stringMatching(/\/storage\/v1\/object\/public\/avatars\/favicon-borrador-studio-test\?v=\d+$/) },
+      conoceBotonContraste: true,
     });
     await expect(page.getByText('Favicon aplicado')).toBeVisible();
     await expect(page.getByRole('button', { name: /Cambiar favicon/ })).toBeVisible();
@@ -214,7 +215,7 @@ test.describe('Avisos, marca, tu panel y tu plan, dentro de Configuración', () 
     await expect.poll(() => publicaciones.length).toBe(2);
     // Solo el color tocado: el servidor lo publica encima de lo publicado, así
     // que el favicon ni viaja ni se pisa, y el borrador no se reescribe.
-    expect(publicaciones[1]).toEqual({ campos: { primary: '#224466' } });
+    expect(publicaciones[1]).toEqual({ campos: { primary: '#224466' }, conoceBotonContraste: true });
     expect(borradores()).toBe(0);
     await expect(page.getByText('Guardado. Tus clientes ya ven tu app así.')).toBeVisible();
     // Y el favicon sigue puesto: la fila de Marca lo dice.

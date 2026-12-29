@@ -72,7 +72,7 @@ test('lo que se edita se ve en la vista previa y «Guardar» publica solo eso', 
   expect(peticiones.map((p) => `${p.metodo} ${p.url}`)).toEqual([
     'POST /api/theme/publish', 'PUT /api/portal-bloques', 'POST /api/portal-bloques/publish',
   ]);
-  expect(peticiones[0]!.cuerpo).toEqual({ campos: { reservarTitular: 'Tu primera clase' } });
+  expect(peticiones[0]!.cuerpo).toEqual({ campos: { reservarTitular: 'Tu primera clase' }, conoceBotonContraste: true });
 });
 
 test('un clic en la vista previa selecciona la sección', async ({ page }) => {
@@ -142,7 +142,7 @@ test('Preferencias guarda el título para buscadores, y solo al pulsar Guardar',
   await page.screenshot({ path: 'test-results/preferencias-web.png', fullPage: true });
   await seo.getByRole('button', { name: 'Guardar' }).click();
   await expect(pantalla.getByText('Guardado.')).toBeVisible();
-  expect(peticiones[0]!.cuerpo).toEqual({ campos: { seoTitulo: 'Pilates en Marbella' } });
+  expect(peticiones[0]!.cuerpo).toEqual({ campos: { seoTitulo: 'Pilates en Marbella' }, conoceBotonContraste: true });
 });
 
 test('«atrás» del navegador pregunta si hay cambios sin guardar', async ({ page }) => {
