@@ -1,0 +1,88 @@
+// Devolver en la Caja una venta con un bono o una cuota ya entregados (migr 20261229113000_devolver_bono_en_caja),
+// contra una base de datos real:
+//  · sin usar: se apunta la devolución entera y la compra queda anulada y a cero, sea bono, bono combinado o cuota;
+//  · empezado: se rechaza en el cálculo previo, que va ANTES de devolver el dinero, y también al apuntarla. Nada cambia;
+//  · devolver dos veces, o dos a la vez, devuelve una.
+//
+// Se llama con `admin` (service_role), como `/api/pos/devolucion`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+let contador = 0;
+const idUnico = (prefijo: string) => `${prefijo}-db-${process.pid}-${Date.now()}-${contador++}`;
+const bien = <T>(r: { data: T; error: { message: string } | null }, que: string) => { assert.ok(!r.error, `${que}: ${r.error?.message}`); return r.data; };
+
+type Clase = 'normal' | 'combinado' | 'cuota';
+
+/** Una venta de la Caja ya entregada, como la deja `entregarVentaPOS`: su compra existe y la línea la señala. */
+async function vendido(studio: StudioFixture, clase: Clase, usadas = 0) {
+  const socioId = await crearSocia(admin, studio.studioId);
+  const [planId, susId, ventaId] = [idUnico('plan'), idUnico('sus'), idUnico('vpos')];
+  const tipos = [idUnico('tc'), idUnico('tc')];
+  bien(await admin.from('tipos_clase').insert(tipos.map((id, i) => ({ id, studio_id: studio.studioId, nombre: `Tipo ${i}` }))), 'tipos');
+  if (clase === 'combinado') bien(await admin.from('studios').update({ bonos_combinados_activo: true, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: true }).eq('id', studio.studioId), 'venta abierta');
+  bien(await admin.from('planes_tarifa').insert({
+    id: planId, studio_id: studio.studioId, nombre: 'Mix 4', precio: 69, tipo: clase === 'cuota' ? 'MENSUAL' : 'BONO', activo: true,
+    ...(clase === 'cuota' ? {} : { sesiones: 4, validez_dias: 30 }),
+    ...(clase === 'combinado' ? { reparto_sesiones: tipos.map((t, i) => ({ id: `g${i + 1}`, sesiones: 2, tipos: [t] })) } : {}),
+  }), 'tarifa');
+  bien(await admin.rpc('registrar_venta_pos', {
+    p_venta_id: ventaId, p_studio_id: studio.studioId, p_socio_id: socioId, p_lineas: [{ tipo: 'PLAN', referenciaId: planId, cantidad: 1 }],
+    p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'EFECTIVO', p_caja_id: null,
+    p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: 69, p_idempotencia_clave: null,
+    p_estado_inicial: 'PAGADA', p_notas: null,
+  }), 'venta');
+  bien(await admin.from('suscripciones').insert({
+    id: susId, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA', fecha_inicio: '2026-12-01',
+    fecha_fin: '2026-12-31', sesiones_restantes: clase === 'cuota' ? null : 4,
+  }), 'compra');
+  bien(await admin.from('ventas_pos_lineas').update({ suscripcion_id: susId }).eq('venta_id', ventaId), 'línea entregada');
+  if (usadas) bien(await admin.from('suscripciones').update({ sesiones_restantes: 4 - usadas }).eq('id', susId), 'uso');
+  const devolver = (simular: boolean) => admin.rpc('devolver_venta_pos', {
+    p_devolucion_id: idUnico('dev'), p_venta_id: ventaId, p_studio_id: studio.studioId, p_lineas: null, p_motivo: 'prueba',
+    p_caja_id: null, p_por: studio.authUserId, p_por_nombre: 'Prueba', p_simular: simular,
+  });
+  const como = async () => {
+    const s = bien(await admin.from('suscripciones').select('estado, sesiones_restantes, bolsas').eq('id', susId).single(), 'leer compra')!;
+    const v = bien(await admin.from('ventas_pos').select('importe_devuelto, devuelta_en').eq('id', ventaId).single(), 'leer venta')!;
+    const bolsas = s.bolsas as { restantes: number }[] | null;
+    return { estado: s.estado, quedan: s.sesiones_restantes, bolsas: bolsas?.map((b) => b.restantes) ?? null, devuelto: Number(v.importe_devuelto ?? 0), entera: v.devuelta_en !== null };
+  };
+  return { devolver, como };
+}
+
+async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
+  const studio = await crearStudioConPropietaria(admin);
+  try { await prueba(studio); } finally { await limpiarFixtures(admin, [studio]); }
+}
+
+for (const clase of ['normal', 'combinado', 'cuota'] as const) {
+  test(`${clase} sin usar: se devuelve entero y la compra queda anulada`, () => conEstudio(async (studio) => {
+    const { devolver, como } = await vendido(studio, clase);
+    const antes = await como();
+    const previo = bien(await devolver(true), 'cálculo previo') as { r_importe_devuelto: number; r_es_total: boolean }[];
+    assert.deepEqual([Number(previo[0].r_importe_devuelto), previo[0].r_es_total], [69, true]);
+    assert.deepEqual(await como(), antes, 'el cálculo previo no escribe');
+    bien(await devolver(false), 'devolución');
+    assert.deepEqual(await como(), { estado: 'CANCELADA', quedan: 0, bolsas: clase === 'combinado' ? [0, 0] : null, devuelto: 69, entera: true });
+    assert.match((await devolver(false)).error?.message ?? '', /NADA_QUE_DEVOLVER/);
+  }));
+}
+
+test('empezado: se dice antes de devolver el dinero, y nada cambia', () => conEstudio(async (studio) => {
+  const { devolver, como } = await vendido(studio, 'normal', 1);
+  const antes = await como();
+  for (const simular of [true, false]) assert.match((await devolver(simular)).error?.message ?? '', /BONO_YA_EMPEZADO:Mix 4:1/, `simular=${simular}`);
+  assert.deepEqual(await como(), antes);
+}));
+
+test('dos a la vez: se devuelve una', () => conEstudio(async (studio) => {
+  const { devolver, como } = await vendido(studio, 'combinado');
+  const r = await Promise.all([devolver(false), devolver(false)]);
+  assert.equal(r.filter((x) => !x.error).length, 1);
+  assert.equal((await como()).devuelto, 69);
+}));
