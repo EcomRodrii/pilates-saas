@@ -1,7 +1,7 @@
 'use client';
 
 // Piezas compartidas por el único editor (App, Widgets y Página de reservas).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ExternalLink, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import { acentoElegidoFiel, colorCorregido, colorDelBoton, type AparienciaApp } 
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
 import { pintarBorrador } from '@/lib/apariencia/borrador-en-marco';
 import { MENSAJE_BANNER, MENSAJE_BANNER_LISTO, type BannerApp } from '@/lib/banner-app';
+import { MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, type ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { Segmentado } from './segmentado';
 export { Segmentado };
@@ -103,10 +104,26 @@ function AvisoPaginaOculta() {
   );
 }
 
-export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner, fondo = '#F1F1F3' }: {
+/** Manda un borrador a la app del marco, y otra vez cuando ella avisa de que ya lo está esperando. */
+function useMandarAlMarco(ref: RefObject<HTMLIFrameElement | null>, tipo: string, tipoListo: string, campo: string, valor: unknown) {
+  useEffect(() => {
+    if (valor === undefined) return;
+    const enviar = () => ref.current?.contentWindow?.postMessage({ tipo, [campo]: valor }, window.location.origin);
+    const oir = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.source === ref.current?.contentWindow && e.data?.tipo === tipoListo) enviar();
+    };
+    window.addEventListener('message', oir);
+    enviar();
+    return () => window.removeEventListener('message', oir);
+  }, [ref, tipo, tipoListo, campo, valor]);
+}
+
+export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner, contenido, fondo = '#F1F1F3' }: {
   slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
   /** El banner sin guardar; sin esta prop la app enseña el publicado. */
   banner?: BannerApp | null;
+  /** El mensaje y las tarjetas que se están editando, antes de guardarlos. */
+  contenido?: ContenidoEnBorrador;
   /** El color que se ve mientras carga el marco: el del estilo elegido, no un pantallazo blanco. */
   fondo?: string;
 }) {
@@ -114,17 +131,9 @@ export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOc
   const [cargando, setCargando] = useState(true);
   // El borrador se repinta en cada cambio; al cargar (o recargar) la app, en `onLoad`.
   useEffect(() => { pintarBorrador(ref.current, css); }, [css]);
-  // El banner no es CSS: se manda a la app del marco, y otra vez cuando ella avisa de que ya lo está esperando.
-  useEffect(() => {
-    if (banner === undefined) return;
-    const enviar = () => ref.current?.contentWindow?.postMessage({ tipo: MENSAJE_BANNER, banner }, window.location.origin);
-    const oir = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && e.source === ref.current?.contentWindow && e.data?.tipo === MENSAJE_BANNER_LISTO) enviar();
-    };
-    window.addEventListener('message', oir);
-    enviar();
-    return () => window.removeEventListener('message', oir);
-  }, [banner]);
+  // El banner y el contenido del Inicio no son CSS: se mandan a la app del marco.
+  useMandarAlMarco(ref, MENSAJE_BANNER, MENSAJE_BANNER_LISTO, 'banner', banner);
+  useMandarAlMarco(ref, MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, 'contenido', contenido);
   // Cambiar de pantalla o recargar monta un iframe nuevo: se funde para que no
   // dé el salto de blanco → app.
   // eslint-disable-next-line react-hooks/set-state-in-effect

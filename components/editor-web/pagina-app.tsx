@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useEditorComun } from './contexto-editor';
+import type { ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
 import { hrefEditor, seccionDe, origenDe, estadoSinNext, type SeccionApp } from '@/lib/editor-web/navegacion';
 import dynamic from 'next/dynamic';
 import { useRol } from '@/lib/permisos';
@@ -94,7 +95,11 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
     [b, publicado],
   );
   // Lo de «Contenido del inicio» se guarda al momento: la app del marco se vuelve a pedir para enseñarlo.
-  const huellaContenido = JSON.stringify([bannersPortal, contenidoPortal, studio?.appMuestraProgreso, studio?.appPideValoracion]);
+  // Con el editor nuevo, tarjetas y mensaje llegan al marco como borrador y no hace falta recargarlo.
+  const [contenidoVista, setContenidoVista] = useState<ContenidoEnBorrador>();
+  // Fuera de «Contenido del inicio» el borrador se sigue viendo, pero la app no baja hasta él.
+  const contenidoEnApp = useMemo(() => (contenidoVista && seccion !== 'inicio' ? { ...contenidoVista, foco: undefined } : contenidoVista), [contenidoVista, seccion]);
+  const huellaContenido = JSON.stringify([contenidoNuevo ? null : [bannersPortal, contenidoPortal], studio?.appMuestraProgreso, studio?.appPideValoracion]);
   const huellaVista = useRef<string | null>(null);
   const [versionContenido, setVersionContenido] = useState(0);
   useEffect(() => {
@@ -188,7 +193,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
           {inicioVisitado && (
             <div hidden={seccion !== 'inicio'} className="@container/config space-y-5">
               <SeccionesDelInicio />
-              {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} /> : <TabDescubre />}
+              {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} onVista={setContenidoVista} /> : <TabDescubre />}
             </div>
           )}
           {!soloContenido && b && <>
@@ -318,8 +323,8 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
     >
       <div className="w-full overflow-y-auto p-3">
         <div className="flex justify-center">
-          {b ? <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version + versionContenido} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} banner={b.banner} fondo={estiloPorId(b.app.estilo).background} />
-            : soloContenido && <VistaPrevia slug={slug} css="" recarga={versionContenido} pantalla={pantalla} onPantalla={setPantalla} />}
+          {b ? <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version + versionContenido} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} banner={b.banner} contenido={contenidoEnApp} fondo={estiloPorId(b.app.estilo).background} />
+            : soloContenido && <VistaPrevia slug={slug} css="" recarga={versionContenido} pantalla={pantalla} onPantalla={setPantalla} contenido={contenidoEnApp} />}
         </div>
       </div>
     </Marco>

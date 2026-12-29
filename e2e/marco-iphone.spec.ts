@@ -25,6 +25,15 @@ test('«Apariencia de tu app»: la app real va dentro del iPhone, a 402 × 874, 
 
   const marco = page.getByTestId('iphone-pantalla').first();
   await expect(marco.getByTestId('iphone-isla')).toBeVisible();
+  await expect(marco.getByTestId('iphone-estado')).toContainText('9:41');
+  await expect(marco.getByTestId('iphone-indicador')).toBeVisible();
+  // La pantalla es la de un iPhone 17 (402 × 874) y la isla, 126 × 37 puntos: a la misma escala.
+  const p = (await marco.boundingBox())!;
+  const isla = (await marco.getByTestId('iphone-isla').boundingBox())!;
+  expect(p.width / p.height).toBeCloseTo(402 / 874, 2);
+  expect(isla.width / p.width).toBeCloseTo(126 / 402, 2);
+  expect(isla.height / p.width).toBeCloseTo(37 / 402, 2);
+  expect(isla.x + isla.width / 2).toBeCloseTo(p.x + p.width / 2, 0);
   const iframe = page.locator('iframe[title="Vista previa de la app de tus clientes"]');
   const medida = await iframe.evaluate((el) => ({ w: (el as HTMLIFrameElement).offsetWidth, h: (el as HTMLIFrameElement).offsetHeight }));
   expect(medida).toEqual({ w: 402, h: 874 });

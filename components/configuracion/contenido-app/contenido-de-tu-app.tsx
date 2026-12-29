@@ -25,7 +25,7 @@ import { subirBannerEstudio, eliminarBannerEstudio } from '@/lib/portal-storage'
 import { esUrlImagenValida } from '@/lib/imagen-url';
 import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import { cn, hoyEnEstudio } from '@/lib/utils';
-import { tarjetasDescubre } from '@/lib/student/descubre';
+import { tarjetasEnVista, type ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
 import { mensajeParaLaApp } from '@/lib/student/mensaje-destacado';
 import {
   MAX_MENSAJE, PANTALLAS_APP, PANTALLA_POR_DEFECTO, avisoComoMensaje, enOrden, estadoTarjeta, llevaA, modoEnlace,
@@ -38,7 +38,7 @@ import { BOTON_VIVO, fondoVistaMovil } from '@/components/dashboard/vivo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { useGuardadoDiferido } from '@/components/theme/usar-guardado-diferido';
-import { VistaAppMovil, type TarjetaEnVista } from './vista-app-movil';
+import { VistaAppMovil } from './vista-app-movil';
 
 type Pildora = 'tarjetas' | 'mensaje';
 type Avisar = (texto: string | null) => void;
@@ -616,7 +616,11 @@ function EditorMensaje({ guardado, borrador, onBorrador, estado, onGuardar, onQu
 
 // ── La pantalla ──────────────────────────────────────────────────────────────
 
-export function ContenidoDeTuApp({ enEditor = false, onPendiente }: { enEditor?: boolean; onPendiente?: (valor: boolean) => void }) {
+export function ContenidoDeTuApp({ enEditor = false, onPendiente, onVista }: {
+  enEditor?: boolean; onPendiente?: (valor: boolean) => void;
+  /** Lo que se está editando, para pintarlo en la app de la vista previa antes de guardarlo. */
+  onVista?: (vista: ContenidoEnBorrador) => void;
+}) {
   const { rol } = usePermisos();
   const {
     studio, bannersPortal, novedadesEstudio, contenidoPortal,
@@ -717,20 +721,17 @@ export function ContenidoDeTuApp({ enEditor = false, onPendiente }: { enEditor?:
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
+  const enVista = hoy ? tarjetasEnVista(tarjetas, editando, hoy) : [];
+  const mensajeEnVista = pildora === 'mensaje' ? mensajeParaLaApp(borrador) : mensajeGuardado;
+  const huellaVista = JSON.stringify({ mensaje: mensajeEnVista, tarjetas: enVista, foco: pildora } satisfies ContenidoEnBorrador);
+  useEffect(() => { onVista?.(JSON.parse(huellaVista) as ContenidoEnBorrador); }, [onVista, huellaVista]);
+
   // Misma puerta que la RLS de las dos tablas (PROPIETARIO/MANAGER): la UI no es el
   // límite, pero no se enseña un editor que el servidor va a rechazar.
   if (rol !== 'PROPIETARIO' && rol !== 'MANAGER') {
     return <p className="text-[13px] text-muted-foreground">Solo la cuenta titular y gerencia pueden publicar contenido en la app de los clientes.</p>;
   }
 
-  const enVista: TarjetaEnVista[] = hoy ? tarjetas.flatMap(t => {
-    const sale = estadoTarjeta(t, hoy).sale;
-    if (!sale && t.id !== editando) return [];
-    // La que se edita se pinta aunque hoy no salga (oculta, fuera de fechas): con su foto, sin fechas.
-    const [real] = tarjetasDescubre([{ ...t, fechaInicio: null, fechaFin: null }], hoy);
-    return [{ id: t.id, t: real ?? null, titulo: t.titulo ?? '', editando: t.id === editando, sale }];
-  }) : [];
-  const mensajeEnVista = pildora === 'mensaje' ? mensajeParaLaApp(borrador) : mensajeGuardado;
   const pie = pildora === 'mensaje'
     ? (mensajeParaLaApp(borrador) !== mensajeGuardado ? 'Así quedará al guardarlo: arriba, debajo de su próxima clase.' : 'El mensaje, arriba, debajo de su próxima clase.')
     : 'Tus tarjetas, al final de su pantalla de inicio. Las ocultas y las que no tienen foto no salen.';
