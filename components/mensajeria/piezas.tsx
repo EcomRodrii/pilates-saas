@@ -386,7 +386,7 @@ export function HiloVista({
           <button
             type="button"
             onClick={() => onCerrar(!cerrada)}
-            className="shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-[11.5px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="max-md:min-h-11 shrink-0 rounded-lg border border-border px-2.5 py-1.5 text-[11.5px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {cerrada ? 'Reabrir conversación' : 'Cerrar conversación'}
           </button>

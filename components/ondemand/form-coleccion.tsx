@@ -114,7 +114,7 @@ export function FormColeccion({ studioId, coleccion, videos, orden, onVolver, on
             <div className="space-y-2 border-t border-border pt-3">
               <input className={campo} placeholder="Busca un cliente" aria-label="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
               {candidatos.map((s) => (
-                <button key={s.id} type="button" className="block w-full rounded-md px-2 py-1 text-left text-sm hover:bg-muted" onClick={() => { setPersonas([...personas, s.id]); setBusca(''); }}>{s.nombre} {s.apellidos}</button>
+                <button key={s.id} type="button" className="max-md:min-h-11 block w-full rounded-md px-2 py-1 text-left text-sm hover:bg-muted" onClick={() => { setPersonas([...personas, s.id]); setBusca(''); }}>{s.nombre} {s.apellidos}</button>
               ))}
               <ul className="flex flex-wrap gap-2">
                 {personas.map((id) => { const s = socios.find((x) => x.id === id); return (

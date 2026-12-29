@@ -171,10 +171,10 @@ export function TabRecompensas({ showToast }: { showToast: MostrarToast }) {
                   {!item.activo && <span className="text-xs font-bold uppercase text-muted-foreground">Inactiva</span>}
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button onClick={() => openEditar(item)} aria-label="Editar recompensa" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground">
+                  <button onClick={() => openEditar(item)} aria-label="Editar recompensa" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground">
                     <Pencil size={14} />
                   </button>
-                  <button onClick={() => setConfirmDel(item)} aria-label="Eliminar recompensa" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive">
+                  <button onClick={() => setConfirmDel(item)} aria-label="Eliminar recompensa" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-muted-foreground hover:text-destructive">
                     <Trash2 size={14} />
                   </button>
                 </div>

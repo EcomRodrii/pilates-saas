@@ -1200,7 +1200,7 @@ export default function EquipoPage() {
           {aviso.deshacer && (
             <button
               onClick={() => { aviso.deshacer?.(); }}
-              className="h-8 px-3.5 rounded-full bg-background/15 text-[12.5px] font-bold hover:bg-background/25 transition-colors"
+              className="max-md:min-h-11 h-8 px-3.5 rounded-full bg-background/15 text-[12.5px] font-bold hover:bg-background/25 transition-colors"
             >
               Deshacer
             </button>

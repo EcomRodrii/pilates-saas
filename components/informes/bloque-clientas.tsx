@@ -123,7 +123,7 @@ export function BloqueClientas({ clientas, nuevas, nuevasAntes, comparacion, sin
           ) : cohortes.every(f => f.empezaron === 0) ? (
             <p className="py-6 text-center text-[13px] text-muted-foreground">Nadie ha empezado en estos seis meses: no hay nada que medir todavía.</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
+            <div data-tabla-ancha className="mt-3 overflow-x-auto">
               <table className="w-full text-[12.5px]">
                 <thead>
                   <tr className="text-left text-[12px] text-muted-foreground">

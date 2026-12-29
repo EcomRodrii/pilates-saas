@@ -183,7 +183,7 @@ export default function Cobros() {
             )}
             <button
               type="button" onClick={() => setNuevoCobro(true)} data-tour="cobros-nuevo"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:brightness-95"
+              className="max-md:min-h-11 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-colors hover:brightness-95"
             >
               <Plus size={15} aria-hidden />Nuevo cobro
             </button>

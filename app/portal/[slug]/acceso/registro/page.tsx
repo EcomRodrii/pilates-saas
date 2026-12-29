@@ -16,7 +16,7 @@ import { catalogo } from '@/lib/student/catalogo';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { Icono } from '@/components/student/ui/Icono';
-import { EntradaEstudio } from '@/components/student/acceso/EntradaEstudio';
+import { CargandoEntrada, EntradaEstudio } from '@/components/student/acceso/EntradaEstudio';
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
@@ -83,10 +83,16 @@ export default function RegistroPage() {
   // pedirle una cuenta que ya tiene.
   const tusDatos = sp.get('firma') === '1' || (autenticado && !abriendoAqui);
 
+  // Hasta la PRIMERA respuesta, solo la espera: con `?firma=1` salía el formulario con el marco antiguo antes de saber
+  // que había sesión. Solo la primera: un corte posterior no desmonta lo que ya se está rellenando.
+  const [resuelta, setResuelta] = useState(!isLoading);
+  if (!isLoading && !resuelta) setResuelta(true);
+  if (!resuelta || (autenticado && socia)) return <CargandoEntrada />;
+
   if (!tusDatos) {
     // Mientras se sabe si hay sesión, nada: la puerta asomaría un instante a
     // quien ya ha entrado y viene a darse de alta en otro estudio.
-    if (isLoading) return <p className="t-meta" role="status" aria-busy>Un momento…</p>;
+    if (isLoading) return <CargandoEntrada />;
     return (
       <PuertaDeEntrada
         titulo={`Únete a ${estudio.nombre}`}
@@ -208,7 +214,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     color: 'var(--accent-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, transition: 'all .2s',
   }) as const;
 
-  if (autenticado && !cuentaLeida) return null;
+  if (autenticado && !cuentaLeida) return <CargandoEntrada />;
 
   const formulario = (
     <form onSubmit={(e) => { e.preventDefault(); void firmarYSeguir(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>

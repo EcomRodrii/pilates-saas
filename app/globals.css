@@ -2749,3 +2749,10 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 html[data-app-manager] :is([data-fuera-manager], a[href^="/suscripcion"], a[href^="/precios"], a[href^="/crear-estudio"], a[href="/configuracion?tab=plan"], a[href^="/network"]) {
   display: none !important;
 }
+
+/* Manager en el teléfono: las tablas anchas se deslizan y la primera columna se queda, para saber de quién es cada cifra. */
+@media (max-width: 767px) {
+  .panel-app[data-shell-nuevo] [data-tabla-ancha] { overscroll-behavior-x: contain; }
+  .panel-app[data-shell-nuevo] [data-tabla-ancha] > table :is(th, td) { padding-left: 8px; padding-right: 8px; }
+  .panel-app[data-shell-nuevo] [data-tabla-ancha] > table tr > :first-child { position: sticky; left: 0; z-index: 1; max-width: 44vw; background: var(--card); }
+}

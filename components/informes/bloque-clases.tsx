@@ -74,7 +74,7 @@ export function BloqueClases({ clases, anterior, comparacion, margenes, nombres 
       {clases.nClases === 0 ? (
         <p className="py-6 text-center text-[13px] text-muted-foreground">No hay clases ya empezadas en este periodo.</p>
       ) : (
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div data-tabla-ancha className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <table className="w-full min-w-[620px] text-[13px]" data-testid="informe-tabla-clases">
             <thead>
               <tr className="text-left text-[12px] text-muted-foreground">

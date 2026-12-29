@@ -55,7 +55,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="-mr-2 shrink-0 rounded-[10px] p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
@@ -70,7 +70,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
           </div>
         </div>
 
-        <div className="bg-card px-5 py-3 shadow-[0_-1px_0_0_var(--border)] sm:px-7">
+        <div className="bg-card px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_0_var(--border)] sm:px-7">
           {errorGuardar && (
             <p role="alert" className="mb-2.5 text-[13px] text-destructive">
               No se ha guardado. {errorGuardar}
