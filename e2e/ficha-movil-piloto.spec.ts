@@ -12,13 +12,13 @@ test.use({
   viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
 });
 
-async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
+async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO', shellNuevo = true) {
   await montar(page);
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo })));
   page.on('request', (r) => {
     if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|notas)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
@@ -55,6 +55,12 @@ test('estudio piloto: la ficha nueva, con todo a mano, a 390 y 320', async ({ pa
   for (const texto of ['Apuntar un contacto', 'Editar sus datos', 'Enviarle el acceso a la app', 'Verificación en dos pasos', 'Anotar un cobro', 'Cambiar su foto', 'Dar de baja']) {
     await expect(hoja.getByRole('button', { name: texto })).toBeVisible();
   }
+  // La hoja tapa lo de detrás: fondo opaco, no transparente.
+  const fondo = await hoja.evaluate((el) => {
+    const capa = [el, ...el.querySelectorAll('*')].find((n) => n.classList.contains('pm-hoja'));
+    return capa ? getComputedStyle(capa).backgroundColor : 'sin hoja';
+  });
+  expect(fondo).toMatch(/^(rgb\(|oklch\([^/]*\)$|oklab\([^/]*\)$|lab\([^/]*\)$|color\([^/]*\)$)/);
   await retratar(page, `${CAPTURAS}/despues-hoja-320.png`);
   await hoja.getByRole('button', { name: 'Cerrar' }).tap();
 
@@ -78,6 +84,16 @@ test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page })
   await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
   await expect(page.getByTestId('ficha-cliente')).toBeVisible();
   await fotos(page, 'antes-ficha');
+});
+
+test('estudio piloto sin el marco nuevo (SHELL_NUEVO apagado): la ficha de siempre, entera y con sus acciones', async ({ page }) => {
+  await abrir(page, 'studio-1', 'PROPIETARIO', false);
+  await expect(page.locator('[data-panel-movil]')).toHaveCount(0);
+  await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
+  await expect(page.getByTestId('ficha-cliente')).toBeVisible();
+  await page.getByRole('button', { name: 'Más acciones' }).first().tap();
+  for (const texto of ['Editar sus datos', 'Anotar un cobro', 'Dar de baja']) await expect(page.getByText(texto, { exact: true }).first()).toBeVisible();
+  await fotos(page, 'piloto-sin-shell-ficha');
 });
 
 // La ficha nueva no reparte permisos: cada rol ve lo que ya veía.

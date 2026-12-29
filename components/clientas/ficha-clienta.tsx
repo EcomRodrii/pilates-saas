@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import Link from 'next/link';
@@ -106,7 +106,7 @@ import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-com
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 import { enTelefono } from '@/lib/gestion/direcciones';
-import { esPilotoPanelMovil } from '@/lib/pilotos';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -220,7 +220,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 }) {
   const rol = useRol();
   const panelNuevo = usePanelNuevo();
-  const telefono = useSyncExternalStore(() => () => {}, enTelefono, () => false);
+  // La misma condición que la hoja de estilos del teléfono: sin el marco nuevo, la ficha de siempre (nunca a medias).
+  const formaMovil = usePanelMovil();
   const [mesesAsistencia, setMesesAsistencia] = useState<6 | 12>(6);
   // Sin esto, una instructora veía «Cobrar» y «Cancelar suscripción»: botones que
   // desde la 0112 la base de datos rechaza. Enseñar un botón que no funciona es
@@ -1346,7 +1347,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
   // ── Teléfono, estudio piloto (solo cambia cómo se ve) ──
   // Los mismos datos, acciones y permisos de arriba; nada de aquí decide quién puede qué.
-  const fichaMovil = telefono && modo === 'pagina' && esPilotoPanelMovil(studio?.id);
+  const fichaMovil = formaMovil && modo === 'pagina';
   const principalMovil = socio.activo === false
     ? (gestionaClientas ? { texto: dandoDeAlta ? 'Dando de alta…' : `Volver a dar${t.lo} de alta`, icono: UserCheck, alPulsar: () => void handleVolverADarDeAlta() } : null)
     : verFinanzas && adeudado > 0 ? { texto: `Ver lo pendiente · ${formatEuro(adeudado)}`, icono: CreditCard, alPulsar: () => setActiveTab('pagos') }

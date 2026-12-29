@@ -17,7 +17,7 @@ export function HojaMovil({ abierta, titulo, alCerrar, pie, children }: {
       label={titulo}
       desdeAbajo
       backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/35"
-      sheetClassName="pm-hoja relative flex max-h-[88dvh] w-full max-w-[40rem] flex-col text-foreground shadow-2xl"
+      sheetClassName="pm-hoja relative flex max-h-[88dvh] w-full max-w-[40rem] flex-col rounded-t-[2rem] bg-card text-foreground shadow-2xl"
     >
       <div className="pm-hoja-cabecera">
         <button type="button" className="pm-redondo" aria-label="Cerrar" onClick={alCerrar}><X size={20} aria-hidden /></button>
