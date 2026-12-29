@@ -24,6 +24,16 @@ export interface ReciboCobrado {
    * efectivo también la pide: si no llega, es avería igual que la de tarjeta.
    */
   facturaPendienteSellar?: boolean | null;
+  /** Instante del cobro (`fechaCobro` es solo el día). */
+  cobradoEn?: string | null;
+}
+
+/** «Facturar automáticamente» de un estudio a lo largo del tiempo (migr 20261229183000). */
+export interface HistorialFacturaAutomatica {
+  /** Desde cuándo se anotan los cambios. Antes de esto no se sabe cómo estaba. */
+  desde: string | null;
+  cambios: { activo: boolean; en: string }[];
+  activoHoy: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,6 +96,55 @@ export function recibosConFacturaAutomaticaAusente(
 ): ReciboCobrado[] {
   return recibosCobradosSinFactura(recibos, idsConFactura)
     .filter(r => emiteFacturaAutomatica(r.metodoCobro) || r.facturaPendienteSellar === true);
+}
+
+/**
+ * ¿Estaba encendido el ajuste en ese instante? `null` = no se puede saber: sin
+ * historial, sin instante de cobro o anterior a lo anotado. Nunca se deduce del
+ * valor de hoy hacia atrás.
+ */
+export function ajusteEncendidoEn(h: HistorialFacturaAutomatica | undefined, instante: string | null | undefined): boolean | null {
+  if (!h?.desde || !instante) return null;
+  const t = Date.parse(instante);
+  if (!(t >= Date.parse(h.desde))) return null;
+  const cambios = [...h.cambios].sort((a, b) => Date.parse(a.en) - Date.parse(b.en));
+  const ultimo = cambios.filter(c => Date.parse(c.en) <= t).pop();
+  if (ultimo) return ultimo.activo;
+  // Antes del primer cambio anotado valía lo contrario de ese cambio.
+  return cambios.length > 0 ? !cambios[0].activo : h.activoHoy;
+}
+
+/**
+ * Sin instante de cobro (transferencia, domiciliación, conciliado tarde: `cobrado_en`
+ * queda vacío a propósito) solo se sabe el día, y el cobro pudo registrarse en
+ * cualquier momento desde entonces. Se afirma algo si desde ese día no hubo ningún cambio.
+ */
+function ajusteSinInstante(h: HistorialFacturaAutomatica | undefined, dia: string | null | undefined): boolean | null {
+  if (!h?.desde || !dia) return null;
+  // Margen de 2 h: `fecha_cobro` es el día en Madrid, que empieza antes que el de UTC.
+  const inicio = Date.parse(`${dia.slice(0, 10)}T00:00:00Z`) - 2 * 3600_000;
+  if (!(inicio >= Date.parse(h.desde))) return null;
+  return h.cambios.some(c => Date.parse(c.en) >= inicio) ? null : h.activoHoy;
+}
+
+/**
+ * Reparte lo que la pregunta 2 da como avería según cómo estaba el ajuste AL
+ * COBRAR. Ninguno deja de ser un cobro sin factura: `recibosCobradosSinFactura`
+ * los sigue contando todos.
+ */
+export function separarPorAjuste(
+  candidatos: ReciboCobrado[],
+  historiales: ReadonlyMap<string, HistorialFacturaAutomatica>,
+): { averia: ReciboCobrado[]; noVerificable: ReciboCobrado[]; ajusteApagado: ReciboCobrado[] } {
+  const reparto = { averia: [] as ReciboCobrado[], noVerificable: [] as ReciboCobrado[], ajusteApagado: [] as ReciboCobrado[] };
+  for (const r of candidatos) {
+    // Marcado como pendiente = se intentó sellar y falló: es avería sin mirar el ajuste.
+    const h = historiales.get(r.studioId);
+    const encendido = r.facturaPendienteSellar === true ? true
+      : r.cobradoEn ? ajusteEncendidoEn(h, r.cobradoEn) : ajusteSinInstante(h, r.fechaCobro);
+    (encendido === null ? reparto.noVerificable : encendido ? reparto.averia : reparto.ajusteApagado).push(r);
+  }
+  return reparto;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
