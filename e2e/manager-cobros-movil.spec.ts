@@ -1,0 +1,57 @@
+import { test, expect, type Page } from '@playwright/test';
+import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
+import { montar as montarPanel, STUDIO_ID, EQUIPO, STUDIO_ROW, UID } from './panel-sembrado';
+
+// Cobros en el teléfono: lo pendiente y lo cobrado arriba, «Cobrar» como única acción a la vista en la ficha de quien debe
+// y el resto en «Más opciones». Las acciones y quién puede usarlas son las de Cobros de siempre. Nada se cobra aquí.
+
+test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test.describe.configure({ timeout: 240_000 });
+
+async function abrir(page: Page, rol: Rol, ruta: string) {
+  await montarPanel(page);
+  await montar(page, { rol, sobreElPanel: { studioId: STUDIO_ID } });
+  if (rol === 'RECEPCION') {
+    await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, owner_auth_user_id: 'otra-persona' }));
+    await page.route('**/rest/v1/instructores**', (r) => json(r, EQUIPO.map((e) => (e.auth_user_id === UID ? { ...e, rol } : e))));
+  }
+  const cobros: string[] = [];
+  page.on('request', (p) => { if (p.method() === 'POST' && /\/api\/(cobros|stripe|recibos)\//.test(p.url())) cobros.push(p.url()); });
+  await page.goto(ruta);
+  return cobros;
+}
+
+for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) for (const ancho of [390, 320]) {
+  test(`${rol} a ${ancho}px: pendiente y cobrado, y la ficha de quien debe con «Cobrar» a la vista`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const cobros = await abrir(page, rol, '/cobros?tab=deudas');
+
+    const resumen = page.getByTestId('linea-resumen-cobros');
+    await expect(resumen).toContainText('Te deben', { timeout: 60_000 });
+    await expect(resumen.getByRole('button', { name: /Te deben/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Nuevo cobro' }).first()).toBeVisible();
+    await cabeDeLado(page, 'pendiente');
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/cobros-${rol}-${ancho}.png`, fullPage: true });
+
+    await resumen.getByRole('button', { name: /Cobrado en/ }).tap();
+    await expect(page).toHaveURL(/tab=cobrado/);
+    await expect(page.getByTestId('cobrado-neto')).toBeVisible();
+    await cabeDeLado(page, 'cobrado');
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/cobros-cobrado-${rol}-${ancho}.png`, fullPage: true });
+
+    await resumen.getByRole('button', { name: /Te deben/ }).tap();
+    await page.locator('[data-deudora="soc-2"]').getByText('Laura').first().tap();
+    const ficha = page.getByTestId('ficha-deudora');
+    await expect(ficha.getByRole('button', { name: /^Cobrar/ }).first()).toBeVisible();
+    await expect(ficha.getByRole('link', { name: 'Escribirle por WhatsApp' })).toHaveCount(0);
+    await ficha.getByRole('button', { name: /Más opciones de cobro/ }).tap();
+    await expect(page.getByRole('menuitem', { name: /Escribirle por WhatsApp/ })).toBeVisible();
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/cobros-ficha-${rol}-${ancho}.png` });
+    expect(cobros).toEqual([]);
+  });
+}
+
+test('quien llega desde Manager abre la ficha de esa persona sin buscarla', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/cobros?tab=deudas&de=soc-2');
+  await expect(page.getByTestId('ficha-deudora')).toContainText('Laura Martín', { timeout: 60_000 });
+});
