@@ -15,6 +15,9 @@ import { STRIPE_STUB } from './stripe-stub';
 // Solo Chromium: es lógica de negocio y la app de la alumna ya pasa por WebKit en sus pantallas propias.
 
 const base = `/portal/${SLUG}`;
+/** El estudio piloto (`lib/pilotos.ts`) es `studio-1`, y el id lo resuelve el SERVIDOR por el slug (`lib/studio-seo.ts`,
+ *  solo en E2E): no basta con `estudio: 'studio-1'` en `montar`, hay que entrar por este slug. */
+const basePiloto = `/portal/tentare-soporte`;
 const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
 const SUELTA = { id: 'plan-suelta', studioId: STUDIO_ID, nombre: 'Clase suelta', tipo: 'PUNTUAL', sesiones: 1, precio: 15, activo: true };
 const BONO = { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 8 sesiones', tipo: 'BONO', sesiones: 8, precio: 96, activo: true };
@@ -373,7 +376,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
       estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }),
     });
-    await abrirPago(page);
+    await abrirPago(page, basePiloto);
     await aApplePay(page);
     await expect(page.getByTestId('cartera-elegida')).toBeVisible();
     await alResumen(page);
@@ -398,7 +401,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   test('el resumen dice con qué se paga y «Cambiar» vuelve a la tarjeta sin cobrar nada', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, { estudio: 'studio-1' });
-    await abrirPago(page);
+    await abrirPago(page, basePiloto);
     await aApplePay(page);
     // Evidencia visual en el artefacto de CI (datos inventados; el botón de cartera es el Stripe falso de las pruebas).
     const foto = async (nombre: string) => {
@@ -461,7 +464,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   test('con Apple Pay y Google Pay a la vez, la pantalla nombra Apple Pay, que va primero en el botón', async ({ page }) => {
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_GOOGLE: true }); });
     await montar(page, { estudio: 'studio-1' });
-    await abrirPago(page);
+    await abrirPago(page, basePiloto);
     await aApplePay(page);
     await alResumen(page);
     await expect(page.getByTestId('metodo-resumen')).toContainText('Apple Pay');
