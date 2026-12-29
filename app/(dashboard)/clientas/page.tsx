@@ -1,5 +1,6 @@
 'use client';
 
+import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
 import { Suspense, useState, useMemo, useEffect, useRef, useId, isValidElement, cloneElement, type ReactElement, type ReactNode, type ElementType, type MouseEvent } from 'react';
 import { asignableEnPanel } from '@/lib/planes/asignable';
@@ -259,6 +260,12 @@ export default function Socios() {
   // Estudio sin menores: el alta manual pide confirmar «18 años o más» (sí/no público; decide también la BD).
   const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const rol = useRol();
+  // Lo que deja un borrado con Stripe sin comprobar: la ficha se cierra con recarga y el aviso se lee aquí.
+  const [avisoSupresion, setAvisoSupresion] = useState<string | null>(null);
+  useEffect(() => {
+    const texto = sessionStorage.getItem(CLAVE_AVISO_SUPRESION);
+    if (texto) queueMicrotask(() => setAvisoSupresion(texto));
+  }, []);
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
   // pestañas y estados en píldora, la gráfica de altas y un vacío que enseña.
   // Apagado, la pantalla es la de siempre: todo lo nuevo va detrás de esto.
@@ -1458,6 +1465,14 @@ export default function Socios() {
         <p role="alert" className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/10 text-[12.5px] text-destructive">
           <AlertTriangle size={14} className="shrink-0 mt-0.5" />
           <span>{errorFila}</span>
+        </p>
+      )}
+      {avisoSupresion && (
+        <p role="status" className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-muted text-[12px] text-foreground">
+          <span>{avisoSupresion}</span>
+          <button onClick={() => { sessionStorage.removeItem(CLAVE_AVISO_SUPRESION); setAvisoSupresion(null); }} className="shrink-0 font-semibold text-muted-foreground hover:text-foreground">
+            Cerrar
+          </button>
         </p>
       )}
       {avisoPlazaFija && (
