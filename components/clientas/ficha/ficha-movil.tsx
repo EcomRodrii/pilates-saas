@@ -114,7 +114,7 @@ export function FichaMovil({ avatar, nombre, pastillas, contactoLinea, principal
             <div className="grid auto-cols-fr grid-flow-col gap-2">
               {contactos.map(c => {
                 const clase = 'flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-muted px-2 text-[13px] font-semibold text-foreground';
-                const dentro = <><c.icono size={15} aria-hidden />{c.nombre}</>;
+                const dentro = <><c.icono size={15} aria-hidden className="shrink-0" />{c.nombre}</>;
                 return c.href
                   ? <a key={c.nombre} href={c.href} target={c.externo ? '_blank' : undefined} rel={c.externo ? 'noopener noreferrer' : undefined} onClick={c.alPulsar} className={clase}>{dentro}</a>
                   : <button key={c.nombre} type="button" onClick={c.alPulsar} className={clase}>{dentro}</button>;

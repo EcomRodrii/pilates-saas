@@ -23,6 +23,9 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
     if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|notas)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
+  // El simulador contesta `{}` a lo que no conoce; la sección Documentos espera sus listas, como las da la ruta real.
+  await page.route((u) => u.pathname === '/api/documentos-socio', (r) => r.fulfill(json({ documentos: [] })));
+  await page.route((u) => u.pathname === '/api/socios/soc-1/acuerdos', (r) => r.fulfill(json({ acuerdos: [] })));
   await ir(page, 'clientas/soc-1?completo=1');
   await expect(page.getByRole('heading', { name: /María García Fernández/ }).first()).toBeVisible({ timeout: 60_000 });
   return escrituras;
