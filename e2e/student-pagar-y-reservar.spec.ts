@@ -859,8 +859,9 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
     const page = await contexto.newPage();
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_SOLO_GOOGLE: true }); });
-    const c = await montar(page);
-    await abrirPago(page);
+    // Lo que comprueba del resumen solo está en el estudio piloto (`lib/pilotos.ts`).
+    const c = await montar(page, { estudio: 'studio-1' });
+    await abrirPago(page, basePiloto);
     await page.getByRole('button', { name: 'Google Pay', exact: true }).click({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Apple Pay', exact: true })).toHaveCount(0);
     await expect(page.getByTestId('cartera-elegida')).toHaveText('Pagas con Google Pay en el último paso, sin escribir la tarjeta.');
