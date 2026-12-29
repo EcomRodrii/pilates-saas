@@ -1294,6 +1294,8 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
 .ficha-mapa-web p span { color: var(--portal-muted); }
 .ficha-mapa-web a { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--portal-ink); border-radius: var(--reservar-radio-boton, 8px); font-size: 14px; font-weight: 600; color: var(--portal-ink); text-decoration: none; }
 .ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 170px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+/* Sin mapa (sin token, sin MapKit o sin situar la dirección): franja baja con el pin, no un recuadro vacío. */
+.ficha-mapa-web .ficha__mapa:not(.ficha__mapa--vivo) { height: 56px; }
 .ficha-mapa-web .ficha__mapa--vivo { position: relative; overflow: hidden; }
 .ficha-mapa-web .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .ficha-mapa-web .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--portal-ink); color: var(--portal-surface); }

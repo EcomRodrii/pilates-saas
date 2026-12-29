@@ -169,6 +169,11 @@ for (const caso of [
     await boton.click();
     await expect(page.getByRole('heading', { name: 'Asegura tu plaza' })).toBeVisible({ timeout: 30_000 });
     await page.getByPlaceholder('Nombre y apellido').fill('Cliente Prueba');
+    // La foto de la clase puede tardar: sin esperarla, la captura enseña un bloque de color que la clienta no ve.
+    await page.waitForFunction(() => Array.from(document.images).every((i) => i.loading === 'lazy' || (i.complete && i.naturalWidth > 0)));
+    // La pantalla de pago no se toca aquí; el resumen y el botón de «Tus datos» siguen a la vista.
+    await expect(page.getByText('Total a pagar')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Continuar al pago/ })).toBeVisible();
     await page.screenshot({ path: `capturas-kit/reservar-datos-${caso.nombre}.png`, fullPage: true, animations: 'disabled' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(caso.ancho);
   });
