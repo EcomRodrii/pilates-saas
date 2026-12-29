@@ -39,6 +39,8 @@
 //       · 'reject' · 'pending' (NUNCA resuelve) · 'canceled' (el intento ya estaba cancelado)
 //       · 'integracion' (Stripe rechaza la configuración: texto técnico en inglés, sin `payment_intent`)
 //       · 'ya-confirmado' (otra pestaña ya lo confirmó: error SIN `payment_intent`).
+//       · '3ds-rechazado' (verificación del banco fallida) · '3ds-abandonado' (se cierra sin terminar: `requires_action`).
+//   · `__TENTARE_EXPRESS_SOLO_GOOGLE = true` — el dispositivo tiene Google Pay y NO Apple Pay (Android).
 //   · `__TENTARE_CONFIRM_MENSAJE` — el texto del rechazo en 'card_error'.
 //   · `__TENTARE_EXPRESS = true` — hay Apple Pay en el «dispositivo»: el botón exprés se enseña (sin él, como un
 //       navegador sin cartera, no sale). `__TENTARE_EXPRESS_PAGAR()` simula el «sí» de Apple Pay: dispara su
@@ -70,7 +72,7 @@ window.Stripe = function (pk, opcionesStripe) {
       window.__TENTARE_EXPRESS_PAGAR = function () {
         var fs = handlers['confirm'] || [];
         if (!fs.length) return false;
-        fs.forEach(function (f) { f({ expressPaymentType: 'apple_pay', paymentFailed: function () { window.__TENTARE_EXPRESS_FALLOS = (window.__TENTARE_EXPRESS_FALLOS || 0) + 1; } }); });
+        fs.forEach(function (f) { f({ expressPaymentType: window.__TENTARE_EXPRESS_SOLO_GOOGLE ? 'google_pay' : 'apple_pay', paymentFailed: function () { window.__TENTARE_EXPRESS_FALLOS = (window.__TENTARE_EXPRESS_FALLOS || 0) + 1; } }); });
         return true;
       };
     }
@@ -84,7 +86,8 @@ window.Stripe = function (pk, opcionesStripe) {
         }
         if (node) node.textContent = 'stripe-stub';
         var listo = tipo === 'expressCheckout'
-          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: !!window.__TENTARE_EXPRESS_GOOGLE } : undefined }
+          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS_SOLO_GOOGLE ? { applePay: false, googlePay: true }
+            : window.__TENTARE_EXPRESS ? { applePay: true, googlePay: !!window.__TENTARE_EXPRESS_GOOGLE } : undefined }
           : el;
         setTimeout(function () {
           // __TENTARE_EXPRESS_QUITADO: Stripe retira Apple Pay por el aviso de cambio, «antes» o «despues» de un ready que aún lo ofrece.
@@ -181,6 +184,17 @@ window.Stripe = function (pk, opcionesStripe) {
       }
       if (modo === 'processing') {
         return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: 'processing' } });
+      }
+      // 3DS: rechazada por el banco (error, el intento vuelve a pedir método) o cerrada sin terminar.
+      if (modo === '3ds-rechazado') {
+        return Promise.resolve({ error: {
+          type: 'invalid_request_error', code: 'payment_intent_authentication_failure',
+          message: 'No se ha podido verificar tu método de pago.',
+          payment_intent: { id: 'pi_stub', status: 'requires_payment_method' },
+        } });
+      }
+      if (modo === '3ds-abandonado') {
+        return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: 'requires_action' } });
       }
       if (modo === 'requires_payment_method') {
         return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: 'requires_payment_method' } });
