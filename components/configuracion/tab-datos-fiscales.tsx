@@ -57,8 +57,8 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
     setActualizando(true);
     const r = await actualizarDatosFacturaTentare();
     setActualizando(false);
-    showToast(r === 'aplicado' ? 'Tus próximas facturas llevarán estos datos'
-      : r === 'sin-cambio' ? 'No hay una suscripción propia que actualizar' : 'No se ha podido actualizar. Vuelve a intentarlo más tarde.');
+    if (r === 'error') showToast('No se ha podido actualizar. Vuelve a intentarlo más tarde.', { variant: 'error' });
+    else showToast(r === 'aplicado' ? 'Tus próximas facturas llevarán estos datos' : 'No hay una suscripción propia que actualizar');
   }
 
   async function alGuardar(): Promise<string | null> {
