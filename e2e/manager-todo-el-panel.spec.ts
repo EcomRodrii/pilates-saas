@@ -12,6 +12,13 @@ const UA_ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 
 
 const panelDelMarco = (page: Page) => page.locator('[data-panel-contenido]');
 
+/** Los grupos de «Más» y «Toda la configuración» vienen plegados: se abren tocándolos. */
+async function desplegar(page: Page) {
+  const grupos = page.locator('details > summary');
+  await expect(grupos.first()).toBeVisible({ timeout: 60_000 });
+  for (const grupo of await grupos.all()) await grupo.tap();
+}
+
 async function abrir(page: Page, rol: Rol, ruta: string) {
   await montarPanel(page);
   await montar(page, { rol, sobreElPanel: { studioId: STUDIO_ID } });
@@ -31,6 +38,7 @@ for (const [telefono, ua] of [['iPhone', UA_IPHONE], ['Android', UA_ANDROID]] as
       await abrir(page, 'PROPIETARIO', '/configuracion');
       const tipos = page.getByRole('link', { name: 'Tipos de clase', exact: true });
       await expect(tipos).toBeVisible({ timeout: 60_000 });
+      await desplegar(page);
       for (const ancho of [390, 375, 320]) {
         await page.setViewportSize({ width: ancho, height: 844 });
         for (const nombre of ['Notificaciones en el móvil', 'Cómo reservan mis clientes', 'Cobros y facturas', 'Usuarios y permisos']) {
@@ -111,6 +119,7 @@ test('«Más» no ofrece lo que el estudio quitó de su menú', async ({ page })
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   await page.route('**/api/layout**', (r) => json(r, { orden: [], ocultos: ['/cobros'], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
   await page.goto('/manager/mas');
+  await desplegar(page);
   await expect(page.getByRole('link', { name: 'Mensajería', exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('a[href^="/cobros?"]')).toHaveCount(0);
 });
@@ -120,6 +129,7 @@ for (const [origen, nombre] of [['/configuracion', 'Configuración'], ['/manager
   test(`todos los enlaces de ${nombre} abren el panel`, async ({ page }) => {
     test.setTimeout(600_000);
     await abrir(page, 'PROPIETARIO', origen);
+    await desplegar(page);
     await expect(page.locator('a[href*="?"], a[href^="/configuracion/"], a[href="/mensajeria"]').first()).toBeVisible({ timeout: 60_000 });
     const todos = await page.locator('a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
     const propios = /^\/(manager|soporte|privacidad|terminos|ayuda)|^\/(dashboard|calendario|clientas|cobros|equipo|informes|productos|configuracion)$/;
