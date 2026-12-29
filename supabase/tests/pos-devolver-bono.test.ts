@@ -167,7 +167,7 @@ test('cuota devuelta con su renovación a medias: reactivarla no crea un segundo
 test('cuota vendida por error, cancelada y cobrada otra vez el mismo día: la primera venta sí se devuelve', () => conEstudio(async (studio) => {
   for (const como of ['venta', 'recibo'] as const) {
     const v = await vendido(studio, 'cuota');
-    const primera = bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId).select('fecha_fin').single(), 'baja a mano');
+    const primera = bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId).select('fecha_fin').single(), 'baja a mano')!;
     const buena = idUnico('sus');
     const entregar = async () => bien(await admin.from('suscripciones').insert({ id: buena, studio_id: studio.studioId, socio_id: v.socioId, plan_id: v.planId, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: primera.fecha_fin }), 'la buena');
     if (como === 'venta') {
@@ -187,7 +187,7 @@ test('cuota vendida por error, cancelada y cobrada otra vez el mismo día: la pr
     }
     bien(await v.devolver(true), `cálculo previo (${como})`);
     bien(await v.devolver(false), `devolución (${como})`);
-    const quedan = bien(await admin.from('suscripciones').select('id, estado').in('id', [v.susId, buena]), 'quedan');
+    const quedan = bien(await admin.from('suscripciones').select('id, estado').in('id', [v.susId, buena]), 'quedan')!;
     assert.deepEqual(Object.fromEntries(quedan.map((s) => [s.id, s.estado])), { [v.susId]: 'CANCELADA', [buena]: 'ACTIVA' }, como);
   }
 }));
