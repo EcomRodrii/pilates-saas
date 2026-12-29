@@ -10,6 +10,7 @@ test('el nombre sale entero, aunque lleve espacios', () => {
   assert.equal(frase('SIN_STOCK:Calcetines altos:1'), 'Solo queda 1 de «Calcetines altos».');
   assert.equal(frase('BONO_YA_EMPEZADO:Bono de 10 clases:3'), '«Bono de 10 clases» ya tiene 3 sesiones usadas: no se puede devolver desde aquí.');
   assert.match(frase('COMPRA_RENOVADA:Cuota: 2 días'), /^«Cuota: 2 días» tiene otro recibo de renovación/);
+  assert.match(frase('COMPRA_CAMBIADA:Cuota: 2 días'), /^«Cuota: 2 días» se cambió después por otra cuota/);
 });
 
 test('con dos puntos en el nombre tampoco se corta', () => {

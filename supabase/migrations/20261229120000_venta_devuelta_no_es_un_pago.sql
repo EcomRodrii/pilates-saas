@@ -1,10 +1,14 @@
--- Va DESPUÉS de 20261229113000, que arregló la devolución en la Caja. Al funcionar, quedaban abiertos tres casos:
+-- Va DESPUÉS de 20261229113000, que arregló la devolución en la Caja. Al funcionar, quedaban abiertos cinco casos:
 --
 -- 1. Una cuota devuelta queda cancelada con su fecha de fin por delante. `reactivar_suscripcion` y `periodo_cuota_anterior`
 --    daban su venta por cobrada: se reactivaba gratis y no se podía volver a vender. Una venta devuelta ya no es un pago.
 -- 2. Una compra renovada se paga con otro recibo: devolver la venta original anulaba también lo pagado después. Se rechaza,
 --    en el cálculo previo (antes de devolver el dinero) y al apuntarla.
--- 3. El rechazo del cálculo previo lleva el importe en DETAIL: la ruta lo usa si ese dinero ya se había devuelto fuera
+-- 3. Una cuota cambiada por otra (`sus-camb-<id>`, `sus-renov-<id>`) hereda el periodo de la que se vendió: devolver esa venta
+--    dejaba la nueva activa sin pagar. Se rechaza igual, en los dos momentos.
+-- 4. La cuota devuelta conservaba su fecha de fin, y renovarla sumaba el periodo nuevo detrás del que se devolvió. Se queda
+--    sin fecha, como al deshacer la entrega de un recibo: si vuelve, su periodo cuenta desde el día en que lo paga.
+-- 5. El rechazo del cálculo previo lleva el importe en DETAIL: la ruta lo usa si ese dinero ya se había devuelto fuera
 --    (desde la app del datáfono) y solo hay que apuntarlo.
 --
 -- Mismos permisos y mismas firmas. No toca ninguna fila.
@@ -32,6 +36,10 @@ begin
        || E'                       WHERE rc.studio_id = p_studio_id AND rc.suscripcion_id = v_rec.suscripcion_id\n'
        || E'                         AND rc.estado IN (''COBRADO'', ''EN_CURSO'', ''PENDIENTE'', ''FALLIDO'')) THEN\n'
        || E'          v_bloqueo := ''COMPRA_RENOVADA:'' || v_rec.nombre;\n'
+       || E'        ELSIF EXISTS (SELECT 1 FROM public.suscripciones n\n'
+       || E'                       WHERE n.studio_id = p_studio_id\n'
+       || E'                         AND n.id IN (''sus-camb-'' || v_rec.suscripcion_id, ''sus-renov-'' || v_rec.suscripcion_id)) THEN\n'
+       || E'          v_bloqueo := ''COMPRA_CAMBIADA:'' || v_rec.nombre;\n'
        || E'        END IF;\n'
        || E'      END IF;\n'
        || E'    END LOOP;\n'
@@ -48,8 +56,20 @@ begin
        || E'                    WHERE rc.studio_id = p_studio_id AND rc.suscripcion_id = v_rec.suscripcion_id\n'
        || E'                      AND rc.estado IN (''COBRADO'', ''EN_CURSO'', ''PENDIENTE'', ''FALLIDO'')) THEN\n'
        || E'          RAISE EXCEPTION ''COMPRA_RENOVADA:%'', v_rec.nombre;\n'
+       || E'        ELSIF EXISTS (SELECT 1 FROM public.suscripciones n\n'
+       || E'                       WHERE n.studio_id = p_studio_id\n'
+       || E'                         AND n.id IN (''sus-camb-'' || v_rec.suscripcion_id, ''sus-renov-'' || v_rec.suscripcion_id)) THEN\n'
+       || E'          RAISE EXCEPTION ''COMPRA_CAMBIADA:%'', v_rec.nombre;\n'
        || E'        END IF;\n'
        || E'        UPDATE public.suscripciones s'),
+
+      ('public.devolver_venta_pos(text,text,text,jsonb,text,text,uuid,text,boolean)', 'cuota sin fecha',
+       E'           SET estado = ''CANCELADA'', sesiones_restantes = 0\n         WHERE s.id = v_rec.suscripcion_id',
+       E'           SET estado = ''CANCELADA'', sesiones_restantes = 0,\n'
+       || E'               fecha_fin = CASE WHEN EXISTS (SELECT 1 FROM public.planes_tarifa pt\n'
+       || E'                                              WHERE pt.id = s.plan_id AND pt.studio_id = s.studio_id AND pt.tipo = ''MENSUAL'')\n'
+       || E'                                THEN NULL ELSE s.fecha_fin END\n'
+       || E'         WHERE s.id = v_rec.suscripcion_id'),
 
       ('public.reactivar_suscripcion(text,text,date,jsonb,text,boolean,boolean,numeric,jsonb)', 'variable',
        E'  v_venta text;\n',

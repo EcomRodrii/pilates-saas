@@ -243,14 +243,16 @@ export async function POST(req: NextRequest) {
       });
       await fallarWebhookEvent(admin, sumup.candado);
       // Si el importe quedó apuntado, repetir podría devolver otra vez en una devolución por partes; si no, repetir solo apunta.
-      const { data: tras } = await admin.from('ventas_pos').select('importe_devuelto').eq('id', ventaId).eq('studio_id', sesion.studioId).maybeSingle();
+      const { data: tras, error: errTras } = await admin.from('ventas_pos').select('importe_devuelto').eq('id', ventaId).eq('studio_id', sesion.studioId).maybeSingle();
       const apuntado = Math.round(Number(tras?.importe_devuelto ?? 0) * 100) >= acumulado;
       return NextResponse.json({
-        error: !apuntado
-          ? 'El dinero se ha devuelto en SumUp, pero no hemos podido apuntarlo aquí. Vuelve a pulsar Devolver con lo mismo: solo se apuntará, no se devolverá otra vez.'
-          : noSeQuita
-            ? 'El dinero ya estaba devuelto en SumUp y queda apuntado. Lo comprado sigue activo, porque ya se ha usado o renovado: quítaselo desde la ficha del cliente si toca.'
-            : 'El dinero se ha devuelto en SumUp y queda apuntado, pero no se ha podido quitar lo comprado. No lo devuelvas otra vez: revísalo en la ficha del cliente.',
+        error: errTras || !tras
+          ? 'El dinero se ha devuelto en SumUp, pero no sabemos si ha quedado apuntado aquí. No lo devuelvas otra vez: mira la venta en un momento.'
+          : !apuntado
+            ? 'El dinero se ha devuelto en SumUp, pero no hemos podido apuntarlo aquí. Vuelve a pulsar Devolver con lo mismo: solo se apuntará, no se devolverá otra vez.'
+            : noSeQuita
+              ? 'El dinero ya estaba devuelto en SumUp y queda apuntado. Lo comprado sigue activo, porque ya se ha usado o renovado: quítaselo desde la ficha del cliente si toca.'
+              : 'El dinero se ha devuelto en SumUp y queda apuntado, pero no se ha podido quitar lo comprado. No lo devuelvas otra vez: revísalo en la ficha del cliente.',
         importe, dineroDevuelto: true,
       }, { status: 500 });
     }

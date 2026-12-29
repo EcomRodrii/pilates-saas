@@ -2,8 +2,10 @@
 // contra una base de datos real:
 //  · sin usar: se apunta la devolución entera y la compra queda anulada y a cero, sea bono, bono combinado o cuota;
 //  · empezado: se rechaza en el cálculo previo, que va ANTES de devolver el dinero, y también al apuntarla. Nada cambia;
-//  · renovada con otro recibo: no se devuelve por la venta original, que anularía también lo pagado después;
-//  · una cuota devuelta ya no tiene el periodo pagado: ni se reactiva gratis ni impide venderla otra vez;
+//  · renovada con otro recibo o cambiada por otra cuota: no se devuelve por la venta original, que dejaría otra viva sin pagar;
+//  · una cuota devuelta ya no tiene el periodo pagado: ni se reactiva gratis, ni impide venderla otra vez, ni conserva fecha
+//    a la que una renovación pueda sumarse;
+//  · de un ticket con más cosas se devuelve lo que se pide, y solo eso cuenta como devuelto;
 //  · devolver dos veces, o dos a la vez, devuelve una.
 //
 // Se llama con `admin` (service_role), como `/api/pos/devolucion`.
@@ -23,7 +25,7 @@ const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 type Clase = 'normal' | 'combinado' | 'cuota';
 
 /** Una venta de la Caja ya entregada, como la deja `entregarVentaPOS`: su compra existe y la línea la señala. */
-async function vendido(studio: StudioFixture, clase: Clase, usadas = 0) {
+async function vendido(studio: StudioFixture, clase: Clase, usadas = 0, conLibre = false) {
   const socioId = await crearSocia(admin, studio.studioId);
   const [planId, susId, ventaId] = [idUnico('plan'), idUnico('sus'), idUnico('vpos')];
   const tipos = [idUnico('tc'), idUnico('tc')];
@@ -35,28 +37,30 @@ async function vendido(studio: StudioFixture, clase: Clase, usadas = 0) {
     ...(clase === 'combinado' ? { reparto_sesiones: tipos.map((t, i) => ({ id: `g${i + 1}`, sesiones: 2, tipos: [t] })) } : {}),
   }), 'tarifa');
   bien(await admin.rpc('registrar_venta_pos', {
-    p_venta_id: ventaId, p_studio_id: studio.studioId, p_socio_id: socioId, p_lineas: [{ tipo: 'PLAN', referenciaId: planId, cantidad: 1 }],
+    p_venta_id: ventaId, p_studio_id: studio.studioId, p_socio_id: socioId, p_lineas: [{ tipo: 'PLAN', referenciaId: planId, cantidad: 1 }, ...(conLibre ? [{ tipo: 'LIBRE', nombre: 'Calcetines', precioUnitario: 10, cantidad: 1 }] : [])],
     p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'EFECTIVO', p_caja_id: null,
-    p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: 69, p_idempotencia_clave: null,
+    p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: conLibre ? 79 : 69, p_idempotencia_clave: null,
     p_estado_inicial: 'PAGADA', p_notas: null,
   }), 'venta');
   bien(await admin.from('suscripciones').insert({
     id: susId, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA', fecha_inicio: dia(-10),
     fecha_fin: dia(20), sesiones_restantes: clase === 'cuota' ? null : 4,
   }), 'compra');
-  bien(await admin.from('ventas_pos_lineas').update({ suscripcion_id: susId }).eq('venta_id', ventaId), 'línea entregada');
+  bien(await admin.from('ventas_pos_lineas').update({ suscripcion_id: susId }).eq('venta_id', ventaId).eq('tipo', 'PLAN'), 'línea entregada');
+  const lineas = bien(await admin.from('ventas_pos_lineas').select('id, tipo').eq('venta_id', ventaId), 'líneas')!;
+  const lineaDe = (plan: boolean) => [{ lineaId: lineas.find((l) => (l.tipo === 'PLAN') === plan)!.id as string, cantidad: 1 }];
   if (usadas) bien(await admin.from('suscripciones').update({ sesiones_restantes: 4 - usadas }).eq('id', susId), 'uso');
-  const devolver = (simular: boolean) => admin.rpc('devolver_venta_pos', {
-    p_devolucion_id: idUnico('dev'), p_venta_id: ventaId, p_studio_id: studio.studioId, p_lineas: null, p_motivo: 'prueba',
+  const devolver = (simular: boolean, soloLineas: ReturnType<typeof lineaDe> | null = null) => admin.rpc('devolver_venta_pos', {
+    p_devolucion_id: idUnico('dev'), p_venta_id: ventaId, p_studio_id: studio.studioId, p_lineas: soloLineas, p_motivo: 'prueba',
     p_caja_id: null, p_por: studio.authUserId, p_por_nombre: 'Prueba', p_simular: simular,
   });
   const como = async () => {
-    const s = bien(await admin.from('suscripciones').select('estado, sesiones_restantes, bolsas').eq('id', susId).single(), 'leer compra')!;
+    const s = bien(await admin.from('suscripciones').select('estado, fecha_fin, sesiones_restantes, bolsas').eq('id', susId).single(), 'leer compra')!;
     const v = bien(await admin.from('ventas_pos').select('importe_devuelto, devuelta_en').eq('id', ventaId).single(), 'leer venta')!;
     const bolsas = s.bolsas as { restantes: number }[] | null;
-    return { estado: s.estado, quedan: s.sesiones_restantes, bolsas: bolsas?.map((b) => b.restantes) ?? null, devuelto: Number(v.importe_devuelto ?? 0), entera: v.devuelta_en !== null };
+    return { estado: s.estado, fin: s.fecha_fin, quedan: s.sesiones_restantes, bolsas: bolsas?.map((b) => b.restantes) ?? null, devuelto: Number(v.importe_devuelto ?? 0), entera: v.devuelta_en !== null };
   };
-  return { devolver, como, socioId, planId, susId };
+  return { devolver, como, lineaDe, socioId, planId, susId };
 }
 
 async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
@@ -72,7 +76,7 @@ for (const clase of ['normal', 'combinado', 'cuota'] as const) {
     assert.deepEqual([Number(previo[0].r_importe_devuelto), previo[0].r_es_total], [69, true]);
     assert.deepEqual(await como(), antes, 'el cálculo previo no escribe');
     bien(await devolver(false), 'devolución');
-    assert.deepEqual(await como(), { estado: 'CANCELADA', quedan: 0, bolsas: clase === 'combinado' ? [0, 0] : null, devuelto: 69, entera: true });
+    assert.deepEqual(await como(), { estado: 'CANCELADA', fin: clase === 'cuota' ? null : dia(20), quedan: 0, bolsas: clase === 'combinado' ? [0, 0] : null, devuelto: 69, entera: true });
     assert.match((await devolver(false)).error?.message ?? '', /NADA_QUE_DEVOLVER/);
   }));
 }
@@ -105,11 +109,28 @@ test('renovada con otro recibo: la venta original no se devuelve, y nada cambia'
   }
 }));
 
+test('cambiada por otra cuota: la venta original no se devuelve, y ninguna de las dos cambia', () => conEstudio(async (studio) => {
+  for (const comoSeCambio of ['camb', 'renov']) {
+    const { devolver, como, socioId, susId } = await vendido(studio, 'cuota');
+    const otroPlan = idUnico('plan');
+    bien(await admin.from('planes_tarifa').insert({ id: otroPlan, studio_id: studio.studioId, nombre: 'Otra', precio: 69, tipo: 'MENSUAL', activo: true }), 'otra tarifa');
+    const cambio = { p_studio_id: studio.studioId, p_socio_id: socioId, p_sus_actual_id: susId, p_plan_nuevo_id: otroPlan, p_hoy: dia(0), p_fecha_fin_esperada: dia(20) };
+    bien(comoSeCambio === 'camb'
+      ? await admin.rpc('cambiar_cuota_con_diferencia', { ...cambio, p_importe: 10, p_concepto: 'Diferencia' })
+      : await admin.rpc('cambiar_cuota_al_renovar', cambio), 'cambio de cuota');
+    const antes = await como();
+    for (const simular of [true, false]) assert.match((await devolver(simular)).error?.message ?? '', /COMPRA_CAMBIADA:Mix 4/, `${comoSeCambio}, simular=${simular}`);
+    assert.deepEqual(await como(), antes);
+    const nueva = bien(await admin.from('suscripciones').select('estado, fecha_fin').eq('id', `sus-${comoSeCambio}-${susId}`).single(), 'la nueva')!;
+    assert.deepEqual(nueva, { estado: 'ACTIVA', fecha_fin: dia(20) });
+  }
+}));
+
 test('cuota devuelta: reactivarla es empezar otro periodo, no recuperar el que se devolvió', () => conEstudio(async (studio) => {
-  const caso = async (devuelta: boolean) => {
-    const v = await vendido(studio, 'cuota');
-    if (devuelta) bien(await v.devolver(false), 'devolución');
-    else bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId), 'baja a mano');
+  const caso = async (devuelta: 'nada' | 'todo' | 'solo la cuota' | 'solo lo otro') => {
+    const v = await vendido(studio, 'cuota', 0, devuelta.startsWith('solo'));
+    if (devuelta !== 'nada') bien(await v.devolver(false, devuelta === 'todo' ? null : v.lineaDe(devuelta === 'solo la cuota')), 'devolución');
+    if (devuelta === 'nada' || devuelta === 'solo lo otro') bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId), 'baja a mano');
     const anterior = bien(await admin.rpc('periodo_cuota_anterior', { p_studio_id: studio.studioId, p_socio_id: v.socioId, p_plan_id: v.planId, p_hoy: dia(0) }), 'periodo anterior') as { estado: string } | null;
     const r = bien(await admin.rpc('reactivar_suscripcion', {
       p_studio_id: studio.studioId, p_suscripcion_id: v.susId, p_hoy: dia(0), p_ciclo: { fecha_fin: dia(30), sesiones_restantes: null, importe: 69, concepto: 'Mensual' },
@@ -117,6 +138,8 @@ test('cuota devuelta: reactivarla es empezar otro periodo, no recuperar el que s
     }), 'reactivar') as { caso: string; importe: number };
     return [anterior?.estado ?? null, r.caso, Number(r.importe)];
   };
-  assert.deepEqual(await caso(false), ['pagado', 'PERIODO_PAGADO', 0], 'cancelada sin devolver: su periodo sigue pagado');
-  assert.deepEqual(await caso(true), [null, 'NUEVO_CICLO', 69], 'devuelta: se cobra');
+  assert.deepEqual(await caso('nada'), ['pagado', 'PERIODO_PAGADO', 0], 'cancelada sin devolver: su periodo sigue pagado');
+  assert.deepEqual(await caso('todo'), [null, 'NUEVO_CICLO', 69], 'devuelta: se cobra');
+  assert.deepEqual(await caso('solo la cuota'), [null, 'NUEVO_CICLO', 69], 'devuelta ella sola de un ticket con más cosas: se cobra');
+  assert.deepEqual(await caso('solo lo otro'), ['pagado', 'PERIODO_PAGADO', 0], 'devuelto solo lo otro: la cuota sigue pagada');
 }));
