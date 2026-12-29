@@ -579,7 +579,9 @@ for (const [n, compra] of [
 test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no queda pagable', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-13', { planId: 'plan-puntual' });
   await s.cerradas(20);
-  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  // Listados de ESTE intento: los veinte de antes también miran sus otras sesiones al terminar.
+  const listados = peticiones('GET', '/v1/checkout/sessions').length;
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > listados) s.estados.set('cs_test_ArnesG20', 'complete'); };
   const r = await s.pedir();
   assert.equal(r.status, 409, contexto(r, s.db));
   assert.equal(s.abiertas(), 0);
@@ -588,7 +590,9 @@ test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no 
 test('2aj · matrícula gratis y la sesión nueva se descarta: su plaza vuelve una sola vez, con la clave de esa sesión', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-14', { planId: 'plan-puntual', matriculaGratis: true });
   await s.cerradas(20);
-  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  // Listados de ESTE intento: los veinte de antes también miran sus otras sesiones al terminar.
+  const listados = peticiones('GET', '/v1/checkout/sessions').length;
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > listados) s.estados.set('cs_test_ArnesG20', 'complete'); };
   s.devueltas.length = 0;
   const r = await s.pedir();
   assert.equal(r.status, 409, contexto(r, s.db));

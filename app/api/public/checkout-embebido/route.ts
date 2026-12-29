@@ -689,21 +689,37 @@ export async function POST(req: NextRequest) {
   // entregar no se abre otra, y antes de dar un client_secret se cierra cualquier otro cobro de cuota suyo.
   const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
   const esCobroDeBono = bonoIdentificado;
-  const unSoloCobro = esCobroDeCuota || esCobroDeBono;
+  // La clase suelta, igual (29-dic-2026): su página de Bizum, abierta en otro dispositivo u otra pestaña, no la conoce esta
+  // pantalla y se puede aprobar en el móvil. Sin cuenta, la identidad es la de su fila de `pagos_clase`: el correo con el
+  // que paga ESTA clase. Sin clase y sin cuenta no hay nada fiable con lo que casar dos compras.
+  const identificada = !!socioId || (!!emailDeSesion && emailDeSesion === socioEmail);
+  const esperaDeSesionId = !body.sesionId && socioId && typeof body.esperaDeSesionId === 'string' && body.esperaDeSesionId.length <= 100
+    ? body.esperaDeSesionId || null : null;
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
   const devoluciones = vigiaDeDevoluciones(stripe, stripeAccount);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion: devoluciones.devolucion,
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: emailDeSesion, app: cobros, cobroActual, soloEstePlan: esCobroDeBono,
+    emailVerificado: identificada ? emailDeSesion : null, correoEscrito: socioEmail, app: cobros, cobroActual,
+    soloEstePlan: esCobroDeBono, suelta: !esCobroDeCuota && !esCobroDeBono, clase: body.sesionId ?? esperaDeSesionId,
   });
+  // Los bonos que empezó para una lista de espera: con el de esta clase, si la paga; con cualquier otro, si se apunta con este.
+  const cerrarBonosDeLaEspera = async () => (socioId && (body.sesionId || esperaDeSesionId)
+    ? cerrarBonoDeSuEspera(admin, stripe, stripeAccount, {
+      studioId: body.studioId!, socioId, abandona: body.abandonaPagoAnterior === true,
+      ...(body.sesionId ? { sesionId: body.sesionId } : { planId: body.planId! }),
+    })
+    : null);
   const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' }, { status: 503 }));
+  const rechazoDeCompra = (r: { error: string; codigo: string; status: number; yaPagada?: boolean }) =>
+    conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.yaPagada ? { sinReintento: true } : {}) }, { status: r.status }));
   // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
-    if (!unSoloCobro) return null;
-    const previo = await otrosCobrosDeCuota(piId);
+    // Otra pestaña pudo empezar el suyo mientras se creaba este: se vuelve a mirar, ya anotado el propio.
+    const deLaEspera = await cerrarBonosDeLaEspera();
+    const previo = deLaEspera ? null : await otrosCobrosDeCuota(piId);
     // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
     const yaTiene = previo === 'libre' && esCobroDeCuota ? await cobroCuotaOnline(admin, entradaCuota) : null;
     if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
@@ -713,7 +729,8 @@ export async function POST(req: NextRequest) {
     } catch (errCerrar) {
       console.error('[checkout-embebido] no se pudo cerrar el cobro de cuota descartado', piId, errCerrar);
     }
-    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+    if (deLaEspera) return rechazoDeCompra(deLaEspera);
+    if (previo && previo !== 'libre') return respuestaCuotaSinCobro(previo);
     return yaTiene?.tipo === 'rechazo'
       ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
       : null;
@@ -764,13 +781,9 @@ export async function POST(req: NextRequest) {
       ...(r.extra ?? {}),
     }));
   };
-  const rechazoDeCompra = (r: { error: string; codigo: string; status: number; yaPagada?: boolean }) =>
-    conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.yaPagada ? { sinReintento: true } : {}) }, { status: r.status }));
-  if (body.sesionId && socioId) {
+  if (body.sesionId) {
     // Empezó un bono para la lista de espera y se ha liberado una plaza: aquel no puede quedar vivo junto al de la clase.
-    const deLaEspera = await cerrarBonoDeSuEspera(admin, stripe, stripeAccount, {
-      studioId: body.studioId, socioId, sesionId: body.sesionId, abandona: body.abandonaPagoAnterior === true,
-    });
+    const deLaEspera = await cerrarBonosDeLaEspera();
     if (deLaEspera) return rechazoDeCompra(deLaEspera);
   }
   if (body.sesionId) {
@@ -821,8 +834,6 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' }, { status: 503 }));
     }
   }
-  const esperaDeSesionId = !body.sesionId && socioId && typeof body.esperaDeSesionId === 'string' && body.esperaDeSesionId.length <= 100
-    ? body.esperaDeSesionId || null : null;
   if (esperaDeSesionId) {
     // Iba a pagar la clase y se llenó: ese cobro, rechazado o a medias en su banco, tampoco puede quedar vivo junto al del bono.
     const deLaClase = await cerrarPagoDeClaseVivo(admin, stripe, stripeAccount, {

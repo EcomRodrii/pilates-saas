@@ -123,8 +123,9 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
         return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR };
       case 'reutilizar':
         if (fila && pi) {
-          // Lo empezó en la tienda y ahora es el de su lista de espera: sin la marca, al elegir otro bono no se cerraría.
-          if (p.esperaDeSesionId && !pi.metadata?.[MARCA_LISTA_DE_ESPERA]) {
+          // Lo empezó en la tienda, o para la espera de otra clase, y ahora es el de esta: sin su marca, al elegir otro bono o
+          // pagar esta clase no se cerraría.
+          if (p.esperaDeSesionId && pi.metadata?.[MARCA_LISTA_DE_ESPERA] !== p.esperaDeSesionId) {
             try {
               await stripe.paymentIntents.update(pi.id, { metadata: { [MARCA_LISTA_DE_ESPERA]: p.esperaDeSesionId } }, { stripeAccount });
             } catch { return { tipo: 'rechazo', status: 503, codigo: 'error', error: NO_SE_PUDO }; }
@@ -229,12 +230,16 @@ async function cerrarOtroBonoEmpezado(admin: SupabaseClient, stripe: Stripe, str
   return null;
 }
 
-/** Va a pagar una clase (con tarjeta o con Bizum): el bono que empezó para apuntarse a SU lista de espera se cierra antes. */
+/**
+ * Va a pagar una clase (con tarjeta o con Bizum): el bono que empezó para apuntarse a SU lista de espera se cierra antes.
+ * Con `planId`, va a apuntarse con ESE bono: se cierra cualquier otro que empezara para una lista de espera.
+ */
 export async function cerrarBonoDeSuEspera(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
-  studioId: string; socioId: string; sesionId: string; abandona: boolean;
-}): Promise<RechazoCompra | null> {
+  studioId: string; socioId: string; abandona: boolean;
+} & ({ sesionId: string } | { planId: string })): Promise<RechazoCompra | null> {
   return cerrarOtroBonoEmpezado(admin, stripe, stripeAccount, {
-    studioId: p.studioId, pagador: quienPaga(p.socioId, null), planId: null, soloDe: p.sesionId, abandona: p.abandona, ahora: new Date(),
+    studioId: p.studioId, pagador: quienPaga(p.socioId, null), abandona: p.abandona, ahora: new Date(),
+    ...('sesionId' in p ? { planId: null, soloDe: p.sesionId } : { planId: p.planId }),
   });
 }
 

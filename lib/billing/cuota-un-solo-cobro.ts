@@ -4,7 +4,12 @@
 // —cualquier plan mensual, cualquier código—, así que solo queda pagable la que se devuelve.
 //
 // Con `soloEstePlan` la misma regla protege un BONO: nunca dos cobros pagables del MISMO bono. Otro bono, u otro igual
-// una vez entregado el anterior, sí se puede comprar: comprar dos a propósito es legítimo.
+// una vez entregado el anterior, sí se puede comprar: comprar dos a propósito es legítimo. Con `suelta`, lo mismo para una
+// clase suelta comprada en la tienda.
+//
+// Con `clase`, además, todo lo que paga ESA clase es la misma compra, lleve el plan que lleve: una persona solo tiene una
+// plaza por clase, así que el segundo cobro no le daría nada (`pagos_clase` ya lo impide entre tarjetas). Dos clases
+// distintas son dos compras aunque el plan sea el mismo.
 //
 // Vale para los DOS canales: la web abre sesiones de Checkout y la app, PaymentIntents anotados en
 // `compras_plan_abiertas` / `pagos_clase`. Cada canal, ya creado y anotado el suyo, cierra todo lo demás: así al
@@ -12,7 +17,9 @@
 //
 // Sin base de datos propia: las sesiones las da Stripe y los cobros de la app, esas dos tablas. La identidad es la
 // ficha verificada por la sesión o el correo confirmado con su código — nunca un correo escrito sin más, que dejaría
-// caducar el pago de otra persona.
+// caducar el pago de otra persona. La única excepción es `correoEscrito`: quien paga UNA CLASE sin cuenta no tiene más
+// identidad que esa, y es la misma con la que ya se cierra su tarjeta abierta (`pagos_clase.pagador`). Solo casa con
+// páginas de esa misma clase abiertas también sin ficha: ni busca de quién es el correo ni toca lo de quien tiene cuenta.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { idsDe } from './entregar-plan-comprado.ts';
@@ -123,12 +130,15 @@ export const TECHO_SESIONES_DE_CUOTA = 1000;
 // Hasta cuándo un bono cobrado en la web y sin entregar impide volver a comprarlo.
 export const DIAS_BONO_SIN_ENTREGAR = 90;
 
+/** ¿Un cobro con este plan y esta clase paga lo mismo que el que se va a abrir? `cuota`: el otro es de una cuota. */
+type MismaCompra = (planId: string | null | undefined, claseId: string | null | undefined, cuota: boolean) => boolean;
+
 /**
- * `null` = no se ha podido leer. `soloPlanId`: solo los cobros de ese plan (bono); sin él, los de cuota.
+ * `null` = no se ha podido leer. `conCuotas`: para decidir hace falta saber cuáles son de cuota.
  * `email` (confirmado): además, lo que pagó con él sin ficha, que se guarda sin `socio_id`.
  */
 async function cobrosDeAppDe(
-  admin: SupabaseClient, studioId: string, socioId: string | null, email: string | null, soloPlanId: string | null,
+  admin: SupabaseClient, studioId: string, socioId: string | null, email: string | null, mismaCompra: MismaCompra, conCuotas: boolean,
 ) {
   const nada = { data: [], error: null };
   const clasesDe = (columna: 'socio_id' | 'pagador', valor: string) => admin.from('pagos_clase')
@@ -151,12 +161,12 @@ async function cobrosDeAppDe(
       .filter((f) => !f.referencia_stripe?.startsWith('cs_')).map((f) => ({ ...f, canal: 'clase' as const })),
   ].flatMap((f) => (f.payment_intent_id ? [{ ...f, payment_intent_id: f.payment_intent_id }] : []));
   if (filas.length === 0) return [];
-  if (soloPlanId) return filas.filter((f) => f.plan_id === soloPlanId);
+  if (!conCuotas) return filas.filter((f) => mismaCompra(f.plan_id, f.sesion_id, false));
   const { data, error } = await admin.from('planes_tarifa').select('id')
     .eq('studio_id', studioId).eq('tipo', 'MENSUAL').in('id', [...new Set(filas.map((f) => f.plan_id))]);
   if (error) return null;
   const cuotas = new Set((data ?? []).map((p) => p.id as string));
-  return filas.filter((f) => cuotas.has(f.plan_id));
+  return filas.filter((f) => mismaCompra(f.plan_id, f.sesion_id, cuotas.has(f.plan_id)));
 }
 
 export async function cerrarCobrosAnterioresDeCuota(
@@ -170,25 +180,38 @@ export async function cerrarCobrosAnterioresDeCuota(
     ahoraMs?: number;
     /** Bono: «el mismo cobro» es solo el de `planId`, no el de cualquier cuota. */
     soloEstePlan?: boolean;
+    /** Clase suelta: sin clase, «el mismo cobro» es el de `planId` también sin clase; con clase, solo lo que pague `clase`. */
+    suelta?: boolean;
+    /** La clase que paga (o para cuya lista de espera es): cualquier otro cobro de ESA clase es la misma compra. */
+    clase?: string | null;
+    /** Sin ficha ni correo confirmado, y solo con `clase`: el correo con el que se paga. Casa solo con páginas abiertas igual. */
+    correoEscrito?: string | null;
     /** ¿Se devolvió entero? Una compra sin entregar y ya devuelta no corta la siguiente. */
     devolucion?: (s: SesionDeCuota) => Promise<Devolucion>;
     /** Recibe el pago que hace contestar `ya-pagada`. */
     alEncontrarPagado?: (pagado: CobroPagado) => void;
   },
 ): Promise<CobroPrevio> {
-  if (!p.socioId && !p.emailVerificado) return 'libre';
+  const correoEscrito = !p.socioId && !p.emailVerificado && p.clase ? p.correoEscrito?.trim().toLowerCase() || null : null;
+  if (!p.socioId && !p.emailVerificado && !correoEscrito) return 'libre';
   const opciones = { stripeAccount: p.cuenta };
   const ahoraS = Math.floor((p.ahoraMs ?? Date.now()) / 1000);
   const created = { gte: ahoraS - VIDA_SESION_S };
   const email = p.emailVerificado?.toLowerCase() ?? null;
   let ficha = p.socioId;
+  const mismaCompra: MismaCompra = (planId, claseId, cuota) => {
+    if (p.clase && claseId === p.clase) return true;
+    if (p.suelta || correoEscrito) return !p.clase && !claseId && planId === p.planId;
+    // `planId`: las sesiones abiertas antes de marcar las cuotas con `cuota`.
+    return planId === p.planId || (!p.soloEstePlan && cuota);
+  };
   const esSuya = (s: SesionDeCuota) => {
     const m = s.metadata ?? {};
-    // `planId`: las sesiones abiertas antes de marcar las cuotas con `cuota`.
-    const mismaCompra = m.planId === p.planId || (!p.soloEstePlan && m.cuota === '1');
-    if (s.id === p.cobroActual || m.studioId !== p.studioId || m.reciboId || !mismaCompra) return false;
-    // Con ficha en la sesión manda la ficha; sin ella (la abrió sin entrar), su correo confirmado.
-    return m.socioId ? m.socioId === ficha : !!email && s.customer_email?.toLowerCase() === email;
+    if (s.id === p.cobroActual || m.studioId !== p.studioId || m.reciboId || !mismaCompra(m.planId, m.sesionId, m.cuota === '1')) return false;
+    // Con ficha en la sesión manda la ficha; sin ella (la abrió sin entrar), su correo.
+    if (m.socioId) return m.socioId === ficha;
+    const correo = email ?? correoEscrito;
+    return !!correo && s.customer_email?.toLowerCase() === correo;
   };
   const suyas = async (status: 'open' | 'complete') => {
     const out: SesionDeCuota[] = [];
@@ -292,7 +315,10 @@ export async function cerrarCobrosAnterioresDeCuota(
         }
       }
     }
-    const deApp = await cobrosDeAppDe(admin, p.studioId, ficha, email, p.soloEstePlan ? p.planId : null);
+    // Su tarjeta (la fila de `pagos_clase` de ese correo) la cierra cada ruta con `cerrarPagoDeClaseVivo`, que no cancela un
+    // pago a medias en el banco por un correo escrito.
+    if (correoEscrito) return 'libre';
+    const deApp = await cobrosDeAppDe(admin, p.studioId, ficha, email, mismaCompra, !p.soloEstePlan && !p.suelta);
     if (!deApp) return 'no-se-sabe';
     for (const c of deApp) {
       if (c.payment_intent_id === p.cobroActual) continue;

@@ -139,7 +139,8 @@ export async function cerrarTarjetaAntesDeOtroCanal(
 /**
  * La página de Stripe que esta pantalla abrió antes: si se pagó y aún no se ha entregado, no se abre otro cobro; si sigue
  * abierta, se caduca, y con ella el Bizum que esperara en el móvil. Su id solo lo recibió esta pantalla: es lo que la hace
- * SUYA, igual que el client_secret. Por un correo escrito sin más no se caduca la de nadie.
+ * SUYA, igual que el client_secret. La que abrió en otro dispositivo se cierra después, ya creado el cobro nuevo
+ * (`cerrarCobrosAnterioresDeCuota`).
  */
 export async function cerrarPaginaDeStripeAnterior(admin: SupabaseClient, stripe: Stripe, body: CuerpoDePago): Promise<CortePorPagoEnPantalla> {
   const [studioId, sesionId, id, socioId] = [texto(body.studioId), texto(body.sesionId), texto(body.paginaDeStripeAnterior), texto(body.socioId)];

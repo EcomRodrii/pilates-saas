@@ -885,13 +885,16 @@ export async function POST(req: NextRequest) {
   // Sin sesión queda fuera: un correo escrito sin más dejaría caducar el pago de otra persona.
   const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
+  // La clase suelta, igual (29-dic-2026), pero solo al final: ya creada la sesión, se cierra lo que abriera en otro
+  // dispositivo u otra pestaña. Sin cuenta, la identidad es la de su fila de `pagos_clase`: el correo con el que paga ESTA
+  // clase. Sin clase y sin cuenta no hay nada fiable con lo que casar dos compras.
   // Una compra anterior devuelta entera no cuenta como pagada; si no se puede confirmar, no se abre otra ni se afirma nada.
   const devoluciones = vigiaDeDevoluciones(stripe, studio.stripe_account_id!);
   const { devolucion } = devoluciones;
   const sinComprobar = () => (devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_SESION_PREVIA_SIN_COMPROBAR);
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion,
-    soloEstePlan: esCobroDeBono,
+    soloEstePlan: esCobroDeBono, suelta: !unSoloCobro, clase: body.sesionId ?? null, correoEscrito: socioEmail,
     cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
     emailVerificado: emailConfirmadoDeCuota, cobroActual: sesionActual,
     app: cobrosDeApp(admin, stripe, studio.stripe_account_id!, body.studioId!),
@@ -1567,11 +1570,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (unSoloCobro) {
-      const previo = await otrosCobrosDeCuota(session.id);
+    if (!body.reciboId && body.planId) {
+      // Otra pestaña pudo empezar el suyo con tarjeta mientras se creaba esta: se vuelve a mirar, ya creada la propia.
+      const tarjeta = await cerrarTarjetaAntesDeOtroCanal(admin, stripe, studio.stripe_account_id, body, { socioId, email: socioEmail });
+      const previo = tarjeta ? 'libre' : await otrosCobrosDeCuota(session.id);
       // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
-      const yaTiene = previo === 'libre' ? await volverAMirarSusCuotas?.() : null;
-      if (previo !== 'libre' || yaTiene?.tipo === 'rechazo') {
+      const yaTiene = unSoloCobro && !tarjeta && previo === 'libre' ? await volverAMirarSusCuotas?.() : null;
+      if (tarjeta || previo !== 'libre' || yaTiene?.tipo === 'rechazo') {
         // Su URL no llega a entregarse; se cierra además para devolver ya la plaza y la matrícula.
         try {
           const e = await stripe.checkout.sessions.expire(session.id, undefined, {
@@ -1584,6 +1589,7 @@ export async function POST(req: NextRequest) {
         } catch (errExpirar) {
           console.error('[stripe/checkout] no se pudo cerrar la sesión de cuota descartada', session.id, errExpirar);
         }
+        if (tarjeta) return conCorsWidget(req, NextResponse.json(tarjeta.cuerpo, { status: tarjeta.status }));
         if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
         if (yaTiene?.tipo === 'rechazo') {
           return conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }));

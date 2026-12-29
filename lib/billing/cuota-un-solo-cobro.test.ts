@@ -336,7 +336,10 @@ test('las dos rutas protegen el bono solo con identidad demostrada, y la app no 
   assert.match(app, /const esCobroDeBono = bonoIdentificado;/);
   assert.match(app, /previo === 'libre' && esCobroDeCuota \? await cobroCuotaOnline/);
   assert.match(app, /if \(esCobroDeCuota\) \{\n    const previo = await otrosCobrosDeCuota\(null\);/, 'el bono deja que hablen antes sus propias comprobaciones');
-  assert.match(app, /if \(!unSoloCobro\) return null;/, 'pero no recibe client_secret sin mirar los dos canales');
+  assert.match(app, /const previo = deLaEspera \? null : await otrosCobrosDeCuota\(piId\);/, 'pero nadie recibe client_secret sin mirar los dos canales');
+  // Un correo solo escrito va por su sitio, nunca como verificado.
+  assert.match(app, /emailVerificado: identificada \? emailDeSesion : null, correoEscrito: socioEmail,/);
+  assert.match(web, /emailVerificado: emailConfirmadoDeCuota,/);
 });
 
 // ── Bono ya cobrado y sin entregar: se sabe antes de crear nada, sea de la clase o el canal que sea ──

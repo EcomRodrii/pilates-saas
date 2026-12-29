@@ -77,7 +77,7 @@ export interface PeticionStripe {
   traducido: boolean;
 }
 
-type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams; idempotencia: string | null }, json: Record<string, unknown>) => Record<string, unknown> | void;
+type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams; idempotencia: string | null }, json: Record<string, unknown>) => Record<string, unknown> | void | Promise<Record<string, unknown> | void>;
 
 interface EstadoArnes {
   peticiones: PeticionStripe[];
@@ -104,7 +104,7 @@ export function reiniciar(): void {
   e.fueraDeLocal.length = 0;
 }
 
-/** Cambia la respuesta (ya validada) de las peticiones que casen. */
+/** Cambia la respuesta (ya validada) de las peticiones que casen. Con una promesa, Stripe «tarda»: deja colar otra petición en medio. */
 export function retocar(r: Retoque): void {
   estado().retoques.push(r);
 }
@@ -281,7 +281,7 @@ async function fetchAStripeMock(url: string | URL | Request, init?: RequestInit)
   let status = r.status;
   if (r.status < 400) {
     for (const ret of estado().retoques) {
-      const otro = ret({ metodo, ruta: u.pathname, params, idempotencia: cabeceras.get('idempotency-key') }, json);
+      const otro = await ret({ metodo, ruta: u.pathname, params, idempotencia: cabeceras.get('idempotency-key') }, json);
       if (otro) json = otro;
     }
     // Un retoque puede simular que Stripe contesta con error (p. ej. no deja cerrar una
