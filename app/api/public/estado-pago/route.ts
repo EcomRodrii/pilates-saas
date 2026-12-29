@@ -208,6 +208,7 @@ async function compraDelPago(
     .eq('socio_id', socioId)
     .maybeSingle();
   if (!sus) return null;
+  let ilimitada = false;
   let nombre: string | null = null;
   let reparto: unknown = null;
   let topes: string | null = null;
@@ -233,12 +234,15 @@ async function compraDelPago(
       limiteMensual: plan?.limite_mensual as number | null | undefined,
       limitePorTipo,
     }, nombres);
+    // Es una promesa: solo de una cuota, y solo si las dos lecturas han llegado y ninguna trae un límite.
+    ilimitada = plan?.tipo === 'MENSUAL' && !plan.reparto_sesiones && !!porTipo && !topes;
   }
   return compraDeSuscripcion(
     sus as { estado: string | null; sesiones_restantes: number | null; fecha_fin: string | null },
     nombre,
     reparto,
     topes,
+    ilimitada,
   );
 }
 

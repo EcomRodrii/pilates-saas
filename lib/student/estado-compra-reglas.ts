@@ -50,6 +50,8 @@ export function leerEstadoCompra(
           plan: compra.plan,
           sesionesRestantes: typeof compra.sesionesRestantes === 'number' ? compra.sesionesRestantes : null,
           ...(typeof compra.sesionesAlMes === 'number' && compra.sesionesAlMes > 0 ? { sesionesAlMes: compra.sesionesAlMes } : {}),
+          ...(typeof compra.topes === 'string' && compra.topes ? { topes: compra.topes } : {}),
+          ...(compra.ilimitada === true ? { ilimitada: true as const } : {}),
           fechaFin: typeof compra.fechaFin === 'string' ? compra.fechaFin : null,
         },
       };
@@ -71,15 +73,18 @@ export function esperaAntesDe(intento: number, esperaMinMs?: number): number | n
   return esperaMinMs && esperaMinMs > base ? esperaMinMs : base;
 }
 
-/** «Te quedan 8 clases» / «Clases ilimitadas», con la caducidad si la hay. */
+/**
+ * «Te quedan 8 clases», «8 clases al mes» o «clases ilimitadas», con la caducidad si la hay. Si no se sabe cuántas
+ * entran, no se dice: «Mensual activo» y nada más.
+ */
 export function resumenDeCompra(c: CompraEntregada, fechaLegible?: (iso: string) => string): string {
   const sesiones = c.sesionesAlMes
     ? `${c.sesionesAlMes} ${c.sesionesAlMes === 1 ? 'sesión' : 'sesiones'} al mes`
     : c.sesionesRestantes == null
-    ? c.topes ?? 'clases ilimitadas'
+    ? c.topes ?? (c.ilimitada ? 'clases ilimitadas' : null)
     : c.sesionesRestantes === 1 ? 'te queda 1 clase' : `te quedan ${c.sesionesRestantes} clases`;
   const hasta = c.fechaFin && fechaLegible ? ` hasta el ${fechaLegible(c.fechaFin)}` : '';
-  return `${c.plan} activo · ${sesiones}${hasta}`;
+  return `${c.plan} activo${sesiones ? ` · ${sesiones}` : ''}${hasta}`;
 }
 
 // ── RECIBOS (6-oct-2026): pagar un recibo desde la app ──────────────────────

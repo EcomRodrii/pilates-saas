@@ -66,7 +66,7 @@ test('la tienda, la web de venta, la app y la compra dicen lo mismo, y nunca «i
   const { resumenDeCompra } = await import('../student/estado-compra-reglas.ts');
   const compra = { entregada: true, plan: 'Mix 4', sesionesRestantes: null, fechaFin: null } as const;
   assert.equal(resumenDeCompra({ ...compra, sesionesAlMes: 4 }), 'Mix 4 activo · 4 sesiones al mes');
-  assert.equal(resumenDeCompra(compra), 'Mix 4 activo · clases ilimitadas');
+  assert.equal(resumenDeCompra(compra), 'Mix 4 activo', 'sin saber cuántas, no se promete nada');
 });
 
 const ESTUDIO = new Map(Object.entries({

@@ -115,10 +115,12 @@ export interface CompraEntregada {
   sesionesAlMes?: number;
   /** Solo en una cuota con topes: «2 clases a la semana · 8 clases al mes». */
   topes?: string;
+  /** Solo si se leyó la cuota entera y no tiene ningún tope. Sin esto no se sabe, y no se promete. */
+  ilimitada?: true;
   entregada: true;
   /** Nombre del plan comprado. */
   plan: string;
-  /** Sesiones que le quedan; `null` = ilimitado (una cuota). */
+  /** Sesiones que le quedan; `null` = no se cuentan (una cuota). No quiere decir «ilimitadas»: eso es `ilimitada`. */
   sesionesRestantes: number | null;
   /** Hasta cuándo vale (YYYY-MM-DD), si caduca. */
   fechaFin: string | null;
@@ -136,6 +138,7 @@ export function compraDeSuscripcion(
   reparto?: unknown,
   /** «8 clases al mes», si la cuota tiene topes: tampoco son «ilimitadas». */
   topes?: string | null,
+  ilimitada?: boolean,
 ): CompraEntregada | null {
   if (!sus || sus.estado !== 'ACTIVA') return null;
   const alMes = Array.isArray(reparto)
@@ -144,6 +147,7 @@ export function compraDeSuscripcion(
   return {
     ...(alMes > 0 ? { sesionesAlMes: alMes } : {}),
     ...(topes ? { topes } : {}),
+    ...(ilimitada ? { ilimitada: true as const } : {}),
     entregada: true,
     plan: nombrePlan?.trim() || 'Tu bono',
     sesionesRestantes: typeof sus.sesiones_restantes === 'number' ? sus.sesiones_restantes : null,
