@@ -16,6 +16,7 @@ import { errorDeRetornoOAuth } from '@/lib/student/oauth-retorno';
 import { enviarAlta } from '@/lib/student/enviar-alta';
 import { abiertaSinFicha } from '@/lib/student/sin-ficha';
 import { Sello } from '@/components/student/ui/Sello';
+import { CargandoEntrada } from '@/components/student/acceso/EntradaEstudio';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 
@@ -355,14 +356,7 @@ function Verificar() {
   // la cuenta CON contraseña, y la hacía dudar de si la había puesto. Ese
   // formulario queda para quien viene a elegirla (`?crear=1`) y como salida si
   // el alta falla (`global`). Lo mismo mientras aún no se sabe si hay sesión.
-  if (isLoading || (autenticado && !forzarPassword && !global)) {
-    return (
-      <div className="a-pop" role="status" aria-busy style={{ textAlign: 'center', padding: '24px 0' }}>
-        <h2 className="t-h1">{autenticado ? `Entrando en ${estudio.nombre}…` : 'Un momento…'}</h2>
-        {autenticado && <p className="t-meta" style={{ marginTop: 6 }}>Estamos preparando tu cuenta.</p>}
-      </div>
-    );
-  }
+  if (isLoading || (autenticado && !forzarPassword && !global)) return <CargandoEntrada />;
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void guardar(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }} noValidate>
@@ -391,5 +385,5 @@ function Verificar() {
 
 export default function Page() {
   // `useSearchParams` exige Suspense en App Router.
-  return <Suspense fallback={null}><Verificar /></Suspense>;
+  return <Suspense fallback={<CargandoEntrada />}><Verificar /></Suspense>;
 }

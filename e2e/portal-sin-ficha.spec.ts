@@ -46,3 +46,29 @@ test('app nueva: Bonos se mira sin ficha, sin pasar por «Tus datos»', async ({
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/bonos$`));
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/bonos-sin-ficha.png` });
 });
+
+test('de Comunidad a «Tus datos» con el servidor lento: una sola espera, sin marco antiguo ni app del estudio', async ({ page }) => {
+  await montar(page, 404);
+  await page.route('**/api/public/session**', async (r) => {
+    await new Promise((fin) => setTimeout(fin, 1_500));
+    await r.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"x"}' });
+  });
+  // Todo lo que llegue a pintarse, no solo el final.
+  await page.addInitScript(() => {
+    const vistas = new Set<string>();
+    (window as unknown as { __vistas: Set<string> }).__vistas = vistas;
+    const visible = (sel: string) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none');
+    new MutationObserver(() => {
+      if (visible('.st-auth-hero')) vistas.add('marco antiguo del acceso');
+      if (visible('.shell .page')) vistas.add('app del estudio');
+      if (/Entrando en|preparando tu cuenta/.test(document.body?.innerText ?? '')) vistas.add('«Entrando en…»');
+      if (document.querySelector('.st-entrada [role="status"]')) vistas.add('espera');
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+
+  await page.goto(`/portal/${SLUG}/comunidad`);
+  await expect(page.getByRole('button', { name: 'Usar otro correo' })).toBeVisible({ timeout: 60_000 });
+
+  const vistas = await page.evaluate(() => [...(window as unknown as { __vistas: Set<string> }).__vistas]);
+  expect(vistas).toEqual(['espera']);
+});
