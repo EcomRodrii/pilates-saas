@@ -216,6 +216,8 @@ for (const bizum of [false, true]) {
     const codigos: Record<string, unknown>[] = [];
     let abreLaPagina = false;
     const conTarjeta = { status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000', total: 10 }) };
+    // Antes de abrir: la web compilada pide Stripe nada más entrar, y después ya tendría el de verdad.
+    await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
     // Los últimos `route` mandan.
     await abrir(page, 'tab=clases&prueba=1');
     const cobro = (r: Route) => {
@@ -238,7 +240,6 @@ for (const bizum of [false, true]) {
         ? { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, billete: 'billete-de-prueba' }) }
         : { status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Ese código no vale o ha caducado.', codigo: 'INVALIDO' }) });
     });
-    await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
     await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 30_000 });
     await rellenarDatos(page);
     const pedir = page.getByRole('button', { name: 'Mandarme el código' });
@@ -265,9 +266,10 @@ for (const bizum of [false, true]) {
 }
 
 test('⚠️ otra petición suya está preparando el pago: se vuelve a pedir sola, y paga', async ({ page }) => {
+  // Antes de abrir, como arriba.
+  await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
   const api = await abrir(page, 'tab=clases&prueba=1');
   api.responder({ status: 409, body: { codigo: 'pago-preparandose', error: 'Estamos preparando tu pago. Un momento…' } });
-  await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
   await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
   await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
   await rellenarDatos(page);
