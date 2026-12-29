@@ -354,7 +354,7 @@ test('⚠️ con otra plaza no se reutiliza el cobro de la anterior', async (t) 
   await pagar();
   await pagar();
   assert.deepEqual(cobrados, ['pi_p2_secret_x', 'pi_p2_secret_x']);
-  assert.equal(h.cobros.length, 1, 'la misma plaza: el mismo cobro');
+  assert.equal(h.cobros.length, 2, 'cada intento pasa por el servidor, que mira otra vez la clase y devuelve el mismo cobro');
   h.pulsar(h.nodo('PlazaEnLaReserva'), 'onElegir', 'p3');
   await pagar();
   assert.equal(h.cobros.at(-1)!.spotId, 'p3');
@@ -395,7 +395,47 @@ test('un pago a medias en el banco y otra plaza: se le dice, y volviendo a la su
   assert.equal(segundo(h).abierto, true);
   await pagarCon('p2');
   assert.deepEqual(cobrados, ['pi_p2_secret_x', 'pi_p2_secret_x']);
-  assert.equal(h.cobros.length, 2);
+  assert.equal(h.cobros.length, 3, 'también al retomarlo se vuelve a mirar la clase');
+});
+
+const LLENA = { tipo: 'rechazo', codigo: 'llena-con-espera', mensaje: 'La clase se acaba de llenar. No te hemos cobrado nada.' };
+const COBRO = { tipo: 'ok', clientSecret: 'pi_1_secret_x', importe: 15, total: 15, matricula: 0, descuento: 0, motivoCodigo: null };
+for (const [caso, status] of [['tarjeta rechazada', 'requires_payment_method'], ['verificación del banco a medias', 'requires_action']] as const) {
+  test(`⚠️ ${caso}, la clase se llena y vuelve a pulsar: no se le cobra y se le dice`, async (t) => {
+    Object.assign(globalThis, { window: { location: { href: 'https://estudio.test/' } } });
+    t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+    let peticion = 0;
+    const cobrados: string[] = [];
+    const h = await enElResumen({ cobrar: () => (++peticion === 1 ? COBRO : LLENA) }, {
+      confirmPayment: async ({ clientSecret }: { clientSecret: string }) => { cobrados.push(clientSecret); return { error: { type: 'card_error', message: 'rechazada' } }; },
+      retrievePaymentIntent: async () => ({ paymentIntent: { status } }),
+    });
+    h.pulsarBoton();
+    await h.asentar();
+    assert.equal(cobrados.length, 1);
+    h.pulsarBoton();
+    await h.asentar();
+    assert.equal(peticion, 2, 'se ha preguntado al servidor');
+    assert.equal(cobrados.length, 1, 'no se vuelve a cobrar');
+    assert.ok(h.pantalla().includes('La clase se acaba de llenar'));
+  });
+}
+
+test('la verificación a medias se retoma con el cobro de antes cuando la clase sigue teniendo sitio', async (t) => {
+  Object.assign(globalThis, { window: { location: { href: 'https://estudio.test/' } } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  let peticion = 0;
+  const cobrados: string[] = [];
+  const h = await enElResumen({ cobrar: () => (++peticion === 1 ? COBRO : { tipo: 'rechazo', codigo: 'pago-a-medias', mensaje: 'Tu banco está esperando.' }) }, {
+    confirmPayment: async ({ clientSecret }: { clientSecret: string }) => { cobrados.push(clientSecret); return { error: { type: 'card_error', message: 'sin terminar' } }; },
+    retrievePaymentIntent: async () => ({ paymentIntent: { status: 'requires_action' } }),
+  });
+  h.pulsarBoton();
+  await h.asentar();
+  h.pulsarBoton();
+  await h.asentar();
+  assert.equal(peticion, 2);
+  assert.deepEqual(cobrados, ['pi_1_secret_x', 'pi_1_secret_x']);
 });
 
 test('se cogen todos los sitios con el mapa abierto: el mapa se va, y si se libera uno no se reabre solo', async () => {

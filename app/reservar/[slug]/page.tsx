@@ -90,6 +90,7 @@ import { urlServida } from '@/lib/student/imagen-servida';
 import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { PantallaReserva } from '@/components/reserva/pantalla-reserva';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
+import { CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
 import { estadoParaReservarPublico, piDeClientSecret, RETARDOS_POLL_MS, type ReservaPrevia, type RespuestaEstadoPago } from '@/lib/billing/estado-pago-publico';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
@@ -863,6 +864,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §3/§4).
   const [datosPlan, setDatosPlan] = useState<PlanTarifa | null>(null);
   const [datosClientSecret, setDatosClientSecret] = useState<string | null>(null);
+  // El correo con el que se creó ese cobro: el reintento tiene que pedir el MISMO.
+  const correoDelCobro = useRef('');
   // Lo que el servidor dice que se cobra (con el código ya resuelto, y la
   // matrícula si la hay) y, si se escribió un código que no entró, por qué.
   // Antes el botón decía `datosPlan.precio`: con un código aplicado, la
@@ -2206,6 +2209,51 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setLoginStep('contrato');
   }
 
+  // El cobro de la clase elegida. Lo piden «Continuar al pago» y el reintento de un pago que no salió: las dos veces el
+  // servidor vuelve a mirar si la clase tiene sitio, y con lo mismo elegido devuelve el mismo cobro.
+  async function pedirCobroDeLaClase(plan: PlanTarifa, estudioId: string, correo: string): Promise<{ clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string; pi?: string }> {
+    // La vista previa del panel no cobra (lib/reservar/vista-previa-sin-escrituras.ts).
+    if (enVistaPreviaDelPanel()) return { error: ESCRITURA_EN_VISTA_PREVIA };
+    const res = await fetch('/api/public/checkout-embebido', {
+      method: 'POST',
+      // La sesión solo viaja al comprar un bono: es como el servidor sabe que el correo está confirmado.
+      headers: { 'Content-Type': 'application/json', ...(plan.tipo === 'BONO' && !plan.esPrueba ? await portalAuthHeader() : {}) },
+      body: JSON.stringify({
+        studioId: estudioId,
+        planId: plan.id,
+        sesionId: bookingSesionId,
+        socioEmail: correo,
+        socioNombre: loginForm.nombre.trim(),
+        // Antes se validaba y se TIRABA: la ficha que crea el webhook
+        // quedaba sin teléfono aunque la persona lo acabara de escribir.
+        socioTelefono: loginForm.telefono.trim(),
+        origenLead: origenDeVisita(slug, searchParams),
+        widgetSesion: sessionIdWidget(),
+        codigoDescuento: codigoDescuento.trim() || undefined,
+        spotId: selectedSpot || undefined,
+        genero: datosInfoAdicional.genero || undefined,
+        comoConociste: datosInfoAdicional.comoConociste || undefined,
+        codigoPostal: datosInfoAdicional.codigoPostal.trim() || undefined,
+        // El campo del diseño es texto libre "dd/mm/aaaa" (no un
+        // `<input type="date">`) — se convierte a ISO aquí antes de mandarlo,
+        // que es el formato que espera `fecha_nacimiento` (columna `date`).
+        // Dato opcional y no bloqueante: si no cuadra el patrón, simplemente
+        // no viaja, en vez de frenar una reserva ya pagada por un typo.
+        fechaNacimiento: fechaNacimientoISO(datosInfoAdicional.fechaNacimiento) ?? undefined,
+        // El cobro que esta misma pantalla creó antes (volver a «Tus datos» y
+        // continuar): el servidor lo cancela antes de crear el nuevo, para que
+        // nunca queden dos pagables de la misma clase. Ver lib/billing/pago-anterior.ts.
+        pagoAnterior: datosClientSecret ?? undefined,
+        // La casilla de condiciones, que el servidor exige con clase concreta si el estudio
+        // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
+        // pero quien tiene que exigirlo es el servidor.
+        aceptaCondiciones: privacidadAceptada,
+        ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
+      }),
+    });
+    return await res.json();
+  }
+
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §4.1):
   // crea el PaymentIntent para la clase elegida — precio SIEMPRE resuelto en
   // servidor a partir de datosPlan.id (checkout-embebido/route.ts relee
@@ -2226,51 +2274,13 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     // cinturón por si se llega por Enter.
     if (!privacidadAceptada) return;
     setDatosError('');
-    // La vista previa del panel no cobra (lib/reservar/vista-previa-sin-escrituras.ts).
-    if (enVistaPreviaDelPanel()) { setDatosError(ESCRITURA_EN_VISTA_PREVIA); return; }
     setDatosCargando(true);
     try {
-      const res = await fetch('/api/public/checkout-embebido', {
-        method: 'POST',
-        // La sesión solo viaja al comprar un bono: es como el servidor sabe que el correo está confirmado.
-        headers: { 'Content-Type': 'application/json', ...(datosPlan.tipo === 'BONO' && !datosPlan.esPrueba ? await portalAuthHeader() : {}) },
-        body: JSON.stringify({
-          studioId: studio.id,
-          planId: datosPlan.id,
-          sesionId: bookingSesionId,
-          socioEmail: correo,
-          socioNombre: loginForm.nombre.trim(),
-          // Antes se validaba y se TIRABA: la ficha que crea el webhook
-          // quedaba sin teléfono aunque la persona lo acabara de escribir.
-          socioTelefono: loginForm.telefono.trim(),
-          origenLead: origenDeVisita(slug, searchParams),
-          widgetSesion: sessionIdWidget(),
-          codigoDescuento: codigoDescuento.trim() || undefined,
-          spotId: selectedSpot || undefined,
-          genero: datosInfoAdicional.genero || undefined,
-          comoConociste: datosInfoAdicional.comoConociste || undefined,
-          codigoPostal: datosInfoAdicional.codigoPostal.trim() || undefined,
-          // El campo del diseño es texto libre "dd/mm/aaaa" (no un
-          // `<input type="date">`) — se convierte a ISO aquí antes de mandarlo,
-          // que es el formato que espera `fecha_nacimiento` (columna `date`).
-          // Dato opcional y no bloqueante: si no cuadra el patrón, simplemente
-          // no viaja, en vez de frenar una reserva ya pagada por un typo.
-          fechaNacimiento: fechaNacimientoISO(datosInfoAdicional.fechaNacimiento) ?? undefined,
-          // El cobro que esta misma pantalla creó antes (volver a «Tus datos» y
-          // continuar): el servidor lo cancela antes de crear el nuevo, para que
-          // nunca queden dos pagables de la misma clase. Ver lib/billing/pago-anterior.ts.
-          pagoAnterior: datosClientSecret ?? undefined,
-          // La casilla de condiciones, que el servidor exige con clase concreta si el estudio
-          // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
-          // pero quien tiene que exigirlo es el servidor.
-          aceptaCondiciones: privacidadAceptada,
-          ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
-        }),
-      });
-      const data = await res.json() as { clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string };
+      const data = await pedirCobroDeLaClase(datosPlan, studio.id, correo);
       if (data.codigo === 'confirma-correo') { setBonoPorConfirmar(true); return; }
       if (!data.clientSecret) { setDatosError(data.error ?? 'No se ha podido iniciar el pago.'); return; }
       setBonoPorConfirmar(false);
+      correoDelCobro.current = correo;
       setDatosClientSecret(data.clientSecret);
       setDatosCobro({
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
@@ -2283,6 +2293,31 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     } finally {
       setDatosCargando(false);
     }
+  }
+
+  // El pago no salió (tarjeta rechazada…) y vuelve a pulsar «Pagar»: la clase pudo llenarse mientras tanto. Sin sitio, o
+  // sin poder comprobarlo, no se cobra.
+  async function antesDeReintentarPago(): Promise<{ ok: true } | { ok: false; error: string; pagado?: boolean }> {
+    const sinComprobar = 'No hemos podido comprobar si la clase sigue libre. No te hemos cobrado nada: inténtalo de nuevo.';
+    if (!datosPlan || !studio?.id || !datosClientSecret) return { ok: false, error: sinComprobar };
+    setDatosError('');
+    const data = await pedirCobroDeLaClase(datosPlan, studio.id, correoDelCobro.current || loginForm.email.trim());
+    if (data.clientSecret === datosClientSecret) return { ok: true };
+    // La verificación de su banco quedó a medias: el servidor no entrega ese cobro otra vez, pero lo dice DESPUÉS de mirar
+    // la clase. Se sigue con el que está en pantalla.
+    if (data.codigo === CODIGO_PAGO_A_MEDIAS) return { ok: true };
+    // Se acaba de cobrar (el banco contestó mientras tanto): a esperar su plaza, no a pagar otra vez.
+    const pagado = data.codigo === 'pago-en-curso' && !!data.pi && data.pi === piDeClientSecret(datosClientSecret);
+    if (!data.clientSecret) return { ok: false, error: data.error ?? sinComprobar, pagado };
+    // Otro cobro (el anterior se cerró, o ha cambiado lo que se paga): se enseña su total y lo confirma otra vez.
+    setDatosClientSecret(data.clientSecret);
+    setDatosCobro({
+      total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
+      motivoCodigo: codigoDescuento.trim() && typeof data.motivoCodigo === 'string' ? data.motivoCodigo : null,
+    });
+    const aviso = 'El pago anterior ya no se podía usar y con él no se te ha cobrado nada. Revisa el total y vuelve a poner la tarjeta.';
+    setDatosError(aviso);
+    return { ok: false, error: aviso };
   }
 
   // "Pagar y reservar sin login previo" con Bizum: el checkout embebido
@@ -2389,6 +2424,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setConfirmacionPago(puedePreguntar ? 'confirmando' : 'tardando');
     setClaseConfirmada(null);
     setReservaPrevia(null);
+    setSpotNoConseguido(false);
     setLoginStep('done');
   }
 
@@ -2423,6 +2459,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         setConfirmacionPago(estadoParaReservarPublico(resuelto) as Exclude<typeof confirmacionPago, 'confirmando' | 'tardando'>);
         if (resuelto.clase) setClaseConfirmada(resuelto.clase);
         setReservaPrevia(resuelto.previa ?? null);
+        setSpotNoConseguido(resuelto.sitioPerdido === true);
         return;
       }
       if (intento + 1 >= RETARDOS_POLL_MS.length) {
@@ -4700,7 +4737,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                       buena, la plaza elegida no, y son dos cosas distintas. */}
                   {spotNoConseguido && (
                     <p className="mt-1.5" style={{ fontSize: 12.5, lineHeight: 1.5, color: 'var(--warning)' }}>
-                      {mensajeConfirmarReserva({ estado: 'CONFIRMADA', spotAsignado: null }, selectedSpot)}
+                      {mensajeConfirmarReserva({ estado: 'CONFIRMADA', spotAsignado: null }, 'el-que-eligio')}
                     </p>
                   )}
                 </div>
@@ -5157,6 +5194,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
                   // tarjeta para la renovación. Ver lib/billing/bizum-permitido.ts.
                   onBizum: bizumPermitidoPara(datosPlan.tipo) ? handleBizumSinLogin : undefined,
+                  antesDeReintentar: antesDeReintentarPago,
                 } : undefined}
               />
             )}

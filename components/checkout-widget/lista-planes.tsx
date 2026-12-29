@@ -12,6 +12,7 @@ import type { ResultadoEscritura } from '@/lib/errores';
 import { sans, radius } from '@/lib/reservar-publico-tokens';
 import { semantic } from '@/lib/portal-tokens';
 import { CheckoutEmbebido } from './checkout-embebido';
+import { CasillaLegal, type TextosLegales } from './casilla-legal';
 import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
 import type { ResultadoEspera } from '@/lib/student/comprar';
 import { CuotaAgotada } from '@/components/reservar/cuota-agotada';
@@ -29,7 +30,7 @@ function traerALaVista(el: HTMLElement | null) {
 }
 
 export function ListaPlanes({
-  t, planes, socioId, publishableKey, stripeAccountId,
+  t, planes, socioId, publishableKey, stripeAccountId, textosLegales,
   onCrearIntento, onBizum, onAvisar, onCerrar, onComprado, onIniciarSesion, faltanDatos, origenTentare,
 }: {
   t: ModoTokens;
@@ -38,7 +39,9 @@ export function ListaPlanes({
   socioId: string | null;
   publishableKey: string;
   stripeAccountId: string | null;
-  onCrearIntento: (plan: PlanTarifa, pagoAnterior?: string) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
+  /** Lo que hay que aceptar antes de comprar. `null` = el estudio no ha mandado textos. */
+  textosLegales: TextosLegales | null;
+  onCrearIntento: (plan: PlanTarifa, pagoAnterior: string | undefined, aceptaCondiciones: boolean) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
   /** Apuntarse a la espera de una cuota completa. */
   onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
@@ -53,6 +56,8 @@ export function ListaPlanes({
 }) {
   const [estado, setEstado] = useState<EstadoCompra>({ fase: 'lista' });
   const [error, setError] = useState<{ planId: string; texto: string } | null>(null);
+  // Se acepta antes de crear el cobro, una vez para toda la lista: el servidor lo exige y lo sella al crearlo.
+  const [acepta, setAcepta] = useState(false);
   // El cobro que Stripe dio por cerrado: el siguiente intento del plan lo manda y el servidor mira si ya se pagó.
   const cobroCerrado = useRef<{ planId: string; clientSecret: string } | null>(null);
   // La «clase de prueba» no se vende aquí: solo junto a una clase, en su vista
@@ -71,9 +76,13 @@ export function ListaPlanes({
       setError({ planId: plan.id, texto: 'La compra online no está disponible ahora mismo en este estudio.' });
       return;
     }
+    if (textosLegales && !acepta) {
+      setError({ planId: plan.id, texto: 'Antes de comprar, marca arriba que aceptas las condiciones y la política de privacidad del estudio.' });
+      return;
+    }
     setError(null);
     setEstado({ fase: 'creando', planId: plan.id });
-    const r = await onCrearIntento(plan, cobroCerrado.current?.planId === plan.id ? cobroCerrado.current.clientSecret : undefined);
+    const r = await onCrearIntento(plan, cobroCerrado.current?.planId === plan.id ? cobroCerrado.current.clientSecret : undefined, acepta);
     if (!r || !r.ok) {
       // Ya se lo ha dicho: si vuelve a pulsar «Comprar» es otra compra, a propósito.
       if (r?.codigo === 'ya-pagado') cobroCerrado.current = null;
@@ -126,7 +135,7 @@ export function ListaPlanes({
           setError({ planId: estado.plan.id, texto: 'El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes tus bonos y planes.' });
           setEstado({ fase: 'lista' });
         }}
-        onBizum={bizumPermitidoPara(estado.plan.tipo) ? (acepta) => onBizum(estado.plan, acepta) : undefined}
+        onBizum={bizumPermitidoPara(estado.plan.tipo) ? () => onBizum(estado.plan, acepta) : undefined}
         onCerrar={() => setEstado({ fase: 'lista' })}
         origenTentare={origenTentare}
       />
@@ -156,6 +165,11 @@ export function ListaPlanes({
         <p style={{ fontSize: 13, color: t.muted, textAlign: 'center', padding: '24px 0' }}>No hay planes disponibles ahora mismo.</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {textosLegales && socioId && !configuracionIncompleta && (
+            <div>
+              <CasillaLegal t={t} textos={textosLegales} acepta={acepta} onCambio={(v) => { setAcepta(v); if (v) setError(null); }} />
+            </div>
+          )}
           {activos.map(plan => (
             <div key={plan.id} style={{ border: `1px solid ${t.line}`, borderRadius: radius.card, padding: 14, background: t.surface }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>

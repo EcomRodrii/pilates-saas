@@ -35,6 +35,7 @@ import type { ModoTokens } from '@/lib/portal-modo';
 import type { PlanTarifa } from '@/lib/types';
 import type { ResultadoEscritura } from '@/lib/errores';
 import type { ResultadoEspera } from '@/lib/student/comprar';
+import type { TextosLegales } from './casilla-legal';
 
 export interface PropsListaPlanesLazy {
   t: ModoTokens;
@@ -42,7 +43,10 @@ export interface PropsListaPlanesLazy {
   socioId: string | null;
   publishableKey: string;
   stripeAccountId: string | null;
-  onCrearIntento: (plan: PlanTarifa) => Promise<(ResultadoEscritura & { datos?: unknown }) | undefined>;
+  /** Lo que hay que aceptar antes de comprar. `null` = el estudio no ha mandado textos. */
+  textosLegales: TextosLegales | null;
+  /** La aceptación, al final: un `widget.js` anterior aún en caché sigue recibiendo su `pagoAnterior` donde lo espera. */
+  onCrearIntento: (plan: PlanTarifa, pagoAnterior: string | undefined, aceptaCondiciones: boolean) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
   onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
   onCerrar: () => void;
   onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;

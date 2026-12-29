@@ -59,7 +59,7 @@ const responder = (r: Route, cuerpo: unknown, status = 200) =>
     ? r.fulfill({ status: 204, headers: cors })
     : r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
 
-async function enSuWeb(page: Page, { anonima = false } = {}) {
+async function enSuWeb(page: Page, { anonima = false, condiciones = false } = {}) {
   const w = widgetPorId('horario');
   if (!esDisponible(w)) throw new Error('«Horario y reservas» debería estar disponible');
   const div = /<div data-tentare-booking[^>]*><\/div>/.exec(generarCodigo({ widget: w, config: CONFIG_POR_DEFECTO, origen: TENTARE, slug: 'alba', colorEstudio: '#7A2E4F' }, 'nativa', 'html').codigo)?.[0];
@@ -72,7 +72,10 @@ async function enSuWeb(page: Page, { anonima = false } = {}) {
   await page.route(`${TENTARE}/widget-checkout.js`, r => r.fulfill({ path: path.resolve('public/widget-checkout.js'), contentType: 'text/javascript', headers: cors }));
   await page.route('https://js.stripe.com/**', r => r.fulfill({ contentType: 'application/javascript', body: STRIPE_STUB }));
   await page.route(`${TENTARE}/widget-fuentes/**`, r => r.fulfill({ status: 404 }));
-  await page.route(`${TENTARE}/api/public/studio-data**`, r => responder(r, anonima ? { ...fx(), socia: null } : fx()));
+  await page.route(`${TENTARE}/api/public/studio-data**`, r => {
+    const f = anonima ? { ...fx(), socia: null } : fx();
+    return responder(r, condiciones ? { ...f, studio: { ...f.studio, politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' } } : f);
+  });
   await page.route(`${TENTARE}/api/public/session**`, r => anonima
     ? responder(r, { error: 'sin ficha' }, 404)
     : responder(r, { socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-nativa@example.com' }));
@@ -119,6 +122,29 @@ test('lista larga: el aviso de una compra rechazada queda a la vista, junto al p
   expect(Math.abs(cajaAviso!.y - cajaBoton!.y), 'junto al plan, no arriba de la lista').toBeLessThan(200);
   // Sin clave publicable en el bundle el aviso sale sin llegar a pedir el cobro: las dos formas valen.
   expect(intentos).toBeLessThanOrEqual(1);
+});
+
+test('con las condiciones del estudio: sin aceptarlas no se pide el cobro y se le dice junto al plan; aceptadas, viaja que lo ha hecho', async ({ page }) => {
+  await enSuWeb(page, { condiciones: true });
+  const cobros: Record<string, unknown>[] = [];
+  await page.route(`${TENTARE}/api/public/checkout-embebido**`, r => {
+    if (r.request().method() !== 'OPTIONS') cobros.push(r.request().postDataJSON() as Record<string, unknown>);
+    return responder(r, { error: 'Ya tienes este bono.', codigo: 'ya-pagado' }, 409);
+  });
+  const casilla = page.getByRole('checkbox');
+  await expect(casilla).not.toBeChecked();
+  await page.getByRole('button', { name: 'condiciones del servicio' }).click();
+  await expect(page.getByText('Condiciones de prueba.')).toBeVisible();
+  const comprar = page.getByRole('button', { name: 'Comprar' }).last();
+  await comprar.click();
+  const aviso = page.getByRole('alert');
+  await expect(aviso).toBeInViewport({ timeout: 15_000 });
+  await expect(aviso).toContainText('acept');
+  expect(cobros).toHaveLength(0);
+  await casilla.check();
+  await comprar.click();
+  await expect.poll(() => cobros.length, { timeout: 15_000 }).toBe(1);
+  expect(cobros[0]).toMatchObject({ aceptaCondiciones: true });
 });
 
 test('si en el mismo navegador entra otra persona, la hoja de planes de la anterior se cierra', async ({ page }) => {

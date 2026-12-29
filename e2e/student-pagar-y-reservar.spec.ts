@@ -300,7 +300,29 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await expect(page.getByText('setup_future_usage')).toHaveCount(0);
     await boton(page).click();
     await expect.poll(() => confirmLlamadas(page)).toBe(2);
-    expect(c.checkout).toHaveLength(1);
+    // Vuelve a pasar por el servidor (que mira si la clase sigue teniendo sitio) y él devuelve el mismo cobro.
+    expect(c.checkout).toHaveLength(2);
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_SECRETOS: string[] }).__TENTARE_CONFIRM_SECRETOS))
+      .toEqual([`${PI}_secret_x`, `${PI}_secret_x`]);
+  });
+
+  test('⚠️ tarjeta rechazada, la clase se llena y vuelve a pulsar: se le dice y no se le cobra', async ({ page }) => {
+    const c = await montar(page, {
+      confirm: 'card_error',
+      checkout: (n) => (n === 1
+        ? { body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0 } }
+        : { status: 409, body: { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.' } }),
+    });
+    await abrirPago(page);
+    await pagar(page);
+    await expect(page.getByText(/Tu tarjeta no tiene fondos suficientes/)).toBeVisible({ timeout: 15_000 });
+    // Con la otra tarjeta el banco diría que sí: lo único que lo para es haber preguntado antes.
+    await page.evaluate(() => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = 'succeeded'; });
+    await boton(page).click();
+    await expect(page.getByText('Esta clase se acaba de llenar. No te hemos cobrado nada.')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout).toHaveLength(2);
+    expect(await confirmLlamadas(page), 'el segundo intento no llega a Stripe').toBe(1);
+    expect(c.estado).toHaveLength(0);
   });
 
   test('cuota mensual: se ofrece, dice que se renueva y el cobro va con ella', async ({ page }) => {
@@ -462,7 +484,9 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(await confirmLlamadas(page), 'nunca un cargo distinto del que se veía').toBe(0);
     await boton(page).click();
     await expect.poll(() => confirmLlamadas(page), { timeout: 15_000 }).toBe(1);
-    expect(c.checkout, 'el mismo cobro: no se crea otro').toHaveLength(1);
+    // Pasa otra vez por el servidor, que devuelve el mismo cobro: no hay otro.
+    expect(c.checkout).toHaveLength(2);
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_SECRETOS: string[] }).__TENTARE_CONFIRM_SECRETOS)).toEqual([`${PI}_secret_x`]);
   });
 
   // El historial de verdad, con el router de Next: una entrada mientras la hoja está abierta, y ninguna de más.
@@ -845,6 +869,36 @@ test('desde el horario (`?reservar=1`): directa a pagar y reservar, sin la hoja 
   expect(c.checkout, 'abrir la pantalla no cobra').toHaveLength(0);
 });
 
+// Al llegar desde el horario se limpia `?reservar=1`. Hacerlo NAVEGANDO le pedía la pantalla al servidor con la «Reserva»
+// ya abierta: si entre medias se había publicado otra versión de la app, Next recargaba el documento entero (blanco) y,
+// con la URL ya limpia, la «Reserva» no volvía a salir.
+test('⚠️ se publica otra versión con la «Reserva» recién abierta: ni recarga ni la cierra, y la dirección queda limpia', async ({ page }) => {
+  test.setTimeout(120_000);
+  await montar(page);
+  let documentos = 0, otraVersion = false;
+  const navegaciones: string[] = [];
+  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) documentos += 1; });
+  page.on('framenavigated', (f) => { if (f === page.mainFrame() && f.url().includes('reservar=1')) otraVersion = true; });
+  await page.route((u) => u.searchParams.has('_rsc'), async (r) => {
+    const h = r.request().headers();
+    if (!otraVersion) return r.continue();
+    if (!h['next-router-prefetch'] && !h['next-router-segment-prefetch']) navegaciones.push(new URL(r.request().url()).pathname);
+    const resp = await r.fetch();
+    return r.fulfill({ response: resp, headers: { ...resp.headers(), 'x-nextjs-deployment-id': 'otra-version' } });
+  });
+  await page.goto(`${base}/reservar`, { waitUntil: 'domcontentloaded' });
+  await page.locator(`[data-testid="fila-horario"][data-clase="${SESION_ID}"]`).getByRole('link', { name: /Reservar ahora/ }).click({ timeout: 45_000 });
+  const reserva = page.getByRole('dialog', { name: /^Pagar y reservar / });
+  await expect(reserva).toBeVisible({ timeout: 45_000 });
+  expect(otraVersion, 'ha llegado por el enlace del horario: si no, esta prueba no prueba nada').toBe(true);
+  await expect(continuar(page)).toBeEnabled({ timeout: 30_000 });
+  await expect(page).toHaveURL(new RegExp(`/reservar/${SESION_ID}$`));
+  await page.waitForTimeout(1_500);
+  await expect(reserva).toBeVisible();
+  expect(navegaciones, 'limpiar la dirección no pide la pantalla otra vez').toEqual([]);
+  expect(documentos, 'el documento solo se ha cargado una vez').toBe(1);
+});
+
 test.describe('la «Reserva» directa y su tarjeta: sin callejones', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -1043,6 +1097,27 @@ test.describe('la «Reserva» directa y su tarjeta: sin callejones', () => {
     await expect.poll(() => c.checkout.length, { timeout: 15_000 }).toBe(1);
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-suelta', sesionId: SESION_ID, spotId: 'sp-3' });
   });
+
+  for (const [caso, sitioPerdido] of [['lo cogieron mientras pagaba', true], ['es suyo', false]] as const) {
+    test(`plaza elegida y pagada; ${caso}: ${sitioPerdido ? 'tiene la clase y se le dice que el sitio no' : 'no se dice nada del sitio'}`, async ({ page }) => {
+      await montar(page, {
+        plazas: true,
+        estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' }, ...(sitioPerdido ? { sitioPerdido: true } : {}) } }),
+      });
+      await abrirPago(page);
+      await alResumen(page);
+      await page.getByTestId('plaza-en-la-reserva').getByRole('button').click();
+      const sala = page.getByRole('dialog', { name: 'Plazas' });
+      await sala.getByRole('button', { name: 'Reformer 2', exact: true }).click();
+      await sala.getByRole('button', { name: 'Usar esta plaza' }).click();
+      await boton(page).click({ timeout: 30_000 });
+      await adelantar(page, 2);
+      await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
+      const aviso = page.getByTestId('sitio-perdido');
+      if (sitioPerdido) await expect(aviso).toContainText('el sitio que elegiste lo cogieron antes');
+      else await expect(aviso).toHaveCount(0);
+    });
+  }
 
   test('⚠️ le quitan la plaza al ir a pagar: lo dice, no se cobra y elige otra en el mismo resumen', async ({ page }) => {
     const c = await montar(page, {

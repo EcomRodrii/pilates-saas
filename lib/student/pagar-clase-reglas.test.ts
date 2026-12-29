@@ -70,6 +70,8 @@ test('cobro: pago en curso, preparándose, rechazo con texto del servidor; un 50
   assert.deepEqual(leerInicioPagoClase(409, { codigo: 'pago-preparandose', error: 'x' }), { tipo: 'preparandose' });
   assert.deepEqual(leerInicioPagoClase(409, { codigo: 'llena-con-espera', error: 'Se ha llenado. No te hemos cobrado nada.' }),
     { tipo: 'rechazo', codigo: 'llena-con-espera', mensaje: 'Se ha llenado. No te hemos cobrado nada.' });
+  // El límite de peticiones no es un «no» a esta compra: se puede volver a pulsar.
+  assert.equal(leerInicioPagoClase(429, { error: 'Demasiadas peticiones.' }).tipo, 'error');
   const e = leerInicioPagoClase(500, { error: 'stack' });
   assert.equal(e.tipo, 'error');
   if (e.tipo === 'error') assert.match(e.mensaje, /No se te ha cobrado nada/);
@@ -79,6 +81,8 @@ test('cobro: pago en curso, preparándose, rechazo con texto del servidor; un 50
 test('después de pagar: «confirmada» solo si el servidor lo dice; todo lo demás no es un ✓', () => {
   assert.deepEqual(leerReservaPagada(200, null, { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-10-07T07:00:00Z' } }),
     { tipo: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-10-07T07:00:00Z' } });
+  // Tiene la clase, pero el sitio que eligió no: la hoja tiene que poder decirlo.
+  assert.deepEqual(leerReservaPagada(200, null, { estado: 'confirmada', sitioPerdido: true }), { tipo: 'confirmada', clase: null, sitioPerdido: true });
   assert.deepEqual(leerReservaPagada(200, null, { estado: 'en_proceso' }), { tipo: 'en_proceso' });
   assert.deepEqual(leerReservaPagada(500, null, { estado: 'confirmada' }), { tipo: 'en_proceso' }, 'un 500 no es una respuesta');
   assert.deepEqual(leerReservaPagada(429, '7', {}), { tipo: 'en_proceso', esperaMinMs: 7000 });

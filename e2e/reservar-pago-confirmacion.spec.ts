@@ -358,3 +358,147 @@ test('dos pestañas: la que paga tarde no ve un error y queda como pagada', asyn
   await expect(otra.getByText('error de procesamiento')).toHaveCount(0);
   expect(await otra.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_LLAMADAS?: number }).__TENTARE_CONFIRM_LLAMADAS), 'la segunda tiene que haber intentado confirmar').toBe(1);
 });
+
+// ── Reintentar un pago rechazado: la clase pudo llenarse mientras tanto ──
+const llamadasAStripe = (page: Page) => page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_LLAMADAS?: number }).__TENTARE_CONFIRM_LLAMADAS ?? 0);
+const elBancoDira = (page: Page, modo: string) => page.evaluate((m) => { (window as unknown as { __TENTARE_CONFIRM: string }).__TENTARE_CONFIRM = m; }, modo);
+
+/** Primer intento rechazado por el banco. `segunda`: lo que contesta el servidor cuando se vuelve a pulsar. */
+async function rechazadaYReintenta(page: Page, segunda: { status?: number; body?: unknown; abortar?: boolean }) {
+  const botonPagar = await pulsarPagar(page, 'succeeded', '', true);
+  await elBancoDira(page, 'card_error');
+  await botonPagar.click();
+  await expect(page.getByText(/Tu tarjeta no tiene fondos suficientes/)).toBeVisible({ timeout: 15_000 });
+  expect(await llamadasAStripe(page)).toBe(1);
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route('**/api/public/checkout-embebido', (r) => {
+    pedidos.push(r.request().postDataJSON() as Record<string, unknown>);
+    return segunda.abortar ? r.abort() : r.fulfill({ status: segunda.status ?? 200, contentType: 'application/json', body: JSON.stringify(segunda.body) });
+  });
+  // Con la otra tarjeta el banco diría que sí: lo único que lo para es lo que conteste el servidor.
+  await elBancoDira(page, 'succeeded');
+  await botonPagar.click();
+  await expect.poll(() => pedidos.length, { timeout: 15_000 }).toBe(1);
+  return pedidos;
+}
+
+test('⚠️ rechazada, la clase se llena y vuelve a pagar: se le dice y no se le cobra', async ({ page }) => {
+  const pedidos = await rechazadaYReintenta(page, { status: 409, body: { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.' } });
+  await expect(page.getByText('Esta clase se acaba de llenar. No te hemos cobrado nada.', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/prueba con otra/i), 'no es cosa de su tarjeta').toHaveCount(0);
+  expect(await llamadasAStripe(page)).toBe(1);
+  // Pregunta por lo MISMO: la misma clase, con su cobro anterior y el correo con el que se creó.
+  expect(pedidos[0]).toMatchObject({ studioId: STUDIO_ID, pagoAnterior: CLIENT_SECRET, socioEmail: 'marta.ruiz@example.com', aceptaCondiciones: true });
+  expect(pedidos[0].sesionId).toBeTruthy();
+});
+
+test('⚠️ rechazada y sin red al volver a pagar: sin saber si hay sitio no se cobra', async ({ page }) => {
+  await rechazadaYReintenta(page, { abortar: true });
+  await expect(page.getByText(/No hemos podido comprobar si la clase sigue libre/)).toBeVisible({ timeout: 15_000 });
+  expect(await llamadasAStripe(page)).toBe(1);
+  await expect(page.getByRole('button', { name: 'Pagar 18 € y reservar' })).toBeEnabled();
+});
+
+for (const [caso, segunda] of [
+  ['el servidor devuelve el mismo cobro', { body: { clientSecret: CLIENT_SECRET } }],
+  ['quedó a medias en su banco y la clase tiene sitio', { status: 409, body: { codigo: 'pago-a-medias', error: 'Tu banco está esperando.' } }],
+] as const) {
+  test(`rechazada y vuelve a pagar (${caso}): se cobra una vez`, async ({ page }) => {
+    await page.route('**/api/public/estado-pago**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'en_proceso' }) }));
+    await rechazadaYReintenta(page, segunda);
+    await expect(page.getByText('Tus clases y tus bonos están en tu portal', { exact: false })).toBeVisible({ timeout: 20_000 });
+    expect(await llamadasAStripe(page)).toBe(2);
+  });
+}
+
+test('⚠️ rechazada y el servidor da OTRO cobro: no se paga a ciegas; se enseña su total y vuelve a poner la tarjeta', async ({ page }) => {
+  await rechazadaYReintenta(page, { body: { clientSecret: 'pi_3OtroCobro000001_secret_y', total: 20 } });
+  await expect(page.getByText(/Revisa el total y vuelve a poner la tarjeta/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Pagar 20 € y reservar' })).toBeEnabled({ timeout: 20_000 });
+  expect(await llamadasAStripe(page), 'el nuevo no se ha confirmado solo').toBe(1);
+});
+
+// ── Se pierde la respuesta del primer intento: pudo cobrarse. Antes de nada se mira cómo quedó. ──
+const quedo = (page: Page, estado: string) => page.evaluate((e) => { (window as unknown as { __TENTARE_PI_ESTADO: string }).__TENTARE_PI_ESTADO = e; }, estado);
+
+/** El primer intento no contesta nunca (tope de 90 s) y el servidor, si se le preguntara, diría que ya tiene la clase. */
+async function sinRespuesta(page: Page) {
+  const botonPagar = await pulsarPagar(page, 'pending');
+  await expect(page.getByText('Procesando el pago…')).toBeVisible();
+  await page.clock.fastForward('01:40');
+  await expect(page.getByText('Comprueba tu banco', { exact: false })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/No se ha realizado ningún cargo/), 'no se sabe').toHaveCount(0);
+  const c = { pedidos: 0 };
+  await page.route('**/api/public/checkout-embebido', (r) => {
+    c.pedidos += 1;
+    return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'necesita-entrar', error: 'Ya tienes cuenta en este estudio. Entra para seguir. No te hemos cobrado nada.' }) });
+  });
+  return { botonPagar, c };
+}
+
+test('⚠️ se cobró y se perdió la respuesta: al volver a pulsar queda pagada, nunca «no te hemos cobrado»', async ({ page }) => {
+  await page.route('**/api/public/estado-pago**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T10:00:00' } }) }));
+  const { botonPagar, c } = await sinRespuesta(page);
+  await quedo(page, 'succeeded');
+  await botonPagar.click();
+  await expect(page.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/No te hemos cobrado nada/)).toHaveCount(0);
+  expect(await llamadasAStripe(page), 'no se cobra otra vez').toBe(1);
+  expect(c.pedidos).toBe(0);
+});
+
+test('⚠️ se perdió la respuesta y Stripe tampoco dice cómo quedó: ni se cobra ni se promete que no se ha cobrado', async ({ page }) => {
+  const { botonPagar, c } = await sinRespuesta(page);
+  await page.evaluate(() => { (window as unknown as { __TENTARE_PI_TARDA: number }).__TENTARE_PI_TARDA = 3_600_000; });
+  await botonPagar.click();
+  await expect(page.getByText('Procesando el pago…')).toBeVisible();
+  await page.clock.fastForward('00:15');
+  await expect(page.getByText(/No hemos podido comprobar si el pago se ha hecho/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/ningún cargo|No te hemos cobrado/)).toHaveCount(0);
+  expect(await llamadasAStripe(page)).toBe(1);
+  expect(c.pedidos).toBe(0);
+});
+
+test('⚠️ Stripe.js lanza un error pero el cobro se hizo: queda pagada', async ({ page }) => {
+  await page.route('**/api/public/estado-pago**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T10:00:00' } }) }));
+  const botonPagar = await pulsarPagar(page, 'reject', '', true);
+  await quedo(page, 'succeeded');
+  await botonPagar.click();
+  await expect(page.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/ningún cargo/)).toHaveCount(0);
+  expect(await llamadasAStripe(page)).toBe(1);
+});
+
+test('⚠️ el servidor dice que ESTE cobro ya está en marcha: a esperar la plaza, sin pagar otra vez', async ({ page }) => {
+  await page.route('**/api/public/estado-pago**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ estado: 'en_proceso' }) }));
+  await rechazadaYReintenta(page, { status: 409, body: { codigo: 'pago-en-curso', pi: 'pi_3QeXaMPLe000000000000', error: 'Ya tienes un pago de esta clase en marcha. No vuelvas a pagar.' } });
+  await expect(page.getByText('Tus clases y tus bonos están en tu portal', { exact: false })).toBeVisible({ timeout: 20_000 });
+  expect(await llamadasAStripe(page)).toBe(1);
+});
+
+test('⚠️ el servidor no contesta al volver a pagar: la pantalla no se queda en «Procesando el pago…»', async ({ page }) => {
+  const botonPagar = await pulsarPagar(page, 'succeeded', '', true);
+  await elBancoDira(page, 'card_error');
+  await botonPagar.click();
+  await expect(page.getByText(/Tu tarjeta no tiene fondos suficientes/)).toBeVisible({ timeout: 15_000 });
+  let pedidos = 0;
+  await page.route('**/api/public/checkout-embebido', () => { pedidos += 1; });
+  await botonPagar.click();
+  await expect.poll(() => pedidos, { timeout: 15_000 }).toBe(1);
+  await page.clock.fastForward('01:40');
+  await expect(page.getByText(/No hemos podido comprobar si la clase sigue libre/)).toBeVisible({ timeout: 20_000 });
+  await expect(botonPagar).toBeEnabled();
+  expect(await llamadasAStripe(page)).toBe(1);
+});
+
+for (const sitioPerdido of [true, false]) {
+  test(`plaza confirmada, ${sitioPerdido ? 'pero el sitio que eligió lo cogieron mientras pagaba: se le dice' : 'con su sitio: no se dice nada de él'}`, async ({ page }) => {
+    await page.route('**/api/public/estado-pago**', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T10:00:00' }, ...(sitioPerdido ? { sitioPerdido: true } : {}) }),
+    }));
+    await pagarHastaDone(page);
+    await expect(page.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/el sitio que elegiste lo cogieron antes/)).toHaveCount(sitioPerdido ? 1 : 0);
+  });
+}

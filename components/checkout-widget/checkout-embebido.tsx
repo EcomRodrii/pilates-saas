@@ -11,7 +11,7 @@
 // promesa se resuelve en el propio Shadow Root.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { loadStripe, type Stripe, type StripeError, type PaymentIntent } from '@stripe/stripe-js';
+import { loadStripe, type Stripe, type StripeElements, type StripeError, type PaymentIntent } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { Lock, AlertTriangle } from 'lucide-react';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -22,7 +22,7 @@ import { nodoFueraDeLaSombra } from '@/lib/widget/fuera-de-la-sombra';
 import { semantic } from '@/lib/portal-tokens';
 // «15,3 €», no «15.3 €»: con códigos de porcentaje los céntimos son lo normal.
 import { eurosCortos } from '@/lib/student/formato';
-import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO, mensajeTrasError } from '@/lib/billing/error-de-pago';
+import { desenlaceDeErrorDePago, MENSAJE_PAGO_CERRADO, MENSAJE_PAGO_SIN_COMPROBAR, mensajeTrasError, textoParaElla } from '@/lib/billing/error-de-pago';
 
 /**
  * El origen de Tentare, de donde el iframe de Stripe pide las letras: el que
@@ -37,10 +37,14 @@ function origenDelPago(origenTentare: string | undefined): string {
   return hoja ? new URL(hoja).origin : window.location.origin;
 }
 
+/** `pagado`: el servidor dice que ESTE cobro ya está hecho o en marcha. */
+export type AntesDeReintentar = () => Promise<{ ok: true } | { ok: false; error: string; pagado?: boolean }>;
+type AlReintentar = { tipo: 'cobrar' } | { tipo: 'pagado'; enProceso: boolean } | { tipo: 'no'; texto: string; talCual: boolean; incierto?: boolean };
+
 export function CheckoutEmbebido({
   t, plan, clientSecret, publishableKey, stripeAccountId, onExito, onBizum, onCerrar,
   resumenClase, textoBoton, ventanaCancelacionHoras, datosPago, fuentePago, radioInput,
-  onProcesando, importeTotal, cuotaFrase, textosLegales, origenTentare, customerSessionClientSecret, onPagoCerrado,
+  onProcesando, importeTotal, cuotaFrase, antesDeReintentar, origenTentare, customerSessionClientSecret, onPagoCerrado,
   euros = eurosCortos,
 }: {
   /** Cómo se escriben los precios: la app de la alumna pone siempre los dos decimales. */
@@ -68,22 +72,13 @@ export function CheckoutEmbebido({
    * no es "cobraría sin reservar", el webhook de `/api/stripe/checkout`
    * también reserva la plaza tras el pago).
    */
+  onBizum?: () => void;
   /**
-   * P-2 (auditoría 58ª): recibe si la casilla legal está marcada EN ESTE
-   * instante, para que quien maneja el fallback de Bizum pueda mandarlo al
-   * servidor — antes se sabía en el navegador (el botón queda `disabled`)
-   * pero el servidor sellaba el consentimiento sin comprobarlo.
+   * Solo con el cobro atado a una clase: se llama al REINTENTAR (la tarjeta se rechazó, el pago no se completó), antes
+   * de volver a cobrar. Quien monta esto pregunta al servidor si la clase sigue teniendo sitio; con `ok: false` no se
+   * cobra y se enseña `error` tal cual, o se da por pagado si el servidor dice que ese cobro ya está hecho.
    */
-  onBizum?: (aceptaCondiciones: boolean) => void;
-  /**
-   * Condiciones y privacidad DEL ESTUDIO, para poder leerlas antes de pagar.
-   *
-   * Opcional: sin ellas no se pinta la línea, en vez de enseñar un enlace que
-   * no lleva a ninguna parte. La versión que estaba vigente al pagar la sella
-   * el servidor en `/api/public/checkout-embebido` — lo que se enseña aquí y
-   * lo que queda registrado salen del mismo sitio.
-   */
-  textosLegales?: { politicaPrivacidad: string; terminosServicio: string } | null;
+  antesDeReintentar?: AntesDeReintentar;
   onCerrar: () => void;
   /**
    * "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md
@@ -375,7 +370,7 @@ export function CheckoutEmbebido({
         options={elementsOptions}
       >
         <FormularioPago
-          textosLegales={textosLegales}
+          antesDeReintentar={antesDeReintentar}
           t={t} plan={plan} clientSecret={clientSecret} onPagoCerrado={onPagoCerrado} onExito={onExito} onBizum={onBizum} onCerrar={onCerrar} textoBoton={textoBoton}
           ventanaCancelacionHoras={ventanaCancelacionHoras} datosPago={datosPago} onProcesando={onProcesando}
           importeTotal={importeTotal} euros={euros}
@@ -396,13 +391,12 @@ async function estadoDelCobro(stripe: Stripe, clientSecret: string) {
 
 function FormularioPago({
   t, plan, onExito, onBizum, onCerrar, textoBoton, ventanaCancelacionHoras, datosPago, onProcesando, importeTotal,
-  textosLegales, clientSecret, onPagoCerrado, euros,
+  antesDeReintentar, clientSecret, onPagoCerrado, euros,
 }: {
   euros: (n: number) => string;
   clientSecret: string; onPagoCerrado?: () => void;
-  t: ModoTokens; plan: PlanTarifa; onExito: (pago: { enProceso: boolean }) => void; onBizum?: (aceptaCondiciones: boolean) => void; onCerrar: () => void;
-  /** Condiciones y privacidad del estudio, para leerlas junto al botón de pago. */
-  textosLegales?: { politicaPrivacidad: string; terminosServicio: string } | null;
+  t: ModoTokens; plan: PlanTarifa; onExito: (pago: { enProceso: boolean }) => void; onBizum?: () => void; onCerrar: () => void;
+  antesDeReintentar?: AntesDeReintentar;
   textoBoton?: string; ventanaCancelacionHoras?: number;
   datosPago?: { nombre?: string; email?: string; telefono?: string };
   /** `incierto`: dejó de esperar sin saber si se cobró. */
@@ -421,13 +415,9 @@ function FormularioPago({
   const stripe = useStripe();
   const elements = useElements();
   const [enviando, setEnviando] = useState(false);
-  // Qué documento se está leyendo, si es que hay alguno abierto.
-  const [legal, setLegal] = useState<{ titulo: string; texto: string } | null>(null);
-  // La aceptación es un acto suyo, no una consecuencia de haber llegado hasta
-  // aquí: nace SIN marcar y el botón de pagar no funciona hasta que la marca.
-  const [acepta, setAcepta] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // El intento está cancelado: no se habla de la tarjeta.
+  // El aviso va tal cual, sin «no se ha realizado ningún cargo» ni «prueba con otra tarjeta»: el intento está cancelado,
+  // no se sabe si se cobró, o no es cosa de la tarjeta.
   const [cerrado, setCerrado] = useState(false);
   // `stripe` (useStripe) se pone en verdad en cuanto carga el SDK — antes de
   // que el PaymentElement (su propio iframe) termine de montarse y emita
@@ -461,6 +451,44 @@ function FormularioPago({
     setError(desenlace === 'cerrado' ? MENSAJE_PAGO_CERRADO : 'No se ha podido cargar el formulario de pago y no sabemos cómo ha quedado este intento. No vuelvas a pagar todavía: pulsa «Cancelar» y revisa antes tu plan, bonos o reservas. Si tienes dudas, escribe al estudio.');
   }
 
+  // Ya se ha intentado cobrar una vez: el siguiente toque pregunta antes (`antesDeReintentar`).
+  const reintento = useRef(false);
+  // No se sabe si el último intento cobró: mientras dure, no se dice «no se ha realizado ningún cargo».
+  const dudoso = useRef(false);
+
+  /** Qué hacer con el segundo toque. Nunca lanza ni se queda esperando: sin saberlo, no se cobra. */
+  async function alReintentar(s: Stripe, els: StripeElements): Promise<AlReintentar> {
+    if (!reintento.current || !antesDeReintentar) return { tipo: 'cobrar' };
+    let sinCobrar = false;
+    const comprobar = async (): Promise<AlReintentar> => {
+      // Primero, sin ningún `await` delante: con Apple Pay o Google Pay abre su hoja, y solo puede hacerlo en el propio toque.
+      const { error: delFormulario } = await els.submit();
+      // Cómo quedó el intento de antes: si se perdió la respuesta pudo cobrarse, y el servidor contestaría que ya tiene
+      // la clase o un pago en marcha.
+      const estado = await estadoDelCobro(s, clientSecret);
+      if (desenlaceDeErrorDePago(estado) === 'pagado') return { tipo: 'pagado', enProceso: estado === 'processing' };
+      if (!estado) return { tipo: 'no', texto: MENSAJE_PAGO_SIN_COMPROBAR, talCual: true, incierto: true };
+      sinCobrar = true;
+      dudoso.current = false;
+      if (delFormulario) return { tipo: 'no', texto: textoParaElla(delFormulario, 'El pago no se ha completado.'), talCual: false };
+      const r = await antesDeReintentar();
+      if (r.ok) return { tipo: 'cobrar' };
+      return r.pagado ? { tipo: 'pagado', enProceso: true } : { tipo: 'no', texto: r.error, talCual: true };
+    };
+    const sinRespuesta = (): AlReintentar => ({
+      tipo: 'no', talCual: true, incierto: !sinCobrar,
+      texto: sinCobrar ? 'No hemos podido comprobar si la clase sigue libre. No te hemos cobrado nada: inténtalo de nuevo.' : MENSAJE_PAGO_SIN_COMPROBAR,
+    });
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      comprobar().catch((e) => {
+        console.error('[checkout-embebido] no se pudo comprobar antes de reintentar', e);
+        return sinRespuesta();
+      }),
+      new Promise<AlReintentar>((ok) => { reloj = setTimeout(() => ok(sinRespuesta()), 90_000); }),
+    ]).finally(() => clearTimeout(reloj));
+  }
+
   // Un solo sitio donde cambia «hay pago en vuelo». Tenerlo separado del
   // `setEnviando` de cada rama era la forma de que una de las tres salidas se
   // olvidara de avisar y dejara la hoja bloqueada para siempre.
@@ -474,6 +502,14 @@ function FormularioPago({
     marcarEnVuelo(true);
     setError(null);
     setCerrado(false);
+    const segundo = await alReintentar(stripe, elements);
+    if (segundo.tipo !== 'cobrar') {
+      marcarEnVuelo(false, segundo.tipo === 'no' && segundo.incierto);
+      if (segundo.tipo === 'pagado') { onExito({ enProceso: segundo.enProceso }); return; }
+      setCerrado(segundo.talCual);
+      setError(segundo.texto);
+      return;
+    }
     // El 3DS que SÍ exige salir (banco sin soporte para el modal embebido,
     // poco común) navega a `return_url` — se queda en la MISMA página del
     // estudio (Modo B corre en su DOM), con un marcador en la query que el
@@ -510,14 +546,20 @@ function FormularioPago({
       paymentIntent = r.paymentIntent;
     } catch (e) {
       const esTimeout = e instanceof Error && e.message === 'TENTARE_TIMEOUT';
+      reintento.current = true;
       console.error('[checkout-embebido] confirmPayment no resolvió', e);
-      marcarEnVuelo(false, esTimeout);
+      // Si Stripe.js ha lanzado, lo normal es que no llegara a intentarlo; se le pregunta antes de decirlo.
+      const quedo = esTimeout ? undefined : await estadoDelCobro(stripe, clientSecret);
+      dudoso.current = !quedo;
+      marcarEnVuelo(false, dudoso.current);
+      if (desenlaceDeErrorDePago(quedo) === 'pagado') { onExito({ enProceso: quedo === 'processing' }); return; }
+      setCerrado(dudoso.current);
       setError(esTimeout
         // Honesto: aquí NO sabemos si se cobró. Decir «no se ha realizado
         // ningún cargo» sería justo la mentira que este repo ya ha pagado cara
         // otras veces.
         ? 'No hemos podido confirmar el pago a tiempo. Comprueba tu banco antes de reintentar: si ves el cargo, escríbenos y lo resolvemos sin cobrarte dos veces.'
-        : 'No hemos podido procesar el pago. Vuelve a intentarlo.');
+        : quedo ? 'No hemos podido procesar el pago. Vuelve a intentarlo.' : MENSAJE_PAGO_SIN_COMPROBAR);
       return;
     }
     // Cómo ha quedado el intento. Stripe lo suele mandar con el error; si no, se le pregunta.
@@ -526,7 +568,9 @@ function FormularioPago({
     if (err && !estado && err.type !== 'validation_error') {
       estado = await estadoDelCobro(stripe, clientSecret);
     }
-    marcarEnVuelo(false);
+    // Un dato mal puesto no ha intentado cobrar nada: ni hay que volver a preguntar ni aclara cómo quedó el intento de antes.
+    if (err && err.type !== 'validation_error') { reintento.current = true; dudoso.current = !estado; }
+    marcarEnVuelo(false, !!err && dudoso.current);
     if (err) {
       // El motivo REAL del rechazo, que hasta ahora se perdía: `err.message`
       // es el texto para la persona, pero `decline_code` es lo único que
@@ -551,6 +595,8 @@ function FormularioPago({
         setError(MENSAJE_PAGO_CERRADO);
         return;
       }
+      // Sin saber cómo quedó, no se promete que no se ha cobrado.
+      setCerrado(dudoso.current);
       setError(mensajeTrasError(estado, err));
       return;
     }
@@ -559,12 +605,6 @@ function FormularioPago({
     }
   }
 
-  // Las DOS puertas de cobro (tarjeta y Bizum) comparten el mismo bloqueo, y
-  // por eso se calcula una sola vez: el botón de Bizum nació sin mirar la
-  // casilla legal, y una condición repetida a mano en cada botón es justo cómo
-  // se cuela el siguiente. Bizum no depende de Stripe.js (redirige), así que
-  // `stripe`/`elementoListo` siguen siendo solo del botón de tarjeta.
-  const bloqueado = enviando || (!!textosLegales && !acepta);
   const avisoColor = textoSemantico('warning', t);
 
   return (
@@ -667,56 +707,6 @@ function FormularioPago({
           </div>
         </div>
       )}
-      {/* Lo único «legal» que había aquí era el aviso de Stripe, que va sobre el
-          MEDIO DE PAGO, no sobre las condiciones del estudio. Va ANTES del
-          botón: leerlo después de pagar no sirve de nada. */}
-      {textosLegales && (
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, margin: '0 0 10px', fontSize: 11.5, lineHeight: 1.5, color: 'var(--portal-muted)', cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={acepta}
-            onChange={(e) => setAcepta(e.target.checked)}
-            style={{ marginTop: 2, flexShrink: 0, accentColor: 'var(--portal-brand)', width: 15, height: 15, cursor: 'pointer' }}
-          />
-          <span>
-          He leído y acepto las{' '}
-          <button
-            type="button"
-            onClick={() => setLegal({ titulo: 'Condiciones del servicio', texto: textosLegales.terminosServicio })}
-            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
-          >
-            condiciones del servicio
-          </button>{' '}y la{' '}
-          <button
-            type="button"
-            onClick={() => setLegal({ titulo: 'Política de privacidad', texto: textosLegales.politicaPrivacidad })}
-            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
-          >
-            política de privacidad
-          </button>.
-          </span>
-        </label>
-      )}
-      {legal && (
-        <div
-          role="dialog"
-          aria-label={legal.titulo}
-          style={{
-            maxHeight: 220, overflowY: 'auto', margin: '0 0 10px', padding: '10px 12px',
-            borderRadius: radius.cardSmall, background: t.surface,
-            border: `1px solid ${t.line}`, fontSize: 11.5, lineHeight: 1.6, whiteSpace: 'pre-wrap', color: t.ink,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
-            <strong style={{ fontSize: 12 }}>{legal.titulo}</strong>
-            <button type="button" onClick={() => setLegal(null)} aria-label="Cerrar"
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: t.muted, fontSize: 12 }}>
-              Cerrar
-            </button>
-          </div>
-          {legal.texto}
-        </div>
-      )}
       {sinFormulario === 'cancelado' && onPagoCerrado && (
         // Solo con el cobro anulado: `onPagoCerrado` lo da por cerrado y lo dice en pantalla.
         // Lo pide la persona, no se reabre solo: si otra pantalla volviera a cerrarlo, no hay bucle.
@@ -729,12 +719,12 @@ function FormularioPago({
       )}
       {/* Solo se quita si «Volver a empezar» ocupa su sitio; si no, se queda apagado, como siempre. */}
       {!(sinFormulario === 'cancelado' && onPagoCerrado) && <button
-        type="button" disabled={!stripe || !elementoListo || bloqueado} onClick={pagar}
+        type="button" disabled={!stripe || !elementoListo || enviando} onClick={pagar}
         aria-busy={enviando}
         style={{
           width: '100%', height: 52, borderRadius: radius.pillBtnSm, border: 'none', fontSize: 14, fontWeight: 800,
           background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)',
-          cursor: (!stripe || !elementoListo || bloqueado) ? 'default' : 'pointer', opacity: (!stripe || !elementoListo || bloqueado) ? 0.6 : 1,
+          cursor: (!stripe || !elementoListo || enviando) ? 'default' : 'pointer', opacity: (!stripe || !elementoListo || enviando) ? 0.6 : 1,
         }}
       >
         {enviando ? (
@@ -759,20 +749,14 @@ function FormularioPago({
       </div>
       {/* Sin formulario no se ofrece otra vía de pago: primero hay que saber cómo quedó este intento. */}
       {onBizum && !sinFormulario && (
-        // ⚠️ La MISMA guarda que el botón de tarjeta: con textos legales, hasta
-        // que no se marca la casilla no se puede pagar. Bizum nació sin ella
-        // (#1864/#1865) y era la única puerta que la esquivaba — y el servidor
-        // sella igualmente `terminosHash`/`terminosAceptadosEn` en el recibo
-        // (`sellarCondicionesVigentes` no exige prueba de aceptación), así que
-        // el recibo certificaba un consentimiento que nadie dio.
         <button
-          type="button" onClick={() => onBizum(acepta)} disabled={bloqueado}
+          type="button" onClick={() => onBizum()} disabled={enviando}
           style={{
             background: 'none', border: `1px solid ${t.line}`, borderRadius: radius.pillBtnSm, height: 44,
             color: t.ink, fontSize: 13, fontWeight: 700,
             // El bloqueo se VE, no solo se aplica: un botón a opacidad 1 con
             // cursor de mano que al pulsarlo no hace nada es otro botón mudo.
-            cursor: bloqueado ? 'default' : 'pointer', opacity: bloqueado ? 0.6 : 1,
+            cursor: enviando ? 'default' : 'pointer', opacity: enviando ? 0.6 : 1,
           }}
         >
           Pagar con Bizum

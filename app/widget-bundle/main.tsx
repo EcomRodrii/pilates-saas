@@ -326,6 +326,8 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
     const props: PropsListaPlanesLazy = {
       t, planes: planesTarifa, socioId: socia?.socioId ?? null,
       publishableKey: STRIPE_PUBLISHABLE_KEY ?? '', stripeAccountId,
+      // Los textos llegan ya compuestos del servidor (los suyos o los de por defecto con sus datos).
+      textosLegales: politicaPrivacidad && terminosServicio ? { politicaPrivacidad, terminosServicio } : null,
       onCrearIntento: crearCheckoutEmbebido, onBizum: comprarConBizum, onAvisar: avisarPlaza,
       onCerrar: () => setPlanesAbiertos(false), onComprado: () => recargar({ silencioso: true }),
       onIniciarSesion: () => { setPlanesAbiertos(false); setAccesoAbierto(true); },

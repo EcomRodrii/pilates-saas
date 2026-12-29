@@ -145,6 +145,9 @@ export function leerInicioPagoClase(status: number, cuerpo: unknown): InicioPago
   }
   if (codigo === 'pago-preparandose') return { tipo: 'preparandose' };
   if (codigo === 'faltan-preguntas') return { tipo: 'faltan-preguntas' };
+  // Demasiadas peticiones (el límite es por conexión: la wifi del estudio la comparten todas). Se espera y se vuelve a
+  // pulsar; como «rechazo» le cerraría el paso.
+  if (status === 429) return { tipo: 'error', mensaje: 'Hay muchos intentos seguidos desde esta conexión. Espera un minuto y vuelve a intentarlo. No se te ha cobrado nada.' };
   // Un 4xx con texto del servidor es un rechazo de negocio (con su «no te hemos cobrado nada»);
   // un 5xx o un cuerpo raro, el genérico: el texto de un 500 no es para la alumna.
   if (status >= 400 && status < 500 && typeof c.error === 'string' && c.error) return { tipo: 'rechazo', codigo, mensaje: c.error };
@@ -157,7 +160,8 @@ export const REINTENTOS_PREPARANDOSE = 2;
 // ── 3. Después de pagar ─────────────────────────────────────────────────────
 
 export type LecturaReservaPagada =
-  | { tipo: 'confirmada'; clase: { nombre: string; inicio: string } | null }
+  /** `sitioPerdido`: tiene la clase, pero el sitio de la sala que eligió lo cogieron mientras pagaba. */
+  | { tipo: 'confirmada'; clase: { nombre: string; inicio: string } | null; sitioPerdido?: true }
   | { tipo: 'compensada'; compensacion: NonNullable<RespuestaEstadoPago['compensacion']> }
   /** Pagos sin fila (de antes de P06): los estados de siempre. */
   | { tipo: 'lista_espera' }
@@ -180,7 +184,10 @@ export function leerReservaPagada(status: number, retryAfter: string | null, cue
   if (status < 200 || status >= 300) return { tipo: 'en_proceso' };
   switch (c.estado) {
     case 'confirmada':
-      return { tipo: 'confirmada', clase: c.clase && typeof c.clase.nombre === 'string' ? c.clase : null };
+      return {
+        tipo: 'confirmada', clase: c.clase && typeof c.clase.nombre === 'string' ? c.clase : null,
+        ...(c.sitioPerdido === true ? { sitioPerdido: true as const } : {}),
+      };
     case 'compensada':
       return c.compensacion && typeof c.compensacion.motivo === 'string'
         ? { tipo: 'compensada', compensacion: c.compensacion }

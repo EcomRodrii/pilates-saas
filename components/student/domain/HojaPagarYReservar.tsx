@@ -4,6 +4,7 @@ import { condicionesAceptadas, MENSAJE_CONDICIONES } from '@/lib/student/condici
 import { useCondicionesAlAbrir } from '@/components/student/CondicionesPendientes';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { textoEsperaConBono } from '@/lib/student/texto-espera';
+import { mensajeConfirmarReserva } from '@/lib/reserva-confirmacion-mensaje';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Sheet } from '@/components/student/ui/Sheet';
@@ -383,6 +384,7 @@ export function HojaPagarYReservar({
     const sinPlaza = pidePlaza && !espera && !spotId;
     const previo = ultimoCobro.current;
     let cerrado: string | undefined;
+    let aMedias: Extract<CobroCreado, { ok: true }> | null = null;
     if (previo) {
       const s = tarjeta.current?.stripe;
       const visto = s ? await s.retrievePaymentIntent(previo.cobro.clientSecret).catch(() => null) : null;
@@ -392,7 +394,14 @@ export function HojaPagarYReservar({
         const pi = piDeClientSecret(previo.cobro.clientSecret);
         return no('', () => { setCobrado(status === 'succeeded'); if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); });
       }
-      if (status !== 'canceled' && previo.clave === clave && !sinPlaza && (espera || !plazaPerdida)) return previo.cobro;
+      if (status !== 'canceled' && previo.clave === clave && !sinPlaza) {
+        // El bono de la lista de espera no lleva clase que se pueda llenar: el mismo cobro.
+        if (espera) return previo.cobro;
+        // Tarjeta rechazada o sin confirmar: se vuelve a pasar por el servidor, que mira otra vez si la clase tiene sitio
+        // para ella y, si lo tiene, devuelve este mismo cobro (uno solo vivo por persona y clase). Con la verificación del
+        // banco a medias no lo entrega otra vez: contesta «pago a medias» DESPUÉS de mirar la clase, y se retoma este.
+        if (status === 'requires_action') aMedias = previo.cobro;
+      }
       // Cerrado: se sigue recordando hasta tener otro, para reenviarlo si la petición falla y vuelve a pulsar.
       if (status === 'canceled') cerrado = previo.cobro.clientSecret;
     }
@@ -425,6 +434,7 @@ export function HojaPagarYReservar({
         if (r.codigo?.startsWith('prueba-') && resto.length > 0) {
           return no('', () => { setElegida(resto[0].planId); setPaso(1); setEstado({ fase: 'elegir', opciones: resto, aviso: r.mensaje, espera }); });
         }
+        if (r.codigo === 'pago-a-medias' && aMedias) return aMedias;
         // El banco sigue esperando que confirme el de antes, y esta pantalla lo recuerda: volviendo a lo que tenía elegido
         // (la plaza, la opción) lo retoma. Cerrarle el paso la dejaría sin forma de acabarlo.
         if (r.codigo === 'pago-a-medias' && previo) return no(`${r.mensaje} Para terminarlo, vuelve a lo que tenías elegido.`);
@@ -987,6 +997,12 @@ function Desenlace({ d, cobrado, clase, onCerrar, hrefMisReservas, hrefMensajes,
         <Sello />
         <h3 className="t-title" style={{ marginTop: 14 }}>Reservada</h3>
         <p className="t-meta" data-testid="reserva-pagada-confirmada" style={{ marginTop: 6 }}>{clase.nombre} · {fechaLarga(clase.fecha)} · {clase.hora}</p>
+        {/* Pagó por un sitio que otra se llevó mientras tanto: la clase es suya, ese sitio no. */}
+        {d.sitioPerdido && (
+          <p className="note note--warn" data-testid="sitio-perdido" style={{ marginTop: 12, textAlign: 'left' }}>
+            {mensajeConfirmarReserva({ estado: 'CONFIRMADA', spotAsignado: null }, 'el-que-eligio')}
+          </p>
+        )}
         <Link replace href={hrefMisReservas} className="btn btn--primary" style={{ display: 'flex', marginTop: 14 }}>Ver mi reserva</Link>
         <Button full variant="secondary" onClick={onCerrar} style={{ marginTop: 8 }}>Cerrar</Button>
       </div>

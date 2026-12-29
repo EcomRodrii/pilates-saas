@@ -230,10 +230,9 @@ export async function POST(req: NextRequest) {
     // cancela antes de crear el nuevo: un cobro por pantalla. Ver lib/billing/pago-anterior.ts.
     pagoAnterior?: string | null;
     /**
-     * P06 (6-oct-2026): prueba de que marcó la casilla de condiciones ANTES de pagar. Con clase
-     * concreta se exige si el estudio reescribió sus condiciones (`exigeAceptacionExplicita`),
-     * como ya hacía su gemela /api/stripe/checkout: sin ella se sellaba un consentimiento que
-     * nadie había dado.
+     * Prueba de que marcó la casilla de condiciones ANTES de crear el cobro. Se exige si el estudio reescribió sus
+     * condiciones (`exigeAceptacionExplicita`), igual que en su gemela /api/stripe/checkout: aquí se sella la versión
+     * aceptada.
      */
     aceptaCondiciones?: boolean;
   } | null;
@@ -568,6 +567,16 @@ export async function POST(req: NextRequest) {
     if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
   }
 
+  // Las condiciones, en TODA compra (con clase o sin ella), como su gemela /api/stripe/checkout: aquí se sella la versión
+  // que se acepta. Antes de reservar cupo o matrícula y de crear nada en Stripe.
+  const { exigeAceptacionExplicita } = await import('@/lib/legal-aceptacion');
+  if (await exigeAceptacionExplicita(admin, body.studioId) && body.aceptaCondiciones !== true) {
+    return conCorsWidget(req, NextResponse.json(
+      { error: 'Debes aceptar las condiciones del servicio y la política de privacidad.', codigo: 'acepta-condiciones' },
+      { status: 409 },
+    ));
+  }
+
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §4.1):
   // si viene sesionId, comprobar que la clase sigue viva y que el plan la
   // cubre ANTES de generar una intención de cobro — pagar por una clase que
@@ -623,14 +632,6 @@ export async function POST(req: NextRequest) {
           { status: 409 },
         ));
       }
-    }
-    // La casilla de condiciones: con clase concreta, la misma regla que su gemela.
-    const { exigeAceptacionExplicita } = await import('@/lib/legal-aceptacion');
-    if (await exigeAceptacionExplicita(admin, body.studioId) && body.aceptaCondiciones !== true) {
-      return conCorsWidget(req, NextResponse.json(
-        { error: 'Debes aceptar las condiciones del servicio y la política de privacidad.', codigo: 'acepta-condiciones' },
-        { status: 409 },
-      ));
     }
     // ¿Hay plaza para ella? Lo MISMO que preguntará la reserva tras pagar, ANTES de reservar
     // matrícula, crear Customer o PaymentIntent (P06 · Fase A). Si no, 409 sin nada creado.

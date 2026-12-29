@@ -96,6 +96,8 @@ export async function iniciarCompra(
   codigoDescuento?: string | null,
   /** El cobro anterior que Stripe dio por cerrado: con él el servidor mira si ya se pagó por otro lado. */
   pagoAnterior?: string | null,
+  /** Ha marcado que acepta las condiciones y la privacidad del estudio. El servidor lo exige si las ha escrito él. */
+  aceptaCondiciones = false,
 ): Promise<InicioCobro> {
   try {
     const auth = await portalAuthHeader();
@@ -104,7 +106,7 @@ export async function iniciarCompra(
       headers: { 'Content-Type': 'application/json', ...auth },
       // Solo identificadores y el TEXTO del código. Ni el importe ni el
       // descuento viajan desde aquí: los dos los resuelve el servidor.
-      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined }),
+      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined, aceptaCondiciones }),
     });
 
     const cuerpo = (await res.json().catch(() => null)) as {
@@ -124,6 +126,11 @@ export async function iniciarCompra(
       // Le faltan las preguntas del estudio: se le abren encima, y la hoja
       // cuenta por qué no se ha podido seguir.
       if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+      // La casilla no ha llegado a enseñarse (la app se abrió antes de que el estudio escribiera sus condiciones):
+      // «Intentar de nuevo» daría lo mismo; hay que volver a cargarla.
+      if (cuerpo?.codigo === 'acepta-condiciones') {
+        return { ok: false, sinReintento: true, error: 'Tu estudio ha actualizado sus condiciones. Cierra la app y vuelve a abrirla para leerlas y aceptarlas. No se te ha cobrado nada.' };
+      }
       // El texto del servidor es el bueno: distingue «plan no disponible» de
       // «el estudio no tiene Stripe conectado», y ese matiz importa.
       return {
