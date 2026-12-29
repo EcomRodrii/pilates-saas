@@ -26,11 +26,13 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import {
   Plus, Check, Clock, AlertTriangle, CheckCircle2, CalendarX, Sparkles, Mail, MailCheck, Users, CalendarOff, Star, CalendarClock, X, RefreshCw, Loader2, Send,
-  MessageCircle, UserCheck, Hand, ThumbsUp, Zap, TreePalm, Lock, UserX, ArrowLeftRight,
+  ChevronRight, MessageCircle, UserCheck, Hand, ThumbsUp, Zap, TreePalm, Lock, UserX, ArrowLeftRight,
 } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { cn } from '@/lib/utils';
 import { BotonVivo, CabeceraTarjeta, PantallaVacia, TONOS, TarjetaCifra, fondoTenido, type Tono } from '@/components/dashboard/vivo';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaMovil } from '@/components/ui/hoja-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ADDONS, PLAN_INFO, planMinimoPara } from '@/lib/billing/entitlements';
@@ -113,6 +115,8 @@ export default function SustitucionesPage() {
   const [autonomiaComplemento, setAutonomiaComplemento] = useState(false);
   const [autonomiaOk, setAutonomiaOk] = useState(false);      // plan incluye autónomo/vacaciones
   const panelNuevo = usePanelNuevo();
+  const formaMovil = usePanelMovil() && panelNuevo;
+  const [verModo, setVerModo] = useState(false);
 
   const nombreInstructor = (id: string | null) => instructores.find(i => i.id === id)?.nombre ?? 'Instructor';
   const tipoDe = (id: string | null | undefined) => tiposClase.find(t => t.id === id);
@@ -325,6 +329,80 @@ export default function SustitucionesPage() {
     }
   }
 
+  const comoCubre = (
+    <section data-pm-sin-caja aria-labelledby="como-cubre" className="rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5">
+      <CabeceraTarjeta tono="azul" Icono={ArrowLeftRight} id="como-cubre" titulo="Cómo cubre Tentare las bajas" sub="Elige cuánto quieres que haga solo. Lo puedes cambiar cuando quieras." />
+      <div role="radiogroup" data-modos aria-label="Modo de autonomía" className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {MODOS.map(m => {
+          const bloqueado = m.premium && !autonomiaOk;
+          const activo = modo === m.val;
+          return (
+            <button
+              key={m.val}
+              type="button"
+              role="radio"
+              aria-checked={activo}
+              onClick={() => cambiarModo(m.val)}
+              disabled={bloqueado}
+              title={bloqueado ? motivoBloqueo(autonomiaComplemento) : undefined}
+              className={cn(
+                'flex items-start gap-3 rounded-2xl border p-3 text-left transition-[transform,box-shadow] disabled:cursor-not-allowed',
+                !bloqueado && 'hover:-translate-y-0.5 hover:shadow-md',
+                activo ? 'border-transparent' : 'border-border',
+              )}
+              style={activo ? { ...fondoTenido(m.tono, 18), outline: `2px solid ${TONOS[m.tono]}`, outlineOffset: '-2px' } : bloqueado ? { opacity: 0.6 } : undefined}
+            >
+              <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[11px]" style={{ backgroundColor: TONOS[m.tono], color: 'var(--card)' }}>
+                <m.Icono size={17} strokeWidth={2.1} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
+                  {m.label}
+                  {activo && <Check size={14} style={{ color: TONOS[m.tono] }} aria-hidden />}
+                  {bloqueado && <Lock size={12} className="text-muted-foreground" aria-hidden />}
+                </span>
+                <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{bloqueado ? `${motivoBloqueo(autonomiaComplemento)}.` : m.que}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!cargando && !autonomiaOk && autonomiaComplemento && (
+        <Link href="/suscripcion#complementos" className="mt-3 inline-block text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--t-text-link)' }}>
+          Activar «{ADDONS.sustituciones.nombre}» por {ADDONS.sustituciones.precioMes}€/mes
+        </Link>
+      )}
+      {!cargando && (
+        <div className="mt-4 border-t border-border pt-4">
+          {puedeGestionarEquipo(rolPanel) ? (
+            <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+              <InterruptorAvisarAlumnas
+                guardado={avisar}
+                onGuardado={v => { setAvisar(v); reflejarStudioGuardado({ avisarAlumnas: v }); }}
+              />
+              {seccionesVisibles(rolPanel).some(s => s.id === 'reservas') && (
+                <Link
+                  href="/configuracion?tab=comunicacion#ajuste-avisar-alumnas"
+                  className="zona-tactil text-[12.5px] font-semibold underline-offset-2 hover:underline"
+                  style={{ color: 'var(--t-text-link)' }}
+                >
+                  Qué más pasa cuando una clase cambia
+                </Link>
+              )}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Users size={14} className="shrink-0" aria-hidden />
+              {avisar
+                ? 'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.'
+                : 'Tentare no avisa a los clientes cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.'}
+            </p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div data-tour="sustituciones-vista" className="space-y-5">
       <PageHeader
@@ -362,77 +440,18 @@ export default function SustitucionesPage() {
           que en esa sección, y a ella solo se enlaza a quien puede abrirla. Nada
           se pinta hasta haberlo leído: «no avisa» mientras carga sería mentira. */}
       {panelNuevo ? (
-        <section aria-labelledby="como-cubre" className="rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5">
-          <CabeceraTarjeta tono="azul" Icono={ArrowLeftRight} id="como-cubre" titulo="Cómo cubre Tentare las bajas" sub="Elige cuánto quieres que haga solo. Lo puedes cambiar cuando quieras." />
-          <div role="radiogroup" data-modos aria-label="Modo de autonomía" className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-            {MODOS.map(m => {
-              const bloqueado = m.premium && !autonomiaOk;
-              const activo = modo === m.val;
-              return (
-                <button
-                  key={m.val}
-                  type="button"
-                  role="radio"
-                  aria-checked={activo}
-                  onClick={() => cambiarModo(m.val)}
-                  disabled={bloqueado}
-                  title={bloqueado ? motivoBloqueo(autonomiaComplemento) : undefined}
-                  className={cn(
-                    'flex items-start gap-3 rounded-2xl border p-3 text-left transition-[transform,box-shadow] disabled:cursor-not-allowed',
-                    !bloqueado && 'hover:-translate-y-0.5 hover:shadow-md',
-                    activo ? 'border-transparent' : 'border-border',
-                  )}
-                  style={activo ? { ...fondoTenido(m.tono, 18), outline: `2px solid ${TONOS[m.tono]}`, outlineOffset: '-2px' } : bloqueado ? { opacity: 0.6 } : undefined}
-                >
-                  <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[11px]" style={{ backgroundColor: TONOS[m.tono], color: 'var(--card)' }}>
-                    <m.Icono size={17} strokeWidth={2.1} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
-                      {m.label}
-                      {activo && <Check size={14} style={{ color: TONOS[m.tono] }} aria-hidden />}
-                      {bloqueado && <Lock size={12} className="text-muted-foreground" aria-hidden />}
-                    </span>
-                    <span className="mt-0.5 block text-[12.5px] leading-snug text-muted-foreground">{bloqueado ? `${motivoBloqueo(autonomiaComplemento)}.` : m.que}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {!cargando && !autonomiaOk && autonomiaComplemento && (
-            <Link href="/suscripcion#complementos" className="mt-3 inline-block text-[13px] font-semibold underline-offset-2 hover:underline" style={{ color: 'var(--t-text-link)' }}>
-              Activar «{ADDONS.sustituciones.nombre}» por {ADDONS.sustituciones.precioMes}€/mes
-            </Link>
-          )}
-          {!cargando && (
-            <div className="mt-4 border-t border-border pt-4">
-              {puedeGestionarEquipo(rolPanel) ? (
-                <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-                  <InterruptorAvisarAlumnas
-                    guardado={avisar}
-                    onGuardado={v => { setAvisar(v); reflejarStudioGuardado({ avisarAlumnas: v }); }}
-                  />
-                  {seccionesVisibles(rolPanel).some(s => s.id === 'reservas') && (
-                    <Link
-                      href="/configuracion?tab=comunicacion#ajuste-avisar-alumnas"
-                      className="zona-tactil text-[12.5px] font-semibold underline-offset-2 hover:underline"
-                      style={{ color: 'var(--t-text-link)' }}
-                    >
-                      Qué más pasa cuando una clase cambia
-                    </Link>
-                  )}
-                </div>
-              ) : (
-                <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
-                  <Users size={14} className="shrink-0" aria-hidden />
-                  {avisar
-                    ? 'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.'
-                    : 'Tentare no avisa a los clientes cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.'}
-                </p>
-              )}
+        formaMovil ? (
+          <>
+            <div className="pm-ajustes">
+              <button type="button" aria-haspopup="dialog" onClick={() => setVerModo(true)}>
+                <span>Cómo cubre Tentare las bajas</span>
+                <b className="text-[15px] font-medium text-muted-foreground">{MODOS.find(m => m.val === modo)?.label}</b>
+                <ChevronRight size={18} aria-hidden />
+              </button>
             </div>
-          )}
-        </section>
+            <HojaMovil abierta={verModo} titulo="Cómo cubre las bajas" alCerrar={() => setVerModo(false)}>{comoCubre}</HojaMovil>
+          </>
+        ) : comoCubre
       ) : (<>
       {!cargando && (puedeGestionarEquipo(rolPanel) ? (
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -1550,7 +1569,7 @@ function ResueltaRow({
   // el badge lo refleja igual, aunque el barrido de cierre aún no haya corrido.
   const meta = vencidaSinResolver ? ESTADO.sin_sustituta : (ESTADO[s.estado] ?? ESTADO.resuelta_fuera);
   return (
-    <div className="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3">
+    <div data-pm-fila className="flex items-center gap-3 bg-card border border-border rounded-xl px-4 py-3">
       {s.estado === 'confirmada' ? <CheckCircle2 size={16} className="text-success shrink-0" /> : <CalendarX size={16} className="text-muted-foreground shrink-0" />}
       <div className="min-w-0 flex-1">
         <p className="text-[13px] text-foreground truncate">

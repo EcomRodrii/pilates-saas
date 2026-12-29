@@ -16,7 +16,7 @@ export function TiraDias({ dias, elegido, hoy, conClase, onElegir }: {
   onElegir: (dia: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-7 gap-1" role="group" aria-label="Días de la semana">
+    <div data-tira-dias className="grid grid-cols-7 gap-1" role="group" aria-label="Días de la semana">
       {dias.map(dia => {
         const sel = dia === elegido;
         const fecha = new Date(`${dia}T12:00:00`);

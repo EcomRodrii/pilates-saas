@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement, type ReactNode } from 'react';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
-import { Plus, CheckCircle2, XCircle, Clock, User, Calendar, Filter, AlertTriangle, CircleDashed, Upload, Loader2 } from 'lucide-react';
+import { Plus, CheckCircle2, XCircle, Clock, User, Calendar, Filter, AlertTriangle, CircleDashed, Upload, Loader2, Check, MoreHorizontal, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
 import { idReciboDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -10,6 +10,10 @@ import { useRol, puedeGestionarClientas, puedeMoverDinero } from '@/lib/permisos
 import { detectarConflictos, hayConflicto, type SlotSesion } from '@/lib/calendar-logic';
 import type { Cita, TipoCita, EstadoCita } from '@/lib/types';
 import { cn, formatEuro, formatFechaCorta, formatHoraCorta } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaMovil } from '@/components/ui/hoja-movil';
+import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -114,6 +118,8 @@ interface CitaCardProps {
   // ofrecer cobrar otra vez (ver comentario de recibosGenerados).
   yaGenerado: boolean;
   gestionaCitas: boolean;
+  /** Teléfono con la forma nueva: una fila, y sus acciones en el menú. */
+  formaMovil: boolean;
 }
 
 function CitaCard({
@@ -131,12 +137,46 @@ function CitaCard({
   puedeCobrar,
   yaGenerado,
   gestionaCitas,
+  formaMovil,
 }: CitaCardProps) {
   const [hovered, setHovered] = useState(false);
+  // Con el dedo no hay «pasar por encima»: en la tableta los botones están siempre.
+  const conDedo = useCoincideMedio('(hover: none)');
   const tipoBadge = TIPO_BADGE[cita.tipo];
   const estadoBadge = ESTADO_BADGE[cita.estado];
   const isActive = cita.estado === 'PENDIENTE' || cita.estado === 'CONFIRMADA';
   const mins = duracionMin(cita.inicio, cita.fin);
+
+  if (formaMovil) {
+    const sinCobrar = verPrecio && cita.precio != null && !cita.pagada;
+    const acciones: AccionMenu[] = [
+      ...(isActive && gestionaCitas ? [{ texto: 'Completar', icono: CheckCircle2, onClick: () => onCompletar(cita.id) }] : []),
+      ...(sinCobrar && cita.tipo !== 'FISIOTERAPIA' && puedeCobrar && !yaGenerado ? [{ texto: 'Registrar cobro', icono: Euro, onClick: () => onCobrar(cita.id) }] : []),
+      ...(verPrecio && cita.precio != null && cita.tipo === 'FISIOTERAPIA' ? [{ texto: cita.pagada ? 'Desmarcar el pago' : 'Marcar como pagada', nota: 'Marca simple, sin factura', icono: Euro, onClick: () => onToggleFisio(cita.id) }] : []),
+      ...(isActive && gestionaCitas ? [{ texto: 'Cancelar la cita', icono: XCircle, peligro: true, separar: true, onClick: () => onCancelar(cita.id) }] : []),
+    ];
+    return (
+      <li data-testid="fila-cita" className="flex min-h-16 items-center gap-3 py-2.5 pl-4 pr-2">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-[13px] font-semibold uppercase text-muted-foreground" aria-hidden>{socioInitials}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-foreground">{socioNombre}</span>
+          <span className="block text-[13px] text-muted-foreground">{formatFecha(cita.inicio)} · {mins} min</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{tipoBadge.label} · {instructorNombre}{esNuevo ? ' · Nuevo' : ''}</span>
+          {socioEmail && <span className="block truncate text-[13px] text-muted-foreground">{socioEmail}</span>}
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          {verPrecio && cita.precio != null && <span className="text-[15px] font-semibold tabular-nums text-foreground">{formatEuro(cita.precio)}</span>}
+          <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-medium', estadoBadge.cls)}>{estadoBadge.label}</span>
+          {verPrecio && cita.precio != null && (
+            <span className={cn('text-[12px]', cita.pagada ? 'text-success' : 'text-warning')}>{cita.pagada ? 'Cobrada' : yaGenerado && cita.tipo !== 'FISIOTERAPIA' ? 'Por confirmar' : 'Sin cobrar'}</span>
+          )}
+        </span>
+        {acciones.length > 0 && (
+          <MenuAcciones acciones={acciones} etiqueta={`Acciones de la cita de ${socioNombre}`} boton={<MoreHorizontal size={20} aria-hidden />} claseBoton="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-muted" />
+        )}
+      </li>
+    );
+  }
 
   return (
     <div
@@ -245,7 +285,7 @@ function CitaCard({
 
       {/* Status badge or action buttons */}
       <div className="flex items-center gap-2 shrink-0">
-        {isActive && hovered && gestionaCitas ? (
+        {isActive && (hovered || conDedo) && gestionaCitas ? (
           <>
             <button
               onClick={() => onCompletar(cita.id)}
@@ -303,6 +343,8 @@ export default function CitasPage() {
   // (incluía MANAGER) porque solo tocaba la fila `citas`, nunca `recibos`.
   const puedeCobrar = puedeMoverDinero(rol);
   const [tab, setTab] = useState<'proximas' | 'historial'>('proximas');
+  const formaMovil = usePanelMovil() && panelNuevo;
+  const [verFiltros, setVerFiltros] = useState(false);
   const [filterInstructor, setFilterInstructor] = useState<string>('all');
   const [showModal, setShowModal] = useState(false);
   // Nada se pinta antes de estar guardado, así que hay que enseñar qué falló:
@@ -607,6 +649,8 @@ export default function CitasPage() {
     }
   }, []);
 
+  const Lista = formaMovil && filtered.length > 0 ? 'ul' : 'div';
+
   return (
     <div data-tour="citas-vista" className="space-y-6">
       <PageHeader
@@ -662,6 +706,30 @@ export default function CitasPage() {
       </div>
       )}
 
+      {formaMovil ? (
+        <>
+          <div className="pm-fila-filtros">
+            <div className="overflow-x-auto">
+              <div data-vivo="pildoras" role="group" aria-label="Qué citas ver">
+                {([['proximas', 'Próximas'], ['historial', 'Historial']] as const).map(([t, texto]) => (
+                  <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{texto}</button>
+                ))}
+              </div>
+            </div>
+            <button type="button" className="pm-redondo" aria-haspopup="dialog" aria-label="Filtrar por instructor" data-puestos={filterInstructor !== 'all' || undefined} onClick={() => setVerFiltros(true)}><SlidersHorizontal size={18} aria-hidden /></button>
+          </div>
+          <HojaMovil abierta={verFiltros} titulo="Instructor" alCerrar={() => setVerFiltros(false)}>
+            <div className="pm-ajustes" role="radiogroup" aria-label="Instructor">
+              {[{ id: 'all', nombre: 'Todos' }, ...instructores].map(i => (
+                <button key={i.id} type="button" role="radio" aria-checked={filterInstructor === i.id} onClick={() => { setFilterInstructor(i.id); setVerFiltros(false); }}>
+                  <span>{i.nombre}</span>{filterInstructor === i.id && <Check size={18} aria-hidden />}
+                </button>
+              ))}
+            </div>
+          </HojaMovil>
+        </>
+      ) : (
+      <>
       {/* Tabs */}
       <div className={panelNuevo ? 'flex w-fit gap-1 rounded-full bg-muted p-1' : 'flex gap-1 bg-card border border-border rounded-xl p-1 w-fit'}>
         {(['proximas', 'historial'] as const).map((t) => (
@@ -712,9 +780,11 @@ export default function CitasPage() {
           </button>
         ))}
       </div>
+      </>
+      )}
 
       {/* Cita list */}
-      <div className="space-y-3">
+      <Lista className={formaMovil ? 'pm-filas' : 'space-y-3'}>
         {filtered.length === 0 && panelNuevo && citas.length === 0 ? (
           <PantallaVacia
             imagen="citas"
@@ -766,11 +836,12 @@ export default function CitasPage() {
                 puedeCobrar={puedeCobrar}
                 yaGenerado={recibosGenerados.has(cita.id)}
                 gestionaCitas={gestionaCitas}
+                formaMovil={formaMovil}
               />
             );
           })
         )}
-      </div>
+      </Lista>
 
       {errorLista && (
         <div role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -784,7 +855,7 @@ export default function CitasPage() {
 
       {/* Nueva cita modal */}
       <Dialog open={showModal && gestionaCitas} onOpenChange={setShowModal}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg" data-pm-hoja>
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-foreground">Nueva cita</DialogTitle>
           </DialogHeader>

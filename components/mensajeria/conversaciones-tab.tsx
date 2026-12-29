@@ -20,6 +20,8 @@ import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { authHeader, cerrarConversacionPanel } from '@/lib/api-client';
 import { supabase } from '@/lib/db/supabase';
 import { EmptyState } from '@/components/ui/empty-state';
+import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { anadirMensaje, tieneSinLeer } from '@/lib/mensajeria/presentacion';
 import { sociasConRelacion } from '@/lib/mensajeria-portal';
@@ -304,6 +306,8 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
   const [mostrarNueva, setMostrarNueva] = useState(false);
   const sangre = useShellNuevo();
+  // En el teléfono con la forma nueva: la bandeja sin caja y el hilo a pantalla completa.
+  const formaMovil = usePanelMovil();
   const [errorNueva, setErrorNueva] = useState<string | null>(null);
   const [filtro, setFiltro] = useState('');
 
@@ -394,12 +398,22 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
   // lado no tiene qué elegir.
   const soloInvitacion = sangre && ambito !== 'supervision' && conversaciones?.length === 0 && !abiertaId;
 
+  const hilo = abierta && (
+    <Hilo
+      key={abierta.id}
+      conversacion={abierta}
+      authUserId={authUserId}
+      onVolver={() => setAbiertaId(null)}
+      onEnviado={() => void cargarLista()}
+    />
+  );
+
   return (
-    <div className="bg-card rounded-2xl border border-border overflow-hidden">
+    <div className={formaMovil ? '-mx-4' : 'bg-card rounded-2xl border border-border overflow-hidden'}>
       {/* Con la invitación sola, el alto lo pone ella: en el móvil, con el alto fijo, el botón quedaba escondido dentro de la caja. */}
-      <div className={`flex min-h-[440px] ${soloInvitacion ? '' : 'h-[70vh] max-h-[720px]'}`}>
+      <div className={formaMovil ? 'flex' : `flex min-h-[440px] ${soloInvitacion ? '' : 'h-[70vh] max-h-[720px]'}`}>
         {/* Lista */}
-        <div className={`${abiertaId ? 'hidden md:flex' : 'flex'} w-full flex-col shrink-0 ${soloInvitacion ? '' : 'md:w-[340px] md:border-r md:border-border'}`}>
+        <div data-pm-bandeja={formaMovil || undefined} className={`${abiertaId && !formaMovil ? 'hidden md:flex' : 'flex'} w-full flex-col shrink-0 ${soloInvitacion ? '' : 'md:w-[340px] md:border-r md:border-border'}`}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <p className="text-sm font-bold text-foreground">Conversaciones</p>
@@ -455,7 +469,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
 
           {(conversaciones?.length ?? 0) > 6 && (
             <div className="px-3 py-2 border-b border-border shrink-0">
-              <div className="flex items-center gap-2 bg-muted border border-border rounded-xl px-2.5 py-1.5 focus-within:border-brand transition-colors">
+              <div data-pm-buscar-caja className="flex items-center gap-2 bg-muted border border-border rounded-xl px-2.5 py-1.5 focus-within:border-brand transition-colors">
                 <Search size={13} className="text-muted-foreground shrink-0" aria-hidden="true" />
                 <input
                   value={filtro}
@@ -505,19 +519,22 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
         </div>
 
         {/* Hilo */}
+        {formaMovil ? (
+          <DashboardDrawer
+            open={!!abierta}
+            onClose={() => setAbiertaId(null)}
+            label={abierta ? `Conversación con ${identidadDe(abierta, socios, instructores).nombre}` : 'Conversación'}
+            desdeAbajo
+            backdropClassName="fixed inset-0 z-50 flex flex-col"
+            sheetClassName="pm-hilo relative flex h-dvh w-full flex-col bg-card text-foreground"
+          >
+            {hilo}
+          </DashboardDrawer>
+        ) : (
         <div className={`${abiertaId ? 'flex' : soloInvitacion ? 'hidden' : 'hidden md:flex'} flex-1 flex-col min-w-0`}>
-          {abierta ? (
-            <Hilo
-              key={abierta.id}
-              conversacion={abierta}
-              authUserId={authUserId}
-              onVolver={() => setAbiertaId(null)}
-              onEnviado={() => void cargarLista()}
-            />
-          ) : (
-            <SinHiloElegido />
-          )}
+          {hilo ?? <SinHiloElegido />}
         </div>
+        )}
       </div>
     </div>
   );
