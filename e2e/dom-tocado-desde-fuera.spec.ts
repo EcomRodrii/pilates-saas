@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Un traductor o una extensión cambian nuestros nodos de texto por `<font>`. React conserva la referencia al nodo
@@ -74,4 +75,30 @@ test('la hoja en portal se abre y se cierra con el texto cambiado', async ({ pag
     await poner(page, '__hoja', false);
   }
   expect(await errores(page)).toEqual([]);
+});
+
+test('el botón se llama, se ve y se desactiva igual que sin el envoltorio', async ({ page }) => {
+  await montar(page);
+  await page.addStyleTag({ content: readFileSync(resolve(process.cwd(), 'app/portal/[slug]/student.css'), 'utf8') });
+  await expect(page.getByRole('button', { name: 'Pagar 12 €', exact: true })).toBeEnabled();
+  const medidas = await page.evaluate(() => {
+    const medir = (dentro: string) => {
+      const b = document.createElement('button');
+      b.className = 'btn btn--primary';
+      b.innerHTML = dentro;
+      const caja = document.createElement('div');
+      caja.className = 'student-app';
+      caja.append(b);
+      document.body.append(caja);
+      return [b.offsetWidth, b.offsetHeight];
+    };
+    const hijos = '<i style="width:14px;height:14px"></i>Pagar';
+    return { suelto: medir(hijos), envuelto: medir(`<span style="display:contents">${hijos}</span>`) };
+  });
+  expect(medidas.envuelto).toEqual(medidas.suelto);
+  await poner(page, '__cargar', true);
+  const ocupado = page.getByRole('button', { name: 'Un momento…', exact: true });
+  await expect(ocupado).toHaveCount(2);
+  await expect(ocupado.first()).toBeDisabled();
+  await expect(ocupado.first()).toHaveAttribute('aria-busy', 'true');
 });
