@@ -1,15 +1,14 @@
 'use client';
 
-// La tarjeta de clase de la página de reservas, con la composición de la lista del widget web de Momence: miniatura,
-// rótulo y título, instructora, descripción, fecha/hora/sala y el botón (columna derecha; debajo en estrecho).
-// Color, letra y radios salen de Apariencia. Fichero aparte: `reserva-calendario` va también en `widget.js`.
+// La tarjeta de clase de la página de reservas (composición de Momence): foto, nombre con quién la da, descripción,
+// fecha / hora / sala y plazas, y precio con botón (columna derecha si hay ancho). Color, letra y radios salen de Apariencia. Fichero aparte: `reserva-calendario` va también en `widget.js`.
 //
 // La fila entera se toca (como antes), pero el botón de verdad es el de reservar: así «Ver más» no queda anidado.
 
 import { useState } from 'react';
-import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import type { PropsTarjetaClase } from '@/components/reserva/reserva-calendario';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
+import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import { fmtLong, fmtTime } from '@/lib/reservar/formato';
 import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
@@ -45,7 +44,7 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
   return (
     <div className="reserva-slot-row tarjeta-lista kit-tarjeta" onClick={onOpen}
       style={{ background: t.surface, borderColor: yaMia ? 'var(--portal-brand)' : t.line, color: t.ink }}>
-      <div className={'tarjeta-lista__rejilla' + (ancha ? ' es-foto-ancha' : '')} style={{ ['--linea' as string]: t.line, ['--apagado' as string]: t.muted }}>
+      <div className={'tarjeta-lista__rejilla' + (ancha ? ' es-foto-ancha' : '') + (lleno && !yaMia ? ' es-llena' : '')} style={{ ['--linea' as string]: t.line, ['--apagado' as string]: t.muted }}>
         {/* `key`: la miniatura y el banner son imágenes distintas, cada una con sus reintentos. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- la foto es del estudio (URL externa), como en el resto de la página */}
         <img className="tarjeta-lista__foto" key={ancha ? 'ancha' : 'miniatura'} alt="" decoding="async" loading={ancha ? 'lazy' : undefined}
@@ -55,12 +54,9 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
             if (ancha && e.currentTarget.dataset.originalPuesto !== '1') alFallarImagenServida(slot.claseFotoUrl!)(e);
             else setFotoRota(slot.claseFotoUrl ?? null);
           } : undefined} />
-        <div className="tarjeta-lista__titulo">
-          <p className="tarjeta-lista__rotulo">Clase</p>
+        <div className="tarjeta-lista__info">
+          <p className="tarjeta-lista__rotulo">{conNivel ? NIVEL[slot.nivel] : 'Clase'}</p>
           <h3>{slot.claseNombre}</h3>
-          {conNivel && <p className="tarjeta-lista__rotulo">{NIVEL[slot.nivel]}</p>}
-        </div>
-        <div className="tarjeta-lista__cuerpo">
           {nombre && (
             <p className="tarjeta-lista__instructora">
               {slot.instructorFotoUrl
@@ -70,23 +66,23 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
               {nombre}
             </p>
           )}
-          {descripcion && (
-            <>
-              <p className={'tarjeta-lista__descripcion' + (entera ? ' es-entera' : '')}>{descripcion}</p>
-              {descripcion.length > 90 && (
-                <button type="button" className="tarjeta-lista__mas" aria-expanded={entera}
-                  onClick={(e) => { e.stopPropagation(); setEntera((v) => !v); }}>
-                  {entera ? 'Ver menos' : 'Ver más'}
-                </button>
-              )}
-            </>
-          )}
-          <ul className="tarjeta-lista__datos">
-            <li><CalendarDays aria-hidden="true" />{fmtLong(new Date(slot.inicio))}</li>
-            <li><Clock aria-hidden="true" />{hora} – {fmtTime(slot.fin)} · {minutos} min</li>
-            <li><MapPin aria-hidden="true" />{[slot.salaNombre, `(${plazas})`].filter(Boolean).join(' ')}</li>
-          </ul>
         </div>
+        {descripcion && (
+          <div className="tarjeta-lista__cuerpo">
+            <p className={'tarjeta-lista__descripcion' + (entera ? ' es-entera' : '')}>{descripcion}</p>
+            {descripcion.length > 90 && (
+              <button type="button" className="tarjeta-lista__mas" aria-expanded={entera}
+                onClick={(e) => { e.stopPropagation(); setEntera((v) => !v); }}>
+                {entera ? 'Mostrar menos' : 'Mostrar más'}
+              </button>
+            )}
+          </div>
+        )}
+        <ul className="tarjeta-lista__datos">
+          <li><CalendarDays size={16} aria-hidden />{fmtLong(new Date(slot.inicio))}</li>
+          <li><Clock size={16} aria-hidden /><strong>{hora} · {minutos} min</strong></li>
+          <li><MapPin size={16} aria-hidden /><span>{slot.salaNombre ? `${slot.salaNombre} · ` : ''}{plazas}</span></li>
+        </ul>
         <div className="tarjeta-lista__accion">
           {precio && <span className="tarjeta-lista__precio">{precio}</span>}
           {/* Sin `onClick`: el toque sube a la fila. */}

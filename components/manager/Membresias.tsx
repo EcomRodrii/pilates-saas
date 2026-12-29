@@ -66,7 +66,7 @@ function Catalogo() {
   const acciones: AccionHoja[] = !abierta || !puedeMoverDinero(sesion.rol) ? [] : [
     ...(edita ? [{ texto: 'Editar', icono: <Pencil aria-hidden size={20} />, alElegir: () => router.push(`/productos?tab=planes&editar=${encodeURIComponent(abierta.id)}`) }] : []),
     ...(abierta.activo ? [{ texto: 'Quitar de la venta', icono: <EyeOff aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }]
-      : abierta.precio > 0 ? [{ texto: 'Poner a la venta', icono: <Store aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }] : []),
+      : abierta.precio > 0 && !abierta.ventaCerrada ? [{ texto: 'Poner a la venta', icono: <Store aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }] : []),
   ];
 
   return (
@@ -132,6 +132,7 @@ function Catalogo() {
             <Dato que={abierta.tipo === 'MENSUAL' ? 'Renovación' : 'Caducidad'}>{abierta.caducidad}</Dato>
             <Dato que="La tienen">{clientesDe(abierta.clientes)}</Dato>
             {abierta.ofertaHasta && <Dato que="Oferta hasta">{formatFechaLarga(abierta.ofertaHasta)}</Dato>}
+            {abierta.ventaCerrada && <Dato que="Venta">La de bonos combinados está cerrada: no sale en la Caja ni en la web</Dato>}
             {abierta.esPrueba && <Dato que="Para">Solo primera visita</Dato>}
           </dl>
         )}

@@ -77,7 +77,7 @@ export function PestanasVivas<T extends string>({ pestanas, valor, onCambio, eti
   dataTour?: string;
 }) {
   return (
-    <div role="tablist" aria-label={etiqueta} data-tour={dataTour} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">
+    <div role="tablist" aria-label={etiqueta} data-tour={dataTour} data-pestanas="" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">
       {pestanas.map(p => {
         const activa = valor === p.id;
         return (

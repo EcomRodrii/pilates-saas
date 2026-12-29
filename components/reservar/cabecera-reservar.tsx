@@ -28,7 +28,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, Phone, X } from 'lucide-react';
-import { cq, sans } from '@/lib/reservar-publico-tokens';
+import { cq, sans, serif } from '@/lib/reservar-publico-tokens';
 import { inicialDe } from '@/lib/monograma-estudio';
 import {
   ANCHO_PAGINA, BORDE_CRISTAL_SOBRE_FOTO, CRISTAL_SOBRE_FOTO, TINTA_SOBRE_CREMA, TINTA_SOBRE_FOTO, TINTA_SUAVE_SOBRE_FOTO,
@@ -59,7 +59,7 @@ export interface NavegacionCabecera {
 }
 
 export function CabeceraReservar({
-  nombre, ciudad, logoUrl, logoHorizontal = false, sobreFoto, navegacion, socia, onAcceder, onCerrarSesion,
+  nombre, ciudad, logoUrl, logoHorizontal = false, sobreFoto, navegacion, socia, onAcceder, onCerrarSesion, titulo,
 }: {
   nombre: string;
   ciudad: string | null | undefined;
@@ -67,6 +67,8 @@ export function CabeceraReservar({
   /** El estudio quiere su logo a lo ancho, en el sitio de la inicial y el nombre. */
   logoHorizontal?: boolean;
   sobreFoto: boolean;
+  /** En el listado, el título de la sección va en el sitio de la marca (que queda para el lector de pantalla). */
+  titulo?: string;
   /**
    * `null` mientras se ve una reserva (la ficha, el acceso, los datos, el
    * pago): ahí la barra se queda con la marca y el acceso. Es lo que ya hacía
@@ -115,7 +117,16 @@ export function CabeceraReservar({
           botones fuera de la pantalla en vez de recortarse (medido en la app de
           la alumna a 320 px, StudioHeader.tsx). */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        <MarcaEstudio logoUrl={logoUrl} nombre={nombre} ciudad={ciudad} sobreFoto={sobreFoto} aLoAncho={logoHorizontal} tintaSuave={tintaSuave} />
+        {titulo ? (
+          <>
+            <span className="sr-only">{nombre}</span>
+            {!sobreFoto && (
+              <span style={{ fontFamily: serif, fontSize: 22, paddingBottom: 4, borderBottom: '2px solid var(--portal-brand)' }}>{titulo}</span>
+            )}
+          </>
+        ) : (
+          <MarcaEstudio logoUrl={logoUrl} nombre={nombre} ciudad={ciudad} sobreFoto={sobreFoto} aLoAncho={logoHorizontal} tintaSuave={tintaSuave} />
+        )}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>

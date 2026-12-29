@@ -93,7 +93,7 @@ begin
       (332, 'public.devolver_sesion_bono_legado_por_reserva(text,text,text)', 'and s\.bolsas is null\n     and', 'and', 1),
       (341, 'public.renovar_bono_idempotente(text,text,integer)', '\n  if exists \(select 1 from suscripciones as s left join planes_tarifa as p on .*?\n    return null;\n  end if;', '', 1),
       (342, 'public.reactivar_suscripcion(text,text,date,jsonb,text,boolean,boolean,numeric,jsonb)', '\n         bolsas = case when not v_ciclo_nuevo then bolsas\n[^\n]* end,', '', 1),
-      (343, 'public.devolver_venta_pos(text,text,text,jsonb,text,text,uuid,text,boolean)', 'COALESCE\(public\.bolsas_total\(s\.bolsas\), pt\.sesiones\)', 'pt.sesiones', 1),
+      (343, 'public.devolver_venta_pos(text,text,text,jsonb,text,text,uuid,text,boolean)', 'COALESCE\(public\.bolsas_total\(s\.bolsas\), pt\.sesiones\)', 'pt.sesiones', 2),
       (344, 'public.revertir_compra_de_clase(text,text)', 'coalesce\(public\.bolsas_total\(s\.bolsas\), p\.sesiones\) into', 'p.sesiones into', 1),
       (345, 'public.reactivar_suscripcion(text,text,date,jsonb,text,boolean,boolean,numeric,jsonb)', '\n  if v_vigente and v_sus\.bolsas = ''\[\]''::jsonb then\n[^\n]*\n  end if;', '', 1),
       (351, 'public.ledger_suscripcion_saldo()', '\n         \|\| case when new\.bolsas is null then ''\{\}''::jsonb\n[^\n]* end\);', ');', 1)

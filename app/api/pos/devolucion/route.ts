@@ -14,7 +14,7 @@ import { fallarWebhookEvent, marcarWebhookProcesado, reclamarOperacion } from '@
 import { revertirCreditosVentaPOS } from '@/lib/pos/venta-servidor';
 import { registrarDevolucion } from '@/lib/billing/registrar-devolucion';
 import { seguirCreditosAlRecibo } from '@/lib/billing/creditos-recibo-server';
-import { mensajeErrorVenta, codigoDeErrorPg } from '@/lib/pos/tipos';
+import { mensajeErrorVenta, codigoDeErrorPg, COMPRA_NO_SE_QUITA } from '@/lib/pos/tipos';
 import { decidirDevolucionStripe, devueltoEnLineas, firmaDevolucion } from '@/lib/pos/conciliar-devolucion-stripe';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
@@ -120,10 +120,15 @@ export async function POST(req: NextRequest) {
     p_lineas: lineas, p_motivo: motivo, p_caja_id: caja?.id ?? null,
     p_por: sesion.userId, p_por_nombre: sesion.nombre, p_simular: true,
   });
-  if (errPrevio) return traducirFallo(errPrevio, 'pos:devolucion:previo');
+  // Con SumUp el dinero puede estar ya devuelto (desde su app, o un intento nuestro sin apuntar) y la compra no poderse
+  // quitar: entonces no se devuelve nada, pero lo que ya salió se apunta. El importe viene en el detalle del rechazo.
+  const noSeQuita = errPrevio && porSumup && COMPRA_NO_SE_QUITA.test(codigoDeErrorPg(errPrevio.message))
+    ? { importe: Number(errPrevio.details) || 0, motivo: mensajeErrorVenta(codigoDeErrorPg(errPrevio.message)) }
+    : null;
+  if (errPrevio && !(noSeQuita && noSeQuita.importe > 0)) return traducirFallo(errPrevio, 'pos:devolucion:previo');
 
   const filaPrevia = Array.isArray(previo) ? previo[0] : previo;
-  const importe = Number(filaPrevia?.r_importe_devuelto ?? 0);
+  const importe = noSeQuita?.importe ?? Number(filaPrevia?.r_importe_devuelto ?? 0);
 
   // ── 2. Dinero de vuelta, ANTES del libro ─────────────────────────────────
   // Este orden importa. Al revés, un fallo de Stripe dejaba a la clienta sin
@@ -141,6 +146,7 @@ export async function POST(req: NextRequest) {
       devueltoLibro: Math.round(Number(venta.importe_devuelto ?? 0) * 100),
       pedido: Math.round(importe * 100),
       soloApuntar,
+      noDevolver: noSeQuita?.motivo,
     });
     if (!r.ok) {
       return NextResponse.json({ error: r.error, importe, dineroDevuelto: false, ...(r.codigo ? { codigo: r.codigo } : {}) }, { status: r.status });
@@ -253,9 +259,7 @@ export async function POST(req: NextRequest) {
       level: 'error', tags: { area: 'cobros' },
       extra: { ventaId, devolucionId, importe, studioId: sesion.studioId, detalle: errAplicar.message },
     });
-    // SumUp no tiene aviso que lo repare. Pero reintentar es seguro: el dinero
-    // ya consta en SumUp y el siguiente intento solo lo apunta. Se suelta el
-    // candado para que pueda ser ya.
+    // SumUp no tiene aviso que lo repare: se apunta aquí y se suelta el candado.
     if (sumup) {
       // La fila de `devoluciones` sí, aunque el libro falle: SumUp no tiene aviso que
       // la escriba después, y el dinero ya salió. Idempotente por referencia: el
@@ -269,8 +273,17 @@ export async function POST(req: NextRequest) {
         stripeChargeId: null,
       });
       await fallarWebhookEvent(admin, sumup.candado);
+      // Si el importe quedó apuntado, repetir podría devolver otra vez en una devolución por partes; si no, repetir solo apunta.
+      const { data: tras, error: errTras } = await admin.from('ventas_pos').select('importe_devuelto').eq('id', ventaId).eq('studio_id', sesion.studioId).maybeSingle();
+      const apuntado = Math.round(Number(tras?.importe_devuelto ?? 0) * 100) >= acumulado;
       return NextResponse.json({
-        error: 'El dinero se ha devuelto en SumUp, pero no hemos podido apuntarlo aquí. Vuelve a pulsar Devolver con lo mismo: solo se apuntará, no se devolverá otra vez.',
+        error: errTras || !tras
+          ? 'El dinero se ha devuelto en SumUp, pero no sabemos si ha quedado apuntado aquí. No lo devuelvas otra vez: mira la venta en un momento.'
+          : !apuntado
+            ? 'El dinero se ha devuelto en SumUp, pero no hemos podido apuntarlo aquí. Vuelve a pulsar Devolver con lo mismo: solo se apuntará, no se devolverá otra vez.'
+            : noSeQuita
+              ? 'El dinero ya estaba devuelto en SumUp y queda apuntado. Lo comprado sigue activo, porque ya se ha usado o renovado: quítaselo desde la ficha del cliente si toca.'
+              : 'El dinero se ha devuelto en SumUp y queda apuntado, pero no se ha podido quitar lo comprado. No lo devuelvas otra vez: revísalo en la ficha del cliente.',
         importe, dineroDevuelto: true,
       }, { status: 500 });
     }
@@ -358,5 +371,7 @@ export async function POST(req: NextRequest) {
     enEfectivo: !porProveedor,
     // SumUp: ya estaba devuelto allí; aquí solo se ha apuntado (no ha salido dinero nuevo).
     yaEstaba: sumup?.yaEstaba ?? false,
+    // El dinero salió y el libro no pudo (p. ej., se empezó a usar justo entonces): lo comprado sigue activo y hay que decirlo.
+    sinQuitar: Boolean(errAplicar),
   });
 }

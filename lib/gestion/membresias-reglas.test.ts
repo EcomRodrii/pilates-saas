@@ -34,7 +34,18 @@ test('a qué clases da acceso y hasta cuándo es la oferta: sin tipos, a todas',
 });
 
 test('en qué está: a la venta, no a la venta o borrador', () => {
-  assert.deepEqual(ventaDe({ activo: true, precio: 10 }), { texto: 'A la venta', tono: 'exito' });
-  assert.deepEqual(ventaDe({ activo: false, precio: 10 }), { texto: 'No a la venta' });
-  assert.deepEqual(ventaDe({ activo: false, precio: 0 }), { texto: 'Borrador', tono: 'info' });
+  const de = (activo: boolean, precio: number, cerrada = false) => ventaDe({ activo, precio, ventaCerrada: cerrada });
+  assert.deepEqual(de(true, 10), { texto: 'A la venta', tono: 'exito' });
+  assert.deepEqual(de(false, 10), { texto: 'No a la venta' });
+  assert.deepEqual(de(false, 0), { texto: 'Borrador', tono: 'info' });
+  assert.deepEqual(de(true, 10, true), { texto: 'Venta cerrada' });
+  assert.deepEqual(de(false, 10, true), { texto: 'No a la venta' });
+});
+
+test('un bono combinado solo está a la venta con la venta abierta; una cuota con reparto y un bono normal, siempre', () => {
+  const reparto = [{ id: 'g1', sesiones: 2, tipos: ['t1'] }, { id: 'g2', sesiones: 2, tipos: ['t2'] }];
+  const planes = [plan('combinado', { repartoSesiones: reparto }), plan('cuota', { tipo: 'MENSUAL', repartoSesiones: reparto }), plan('normal')];
+  const textos = (abierta?: boolean | null) => Object.fromEntries(membresiasDe(planes, [], [], HOY, abierta).map((m) => [m.id, ventaDe(m).texto]));
+  assert.deepEqual(textos(true), { combinado: 'A la venta', cuota: 'A la venta', normal: 'A la venta' });
+  for (const cerrada of [false, null, undefined]) assert.deepEqual(textos(cerrada), { combinado: 'Venta cerrada', cuota: 'A la venta', normal: 'A la venta' });
 });

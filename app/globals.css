@@ -1290,8 +1290,12 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
 
 /* El mapa de la sede bajo la sala (el mismo de la app de la alumna, aquí sin sus estilos). */
 .ficha-mapa-web { display: flex; flex-direction: column; gap: 8px; }
-.ficha-mapa-web a { align-self: flex-start; font-size: 13.5px; font-weight: 700; color: var(--portal-ink); text-decoration: underline; text-underline-offset: 3px; }
-.ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 184px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+.ficha-mapa-web p { margin: 0; display: flex; flex-direction: column; font-size: 13.5px; color: var(--portal-ink); }
+.ficha-mapa-web p span { color: var(--portal-muted); }
+.ficha-mapa-web a { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--portal-ink); border-radius: var(--reservar-radio-boton, 8px); font-size: 14px; font-weight: 600; color: var(--portal-ink); text-decoration: none; }
+.ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 170px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+/* Sin mapa (sin token, sin MapKit o sin situar la dirección): franja baja con el pin, no un recuadro vacío. */
+.ficha-mapa-web .ficha__mapa:not(.ficha__mapa--vivo) { height: 56px; }
 .ficha-mapa-web .ficha__mapa--vivo { position: relative; overflow: hidden; }
 .ficha-mapa-web .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .ficha-mapa-web .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--portal-ink); color: var(--portal-surface); }
@@ -2162,6 +2166,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 /* Pantallas pequeñas (< 768 px). Campos a 16 px (iOS no hace zoom al enfocarlos), dedos de 44 px, pestañas que se
    deslizan con imán, rejillas de dos columnas y espacio para la barra de abajo y la muesca. */
 @media (max-width: 767px) {
+  .panel-dialogo { max-height: min(85dvh, calc(100dvh - 2 * env(safe-area-inset-top, 0px) - 1rem)); }
   .panel-app[data-shell-nuevo] :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [data-campo-grande]) { font-size: 16px; }
   .panel-app[data-shell-nuevo] main:not([data-chat-main]) { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
   .panel-app[data-shell-nuevo] [role='tab'] { min-height: 40px; }
@@ -2170,7 +2175,11 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell])::-webkit-scrollbar { display: none; }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab'] { scroll-snap-align: start; flex: none; }
   .panel-app[data-shell-nuevo] [data-resumen-kpis], .panel-app[data-shell-nuevo] [data-testid='resumen-cobrado'] { grid-template-columns: minmax(0, 1fr); }
-  .panel-app[data-shell-nuevo] [data-slot='dialog-content'] { max-height: 90dvh; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+  .panel-app[data-shell-nuevo] [data-pestanas] { flex-wrap: wrap !important; overflow: visible !important; border-radius: 22px !important; }
+  /* Las cabeceras fijas de un formulario, por debajo del reloj y la muesca; lo que pasa por encima queda tapado. */
+  .panel-app[data-shell-nuevo] [data-cabecera-formulario] { top: env(safe-area-inset-top, 0px) !important; }
+  .panel-app[data-shell-nuevo] [data-cabecera-formulario]::before { content: ''; position: absolute; inset: auto 0 100%; height: env(safe-area-inset-top, 0px); background: inherit; }
+  .panel-app[data-shell-nuevo] [data-slot='dialog-content'] { max-height: min(90dvh, calc(100dvh - 2 * env(safe-area-inset-top, 0px) - 1rem)); padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
   .panel-app[data-shell-nuevo] h1:where(:not(.al *)) { font-size: 20px; }
 }
 
@@ -2449,19 +2458,17 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] :is(input[type='text'], input[type='search'], input:not([type]), textarea):not(label.border > .bg-transparent) { background-color: #f4f4f4 !important; border-color: transparent !important; }
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] select { background-color: transparent !important; }
 
-  /* Mensajería: las cuatro baldosas pasan a lista de filas, como el menú de Ajustes de Shopify. */
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] { display: flex !important; flex-direction: column; gap: 0 !important; background: #fff; border: 1px solid #e9e9e9; border-radius: 24px; box-shadow: 0 1px 2px #0000000a, 0 10px 28px -14px #00000026; padding: 4px 18px; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button:last-child { border-bottom: 0 !important; }
+  /* Mensajería: sus cuatro vistas, en una sola fila que se desliza; lo de dentro queda a la vista. */
+  .panel-app[data-shell-nuevo] [data-vistas-en-menu] { display: flex !important; flex-direction: row; flex-wrap: wrap; gap: 8px !important; }
   .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button {
-    flex-direction: row !important; align-items: center !important; gap: 14px !important; min-height: 64px; padding: 10px 0 !important;
-    border: 0 !important; border-bottom: 1px solid #f0f0f0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; ring: 0;
+    flex: 0 0 auto; flex-direction: row !important; align-items: center !important; min-height: 44px; padding: 0 16px !important;
+    border-radius: 999px !important; box-shadow: none !important; white-space: nowrap;
   }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button[aria-selected='true'] > span:last-child > span:first-child { font-weight: 700; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span[aria-hidden] { background: transparent !important; color: #4a4a4a !important; width: 28px; height: 28px; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span[aria-hidden] svg { width: 24px; height: 24px; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button { --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-color: transparent !important; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:first-child { font-size: 17px; }
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:last-child { font-size: 14px; }
+  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span[aria-hidden],
+  .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button > span:last-child > span:last-child:not(:first-child) { display: none; }
+
+  /* Las cifras de Cobros, Informes y Equipo: la mitad de alto, para que lo que hay debajo empiece en la primera pantalla. */
+  .panel-app[data-shell-nuevo] [data-vivo='cifra'] { min-height: 0; padding: 12px; }
 
   /* Botones de las cards: píldora gris (secundario) y píldora negra (principal), de 54 de alto.
      Un interruptor también es un botón redondo con borde: sin excluirlo, encendido y apagado salían del mismo gris.
@@ -2524,7 +2531,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 
   /* Cobros, Informes, Clientes y Productos: sus pestañas son solo texto, no baldosas con icono como las de Mensajería.
      Vuelven a ser chips grises que se deslizan en una fila; la activa, píldora negra (como los filtros de Shopify). */
-  .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) { flex-direction: row !important; align-items: center; gap: 8px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; max-width: none; margin: 0 -16px 8px !important; padding-inline: 16px !important; overflow-x: auto; scrollbar-width: none; }
+  .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) { flex-direction: row !important; flex-wrap: wrap !important; align-items: center; gap: 8px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; max-width: none; margin: 0 -16px 8px !important; padding-inline: 16px !important; overflow: visible !important; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden]))::-webkit-scrollbar { display: none; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) > button { flex: 0 0 auto; flex-direction: row !important; align-items: center !important; gap: 6px !important; min-height: 40px; height: 40px; padding: 0 16px !important; margin: 0 !important; border: 0 !important; border-radius: 9999px !important; background: #f1f1f1; color: #303030; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: none !important; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) > :is([aria-selected='true'], [aria-current='page'], [aria-pressed='true']) { background: #1a1a1a !important; color: #fff !important; }
@@ -2532,6 +2539,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 
   /* Cifras y gráficas de Cobros e Informes: cards blancas de Shopify (sin tinte de color ni icono), etiqueta en frase y cifra grande. */
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='cifra'], .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='grafica'] { background: #fff !important; border: 1px solid #e9e9e9 !important; border-radius: 24px !important; box-shadow: 0 1px 2px #0000000a, 0 10px 28px -14px #00000026 !important; padding: 18px !important; min-height: 0; }
+  .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='cifra'] { padding: 12px !important; }
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='cifra-icono'] { display: none; }
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='cifra-etiqueta'], .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='grafica-titulo'] { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #303030; }
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] [data-vivo='cifra-valor'] { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
@@ -2756,3 +2764,10 @@ html[data-app-manager] :is([data-fuera-manager], a[href^="/suscripcion"], a[href
   .panel-app[data-shell-nuevo] [data-tabla-ancha] > table :is(th, td) { padding-left: 8px; padding-right: 8px; }
   .panel-app[data-shell-nuevo] [data-tabla-ancha] > table tr > :first-child { position: sticky; left: 0; z-index: 1; max-width: 44vw; background: var(--card); }
 }
+
+/* Campos de «Tus datos» con la etiqueta flotante (capa nueva). El placeholder sigue: es la etiqueta en reposo. */
+.campo-flotante { display: block; position: relative; min-width: 0; }
+.pantalla-momence .campo-flotante input { min-height: 56px !important; }
+.pantalla-momence .campo-flotante::after { content: attr(data-etiqueta); position: absolute; left: 17.5px; right: 8px; top: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--portal-muted); pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+.pantalla-momence .campo-flotante:has(input:not(:placeholder-shown))::after { opacity: 1; }
+.pantalla-momence .campo-flotante input:not(:placeholder-shown) { padding-top: 22px !important; padding-bottom: 4px !important; }

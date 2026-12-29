@@ -14,6 +14,7 @@ for (const width of [375, 1440]) test(`cabecera y teclado del editor real a ${wi
   await page.goto('http://editor.local/configuracion/editor-web?pagina=reservas&volver=web');
   const editor = page.getByTestId('editor-web');
   await page.getByLabel('Página que editas').selectOption('app');
+  await page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: 'Colores', exact: true }).click();
   await expect(page.getByLabel('Color de tu marca', { exact: true })).toBeVisible();
   await page.getByLabel('Página que editas').selectOption('widgets');
   await expect(editor.getByRole('button', { name: 'Elegir Luz' })).toBeVisible();

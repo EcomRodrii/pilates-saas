@@ -15,10 +15,11 @@ import { haElegidoColor } from './student/tema.ts';
 // `node --test` directamente.
 
 import type { AppAlumna } from './theme-schema.ts';
+import type { BannerApp } from './banner-app.ts';
 
 /** Lo que se puede publicar suelto, sin el borrador: el color y el favicon (Marca), la apariencia de la app y la presentación de la página de reservas (Mi web). */
 export const CAMPOS_PUBLICABLES = [
-  'primary', 'secondary', 'faviconUrl', 'appAlumna',
+  'primary', 'secondary', 'faviconUrl', 'appAlumna', 'appBanner',
   'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
   'reservarSinInstructor', 'reservarFiltroDesplegable',
   // Los textos y redes de la página de reservas (editor de la página).
@@ -29,7 +30,7 @@ export const CAMPOS_PUBLICABLES = [
 ] as const;
 
 export type CamposPublicables = Partial<{
-  primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna;
+  primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna; appBanner: BannerApp;
   reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
   reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
   reservarTitular: string; reservarSubtitulo: string; reservarCta: string; reservarSobreTitulo: string;

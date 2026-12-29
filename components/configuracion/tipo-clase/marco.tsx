@@ -45,7 +45,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
         className="flex min-h-0 flex-1 flex-col"
         onKeyDown={e => { if (onAtajo && (e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onAtajo(); } }}
       >
-        <div className="flex items-start gap-3 bg-card px-5 pb-3 pt-4 shadow-[0_1px_0_0_var(--border)] sm:px-7">
+        <div className="flex items-start gap-3 bg-card px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] shadow-[0_1px_0_0_var(--border)] sm:px-7 sm:pt-4">
           <div className="min-w-0 flex-1">
             <p className={ayudaCls}>{miga}</p>
             <h2 className="text-[20px] font-semibold leading-7 tracking-[-0.02em] text-foreground">{titulo}</h2>

@@ -4,6 +4,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import {
   ConflictoTheme,
+  ImagenDeBannerAjena,
   MENSAJE_CONFLICTO_THEME,
   MENSAJE_FAVICON_AJENO,
   PestanaAntigua,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/theme-data';
 import { MENSAJE_PESTANA_ANTIGUA, soloLoEnviado, type CamposPublicables } from '@/lib/theme-publicar-campos';
 import { themeDraftSchema } from '@/lib/theme-schema';
+import { MENSAJE_IMAGEN_AJENA } from '@/lib/banner-app';
 import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 
 // POST /api/theme/publish → publica la marca. Solo PROPIETARIO y con la marca
@@ -31,7 +33,7 @@ import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 //
 // 409 si otra escritura del tema gana todos los reintentos (lib/theme-data.ts).
 const camposSchema = themeDraftSchema.pick({
-  primary: true, secondary: true, faviconUrl: true, appAlumna: true,
+  primary: true, secondary: true, faviconUrl: true, appAlumna: true, appBanner: true,
   reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true,
   reservarSinInstructor: true, reservarFiltroDesplegable: true,
   reservarTitular: true, reservarSubtitulo: true, reservarCta: true, reservarSobreTitulo: true,
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
       ? await publicarCamposTheme(sesion.studioId, campos, { conoceBotonContraste: cuerpo?.conoceBotonContraste === true })
       : await publicarTheme(sesion.studioId));
   } catch (e) {
+    if (e instanceof ImagenDeBannerAjena)
+      return NextResponse.json({ error: MENSAJE_IMAGEN_AJENA }, { status: 400 });
     if (e instanceof PestanaAntigua)
       return NextResponse.json({ error: MENSAJE_PESTANA_ANTIGUA }, { status: 409 });
     if (e instanceof ConflictoTheme)
