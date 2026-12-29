@@ -71,7 +71,8 @@ test('de Comunidad a «Tus datos» con el servidor lento: una sola espera, sin m
       if (visible('.shell .page')) vistas.add('app del estudio');
       if (/Entrando en|preparando tu cuenta/.test(document.body?.innerText ?? '')) vistas.add('«Entrando en…»');
       if (document.querySelector('.st-entrada [role="status"]')) vistas.add('espera');
-      const nombre = document.querySelector('.st-entrada-marca h1');
+      // Solo lo que de verdad se pinta: el HTML que llega a trozos está oculto y mide 0.
+      const nombre = [...document.querySelectorAll('.st-entrada-marca h1')].find((e) => e.getClientRects().length > 0);
       if (nombre) alturas.push(Math.round(nombre.getBoundingClientRect().top + window.scrollY));
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
@@ -82,5 +83,6 @@ test('de Comunidad a «Tus datos» con el servidor lento: una sola espera, sin m
   const vistas = await page.evaluate(() => [...(window as unknown as { __vistas: Set<string> }).__vistas]);
   expect(vistas).toEqual(['espera']);
   const alturas = await page.evaluate(() => (window as unknown as { __alturas: number[] }).__alturas);
-  expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(2);
+  expect(alturas.length).toBeGreaterThan(1);
+  expect(Math.max(...alturas) - Math.min(...alturas), `alturas vistas: ${[...new Set(alturas)].join(', ')}`).toBeLessThanOrEqual(2);
 });
