@@ -1,4 +1,4 @@
-// `apuntar_reembolso_pos` (migr 20261229130000) contra una base real: el aviso de Stripe llegó antes que las líneas.
+// `apuntar_reembolso_pos` (migr 20261229180000) contra una base real: el aviso de Stripe llegó antes que las líneas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';

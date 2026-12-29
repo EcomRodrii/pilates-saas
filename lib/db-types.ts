@@ -5494,15 +5494,6 @@ export interface RowInterruptorCierreVinculo {
   cambiado_por: string | null;
 }
 
-export interface RowPosReembolsosApuntados {
-  stripe_refund_id: string;
-  studio_id: string;
-  venta_id: string;
-  importe_centimos: number;
-  apuntado_por: string;
-  creado_en: string;
-}
-
 export interface RowIntencionesPagoClase {
   id: string;
   studio_id: string;
@@ -5523,6 +5514,15 @@ export interface RowCodigosPagoClase {
   intentos: number;
   caduca_en: string;
   usado_en: string | null;
+  creado_en: string;
+}
+
+export interface RowPosReembolsosApuntados {
+  stripe_refund_id: string;
+  studio_id: string;
+  venta_id: string;
+  importe_centimos: number;
+  apuntado_por: string;
   creado_en: string;
 }
 
@@ -15201,24 +15201,6 @@ export type InterruptorCierreVinculoUpdate = {
   cambiado_por?: string | null | null;
 }
 
-export type PosReembolsosApuntadosInsert = {
-  stripe_refund_id?: string | null;
-  studio_id?: string | null;
-  venta_id?: string | null;
-  importe_centimos?: number | null;
-  apuntado_por?: string | null;
-  creado_en?: string | null;
-}
-
-export type PosReembolsosApuntadosUpdate = {
-  stripe_refund_id?: string | null;
-  studio_id?: string | null;
-  venta_id?: string | null;
-  importe_centimos?: number | null;
-  apuntado_por?: string | null;
-  creado_en?: string | null;
-}
-
 export type IntencionesPagoClaseInsert = {
   id?: string | null;
   studio_id?: string | null;
@@ -15262,6 +15244,24 @@ export type CodigosPagoClaseUpdate = {
   intentos?: number | null;
   caduca_en?: string | null;
   usado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type PosReembolsosApuntadosInsert = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
+export type PosReembolsosApuntadosUpdate = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
   creado_en?: string | null;
 }
 
@@ -16988,11 +16988,6 @@ export type Database = {
         Insert: InterruptorCierreVinculoInsert;
         Update: InterruptorCierreVinculoUpdate;
       };
-      pos_reembolsos_apuntados: {
-        Row: RowPosReembolsosApuntados;
-        Insert: PosReembolsosApuntadosInsert;
-        Update: PosReembolsosApuntadosUpdate;
-      };
       intenciones_pago_clase: {
         Row: RowIntencionesPagoClase;
         Insert: IntencionesPagoClaseInsert;
@@ -17002,6 +16997,11 @@ export type Database = {
         Row: RowCodigosPagoClase;
         Insert: CodigosPagoClaseInsert;
         Update: CodigosPagoClaseUpdate;
+      };
+      pos_reembolsos_apuntados: {
+        Row: RowPosReembolsosApuntados;
+        Insert: PosReembolsosApuntadosInsert;
+        Update: PosReembolsosApuntadosUpdate;
       };
     };
     Functions: {

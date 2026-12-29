@@ -65,7 +65,7 @@ export function decidirDevolucionStripe(p: {
   const deEsta = suma(vivos.filter((r) => r.currency === 'eur' && r.metadata?.firma === p.firma
     && r.metadata?.studioId === p.studioId && r.metadata?.ventaId === p.ventaId));
   // El aviso de Stripe puede haber subido ya el total de la venta con ESTA devolución: la base no lo suma otra vez
-  // (migr 20261229130000). Cualquier otra cifra no cuadra y la mira una persona.
+  // (migr 20261229180000). Cualquier otra cifra no cuadra y la mira una persona.
   return sinApuntar === p.pedido && deEsta === p.pedido && (p.enVenta === p.enLineas || p.enVenta === p.enLineas + p.pedido)
     ? { tipo: 'apuntar' } : { tipo: 'revisar', sinApuntar };
 }

@@ -47,7 +47,7 @@ test('contrato: quién apunta, y cuándo es revisión manual', () => {
 
 test('los créditos se retiran dentro de la transacción del apunte, no después desde la ruta', () => {
   const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
-  const sql = leer('../../supabase/migrations/20261229130000_apuntar_reembolso_pos.sql');
+  const sql = leer('../../supabase/migrations/20261229180000_apuntar_reembolso_pos.sql');
   const registro = sql.indexOf('insert into public.pos_reembolsos_apuntados');
   for (const funcion of ['retirar_creditos_compra(', 'sincronizar_creditos_renovacion(']) {
     const i = sql.indexOf(`perform public.${funcion}`);
