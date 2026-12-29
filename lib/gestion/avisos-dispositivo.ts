@@ -4,7 +4,7 @@
 
 // Sin `import()` en el navegador: sin red, un trozo sin descargar falla y los avisos se quedaban vivos.
 import { avisosDeLaApp, enAppManager, soltarAvisosDeLaApp } from '@/lib/app-manager/avisos';
-import { activarPush, contextoPushPanel, desactivarPush, reapuntarPushPanel, soltarDispositivoEnServidor } from '@/lib/notifications/push-client';
+import { activarPush, contextoPushSinAlta, desactivarPush, reapuntarPushPanel, soltarDispositivoEnServidor } from '@/lib/notifications/push-client';
 import { usuarioDeLaSesion } from './cache-lectura';
 import { CLAVE_KIOSCO, kioscoDe, leerMarca } from './kiosco-reglas';
 import { leerSesionGuardada } from './cliente';
@@ -19,7 +19,7 @@ export const avisosNativos = () => avisosDeLaApp(cabeceras);
 
 /** Manager en el navegador del móvil: los avisos Web Push de este dispositivo, para cualquier rol, como en la app. */
 export const avisosWeb = {
-  contexto: (studioId: string) => contextoPushPanel(studioId, cabeceras),
+  contexto: () => contextoPushSinAlta(cabeceras),
   activar: (studioId: string) => activarPush(studioId, cabeceras),
   desactivar: () => desactivarPush(cabeceras),
 };
@@ -40,9 +40,8 @@ export async function reanudarAvisos(studioId: string): Promise<void> {
     reanudando ??= avisosNativos().then((n) => n.renovarPushNativo(studioId)).catch(() => {}).finally(() => { reanudando = null; });
     return reanudando;
   }
-  try {
-    await contextoPushPanel(studioId, cabeceras);
-  } catch { /* se apunta al abrir las preferencias de avisos */ }
+  // Solo recupera los que esta cuenta tenía aquí (al entrar en el kiosco se sueltan y quedan anotados como suyos).
+  await reapuntarPushPanel(studioId, cabeceras);
 }
 
 /**

@@ -8,7 +8,7 @@ import { useAppManager } from './RaizAppManager';
 /** Si no se puede saber (sin red, por ejemplo), `null`: no se ofrece un interruptor que no dice la verdad. */
 async function leer(studioId: string, enApp: boolean): Promise<EstadoPush | null> {
   try {
-    if (!enApp) return estadoPush(await avisosWeb.contexto(studioId));
+    if (!enApp) return estadoPush(await avisosWeb.contexto());
     const contexto = await (await avisosNativos()).contextoPushNativo(studioId);
     return contexto.sinRespuesta ? null : estadoPush(contexto);
   } catch {
