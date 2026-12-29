@@ -8,6 +8,9 @@ import { montar as montarPanel, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 180_000 });
 
+// 44 px de CSS. La caja sale de restar coordenadas en coma flotante y puede dar 43,999996: se perdona solo eso.
+const TOCABLE = 44 - 1e-5;
+
 async function abrir(page: Page, ruta: string, estudio?: Record<string, unknown>) {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
@@ -37,7 +40,7 @@ async function hojaYSalida(page: Page, hoja: Locator, salida: Locator, nombre: s
   for (const ancho of ANCHOS) {
     await page.setViewportSize({ width: ancho, height: 844 });
     await expect(salida).toBeInViewport();
-    expect((await salida.boundingBox())!.height, `${nombre} a ${ancho}`).toBeGreaterThanOrEqual(44);
+    expect((await salida.boundingBox())!.height, `${nombre} a ${ancho}`).toBeGreaterThanOrEqual(TOCABLE);
     await cabeDeLado(page, `${nombre} a ${ancho}`);
     await page.screenshot({ path: `test-results/${nombre}-${ancho}.png` });
   }
@@ -54,7 +57,7 @@ async function formularioLimpio(page: Page, formulario: string, guardar: RegExp,
     await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
     const boton = dialogo.getByRole('button', { name: guardar });
     await expect(boton).toBeInViewport();
-    expect((await boton.boundingBox())!.height, `${guardar} a ${ancho}`).toBeGreaterThanOrEqual(44);
+    expect((await boton.boundingBox())!.height, `${guardar} a ${ancho}`).toBeGreaterThanOrEqual(TOCABLE);
     await cabeDeLado(page, `${formulario} a ${ancho}`);
     await page.screenshot({ path: `test-results/${nombre}-${ancho}.png` });
   }
@@ -89,7 +92,7 @@ test('nuevo vídeo: sin barra encima y con la cabecera a mano', async ({ page })
   for (const nombre of ['Volver', 'Descartar', 'Guardar']) {
     const boton = page.getByRole('button', { name: nombre, exact: true });
     await enteros(page, boton, nombre);
-    expect((await boton.boundingBox())!.height, nombre).toBeGreaterThanOrEqual(44);
+    expect((await boton.boundingBox())!.height, nombre).toBeGreaterThanOrEqual(TOCABLE);
   }
   await page.getByRole('button', { name: 'Descartar', exact: true }).tap();
   await expect(page.getByRole('button', { name: 'Añadir vídeo' })).toBeVisible();
