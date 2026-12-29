@@ -36,7 +36,7 @@ import { vistaCobertura, avisoDeEspera } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 import { anfitrionPortal } from '@/lib/panel-portal';
-import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico } from '@/lib/reservar-publico-tokens';
+import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico, pesoTitular } from '@/lib/reservar-publico-tokens';
 import {
   ALTO_FOTO_FICHA, cuandoCorto, disponibilidadFicha, filasFicha, rolInstructora, type TonoDisponibilidad,
 } from '@/lib/reservar/ficha-clase';
