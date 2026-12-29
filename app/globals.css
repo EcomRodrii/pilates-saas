@@ -1299,6 +1299,8 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
 .ficha-mapa-web .ficha__mapa--vivo { position: relative; overflow: hidden; }
 .ficha-mapa-web .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .ficha-mapa-web .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--portal-ink); color: var(--portal-surface); }
+/* El plano dibujado es de la app de la alumna; aquí, sin sus estilos, empujaría el pin fuera del centro. */
+.ficha-mapa-web .ficha__plano { display: none; }
 
 /* Composición de Momence: una sola tarjeta de clase a la izquierda y quién la da encima de las dos columnas. */
 .pantalla-reserva-anfitriona { display: flex; align-items: center; gap: 12px; max-width: 1040px; margin-inline: auto; padding-top: 16px; }

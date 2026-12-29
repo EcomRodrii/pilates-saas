@@ -323,4 +323,23 @@ test.describe('Reserva pública (registro · reserva · pago)', () => {
     expect(checkoutBody.studioId).toBeTruthy();
     expect(checkoutBody.importe).toBeUndefined();
   });
+
+  test('⚠️ P0 · abrió la página de Stripe de un plan, vuelve y lo contrata otra vez: manda la de antes para que se cierre', async ({ page }) => {
+    await mockBackend(page);
+    const cuerpos: Record<string, unknown>[] = [];
+    await page.route('**/api/stripe/checkout', route => {
+      cuerpos.push(route.request().postDataJSON() as Record<string, unknown>);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: '/e2e/checkout-mock', paginaDeStripe: `cs_test_pagina${cuerpos.length}` }) });
+    });
+    const contratar = async () => {
+      await page.goto(`/reservar/${SLUG}?compra=cancelada`);
+      await page.getByRole('button', { name: 'Más secciones' }).click();
+      await page.getByRole('menuitem', { name: 'El estudio' }).click();
+      await page.getByRole('button', { name: /contratar/i }).first().click();
+      await page.waitForURL('**/e2e/checkout-mock');
+    };
+    await contratar();
+    await contratar();
+    expect(cuerpos.map(c => c.paginaDeStripeAnterior ?? null)).toEqual([null, 'cs_test_pagina1']);
+  });
 });

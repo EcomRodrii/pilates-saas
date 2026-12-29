@@ -130,7 +130,7 @@ test('«Al tocarla, lleva a»: una pantalla por su nombre, una web solo entera, 
 
   await page.getByRole('radio', { name: 'Una pantalla de su app' }).click();
   await expect.poll(() => c.patches.at(-1)).toEqual({ link_tipo: 'interno', link_valor: '/reservar' });
-  await page.getByLabel('Pantalla de su app').selectOption({ label: 'Comprar bonos y cuotas (la tienda)' });
+  await page.getByLabel('Pantalla de su app').selectOption({ label: 'Comprar membresías (la tienda)' });
   await expect.poll(() => c.patches.at(-1)).toEqual({ link_tipo: 'interno', link_valor: '/comprar' });
 
   await page.getByRole('radio', { name: 'Una web' }).click();

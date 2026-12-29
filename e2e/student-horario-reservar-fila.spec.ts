@@ -57,11 +57,11 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}`, { timeout: 30_000 });
   });
 
-  test('en el diseño nuevo, sin bono el botón dice «Reservar clase» y abre la ficha con la reserva puesta', async ({ page }) => {
+  test('en el diseño nuevo, sin bono el botón dice «Reservar ahora» y abre la ficha con la reserva puesta', async ({ page }) => {
     await encenderDisenoNuevo(page);
     await montar(page);
     await abrirHorario(page);
-    await fila(page).getByRole('link', { name: 'Reservar clase: Reformer a las 10:00' }).click();
+    await fila(page).getByRole('link', { name: 'Reservar ahora: Reformer a las 10:00' }).click();
     // El atajo lleva `?reservar=1`; la ficha lo atiende y lo quita de la URL (recargar no lo repite).
     await page.waitForURL((u) => u.pathname.endsWith(`/reservar/${SESION_ID}`), { timeout: 30_000 });
     // La hoja ya abierta, sin tocar nada más. Reservar sigue siendo un toque suyo.

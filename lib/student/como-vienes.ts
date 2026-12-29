@@ -91,13 +91,13 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
   const tienda = hayALaVentaQueCubra(planesTarifa, clase.tipoClaseId)
     ? { texto: 'Ver opciones', destino: 'tienda' as const }
     : undefined;
-  // Sin plan exigido y sin nada que cobrar (`RESERVA_SIN_PAGAR`): «solo se reserva con bono o cuota» o «clase suelta ·
+  // Sin plan exigido y sin nada que cobrar (`RESERVA_SIN_PAGAR`): «solo se reserva con una membresía» o «clase suelta ·
   // 15 €» mentirían, el servidor la reserva sin cobrar (6-oct-2026). Otra frase que la de la hoja («Reservas sin pagar
   // nada ahora», `notaSinBono`): las dos en la misma pantalla romperían a getByText (ver la guardia del test).
   const precio = sinBono?.caso === 'RESERVA_SIN_PAGAR' && (clase.sinPrecioSuelto || clase.precioSuelto !== 0)
-    ? { texto: 'Esta clase no necesita bono', tono: 'ok' as const }
+    ? { texto: 'Esta clase no necesita membresía', tono: 'ok' as const }
     : clase.sinPrecioSuelto
-    ? { texto: 'Esta clase solo se reserva con bono o cuota', tono: 'bloqueo' as const }
+    ? { texto: 'Esta clase solo se reserva con una membresía', tono: 'bloqueo' as const }
     : clase.precioSuelto === 0
       ? { texto: 'Esta clase es gratis', tono: 'ok' as const }
       : { texto: `Clase suelta · ${euros(clase.precioSuelto)}`, tono: 'coste' as const };
@@ -121,7 +121,7 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
     if (sinBono.caso === 'PAGA_AQUI') {
       return {
         caso: motivo ? 'bono-no-cubre' : 'sin-nada',
-        titulo: motivo && !generico ? motivo : sinBono.cuotaCadaMeses ? 'Sin cuota para esta clase' : 'Sin bono para esta clase',
+        titulo: motivo && !generico ? motivo : sinBono.cuotaCadaMeses ? 'Sin cuota para esta clase' : 'Sin membresía para esta clase',
         detalle: sinBono.cuotaCadaMeses
           ? `Cuota, desde ${precioDeCuota(sinBono.desde, sinBono.cuotaCadaMeses)}`
           : `${sinBono.soloBono ? 'Bono' : 'Clase suelta o bono'}, desde ${euros(sinBono.desde)}`,

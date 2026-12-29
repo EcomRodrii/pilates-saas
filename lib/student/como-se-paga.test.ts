@@ -6,7 +6,7 @@ import { comoSePaga, esCuota, textoPagoCorto, textoPagoFila } from './como-se-pa
 //
 // ⚠️ Los cuatro mensajes se pintaban con el MISMO adorno: círculo verde de
 // `--success` con un ✓. Dos de los cuatro no son buenas noticias sino un MURO
-// («esta clase solo se reserva con bono») y un tercero avisa de que va a pagar.
+// («esta clase solo se reserva con una membresía») y un tercero avisa de que va a pagar.
 // Un ✓ verde encima de «no puedes reservar esto» es la señal contraria, y
 // estaba justo donde más caro sale equivocarse.
 
@@ -25,7 +25,7 @@ test('con bono que cubre: es buena noticia y no paga nada', () => {
 test('sin bono y con precio suelto: NO es un ✓, es que va a pagar', () => {
   const r = comoSePaga(suelta, null, false);
   assert.equal(r.tono, 'coste');
-  assert.match(r.texto, /18 €/);
+  assert.match(r.texto, /18,00 €/);
 });
 
 test('clase solo-con-bono y sin bono: es un MURO, no una confirmación', () => {
@@ -47,7 +47,7 @@ test('tiene bono pero no cubre este tipo, y la clase es solo-con-bono: muro', ()
 test('tiene bono pero no cubre, y sí hay precio suelto: se cobra, no se bloquea', () => {
   const r = comoSePaga(suelta, null, true);
   assert.equal(r.tono, 'coste');
-  assert.match(r.texto, /18 €/);
+  assert.match(r.texto, /18,00 €/);
   assert.match(r.texto, /no incluye este tipo/);
 });
 
@@ -84,8 +84,8 @@ test('textoPagoCorto: una cuota «incluye» la clase, no gasta una sesión de un
 
 test('textoPagoCorto: con bono, sin nada y en una clase solo-con-bono, lo de siempre', () => {
   assert.equal(textoPagoCorto(suelta, conBono), 'Con tu bono · 1 sesión');
-  assert.equal(textoPagoCorto(suelta, null), '18 € clase suelta');
-  assert.equal(textoPagoCorto(soloBono, null), 'Solo con bono');
+  assert.equal(textoPagoCorto(suelta, null), '18,00 € clase suelta');
+  assert.equal(textoPagoCorto(soloBono, null), 'Solo con membresía');
 });
 
 // ── Una sola clasificación (5-oct-2026) ──────────────────────────────────────
@@ -116,8 +116,8 @@ test('bono sin límite que NO es cuota: «Incluida en tu bono anual», nunca «m
 
 test('textoPagoFila: «1 sesión» solo con un bono que gasta sesiones; sin nada, el precio de siempre', () => {
   assert.equal(textoPagoFila(suelta, conBono), '1 sesión');
-  assert.equal(textoPagoFila(suelta, null), '18 €');
-  assert.equal(textoPagoFila(soloBono, null), 'Solo con bono');
+  assert.equal(textoPagoFila(suelta, null), '18,00 €');
+  assert.equal(textoPagoFila(soloBono, null), 'Solo con membresía');
   assert.equal(textoPagoFila({ sinPrecioSuelto: false, precioSuelto: 0 }, null), 'Gratis');
 });
 
@@ -133,15 +133,15 @@ test('seReservaSinPagar: con bono con sesiones o con cuota, sí; con suelta, sin
   assert.equal(seReservaSinPagar(suelta, gastado), false);
 });
 
-test('la fila del horario sin bono: «Sin pagar» si el estudio no exige plan y no hay precio suelto; si no, «Solo con bono»', () => {
+test('la fila del horario sin bono: «Sin pagar» si el estudio no exige plan y no hay precio suelto; si no, «Solo con membresía»', () => {
   const sinPrecio = { precioSuelto: 0, sinPrecioSuelto: true };
   assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: false }, null), 'Sin pagar');
-  assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: true }, null), 'Solo con bono');
+  assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: true }, null), 'Solo con membresía');
   // Sin el dato no se promete nada.
-  assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: null }, null), 'Solo con bono');
-  assert.equal(textoPagoFila(sinPrecio, null), 'Solo con bono');
+  assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: null }, null), 'Solo con membresía');
+  assert.equal(textoPagoFila(sinPrecio, null), 'Solo con membresía');
   // Con precio suelto, el precio de siempre (lo que cobra el estudio), exija plan o no.
-  assert.equal(textoPagoFila({ precioSuelto: 15, sinPrecioSuelto: false, exigePlan: false }, null), '15 €');
+  assert.equal(textoPagoFila({ precioSuelto: 15, sinPrecioSuelto: false, exigePlan: false }, null), '15,00 €');
   // Con bono, lo de su bono.
   assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: false }, { nombre: 'Bono 8', creditosTotales: 8, creditosUsados: 2, tipoPlan: 'BONO' }), '1 sesión');
 });

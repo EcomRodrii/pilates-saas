@@ -45,7 +45,7 @@ import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
 import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
 import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
-import { barrerPagosDeClase } from '../billing/barrido-pagos-clase.ts';
+import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-pagos-clase.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
@@ -822,6 +822,15 @@ export const conciliarCobrosVigilancia = inngest.createFunction(
   // agujero de que un cobro perdido no deje rastro en ninguna parte.
   { id: 'conciliar-cobros-vigilancia', triggers: [{ cron: '20 7 * * *' }] },
   async ({ step }) => {
+    // El primero y aparte: es un plazo de conservación, así que no puede depender de Stripe ni de que los demás pasos acaben.
+    // Si falla, avisa y sigue.
+    const intencionesViejas = await step.run('borrar-intenciones-de-pago-viejas', async () => {
+      const admin = getSupabaseAdmin();
+      if (!admin) return { skipped: 'sin service-role' };
+      await borrarIntencionesViejas(admin);
+      return { hecho: true };
+    });
+
     const cobros = await step.run('vigilar', async () => {
       const key = process.env.STRIPE_SECRET_KEY;
       if (!key || key.startsWith('sk_test_XXXX')) return { skipped: 'stripe no configurado' };
@@ -883,7 +892,7 @@ export const conciliarCobrosVigilancia = inngest.createFunction(
       return reintentarVueltasPendientes(admin);
     });
 
-    return { cobros, facturacion, facturasSinSellar, vueltasDePlan };
+    return { cobros, facturacion, facturasSinSellar, vueltasDePlan, intencionesViejas };
   },
 );
 

@@ -5498,6 +5498,38 @@ export interface RowInterruptorCierreVinculo {
   cambiado_por: string | null;
 }
 
+export interface RowIntencionesPagoClase {
+  id: string;
+  studio_id: string;
+  sesion_id: string;
+  identidad: string;
+  referencia_stripe: string | null;
+  turno: string | null;
+  turno_en: string | null;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface RowCodigosPagoClase {
+  id: string;
+  studio_id: string;
+  intencion_id: string;
+  codigo_hash: string;
+  intentos: number;
+  caduca_en: string;
+  usado_en: string | null;
+  creado_en: string;
+}
+
+export interface RowPosReembolsosApuntados {
+  stripe_refund_id: string;
+  studio_id: string;
+  venta_id: string;
+  importe_centimos: number;
+  apuntado_por: string;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15177,6 +15209,70 @@ export type InterruptorCierreVinculoUpdate = {
   cambiado_por?: string | null | null;
 }
 
+export type IntencionesPagoClaseInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  identidad?: string | null;
+  referencia_stripe?: string | null | null;
+  turno?: string | null | null;
+  turno_en?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type IntencionesPagoClaseUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  identidad?: string | null;
+  referencia_stripe?: string | null | null;
+  turno?: string | null | null;
+  turno_en?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type CodigosPagoClaseInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  intencion_id?: string | null;
+  codigo_hash?: string | null;
+  intentos?: number | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type CodigosPagoClaseUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  intencion_id?: string | null;
+  codigo_hash?: string | null;
+  intentos?: number | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type PosReembolsosApuntadosInsert = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
+export type PosReembolsosApuntadosUpdate = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16899,6 +16995,21 @@ export type Database = {
         Row: RowInterruptorCierreVinculo;
         Insert: InterruptorCierreVinculoInsert;
         Update: InterruptorCierreVinculoUpdate;
+      };
+      intenciones_pago_clase: {
+        Row: RowIntencionesPagoClase;
+        Insert: IntencionesPagoClaseInsert;
+        Update: IntencionesPagoClaseUpdate;
+      };
+      codigos_pago_clase: {
+        Row: RowCodigosPagoClase;
+        Insert: CodigosPagoClaseInsert;
+        Update: CodigosPagoClaseUpdate;
+      };
+      pos_reembolsos_apuntados: {
+        Row: RowPosReembolsosApuntados;
+        Insert: PosReembolsosApuntadosInsert;
+        Update: PosReembolsosApuntadosUpdate;
       };
     };
     Functions: {

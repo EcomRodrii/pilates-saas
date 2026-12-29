@@ -27,7 +27,7 @@ export interface TarjetaEditable extends BannerDelEstudio {
  */
 export const PANTALLAS_APP = [
   { ruta: '/reservar', nombre: 'Reservar clase (el horario)' },
-  { ruta: '/comprar', nombre: 'Comprar bonos y cuotas (la tienda)' },
+  { ruta: '/comprar', nombre: 'Comprar membresías (la tienda)' },
   { ruta: '/bonos', nombre: 'Mi plan (su bono o su cuota)' },
   { ruta: '/mis-reservas', nombre: 'Mis clases (sus reservas)' },
   { ruta: '/instructoras', nombre: 'Instructores' },

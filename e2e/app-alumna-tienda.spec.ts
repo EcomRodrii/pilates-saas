@@ -65,7 +65,7 @@ test.describe('App del cliente · tienda', () => {
     await expect(bono.getByTestId('vigencia')).toHaveText('Vale 150 días: si lo compras hoy, hasta el 9 de enero');
     await expect(bono.getByTestId('cobertura')).toHaveText('Para todas las clases');
     // El precio grande va en el propio botón.
-    await expect(bono.getByRole('button', { name: 'Comprar por 136 €', exact: true })).toBeVisible();
+    await expect(bono.getByRole('button', { name: 'Comprar por 136,00 €', exact: true })).toBeVisible();
 
     const cuota = page.locator('article').filter({ hasText: 'Cuota mensual 2 días' });
     // Una cuota no tiene precio por clase (dependería de cuántas vaya) ni caduca.
@@ -73,20 +73,20 @@ test.describe('App del cliente · tienda', () => {
     await expect(cuota.getByTestId('vigencia')).toHaveCount(0);
     await expect(cuota.getByTestId('renovacion')).toHaveText('Se renueva sola cada mes hasta que te des de baja.');
     await expect(cuota.getByTestId('cobertura')).toHaveText('Para Reformer y Mat');
-    await expect(cuota.getByRole('button', { name: 'Contratar por 69 €/mes', exact: true })).toBeVisible();
+    await expect(cuota.getByRole('button', { name: 'Contratar por 69,00 €/mes', exact: true })).toBeVisible();
 
     // La suelta es la referencia: ni «ahorras» ni precio por clase, pero sí su caducidad.
     const suelta = page.locator('article').filter({ hasText: 'Clase suelta' });
     await expect(suelta.getByTestId('ahorro')).toHaveCount(0);
     await expect(suelta.getByTestId('vigencia')).toHaveText('Vale 30 días: si lo compras hoy, hasta el 11 de septiembre');
-    await expect(suelta.getByRole('button', { name: 'Comprar por 20 €', exact: true })).toBeVisible();
+    await expect(suelta.getByRole('button', { name: 'Comprar por 20,00 €', exact: true })).toBeVisible();
   });
 
   test('el botón con el importe compra ESE plan y no manda ningún importe', async ({ page }) => {
     const cobros = await montar(page);
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
     await page.locator('article').filter({ hasText: NOMBRE_LARGO })
-      .getByRole('button', { name: 'Comprar por 136 €' }).click({ timeout: 60_000 });
+      .getByRole('button', { name: 'Comprar por 136,00 €' }).click({ timeout: 60_000 });
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
 

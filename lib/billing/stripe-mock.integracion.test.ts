@@ -449,7 +449,7 @@ async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string
       return { ...j, data, has_more: false };
     }
     const id = p.ruta.split('/')[4];
-    if (p.metodo === 'GET' && id && estados.has(id)) return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: estados.get(id), payment_status: estados.get(id) === 'complete' ? 'paid' : 'unpaid' };
+    if (p.metodo === 'GET' && id && estados.has(id)) return { ...j, ...creadas.get(id), id, url: `https://checkout.stripe.com/${id}`, status: estados.get(id), payment_status: estados.get(id) === 'complete' ? 'paid' : 'unpaid' };
     if (p.metodo === 'POST' && id && estados.has(id) && p.ruta.endsWith('/expire')) {
       estados.set(id, 'expired');
       return { ...j, id, status: 'expired', payment_status: 'unpaid' };
@@ -468,7 +468,7 @@ async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string
   });
   const { POST } = await import('../../app/api/stripe/checkout/route.ts');
   const pedir = () => llamar(POST as Manejador, '/api/stripe/checkout', {
-    method: 'POST', body: { studioId: STUDIO, planId, ...(conFicha ? { socioId: SOCIA } : {}), socioEmail: conFicha ? USUARIO.email : 'sin.ficha@example.com', sesionId: claseId, bizum: true, aceptaCondiciones: true, origen: 'portal' }, headers: conFicha ? BEARER : {},
+    method: 'POST', body: { studioId: STUDIO, planId, ...(conFicha ? { socioId: SOCIA } : {}), socioEmail: conFicha ? USUARIO.email : 'sin.ficha@example.com', sesionId: claseId, intentoDePago: 'navegador-del-arnes-0001', bizum: true, aceptaCondiciones: true, origen: 'portal' }, headers: conFicha ? BEARER : {},
   });
   /** Pide y abandona: `n` sesiones cerradas del mismo intento. */
   const cerradas = async (n: number) => {
@@ -483,13 +483,22 @@ async function bizumDeClaseConMemoria(claseId: string, compra: { planId?: string
   return { db, pedir, cerradas, cerrarAbiertas, abiertas, estados, creadas, lista, alCrear, devueltas };
 }
 
+/** Dos a la vez: una se la lleva y la otra espera su turno (`pago-preparandose`); al volver a pedirla es la MISMA. */
+async function dosALaVez(s: Awaited<ReturnType<typeof bizumDeClaseConMemoria>>) {
+  const r = await Promise.all([s.pedir(), s.pedir()]);
+  sinRechazos(r, s.db);
+  assert.deepEqual(r.map(x => x.status).sort(), [200, 409], contexto(r, s.db));
+  assert.equal(r.find(x => x.status === 409)!.json.codigo, 'pago-preparandose', contexto(r, s.db));
+  const primera = r.find(x => x.status === 200)!;
+  const otraVez = await s.pedir();
+  assert.equal(otraVez.json.url, primera.json.url, contexto(otraVez, s.db));
+  return primera;
+}
+
 test('2ab · dos peticiones a la vez tras 6 sesiones cerradas: la misma sesión nueva, una sola abierta', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-6');
   await s.cerradas(6);
-  const [a, b] = await Promise.all([s.pedir(), s.pedir()]);
-  sinRechazos([a, b], s.db);
-  assert.deepEqual([a.status, b.status], [200, 200], contexto([a, b], s.db));
-  assert.equal(a.json.url, b.json.url);
+  await dosALaVez(s);
   assert.equal(s.estados.size, 7, 'entre las dos solo se crea una');
   assert.deepEqual([...s.estados.values()].filter(e => e !== 'expired'), ['open']);
 });
@@ -515,16 +524,13 @@ test('2ad · con 20 sesiones cerradas y sin poder verlas en la lista: 503, sin s
   assert.equal(r.status, 503, contexto(r, s.db));
   assert.equal(s.estados.size, 20);
   const llamadas = peticiones('POST', '/v1/checkout/sessions').length + peticiones('GET', /^\/v1\/checkout\/sessions\/cs_/).length - antes;
-  assert.equal(llamadas, 40, 'veinte creaciones repetidas y veinte consultas');
+  assert.equal(llamadas, 41, 'veinte creaciones repetidas y veinte consultas, más la de su intención de pago');
 });
 
 test('2ae · con 20 sesiones cerradas o más no hay tope: dos a la vez dan la misma sesión nueva, y otra cuando esa se cierra', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-9');
   await s.cerradas(20);
-  const [a, b] = await Promise.all([s.pedir(), s.pedir()]);
-  sinRechazos([a, b], s.db);
-  assert.deepEqual([a.status, b.status], [200, 200], contexto([a, b], s.db));
-  assert.equal(a.json.url, b.json.url);
+  const a = await dosALaVez(s);
   assert.equal(s.estados.size, 21, 'entre las dos solo se crea una');
   assert.equal((await s.pedir()).json.url, a.json.url, 'abierta: se devuelve la misma');
   assert.equal(s.estados.size, 21);
@@ -579,7 +585,9 @@ for (const [n, compra] of [
 test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no queda pagable', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-13', { planId: 'plan-puntual' });
   await s.cerradas(20);
-  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  // Listados de ESTE intento: los veinte de antes también miran sus otras sesiones al terminar.
+  const listados = peticiones('GET', '/v1/checkout/sessions').length;
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > listados) s.estados.set('cs_test_ArnesG20', 'complete'); };
   const r = await s.pedir();
   assert.equal(r.status, 409, contexto(r, s.db));
   assert.equal(s.abiertas(), 0);
@@ -588,7 +596,9 @@ test('2ai · se paga otra sesión mientras se crea la nueva: 409, y la nueva no 
 test('2aj · matrícula gratis y la sesión nueva se descarta: su plaza vuelve una sola vez, con la clave de esa sesión', { skip: omitir }, async () => {
   const s = await bizumDeClaseConMemoria('ses-arnes-14', { planId: 'plan-puntual', matriculaGratis: true });
   await s.cerradas(20);
-  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > 0) s.estados.set('cs_test_ArnesG20', 'complete'); };
+  // Listados de ESTE intento: los veinte de antes también miran sus otras sesiones al terminar.
+  const listados = peticiones('GET', '/v1/checkout/sessions').length;
+  s.alCrear.antes = () => { if (s.estados.size === 20 && peticiones('GET', '/v1/checkout/sessions').length > listados) s.estados.set('cs_test_ArnesG20', 'complete'); };
   s.devueltas.length = 0;
   const r = await s.pedir();
   assert.equal(r.status, 409, contexto(r, s.db));
@@ -696,11 +706,17 @@ test('2h · Alta mínima: la invitada paga con solo nombre y correo (sin teléfo
   }, {}, { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio });
   preparar(db);
   comoAlumna(null);
+  // Al leerlo, Stripe devuelve el cobro con la metadata con la que se creó; stripe-mock, no.
+  let marcas: Record<string, string> = {};
+  retocar((p, j) => {
+    if (p.ruta === '/v1/payment_intents' && p.metodo === 'POST') marcas = Object.fromEntries([...p.params].flatMap(([k, v]) => (/^metadata\[(.+)\]$/.test(k) ? [[k.slice(9, -1), v]] : [])));
+    return p.metodo === 'GET' && p.ruta.startsWith('/v1/payment_intents/') ? { ...j, metadata: marcas } : undefined;
+  });
   const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
   for (const telefono of [undefined, '']) {
     const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
       method: 'POST',
-      body: { studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-arnes-3', socioEmail: 'invitada-minima@example.com', socioNombre: 'Invitada', ...(telefono === undefined ? {} : { socioTelefono: telefono }), aceptaCondiciones: true },
+      body: { studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-arnes-3', socioEmail: 'invitada-minima@example.com', socioNombre: 'Invitada', intentoDePago: 'navegador-del-arnes-0001', ...(telefono === undefined ? {} : { socioTelefono: telefono }), aceptaCondiciones: true },
     });
     sinRechazos(r, db);
     assert.equal(r.status, 200, contexto(r, db));
@@ -728,13 +744,13 @@ function cobrosConEstado(estados: Record<string, string>) {
   });
 }
 
-async function comprarBono(desfaseMs = 0) {
+async function comprarBono(desfaseMs = 0, mas: Record<string, unknown> = {}) {
   const ahora = Date.now;
   if (desfaseMs) Date.now = () => ahora() + desfaseMs;
   try {
     const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
     return await llamar(POST as Manejador, '/api/public/checkout-embebido', {
-      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA }, headers: BEARER,
+      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, ...mas }, headers: BEARER,
     });
   } finally {
     Date.now = ahora;
@@ -806,6 +822,221 @@ test('2l · Bono sin clase: con la compra anterior CANCELADA, comprar otra vez s
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
   assert.equal(peticiones('POST', /\/cancel$/).length, 0, 'un cobro ya cancelado no se vuelve a cancelar');
   assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
+});
+
+test('2t · ⚠️ Bono sin clase con el banco a medias: al volver a pagarlo se cancela ESE cobro y se abre otro, sin esperar diez minutos', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+  cobrosConEstado(estados);
+  retocar((p, j) => {
+    if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+    estados.pi_ArnesCompra1 = 'canceled';
+    return { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} };
+  });
+  assert.equal((await comprarBono()).status, 200);
+  // Sin decir que lo deja (una app sin actualizar): como antes, y sin tocarlo.
+  const sinDecirlo = await comprarBono(61_000);
+  assert.deepEqual([sinDecirlo.status, sinDecirlo.json.codigo], [409, 'pago-a-medias'], contexto(sinDecirlo, db));
+  assert.equal(peticiones('POST', /\/cancel$/).length, 0);
+  const b = await comprarBono(61_000, { abandonaPagoAnterior: true });
+  sinRechazos(b, db);
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.deepEqual(peticiones('POST', /\/cancel$/).map(p => p.ruta), ['/v1/payment_intents/pi_ArnesCompra1/cancel']);
+  assert.equal(b.json.clientSecret, 'pi_ArnesCompra2_secret_arnes');
+  assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
+});
+
+for (const [queda, espera] of [['succeeded', [409, 'pago-en-curso']], ['requires_action', [503, 'error']]] as const) {
+  test(`2u · ⚠️ Bono sin clase con el banco a medias que no se deja cancelar y queda «${queda}»: no se abre otro`, { skip: omitir }, async () => {
+    const db = baseEstudio({ planes_tarifa: PLANES });
+    preparar(db);
+    const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+    cobrosConEstado(estados);
+    retocar((p) => {
+      if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+      estados.pi_ArnesCompra1 = queda;
+      return { __estado: 400, error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'You cannot cancel this PaymentIntent.' } };
+    });
+    assert.equal((await comprarBono()).status, 200);
+    const b = await comprarBono(61_000, { abandonaPagoAnterior: true });
+    assert.deepEqual([b.status, b.json.codigo], espera, contexto(b, db));
+    assert.doesNotMatch(String(b.json.error), /no (se )?te (hemos|ha) cobrado/i);
+    assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, 'ni un cobro más');
+    assert.deepEqual(filasCompra(db).map(f => f.estado), ['ABIERTA']);
+  });
+}
+
+test('2v · ⚠️ Bono sin clase con el banco a medias: si Stripe falla una vez al cancelar, el siguiente intento lo consigue', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+  cobrosConEstado(estados);
+  // Como Stripe: con la misma clave repite el fallo del primer intento (24 h); con otra, atiende de nuevo.
+  let claveQueFallo: string | null = null;
+  retocar((p, j) => {
+    if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+    claveQueFallo ??= p.idempotencia ?? '(sin clave)';
+    const repetida = !!p.idempotencia && p.idempotencia === claveQueFallo;
+    if (repetida || peticiones('POST', /\/cancel$/).length === 1) return { __estado: 500, error: { type: 'api_error', message: 'fallo pasajero' } };
+    estados.pi_ArnesCompra1 = 'canceled';
+    return { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} };
+  });
+  assert.equal((await comprarBono()).status, 200);
+  const a = await comprarBono(61_000, { abandonaPagoAnterior: true });
+  assert.deepEqual([a.status, a.json.codigo], [503, 'error'], contexto(a, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, 'sin certeza, ni un cobro más');
+  const b = await comprarBono(62_000, { abandonaPagoAnterior: true });
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.deepEqual([peticiones('POST', '/v1/payment_intents').length, filasCompra(db).map(f => f.estado)], [2, ['CERRADA', 'ABIERTA']]);
+});
+
+// ── La tienda: la tarjeta de un pase suelto (PUNTUAL) y su Bizum son dos cobros. `unSoloCobro` no cubre esa tarifa ──
+test('2v2 · ⚠️ P0 · Pase suelto en la tienda, tarjeta rechazada o a medias en su banco y elige Bizum: la tarjeta se cierra ANTES', { skip: omitir }, async () => {
+  for (const estado of ['requires_payment_method', 'requires_action']) {
+    const db = baseEstudio({ planes_tarifa: [...PLANES, { ...PLANES[2], id: 'plan-puntual', tipo: 'PUNTUAL' }] });
+    preparar(db);
+    const estados: Record<string, string> = { pi_ArnesCompra1: estado };
+    cobrosConEstado(estados);
+    retocar((p, j) => (p.ruta === `/v1/accounts/${CUENTA}` ? { ...j, capabilities: { ...(j.capabilities as object), bizum_payments: 'active' } } : undefined));
+    let metadata: Record<string, string> = {};
+    retocar((p, j) => {
+      if (p.metodo === 'POST' && p.ruta === '/v1/payment_intents') metadata = Object.fromEntries([...p.params].flatMap(([k, v]) => (/^metadata\[(.+)\]$/.test(k) ? [[k.slice(9, -1), v]] : [])));
+      if (p.metodo === 'GET' && p.ruta === '/v1/payment_intents/pi_ArnesCompra1') return { ...j, metadata };
+      if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+      estados.pi_ArnesCompra1 = 'canceled';
+      return { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata };
+    });
+    const tarjeta = await comprarBono(0, { planId: 'plan-puntual' });
+    assert.equal(tarjeta.status, 200, contexto(tarjeta, db));
+    const { POST } = await import('../../app/api/stripe/checkout/route.ts');
+    const r = await llamar(POST as Manejador, '/api/stripe/checkout', {
+      method: 'POST', headers: BEARER,
+      body: { studioId: STUDIO, planId: 'plan-puntual', socioId: SOCIA, bizum: true, origen: 'app', aceptaCondiciones: true, pagoAnterior: tarjeta.json.clientSecret, abandonaPagoAnterior: true },
+    });
+    sinRechazos(r, db);
+    assert.equal(r.status, 200, contexto(r, db));
+    assert.deepEqual([estados.pi_ArnesCompra1, peticiones('POST', '/v1/checkout/sessions').length], ['canceled', 1], 'un solo cobro pagable');
+    const orden = peticiones('POST', /./).map(p => p.ruta);
+    assert.ok(orden.indexOf('/v1/payment_intents/pi_ArnesCompra1/cancel') < orden.indexOf('/v1/checkout/sessions'));
+  }
+});
+
+// ── Lista de espera: con UN bono se apunta. Si empezó el A y elige el B, los dos se podían completar (29-dic-2026) ──
+const ESPERA = { esperaDeSesionId: 'ses-llena' };
+/** El A, pedido como diga `a` y en `estado`; después pide el B (`mas`). `alCancelar`: lo que hace Stripe al cancelar el A. */
+async function delBonoAAlB(estado: string, mas: Record<string, unknown>, alCancelar: 'canceled' | 'succeeded' | 'nada' = 'canceled', o: { extra?: Record<string, unknown[]>; haceSeg?: number; a?: Record<string, unknown>[] } = {}) {
+  const { extra = {}, haceSeg = 60, a = [ESPERA] } = o;
+  const metadata: Record<string, string> = {};
+  let creadoEl = 0;
+  const db = baseEstudio({ planes_tarifa: PLANES, ...extra });
+  preparar(db);
+  const estados: Record<string, string> = { pi_ArnesCompra1: estado };
+  cobrosConEstado(estados);
+  retocar((p, j) => {
+    // Lo que Stripe recuerda del A: cuándo se creó y con qué metadata (la de la creación y la que se le añada).
+    if (p.metodo === 'POST' && (p.ruta === '/v1/payment_intents' ? !creadoEl++ : p.ruta === '/v1/payment_intents/pi_ArnesCompra1')) {
+      for (const [k, v] of p.params) { const m = /^metadata\[(.+)\]$/.exec(k); if (m) metadata[m[1]] = v; }
+    }
+    if (p.metodo === 'GET' && p.ruta === '/v1/payment_intents/pi_ArnesCompra1') return { ...j, metadata: { ...metadata }, created: Math.floor(Date.now() / 1000) - haceSeg };
+    if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+    if (alCancelar !== 'nada') estados.pi_ArnesCompra1 = alCancelar;
+    return alCancelar === 'canceled' ? { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} }
+      : { __estado: 400, error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'You cannot cancel this PaymentIntent.' } };
+  });
+  estados.pi_ArnesCompra1 = 'requires_payment_method';
+  for (const [i, pide] of a.entries()) {
+    const r = await comprarBono(i * 1_000, pide);
+    assert.deepEqual([r.status, r.json.clientSecret], [200, 'pi_ArnesCompra1_secret_arnes'], contexto(r, db));
+  }
+  estados.pi_ArnesCompra1 = estado;
+  const b = await comprarBono(5_000, { planId: 'plan-suelta', ...ESPERA, abandonaPagoAnterior: true, ...mas });
+  sinRechazos(b, db);
+  const pagables = Object.values(estados).filter(e => !['canceled', 'succeeded'].includes(e)).length + peticiones('POST', '/v1/payment_intents').length - 1;
+  return { db, b, pagables, creados: peticiones('POST', '/v1/payment_intents').length, cancelados: peticiones('POST', /\/cancel$/).map(p => p.ruta) };
+}
+
+for (const estado of ['requires_payment_method', 'requires_action']) {
+  test(`2w · ⚠️ P0 · Lista de espera: bono A en «${estado}» y elige el B: el A se cierra ANTES; nunca dos pagables`, { skip: omitir }, async () => {
+    const { db, b, pagables, cancelados } = await delBonoAAlB(estado, {});
+    assert.equal(b.status, 200, contexto(b, db));
+    assert.equal(pagables, 1, contexto(b, db));
+    assert.deepEqual(cancelados, ['/v1/payment_intents/pi_ArnesCompra1/cancel']);
+    const orden = peticiones('POST', /./).map(p => p.ruta);
+    assert.ok(orden.indexOf(cancelados[0]) < orden.lastIndexOf('/v1/payment_intents'));
+    assert.deepEqual(filasCompra(db).map(f => [f.plan_id, f.estado]), [['plan-bono', 'CERRADA'], ['plan-suelta', 'ABIERTA']]);
+  });
+}
+
+test('2x · ⚠️ P0 · Lista de espera: el bono A ya está cobrado y sin entregar (o se cobra al cerrarlo): no se abre el B', { skip: omitir }, async () => {
+  // También si lo empezó hace horas y lo ha pagado ahora, o si el banco tarda días: sin entregar, otro sería el doble cobro.
+  for (const [estado, alCancelar, haceSeg] of [['succeeded', 'canceled', 60], ['processing', 'canceled', 60], ['requires_action', 'succeeded', 60], ['succeeded', 'canceled', 4_000], ['processing', 'canceled', 200_000]] as const) {
+    const { db, b, creados } = await delBonoAAlB(estado, {}, alCancelar, { extra: { recibos: [] }, haceSeg });
+    assert.deepEqual([b.status, b.json.codigo], [409, 'pago-en-curso'], contexto(b, db));
+    assert.doesNotMatch(String(b.json.error), /no (se )?te (hemos|ha) cobrado/i);
+    assert.equal(creados, 1, 'ni un cobro más');
+  }
+});
+
+test('2y · ⚠️ P0 · Lista de espera: Stripe no confirma que el bono A esté cerrado: no se abre el B', { skip: omitir }, async () => {
+  const { db, b, creados } = await delBonoAAlB('requires_action', {}, 'nada');
+  assert.deepEqual([b.status, b.json.codigo, creados], [503, 'error', 1], contexto(b, db));
+  assert.doesNotMatch(String(b.json.error), /no (se )?te (hemos|ha) cobrado/i);
+  assert.deepEqual(filasCompra(db).map(f => f.estado), ['ABIERTA']);
+});
+
+test('2z · Los bonos conviven: con el A ya entregado se vende el B, y en la tienda empezar otro no toca el primero', { skip: omitir }, async () => {
+  const entregado = await delBonoAAlB('succeeded', {}, 'canceled', { extra: { recibos: [{ id: 'rec-web-ArnesCompra1', studio_id: STUDIO }] } });
+  assert.deepEqual([entregado.b.status, entregado.creados, entregado.cancelados], [200, 2, []], contexto(entregado.b, entregado.db));
+  // Empezado o buscado en la tienda, en cualquiera de los dos lados: son dos compras.
+  for (const [a, mas] of [[[ESPERA], { esperaDeSesionId: undefined }], [[{}], {}]] as const) {
+    const tienda = await delBonoAAlB('requires_action', mas, 'canceled', { a: [...a] });
+    assert.deepEqual([tienda.b.status, tienda.creados, tienda.cancelados], [200, 2, []], contexto(tienda.b, tienda.db));
+  }
+});
+
+test('2z2 · ⚠️ P0 · Lista de espera: el bono A lo empezó en la tienda y lo eligió para la espera; al pasar al B también se cierra', { skip: omitir }, async () => {
+  const { db, b, pagables, cancelados } = await delBonoAAlB('requires_action', {}, 'canceled', { a: [{}, ESPERA] });
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.deepEqual([pagables, cancelados], [1, ['/v1/payment_intents/pi_ArnesCompra1/cancel']], contexto(b, db));
+});
+
+test('2z3 · ⚠️ P0 · Iba a pagar la clase, se llenó y compra un bono para la espera: el cobro de la clase se cierra ANTES', { skip: omitir }, async () => {
+  const hace = new Date(Date.now() - 60_000).toISOString();
+  const pagoDe = (id: string, socio: string, pi: string) => ({
+    id, studio_id: STUDIO, pagador: socio, socio_id: socio, sesion_id: 'ses-llena', plan_id: 'plan-suelta', codigo_descuento_id: null, spot_id: null, importe_centimos: 1500,
+    matricula_centimos: 0, cupo_matricula: false, estado: 'ABIERTO', payment_intent_id: pi, referencia_stripe: pi, creado_en: hace, actualizado_en: hace,
+  });
+  for (const [estado, alCancelar, espera] of [
+    ['requires_payment_method', 'canceled', [200, undefined, 1]], ['requires_action', 'canceled', [200, undefined, 1]],
+    ['succeeded', 'canceled', [409, 'pago-en-curso', 0]], ['requires_action', 'succeeded', [409, 'pago-en-curso', 0]], ['requires_action', 'nada', [503, 'error', 0]],
+  ] as const) {
+    const db = baseEstudio({ planes_tarifa: PLANES, pagos_clase: [pagoDe('pc-suyo', SOCIA, 'pi_DeLaClase'), pagoDe('pc-otra', 'soc-otra', 'pi_DeOtra')] }, {}, {
+      registrar_resultado_pago_clase: (args, base) => {
+        const f = base.tablas.pagos_clase.find(x => x.id === args.p_id && x.estado === 'ABIERTO');
+        if (f) f.estado = args.p_estado;
+        return { data: null, error: null };
+      },
+    });
+    preparar(db);
+    cobrosConEstado({});
+    let ahora: string = estado;
+    retocar((p, j) => {
+      if (!p.ruta.startsWith('/v1/payment_intents/pi_DeLaClase')) return undefined;
+      if (p.ruta.endsWith('/cancel')) {
+        if (alCancelar !== 'nada') ahora = alCancelar;
+        if (alCancelar !== 'canceled') return { __estado: 400, error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'You cannot cancel this PaymentIntent.' } };
+      }
+      return { ...j, id: 'pi_DeLaClase', status: ahora, metadata: { socioId: SOCIA } };
+    });
+    const r = await comprarBono(0, { ...ESPERA, abandonaPagoAnterior: true });
+    sinRechazos(r, db);
+    assert.deepEqual([r.status, r.json.codigo, peticiones('POST', '/v1/payment_intents').length], espera, contexto(r, db));
+    if (espera[0] === 200) assert.equal(ahora, 'canceled');
+    else assert.doesNotMatch(String(r.json.error), /no (se )?te (hemos|ha) cobrado/i);
+    assert.equal(peticiones('POST', /pi_DeOtra/).length, 0, 'el de otra persona no se toca');
+    assert.equal(db.tablas.pagos_clase.find(f => f.id === 'pc-otra')?.estado, 'ABIERTO');
+  }
 });
 
 test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie recibe su cobro por saber su email', { skip: omitir }, async () => {
@@ -994,7 +1225,7 @@ async function enlaceDeClase() {
       if (fallo.expirar) return { __estado: 400, error: { type: 'invalid_request_error', message: 'no se puede cerrar ahora' } };
       s.status = 'expired';
     } else if (p.metodo === 'POST') Object.assign(s.metadata, meta(p));
-    return { ...j, id, url: `https://checkout.stripe.com/${id}`, status: s.status, payment_status: s.status === 'complete' ? 'paid' : 'unpaid' };
+    return { ...j, id, url: `https://checkout.stripe.com/${id}`, metadata: s.metadata, status: s.status, payment_status: s.status === 'complete' ? 'paid' : 'unpaid' };
   });
   const { POST } = await import('../../app/api/stripe/checkout/route.ts');
   return {

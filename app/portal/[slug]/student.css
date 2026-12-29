@@ -58,6 +58,8 @@
   --accent-foreground: #FFFFFF;
   --accent-soft: #EAF0E7;         /* fondos de badge/aviso positivo */
   --accent-soft-foreground: #2E5A3A;
+  /* El acento como TEXTO sobre gris o sobre la tarjeta: con un quinto de tinta se lee con cualquier color de estudio (contraste-cristal.test.ts). */
+  --acento-texto: color-mix(in srgb, var(--accent) 80%, var(--foreground));
   --accent-deep: #12291A;         /* card "próxima clase", pase QR */
   --accent-deep-foreground: #EAF0E7;
   --accent-deep-muted: #A8D0A9;
@@ -956,11 +958,6 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .nav-icono--on { background: var(--accent); color: var(--accent-foreground); }
 
 /* ── Reservar, copia de la maqueta (19-oct-2026) ── */
-.student-app .cabecera-pantalla {
-  display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
-  padding-top: calc(8px + var(--safe-top)); min-height: calc(56px + var(--safe-top));
-}
-.student-app .cabecera-pantalla__boton { position: relative; width: 44px; height: 44px; border: none; background: none; color: var(--foreground); display: flex; align-items: center; justify-content: center; border-radius: 999px; }
 /* La tira de días como en la maqueta: «Lun / 20» en caja normal, el elegido relleno del color del estudio y un punto
    bajo cada día con clases (relleno si tiene reserva suya). */
 .student-app .day.day--semana { width: 44px; min-width: 44px; padding: 8px 0 6px !important; border-radius: 14px; }
@@ -1086,120 +1083,212 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .od-acciones .btn { gap: 6px; }
 .student-app .od-error { color: var(--destructive); font-size: var(--t-small); margin: 0; }
 
-/* La «Reserva» calcada de la referencia (dic-2026): grupos dentro de «Método de pago», hoja de tarjeta y compra en curso. */
-.student-app .reserva__desglose summary h3, .student-app .reserva__plegable summary h3 { flex: 1; }
-.student-app .reserva__desglose:not([open]) summary h3, .student-app .reserva__plegable:not([open]) summary h3 { margin-bottom: 0; }
-.student-app .reserva__chips.opciones-pago .reserva__chip { max-width: 100%; border-color: transparent; background: var(--muted); border-radius: 99px; }
-.student-app .reserva__chips.opciones-pago .reserva__chip[data-elegida] { border-color: var(--accent); background: var(--accent-soft); }
-.student-app .reserva__grupo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
-.student-app .reserva__rotulo { margin: 0 0 8px; font-size: 13px; color: var(--muted-foreground); }
-.student-app .reserva__plan-datos { display: flex; justify-content: space-between; align-items: flex-end; }
-.student-app .reserva__plan-datos > span { display: flex; flex-direction: column; }
-.student-app .reserva__plan-datos > span:last-child:not(:first-child) { align-items: flex-end; }
-.student-app .reserva__redondo { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: var(--muted); color: inherit; }
-.student-app .reserva__redondo--ok { background: var(--accent); color: #fff; }
-.student-app .reserva__redondo--ok:disabled { opacity: .4; }
-.student-app .reserva__tapando { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--background); }
-.student-app .reserva__tapando h3 { margin: 0; font-size: 17px; font-weight: 500; }
-
-/* ── Pantalla completa (Sheet `completa`) y la «Reserva» de pagar y reservar una clase (referencia de dic-2026) ──
-   Cabecera con ✕ y título centrado, el contenido en cajas blancas sobre el gris y una barra fija abajo con el precio y la
-   acción. Entra deslizando desde abajo; con «reducir movimiento», sin animación. */
+/* ── Pantalla completa, hoja alta y la «Reserva» (referencia de dic-2026, medida a 402×874 pt) ──────────────────────
+   Cabecera con ✕ redonda y título centrado, el contenido en tarjetas blancas sobre el fondo y una barra abajo con el precio
+   y la acción. Las barras son opacas, del color del fondo: el contenido se corta recto en ellas. Entra empujando desde la derecha y la pantalla de
+   detrás se aparta (`.va-detras`), como cualquier pantalla de iOS; con «reducir movimiento», sin animación. */
 .student-app .pantalla-completa {
-  position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; background: var(--background);
-  outline: none; translate: 0 100%; visibility: hidden;
-  transition: translate var(--dur-sheet, .38s) var(--ease-spring, cubic-bezier(.2,.8,.2,1)), visibility 0s linear var(--dur-sheet, .38s);
+  --alto-cabecera: calc(var(--safe-top) + 71px);
+  position: fixed; inset: 0; z-index: 48; overflow: hidden; background: var(--background); outline: none;
+  translate: 100% 0; visibility: hidden;
+  transition: translate var(--dur-pantalla, .42s) cubic-bezier(.32,.72,0,1), border-radius var(--dur-pantalla, .42s) ease-in, visibility 0s linear var(--dur-pantalla, .42s);
 }
 .student-app .pantalla-completa[data-abierta] { translate: 0 0; visibility: visible; transition-delay: 0s; }
-@starting-style { .student-app .pantalla-completa[data-abierta] { translate: 0 100%; } }
-.student-app .pantalla-completa__cabecera {
-  position: relative; display: flex; align-items: center; justify-content: center; min-height: 56px;
-  padding: calc(env(safe-area-inset-top) + 6px) 16px 6px;
+.student-app .pantalla-completa__velo {
+  position: fixed; inset: 0; z-index: 47; background: #000; opacity: 0; pointer-events: none; transition: opacity var(--dur-pantalla, .42s) cubic-bezier(.32,.72,0,1);
 }
-.student-app .pantalla-completa__cabecera h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.student-app .pantalla-completa__cerrar {
-  position: absolute; left: 14px; bottom: 6px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 99px; background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgba(20,16,50,.08);
+.student-app .pantalla-completa__velo[data-abierta] { opacity: .1; }
+@starting-style {
+  .student-app .pantalla-completa[data-abierta]:not([data-directa]) { translate: 100% 0; }
+  .student-app .pantalla-completa__velo[data-abierta] { opacity: 0; }
 }
-.student-app .pantalla-completa__cerrar:disabled { opacity: .4; }
-.student-app .pantalla-completa__cuerpo { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px 12px 20px; }
-.student-app .pantalla-completa__pie {
-  display: flex; align-items: center; gap: 12px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
-  background: var(--background); border-top: 1px solid var(--border);
-}
-.student-app .pantalla-completa__pie .btn { flex: 1; min-height: 48px; gap: 8px; }
+/* La hoja flotante de cristal del diseño nuevo no aplica aquí: opaca y sin margen. Las esquinas, las del teléfono, solo
+   mientras viaja. */
+.student-app[data-capa='nueva'] :is(.pantalla-completa, [role='dialog'].pantalla-completa) { margin: 0; border-radius: 44px !important; background: var(--background) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.student-app[data-capa='nueva'] :is(.pantalla-completa, [role='dialog'].pantalla-completa)[data-abierta] { border-radius: 0 !important; }
+@starting-style { .student-app[data-capa='nueva'] [role='dialog'].pantalla-completa[data-abierta]:not([data-directa]) { border-radius: 44px !important; } }
+/* Solo `translate`, y en cada pieza: en un antecesor movería lo que va fijo (la barra de reservar). */
+.student-app .va-detras { transition: translate var(--dur-pantalla, .42s) cubic-bezier(.32,.72,0,1); }
+.student-app:has(.pantalla-completa[data-abierta]:not([data-directa])) .va-detras { translate: -28% 0; }
 
-.student-app .reserva { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
-.student-app .reserva__fase { display: flex; flex-direction: column; gap: 12px; }
-.student-app .reserva__caja { padding: 14px; border-radius: 14px; background: var(--card); }
-.student-app .reserva__caja > h3, .student-app .reserva__desglose summary h3, .student-app .reserva__plegable summary h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
-.student-app .reserva__obligatorio { color: var(--destructive, #d33); }
-.student-app .reserva__clase-cabeza { display: flex; align-items: center; gap: 12px; }
-.student-app .reserva__clase-cabeza h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
-.student-app .reserva__clase-foto { flex: none; width: 44px; height: 44px; border-radius: 8px; object-fit: cover; background: var(--muted); }
-.student-app .reserva__clase-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; font-size: 13px; }
-.student-app .reserva__clase-datos > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.student-app .reserva__clase-datos small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.student-app .reserva__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.student-app .cabecera-pantalla {
+  position: absolute; inset: 0 0 auto; z-index: 2; height: calc(var(--safe-top) + 71px); display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--safe-top) + 3px) 68px 0; background: var(--background);
+}
+.student-app[data-capa='nueva'] .cabecera-pantalla h2 { margin: 0; overflow: hidden; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500 !important; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .cabecera-pantalla__cerrar {
+  position: absolute; left: 16px; top: calc(var(--safe-top) + 15px); display: grid; place-items: center; width: 44px; height: 44px;
+  border: 0; border-radius: 99px; background: color-mix(in srgb, var(--card) 60%, var(--background)); color: var(--foreground); box-shadow: var(--sombra-boton);
+}
+/* Con «‹» a la izquierda, la ✕ pasa a la derecha. */
+.student-app .cabecera-pantalla__cerrar--derecha { left: auto; right: 16px; }
+.student-app .cabecera-pantalla__cerrar:disabled { opacity: .4; }
+.student-app .pantalla-completa__cuerpo {
+  position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(var(--alto-cabecera) + 16px) 16px calc(var(--alto-pie, var(--safe-bottom)) + 16px); scroll-padding: var(--alto-cabecera) 0 var(--alto-pie, 0px);
+}
+/* Los dos pasos de la «Reserva»: el segundo entra desde la derecha y el primero se aparta, con la cabecera y el pie quietos. */
+.student-app .pantalla-completa__cuerpo { transition: translate var(--dur-pantalla, .42s) cubic-bezier(.32,.72,0,1), visibility 0s; }
+.student-app .pantalla-completa__cuerpo[data-apartado] { translate: -28% 0; visibility: hidden; transition-delay: 0s, var(--dur-pantalla, .42s); }
+.student-app .pantalla-completa__cuerpo--segundo { background: var(--background); translate: 100% 0; visibility: hidden; transition-delay: 0s, var(--dur-pantalla, .42s); }
+.student-app .pantalla-completa__cuerpo--segundo[data-abierto] { translate: 0 0; visibility: visible; transition-delay: 0s; }
+/* Transparente y por encima de todo mientras se cambia de paso: recoge el segundo toque, que si no pasaría a lo de detrás. */
+.student-app .pantalla-completa__quieta { position: absolute; inset: 0; z-index: 95; }
+.student-app .pantalla-completa__pie {
+  position: absolute; inset: auto 0 0; z-index: 2; display: flex; padding: 16px 16px calc(16px + var(--safe-bottom)); border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.student-app .pantalla-completa__pie > * { flex: 1; min-width: 0; }
+.student-app[data-capa='nueva'] .pantalla-completa__pie .btn { min-height: 48px; font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500; }
+
+/* Hoja alta (acuerdos, tarjeta): sube desde abajo y deja 62 pt de la pantalla de detrás a la vista. */
+.student-app .hoja-alta__velo { position: fixed; inset: 0; z-index: 58; background: var(--overlay); opacity: 0; pointer-events: none; transition: opacity var(--dur-sheet) ease; }
+.student-app .hoja-alta__velo[data-abierta] { opacity: 1; pointer-events: auto; }
+.student-app .hoja-alta__velo[data-recogiendo] { pointer-events: auto; }
+.student-app .hoja-alta {
+  position: fixed; inset: calc(var(--safe-top) + 3px) 0 0; z-index: 59; max-width: 640px; margin: 0 auto; overflow: hidden; outline: none;
+  translate: 0 102%; visibility: hidden; transition: translate var(--dur-pantalla, .42s) cubic-bezier(.32,.72,0,1), visibility 0s linear var(--dur-pantalla, .42s);
+}
+.student-app .hoja-alta[data-abierta] { translate: 0 0; visibility: visible; transition-delay: 0s; }
+@starting-style { .student-app .hoja-alta[data-abierta] { translate: 0 102%; } }
+.student-app[data-capa='nueva'] [role='dialog'].hoja-alta { margin: 0 auto; border-radius: var(--radius-sheet) var(--radius-sheet) 0 0 !important; background: var(--card) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.student-app .hoja-alta .cabecera-pantalla { height: 76px; padding-top: 0; background: var(--card); }
+.student-app .hoja-alta .cabecera-pantalla__cerrar { top: 16px; background: var(--muted); box-shadow: none; }
+.student-app .hoja-alta__cuerpo { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 84px 16px calc(112px + var(--safe-bottom)); scroll-padding: 84px 0 112px; }
+.student-app .hoja-alta__pie { position: absolute; inset: auto 0 0; z-index: 2; padding: 32px 16px calc(16px + var(--safe-bottom)); background: linear-gradient(transparent, var(--card) 28px); }
+.student-app[data-capa='nueva'] .hoja-alta__pie .btn { min-height: 48px; font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500; }
+
+/* Las tarjetas. */
+.student-app .reserva, .student-app .reserva__fase { display: flex; flex-direction: column; gap: 16px; }
+.student-app .reserva { max-width: 640px; margin: 0 auto; font-size: calc(14px * var(--escala-texto, 1)); }
+.student-app .reserva__caja { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--card); box-shadow: 0 1px 4px rgba(20,16,50,.07); transition: border-color .2s ease; }
+/* La clase y el desglose, lisas; las que piden algo llevan borde. */
+.student-app :is(.reserva__clase, .reserva__desglose) { border-color: transparent; box-shadow: none; }
+.student-app .reserva__caja[data-falta] { border-color: var(--destructive); }
+.student-app[data-capa='nueva'] .reserva__caja > h3 { margin: 0 0 16px; font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500 !important; line-height: 1.35; }
+.student-app .reserva__obligatorio { color: var(--destructive); }
+/* El mapa de la sala viene del widget, pensado para ratón: aquí, a tamaño de dedo y con letra que se lee. */
+.student-app .reserva__sala > div { padding: 18px 14px 16px; }
+.student-app .reserva__sala .grid { gap: 10px 6px; }
+.student-app .reserva__sala button { min-height: 60px; gap: 5px; }
+.student-app .reserva__sala button > span:first-child { height: 38px; border-radius: 11px; }
+.student-app .reserva__sala button > span:last-child { font-size: calc(12px * var(--escala-texto, 1)); }
+.student-app .reserva__sala :is(p, p ~ div:last-child span) { font-size: calc(11px * var(--escala-texto, 1)); letter-spacing: .04em; }
+.student-app .reserva__clase-cabeza { display: flex; align-items: center; gap: 16px; }
+.student-app[data-capa='nueva'] .reserva__clase-cabeza h3 { margin: 0; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500 !important; line-height: 1.3; overflow-wrap: anywhere; }
+.student-app .reserva__clase-foto { flex: none; width: 54px; height: 54px; border-radius: 10px; object-fit: cover; background: var(--muted); }
+.student-app .reserva__clase-foto--vacia { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-soft-foreground); }
+.student-app .reserva__clase-datos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; line-height: 22px; }
+.student-app .reserva__clase-datos > span { display: flex; flex-direction: column; min-width: 0; }
+.student-app .reserva__clase-hora { margin-left: 4px; }
+.student-app .reserva__clase-quien { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: calc(13px * var(--escala-texto, 1)); color: var(--muted-foreground); }
+.student-app .reserva__clase-quien > span:last-child, .student-app .reserva__clase-lugar { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Plegables: el título es el botón y la altura se anima. */
+.student-app .reserva__plegable { padding: 0; }
+.student-app[data-capa='nueva'] .reserva__plegable > h3 { margin: 0; }
+.student-app .reserva__plegable > h3 > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.student-app .reserva__plegable > h3 svg { flex: none; rotate: 0deg; transition: rotate .3s var(--ease); }
+.student-app .reserva__plegable[data-abierta] > h3 svg { rotate: 90deg; }
+.student-app .reserva__pliegue { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .3s var(--ease), opacity .2s ease; }
+.student-app .reserva__plegable[data-abierta] > .reserva__pliegue { grid-template-rows: 1fr; opacity: 1; }
+.student-app .reserva__pliegue > div { min-height: 0; overflow: hidden; padding: 0 16px; }
+.student-app .reserva__pliegue > div::after { content: ''; display: block; height: 16px; }
+
+/* Las formas de venir, en pastillas: 36 de alto y 44 de zona táctil. Un nombre largo se corta; «Ver todo» lo enseña entero. */
+.student-app .reserva__chips { display: flex; flex-wrap: wrap; gap: 8px 4px; }
 .student-app .reserva__chip {
-  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 0 14px;
-  border: 1px solid var(--border); border-radius: 99px; background: var(--card); font-size: 13px; cursor: pointer;
-  transition: background .15s ease, border-color .15s ease, scale .12s ease;
+  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 36px; padding: 6px 16px;
+  border: 1px solid transparent; border-radius: 18px; background: var(--background); color: inherit; font: inherit; font-size: calc(13px * var(--escala-texto, 1)); line-height: 1.25; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, scale .12s ease;
 }
 .student-app .reserva__chip:active { scale: .97; }
-.student-app .reserva__chip input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.student-app[data-capa='nueva'] .reserva__chip input { position: absolute; inset: -5px 0; width: 100%; height: calc(100% + 10px); margin: 0; opacity: 0; cursor: pointer; }
 .student-app .reserva__chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.student-app .reserva__chip[data-elegida] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
-.student-app .reserva__chip-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.student-app .reserva__chip-precio { flex: none; color: var(--accent); font-weight: 600; font-size: 12px; }
-.student-app .reserva__detalle { margin: 10px 0 0; }
-.student-app .reserva__metodos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
-.student-app .reserva__metodos button { min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 500; }
-.student-app .reserva__metodos button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.student-app .reserva__cartera { flex: 1; min-width: 0; }
-/* Oculto SIN `display:none` (como los ejemplos de Stripe): el botón se monta midiendo su hueco y así puede contestar. */
-.student-app .reserva__cartera[data-oculta] { position: absolute; left: 0; right: 0; visibility: hidden; pointer-events: none; }
+.student-app .reserva__chip[data-elegida] { border-color: var(--accent); background: var(--suave); color: var(--suave-texto); }
+.student-app .reserva__chip-nombre { min-width: 0; max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .reserva__chips[data-todas] .reserva__chip-nombre { max-width: none; overflow-wrap: anywhere; white-space: normal; }
+.student-app .reserva__chip-precio { flex: none; font-size: calc(12px * var(--escala-texto, 1)); font-weight: 400; color: var(--acento-texto); }
+.student-app .reserva__chip[data-elegida] .reserva__chip-precio { color: inherit; }
+.student-app .reserva__detalle { margin: 12px 0 0; font-size: calc(13px * var(--escala-texto, 1)); line-height: 1.4; color: var(--muted-foreground); }
+.student-app .reserva__detalle + .reserva__detalle { margin-top: 4px; }
+
+/* Método de pago: baldosas, separadores de lado a lado y filas grises que se abren. */
+.student-app .reserva__metodos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.student-app .reserva__metodos button { min-height: 44px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: none; color: inherit; font: inherit; transition: background-color .15s ease, border-color .15s ease; }
+.student-app .reserva__metodos button[aria-pressed='true'] { border-color: var(--accent); background: var(--suave); color: var(--suave-texto); }
+.student-app .reserva__grupo { margin: 16px -16px 0; padding: 16px 16px 0; border-top: 1px solid var(--border); }
+.student-app .reserva__rotulo { margin: 0 0 8px; font-size: calc(13px * var(--escala-texto, 1)); color: var(--muted-foreground); }
+.student-app .reserva__fila-gris { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 11px 12px 11px 16px; border: 0; border-radius: var(--r-control); background: var(--background); color: inherit; font: inherit; font-size: calc(15px * var(--escala-texto, 1)); text-align: left; }
+.student-app .reserva__fila-gris > span { flex: 1; min-width: 0; }
+.student-app .reserva__fila-gris small { font-size: calc(13px * var(--escala-texto, 1)); color: var(--muted-foreground); }
+.student-app .reserva__fila-gris > .sr-only { flex: none; }
+.student-app .reserva__fila-gris > svg { flex: none; }
+.student-app .reserva__fila-icono { color: var(--accent); }
+.student-app .reserva__fila-hecho { color: var(--success); }
+.student-app .reserva__fila-gris--interruptor { padding-block: 12px; line-height: 20px; }
+.student-app .reserva__fila-gris--interruptor small { display: block; margin-top: 2px; line-height: 18px; }
 .student-app .reserva__campo {
   display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--border);
-  border-radius: 10px; background: var(--card); color: var(--muted-foreground); font: inherit; font-size: 15px; text-align: left;
+  border-radius: var(--r-control); background: var(--card); color: var(--subtle-foreground); font: inherit; font-size: calc(16px * var(--escala-texto, 1)); text-align: left;
 }
-.student-app .reserva__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.student-app .reserva__enlace { border: 0; background: none; padding: 6px 0; color: var(--accent); font: inherit; font-weight: 600; }
-.student-app .reserva__desglose summary, .student-app .reserva__plegable summary { display: flex; justify-content: space-between; list-style: none; cursor: pointer; }
-.student-app .reserva__desglose summary::-webkit-details-marker, .student-app .reserva__plegable summary::-webkit-details-marker { display: none; }
-.student-app .reserva__desglose summary::after, .student-app .reserva__plegable summary::after { content: ''; width: 9px; height: 9px; margin-top: 4px; border: solid var(--muted-foreground); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .2s ease; }
-.student-app .reserva__desglose[open] summary::after, .student-app .reserva__plegable[open] summary::after { rotate: 225deg; margin-top: 8px; }
-.student-app .reserva__linea { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
-.student-app .reserva__total { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-weight: 600; }
-.student-app .reserva__acepto { display: flex; gap: 8px; align-items: flex-start; padding: 0 4px; }
-.student-app .reserva__nota { margin: 0; padding: 0 4px; }
-.student-app .reserva__botones { display: flex; gap: 8px; margin-top: 12px; }
-.student-app .reserva__precio { flex: none; min-width: 64px; font-size: 16px; font-weight: 600; }
-.student-app .reserva__esqueleto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-.student-app .reserva__esqueleto i { height: 36px; border-radius: 99px; background: var(--muted); animation: apPulso 1.2s ease-in-out infinite alternate; }
-@keyframes apPulso { to { opacity: .45; } }
+.student-app .reserva__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.student-app .reserva__enlace { min-height: 44px; border: 0; background: none; padding: 0; color: var(--acento-texto); font: inherit; font-weight: 500; }
+.student-app .reserva__acuerdos { font-size: calc(15px * var(--escala-texto, 1)); line-height: 1.5; }
+.student-app .reserva__acuerdos p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.student-app[data-capa='nueva'] .reserva__acuerdos h3 { margin: 24px 0 8px; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500 !important; }
+
+.student-app .reserva__linea { display: flex; justify-content: space-between; gap: 12px; line-height: 24px; }
+.student-app .reserva__linea + .reserva__linea { margin-top: 8px; }
+.student-app .reserva__desglose { color: var(--muted-foreground); }
+/* Su título, un punto más suave que los de lo que hay que rellenar (referencia). */
+.student-app[data-capa='nueva'] .reserva__desglose > h3 { color: color-mix(in srgb, var(--foreground) 82%, var(--card)); }
+.student-app .reserva__desglose .reserva__linea > span:first-child { font-weight: 500; color: var(--foreground); }
+.student-app .reserva__linea-detalle { margin: 2px 0 0; font-size: calc(13px * var(--escala-texto, 1)); line-height: 18px; }
+.student-app .reserva__linea-detalle + .reserva__linea { margin-top: 8px; }
+.student-app .reserva__linea.reserva__total { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-weight: 500; color: var(--foreground); }
+.student-app .reserva__letra-pequena { display: flex; flex-direction: column; gap: 6px; padding: 0 16px; font-size: calc(13px * var(--escala-texto, 1)); line-height: 1.45; color: var(--muted-foreground); }
+.student-app .reserva__letra-pequena p { margin: 0; }
+.student-app .reserva__letra-pequena a { align-self: flex-start; padding: 8px 0; color: var(--acento-texto); }
+.student-app .reserva__nota { margin: 0; }
+.student-app .reserva__botones { display: flex; gap: 8px; margin-top: 16px; }
+
+/* El pie: precio a la izquierda y la acción a la derecha. */
+.student-app .reserva__pie { display: flex; flex-direction: column; gap: 12px; }
+.student-app .reserva__cuota { margin: 0; font-size: calc(13px * var(--escala-texto, 1)); line-height: 1.4; }
+.student-app .reserva__pie-fila { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.student-app .reserva__precio { flex: none; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500; }
+.student-app .reserva__pagar, .student-app .reserva__pie-fila > .btn, .student-app .reserva__cartera { flex: 0 1 232px; min-width: 0; }
+.student-app .reserva__pagar .btn { width: 100%; gap: 8px; }
+/* Con algo por poner, el botón se ve como es y el toque lo recoge el envoltorio (dice qué falta). Desactivado sigue. */
+.student-app .reserva__pagar .btn:disabled { pointer-events: none; }
+.student-app[data-capa='nueva'] .reserva__pagar[data-falta] .btn--primary:disabled { background: var(--primary); color: var(--primary-foreground); }
+/* Oculto SIN `display:none` (como los ejemplos de Stripe): el botón se monta midiendo su hueco y así puede contestar. */
+.student-app .reserva__cartera[data-oculta] { position: absolute; left: 0; right: 0; visibility: hidden; pointer-events: none; }
+.student-app .pago-expres { min-height: 50px; }
+.student-app .pago-expres[data-oculta] { visibility: hidden; pointer-events: none; }
+.student-app .pago-expres[aria-disabled] { opacity: .45; pointer-events: none; }
+
+/* Carga: las mismas tarjetas con bloques en su sitio. */
+.student-app .reserva__espera { display: flex; flex-direction: column; gap: 16px; }
+.student-app .reserva__espera .skel { display: block; border-radius: var(--r-control); }
+.student-app .reserva__espera-pastillas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.student-app .reserva__espera-pastillas .skel { height: 36px; border-radius: 99px; }
+.student-app .reserva__espera-metodos, .student-app .reserva__espera-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.student-app .reserva__espera-metodos .skel { height: 44px; }
+.student-app .reserva__espera-columnas .skel { height: 16px; }
+.student-app .reserva__espera-columnas .skel:nth-child(n+3) { width: 60%; }
+.student-app .reserva__espera-pie .skel { flex: 0 1 232px; height: 48px; border-radius: var(--r-control); }
+.student-app .reserva__espera-pie .skel:first-child { flex: 0 0 64px; height: 20px; }
+.student-app .reserva__tarjeta[data-lista] > .reserva__espera { display: none; }
+
+.student-app .reserva__tapando { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--background); }
 .student-app .reserva__en-curso { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; text-align: center; }
-.student-app .reserva__en-curso h3 { margin: 10px 0 0; font-size: 17px; font-weight: 500; }
+.student-app[data-capa='nueva'] :is(.reserva__en-curso, .reserva__tapando) h3 { margin: 10px 0 0; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500 !important; }
 .student-app .reserva__aro { width: 40px; height: 40px; border-radius: 99px; border: 2.5px solid color-mix(in srgb, var(--accent) 22%, transparent); border-top-color: var(--accent); animation: apSpin .8s linear infinite; }
 .student-app .reserva__codigo { display: flex; gap: 8px; margin-top: 14px; }
 .student-app .reserva__codigo .input { flex: 1; letter-spacing: .06em; }
 @media (prefers-reduced-motion: reduce) {
-  .student-app .pantalla-completa, .student-app .reserva__chip { transition: none; }
-  .student-app .reserva__esqueleto i { animation: none; }
+  .student-app :is(.pantalla-completa, .pantalla-completa__velo, .pantalla-completa__cuerpo, .hoja-alta, .hoja-alta__velo, .va-detras, .reserva__chip, .reserva__pliegue) { transition: none; }
+  .student-app:has(.pantalla-completa[data-abierta]) .va-detras { translate: none; }
 }
-/* La hoja flotante de cristal del diseño nuevo no aplica a la pantalla completa: opaca, sin esquinas ni margen (si no,
-   asoma la foto de la ficha por arriba). Y la opción entera es la zona táctil, no un círculo de 20 px. */
-.student-app[data-capa='nueva'] [role='dialog'].pantalla-completa {
-  background: var(--background) !important; border-radius: 0 !important; margin: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.student-app[data-capa='nueva'] .reserva__chip input { width: 100%; height: 100%; }
-
-/* Pie de la «Reserva»: Apple/Google Pay a lo ancho encima (si el dispositivo lo tiene) y debajo precio + acción. */
-.student-app .pantalla-completa__pie > .reserva__pie,
-.student-app .pantalla-completa__pie > .reserva__pie-fila { flex: 1; min-width: 0; }
-.student-app .reserva__pie { display: flex; flex-direction: column; gap: 10px; }
-.student-app .reserva__cuota { margin: 0; text-align: center; }
-.student-app .reserva__pie-fila { position: relative; display: flex; align-items: center; gap: 12px; }
-.student-app .pago-expres { min-height: 50px; }
-.student-app .pago-expres[data-oculta] { visibility: hidden; pointer-events: none; }
-.student-app .pago-expres[aria-disabled] { opacity: .45; pointer-events: none; }

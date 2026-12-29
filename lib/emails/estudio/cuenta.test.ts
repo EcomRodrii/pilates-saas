@@ -44,6 +44,18 @@ test('el código de acceso de la app va con la marca del estudio, nunca con la d
   assert.ok(!preheader.includes('048'), 'el código no puede ir en el preheader');
 });
 
+test('el código para seguir con un pago va con la marca del estudio, fuera del preheader, y no cuenta de qué clase es ni cómo va', async () => {
+  const { correoCodigoPagoDeClase } = await import('./cuenta.ts');
+  const html = correoCodigoPagoDeClase({ codigo: '048213', minutos: 10, marca: { estudioNombre: 'Casa Pilates' } as never });
+  assert.match(html, /048 213/);
+  assert.match(html, /Casa Pilates/);
+  assert.match(html, /No lo compartas/);
+  assert.ok(!/Tentare/.test(html), 'marca blanca: la página es del estudio');
+  assert.ok(!/€|pagado|cobrado/i.test(html), 'lo puede pedir cualquiera: no dice cómo va el pago');
+  const preheader = html.slice(0, html.indexOf('Tu código para seguir'));
+  assert.ok(!preheader.includes('048'), 'el código no puede ir en el preheader');
+});
+
 test('el aviso de «te han quitado la verificación» va con la marca del estudio y dice qué hacer si no lo pidió', async () => {
   const { correoDobleFactorQuitado } = await import('./cuenta.ts');
   const html = correoDobleFactorQuitado({ marca: { estudioNombre: 'Casa Pilates' } as never });

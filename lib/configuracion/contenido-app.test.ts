@@ -58,7 +58,7 @@ test('la fecha lleva el año solo si no es el de hoy', () => {
 
 test('«lleva a» con el nombre de la pantalla, la web sin el https y nada cuando no lleva', () => {
   assert.equal(llevaA({ linkTipo: 'ninguno', linkValor: '' }), 'No lleva a ningún sitio');
-  assert.equal(llevaA({ linkTipo: 'interno', linkValor: '/comprar' }), 'Lleva a: Comprar bonos y cuotas');
+  assert.equal(llevaA({ linkTipo: 'interno', linkValor: '/comprar' }), 'Lleva a: Comprar membresías');
   // Una ruta de antes que no está en la lista se enseña tal cual: no se inventa un nombre.
   assert.equal(llevaA({ linkTipo: 'interno', linkValor: '/perfil' }), 'Lleva a: /perfil');
   assert.equal(llevaA({ linkTipo: 'externo', linkValor: 'https://instagram.com/estudio/' }), 'Lleva a: instagram.com/estudio');

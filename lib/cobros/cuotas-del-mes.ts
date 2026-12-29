@@ -2,6 +2,8 @@
 // de cálculo). Solo cuotas MENSUALES; bonos y clases sueltas no son «el mes».
 
 import { proximoFinAlineadoDia1 } from '../bono-logic.ts';
+import { PREFIJO_RECIBO_ALINEACION } from '../billing/prorrateo.ts';
+import { masDias } from '../utils.ts';
 
 export interface ReciboCuota {
   id: string;
@@ -26,10 +28,13 @@ export interface FilaMes<R> {
 /**
  * De qué mes es la cuota de un recibo ('YYYY-MM'). Con «cobrar el día 1», una renovación vence al acabar el ciclo
  * anterior (30 nov) y paga el mes en el que acabará la cuota (diciembre): lo dice la misma regla que la renueva.
+ * La parte proporcional de la alineación es la excepción: paga desde el día siguiente hasta fin de ESE mes.
  */
 export function mesDeLaCuota(r: ReciboCuota, alineadoDia1: boolean, periodicidadMeses?: number | null): string | null {
   if (!r.fechaVencimiento) return null;
   const venc = r.fechaVencimiento.slice(0, 10);
+  // Antes que el ajuste: el recibo parcial sigue siendo de su mes aunque luego se apague «cobrar el día 1».
+  if (r.id.startsWith(PREFIJO_RECIBO_ALINEACION)) return masDias(venc, 1).slice(0, 7);
   if (!alineadoDia1 || !r.esRenovacion) return venc.slice(0, 7);
   return proximoFinAlineadoDia1(venc, { periodicidadMeses: periodicidadMeses ?? 1 }).slice(0, 7);
 }

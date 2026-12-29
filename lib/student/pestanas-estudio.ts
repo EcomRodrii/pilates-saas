@@ -4,7 +4,7 @@ import type { NombreSeccion } from '@/components/student/ui/IconoSeccion';
 export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreSeccion }> = [
   { ruta: '', label: 'Inicio', icono: 'seccion-inicio' },
   { ruta: '/reservar', label: 'Clases', icono: 'seccion-clases' },
-  { ruta: '/comprar', label: 'Bonos', icono: 'seccion-bonos' },
+  { ruta: '/comprar', label: 'Membresías', icono: 'seccion-bonos' },
   { ruta: '/comunidad', label: 'Comunidad', icono: 'seccion-comunidad' },
 ];
 
@@ -35,7 +35,7 @@ export function hayEventosPorVenir(posts: readonly { tipo: string; eventoFecha: 
 // Cinco: con seis de 64 px no caben en un iPhone de 390 y la fila se desbordaba.
 export const MAX_PESTANAS = 5;
 /** Qué se ve arriba cuando hay más secciones de las que caben: el resto va tras la «i». El orden no cambia. */
-const PRIORIDAD = ['Inicio', 'Clases', 'Bonos', 'Comunidad', 'Citas', 'On Demand', 'Eventos', 'Productos', 'Tarjeta regalo'];
+const PRIORIDAD = ['Inicio', 'Clases', 'Membresías', 'Comunidad', 'Citas', 'On Demand', 'Eventos', 'Productos', 'Tarjeta regalo'];
 export function repartirPestanas<T extends { label: string }>(todas: T[]): { visibles: T[]; resto: T[] } {
   const caben = new Set([...todas].sort((a, b) => PRIORIDAD.indexOf(a.label) - PRIORIDAD.indexOf(b.label)).slice(0, MAX_PESTANAS));
   return { visibles: todas.filter((p) => caben.has(p)), resto: todas.filter((p) => !caben.has(p)) };

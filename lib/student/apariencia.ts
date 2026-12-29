@@ -334,6 +334,16 @@ export function colorDelBoton(colorPrimario: string | null | undefined, a: Apari
   return { accent: a.botonColor, accentForeground: texto };
 }
 
+/**
+ * El color del que salen los botones suaves («Reservar ahora» en una lista). `null` = el del propio botón. Con un botón
+ * «tal cual» muy claro (rosa palo, blanco), rebajarlo lo dejaría del color de la tarjeta: se rebaja su versión corregida.
+ */
+export function tonoDelBoton(a: AparienciaApp): string | null {
+  if (a.boton !== 'propio' || !a.botonColor || a.botonContraste !== 'texto') return null;
+  const tono = colorCorregido(a.botonColor, a).accent;
+  return tono === a.botonColor ? null : tono;
+}
+
 // ── El CSS ───────────────────────────────────────────────────────────────────
 
 /**
@@ -410,6 +420,8 @@ export function temaAppCssText(
     const apunta = (lineas: string[]) => { for (const l of lineas) { const i = l.indexOf(':'); elegido.set(l.slice(0, i), l.slice(i + 1)); } };
     if (haElegidoColor(colorPrimario) || a.acento) apunta(acentoElegidoDecl(acento));
     if (boton) apunta([`--studio-primary:${boton.accent}`, `--studio-primary-foreground:${boton.accentForeground}`, `--studio-cta:${boton.accent}`, `--studio-cta-foreground:${boton.accentForeground}`]);
+    const tono = tonoDelBoton(a);
+    if (tono) apunta([`--studio-cta-tono:${tono}`]);
     if (e.id !== 'crema') {
       apunta(['velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground', 'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet']
         .flatMap((n) => decl.filter((l) => l.startsWith(`--${n}:`)).map((l) => `--studio-${l.slice(2)}`)));
@@ -423,7 +435,7 @@ export function temaAppCssText(
     if (e.oscuro) apunta(nocheDecl(e));
     const anulables = completo
       ? ['accent', 'accent-foreground', 'ring', 'accent-soft', 'accent-soft-foreground', 'primary', 'primary-foreground', 'primary-pulsado',
-        'primary-apagado', 'progreso-pendiente', 'cta', 'cta-foreground', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
+        'primary-apagado', 'progreso-pendiente', 'cta', 'cta-foreground', 'cta-tono', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
         'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet', 'font-sans', 'font-heading', 'heading-weight', 'heading-tracking']
         .filter((n) => !elegido.has(`--studio-${n}`)).map((n) => `--studio-${n}:initial`)
         .concat(e.oscuro ? [] : NOCHE.map((n) => `--noche-${n}:initial`))

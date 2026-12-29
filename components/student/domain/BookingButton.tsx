@@ -9,11 +9,11 @@ export function BookingButton({ estado, online, onReservar, onEspera, onCancelar
   if (estado === 'lista-espera') return <Button full variant="secondary" style={{ height: 52 }} onClick={onCancelar}>En lista de espera · Salir</Button>;
   if (estado === 'completa') return <Button full onClick={onEspera}>Unirme a la lista de espera</Button>;
   if (estado === 'no-disponible') return <Button full disabled>Clase completa</Button>;
-  // «Reservar clase», ancho y con la flecha (maqueta de oct-2026, copia exacta). Que quedan pocas ya lo dice el chip de
+  // «Reservar ahora», como en el horario y en el último paso de pagar. Que quedan pocas ya lo dice el chip de
   // plazas de arriba.
   return (
     <Button full className="boton-cta" onClick={onReservar}>
-      Reservar clase
+      Reservar ahora
       <span aria-hidden className="boton-cta__flecha"><Icono nombre="flecha-derecha" tamano={20} /></span>
     </Button>
   );

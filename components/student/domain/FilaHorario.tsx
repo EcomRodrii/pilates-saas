@@ -6,6 +6,7 @@ import { usePortalHref } from '@/components/student/contexto';
 import type { Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { EstadoTemporal } from '@/lib/student/fila-horario';
 
+import { horaCorta } from '@/lib/student/ficha-clase-textos';
 import { horaFin } from '@/lib/student/formato';
 import { EstadoDeClase } from '@/components/student/domain/EstadoDeClase';
 
@@ -41,10 +42,10 @@ export function FilaHorario({ clase, instructora, estado, temporal, onReservar, 
   return (
       <TarjetaClaseNueva
         clase={clase} instructora={instructora} onReservar={onReservar} reserva={reserva}
-        cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
+        cuando={temporal === 'en-curso' ? `${horaCorta(clase.hora)} · hasta ${horaCorta(horaFin(clase.hora, clase.duracionMin))}` : horaCorta(clase.hora)}
         chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
         texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana'
-          : atajoFicha === 'reservar' ? 'Reservar clase' : atajoFicha === 'espera' ? 'Apuntarme a la lista de espera' : 'Ver clase'}
+          : atajoFicha === 'reservar' ? 'Reservar ahora' : atajoFicha === 'espera' ? 'Apuntarme a la lista de espera' : 'Ver clase'}
         destinoBoton={atajoFicha ? href(`/reservar/${clase.id}?reservar=1`) : undefined}
         detalle={usaRecuperacion ? 'Usa tu recuperación' : undefined}
         finalizada={temporal === 'terminada' && !suya}

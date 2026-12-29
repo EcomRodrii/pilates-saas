@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
+import { CasillaLegal } from '@/components/checkout-widget/casilla-legal';
 import { tokensDePago } from '@/lib/student/tokens-pago';
 import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
 import { avisoTotalBizum, codigoQueViaja } from '@/lib/billing/comprobacion-codigo';
@@ -154,15 +155,20 @@ export function HojaCompra({ textosLegales,
   // El total nuevo que hay que confirmar pulsando Bizum otra vez. La tarjeta sigue cobrando el de la pantalla.
   const [bizumCambiado, setBizumCambiado] = useState<{ centimos: number; texto: string } | null>(null);
 
+  // Las condiciones se aceptan ANTES de crear el cobro: el servidor lo exige y sella la versión de ese momento.
+  const [acepta, setAcepta] = useState(false);
+  const faltaAceptar = !!textosLegales && !acepta;
+
   const cobroCerrado = useRef<string | null>(null);
   const arrancar = useCallback(async (cerrado?: string) => {
     if (!plan) return;
     // Se guarda hasta tener cobro nuevo: «Intentar de nuevo» tras un fallo tiene que volver a mandarlo.
     if (cerrado) cobroCerrado.current = cerrado;
+    if (faltaAceptar) { setEstado({ fase: 'listo' }); return; }
     const trasCobroCerrado = !!cobroCerrado.current;
     setEstado({ fase: 'preparando' });
     setBizumCambiado(null);
-    const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null, cobroCerrado.current);
+    const r = await iniciarCompra(studioId, plan.id, socioId, codigo.trim() || null, cobroCerrado.current, acepta);
     if (r.ok) {
       cobroCerrado.current = null;
       // El importe con el que el servidor creó el cobro. Si un código dejó de
@@ -192,7 +198,7 @@ export function HojaCompra({ textosLegales,
     if (r.segundoPaso && onSegundoPaso) { onSegundoPaso(); return; }
     if (r.sinReintento) cobroCerrado.current = null;
     setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true, sinReintento: r.sinReintento === true });
-  }, [plan, studioId, socioId, codigo, onSegundoPaso]);
+  }, [plan, studioId, socioId, codigo, onSegundoPaso, acepta, faltaAceptar]);
 
   // Cuota completa: apuntarse a la lista. No reserva plaza ni cobra; el servidor saca a la socia del token.
   const [apuntando, setApuntando] = useState(false);
@@ -208,18 +214,19 @@ export function HojaCompra({ textosLegales,
   // Fallback de Bizum (`onBizum` de <CheckoutEmbebido>): mismo criterio que
   // `handleContratarPlan`/el widget — redirige fuera a la página hospedada de
   // Stripe. Si falla, se enseña como el mismo estado de error que `arrancar`.
-  const manejarBizum = useCallback(async (aceptaCondiciones: boolean) => {
+  const manejarBizum = useCallback(async () => {
     if (!plan || estado.fase !== 'pagando') return;
     // Si la hoja ya ha dicho que el código no entra, no viaja. Si solo no se pudo comprobar, viaja y decide el servidor.
-    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigoQueViaja(codigo, codigoDicho), aceptaCondiciones,
-      bizumCambiado?.centimos ?? Math.round(estado.total * 100));
+    const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigoQueViaja(codigo, codigoDicho), acepta,
+      bizumCambiado?.centimos ?? Math.round(estado.total * 100), estado.clientSecret);
     if (r.ok) return;
+    if (r.yaPagado) { await confirmarEntrega(estado.clientSecret, true); return; }
     if (r.totalCentimos !== undefined) {
       setBizumCambiado({ centimos: r.totalCentimos, texto: avisoTotalBizum(r.totalCentimos) });
       return;
     }
     setEstado({ fase: 'error', mensaje: r.error });
-  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado]);
+  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado, acepta, confirmarEntrega]);
 
   if (!plan) return null;
 
@@ -345,7 +352,13 @@ export function HojaCompra({ textosLegales,
               )}
             </div>
 
-            <Button full onClick={() => void arrancar()} style={{ marginTop: 'var(--s-4)' }}>
+            {textosLegales && (
+              <div style={{ marginTop: 'var(--s-4)' }}>
+                <CasillaLegal t={tokensDePago()} textos={textosLegales} acepta={acepta} onCambio={setAcepta} />
+              </div>
+            )}
+
+            <Button full onClick={() => void arrancar()} disabled={faltaAceptar} style={{ marginTop: textosLegales ? 'var(--s-1)' : 'var(--s-4)' }}>
               Continuar al pago
             </Button>
           </>
@@ -486,8 +499,8 @@ export function HojaCompra({ textosLegales,
               </p>
             )}
             <CheckoutEmbebido
-          textosLegales={textosLegales}
             t={tokensDePago()}
+            euros={euros}
             plan={plan}
             clientSecret={estado.clientSecret}
             publishableKey={publishableKey}

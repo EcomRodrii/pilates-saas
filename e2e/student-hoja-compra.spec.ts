@@ -50,7 +50,7 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Contratar por / }).first().click({ timeout: 30_000 });
     const texto = await textoDeLaHoja(page);
-    expect(texto, 'la hoja presenta un cobro recurrente como pago único').toContain('89 €/mes');
+    expect(texto, 'la hoja presenta un cobro recurrente como pago único').toContain('89,00 €/mes');
   });
 
   test('y una trimestral dice «/trimestre», no «/mes»', async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Contratar por / }).nth(1).click({ timeout: 30_000 });
     const texto = await textoDeLaHoja(page);
-    expect(texto).toContain('240 €/trimestre');
+    expect(texto).toContain('240,00 €/trimestre');
   });
 
   test('un bono NO lleva periodo: se paga una vez', async ({ page }) => {
@@ -68,8 +68,8 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: /^Comprar por / }).first().click({ timeout: 30_000 });
     const texto = await textoDeLaHoja(page);
-    expect(texto).toContain('96 €');
-    expect(texto, 'a un bono se le ha colado un periodo').not.toMatch(/96 €\s*\/\s*\w/);
+    expect(texto).toContain('96,00 €');
+    expect(texto, 'a un bono se le ha colado un periodo').not.toMatch(/96,00 €\s*\/\s*\w/);
   });
 
   test('sin pagos activados no se ofrece pagar, y se dice por qué', async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.getByRole('button', { name: /^Comprar por / }).first().click({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
     await expect(hoja.getByText('Confirmar reserva')).toBeVisible({ timeout: 30_000 });
-    await expect(hoja.getByText('96 €').first()).toBeVisible();
+    await expect(hoja.getByText('96,00 €').first()).toBeVisible();
     await hoja.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByText('Confirmar reserva')).not.toBeVisible();
 
@@ -122,8 +122,8 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.getByRole('button', { name: /^Contratar por / }).first().click({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
     await expect(hoja.getByText('Confirmar reserva')).toBeVisible({ timeout: 30_000 });
-    await expect(hoja.getByText('96 €')).toHaveCount(0);
-    await expect(hoja.getByText('89 €').first()).toBeVisible();
+    await expect(hoja.getByText('96,00 €')).toHaveCount(0);
+    await expect(hoja.getByText('89,00 €').first()).toBeVisible();
   });
 
   test('⚠️ con matrícula, el total y el botón son cuota + matrícula (un solo cargo), no solo la cuota', async ({ page }) => {
@@ -139,7 +139,7 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.getByRole('button', { name: /^Comprar por / }).first().click({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
     const hoja = page.locator('[role="dialog"]').last();
-    await expect(hoja.getByTestId('desglose')).toContainText('126 €', { timeout: 30_000 });
+    await expect(hoja.getByTestId('desglose')).toContainText('126,00 €', { timeout: 30_000 });
     await expect(hoja.getByRole('button', { name: /^Pagar 126/ })).toBeVisible({ timeout: 30_000 });
     expect(pedidos).toBe(1);
   });

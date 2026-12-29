@@ -1,4 +1,5 @@
 import { eventoSandbox } from '@/lib/payments/sandbox';
+import { avisoDePruebaConClaveReal } from '@/lib/billing/modo-stripe';
 import { NextRequest, NextResponse, after } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -14,7 +15,8 @@ import { guardarTarjetaDeSesion } from '@/lib/billing/guardar-tarjeta-de-sesion'
 import { guardarMetodoDeCompra } from '@/lib/billing/guardar-metodo-de-compra';
 import { resolverFalloDevolucion } from '@/lib/billing/registrar-devolucion';
 import { seguirCreditosAlRecibo } from '@/lib/billing/creditos-recibo-server';
-import { ORIGENES_CON_RECIBO, ORIGENES_POS, procesarChargeRefunded, procesarReembolsoVentaPos, procesarDisputeCreated, procesarDisputeClosed } from '@/lib/billing/procesar-reembolso';
+import { ORIGENES_CON_RECIBO, ORIGENES_POS, procesarChargeRefunded, procesarDisputeCreated, procesarDisputeClosed } from '@/lib/billing/procesar-reembolso';
+import { sincronizarReembolsoVentaPos } from '@/lib/billing/reembolso-venta-pos';
 import { esReciboDePagoOnline, reembolsoTotalDelCargo, reembolsosDelCargoConfirmados, revertirCompraDeClaseDelRecibo } from '@/lib/billing/revertir-compra-de-clase';
 import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunning-server';
 import { confirmarCobroRecibo, consumirCodigoDescuentoSiAplica } from '@/lib/billing/confirmar-cobro';
@@ -376,6 +378,10 @@ export async function POST(req: NextRequest) {
   const event: Stripe.Event = firma.evento;
   // Solo eventos de prueba firmados. Nunca entran en recibos, reservas o avisos.
   if (eventoSandbox(event)) return NextResponse.json({ received: true });
+  // El destino Connect real recibe también los avisos de modo prueba de las cuentas
+  // conectadas. No son dinero y la clave real no puede leer sus objetos: se acusan y
+  // no se procesan.
+  if (avisoDePruebaConClaveReal(key, event.livemode)) return NextResponse.json({ received: true });
 
   // ⚠️ Auditoría 2026-09-24 (PAY-7): este endpoint acepta DOS secretos (índice 0 =
   // plataforma, 1 = Connect) y hasta ahora no miraba cuál había verificado. Un
@@ -1757,10 +1763,9 @@ async function procesarEvento(
           });
           return NextResponse.json({ error: 'Cuenta Connect no reconocida' }, { status: 403 });
         }
-        const resultado = await procesarReembolsoVentaPos(admin, {
-          studioId, paymentIntentId: pi.id,
-          charge: { id: charge.id, refunded: charge.refunded === true, amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null },
-          fuente: 'webhook',
+        // La foto del evento no se usa: se relee en Stripe y solo cuenta lo confirmado.
+        const resultado = await sincronizarReembolsoVentaPos(admin, stripe, {
+          studioId, paymentIntentId: pi.id, chargeId: charge.id, stripeAccount: event.account, fuente: 'webhook',
         });
         if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
       }
@@ -2107,76 +2112,34 @@ async function procesarEvento(
           studioId, socioId: (rec.socio_id as string | null) ?? null, reciboId,
           refundId: refund.id, importe: Number(refund.amount ?? 0) / 100, sesionesTexto,
         });
-      } else if (piId && chargeId && ORIGENES_POS.has(pi.metadata?.origen ?? '')) {
-        // P-8 (auditoría 21ª pasada): F-13 ya cubría `charge.refunded` para
-        // venta POS (`procesarReembolsoVentaPos`), pero `refund.failed` — el
-        // caso "el reembolso se acepta y falla DÍAS después" — solo tocaba
-        // `recibos`. Sin esto, `ventas_pos.devuelta_en` seguía diciendo que
-        // el dinero se había devuelto aunque el reembolso hubiera fallado de
-        // verdad. Alcance deliberadamente menor que la rama de `recibos`:
-        // POS no tiene entrega que revertir ni estado SEPA propio
-        // (`ORIGENES_POS` es datáfono/Bizum presencial), así que el arreglo
-        // es solo el flip de `devuelta_en` — sin la máquina de
-        // `devoluciones`/aviso al mostrador que sí necesita `recibos`. POS
-        // está CONGELADO (`lib/frozen-features.ts`): no hay pantalla que
-        // enseñe ese aviso, así que construirlo sería invertir en una
-        // superficie inalcanzable.
+      }
+    }
+  }
+
+  // Caja: un reembolso que sale (estaba pendiente), falla o se anula. Se relee el cargo entero, así que el orden y las
+  // repeticiones de los eventos dan igual.
+  if (event.type === 'refund.failed' || event.type === 'charge.refund.updated') {
+    const refund = event.data.object as Stripe.Refund;
+    const piId = typeof refund.payment_intent === 'string' ? refund.payment_intent : refund.payment_intent?.id;
+    const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+    if (piId && chargeId && (refund.status === 'succeeded' || refund.status === 'failed' || refund.status === 'canceled')) {
+      const pi = await recuperarPaymentIntent(stripe, piId, event, 'reembolso-perdido');
+      if (!pi) return NextResponse.json({ error: 'No se pudo recuperar el PaymentIntent' }, { status: 500 });
+      if (ORIGENES_POS.has(pi.metadata?.origen ?? '')) {
         const admin = getSupabaseAdmin();
-        if (!admin) {
-          console.error('[stripe webhook] service role no configurada (refund failed, POS)');
-          return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
-        }
+        if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
         const studioId = await studioDeCuentaConnect(admin, event.account);
         if (!studioId) {
-          Sentry.captureMessage('[stripe webhook] refund fallido de venta POS de una cuenta Connect no reconocida', {
+          Sentry.captureMessage('[stripe webhook] reembolso de venta POS de una cuenta Connect no reconocida', {
             level: 'error', extra: { eventAccount: event.account },
           });
           return NextResponse.json({ error: 'Cuenta Connect no reconocida' }, { status: 403 });
         }
-        let chargePos = typeof pi.latest_charge === 'object' && pi.latest_charge && pi.latest_charge.id === chargeId
-          ? pi.latest_charge as Stripe.Charge
-          : null;
-        if (!chargePos) {
-          try {
-            chargePos = await stripe.charges.retrieve(chargeId, {}, event.account ? { stripeAccount: event.account } : undefined);
-          } catch (e) {
-            Sentry.captureMessage('[stripe webhook] refund fallido de venta POS: no se pudo leer el charge fresco', {
-              level: 'error', tags: { area: 'cobros', tipo: 'reembolso-perdido-pos' },
-              extra: { eventId: event.id, chargeId, detalle: e instanceof Error ? e.message : String(e) },
-            });
-            return NextResponse.json({ error: 'No se pudo leer el charge' }, { status: 500 });
-          }
-        }
-        const { data: venta } = await admin.from('ventas_pos')
-          .select('id, devuelta_en, recibo_id').eq('studio_id', studioId).eq('stripe_payment_intent_id', piId).maybeSingle();
-        if (!venta) {
-          Sentry.captureMessage('[stripe webhook] refund fallido de venta POS sin venta asociada', {
-            level: 'warning', extra: { paymentIntentId: piId, studioId },
-          });
-          await marcarProcesado();
-          return NextResponse.json({ received: true });
-        }
-        const acumuladoCentimosPos = chargePos.amount_refunded ?? 0;
-        const totalCentimosPos = chargePos.amount ?? 0;
-        const sigueTotalmenteDevueltoPos = chargePos.refunded === true
-          || (totalCentimosPos > 0 && acumuladoCentimosPos >= totalCentimosPos);
-        if (venta.devuelta_en && !sigueTotalmenteDevueltoPos) {
-          const { error } = await admin.from('ventas_pos')
-            .update({ devuelta_en: null, importe_devuelto: acumuladoCentimosPos / 100 })
-            .eq('id', venta.id).eq('studio_id', studioId);
-          if (error) {
-            console.error('[stripe webhook] refund fallido: no se pudo restaurar la venta POS', venta.id, error);
-            Sentry.captureMessage('[stripe webhook] refund fallido: no se pudo restaurar la venta POS', {
-              level: 'error', tags: { area: 'cobros' }, extra: { ventaPosId: venta.id, studioId, chargeId, detalle: error.message },
-            });
-            return NextResponse.json({ error: 'Fallo al restaurar la venta POS' }, { status: 500 });
-          }
-          // Igual que con un recibo: si el ticket dio créditos de «Renovar plan»,
-          // vuelven. Nunca lanza.
-          if (venta.recibo_id) {
-            await seguirCreditosAlRecibo(admin, { studioId, reciboId: venta.recibo_id as string });
-          }
-        }
+        const resultado = await sincronizarReembolsoVentaPos(admin, stripe, {
+          studioId, paymentIntentId: piId, chargeId, stripeAccount: event.account,
+          fallido: refund.status !== 'succeeded', fuente: 'webhook',
+        });
+        if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
       }
     }
   }

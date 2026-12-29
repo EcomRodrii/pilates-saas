@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
@@ -3386,6 +3387,26 @@ export async function dbUpdateSesion(id: string, changes: Partial<Sesion>): Prom
   if ('incidenciaTexto' in changes) db.incidencia_texto = changes.incidenciaTexto;
   const { error } = await supabase.from('sesiones').update(db).eq('id', id);
   return error ? falloEscritura('[dbUpdateSesion]', error) : ESCRITURA_OK;
+}
+
+/** Antes de editar o cancelar «esta y las siguientes»: ¿la base tocaría lo mismo que se confirmó? (lib/series-alcance.ts). */
+export function dbComprobarAlcanceSerie(
+  studioId: string, sesionOrigenId: string, confirmadas: readonly string[], opciones?: Parameters<typeof comprobarAlcanceSerie>[3],
+) {
+  return comprobarAlcanceSerie({
+    origen: async (id) => {
+      const { data, error } = await supabase.from('sesiones').select('id, serie_id, inicio').eq('studio_id', studioId).eq('id', id).limit(1);
+      return { data: data?.[0] ?? null, error };
+    },
+    pagina: (serieId, desdeInicio, desde, hasta) => supabase.from('sesiones').select('id, inicio, cancelada')
+      .eq('studio_id', studioId).eq('serie_id', serieId).gte('inicio', desdeInicio).order('id').range(desde, hasta),
+  }, sesionOrigenId, confirmadas, opciones);
+}
+
+export function dbComprobarReservasDeSerie(studioId: string, sesionIds: readonly string[], confirmadas: readonly string[]) {
+  return comprobarReservas((ids, desde, hasta) => supabase.from('reservas').select('id').eq('studio_id', studioId)
+    .in('sesion_id', ids).in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(desde, hasta),
+  sesionIds, confirmadas, 'cancelado');
 }
 
 // Edita "esta y las siguientes" de una serie en UNA transacción (RPC 0114). Antes
@@ -6782,6 +6803,21 @@ export async function dbUpdateAutomationRuleCon(db: SupabaseClient, id: string, 
 
 export async function dbUpdateAutomationRule(id: string, studioId: string, changes: Partial<AutomationRule>): Promise<ResultadoEscritura> {
   return dbUpdateAutomationRuleCon(supabase, id, studioId, changes);
+}
+
+/** Los mismos ajustes en varias reglas, en una sola sentencia: o cambian todas o ninguna. */
+export async function dbUpdateCondicionReglas(ids: string[], studioId: string, condicion: AutomationRule['condicion']): Promise<ResultadoEscritura> {
+  const { data, error } = await supabase.from('automation_rules').update({ condicion }).in('id', ids).eq('studio_id', studioId).select('id');
+  // Sin filas no hay error de PostgREST (RLS, sede cambiada): no es un guardado.
+  return error || !data?.length
+    ? falloEscritura('[dbUpdateCondicionReglas]', error ?? { message: 'ninguna regla actualizada' })
+    : ESCRITURA_OK;
+}
+
+/** Las reglas tal como están ahora en la base; `null` si no se han podido leer. */
+export async function dbReglasAutomatizacion(studioId: string): Promise<AutomationRule[] | null> {
+  const { data, error } = await supabase.from('automation_rules').select('*').eq('studio_id', studioId);
+  return error ? null : (data ?? []).map(mapAutomationRule);
 }
 
 
