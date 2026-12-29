@@ -488,7 +488,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 el hueco y la barra discreparan medio segundo en cada carga.
                 En móvil no cambia nada: ya era barra arriba, y `pt-14` manda. */}
             <div data-panel-contenido className="pt-14 lg:pt-[var(--panel-top)] pb-[calc(9rem+env(safe-area-inset-bottom,0px))] lg:pb-0 max-w-[1320px] mx-auto px-4 lg:px-6 py-6 lg:py-6">
-              {shellNuevo && pathname !== '/dashboard' && <AtrasEnElPanel />}
+              {/* Para recepción, /cobros es una pestaña de su barra: no lleva «Atrás». */}
+              {shellNuevo && pathname !== '/dashboard' && !(pathname === '/cobros' && rol === 'RECEPCION') && <AtrasEnElPanel />}
               <Topbar />
               <BannerModoPrueba studioId={studio?.id} />
               <PanelPageTransition>

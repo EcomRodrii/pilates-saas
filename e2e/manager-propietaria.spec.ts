@@ -123,7 +123,8 @@ for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
     const { registro } = await montar(page, { rol, decidir: [{ id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros' }] });
     await page.goto('/manager/mas');
     await expect(page.getByRole('navigation', { name: 'Secciones' }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /^(Equipo|Informes|Cobros)$/ })).toHaveCount(0);
+    // Recepción cobra: su barra ofrece «Cobros», que es quién debe.
+    await expect(page.getByRole('link', { name: rol === 'RECEPCION' ? /^(Equipo|Informes)$/ : /^(Equipo|Informes|Cobros)$/ })).toHaveCount(0);
     for (const ruta of ['cobros', 'informes', 'equipo', 'equipo/m1', ...(rol === 'INSTRUCTOR' ? ['membresias'] : [])]) {
       await page.goto(`/manager/${ruta}`);
       // Recepción sí cobra: su «Cobros» es quién debe, en la pantalla del panel.

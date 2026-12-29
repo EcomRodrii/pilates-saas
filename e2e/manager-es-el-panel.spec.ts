@@ -162,6 +162,9 @@ test('recepción cobra: su «Cobros» es quién debe, sin las cifras del negocio
   const { registro } = await montar(page, { rol: 'RECEPCION' });
   await page.goto('/cobros');
   await expect(page).toHaveURL(/\/cobros\?tab=deudas$/, { timeout: 60_000 });
+  // Es una pestaña de su barra: marcada y sin «Atrás» propio.
+  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Cobros' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
   expect(registro.llamadas.filter((l) => l.startsWith('negocio'))).toEqual([]);
 });
 
