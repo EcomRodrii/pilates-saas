@@ -31,7 +31,7 @@ function cajaConScroll(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Lleva `el` justo debajo de las barras de arriba. Respeta `prefers-reduced-motion`. */
+/** Lleva `el` justo debajo de las barras de arriba. Fuera del editor, suave salvo con `prefers-reduced-motion`. */
 export function llevarAlTitulo(el: HTMLElement) {
   const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const behavior: ScrollBehavior = reducir ? 'auto' : 'smooth';
@@ -40,7 +40,9 @@ export function llevarAlTitulo(el: HTMLElement) {
   const caja = el.closest('[data-testid="editor-web"]') ? cajaConScroll(el) : null;
   if (caja) {
     const top = el.getBoundingClientRect().top - caja.getBoundingClientRect().top + caja.scrollTop - 16;
-    caja.scrollTo({ top: Math.max(0, Math.round(top)), behavior });
+    // De golpe, sin animar: un desplazamiento suave dentro del recuadro se quedaba a medias cuando el paso nuevo
+    // seguía cambiando de alto, y el título acababa fuera de la pantalla.
+    caja.scrollTo({ top: Math.max(0, Math.round(top)), behavior: 'auto' });
     return;
   }
   const arriba = el.getBoundingClientRect().top + window.scrollY - altoDeBarrasArriba() - 16;

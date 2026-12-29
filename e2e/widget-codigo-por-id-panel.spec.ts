@@ -92,8 +92,11 @@ async function montar(page: Page, opts: { piezas?: unknown[]; widgetBuilder?: Re
     return json(route, { id: opts.nuevoId ?? ID, config: cuerpo.config, actualizadoEn: '2026-09-30T08:00:00.000+00:00' });
   });
 
+  // El enlace antiguo lleva a los widgets dentro del editor único. Se espera ese destino: el título de la pantalla
+  // anterior solo asoma un instante antes de redirigir.
   await page.goto('/configuracion?tab=api');
-  await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/configuracion\/editor-web\?.*pagina=widgets/, { timeout: 60_000 });
+  await expect(page.getByTestId('editor-web').locator('#widgets')).toBeVisible({ timeout: 60_000 });
   return { pedidos, patches };
 }
 
