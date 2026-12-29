@@ -180,9 +180,12 @@ test('una pasada de una serie lleva a las próximas', async ({ page }) => {
 for (const ancho of [320, 375]) {
   test(`agenda a ${ancho}px: cada clase dice si está próxima, en curso, finalizada o cancelada`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: 700 });
+    // Mediodía fijo: la agenda es la de hoy, y cerca de medianoche «dentro de 45 min» ya es mañana.
+    const ahora = new Date().setUTCHours(11, 0, 0, 0);
+    await page.clock.setFixedTime(ahora);
     await montar(page, { rol: 'PROPIETARIO', clases: [
-      clase('c-fin', -120, { tipo: 'Mat' }), clase('c-ahora', -10, { tipo: 'Yoga' }),
-      clase('c-luego', 30, { tipo: 'Reformer' }), clase('c-no', 45, { tipo: 'Barre', cancelada: true }),
+      clase('c-fin', -120, { tipo: 'Mat' }, ahora), clase('c-ahora', -10, { tipo: 'Yoga' }, ahora),
+      clase('c-luego', 30, { tipo: 'Reformer' }, ahora), clase('c-no', 45, { tipo: 'Barre', cancelada: true }, ahora),
     ] });
     await page.goto('/manager/agenda');
     for (const [tipo, estado] of [['Mat', 'Finalizada'], ['Yoga', 'En curso'], ['Reformer', 'Próxima'], ['Barre', 'Cancelada']]) {

@@ -250,7 +250,7 @@ export async function leerLista(s: SesionGestion, sesionId: string): Promise<Lis
   if (!d?.clase) return null;
   return {
     clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [],
-    ...(s.capacidades.equipo ? { instructora: d.instructora, espera: d.espera ?? [], porAprobar: d.porAprobar ?? [], hueco: d.hueco === true } : {}),
+    ...(s.capacidades.equipo ? { instructora: d.instructora, espera: d.espera ?? [], porAprobar: d.porAprobar ?? [], hueco: d.hueco === true, ...(d.proximas?.length ? { proximas: d.proximas } : {}) } : {}),
   };
 }
 
