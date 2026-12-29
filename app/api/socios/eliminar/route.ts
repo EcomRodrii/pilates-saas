@@ -272,6 +272,7 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
   return NextResponse.json({
     ok: true,
     ...extra,
+    anotado,
     completa: estadoSupresion(pendientes, anotado) === 'VERIFICADA',
     estado: estadoSupresion(pendientes, anotado),
     pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo })),
