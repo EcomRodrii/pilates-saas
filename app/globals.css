@@ -2162,6 +2162,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 /* Pantallas pequeñas (< 768 px). Campos a 16 px (iOS no hace zoom al enfocarlos), dedos de 44 px, pestañas que se
    deslizan con imán, rejillas de dos columnas y espacio para la barra de abajo y la muesca. */
 @media (max-width: 767px) {
+  .panel-dialogo { max-height: min(85dvh, calc(100dvh - 2 * env(safe-area-inset-top, 0px) - 1rem)); }
   .panel-app[data-shell-nuevo] :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [data-campo-grande]) { font-size: 16px; }
   .panel-app[data-shell-nuevo] main:not([data-chat-main]) { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
   .panel-app[data-shell-nuevo] [role='tab'] { min-height: 40px; }
@@ -2170,7 +2171,11 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell])::-webkit-scrollbar { display: none; }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab'] { scroll-snap-align: start; flex: none; }
   .panel-app[data-shell-nuevo] [data-resumen-kpis], .panel-app[data-shell-nuevo] [data-testid='resumen-cobrado'] { grid-template-columns: minmax(0, 1fr); }
-  .panel-app[data-shell-nuevo] [data-slot='dialog-content'] { max-height: 90dvh; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+  .panel-app[data-shell-nuevo] [data-pestanas] { flex-wrap: wrap !important; overflow: visible !important; border-radius: 22px !important; }
+  /* Las cabeceras fijas de un formulario, por debajo del reloj y la muesca; lo que pasa por encima queda tapado. */
+  .panel-app[data-shell-nuevo] [data-cabecera-formulario] { top: env(safe-area-inset-top, 0px) !important; }
+  .panel-app[data-shell-nuevo] [data-cabecera-formulario]::before { content: ''; position: absolute; inset: auto 0 100%; height: env(safe-area-inset-top, 0px); background: inherit; }
+  .panel-app[data-shell-nuevo] [data-slot='dialog-content'] { max-height: min(90dvh, calc(100dvh - 2 * env(safe-area-inset-top, 0px) - 1rem)); padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
   .panel-app[data-shell-nuevo] h1:where(:not(.al *)) { font-size: 20px; }
 }
 
@@ -2450,7 +2455,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo]:not(.dark) [data-movil-hoja='pantalla'] [data-panel-contenido] select { background-color: transparent !important; }
 
   /* Mensajería: sus cuatro vistas, en una sola fila que se desliza; lo de dentro queda a la vista. */
-  .panel-app[data-shell-nuevo] [data-vistas-en-menu] { display: flex !important; flex-direction: row; gap: 8px !important; overflow-x: auto; scrollbar-width: none; }
+  .panel-app[data-shell-nuevo] [data-vistas-en-menu] { display: flex !important; flex-direction: row; flex-wrap: wrap; gap: 8px !important; }
   .panel-app[data-shell-nuevo] [data-vistas-en-menu] > button {
     flex: 0 0 auto; flex-direction: row !important; align-items: center !important; min-height: 44px; padding: 0 16px !important;
     border-radius: 999px !important; box-shadow: none !important; white-space: nowrap;
@@ -2522,7 +2527,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
 
   /* Cobros, Informes, Clientes y Productos: sus pestañas son solo texto, no baldosas con icono como las de Mensajería.
      Vuelven a ser chips grises que se deslizan en una fila; la activa, píldora negra (como los filtros de Shopify). */
-  .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) { flex-direction: row !important; align-items: center; gap: 8px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; max-width: none; margin: 0 -16px 8px !important; padding-inline: 16px !important; overflow-x: auto; scrollbar-width: none; }
+  .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) { flex-direction: row !important; flex-wrap: wrap !important; align-items: center; gap: 8px !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; width: auto !important; max-width: none; margin: 0 -16px 8px !important; padding-inline: 16px !important; overflow: visible !important; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden]))::-webkit-scrollbar { display: none; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) > button { flex: 0 0 auto; flex-direction: row !important; align-items: center !important; gap: 6px !important; min-height: 40px; height: 40px; padding: 0 16px !important; margin: 0 !important; border: 0 !important; border-radius: 9999px !important; background: #f1f1f1; color: #303030; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: none !important; }
   .panel-app[data-shell-nuevo][data-shell-nuevo] [data-vistas-en-menu]:not(:has(> button > span[aria-hidden])) > :is([aria-selected='true'], [aria-current='page'], [aria-pressed='true']) { background: #1a1a1a !important; color: #fff !important; }

@@ -150,7 +150,7 @@ export function NuevoCliente({
   return (
     <div data-testid="nuevo-cliente" data-pantalla-formulario="" className={cn(LIENZO_CLIENTE, 'min-h-dvh pb-28')}>
       {/* Móvil: Cancelar · Nuevo cliente · Crear cliente. */}
-      <div className="sticky top-0 z-20 flex items-center gap-2 bg-[var(--background)] py-2 md:hidden">
+      <div data-cabecera-formulario="" className="sticky top-0 z-20 flex items-center gap-2 bg-[var(--background)] py-2 md:hidden">
         <button type="button" onClick={onCancelar} className="zona-tactil min-h-11 rounded-full border border-[var(--cl-borde)] bg-[var(--cl-tarjeta)] px-4 text-[14px] font-medium shadow-[0_1px_3px_rgba(0,0,0,0.06)]">Cancelar</button>
         <p className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold">Nuevo cliente</p>
         <button type="button" onClick={onCrear} disabled={!puedeCrear} className={cn(botonOscuro, 'min-h-11')}>

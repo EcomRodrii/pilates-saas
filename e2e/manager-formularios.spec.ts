@@ -1,9 +1,9 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
 import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 
 // Creando o editando en el teléfono no hay nada flotando encima de los campos: ni la barra de secciones ni un segundo
-// «Atrás». La salida y «Guardar» son los de la propia pantalla, y se pueden tocar. No se guarda nada.
+// «Atrás». La salida y «Guardar» son los de la propia pantalla, y se pueden tocar. Las pestañas se ven enteras. No se guarda nada.
 
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 180_000 });
@@ -12,6 +12,36 @@ async function abrir(page: Page, ruta: string) {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   await page.goto(ruta);
+}
+
+const ANCHOS = [390, 375, 320];
+
+/** A cada ancho: dentro de la pantalla a lo ancho, cada uno de estos. */
+async function enteros(page: Page, botones: Locator, que: string) {
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await expect(botones.first()).toBeVisible();
+    for (const boton of await botones.all()) {
+      const caja = (await boton.boundingBox())!;
+      expect(caja.x, `${que} a ${ancho}`).toBeGreaterThanOrEqual(0);
+      expect(caja.x + caja.width, `${que} a ${ancho}`).toBeLessThanOrEqual(ancho + 0.5);
+    }
+    await cabeDeLado(page, `${que} a ${ancho}`);
+  }
+}
+
+/** A cada ancho: la salida se puede tocar y la hoja no se sale. Después se cierra con ella. */
+async function hojaYSalida(page: Page, hoja: Locator, salida: Locator, nombre: string) {
+  await expect(hoja).toBeVisible({ timeout: 60_000 });
+  for (const ancho of ANCHOS) {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await expect(salida).toBeInViewport();
+    expect((await salida.boundingBox())!.height, `${nombre} a ${ancho}`).toBeGreaterThanOrEqual(44);
+    await cabeDeLado(page, `${nombre} a ${ancho}`);
+    await page.screenshot({ path: `test-results/${nombre}-${ancho}.png` });
+  }
+  await salida.tap();
+  await expect(hoja).toBeHidden();
 }
 
 async function formularioLimpio(page: Page, formulario: string, guardar: RegExp, nombre: string) {
@@ -40,4 +70,56 @@ test('nuevo producto: lo mismo', async ({ page }) => {
   await page.getByRole('button', { name: 'Productos de la caja' }).tap({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Nuevo producto' }).tap();
   await formularioLimpio(page, 'Nuevo producto', /^Crear producto$/, 'nuevo-producto');
+});
+
+test('nuevo cliente: la hoja de Manager, con su cierre', async ({ page }) => {
+  await abrir(page, '/clientas');
+  await page.getByRole('button', { name: 'Nuevo cliente' }).tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: 'Nuevo cliente' });
+  await hojaYSalida(page, hoja, hoja.getByRole('button', { name: 'Cancelar' }), 'nuevo-cliente');
+});
+
+test('nuevo vídeo: sin barra encima y con la cabecera a mano', async ({ page }) => {
+  await abrir(page, '/ondemand');
+  await page.getByRole('button', { name: 'Añadir vídeo' }).tap({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Nuevo vídeo' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Secciones' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
+  for (const nombre of ['Volver', 'Descartar', 'Guardar']) {
+    const boton = page.getByRole('button', { name: nombre, exact: true });
+    await enteros(page, boton, nombre);
+    expect((await boton.boundingBox())!.height, nombre).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole('button', { name: 'Descartar', exact: true }).tap();
+  await expect(page.getByRole('button', { name: 'Añadir vídeo' })).toBeVisible();
+});
+
+test('nueva sala: se llega, se ve entera y se cierra', async ({ page }) => {
+  await abrir(page, '/configuracion?tab=estudio&abrir=salas');
+  await page.getByRole('button', { name: 'Nueva sala' }).tap({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: 'Nueva sala' });
+  await hojaYSalida(page, hoja, hoja.getByRole('button', { name: 'Cerrar' }), 'nueva-sala');
+});
+
+test('nueva recompensa: se llega, cabe y se cierra sin guardar', async ({ page }) => {
+  await abrir(page, '/configuracion?tab=motivacion');
+  await page.getByRole('button', { name: 'Nueva recompensa' }).tap({ timeout: 60_000 });
+  const dialogo = page.getByRole('dialog', { name: 'Nueva recompensa' });
+  await enteros(page, dialogo, 'nueva recompensa');
+  const caja = (await dialogo.boundingBox())!;
+  expect(caja.y).toBeGreaterThanOrEqual(0);
+  expect(caja.y + caja.height).toBeLessThanOrEqual(844);
+  await page.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+});
+
+test('las pestañas de Cobros y de Informes se ven enteras', async ({ page }) => {
+  await abrir(page, '/cobros?tab=deudas');
+  const cobros = page.getByRole('navigation', { name: 'Secciones de Cobros' });
+  await expect(cobros).toBeVisible({ timeout: 60_000 });
+  await enteros(page, cobros.getByRole('button'), 'pestañas de Cobros');
+  await page.goto('/informes?tab=ingresos');
+  const informes = page.getByRole('tablist', { name: 'Temas del informe' });
+  await expect(informes).toBeVisible({ timeout: 60_000 });
+  await enteros(page, informes.getByRole('tab'), 'pestañas de Informes');
 });
