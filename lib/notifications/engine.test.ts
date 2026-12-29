@@ -9,6 +9,7 @@ test('equipo y sistema: reglas + plantillas que renderizan', () => {
   const casos: [string, Record<string, unknown>, RegExp][] = [
     [EVENTOS.INSTRUCTORA_BAJA, { instructora: 'Marta', clase: 'Reformer', cuando: 'martes 9:00' }, /Marta.*Reformer.*martes 9:00.*Buscando sustituta/],
     [EVENTOS.SISTEMA_STRIPE_DESCONECTADO, {}, /Stripe/],
+    [EVENTOS.SISTEMA_STRIPE_NO_COBRA, { cobros: 3 }, /sin hacer hoy: 3\. .*Stripe/],
     [EVENTOS.SISTEMA_EMAIL_FALLIDO, { error: 'domain not verified' }, /domain not verified/],
     [EVENTOS.TRIAL_EXPIRADO, {}, /datos están intactos/i],
     [EVENTOS.SUSTITUCION_RECHAZADA, { instructora: 'Lucía', clase: 'Mat', cuando: 'hoy', siguiente: 'Ya se lo hemos preguntado a Berta.' }, /Lucía.*Mat.*Berta/],

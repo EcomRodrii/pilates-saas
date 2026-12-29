@@ -84,3 +84,19 @@ test('por confirmar con Stripe desconectado: dice cómo resolverlo y no ofrece c
   assert.equal(r?.tipo, 'NO_SE_COBRA_SOLO');
   assert.match(r?.tipo === 'NO_SE_COBRA_SOLO' ? r.motivo : '', /misma cuenta de Stripe/);
 });
+
+test('con la cuenta parada en Stripe no se promete el reintento: se dice por qué y que se cobrará al resolverse', () => {
+  const con = (cobroDelEstudio: Parameters<typeof reintentoAutomatico>[0]['cobroDelEstudio'], o: Partial<typeof base> = {}) =>
+    reintentoAutomatico({ ...base, ...o, cobroDelEstudio });
+  assert.deepEqual(con('NO_PUEDE'), {
+    tipo: 'NO_SE_COBRA_SOLO',
+    motivo: 'No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará a la mañana siguiente.',
+  });
+  assert.deepEqual(con('EN_PRUEBA'), { tipo: 'NO_SE_COBRA_SOLO', motivo: 'No se cobrará solo mientras los cobros estén en modo de prueba.' });
+  // Que Stripe no conteste, o no haberlo preguntado aún, NO es un «no»: sigue programado. Decir que no se cobrará lo
+  // metería en «marcar como cobrado» y se podría cobrar dos veces.
+  for (const sinSaber of ['PUEDE', 'SIN_RESPUESTA', null, undefined] as const) assert.deepEqual(con(sinSaber), reintentoAutomatico(base), String(sinSaber));
+  // Lo que ya impide el cobro por la clienta se sigue diciendo: es lo que hay que arreglar con ella.
+  const sinTarjeta = con('NO_PUEDE', { clienta: { stripeCustomerId: 'cus_1' } as typeof TARJETA });
+  assert.match(sinTarjeta?.tipo === 'NO_SE_COBRA_SOLO' ? sinTarjeta.motivo : '', /no tiene tarjeta/);
+});

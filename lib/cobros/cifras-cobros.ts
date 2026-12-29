@@ -82,18 +82,21 @@ export interface ResumenProximas {
   aMano: number;
   /** De ellas, las que fallarán porque la tarjeta caduca antes. */
   tarjetaCaduca: number;
+  /** De ellas, las que no se cobrarán solas porque el estudio no puede cobrar ahora (Stripe, o modo de prueba). */
+  estudioNoCobra: number;
   /** De ellas, aquellas cuyos datos de pago no se pudieron leer. */
   sinDatos: number;
 }
 
 export function resumenProximasCuotas(cuotas: readonly { importe: number; como: ComoSeCobraraLaCuota }[]): ResumenProximas {
-  const r: ResumenProximas = { n: 0, importe: 0, aMano: 0, tarjetaCaduca: 0, sinDatos: 0 };
+  const r: ResumenProximas = { n: 0, importe: 0, aMano: 0, tarjetaCaduca: 0, estudioNoCobra: 0, sinDatos: 0 };
   for (const c of cuotas) {
     if (c.como === 'NO_SE_RENUEVA') continue;
     r.n += 1;
     r.importe += c.importe;
     if (c.como === 'A_MANO') r.aMano += 1;
     else if (c.como === 'TARJETA_CADUCA') r.tarjetaCaduca += 1;
+    else if (c.como === 'STRIPE_NO_DEJA' || c.como === 'EN_PRUEBA') r.estudioNoCobra += 1;
     else if (c.como === 'NO_SE_SABE') r.sinDatos += 1;
   }
   r.importe = aCentimos(r.importe);

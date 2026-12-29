@@ -58,6 +58,11 @@ export interface ResultadoCobro {
   aviso?: 'COBRADO_SIN_PERSISTIR';
   /** El banco exige que confirme el pago la clienta (3DS): se le dice, porque reintentar no lo arregla. */
   requiereAutenticacion?: boolean;
+  /**
+   * Con `CUENTA_NO_LISTA`, cuál de las dos: Stripe dice que la cuenta del estudio no puede cobrar (lo arregla el
+   * estudio) o no ha contestado (pasajero). El código es el mismo a propósito: ninguna cuenta como intento.
+   */
+  cuentaStripe?: 'NO_PUEDE' | 'SIN_RESPUESTA';
 }
 
 const MENSAJE_PIDE_CONFIRMAR_EN_LA_APP =
@@ -201,12 +206,12 @@ export async function cobrarReciboOffSession(params: {
   const cobro = await estadoCobroCuenta(stripe, studio.stripe_account_id);
   if (cobro === 'NO_PUEDE') {
     return {
-      ok: false, errorCode: 'CUENTA_NO_LISTA',
+      ok: false, errorCode: 'CUENTA_NO_LISTA', cuentaStripe: cobro,
       error: 'La cuenta de Stripe del estudio aún no puede cobrar. Completa el onboarding en Stripe (verificación de identidad y cuenta bancaria).',
     };
   }
   if (cobro === 'SIN_RESPUESTA') {
-    return { ok: false, error: 'No se pudo verificar la cuenta de Stripe del estudio (¿desconectada?).', errorCode: 'CUENTA_NO_LISTA' };
+    return { ok: false, error: 'No se pudo verificar la cuenta de Stripe del estudio (¿desconectada?).', errorCode: 'CUENTA_NO_LISTA', cuentaStripe: cobro };
   }
 
   const amountCents = Math.round(recibo.importe * 100);

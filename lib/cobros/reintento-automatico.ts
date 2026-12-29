@@ -5,7 +5,8 @@
 //   · pasa una vez al día (`PASADA_COBRO_AUTOMATICO_UTC`) y coge los PENDIENTE
 //     con `proximo_reintento` vencido en ese momento: uno programado para
 //     después de esa hora espera a la pasada del día siguiente;
-//   · solo en estudios con Stripe conectado;
+//   · solo en estudios con Stripe conectado, y solo si Stripe deja cobrar a esa
+//     cuenta y el estudio no está en modo de prueba: si no, la pasada lo salta;
 //   · con la regla de cuota de siempre (`puedeIntentarCobro`, vía AUTOMATICO):
 //     cuota congelada, cancelada sin «seguir reintentando» o marcada «sin
 //     reintentos» → no se cobra sola;
@@ -54,6 +55,17 @@ export interface PagoGuardadoDeLaClienta {
   tarjetaExpAnio?: number | null;
 }
 
+/** Lo que contesta `/api/cobros/cobro-automatico`: lo mismo que mira la pasada antes de cobrar. */
+export type CobroDelEstudio = 'PUEDE' | 'NO_PUEDE' | 'EN_PRUEBA' | 'SIN_RESPUESTA';
+
+/**
+ * El estudio no puede cobrar ahora con lo guardado, sea quien sea el cliente. Sin respuesta (o sin haber preguntado
+ * todavía) NO es un «no»: lo programado sigue programado, y decir que no se cobrará llevaría a cobrarlo dos veces.
+ */
+export function estudioNoPuedeCobrar(c: CobroDelEstudio | null | undefined): c is 'NO_PUEDE' | 'EN_PRUEBA' {
+  return c === 'NO_PUEDE' || c === 'EN_PRUEBA';
+}
+
 export type ReintentoAutomatico =
   /** Lo cobra la pasada de `cuando`, con su tarjeta o por domiciliación (Stripe). */
   | { tipo: 'SE_COBRA_SOLO'; cuando: Date; metodo: 'TARJETA' | 'SEPA' }
@@ -67,6 +79,8 @@ export function reintentoAutomatico(p: {
   /** La cuota del recibo, o `null` si no tiene (matrícula, venta suelta…). */
   cuota: { estado: string } | null;
   estudioConStripe: boolean;
+  /** Si la pasada puede cobrar en este estudio. Sin él, aún no se sabe. */
+  cobroDelEstudio?: CobroDelEstudio | null;
   /** `null` si sus datos de pago no se han podido leer (o no los ve este rol). */
   clienta: PagoGuardadoDeLaClienta | null;
   ahora: Date;
@@ -103,6 +117,15 @@ export function reintentoAutomatico(p: {
   });
   if (!metodo.ok || !clienta.stripeCustomerId) {
     return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'No se cobrará solo: no tiene tarjeta ni domiciliación guardadas.' };
+  }
+  if (estudioNoPuedeCobrar(p.cobroDelEstudio)) {
+    // Se dice también que se cobrará al arreglarlo: quien lo cobre a mano tiene que marcarlo.
+    return {
+      tipo: 'NO_SE_COBRA_SOLO',
+      motivo: p.cobroDelEstudio === 'EN_PRUEBA'
+        ? 'No se cobrará solo mientras los cobros estén en modo de prueba.'
+        : 'No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará a la mañana siguiente.',
+    };
   }
   const cuando = pasadaQueLoCoge(new Date(recibo.proximoReintento), ahora);
   if (metodo.metodo === 'TARJETA'

@@ -192,6 +192,8 @@ export const EVENTOS = {
   AUTOMATIZACION_DISPARADA: 'automatizacion.disparada',
   // Sistema: cosas que rompen el negocio y exigen acción de la dueña.
   SISTEMA_STRIPE_DESCONECTADO: 'sistema.stripe_desconectado',
+  // Sigue conectada, pero Stripe no la deja cobrar (verificación a medias o cuenta restringida).
+  SISTEMA_STRIPE_NO_COBRA: 'sistema.stripe_no_cobra',
   SISTEMA_EMAIL_FALLIDO: 'sistema.email_fallido',
   // API pública: un webhook del estudio (su programa de contabilidad) que no
   // consigue entregar, que Tentare ha desactivado, o que vuelve a funcionar

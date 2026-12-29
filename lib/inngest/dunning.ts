@@ -17,6 +17,7 @@ import { barrerConfirmacionesPendientes } from '@/lib/billing/confirmacion-pago'
 import { guardarCaducidadTarjeta } from '@/lib/billing/caducidad-tarjeta';
 import { dunningPuedeCobrarPenalizacion, penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { plazoParadoPorPrueba } from '@/lib/payments/modo-prueba';
+import { emitirStripeNoCobra } from '@/lib/notifications/emit';
 import {
   desprogramarReciboDePenalizacion, leerPenalizacionDelRecibo, seguirPenalizacionAlRecibo,
 } from '@/lib/billing/penalizacion-recibo-server';
@@ -185,6 +186,7 @@ export const procesarDunningEstudio = inngest.createFunction(
     });
 
     let cobrados = 0, enCurso = 0, reprogramados = 0, fallidos = 0, omitidos = 0;
+    let stripeNoDeja = 0, stripeNoContesta = 0;
 
     for (let i = 0; i < recibos.length; i++) {
       const r = recibos[i] as { id: string; socio_id: string };
@@ -247,7 +249,7 @@ export const procesarDunningEstudio = inngest.createFunction(
         // la MISMA Idempotency-Key (`-i{n}`) y Stripe deduplica — si el cargo
         // original entró y solo se perdió la respuesta, devuelve aquel
         // `succeeded` en vez de cobrar otra vez.
-        return { tipo: 'omitido' as const, errorCode: cobro.errorCode };
+        return { tipo: 'omitido' as const, errorCode: cobro.errorCode, cuentaStripe: cobro.cuentaStripe };
       });
 
       // Su penalización refleja cómo ha quedado el recibo (cobrado → COBRADA,
@@ -266,7 +268,28 @@ export const procesarDunningEstudio = inngest.createFunction(
 
       if (res.tipo === 'cobro') { if (res.status === 'processing') enCurso++; else cobrados++; }
       else if (res.tipo === 'fallo') { if (res.estado === 'FALLIDO') fallidos++; else reprogramados++; }
-      else omitidos++;
+      else {
+        omitidos++;
+        const cuenta = 'cuentaStripe' in res ? res.cuentaStripe : undefined;
+        if (cuenta === 'NO_PUEDE') stripeNoDeja++;
+        else if (cuenta === 'SIN_RESPUESTA') stripeNoContesta++;
+      }
+    }
+
+    // La cuenta de Stripe del estudio no ha dejado cobrar. Como no cuenta como intento, el recibo seguía «en marcha»
+    // y nadie se enteraba. Si Stripe dice que no puede, se avisa a la propietaria (una vez por semana: ver el
+    // emisor). Si no contesta, solo a nosotros: suele ser pasajero y el estudio no puede hacer nada. Un step para
+    // las dos cosas, y ninguno los días normales. No lanza: avisar no puede tumbar lo que viene detrás.
+    if (stripeNoDeja > 0 || stripeNoContesta > 0) {
+      await step.run('aviso-stripe-no-cobra', async () => {
+        if (stripeNoContesta > 0) {
+          Sentry.captureMessage('[dunning] Stripe no contesta por la cuenta del estudio: cobros de hoy sin hacer', {
+            level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, cobros: stripeNoContesta },
+          });
+        }
+        if (stripeNoDeja > 0) await emitirStripeNoCobra({ studioId, cobros: stripeNoDeja, ahoraISO: nowISO });
+        return null;
+      });
     }
 
     // Backstop de reconciliación SEPA: un recibo EN_CURSO espera al webhook
@@ -351,6 +374,6 @@ export const procesarDunningEstudio = inngest.createFunction(
       return rellenadas;
     });
 
-    return { studioId, candidatos: recibos.length, cobrados, enCurso, reprogramados, fallidos, omitidos, sepaReconciliados, sepaSiguenEnCurso, caducidadesRellenadas };
+    return { studioId, candidatos: recibos.length, cobrados, enCurso, reprogramados, fallidos, omitidos, stripeNoDeja, stripeNoContesta, sepaReconciliados, sepaSiguenEnCurso, caducidadesRellenadas };
   },
 );

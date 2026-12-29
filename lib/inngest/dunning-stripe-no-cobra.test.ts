@@ -1,0 +1,155 @@
+import { test, before, after, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { registerHooks } from 'node:module';
+import type { AddressInfo } from 'node:net';
+
+// El cobro diario DE VERDAD (`procesarDunningEstudio`, con `cobrarReciboOffSession` y el motor de avisos) cuando Stripe
+// no deja cobrar a la cuenta del estudio. Lo simulado es la base (en memoria) y Stripe (un servidor de este ordenador):
+// no sale nada, ni cobros ni correos.
+
+type Fila = Record<string, unknown>;
+type Arnes = typeof import('../billing/stripe-mock-arnes.ts');
+type Resultado = { cobrados: number; omitidos: number; stripeNoDeja: number; stripeNoContesta: number };
+
+const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[] };
+g.__sentry = [];
+const SENTRY = `data:text/javascript,${encodeURIComponent(`
+  export const captureMessage = (mensaje, o) => { globalThis.__sentry.push({ mensaje, extra: o?.extra ?? {} }); };
+  export const captureException = (e) => { globalThis.__sentry.push({ mensaje: 'excepción: ' + e?.message, extra: {} }); };`)}`;
+registerHooks({ resolve: (e, c, sig) => (e === '@sentry/nextjs' ? { url: SENTRY, shortCircuit: true } : sig(e, c)) });
+
+let cuenta: 'puede' | 'no puede' | 'no contesta' = 'puede';
+const stripe = createServer((q, r) => {
+  const dar = (estado: number, cuerpo: unknown) => { r.writeHead(estado, { 'content-type': 'application/json' }); r.end(JSON.stringify(cuerpo)); };
+  q.resume().on('end', () => {
+    if (q.url!.startsWith('/v1/accounts/')) {
+      if (cuenta === 'no contesta') return dar(500, { error: { type: 'api_error', message: 'sin servicio' } });
+      return dar(200, { id: 'acct_prueba', object: 'account', charges_enabled: cuenta === 'puede' });
+    }
+    if (q.method === 'POST' && q.url === '/v1/payment_intents') {
+      return dar(200, { id: 'pi_prueba', object: 'payment_intent', status: 'succeeded', livemode: false, amount: 6900, amount_received: 6900, currency: 'eur', latest_charge: 'ch_prueba', metadata: {} });
+    }
+    dar(200, { object: 'list', data: [] });
+  });
+});
+
+let arnes: Arnes;
+let trabajo: { fn: (c: unknown) => Promise<Resultado> };
+before(async () => {
+  await new Promise<void>(ok => stripe.listen(0, '127.0.0.1', ok));
+  process.env.STRIPE_MOCK_PORT = String((stripe.address() as AddressInfo).port);
+  delete process.env.CRON_SECRET; // sin él, el motor no intenta entregar push ni correo
+  arnes = await import('../billing/stripe-mock-arnes.ts');
+  await arnes.arrancarArnes();
+  trabajo = (await import('./dunning.ts')).procesarDunningEstudio as never;
+});
+after(() => { mock.timers.reset(); stripe.close(); });
+beforeEach(() => { arnes.reiniciar(); g.__sentry.length = 0; cuenta = 'puede'; });
+
+const ESTUDIO = 'studio-arnes';
+/** Un estudio con `n` cuotas que tocan hoy, todas con tarjeta guardada. */
+function estudioCon(n: number) {
+  const cada = <T>(f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
+  const db = arnes.baseEnMemoria({
+    studios: [{ id: ESTUDIO, slug: 'arnes', nombre: 'Estudio de prueba', stripe_account_id: 'acct_prueba', owner_auth_user_id: 'u-propietaria', email: 'estudio@example.com', suspendido_en: null }],
+    planes_tarifa: [{ id: 'cuota', studio_id: ESTUDIO, nombre: 'Cuota', tipo: 'MENSUAL', precio: 69 }],
+    socios: cada(i => ({ id: `s${i}`, studio_id: ESTUDIO, nombre: `Cliente ${i}`, email: `s${i}@example.com`, activo: true, borrado_en: null, stripe_customer_id: `cus_${i}`, stripe_payment_method_id: `pm_${i}`, tarjeta_exp_mes: 1, tarjeta_exp_anio: 2030, metodo_pago_preferido: 'TARJETA' })),
+    suscripciones: cada(i => ({ id: `c${i}`, studio_id: ESTUDIO, socio_id: `s${i}`, plan_id: 'cuota', estado: 'ACTIVA', fecha_fin: '2027-02-28', planes_tarifa: { tipo: 'MENSUAL' } })),
+    recibos: cada(i => ({ id: `r${i}`, studio_id: ESTUDIO, socio_id: `s${i}`, suscripcion_id: `c${i}`, concepto: 'Cuota', importe: 69, estado: 'PENDIENTE', es_renovacion: true, intentos_reintento: 0, proximo_reintento: '2027-03-01T00:00:00Z', fecha_vencimiento: '2027-03-01' })),
+  }, {}, { unicos: { notification: ['studio_id', 'dedup_key'] } }); // el índice uq_notification_dedup
+  arnes.usarBase(db);
+  const avisos = () => ((db.tablas.notification ?? []) as Fila[]).filter(f => f.event_type === 'sistema.stripe_no_cobra');
+  const recibos = () => (db.tablas.recibos as Fila[]).map(r => [r.estado, r.intentos_reintento]);
+  return { db, avisos, recibos };
+}
+
+/** La pasada de un día. Lo que devuelve cada paso viaja como JSON, igual que en Inngest. */
+async function pasada(dia: string) {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: Date.parse(`${dia}T08:30:00Z`) });
+  const pasos: string[] = [];
+  const run = async (id: string, f: () => Promise<unknown>) => { pasos.push(id); return JSON.parse(JSON.stringify(await f() ?? null)); };
+  const fin = await trabajo.fn({ event: { data: { studioId: ESTUDIO, nowISO: `${dia}T08:30:00.000Z` } }, step: { run, sendEvent: async () => {} } });
+  assert.deepEqual(arnes.fueraDeLocal(), [], 'nada sale de este ordenador');
+  return { fin, avisa: pasos.includes('aviso-stripe-no-cobra') };
+}
+const cobrosPedidos = () => arnes.peticiones('POST', '/v1/payment_intents').length;
+const deDunning = () => g.__sentry.filter(s => s.mensaje.startsWith('[dunning] Stripe no contesta'));
+
+test('la cuenta puede cobrar: cobra y ni avisa ni gasta un paso de más', async () => {
+  const e = estudioCon(1);
+  const { fin, avisa } = await pasada('2027-03-03');
+  assert.deepEqual([fin.cobrados, fin.omitidos, fin.stripeNoDeja, fin.stripeNoContesta, avisa], [1, 0, 0, 0, false]);
+  assert.equal(cobrosPedidos(), 1);
+  assert.deepEqual([e.avisos(), deDunning()], [[], []]);
+});
+
+test('Stripe dice que no puede: un aviso a la propietaria con cuántos cobros, y ningún intento gastado', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(3);
+  const { fin } = await pasada('2027-03-03');
+  assert.deepEqual([fin.cobrados, fin.omitidos, fin.stripeNoDeja], [0, 3, 3]);
+  assert.equal(cobrosPedidos(), 0);
+  assert.deepEqual(e.recibos(), [['PENDIENTE', 0], ['PENDIENTE', 0], ['PENDIENTE', 0]]);
+  const [aviso, ...mas] = e.avisos();
+  assert.equal(mas.length, 0);
+  assert.deepEqual([aviso.recipient_role, aviso.recipient_user_id, aviso.priority, aviso.deep_link], ['PROPIETARIO', 'u-propietaria', 'CRITICA', '/configuracion/payments']);
+  assert.equal(aviso.body, 'Cobros automáticos sin hacer hoy: 3. Entra a ver qué le pasa a tu cuenta de Stripe. Cuando esté resuelto, se cobrará solo a la mañana siguiente.');
+  assert.deepEqual(deDunning(), []);
+});
+
+test('sigue igual: ni al día siguiente ni el domingo se repite; el lunes, otro', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(1);
+  const total = [];
+  for (const dia of ['2027-03-03', '2027-03-04', '2027-03-07', '2027-03-08']) { await pasada(dia); total.push(e.avisos().length); }
+  assert.deepEqual(total, [1, 1, 1, 2]);
+});
+
+test('se arregla: se cobra una sola vez en la pasada siguiente, sin otro aviso', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(1);
+  await pasada('2027-03-03');
+  cuenta = 'puede';
+  assert.equal((await pasada('2027-03-04')).fin.cobrados, 1);
+  await pasada('2027-03-05');
+  assert.equal(cobrosPedidos(), 1);
+  assert.equal(e.avisos().length, 1);
+});
+
+test('Stripe no contesta: al estudio no se le dice nada; nos enteramos nosotros, una vez por pasada', async () => {
+  cuenta = 'no contesta';
+  const e = estudioCon(3);
+  const { fin } = await pasada('2027-03-03');
+  assert.deepEqual([fin.omitidos, fin.stripeNoDeja, fin.stripeNoContesta, cobrosPedidos()], [3, 0, 3, 0]);
+  assert.deepEqual(e.avisos(), []);
+  assert.deepEqual(deDunning().map(s => s.extra), [{ studioId: ESTUDIO, cobros: 3 }]);
+});
+
+test('sin nada que cobrar hoy no se avisa, aunque la cuenta no pueda', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(0);
+  const { avisa } = await pasada('2027-03-03');
+  assert.deepEqual([avisa, e.avisos()], [false, []]);
+});
+
+test('un cobro que se salta por otra cosa (sin tarjeta) no avisa de Stripe', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(1);
+  Object.assign((e.db.tablas.socios as Fila[])[0], { stripe_payment_method_id: null });
+  const { fin } = await pasada('2027-03-03');
+  assert.deepEqual([fin.omitidos, fin.stripeNoDeja, e.avisos()], [1, 0, []]);
+});
+
+test('si el aviso no se puede guardar, el trabajo termina igual', async () => {
+  cuenta = 'no puede';
+  const e = estudioCon(2);
+  e.db.fallarSiguienteEscritura('notification', 'insert');
+  const { fin } = await pasada('2027-03-03');
+  assert.equal(fin.stripeNoDeja, 2);
+  assert.deepEqual(e.avisos(), []);
+  // Y como no quedó guardado, la pasada siguiente sí lo manda.
+  await pasada('2027-03-04');
+  assert.equal(e.avisos().length, 1);
+});
