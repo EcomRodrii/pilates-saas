@@ -21,6 +21,10 @@ export default function Contenido() {
 
       <AyudaPaso numero={2} titulo="Completa la verificación de Stripe">
         <p>Datos de tu negocio y cuenta bancaria: es el proceso estándar de Stripe, no un formulario propio de Tentare.</p>
+        <p>
+          Stripe puede pedirte algo más adelante y, mientras tanto, no dejarte cobrar. Entonces los cobros automáticos
+          se paran, sin contar como intento fallido: te avisamos y, cuando lo resuelvas, se intentan a la mañana siguiente.
+        </p>
       </AyudaPaso>
 
       <AyudaResultado>

@@ -2,13 +2,14 @@
 
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CreditCard, Landmark, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CreditCard, Landmark, Plus } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeVerAuditoriaFinanciera } from '@/lib/permisos';
-import { aCentimos, importeEnCurso } from '@/lib/billing/situacion-recibo';
 import { agruparDeudas } from '@/lib/cobros/deudas';
-import { cobradoEnTramo, mismoTramoAnterior, textoDeLaComparacion, tramoVisible } from '@/lib/cobros/lo-cobrado';
+import { ResumenCobrosMovil, useResumenCobros } from '@/components/cobros/resumen-cobros';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { PageHeader } from '@/components/ui/page-header';
 import { MenuAcciones } from '@/components/ui/menu-acciones';
@@ -63,6 +64,8 @@ export default function Cobros() {
   // Panel nuevo (interruptor `panelNuevo`): cifras de colores arriba, la lista en su
   // tarjeta y, debajo, la gráfica y «Próximas cuotas». Apagado, todo como siempre.
   const panelNuevo = usePanelNuevo();
+  // En el teléfono: pendiente y cobrado como dos cifras que se tocan, en vez de la línea o las tarjetas del ordenador.
+  const enMovil = useCoincideMedio('(max-width: 767.98px)');
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
@@ -147,7 +150,7 @@ export default function Cobros() {
       <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if (t !== 'historial' || verHistorial) setTab(t); }} /></Suspense>
       <PageHeader
         title="Cobros"
-        description={panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
+        description={enMovil ? undefined : panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
         actions={panelNuevo ? (
           <div className="flex items-center gap-2">
             {datos.estudioHaceRemesas && (
@@ -191,9 +194,34 @@ export default function Cobros() {
         )}
       />
 
+      {/* Sin esto, los «Se reintenta sola» desaparecen de la lista sin que nadie diga por qué. */}
+      {datos.cobroDelEstudio === 'NO_PUEDE' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Stripe no deja cobrar a la cuenta del estudio.</b> Nada se cobrará solo hasta que se resuelva; lo que te paguen en mano sí puedes apuntarlo.
+            {rol === 'PROPIETARIO' && <>{' '}<Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Ver qué pasa</Link></>}
+          </p>
+        </div>
+      )}
+      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago.
+          El enlace va a Payments, que le pregunta a Stripe: la tarjeta de Conexiones dice «Conectado» con solo tener cuenta. */}
+      {datos.cobroDelEstudio === 'SIN_ACCESO' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer. Si te pagan en mano, apúntalo para que no se cobre otra vez después.{' '}
+            {rol === 'PROPIETARIO'
+              ? <><Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Revisa la conexión</Link>: si sale conectada, o si algún pago no te deja apuntarlo, escríbenos.</>
+              : 'La conexión la revisa el propietario; si algún pago no te deja apuntarlo, escríbenos.'}
+          </p>
+        </div>
+      )}
+
       <DecisionesPendientes en="/cobros" />
 
-      {panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
+      {enMovil ? <ResumenCobrosMovil datos={datos} activa={tab} onVer={irA} />
+        : panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
 
       {/* `max-w-full` + scroll: en un móvil de 375 px las cuatro no caben. */}
       <nav ref={secciones} data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
@@ -256,23 +284,7 @@ export default function Cobros() {
 
 /** La línea que responde a las dos preguntas: quién me debe y cuánto he cobrado. */
 function LineaResumen({ datos }: { datos: DatosCobros }) {
-  const { recibos } = useStudio();
-  const r = useMemo(() => {
-    const grupos = agruparDeudas(recibos, id => !!datos.socioDe(id));
-    const enElBanco = aCentimos(recibos.reduce((t, x) => t + importeEnCurso(x), 0));
-    const mes = tramoVisible('MES', datos.hoy, datos.hoy)!;
-    const anterior = mismoTramoAnterior('MES', mes);
-    const cobrado = cobradoEnTramo(recibos, mes).neto;
-    return {
-      deben: aCentimos(grupos.reduce((t, g) => t + g.total, 0)),
-      clientas: grupos.length,
-      enElBanco,
-      cobrado,
-      diferencia: anterior ? Math.round((cobrado - cobradoEnTramo(recibos, anterior).neto) * 100) / 100 : null,
-      comparacion: textoDeLaComparacion('MES', mes, datos.hoy),
-      nombreMes: new Date(`${datos.hoy}T12:00:00Z`).toLocaleDateString('es-ES', { month: 'long', timeZone: 'UTC' }),
-    };
-  }, [recibos, datos]);
+  const r = useResumenCobros(datos);
 
   return (
     <span data-tour="cobros-resumen" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px] text-foreground" data-testid="linea-resumen-cobros">

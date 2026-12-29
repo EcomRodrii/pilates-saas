@@ -76,6 +76,8 @@ export function comoSeLePuedeCobrar(p: {
   /** `null` si sus datos de pago no se han podido leer. */
   clienta: DatosDePagoDeLaClienta | null;
   estudioConStripe: boolean;
+  /** Stripe no deja cobrar al estudio (`estudioNoPuedeCobrar`): no se ofrece cobrar sin ella, que fallaría. */
+  estudioNoCobra?: boolean;
   /** El estudio tiene acreedor, IBAN y titular de remesas. */
   estudioHaceRemesas: boolean;
   /** ¿Han llegado ya los mandatos? (vienen en una segunda carga) */
@@ -97,7 +99,7 @@ export function comoSeLePuedeCobrar(p: {
     sepa_mandate_id: c.sepaMandateId ?? null,
   });
   let online: { metodo: 'TARJETA' | 'SEPA'; boton: string } | null = null;
-  if (p.estudioConStripe && c.stripeCustomerId && metodo.ok) {
+  if (p.estudioConStripe && !p.estudioNoCobra && c.stripeCustomerId && metodo.ok) {
     if (metodo.metodo === 'SEPA') online = { metodo: 'SEPA', boton: 'Cobrar por su domiciliación' };
     else if (tarjeta && !tarjeta.caducada) online = { metodo: 'TARJETA', boton: `Cobrar con su tarjeta${tarjeta.nombre === 'Link' ? ' (Link)' : c.tarjetaUltimos4 ? ` ··${c.tarjetaUltimos4}` : ''}` };
   }

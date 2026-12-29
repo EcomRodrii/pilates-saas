@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
-import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
+import { estadoCobroCuenta, stripeNiegaElAcceso } from '@/lib/billing/cuenta-puede-cobrar';
 import { marcarPendienteConfirmar } from '@/lib/billing/confirmacion-pago';
 import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
 import { penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
@@ -58,6 +58,12 @@ export interface ResultadoCobro {
   aviso?: 'COBRADO_SIN_PERSISTIR';
   /** El banco exige que confirme el pago la clienta (3DS): se le dice, porque reintentar no lo arregla. */
   requiereAutenticacion?: boolean;
+  /**
+   * Con `CUENTA_NO_LISTA`, cuál de las tres: Stripe dice que la cuenta del estudio no puede cobrar (lo arregla el
+   * estudio), no nos da acceso a ella (403: el estudio lo retiró y no nos enteramos, o nuestra clave no es la buena) o
+   * no ha contestado (pasajero). El código es el mismo a propósito: ninguna cuenta como intento.
+   */
+  cuentaStripe?: 'NO_PUEDE' | 'SIN_ACCESO' | 'SIN_RESPUESTA';
 }
 
 const MENSAJE_PIDE_CONFIRMAR_EN_LA_APP =
@@ -198,15 +204,18 @@ export async function cobrarReciboOffSession(params: {
   // Verifica que la cuenta conectada del estudio PUEDE cobrar antes de intentarlo.
   // Si el onboarding de Stripe está a medias (charges_enabled=false) o la cuenta
   // se desconectó, el cargo fallaría con un error críptico; mejor avisar claro.
-  const cobro = await estadoCobroCuenta(stripe, studio.stripe_account_id);
+  let sinAcceso = false;
+  const cobro = await estadoCobroCuenta(stripe, studio.stripe_account_id, {
+    siFalla: e => { sinAcceso = stripeNiegaElAcceso(e); },
+  });
   if (cobro === 'NO_PUEDE') {
     return {
-      ok: false, errorCode: 'CUENTA_NO_LISTA',
+      ok: false, errorCode: 'CUENTA_NO_LISTA', cuentaStripe: cobro,
       error: 'La cuenta de Stripe del estudio aún no puede cobrar. Completa el onboarding en Stripe (verificación de identidad y cuenta bancaria).',
     };
   }
   if (cobro === 'SIN_RESPUESTA') {
-    return { ok: false, error: 'No se pudo verificar la cuenta de Stripe del estudio (¿desconectada?).', errorCode: 'CUENTA_NO_LISTA' };
+    return { ok: false, error: 'No se pudo verificar la cuenta de Stripe del estudio (¿desconectada?).', errorCode: 'CUENTA_NO_LISTA', cuentaStripe: sinAcceso ? 'SIN_ACCESO' : cobro };
   }
 
   const amountCents = Math.round(recibo.importe * 100);

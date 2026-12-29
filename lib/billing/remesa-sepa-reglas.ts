@@ -276,7 +276,7 @@ export type MotivoFueraDeRemesa =
   | 'PAGO_UNICO';
 
 const DETALLE_COBRO_EN_MARCHA: Record<ColumnaCobroEnMarcha, string> = {
-  proximo_reintento: 'se cobra solo con su tarjeta o domiciliación',
+  proximo_reintento: 'tiene programado el cobro automático con su tarjeta o domiciliación',
   stripe_payment_intent_id: 'tiene un cargo de Stripe en marcha',
   checkout_session_id: 'tiene abierto un pago online',
   cobro_mostrador_pi: 'se está cobrando en el mostrador',
