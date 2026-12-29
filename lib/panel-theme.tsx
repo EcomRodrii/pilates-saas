@@ -8,6 +8,7 @@ import { fetchThemePublicado } from '@/lib/api-client';
 // desde ahí bundlaría zod en las 22.
 import { ID_ANFITRION_PANEL } from '@/lib/panel-portal';
 import { variablesDeMarca, VARIABLES_DE_MARCA } from '@/lib/panel-marca';
+import { enTelefono } from '@/lib/gestion/direcciones';
 import type { ThemeConfig } from '@/lib/theme-schema';
 
 const DARK_KEY = 'panel-dark-mode';
@@ -36,6 +37,9 @@ export function usePanelTheme(): PanelThemeValue {
 // defecto del Brand System (`.marca-panel`, app/globals.css). Ver lib/panel-marca.ts.
 function aplicarMarca(el: HTMLElement, theme: ThemeConfig, dark: boolean) {
   for (const v of VARIABLES_DE_MARCA) el.style.removeProperty(v);
+  // El panel en el teléfono, o dentro de la app (también en un iPad), es Tentare Manager: con su identidad, nunca con el
+  // color del estudio. Se decide por el dispositivo y no por el ancho: al girarlo sigue siendo Manager.
+  if (enTelefono()) return;
   const vars = variablesDeMarca(theme, dark);
   if (vars) for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
 }
