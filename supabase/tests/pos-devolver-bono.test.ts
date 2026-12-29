@@ -163,3 +163,31 @@ test('cuota devuelta con su renovación a medias: reactivarla no crea un segundo
     assert.match(r.error?.message ?? '', /REVISAR_PAGO/, estado);
   }
 }));
+
+test('cuota vendida por error, cancelada y cobrada otra vez el mismo día: la primera venta sí se devuelve', () => conEstudio(async (studio) => {
+  for (const como of ['venta', 'recibo'] as const) {
+    const v = await vendido(studio, 'cuota');
+    const primera = bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId).select('fecha_fin').single(), 'baja a mano');
+    const buena = idUnico('sus');
+    const entregar = async () => bien(await admin.from('suscripciones').insert({ id: buena, studio_id: studio.studioId, socio_id: v.socioId, plan_id: v.planId, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: primera.fecha_fin }), 'la buena');
+    if (como === 'venta') {
+      // La mensual no se vuelve a vender en la Caja con el periodo pagado (PERIODO_YA_PAGADO); la trimestral, sí.
+      bien(await admin.from('planes_tarifa').update({ periodicidad_meses: 3 }).eq('id', v.planId), 'trimestral');
+      const venta = idUnico('vpos');
+      bien(await admin.rpc('registrar_venta_pos', {
+        p_venta_id: venta, p_studio_id: studio.studioId, p_socio_id: v.socioId, p_lineas: [{ tipo: 'PLAN', referenciaId: v.planId, cantidad: 1 }],
+        p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'EFECTIVO', p_caja_id: null,
+        p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: 69, p_idempotencia_clave: null, p_estado_inicial: 'PAGADA', p_notas: null,
+      }), 'su venta');
+      await entregar();
+      bien(await admin.from('ventas_pos_lineas').update({ suscripcion_id: buena }).eq('venta_id', venta).eq('tipo', 'PLAN'), 'su línea');
+    } else {
+      await entregar();
+      bien(await admin.from('recibos').insert({ id: `rec-${buena}`, studio_id: studio.studioId, socio_id: v.socioId, suscripcion_id: buena, concepto: 'Cuota', importe: 69, estado: 'COBRADO', fecha_vencimiento: dia(0), fecha_cobro: dia(0) }), 'su recibo');
+    }
+    bien(await v.devolver(true), `cálculo previo (${como})`);
+    bien(await v.devolver(false), `devolución (${como})`);
+    const quedan = bien(await admin.from('suscripciones').select('id, estado').in('id', [v.susId, buena]), 'quedan');
+    assert.deepEqual(Object.fromEntries(quedan.map((s) => [s.id, s.estado])), { [v.susId]: 'CANCELADA', [buena]: 'ACTIVA' }, como);
+  }
+}));

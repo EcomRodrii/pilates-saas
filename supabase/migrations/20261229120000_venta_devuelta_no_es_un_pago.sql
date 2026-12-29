@@ -5,7 +5,8 @@
 -- 2. Una compra renovada se paga con otro recibo: devolver la venta original anulaba también lo pagado después. Se rechaza,
 --    en el cálculo previo (antes de devolver el dinero) y al apuntarla.
 -- 3. La cuota que sustituye a otra (`sus-camb-<id>`, `sus-renov-<id>`, o la misma tarifa dada otra vez) hereda el periodo de la
---    que se vendió: devolver esa venta dejaba la nueva activa sin pagar. Se rechaza igual, en los dos momentos.
+--    que se vendió: devolver esa venta dejaba la nueva activa sin pagar. Se rechaza igual, en los dos momentos. Si la nueva
+--    se cobró aparte (su venta o su recibo), la primera sí se devuelve.
 -- 4. La cuota devuelta conservaba su fecha de fin, y renovarla sumaba el periodo nuevo detrás del que se devolvió. Se queda
 --    sin fecha, como al deshacer la entrega de un recibo: si vuelve, su periodo cuenta desde el día en que lo paga.
 --    Si ya tiene a medias el recibo de esa vuelta, reactivarla no crea otro: se revisa ese antes.
@@ -43,7 +44,12 @@ begin
        || E'                       WHERE o.id = v_rec.suscripcion_id AND o.studio_id = p_studio_id AND pt.tipo = ''MENSUAL''\n'
        || E'                         AND (n.id IN (''sus-camb-'' || o.id, ''sus-renov-'' || o.id)\n'
        || E'                              OR (o.estado = ''CANCELADA'' AND n.estado IN (''ACTIVA'', ''PAUSADA'')\n'
-       || E'                                  AND n.socio_id = o.socio_id AND n.plan_id = o.plan_id AND n.fecha_fin = o.fecha_fin))) THEN\n'
+       || E'                                  AND n.socio_id = o.socio_id AND n.plan_id = o.plan_id AND n.fecha_fin = o.fecha_fin\n'
+       || E'                                  AND NOT EXISTS (SELECT 1 FROM public.ventas_pos_lineas l\n'
+       || E'                                                   WHERE l.studio_id = n.studio_id AND l.suscripcion_id = n.id AND l.devuelta_cantidad < l.cantidad)\n'
+       || E'                                  AND NOT EXISTS (SELECT 1 FROM public.recibos r\n'
+       || E'                                                   WHERE r.studio_id = n.studio_id AND r.suscripcion_id = n.id AND r.importe > 0\n'
+       || E'                                                     AND r.es_renovacion IS NOT TRUE AND r.estado NOT IN (''ANULADO'', ''DEVUELTO''))))) THEN\n'
        || E'          v_bloqueo := ''COMPRA_CAMBIADA:'' || v_rec.nombre;\n'
        || E'        END IF;\n'
        || E'      END IF;\n'
@@ -67,7 +73,12 @@ begin
        || E'                       WHERE o.id = v_rec.suscripcion_id AND o.studio_id = p_studio_id AND pt.tipo = ''MENSUAL''\n'
        || E'                         AND (n.id IN (''sus-camb-'' || o.id, ''sus-renov-'' || o.id)\n'
        || E'                              OR (o.estado = ''CANCELADA'' AND n.estado IN (''ACTIVA'', ''PAUSADA'')\n'
-       || E'                                  AND n.socio_id = o.socio_id AND n.plan_id = o.plan_id AND n.fecha_fin = o.fecha_fin))) THEN\n'
+       || E'                                  AND n.socio_id = o.socio_id AND n.plan_id = o.plan_id AND n.fecha_fin = o.fecha_fin\n'
+       || E'                                  AND NOT EXISTS (SELECT 1 FROM public.ventas_pos_lineas l\n'
+       || E'                                                   WHERE l.studio_id = n.studio_id AND l.suscripcion_id = n.id AND l.devuelta_cantidad < l.cantidad)\n'
+       || E'                                  AND NOT EXISTS (SELECT 1 FROM public.recibos r\n'
+       || E'                                                   WHERE r.studio_id = n.studio_id AND r.suscripcion_id = n.id AND r.importe > 0\n'
+       || E'                                                     AND r.es_renovacion IS NOT TRUE AND r.estado NOT IN (''ANULADO'', ''DEVUELTO''))))) THEN\n'
        || E'          RAISE EXCEPTION ''COMPRA_CAMBIADA:%'', v_rec.nombre;\n'
        || E'        END IF;\n'
        || E'        UPDATE public.suscripciones s'),

@@ -62,7 +62,7 @@ const MENSAJES: Record<Exclude<CodigoReactivar, 'ERROR'>, [number, string]> = {
   CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento: no queda plaza para reactivarla.'],
   BONO_COMBINADO_SALDO_PARCIAL: [409, 'No consta de qué actividad son las sesiones que le quedan, así que no se puede reactivar con ellas. Asígnale un bono nuevo.'],
   RECIBO_IMPAGADO: [409, 'Tiene un recibo impagado de esta suscripción (fallaron los reintentos de cobro). Cóbralo o anúlalo en Pagos antes de reactivarla.'],
-  REVISAR_PAGO: [409, 'No consta cómo se pagó su periodo actual (no tiene recibo propio ni venta cobrada). Revisa sus recibos antes: no se le cobra otra vez ni se reactiva gratis.'],
+  REVISAR_PAGO: [409, 'Tiene un recibo sin terminar o no consta cómo se pagó su periodo. Revisa sus recibos antes: no se le cobra otra vez ni se reactiva gratis.'],
 };
 
 export const FRASE_CASO: Record<CasoReactivacion, string> = {
