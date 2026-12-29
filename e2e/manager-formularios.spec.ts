@@ -150,7 +150,7 @@ for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar
     }
     // La pantalla de antes (sigue siendo la de «Cobros y recibos»), para comparar en el artefacto del CI.
     await page.goto('/clientas/soc-2?pestana=pagos');
-    await expect(page.getByRole('button', { name: 'Atrás' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Volver a su ficha' })).toBeVisible({ timeout: 60_000 });
     await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-antes-390.png', fullPage: true });
     await page.goto('/manager/clientes/soc-2');
     await gestionar.tap();
@@ -170,3 +170,43 @@ for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar
     expect(escrituras).toEqual([]);
   });
 }
+
+// Lo que la primera versión de la pantalla perdía: la clase fija tras cambiar de cuota, la pausa abierta y Reactivar.
+const cuotaDe = (id: string, estado: string) => ({ id, studio_id: STUDIO_ID, socio_id: 'soc-2', plan_id: 'pl-mensual', estado, fecha_inicio: '2026-01-01', fecha_fin: '2099-01-01', sesiones_restantes: null, stripe_subscription_id: null });
+const PAUSA = { id: 'pau-1', estado: 'ACTIVA', desde: '2026-01-01', hasta: null, finalizadaEl: null, cuotaMensual: null, cobroAutomatico: false };
+
+async function bonos(page: Page, filas: () => unknown[], pausas: unknown[] = []) {
+  await abrir(page, '/manager/hoy');
+  await page.route('**/rest/v1/suscripciones**', (r) => json(r, filas()));
+  await page.route((u) => u.pathname === '/api/socios/soc-2/pausa', (r) => json(r, { pausas, cuotaPorDefecto: null, conMetodo: false }));
+  await page.goto('/clientas/soc-2?pestana=pagos&vista=bonos');
+  await expect(page.getByTestId('gestion-bonos')).toBeVisible({ timeout: 60_000 });
+}
+
+test('bonos en el teléfono: tras cambiar de cuota sigue saliendo «¿Le das una clase fija?»', async ({ page }) => {
+  let nueva = '';
+  await page.route('**/api/suscripciones/asignar', (r) => {
+    const cuerpo = JSON.parse(r.request().postData() || '{}') as { suscripcion: { id: string }; reciboCuota: Record<string, unknown> | null };
+    nueva = cuerpo.suscripcion.id;
+    return json(r, { yaHecho: false, reciboCuota: cuerpo.reciboCuota && { ...cuerpo.reciboCuota, suscripcionId: nueva }, reciboMatricula: null, matriculaEximida: false });
+  });
+  await bonos(page, () => (nueva ? [cuotaDe('sus-2', 'CANCELADA'), cuotaDe(nueva, 'ACTIVA')] : [cuotaDe('sus-2', 'ACTIVA')]));
+  await page.getByRole('button', { name: 'Cambiar de tarifa' }).tap();
+  await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /Mensual ilimitado/ }).tap();
+  await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible({ timeout: 60_000 });
+});
+
+test('bonos en el teléfono: una pausa abierta se ve una vez y se puede cambiar y terminar', async ({ page }) => {
+  await bonos(page, () => [cuotaDe('sus-2', 'PAUSADA'), { ...cuotaDe('sus-9', 'ACTIVA'), plan_id: 'pl-bono10', sesiones_restantes: 4 }], [PAUSA]);
+  const pausa = page.getByTestId('estado-pausa');
+  await expect(pausa).toHaveCount(1);
+  await expect(pausa.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+  await expect(pausa.getByRole('button', { name: 'Terminar pausa' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-pausa-390.png', fullPage: true });
+});
+
+test('bonos en el teléfono: una cuota cancelada ofrece «Reactivar»', async ({ page }) => {
+  await bonos(page, () => [cuotaDe('sus-2', 'CANCELADA')]);
+  await expect(page.getByTestId('bono-anterior').getByRole('button', { name: 'Reactivar' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-reactivar-390.png', fullPage: true });
+});
