@@ -41,7 +41,7 @@ import { formatEuroCorto } from '@/lib/utils';
 
 export function Hoy() {
   const { sesion, prueba, sinRed, alCaducar } = useManager();
-  const ahora = useAhora();
+  const ahora = useAhora(5_000);
   const hoy = hoyISO(new Date(ahora));
   const cargar = useCallback(() => leerAgenda(sesion, hoy, hoy), [sesion, hoy]);
   const { datos, leidoEn, error, refrescar } = useLectura<ClaseGestion[]>({ sesion, que: `dia:${hoy}`, cargar, guardar: true, alCaducar });

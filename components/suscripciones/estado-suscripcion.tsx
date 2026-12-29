@@ -73,6 +73,14 @@ export function EstadoSuscripcion({
   }
 
   const texto = textoCaducidad(estado);
+  if (estado.kind === 'sin_empezar') {
+    return (
+      <div className={cn('inline-flex items-center gap-1 font-semibold', lineaCls, className)} style={{ color: TONO_COLOR.muted }}>
+        <Calendar size={12} />
+        {texto}
+      </div>
+    );
+  }
   const tono: Tono =
     estado.kind === 'bono'
       ? estado.caducado ? 'destructive' : estado.urgente ? 'warning' : 'muted'

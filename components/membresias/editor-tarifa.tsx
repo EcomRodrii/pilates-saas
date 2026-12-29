@@ -21,6 +21,7 @@ import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
   resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
   type FormularioPlan, type CampoPlan, puedeContarSinReparto, esBonoCombinado, sesionesDeFila } from '@/lib/planes/formulario';
+import { ventaAnticipadaActiva } from '@/lib/billing/inicio-servicio';
 import { Bloque, Lateral, PaginaEdicion, campoPn } from '@/components/membresias/polaris';
 
 function fmt(n: number) { return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -223,7 +224,7 @@ interface DisponibilidadPanel {
  */
 function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   form: FormularioPlan;
-  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto', v: string | boolean) => void;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto' | 'inicioServicio', v: string | boolean) => void;
   planId?: string;
   uid: string;
   visible: string | undefined;
@@ -309,6 +310,16 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
                 encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
                 mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Solo con tope semanal se cuentan 6 semanas.'}
               </p>
+              {ventaAnticipadaActiva() && form.controlaCapacidad && form.periodicidadMeses === '1' && (
+                <div className="mt-2">
+                  <label htmlFor={`${uid}-inicio-servicio`} className="text-[12px] font-medium text-foreground">Empieza a partir del (venta anticipada)</label>
+                  <input id={`${uid}-inicio-servicio`} type="date" value={form.inicioServicio} onChange={e => set('inicioServicio', e.target.value)}
+                    className="mt-1 block rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                  <p className="text-[12px] text-muted-foreground mt-0.5">
+                    Quien compre antes paga al comprar, ocupa plaza desde ese día y no puede reservar con la cuota hasta entonces. Solo se vende online hasta que llegue. Revisa la factura con tu gestoría.
+                  </p>
+                </div>
+              )}
               {/* I-117: el máximo de clases va por mes natural y el aforo por periodo de cobro; solo cuadran cobrando el día 1. */}
               {form.controlaCapacidad && studio && !studio.cobroDia1Activo && (
                 <p role="status" data-testid="aforo-sin-cobro-dia-1" className="text-[12px] text-warning mt-1">

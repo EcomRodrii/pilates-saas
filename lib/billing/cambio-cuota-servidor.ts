@@ -64,7 +64,7 @@ export async function leerCambioDeCuota(
     return x ? {
       id: x.id as string, nombre: x.nombre as string, tipo: x.tipo as string, precio: Number(x.precio),
       activo: Boolean(x.activo), ventaInterna: x.venta_interna === true, archivadoEn: (x.archivado_en as string | null) ?? null, periodicidadMeses: (x.periodicidad_meses as number | null) ?? null,
-      conReparto: x.reparto_sesiones != null,
+      conReparto: x.reparto_sesiones != null, inicioServicio: (x.inicio_servicio as string | null) ?? null,
     } : null;
   };
 

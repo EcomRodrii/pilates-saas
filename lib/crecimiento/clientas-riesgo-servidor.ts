@@ -74,7 +74,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
   const desdeContacto = new Date(ahora.getTime() - DIAS_CONTACTO * MS_DIA).toISOString();
 
   type FReserva = { socio_id: string | null; estado: string; asistencia_origen: string | null; sesiones: { inicio: string } };
-  type FSus = { socio_id: string | null; plan_id: string | null; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; baja_al_vencer: boolean | null };
+  type FSus = { socio_id: string | null; plan_id: string | null; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; baja_al_vencer: boolean | null; derechos_desde: string | null };
   type FFicha = { id: string; nombre: string | null; apellidos: string | null; excluir_de_perfilado: boolean | null };
   type FContacto = { socio_id: string | null; creado_en: string; resultado: string | null };
   type FPausa = { socio_id: string | null; desde: string; vuelve_el: string | null; finalizada_el: string | null };
@@ -88,7 +88,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
     filas<FReserva>('las reservas', (d, h) => admin.from('reservas').select('id, socio_id, estado, asistencia_origen, sesiones!inner(inicio, cancelada)')
       .eq('studio_id', studioId).in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO'])
       .eq('sesiones.cancelada', false).gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta).order('id').range(d, h)),
-    filas<FSus>('los planes de cada clienta', (d, h) => admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, baja_al_vencer')
+    filas<FSus>('los planes de cada clienta', (d, h) => admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, baja_al_vencer, derechos_desde')
       .eq('studio_id', studioId).order('id').range(d, h)),
     filas<{ id: string; tipo: TipoPlan }>('las tarifas', (d, h) => admin.from('planes_tarifa').select('id, tipo').eq('studio_id', studioId).order('id').range(d, h)),
     filas<{ desde: string; hasta: string }>('los cierres', (d, h) => admin.from('cierres_estudio').select('id, desde, hasta').eq('studio_id', studioId).order('id').range(d, h)),
@@ -158,7 +158,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
       // no la cubre más allá de sus clases, que `diasSinPlan` ya mira.
       const abierto = s.estado === 'ACTIVA' || s.estado === 'PAUSADA';
       historialPlanes.push({ inicio, fin: gastado || (!fin && !abierto) ? inicio : fin });
-      if (s.estado !== 'ACTIVA' || !tipo || gastado || (fin && fin < hoy)) continue;
+      if (s.estado !== 'ACTIVA' || !tipo || gastado || (fin && fin < hoy) || (s.derechos_desde && s.derechos_desde > hoy)) continue;
       vigentes.push({ tipo, fin, bajaAlVencer: s.baja_al_vencer === true });
     }
 

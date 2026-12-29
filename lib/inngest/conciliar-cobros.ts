@@ -1048,6 +1048,7 @@ async function entregar(
     matriculaCobradaCentimos: Number(sesion?.metadata?.matriculaCentimos ?? pi?.metadata?.matriculaCentimos ?? 0) || 0,
     // Cobro proporcional: se reconstruye lo prometido al abrir el cobro, sin recalcular.
     cicloFinISO: sesion?.metadata?.cicloFin ?? pi?.metadata?.cicloFin ?? null,
+    inicioServicioISO: sesion?.metadata?.inicioServicio ?? pi?.metadata?.inicioServicio ?? null,
     cuotaTexto: sesion?.metadata?.cuotaTexto ?? pi?.metadata?.cuotaTexto ?? null,
   };
   const entrega = await entregarPlanComprado(admin, compra);

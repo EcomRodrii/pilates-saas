@@ -19,7 +19,7 @@
 //     alumnas con una sin correo también tiene que saberlo.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const ESTADOS_QUE_NECESITAN_CORREO = ['ACTIVA', 'DE_PRUEBA', 'SIN_RENOVAR', 'PAUSADA'] as const;
+export const ESTADOS_QUE_NECESITAN_CORREO = ['ACTIVA', 'POR_EMPEZAR', 'DE_PRUEBA', 'SIN_RENOVAR', 'PAUSADA'] as const;
 
 /** Desde cuántas sin correo se avisa, sea cual sea el tamaño del estudio. */
 export const MINIMO_AVISO_SIN_CORREO = 3;

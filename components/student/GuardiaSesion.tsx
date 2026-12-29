@@ -9,6 +9,7 @@ import { debeElegirComoEntrar, hayInvitacionParaEstaSesion, useSesionInstructora
 import { alFaltarPreguntas, getPreguntasAlta, type EstadoPreguntasAltaRemoto } from '@/lib/student/preguntas-alta';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
 import { FirmaAcuerdos } from '@/components/student/FirmaAcuerdos';
+import { CargandoEntrada } from '@/components/student/acceso/EntradaEstudio';
 import { CondicionesPendientes } from '@/components/student/CondicionesPendientes';
 import { alFaltarFirma } from '@/lib/student/firma-acuerdos';
 import { enVistaPreviaDelPanel, useEnMarcoSoloMirar, useEnVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
@@ -36,8 +37,10 @@ const sinPreguntasPendientes = new Set<string>();
  * verifica el JWT y resuelve la socia con `socioAutenticado(userId, studioId)`,
  * así que sin sesión no sale ni un dato aunque alguien fuerce la pantalla.
  *
- * Mientras resuelve NO se pinta el esqueleto de la app: enseñar la pantalla
- * llena y luego mandar a acceso es peor que esperar un instante.
+ * Mientras resuelve NO se pinta la app: enseñar la pantalla llena y luego
+ * mandar a acceso es peor que esperar un instante. En una pantalla que pide
+ * ficha se espera con la marca del estudio (`CargandoEntrada`), la misma que
+ * sigue hasta «Tus datos»; en las que se miran sin ficha, con el esqueleto.
  *
  * ⚠️ Con sesión pero SIN ficha de alumna puede ser una instructora del estudio
  * (la app es la misma para las dos, decisión del 14-sep-2026). Las pantallas de
@@ -59,11 +62,12 @@ const sinPreguntasPendientes = new Set<string>();
  * Perfil…) y ve lo que vería una recién llegada, sin que nada se escriba.
  */
 export function GuardiaSesion({ children, vistaPrevia = false }: { children: ReactNode; vistaPrevia?: boolean }) {
-  const { esperando, sinConexion, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  const { esperando, miraSinFicha, sinConexion, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
   // Reservar devolvió «falta la firma de acuerdos»: se abre la firma encima y, al firmar, vuelve a lo que hacía.
   const [firma, setFirma] = useState<{ sesionId: string | null } | null>(null);
   useEffect(() => alFaltarFirma((sesionId) => setFirma({ sesionId })), []);
   if (esperando) {
+    if (!miraSinFicha) return <CargandoEntrada sinConexion={sinConexion} />;
     return (
       <div className="shell" aria-busy="true">
         <div className="page px" style={{ paddingTop: 'calc(72px + var(--safe-top))' }}>
@@ -208,5 +212,5 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
     if (nuevo.pendientes.length === 0) sinPreguntasPendientes.add(base);
     setPreguntas({ clave, estado: nuevo });
   };
-  return { sinConexion, esperando: !!esperando, conPreguntas, completarPreguntas };
+  return { sinConexion, miraSinFicha, esperando: !!esperando, conPreguntas, completarPreguntas };
 }

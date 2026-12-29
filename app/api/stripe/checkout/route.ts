@@ -25,10 +25,11 @@ import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
+import { inicioFuturo, fraseServicio, ventaAnticipadaActiva, AVISO_VENTA_ANTICIPADA_APAGADA, AVISO_SIN_PAGAR_Y_RESERVAR } from '@/lib/billing/inicio-servicio';
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
 import { totalHaCambiado } from '@/lib/billing/comprobacion-codigo';
-import { formatEuro } from '@/lib/utils';
+import { formatEuro, hoyEnEstudio } from '@/lib/utils';
 import { esSociaNueva } from '@/lib/billing/socia-nueva';
 import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
@@ -77,7 +78,7 @@ import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
-import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { caducaAntesDeLaClase, cicloInicialDe } from '@/lib/bono-logic';
 import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
@@ -497,7 +498,7 @@ export async function POST(req: NextRequest) {
     if (cerrada) return conCorsWidget(req, cerrada);
     const { data: plan, error } = await admin
       .from('planes_tarifa')
-      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones, validez_dias')
+      .select('nombre, precio, studio_id, activo, matricula, tipo, es_prueba, periodicidad_meses, sesiones, validez_dias, inicio_servicio')
       .eq('id', body.planId)
       .maybeSingle();
     if (error || !plan) {
@@ -615,7 +616,15 @@ export async function POST(req: NextRequest) {
     const entradaCuota = {
       studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
       socioId, email: socioEmail, emailVerificado, conSesion: !!body.sesionId, conRecibo: !!body.reciboId,
+      inicioISO: plan.tipo === 'MENSUAL' ? inicioFuturo(plan.inicio_servicio, hoyEnEstudio()) : null,
     };
+    const inicioServicio = entradaCuota.inicioISO;
+    if (inicioServicio && (!ventaAnticipadaActiva() || body.sesionId)) {
+      return conCorsWidget(req, NextResponse.json(
+        { error: ventaAnticipadaActiva() ? AVISO_SIN_PAGAR_Y_RESERVAR : AVISO_VENTA_ANTICIPADA_APAGADA, codigo: 'venta-anticipada' },
+        { status: 409 },
+      ));
+    }
     volverAMirarSusCuotas = () => cobroCuotaOnline(admin, entradaCuota);
     const cobroCuota = await volverAMirarSusCuotas();
     if (cobroCuota.tipo === 'rechazo') {
@@ -630,6 +639,11 @@ export async function POST(req: NextRequest) {
       metadata.cuotaTexto = cobroCuota.pr.texto;
       cuotaProrrateada = { importeCentimos: Math.round(cobroCuota.importe * 100), cicloFin: cobroCuota.pr.fechaFin };
       cuotaFrase = cobroCuota.pr.frase;
+    }
+    if (inicioServicio) {
+      metadata.inicioServicio = inicioServicio;
+      const hasta = cuotaProrrateada?.cicloFin ?? cicloInicialDe({ tipo: 'MENSUAL', sesiones: null, validezDias: null, periodicidadMeses: 1 }, inicioServicio).fechaFin as string;
+      cuotaFrase = fraseServicio(inicioServicio, hasta);
     }
     concepto = plan.nombre;
     tipoPlanCobrado = (plan.tipo as string | null | undefined) ?? null;

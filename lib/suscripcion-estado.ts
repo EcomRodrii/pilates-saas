@@ -39,6 +39,7 @@ export type EstadoSuscripcionUI =
       urgente: boolean;
     }
   | { kind: 'recurrente'; diasRenueva: number | null; urgente: boolean }
+  | { kind: 'sin_empezar'; empiezaEl: string }
   | { kind: 'pausada' }
   | { kind: 'cancelada' }
   | { kind: 'expirada' }
@@ -65,6 +66,8 @@ export function calcularEstadoSuscripcion(
   if (suscripcion.estado === 'PAUSADA') return { kind: 'pausada' };
   if (suscripcion.estado === 'CANCELADA') return { kind: 'cancelada' };
   if (suscripcion.estado === 'EXPIRADA') return { kind: 'expirada' };
+
+  if (suscripcion.derechosDesde && suscripcion.derechosDesde > hoyISO) return { kind: 'sin_empezar', empiezaEl: suscripcion.derechosDesde };
 
   const esMensual = plan.tipo === 'MENSUAL';
   if (esMensual) {
@@ -93,6 +96,7 @@ export function textoCaducidad(estado: EstadoSuscripcionUI): string | null {
     if (estado.diasCaduca === 0) return 'Caduca hoy';
     return `Caduca en ${estado.diasCaduca} día${estado.diasCaduca === 1 ? '' : 's'}`;
   }
+  if (estado.kind === 'sin_empezar') return `Empieza el ${estado.empiezaEl.slice(0, 10).split('-').reverse().join('/')}`;
   if (estado.kind === 'recurrente') {
     if (estado.diasRenueva === null) return null;
     if (estado.diasRenueva <= 0) return 'Renueva hoy';

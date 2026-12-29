@@ -11,6 +11,8 @@ import { bolsaDe, porQueNoPaga, rechazoDeBonoCombinado } from '../bolsas.ts';
 import type { Bolsa } from '../types.ts';
 
 export interface BonoMin {
+  /** Comprado y sin empezar: no cubre ninguna clase todavía. */
+  empiezaEl?: string;
   estado: string;
   creditosUsados: number;
   creditosTotales: number;
@@ -92,7 +94,7 @@ function vistoDesdeLaClase<T extends BonoMin>(b: T, tipoClaseId: string | null |
 export function bonoParaClase<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined, dia?: string | null): T | null {
   const cuota = cuotaQueCubre(bonos, tipoClaseId);
   if (cuota) return cuota;
-  const validos = bonos.flatMap((b) => (b.estado === 'activo' ? vistoDesdeLaClase(b, tipoClaseId, dia) ?? [] : []));
+  const validos = bonos.flatMap((b) => (b.estado === 'activo' && !b.empiezaEl ? vistoDesdeLaClase(b, tipoClaseId, dia) ?? [] : []));
   if (validos.length === 0) return null;
   return [...validos].sort(compararPorElegibilidad)[0] ?? null;
 }
@@ -117,7 +119,7 @@ export function bonoParaVariasSemanas<T extends BonoMin>(bonos: T[], tipoClaseId
  */
 function cuotaQueCubre<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined): T | null {
   if (!tipoClaseId) return null;
-  const cuotas = bonos.filter((b) => b.estado === 'activo' && esCuota(b) && cubreTipo(b, tipoClaseId));
+  const cuotas = bonos.filter((b) => b.estado === 'activo' && !b.empiezaEl && esCuota(b) && cubreTipo(b, tipoClaseId));
   return [...cuotas].sort(compararPorElegibilidad)[0] ?? null;
 }
 
@@ -145,7 +147,7 @@ export function compararPorElegibilidad(a: BonoMin, b: BonoMin): number {
  * que «no tienes bono».
  */
 export function tieneBonoQueNoCubre(bonos: BonoMin[], tipoClaseId: string | null | undefined, dia?: string | null): boolean {
-  const conSaldo = bonos.filter((b) => b.estado === 'activo' && tieneSaldo(b));
+  const conSaldo = bonos.filter((b) => b.estado === 'activo' && !b.empiezaEl && tieneSaldo(b));
   return conSaldo.length > 0 && !conSaldo.some((b) => vistoDesdeLaClase(b, tipoClaseId, dia));
 }
 

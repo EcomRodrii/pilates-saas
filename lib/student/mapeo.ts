@@ -151,6 +151,7 @@ export function estadoPagoDeRecibo(r: {
 
 /** Lo mínimo de una fila de `suscripciones` para proyectar un bono. */
 export interface SuscripcionMin {
+  derechosDesde?: string | null;
   id: string;
   planId: string;
   estado: string;
@@ -285,6 +286,7 @@ export function bonoDeSuscripcion(
     creditosUsados: ilimitado ? 0 : Math.max(0, totales - restantes),
     compradoEn: s.fechaInicio,
     expiraEn: s.fechaFin,
+    ...(s.derechosDesde && s.derechosDesde > hoyEnEstudio(new Date(ahora)) ? { empiezaEl: s.derechosDesde } : {}),
     estado,
     precio: plan?.precio ?? 0,
   };

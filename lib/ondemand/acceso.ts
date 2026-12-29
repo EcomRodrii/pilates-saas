@@ -10,6 +10,8 @@ export interface SuscripcionParaAcceso {
   estado: string;
   fechaFin: string | null;
   sesionesRestantes: number | null;
+  /** Venta anticipada: sin derechos antes de este día. */
+  derechosDesde?: string | null;
 }
 
 export interface AlumnaParaAcceso {
@@ -31,6 +33,7 @@ export interface ColeccionParaAcceso {
 /** El mismo criterio que `socio_tiene_entitlement_activo` (sin mirar el tipo de clase). */
 export function suscripcionVigente(s: SuscripcionParaAcceso, hoy: string): boolean {
   if (s.estado !== 'ACTIVA') return false;
+  if (s.derechosDesde && s.derechosDesde > hoy) return false;
   if (s.fechaFin !== null && s.fechaFin < hoy) return false;
   return s.tipoPlan === 'MENSUAL' || (s.sesionesRestantes ?? 0) > 0;
 }
