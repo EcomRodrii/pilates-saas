@@ -996,6 +996,8 @@ function CampoTexto({
     transition: 'border-color .2s ease, box-shadow .2s ease',
   };
   return (
+    // `data-etiqueta`: con la capa nueva la etiqueta flota dentro del campo (globals.css).
+    <span className="campo-flotante" data-etiqueta={placeholder}>
     <input
       type={type}
       placeholder={placeholder}
@@ -1013,6 +1015,7 @@ function CampoTexto({
       className="pantalla-reserva-campo"
       style={estilo}
     />
+    </span>
   );
 }
 

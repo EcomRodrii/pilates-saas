@@ -26,11 +26,11 @@ export function lineaCoberturaMostrador(c: Cobertura): LineaCobertura {
     case 'BONO':
       // El saldo TOTAL de los bonos que cubren la clase, no el del bono de turno.
       return {
-        texto: `${c.planNombre} · ${c.sesionesRestantes === 1 ? 'le queda 1' : `le quedan ${c.sesionesRestantes}`}`,
+        texto: `${c.planNombre} · ${c.sesionesRestantes === 1 ? 'le queda 1' : `le quedan ${c.sesionesRestantes}`}${c.porActividad ? ' de esta actividad' : ''}`,
         sinCobertura: false,
       };
     case 'NO_CUBRE_ESTA_CLASE':
-      return { texto: 'Su bono o su cuota no cubren esta clase', sinCobertura: true };
+      return { texto: c.motivo?.panel ?? 'Su bono o su cuota no cubren esta clase', sinCobertura: true };
     case 'SIN_PLAN':
     case 'ANONIMA':
       return { texto: 'No tiene bono ni cuota que valga para esta clase', sinCobertura: true };

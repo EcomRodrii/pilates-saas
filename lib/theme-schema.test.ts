@@ -463,12 +463,17 @@ test('resolveTheme no pierde ningún campo que el esquema acepta', () => {
     appAlumna: { estilo: 'carbon', tipografia: 'romantica', marca: 'fiel', boton: 'marca', encuadre: 'arriba' },
     widgetWeb: WIDGET_WEB,
     appAlumnaServidor: 1 as const,
+    appBanner: {
+      activo: true, antetitulo: 'Nuevo', titulo: 'Puertas abiertas', tamano: 'grande', texto: 'Ven a probar', boton: 'Ver clases',
+      destino: 'reservar', boton2: '', destino2: 'bonos', imagenUrl: null, alineacion: 'centro', altura: 'alta', oscurecer: 40,
+    },
   };
   const resuelto = resolveTheme(completo) as Record<string, unknown>;
   const declarados = Object.keys(themeConfigSchema.shape);
   const perdidos = declarados.filter((k) => !(k in resuelto));
   assert.deepEqual(perdidos, [], 'campos que el esquema acepta y la lectura tira por el camino');
   assert.deepEqual(resuelto.appAlumna, completo.appAlumna);
+  assert.deepEqual(resuelto.appBanner, completo.appBanner);
   assert.deepEqual(resuelto.widgetWeb, completo.widgetWeb);
 });
 

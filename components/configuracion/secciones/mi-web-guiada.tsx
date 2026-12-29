@@ -113,7 +113,7 @@ function VistaMiWeb({ datos: base, acciones, showToast, slug, widgets, pendiente
                   {pendiente ? (
                     <>
                       <span className="block [overflow-wrap:anywhere]">{pendiente}</span>
-                      <Link href={widgetsHref} className="mt-1.5 inline-flex h-8 items-center rounded-lg bg-foreground px-3 text-[13px] font-semibold text-background">Revisar y publicar en mi web</Link>
+                      <Link href={widgetsHref} className="max-md:min-h-11 mt-1.5 inline-flex h-8 items-center rounded-lg bg-foreground px-3 text-[13px] font-semibold text-background">Revisar y publicar en mi web</Link>
                     </>
                   ) : widgets && widgets.nombres.length > 0 ? 'Al día: no hay nada sin publicar' : 'Aún no has puesto nada'}
                 </Publicado>
@@ -147,7 +147,7 @@ function VistaMiWeb({ datos: base, acciones, showToast, slug, widgets, pendiente
             <h3 id="mi-web-otra-cosa" className="text-[15px] font-semibold text-foreground">¿Buscas otra cosa?</h3>
             <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">
               El <strong className="font-semibold text-foreground">enlace y el QR de la app de tus clientes</strong> están en{' '}
-              <Link href="/configuracion/apariencia?paso=instalar" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app → Compártela</Link>.
+              <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app → Compártela</Link>.
               Tu <strong className="font-semibold text-foreground">logo, tu color y tu lema</strong> también están en{' '}
               <Link href="/configuracion?tab=marca" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app</Link>: tu página de reservas los toma de allí.
               La <strong className="font-semibold text-foreground">dirección de tu web</strong> se cambia en{' '}
@@ -258,8 +258,8 @@ function VistaPrevia({ url }: { url: string }) {
       <div className="flex w-full max-w-[320px] items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">Así la ve quien llega</p>
         <div role="group" aria-label="Qué ver" className="inline-flex overflow-hidden rounded-lg border border-border text-[12px] font-semibold">
-          <button type="button" aria-pressed={!enTuWeb} onClick={() => setEnTuWeb(false)} className={cn('h-8 px-2.5', !enTuWeb ? 'bg-foreground text-background' : 'bg-card text-foreground')}>Tu página</button>
-          <button type="button" aria-pressed={enTuWeb} onClick={() => setEnTuWeb(true)} className={cn('h-8 px-2.5', enTuWeb ? 'bg-foreground text-background' : 'bg-card text-foreground')}>En tu web</button>
+          <button type="button" aria-pressed={!enTuWeb} onClick={() => setEnTuWeb(false)} className={cn('max-md:min-h-11 h-8 px-2.5', !enTuWeb ? 'bg-foreground text-background' : 'bg-card text-foreground')}>Tu página</button>
+          <button type="button" aria-pressed={enTuWeb} onClick={() => setEnTuWeb(true)} className={cn('max-md:min-h-11 h-8 px-2.5', enTuWeb ? 'bg-foreground text-background' : 'bg-card text-foreground')}>En tu web</button>
         </div>
       </div>
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_8px_24px_rgba(34,42,51,0.08)]" style={{ width: ANCHO * ESCALA }}>

@@ -31,7 +31,9 @@
 import type { PlanTarifa, Suscripcion } from '@/lib/types';
 // Extensión `.ts` explícita: sin ella pasa en local y rompe en CI (ver
 // allowImportingTsExtensions en tsconfig).
-import { planCubreTipoClase } from '../bono-logic.ts';
+import { esBonoAcotado, planCubreTipoClase } from '../bono-logic.ts';
+import { bolsaDe, porQueNoPaga, rechazoDeBonoCombinado } from '../bolsas.ts';
+import { hoyEnEstudio } from '../utils.ts';
 
 export type Cobertura =
   /** Sin sesión: no se puede saber nada de su saldo. */
@@ -47,9 +49,16 @@ export type Cobertura =
    * suelto. Son dos cosas distintas a propósito: de qué bote sale, y cuánto le
    * queda en la cartera.
    */
-  | { estado: 'BONO'; planNombre: string; sesionesRestantes: number }
-  /** Tiene algún plan, pero ninguno cubre ESTE tipo de clase. */
-  | { estado: 'NO_CUBRE_ESTA_CLASE'; precio: number | null }
+  | {
+    estado: 'BONO'; planNombre: string; sesionesRestantes: number;
+    /** Sale de la bolsa de esta actividad de un bono combinado: el saldo es solo el de ella, no el del bono entero. */
+    porActividad?: true;
+  }
+  /**
+   * Tiene algún plan, pero ninguno cubre ESTE tipo de clase. `motivo`: con un bono combinado, por qué no le vale el suyo
+   * (ya gastó esa actividad, caduca antes de la clase…), que no es lo mismo que «no la cubre».
+   */
+  | { estado: 'NO_CUBRE_ESTA_CLASE'; precio: number | null; motivo?: { alumna: string; panel: string } }
   /** No tiene ningún plan activo utilizable. */
   | { estado: 'SIN_PLAN'; precio: number | null };
 
@@ -105,11 +114,12 @@ export function coberturaDeClase(params: {
   // un solo dato —el bono con MENOS saldo— y fallaba por los dos lados: no era
   // el bono que `bonoConsumible` iba a descontar (ese es el que caduca antes),
   // y el número que enseñaba no se movía al comprar otro bono.
-  let bonoElegido: { planNombre: string; fechaFin: string; id: string } | null = null;
+  let bonoElegido: { planNombre: string; porActividad: boolean; acotado: number; fechaFin: string; id: string } | null = null;
   let saldoTotal = 0;
 
   for (const sus of suscripciones) {
     if (sus.socioId !== socioId || sus.estado !== 'ACTIVA') continue;
+    if (sus.derechosDesde && sus.derechosDesde > hoyISO) continue;
     const plan = planPorId.get(sus.planId);
     if (!plan) continue;
     const vigente = !sus.fechaFin || sus.fechaFin >= hoyISO;
@@ -118,7 +128,10 @@ export function coberturaDeClase(params: {
       : (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') && (sus.sesionesRestantes ?? 0) > 0 && vigente;
     if (!utilizable) continue;
     teniaAlgunPlanActivo = true;
-    if (!planCubreTipoClase(plan, tipoClaseId)) continue;
+    // Un bono combinado paga con la bolsa de esa actividad: ni con las otras, ni una clase posterior a su caducidad.
+    if (sus.bolsas
+      ? porQueNoPaga({ bolsas: sus.bolsas, fechaFin: sus.fechaFin }, { tipoClaseId, hoyISO, diaClaseISO: params.diaClaseISO }) !== null
+      : !planCubreTipoClase(plan, tipoClaseId)) continue;
     if (plan.tipo === 'MENSUAL' && sus.bajaAlVencer && sus.fechaFin && params.diaClaseISO && sus.fechaFin < params.diaClaseISO) continue;
 
     // La mensual gana: si la cubre, no se le descuenta ninguna sesión de bono, y
@@ -128,21 +141,28 @@ export function coberturaDeClase(params: {
     }
     // Todo lo que cubra esta clase suma: es lo que la alumna tiene para
     // gastarse en ella, esté repartido en un bono o en cinco.
-    saldoTotal += sus.sesionesRestantes ?? 0;
-    // Y el que se nombra es el que se va a descontar: el que caduca antes, con
-    // desempate por id. MISMO criterio y mismo desempate que `bonoConsumible`
+    saldoTotal += sus.bolsas ? bolsaDe(sus.bolsas, tipoClaseId)!.restantes : sus.sesionesRestantes ?? 0;
+    // Y el que se nombra es el que se va a descontar: primero el acotado a unas
+    // actividades, luego el que caduca antes, con desempate por id. MISMO criterio y mismo desempate que `bonoConsumible`
     // — si divergen, la pantalla nombra un bono y la reserva mueve otro (hay un
     // test que los cruza).
     const fechaFin = sus.fechaFin ?? '9999-12-31';
+    const acotado = esBonoAcotado(sus, plan) ? 0 : 1;
     const ganaAlActual = !bonoElegido
-      || fechaFin < bonoElegido.fechaFin
-      || (fechaFin === bonoElegido.fechaFin && sus.id < bonoElegido.id);
-    if (ganaAlActual) bonoElegido = { planNombre: plan.nombre, fechaFin, id: sus.id };
+      || acotado < bonoElegido.acotado
+      || (acotado === bonoElegido.acotado && (fechaFin < bonoElegido.fechaFin
+        || (fechaFin === bonoElegido.fechaFin && sus.id < bonoElegido.id)));
+    if (ganaAlActual) bonoElegido = { planNombre: plan.nombre, porActividad: !!sus.bolsas, acotado, fechaFin, id: sus.id };
   }
 
   if (bonoElegido) {
-    return { estado: 'BONO', planNombre: bonoElegido.planNombre, sesionesRestantes: saldoTotal };
+    return {
+      estado: 'BONO', planNombre: bonoElegido.planNombre, sesionesRestantes: saldoTotal,
+      ...(bonoElegido.porActividad ? { porActividad: true as const } : {}),
+    };
   }
+  const rechazo = rechazoDeBonoCombinado(socioId, suscripciones, { tipoClaseId, hoyISO, diaClaseISO: params.diaClaseISO });
+  if (rechazo) return { estado: 'NO_CUBRE_ESTA_CLASE', precio: precioClaseSuelta, motivo: { alumna: rechazo.error, panel: rechazo.enPanel } };
   return teniaAlgunPlanActivo
     ? { estado: 'NO_CUBRE_ESTA_CLASE', precio: precioClaseSuelta }
     : { estado: 'SIN_PLAN', precio: precioClaseSuelta };
@@ -160,12 +180,13 @@ export function textoCobertura(c: Cobertura): string | null {
       // El "después" es lo que de verdad quiere saber: cuánto le queda si
       // reserva. Singular/plural porque "te quedará 1 sesiones" canta.
       return c.sesionesRestantes === 1
-        ? `Usarás tu última sesión de ${c.planNombre}`
-        : `Descuenta 1 sesión de tu ${c.planNombre} · te quedarán ${c.sesionesRestantes - 1}`;
+        ? `Usarás tu última sesión de ${c.planNombre}${c.porActividad ? ' para esta actividad' : ''}`
+        : `Descuenta 1 sesión de tu ${c.planNombre} · te quedarán ${c.sesionesRestantes - 1}${c.porActividad ? ' para esta actividad' : ''}`;
     case 'NO_CUBRE_ESTA_CLASE':
       // Sin repetir el importe: el CTA ya dice "Reservar por 15 €" justo debajo, y
       // verificado en captura que el mismo número dos veces en 40 px se lee como
       // un descuadre. Aquí lo que hace falta es el POR QUÉ y qué está comprando.
+      if (c.motivo) return c.precio != null ? `${c.motivo.alumna} · se cobra como clase suelta` : c.motivo.alumna;
       return c.precio != null
         ? 'Tu bono no cubre esta clase · se cobra como clase suelta'
         : 'Tu bono no cubre este tipo de clase';
@@ -269,15 +290,18 @@ export function resolutorCobertura(base: {
    * suelta acotada a otro tipo. Con él, cada tipo enseña lo que se le cobraría.
    */
   precioPorTipo?: (tipoClaseId: string | null) => number | null;
-}): (tipoClaseId: string | null) => Cobertura {
+}): (tipoClaseId: string | null, inicioISO?: string) => Cobertura {
   const cache = new Map<string, Cobertura>();
   const { precioPorTipo, ...resto } = base;
-  return (tipoClaseId) => {
-    const clave = tipoClaseId ?? '';
+  // Con un bono combinado cuenta además el día de la clase: solo entonces se separa por día.
+  const porDia = base.suscripciones.some((s) => s.socioId === base.socioId && s.bolsas);
+  return (tipoClaseId, inicioISO) => {
+    const diaClaseISO = porDia && inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null;
+    const clave = `${tipoClaseId ?? ''}|${diaClaseISO ?? ''}`;
     const yaEsta = cache.get(clave);
     if (yaEsta) return yaEsta;
     const c = coberturaDeClase({
-      ...resto, tipoClaseId,
+      ...resto, tipoClaseId, diaClaseISO,
       precioClaseSuelta: precioPorTipo ? precioPorTipo(tipoClaseId) : base.precioClaseSuelta,
     });
     cache.set(clave, c);

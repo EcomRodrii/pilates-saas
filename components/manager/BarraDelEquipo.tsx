@@ -1,7 +1,7 @@
 'use client';
 
-// La barra del equipo en el móvil, la misma en Tentare Manager y en las pantallas del panel que Manager no tiene. Tres piezas
-// flotando: buscar, las secciones y escanear. En el menú, escanear y la ✕ que lo cierra. Con ella, el «Atrás» de esas
+// La barra del equipo en el móvil, la misma en Tentare Manager y en las pantallas del panel que Manager no tiene. Las secciones,
+// con su nombre; buscar y escanear van arriba, en «Hoy» y en la agenda. En el menú: buscar, escanear y la ✕ que lo cierra. Con ella, el «Atrás» de esas
 // pantallas del panel, que tampoco lo tenían.
 
 import { useEffect, type CSSProperties } from 'react';
@@ -46,7 +46,6 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
   const donde = pestanas.findIndex((p) => p.href === actual);
   return (
     <div className="gm-barra-fija">
-      {buscar}
       <nav className="gm-barra" aria-label="Secciones" data-tour="menu-principal" style={{ '--gm-cuantas': pestanas.length, '--gm-donde': Math.max(0, donde) } as CSSProperties}>
         {/* El círculo de dónde estás: uno solo, que se desliza de una pestaña a otra. */}
         <span className="gm-indicador" data-visible={donde >= 0 || undefined} aria-hidden />
@@ -55,14 +54,11 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
           return (
             <Link key={href} href={a(href)} transitionTypes={FUNDIDO} className="gm-pestana" aria-current={activa ? 'page' : undefined} data-activa={activa || undefined}>
               <Icono aria-hidden size={22} strokeWidth={2} />
-              <span className="sr-only">{texto}</span>
+              <span className="gm-pestana-texto">{texto}</span>
             </Link>
           );
         })}
       </nav>
-      {qrAcceso && (
-        <Link href={a('/manager/escanear')} transitionTypes={FUNDIDO} className="gm-barra-circulo" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
-      )}
     </div>
   );
 }

@@ -41,9 +41,9 @@ for (const ancho of [1440, 375] as const) {
     await expect(guiada).toBeVisible({ timeout: 60_000 });
     await expect(guiada.locator('[data-paso]')).toHaveCount(7);
     await expect(guiada.getByTestId('mi-app-progreso')).toContainText('de 4 pasos hechos');
-    await expect(guiada.locator('[data-paso="estilo"]').getByRole('link', { name: /Editar/ })).toHaveAttribute('href', '/configuracion/apariencia?paso=estilo');
+    await expect(guiada.locator('[data-paso="estilo"]').getByRole('link', { name: /Editar/ })).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&volver=app&seccion=estilo');
     await expect(guiada.locator('[data-paso="compartir"]')).toContainText('App Store');
-    await expect(guiada.locator('[data-paso="compartir"]').getByRole('link')).toHaveAttribute('href', '/configuracion/apariencia?paso=instalar');
+    await expect(guiada.locator('[data-paso="compartir"]').getByRole('link')).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&volver=app&seccion=instalar');
     // El buscador de la app es de la app; los widgets y su código, no.
     await expect(app.getByRole('switch', { name: 'Salir en el buscador de la app' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tu ficha en el buscador de la app' })).toBeVisible();
@@ -69,7 +69,7 @@ for (const ancho of [1440, 375] as const) {
     await expect(page.getByRole('dialog').getByLabel('Tu lema')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.locator('#paso-direccion').getByRole('button', { name: /Cambiar|Ponerle dirección/ }).click();
-    await expect(page.getByRole('dialog').getByRole('link', { name: 'Mi app → Compártela' })).toHaveAttribute('href', '/configuracion/apariencia?paso=instalar');
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Mi app → Compártela' })).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&seccion=instalar&volver=app');
 
     // «Mi app» y «Mi web», separadas: cada una su entrada en la columna de Configuración, sin el grupo
     // común «Tu app y tu web» (fundador, 16-oct: «antes ponía MI APP / MI WEB y ahora todo está junto»).
@@ -108,7 +108,10 @@ test('encendido: «Contenido de tu app» abierto desde «Mi app» vuelve a «Mi 
   await abrir(page, 'configuracion?tab=marca', true);
   await expect(titulo(page)).toHaveText('Mi app', { timeout: 60_000 });
   await page.locator('main [data-paso="inicio"]').getByRole('link', { name: /Editar/ }).click();
-  await expect(page.getByRole('button', { name: /Volver a Mi app/ }).or(page.getByRole('link', { name: /Volver a Mi app/ })).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByLabel('Página que editas')).toHaveValue('app', { timeout: 60_000 });
+  await expect(page).toHaveURL(/seccion=inicio/);
+  await page.getByRole('button', { name: 'Salir del editor' }).click();
+  await expect(page).toHaveURL(/tab=marca$/);
 });
 
 test('un enlace antiguo al buscador en «Mi web» llega a «Mi app»', async ({ page }) => {

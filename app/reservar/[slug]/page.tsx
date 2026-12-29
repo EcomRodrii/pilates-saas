@@ -31,9 +31,10 @@ import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-te
 import { useSociaSession } from '@/lib/use-socia-session';
 import { PlanTarifa, type Reserva, type TipoPlan } from '@/lib/types';
 import { apuntarseEnListaDeEspera } from '@/lib/student/comprar';
-import { tieneEntitlementActivo, hayAlgoQueContratar, ERROR_SIN_PLAN, seArreglaComprando } from '@/lib/bono-logic';
+import { tieneEntitlementActivo, hayAlgoQueContratar, avisoCuotaSinEmpezar, mensajeSinPlan, seArreglaComprando } from '@/lib/bono-logic';
 import { planesComprablesParaReservar, planCubreTipo } from '@/lib/reserva-planes-comprables';
 import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { rechazoDeBonoCombinado } from '@/lib/bolsas';
 import { resolutorCobertura, precioDeCobertura, notaCobertura, textoCoberturaCorto, textoCoberturaListaEspera, pagoPrevisto } from '@/lib/reservar/cobertura';
 import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
@@ -80,6 +81,7 @@ import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto 
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
 import { RADIOS_KIT } from '@/lib/reservar/tema-app';
 import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
+import { MapaComoLlegar } from '@/components/reserva/ficha-clase-momence';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -105,7 +107,7 @@ import { Segmentado } from '@/components/cuenta-widget/segmentado';
 import {
   UserRound, CheckCircle2, X, Calendar, CalendarPlus, ChevronLeft,
   FileText, Download, ExternalLink, Mail,
-  Loader2, AlertTriangle, Hourglass,
+  Loader2, AlertTriangle, Hourglass, List, CalendarRange,
 } from 'lucide-react';
 import { tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -549,7 +551,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // en la página suelta, porque el enlace y el botón del constructor de
   // widgets llevan ahí. No es un filtro ni apariencia, es cómo se lee el mismo
   // horario; sin el parámetro, la página es exactamente la de siempre.
-  const horarioEnSemana = leerPresentacion(searchParams) === 'semana';
+  // El visitante puede cambiar de Lista a Semana; hasta que toca, manda el enlace.
+  const [vistaElegida, setVistaElegida] = useState<'lista' | 'semana' | null>(null);
+  const horarioEnSemana = (vistaElegida ?? leerPresentacion(searchParams)) === 'semana';
   // La semana a la vista del calendario semanal (`null` = la de siempre). Aquí
   // y no dentro del componente: el componente se desmonta mientras se ve la
   // ficha o el pago, y al volver la visitante tiene que seguir en su semana.
@@ -1599,16 +1603,16 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           // En la vista de prueba, el precio de la oferta (0 € = gratis: sin cifra).
           precio: modoPrueba
             ? ((ofertaPruebaPara(s.tipoClaseId)?.precio ?? 0) > 0 ? ofertaPruebaPara(s.tipoClaseId)!.precio : null)
-            : precioDeCobertura(cobertura(s.tipoClaseId)),
+            : precioDeCobertura(cobertura(s.tipoClaseId, s.inicio)),
           // F4: la ficha dice lo que cuesta en corto, junto a las plazas, y en
           // largo solo cuando añade algo (lib/reservar/cobertura.ts). En la
           // vista de prueba lo explica la frase larga («Tu clase de prueba»).
           coberturaTexto: modoPrueba
             ? ((ofertaPruebaPara(s.tipoClaseId)?.precio ?? 0) > 0 ? 'Tu clase de prueba' : 'Tu clase de prueba, gratis')
-            : notaCobertura(cobertura(s.tipoClaseId)),
-          coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId)),
-          coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId)),
-          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId)),
+            : notaCobertura(cobertura(s.tipoClaseId, s.inicio)),
+          coberturaCorta: modoPrueba ? null : textoCoberturaCorto(cobertura(s.tipoClaseId, s.inicio)),
+          coberturaTextoListaEspera: textoCoberturaListaEspera(cobertura(s.tipoClaseId, s.inicio)),
+          pagoPrevisto: modoPrueba ? null : pagoPrevisto(cobertura(s.tipoClaseId, s.inicio)),
         } satisfies ReservaSlot;
       });
   }, [sesionesRich, nowMs, configWidget, modoPrueba, ofertaPruebaPara, filtroTipo, filtroNivel, filtroHorario, filtroDias, filtroInstructor, filtroSala, busqueda, filtroObjetivo, miReservaPorSesion, ocupadasPorSesion, spotsActivosPorSala, spotsOcupadosPorSesion, cobertura, studio?.reservaAntelacionMaximaDias, studio?.reservaAntelacionHora]);
@@ -1952,9 +1956,15 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     // venta solo bloquea (ver `hayAlgoQueContratar`).
     if (exigirPlan && !conPrueba && hayAlgoQueContratar(planesTarifa)) {
       const ok = socioId
-        ? tieneEntitlementActivo(socioId, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId)
+        ? tieneEntitlementActivo(socioId, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId, inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null)
         : false;
       if (!ok) {
+        const combinado = socioId && inicioISO ? rechazoDeBonoCombinado(socioId, suscripciones, {
+          tipoClaseId, hoyISO: hoyEnEstudio(now), diaClaseISO: hoyEnEstudio(new Date(inicioISO)),
+        }) : null;
+        if (combinado) return `${combinado.error}. Puedes reservarla pagando la clase suelta.`;
+        const sinEmpezar = avisoCuotaSinEmpezar(socioId ?? '', suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId);
+        if (sinEmpezar) return `${sinEmpezar}.`;
         // Se distingue "no tienes bono" de "tu bono no cubre esta clase": con el
         // mensaje genérico, quien tiene 8 sesiones de Reformer no entendería por
         // qué no puede apuntarse a Mat.
@@ -1969,7 +1979,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           // tiene visible Y tiene planes contratables, condiciones que este
           // aviso nunca comprobó. El texto ya no nombra ningún destino: quien
           // sabe a dónde se puede ir es el botón de abajo, que lo calcula.
-          : `${ERROR_SIN_PLAN}.`;
+          : `${mensajeSinPlan(socioId ?? '', suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId)}.`;
       }
     }
     if (studio.reservaMaxSimultaneas != null && socioId) {
@@ -2854,6 +2864,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // pintar las tarjetas y para decidir si la sección existe siquiera.
   // La «clase de prueba» no se vende en el catálogo normal (lib/billing/clase-prueba.ts).
   const planesContratables = planesTarifa.filter(p => p.activo && p.precio > 0 && p.esPrueba !== true);
+  // Solo queda un bono combinado con la venta cerrada: el estudio sigue exigiendo plan, pero la tienda está vacía. Se dice lo
+  // que hace falta sin mandar a comprar a un sitio donde no hay nada.
+  const nadaALaVenta = !planesTarifa.some(p => p.activo);
 
   // ¿Hay que comprar algo antes de poder reservar aquí? Se resuelve una vez y
   // se enseña AL PRINCIPIO del flujo, no al final.
@@ -2864,8 +2877,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // decirle que no podía reservar. Quien llega a ese punto no vuelve.
   //
   // `null` cuando no aplica: el estudio no exige plan, no hay nada a la venta
-  // (entonces el gate tampoco bloquea, ver `hayAlgoQueContratar`) o quien mira
-  // ya tiene un bono que le sirve.
+  // (entonces el gate tampoco bloquea, ver `hayAlgoQueContratar`; la excepción
+  // es `nadaALaVenta`) o quien mira ya tiene un bono que le sirve.
   // Sin useMemo: este bloque vive DESPUÉS del `if (!mounted) return`, así que un
   // hook aquí se llamaría condicionalmente. Y no hace falta — el React Compiler
   // ya memoiza, y el cálculo es una búsqueda en una lista corta (mismo criterio
@@ -2873,11 +2886,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const avisoRequisitoCompra = (() => {
     if (!studio) return null;
     if (!hayAlgoQueContratar(planesTarifa)) return null;
-    return (tipoClaseId: string | null) => {
+    return (tipoClaseId: string | null, inicioISO?: string) => {
       const tipo = tipoClaseId ? tiposClase.find(t => t.id === tipoClaseId) : undefined;
       if (!heredaOverride(tipo?.reservaExigirPlan, studio.reservaExigirPlan)) return null;
       const socioIdActual = socia?.socioId ?? null;
-      if (socioIdActual && tieneEntitlementActivo(socioIdActual, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId ?? undefined)) return null;
+      if (socioIdActual && tieneEntitlementActivo(socioIdActual, suscripciones, planesTarifa, hoyEnEstudio(now), tipoClaseId ?? undefined, inicioISO ? hoyEnEstudio(new Date(inicioISO)) : null)) return null;
+      if (nadaALaVenta) return { texto: 'Para reservar necesitas un bono o plan activo. Pregunta al estudio.' };
       return {
         texto: 'Para reservar necesitas un bono o plan activo.',
         href: `/portal/${slug}/comprar`,
@@ -3497,6 +3511,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       logoUrl={estudioLogo}
       logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
+      // En el listado no se repite logo y nombre (fundador, 29-dic-2026); quien puso su logo a lo ancho lo conserva.
+      titulo={temaApp.kit && !enVistaReserva && tab === 'clases' && !presentacionReservar.logoHorizontal ? 'Clases' : undefined}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
       navegacion={enVistaReserva ? null : {
@@ -3656,6 +3672,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             email si ya hay sesión) a la derecha. */}
         {embedMode && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: `${cq(18, 2, 24)} ${cq(20, 3.8, 48)} 0` }}>
+            {/* En el listado (capa nueva) no se repite logo y nombre, como en la página suelta. */}
+            {temaApp.kit && tab === 'clases' && !enVistaReserva ? <span className="sr-only">{estudioNombre}</span> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
               {estudioLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -3676,6 +3694,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 )}
               </div>
             </div>
+            )}
             {/* El prototipo no lleva esta píldora en la cabecera de "El estudio".
                 Tampoco en el formulario de contacto: ahí no se reserva nada. */}
             {tab !== 'estudio' && tab !== 'contacto' && (
@@ -3965,6 +3984,24 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 oculto (`display: none`, fuera también del árbol accesible) —
                 recibe la orden de abrirla por `abrirSlotExterno`, igual que al
                 volver con Atrás. Sin el parámetro, nada de esto existe. */}
+            {temaApp.kit && bookingSesionId === null && !fichaCalendarioAbierta && !abriendoFichaSemana && (
+              <div role="group" aria-label="Ver el horario como" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {([['lista', 'Lista', List], ['semana', 'Semana', CalendarRange]] as const).map(([id, label, Icono]) => {
+                  const activa = horarioEnSemana === (id === 'semana');
+                  return (
+                    <button key={id} type="button" aria-pressed={activa} onClick={() => setVistaElegida(id)}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, padding: '0 14px',
+                        borderRadius: 'var(--reservar-radio-boton, 8px)', cursor: 'pointer', font: 'inherit', fontSize: 13.5, fontWeight: 600,
+                        border: `1px solid ${activa ? 'var(--portal-ink)' : 'var(--portal-line)'}`,
+                        background: activa ? 'var(--portal-surface)' : 'transparent', color: 'var(--portal-ink)',
+                      }}>
+                      <Icono size={16} aria-hidden />{label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {verCalendarioSemanal && bookingSesionId === null && (
               <div style={{ marginTop: 20 }}>
                 <HorarioSemana
@@ -3988,6 +4025,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
                 Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
+                pieFicha={temaApp.kit && studio?.direccion?.trim()
+                  ? <MapaComoLlegar sede={{ slug, nombre: studio.nombre, direccion: studio.direccion, ciudad: studio.ciudad ?? '' }} />
+                  : undefined}
                 fotoAncha={presentacionReservar.fotoAncha}
                 sinDescripcion={presentacionReservar.sinDescripcion}
                 t={tokensCalendario}
@@ -5161,14 +5201,16 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     contrato para rechazar la reserva dos pantallas después. */}
                 {(() => {
                   const sesionEnCurso = bookingSesionId ? sesiones.find(s => s.id === bookingSesionId) : null;
-                  const aviso = avisoRequisitoCompra?.(sesionEnCurso?.tipoClaseId ?? null) ?? null;
+                  const aviso = avisoRequisitoCompra?.(sesionEnCurso?.tipoClaseId ?? null, sesionEnCurso?.inicio) ?? null;
                   if (!aviso) return null;
                   return (
                     <div className="mb-5 px-3.5 py-3 rounded-xl border border-[var(--portal-line)]" style={{ backgroundColor: 'var(--portal-surface-2)' }}>
                       <p className="text-[13px] text-[var(--portal-ink)]">{aviso.texto}</p>
-                      <a href={aviso.href} className="text-[13px] font-semibold underline underline-offset-2 text-[var(--portal-brand-texto)]">
-                        {aviso.cta}
-                      </a>
+                      {aviso.href && (
+                        <a href={aviso.href} className="text-[13px] font-semibold underline underline-offset-2 text-[var(--portal-brand-texto)]">
+                          {aviso.cta}
+                        </a>
+                      )}
                     </div>
                   );
                 })()}
@@ -5373,8 +5415,10 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                         existe en esta página, scroll; si no, la tienda del
                         portal, que existe siempre. Y si no hubiera nada a la
                         venta, el gate ni siquiera bloquea (`hayAlgoQueContratar`),
-                        así que no queda ningún camino sin salida. */}
-                    {seArreglaComprando(gateError) && (() => {
+                        salvo que lo único que haya sea un bono combinado con la
+                        venta cerrada: ahí no se ofrece comprar. */}
+                    {nadaALaVenta && seArreglaComprando(gateError) && `${gateError.endsWith('.') ? '' : '.'} Pregunta al estudio.`}
+                    {!nadaALaVenta && seArreglaComprando(gateError) && (() => {
                       const seccionEnEstaPagina = haySeccionBonos;
                       if (seccionEnEstaPagina) {
                         return (
@@ -5417,7 +5461,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {(() => {
                   // Con la clase llena el aviso ya va arriba, en la línea de la lista de espera.
                   if (avisoEsperaConfirm && bookingSesion.ocupadas >= bookingSesion.aforoMaximo) return null;
-                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId));
+                  const previsto = pagoPrevisto(cobertura(bookingSesion.tipoClaseId, bookingSesion.inicio));
                   const vista = vistaCobertura(coberturaConfirm, { hora: fmtTime(bookingSesion.inicio), nombre: '', visto: previsto?.origen ?? 'bono' });
                   if (!vista) return null;
                   if (vista.tipo === 'rechazo') {

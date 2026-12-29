@@ -596,19 +596,19 @@ function EditorPlantilla({
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => escribirEnCuerpo('\n{datos}\n', '', '')}
-                  className="rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
+                  className="max-md:min-h-11 rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
                   {meta.datosLabel}
                 </button>
                 {meta.botonLabel && (
                   <button type="button" onClick={() => escribirEnCuerpo('\n{boton}\n', '', '')}
-                    className="rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
+                    className="max-md:min-h-11 rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
                     {meta.botonLabel}
                   </button>
                 )}
                 {meta.variables.map(v => (
                   <button key={v.token} type="button" title={`Se sustituye por ${v.que}`}
                     onClick={() => escribirEnCuerpo(v.token, '', '')}
-                    className="rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
+                    className="max-md:min-h-11 rounded-full border border-border px-3 py-1.5 text-[12px] hover:border-foreground">
                     {v.que}
                   </button>
                 ))}

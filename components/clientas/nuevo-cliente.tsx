@@ -86,7 +86,7 @@ export function NuevoCliente({
   onEtiquetas: (v: string[]) => void;
   etiquetasDelEstudio: readonly string[];
   planes: readonly PlanTarifa[];
-  studio: Pick<Studio, 'cobroProporcionalAltaActivo' | 'cobroProporcionalDiasMinimos' | 'modoFacturacion'> | null | undefined;
+  studio: Pick<Studio, 'cobroProporcionalAltaActivo' | 'cobroProporcionalDiasMinimos' | 'modoFacturacion' | 'bonosCombinadosVentaAbierta'> | null | undefined;
   textoLegal: string;
   campos: CampoPersonalizado[];
   veDatosPrivados: boolean;
@@ -148,9 +148,9 @@ export function NuevoCliente({
   );
 
   return (
-    <div data-testid="nuevo-cliente" className={cn(LIENZO_CLIENTE, 'min-h-dvh pb-28')}>
+    <div data-testid="nuevo-cliente" data-pantalla-formulario="" className={cn(LIENZO_CLIENTE, 'min-h-dvh pb-28')}>
       {/* Móvil: Cancelar · Nuevo cliente · Crear cliente. */}
-      <div className="sticky top-0 z-20 flex items-center gap-2 bg-[var(--background)] py-2 md:hidden">
+      <div data-cabecera-formulario="" className="sticky top-0 z-20 flex items-center gap-2 bg-[var(--background)] py-2 md:hidden">
         <button type="button" onClick={onCancelar} className="zona-tactil min-h-11 rounded-full border border-[var(--cl-borde)] bg-[var(--cl-tarjeta)] px-4 text-[14px] font-medium shadow-[0_1px_3px_rgba(0,0,0,0.06)]">Cancelar</button>
         <p className="min-w-0 flex-1 truncate text-center text-[14px] font-semibold">Nuevo cliente</p>
         <button type="button" onClick={onCrear} disabled={!puedeCrear} className={cn(botonOscuro, 'min-h-11')}>
@@ -325,7 +325,7 @@ export function NuevoCliente({
                 <span className="relative block">
                   <select className={cn(campoCl, 'appearance-none pr-8')} value={plan.planId} onChange={e => setPlan({ ...plan, planId: e.target.value })}>
                     <option value="">Sin plan</option>
-                    {planes.filter(asignableEnPanel).map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatEuro(p.precio)}</option>)}
+                    {planes.filter(p => asignableEnPanel(p, studio)).map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatEuro(p.precio)}</option>)}
                   </select>
                   <ChevronsUpDown size={14} aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--cl-gris)]" />
                 </span>

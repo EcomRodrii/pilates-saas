@@ -109,6 +109,9 @@ export async function POST(req: NextRequest) {
     if (errRpc.message.includes('CAPACIDAD_LLENA')) {
       return NextResponse.json({ error: 'No queda sitio en el estudio para esa cuota. Elige otra o libera una plaza.', codigo: 'CAPACIDAD_LLENA' }, { status: 409 });
     }
+    if (errRpc.message.includes('CUOTA_SIN_EMPEZAR')) {
+      return NextResponse.json({ error: 'La cuota que ha comprado aún no ha empezado: hasta su fecha de inicio solo se puede cancelar, no cambiar por otra.', codigo: 'CUOTA_SIN_EMPEZAR' }, { status: 409 });
+    }
     // P0001/P0002: una regla dice que no (la cuota cambió entre medias). Nada se escribió.
     const regla = errRpc.code === 'P0001' || errRpc.code === 'P0002';
     if (!regla) Sentry.captureException(new Error(`[cambiar-al-renovar] ${errRpc.message}`), { tags: { area: 'cobros' }, extra: { studioId, suscripcionActualId } });

@@ -486,7 +486,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok,
   };
 
-  const planesALaVenta = planesTarifa.filter(asignableEnPanel);
+  const planesALaVenta = planesTarifa.filter((p) => asignableEnPanel(p, studio));
 
   // Las dos formas simuladas de cambiar sin empezar un ciclo nuevo (ver `simularCambiosA`).
   const simDif = cambioDiferencia?.conDiferencia ?? null;
@@ -587,8 +587,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                 (el asistente deja las tarifas en borrador, inactivas y a 0 €). */}
             {planesALaVenta.length === 0 && (
               <div className="rounded-xl border border-dashed border-border px-4 py-3 text-sm">
-                <p className="font-semibold text-foreground">{avisoSinAsignables(planesTarifa).titulo}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{avisoSinAsignables(planesTarifa).detalle}</p>
+                <p className="font-semibold text-foreground">{avisoSinAsignables(planesTarifa, studio).titulo}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{avisoSinAsignables(planesTarifa, studio).detalle}</p>
                 <Link href="/productos?tab=planes" className="mt-2 inline-block text-xs font-semibold text-brand-medio hover:underline">
                   Ir al catálogo de Membresías
                 </Link>

@@ -2,6 +2,10 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 import { CATEGORIAS_POR_ROL, CATEGORIA_ETIQUETA } from '../lib/notifications/catalog';
 
+/** El editor de la app enseña una sección a la vez: se elige en el árbol de la izquierda. */
+const seccion = (page: import('@playwright/test').Page, nombre: string) =>
+  page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Avisos, marca, tu panel y tu plan, dentro de Configuración.
 //
@@ -201,6 +205,7 @@ test.describe('Avisos, marca, tu panel y tu plan, dentro de Configuración', () 
     await expect.poll(() => publicaciones.length).toBe(1);
     expect(publicaciones[0]).toEqual({
       campos: { faviconUrl: expect.stringMatching(/\/storage\/v1\/object\/public\/avatars\/favicon-borrador-studio-test\?v=\d+$/) },
+      conoceBotonContraste: true,
     });
     await expect(page.getByText('Favicon aplicado')).toBeVisible();
     await expect(page.getByRole('button', { name: /Cambiar favicon/ })).toBeVisible();
@@ -209,14 +214,15 @@ test.describe('Avisos, marca, tu panel y tu plan, dentro de Configuración', () 
     // este cajón (el favicon no deja nada sin guardar, así que no pregunta).
     await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await page.goto('/configuracion/apariencia');
+    await seccion(page, 'Colores');
     await page.getByRole('textbox', { name: 'Color de tu marca en hexadecimal' }).fill('#224466', { timeout: 30_000 });
-    await page.getByRole('button', { name: 'Publicar', exact: true }).click();
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect.poll(() => publicaciones.length).toBe(2);
     // Solo el color tocado: el servidor lo publica encima de lo publicado, así
     // que el favicon ni viaja ni se pisa, y el borrador no se reescribe.
-    expect(publicaciones[1]).toEqual({ campos: { primary: '#224466' } });
+    expect(publicaciones[1]).toEqual({ campos: { primary: '#224466' }, conoceBotonContraste: true });
     expect(borradores()).toBe(0);
-    await expect(page.getByText('Publicado. Tus clientes ya ven tu app así.')).toBeVisible();
+    await expect(page.getByText('Guardado. Tus clientes ya ven tu app así.')).toBeVisible();
     // Y el favicon sigue puesto: la fila de Marca lo dice.
     await page.goto('/configuracion?tab=marca');
     await expect(page.locator('#logo-y-favicon [data-resumen]')).toHaveText(/con favicon/, { timeout: 30_000 });

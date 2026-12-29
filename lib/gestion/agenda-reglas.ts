@@ -55,9 +55,16 @@ export function resumenDia(clases: ReadonlyArray<ClaseConHora & { confirmadas: n
   return { clases: n, ocupadas, plazas };
 }
 
-/** ¿Está la clase en marcha? (para marcarla en la fila). */
-export function enCurso(c: ClaseConHora, ahoraMs: number): boolean {
-  return !c.cancelada && ahoraMs >= Date.parse(c.inicio) && ahoraMs <= Date.parse(c.fin);
+export type EstadoClase = 'proxima' | 'en-curso' | 'finalizada' | 'cancelada';
+export const NOMBRE_ESTADO: Record<EstadoClase, string> = {
+  proxima: 'Próxima', 'en-curso': 'En curso', finalizada: 'Finalizada', cancelada: 'Cancelada',
+};
+
+/** En qué tramo está una clase. Cancelada manda; a la hora de inicio ya está en curso y a la de fin, finalizada. */
+export function estadoClase(c: ClaseConHora, ahoraMs: number): EstadoClase {
+  if (c.cancelada) return 'cancelada';
+  if (ahoraMs < Date.parse(c.inicio)) return 'proxima';
+  return ahoraMs < Date.parse(c.fin) ? 'en-curso' : 'finalizada';
 }
 
 /**

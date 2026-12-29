@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { huellaClave } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
 import { aparienciaAplicada } from '@/lib/theme-publicar-campos';
+import type { BannerApp } from '@/lib/banner-app';
 import { colorMarcaDelEstudio } from '@/lib/emails/color-marca';
 import { WIDGET_WEB_NEUTRO } from '@/lib/reservar/estilo-web-tipos';
 
@@ -72,6 +73,8 @@ export interface StudioSeo {
   /** Lo que el estudio eligió en «Apariencia de tu app», crudo del tema publicado.
    *  Se valida al leerlo (`resolverApariencia`): aquí puede venir cualquier cosa. */
   aparienciaApp: unknown;
+  /** El banner del Inicio de la app, del tema publicado (ya validado al leer el tema). */
+  bannerApp?: BannerApp | null;
   /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio lo publicó con esta versión (`appAlumnaServidor`).
    *  Ausente = sí (siembras de prueba). */
   aparienciaAplicada?: boolean;
@@ -204,17 +207,20 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     // `app/portal/error.tsx` quien tiene que pintar la pantalla de la app, no
     // `global-error` (e2e/student-error-al-cargar-estudio.spec.ts).
     if (slug === 'tentare-no-disponible') return { estudio: null, causa: 'no-disponible' };
+    // `tentare-marca` sale, como un estudio real, de su tema publicado (e2e/apariencia-capturas.spec.ts).
+    const temaE2E = slug === 'tentare-marca' ? await getThemePublicado('studio-marca') : null;
     return { estudio: {
       // `tentare-soporte`: el estudio autorizado al diagnóstico de Apple Pay (`lib/student/diagnostico-wallet.ts`);
       // se quita con esa excepción.
-      id: slug === 'tentare-soporte' ? 'studio-1' : 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
+      id: slug === 'tentare-soporte' ? 'studio-1' : slug === 'tentare-marca' ? 'studio-marca' : 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
       // Configurable por el mismo motivo que `E2E_LOGO_URL` y
       // `E2E_PAGINA_OCULTA` de más abajo: el acento del estudio se inyecta en
       // SERVIDOR (`app/portal/[slug]/layout.tsx` → `acentoCssText`), así que
       // `page.route` no puede llegar a él y sin esta palanca NINGÚN test puede
       // comprobar que la app se tiñe con la marca de cada estudio. Ausente =
       // '#1A1A1A', como siempre.
-      colorPrimario: process.env.E2E_COLOR_PRIMARIO ?? '#1A1A1A',
+      colorPrimario: temaE2E?.primary ?? process.env.E2E_COLOR_PRIMARIO ?? '#1A1A1A',
+      bannerApp: temaE2E?.appBanner ?? null,
       // Además de la variable global (que el `webServer` de Playwright NO
       // reenvía, así que en CI no llega), una palanca por SLUG, mismo patrón
       // que `tentare-preguntas` más abajo: /reservar toma el estilo de la app
@@ -225,7 +231,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       aparienciaAplicada: slug !== 'tentare-heredado',
       aparienciaApp: process.env.E2E_APARIENCIA_APP ? JSON.parse(process.env.E2E_APARIENCIA_APP)
         : slug === 'tentare-carbon' || slug === 'tentare-heredado' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
-        : null,
+        : temaE2E?.appAlumna ?? null,
       // La misma palanca por SLUG para el estilo de sus widgets en su web:
       // también se resuelve en el servidor (el layout lo pasa por el
       // proveedor, sin destello), así que `page.route` tampoco llega. Uno con
@@ -285,7 +291,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       appMuestraProgreso: process.env.E2E_APP_SIN_PROGRESO !== '1',
       appPideValoracion: process.env.E2E_APP_SIN_VALORACION !== '1',
       normasTexto: process.env.E2E_NORMAS ?? null,
-      imagenBienvenidaUrl: process.env.E2E_PORTADA_URL ?? null,
+      imagenBienvenidaUrl: slug === 'tentare-marca' ? '/hero-video-poster.jpg' : process.env.E2E_PORTADA_URL ?? null,
       // Configurable para que el gate de página oculta se pueda ejercitar
       // alguna vez desde la suite: se decide en el SERVIDOR, así que
       // `page.route` no puede llegar a él y sin esto el camino de "oculta" no
@@ -381,6 +387,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     direccion: data.direccion ?? '',
     colorPrimario: colorMarcaDelEstudio(temaPublicado.primary, null, data.color_primario) ?? '#1A1A1A',
     aparienciaApp: temaPublicado.appAlumna ?? null,
+    bannerApp: temaPublicado.appBanner ?? null,
     aparienciaAplicada: aparienciaAplicada(temaPublicado),
     widgetWeb: temaPublicado.widgetWeb ?? null,
     logoUrl: data.logo_url ?? null,

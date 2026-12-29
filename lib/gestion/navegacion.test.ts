@@ -15,7 +15,7 @@ test('una clase abierta desde la agenda deja marcada la agenda', () => {
   assert.equal(pestanaActiva([], '/manager/clase/a'), '/manager/hoy');
   assert.equal(pestanaActiva([], '/manager/clientes/x'), '/manager/clientes');
   assert.equal(pestanaActiva([], '/manager/perfil'), '/manager/mas');
-  for (const r of ['cobros', 'informes', 'equipo', 'equipo/x', 'membresias', 'ajustes', 'kiosco']) assert.equal(pestanaActiva([], `/manager/${r}`), '/manager/mas');
+  for (const r of ['informes', 'equipo', 'equipo/x', 'membresias', 'ajustes', 'kiosco']) assert.equal(pestanaActiva([], `/manager/${r}`), '/manager/mas');
   // Una ficha abierta desde «Buscar» sigue siendo de la búsqueda.
   assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/buscar', '/manager/clientes/x'), '/manager/clientes/x'), '/manager/buscar');
 });
@@ -34,7 +34,7 @@ test('el menú marca la sección de la que se viene, también desde dentro de el
 test('en una pantalla del panel, la pestaña de la que cuelga', () => {
   assert.equal(pestanaActiva([], '/clientas/importar'), '/manager/clientes');
   assert.equal(pestanaActiva([], '/calendario/plazas-libres'), '/manager/agenda');
-  for (const r of ['/configuracion', '/cobros', '/mensajeria', '/equipo/liquidaciones']) assert.equal(pestanaActiva([], r), '/manager/mas');
+  for (const r of ['/configuracion', '/mensajeria', '/equipo/liquidaciones']) assert.equal(pestanaActiva([], r), '/manager/mas');
   // Abierta desde una clase, sigue siendo de la agenda; desde el menú, del menú.
   assert.equal(pestanaActiva(recorrer('/manager/agenda', '/manager/clase/a', '/calendario'), '/calendario'), '/manager/agenda');
   assert.equal(pestanaActiva(recorrer('/manager/hoy', '/manager/mas', '/calendario/plazas-libres'), '/calendario/plazas-libres'), '/manager/mas');

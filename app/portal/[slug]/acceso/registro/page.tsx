@@ -16,6 +16,7 @@ import { catalogo } from '@/lib/student/catalogo';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { Icono } from '@/components/student/ui/Icono';
+import { CargandoEntrada, EntradaEstudio } from '@/components/student/acceso/EntradaEstudio';
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
@@ -82,10 +83,16 @@ export default function RegistroPage() {
   // pedirle una cuenta que ya tiene.
   const tusDatos = sp.get('firma') === '1' || (autenticado && !abriendoAqui);
 
+  // Hasta la PRIMERA respuesta, solo la espera: con `?firma=1` salía el formulario con el marco antiguo antes de saber
+  // que había sesión. Solo la primera: un corte posterior no desmonta lo que ya se está rellenando.
+  const [resuelta, setResuelta] = useState(!isLoading);
+  if (!isLoading && !resuelta) setResuelta(true);
+  if (!resuelta || (autenticado && socia)) return <CargandoEntrada />;
+
   if (!tusDatos) {
     // Mientras se sabe si hay sesión, nada: la puerta asomaría un instante a
     // quien ya ha entrado y viene a darse de alta en otro estudio.
-    if (isLoading) return <p className="t-meta" role="status" aria-busy>Un momento…</p>;
+    if (isLoading) return <CargandoEntrada />;
     return (
       <PuertaDeEntrada
         titulo={`Únete a ${estudio.nombre}`}
@@ -125,6 +132,8 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   const [verLegal, setVerLegal] = useState(false);
   /** Su cuenta ya trae el nombre: no se le vuelve a pedir nada, solo aceptar. */
   const [deLaCuenta, setDeLaCuenta] = useState(false);
+  /** Hasta saber qué trae la cuenta no se pinta el formulario: se veían un instante los campos que luego sobran. */
+  const [cuentaLeida, setCuentaLeida] = useState(false);
 
   // Si la cuenta ya tiene nombre (Apple lo guarda al entrar, ver BotonApple), no
   // se vuelve a pedir: la revisión de Apple lo rechaza. Solo rellena un campo vacío.
@@ -136,7 +145,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       const movil = nombreGuardado(data.user?.user_metadata?.telefono);
       if (vigente && guardado) setDeLaCuenta(true);
       if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
-    });
+    }).finally(() => { if (vigente) setCuentaLeida(true); });
     return () => { vigente = false; };
   }, [autenticado]);
 
@@ -205,7 +214,9 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     color: 'var(--accent-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, transition: 'all .2s',
   }) as const;
 
-  return (
+  if (autenticado && !cuentaLeida) return <CargandoEntrada />;
+
+  const formulario = (
     <form onSubmit={(e) => { e.preventDefault(); void firmarYSeguir(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
       {viaCodigo && (
         <ol aria-label="Pasos para entrar" style={{ display: 'flex', gap: 6, listStyle: 'none', margin: '0 0 4px', padding: 0 }}>
@@ -224,15 +235,19 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
         </ol>
       )}
 
-      <div>
-        <h2 className="t-h1">Tus datos</h2>
-        <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
+      <div style={{ position: 'relative', paddingRight: 44 }}>
+        {/* Salir no cierra la sesión: con ella, a Inicio (que se mira sin ficha); sin ella, a la puerta. */}
+        <Link href={autenticado ? href() : href('/acceso/login')} aria-label="Cerrar" style={{ position: 'absolute', top: -6, right: -8, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--foreground)' }}>
+          <Icono nombre="cerrar" tamano={20} grosor={2} aria-hidden />
+        </Link>
+        <h2 className="t-h1">{deLaCuenta ? 'Tus datos' : `Entra en ${estudio.nombre}`}</h2>
+        {(deLaCuenta || !autenticado) && <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
           {/* Con sesión ya resuelta NO se dice «si aún no lo estás»: aquí solo se
               llega después de comprobar que no hay ficha en este estudio. */}
           {autenticado
-            ? deLaCuenta ? `Es tu primera vez en ${estudio.nombre}: solo falta que aceptes sus condiciones.` : `Es tu primera vez en ${estudio.nombre}: solo nos falta tu nombre.`
+            ? `Es tu primera vez en ${estudio.nombre}: solo falta que aceptes sus condiciones.`
             : `Tu nombre y tu consentimiento, para darte de alta en ${estudio.nombre} si aún no lo estás.`}
-        </p>
+        </p>}
       </div>
 
       {global && (
@@ -242,10 +257,14 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       )}
 
       {!deLaCuenta && <>
-      <Input label="Nombre" autoComplete="name" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={err.nombre} />
+      {/* La etiqueta sigue para quien no ve la pantalla; a la vista, el texto va dentro del campo. */}
+      <style>{`.st-alta-campos label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`}</style>
+      <div className="st-alta-campos" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <Input label="Nombre" placeholder="Nombre" autoComplete="name" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={err.nombre} />
       {/* Opcional: ningún estudio puede hoy exigir el teléfono en el alta. Si lo
           necesita, lo pide en sus preguntas, que se contestan al entrar. */}
-      <Input label="Teléfono" type="tel" autoComplete="tel" inputMode="tel" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} hint="Para avisarte si se libera una plaza. Opcional." />
+      <Input label="Teléfono" placeholder="Teléfono (opcional)" type="tel" autoComplete="tel" inputMode="tel" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} hint="Para avisarte si se libera una plaza. Opcional." />
+      </div>
       </>}
 
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
@@ -263,7 +282,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
               enlace llevaba a la política de Tentare, que no es lo que acepta. */}
           <button
             type="button" onClick={() => setVerLegal(true)} disabled={!legal}
-            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--foreground)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--foreground)', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 2, textAlign: 'left', cursor: 'pointer' }}
           >
             las condiciones y la política de privacidad
           </button>{' '}
@@ -343,4 +362,6 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       </Sheet>
     </form>
   );
+  // Con la sesión iniciada es la pantalla de entrada al estudio; sin ella, sigue el marco del acceso.
+  return autenticado ? <EntradaEstudio>{formulario}</EntradaEstudio> : formulario;
 }

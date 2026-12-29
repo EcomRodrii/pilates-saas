@@ -1,5 +1,6 @@
 import 'server-only';
 import { resolverApariencia, type AparienciaApp } from '@/lib/student/apariencia';
+import type { BannerApp } from '@/lib/banner-app';
 import { getStudioSeoResultado } from '@/lib/studio-seo';
 import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import type { StudioConfig } from '@/lib/student/tipos';
@@ -32,6 +33,8 @@ export interface EstudioStudent extends StudioConfig {
   colorPrimario: string;
   /** Estilo, tipografía, botón y encuadre que eligió el estudio (lib/student/apariencia.ts). */
   apariencia: AparienciaApp;
+  /** El banner que el estudio ha puesto en Inicio, si lo ha puesto. */
+  banner?: BannerApp | null;
   /** ¿Se pinta lo elegido en «Apariencia»? Ausente = sí. Ver `aparienciaAplicada`. */
   aparienciaAplicada?: boolean;
   /** Gate de página oculta, que el layout tiene que respetar igual que /reservar.
@@ -134,6 +137,7 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     tema: {},
     colorPrimario: s.colorPrimario,
     apariencia: resolverApariencia(s.aparienciaApp),
+    banner: s.bannerApp ?? null,
     aparienciaAplicada: s.aparienciaAplicada !== false,
     paginaOculta: s.paginaOculta,
   };

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { hoyEnEstudio } from '@/lib/utils';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { serializeCsv } from '@/lib/csv';
@@ -102,19 +103,23 @@ export async function GET(req: NextRequest) {
 
   if (tabla === 'suscripciones') {
     const [{ data: subs, error: eSub }, { data: socios, error: eS }, { data: planes, error: eP }] = await Promise.all([
-      catalogo<{ socio_id: string | null; plan_id: string | null; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null }>(
-        (d, h) => admin.from('suscripciones').select('socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes').eq('studio_id', studioId).range(d, h)),
+      catalogo<{ socio_id: string | null; plan_id: string | null; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; derechos_desde: string | null }>(
+        (d, h) => admin.from('suscripciones').select('socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, derechos_desde').eq('studio_id', studioId).range(d, h)),
       catalogo<{ id: string; email: string }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', studioId).range(d, h)),
       catalogo<{ id: string; nombre: string }>((d, h) => admin.from('planes_tarifa').select('id, nombre').eq('studio_id', studioId).range(d, h)),
     ]);
     if (eSub || eS || eP) return NextResponse.json({ error: 'No se pudo leer suscripciones' }, { status: 500 });
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
     const nombrePorPlan = new Map((planes ?? []).map(p => [p.id, p.nombre]));
-    return csvResponse('suscripciones.csv', ['Email del cliente', 'Plan', 'Estado', 'Fecha de inicio', 'Fecha de fin', 'Sesiones restantes'],
+    const hoy = hoyEnEstudio();
+    return csvResponse('suscripciones.csv', ['Email del cliente', 'Plan', 'Estado', 'Fecha de inicio', 'Fecha de fin', 'Sesiones restantes', 'Da acceso desde'],
       (subs ?? []).map(s => [
         s.socio_id ? emailPorSocio.get(s.socio_id) ?? '' : '',
         s.plan_id ? nombrePorPlan.get(s.plan_id) ?? '' : '',
-        s.estado, s.fecha_inicio, s.fecha_fin ?? '', s.sesiones_restantes != null ? String(s.sesiones_restantes) : '',
+        // Comprada y sin empezar no es una activa (mismo criterio que el panel).
+        s.estado === 'ACTIVA' && s.derechos_desde && s.derechos_desde > hoy ? 'POR_EMPEZAR' : s.estado,
+        s.fecha_inicio, s.fecha_fin ?? '', s.sesiones_restantes != null ? String(s.sesiones_restantes) : '',
+        s.derechos_desde ?? '',
       ]));
   }
 

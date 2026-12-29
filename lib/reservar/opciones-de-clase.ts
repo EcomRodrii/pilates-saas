@@ -18,6 +18,8 @@
 // Puro y sin `@/` (lo prueba `node --test`).
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { inicioFuturo } from '../billing/inicio-servicio.ts';
+import { hoyEnEstudio } from '../utils.ts';
 import type { PlanTarifa } from '../types.ts';
 import { planCubreTipoClase } from '../bono-logic.ts';
 import { planDeClaseSuelta } from '../reservas/clase-suelta.ts';
@@ -137,6 +139,8 @@ export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion, conC
   }
   const cuotas = (conCuotas ? lista : [])
     .filter((p) => p.tipo === 'MENSUAL' && p.activo !== false && p.esPrueba !== true)
+    // Con fecha de inicio por llegar no paga esta clase: se compra sola, en la tienda.
+    .filter((p) => !inicioFuturo(p.inicioServicio, hoyEnEstudio()))
     .filter((p) => Number(p.precio) > 0)
     .filter((p) => planCubreTipoClase(p, tipoClaseId))
     .sort((a, b) => Number(a.precio) - Number(b.precio) || (a.id < b.id ? -1 : 1));

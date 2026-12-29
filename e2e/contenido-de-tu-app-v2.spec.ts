@@ -202,17 +202,15 @@ test('los avisos de antes se pasan a mensaje destacado sin guardarse solos, y no
   await expect(page.getByRole('button', { name: /Añadir aviso/ })).toHaveCount(0);
 });
 
-test('en el móvil la vista va en una hoja, con su botón', async ({ page }) => {
+test('en el editor móvil la vista queda inline, sin otra hoja ni botón flotante', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await abrir(page, { banners: [banner('b-1', 'Taller')] });
   await expect(page.getByTestId('fila-tarjeta')).toHaveCount(1, { timeout: 60_000 });
-  // A la derecha no cabe: la de la rejilla va oculta.
-  await expect(v2(page).getByTestId('vista-app-movil')).toBeHidden();
-  await page.getByRole('button', { name: 'Ver cómo queda en su app' }).click();
-  const hoja = page.getByRole('dialog', { name: 'Así lo ven tus clientes' });
-  await expect(hoja).toBeVisible();
-  await expect(hoja.getByTestId('vista-app-movil')).toBeVisible();
-  await expect(hoja.getByTestId('vista-app-movil')).toContainText('Taller');
+  await expect(page.getByLabel('Página que editas')).toHaveValue('app');
+  await expect(v2(page).getByTestId('vista-app-movil')).toBeVisible();
+  await expect(v2(page).getByTestId('vista-app-movil')).toContainText('Taller');
+  await expect(page.getByRole('button', { name: 'Ver cómo queda en su app' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Así lo ven tus clientes' })).toHaveCount(0);
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(desborde).toBeLessThanOrEqual(0);
 });
@@ -235,7 +233,7 @@ test('pasar un aviso se puede deshacer, y quitar el mensaje pide confirmación a
   await expect(texto).toHaveValue('Cerramos el lunes');
   // El aviso ya es el borrador: no se ofrece pasarlo otra vez.
   await expect(page.getByText('Es tu mensaje')).toBeVisible();
-  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await v2(page).getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect(texto).toHaveValue('Bienvenidas');
   expect(c.mensajes, 'pasar y deshacer no escriben nada').toHaveLength(0);
 

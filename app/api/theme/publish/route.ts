@@ -4,15 +4,18 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import {
   ConflictoTheme,
+  ImagenDeBannerAjena,
   MENSAJE_CONFLICTO_THEME,
   MENSAJE_FAVICON_AJENO,
+  PestanaAntigua,
   faviconPermitido,
   publicarCamposTheme,
   publicarTheme,
   type ResultadoPublicacion,
 } from '@/lib/theme-data';
-import { soloLoEnviado, type CamposPublicables } from '@/lib/theme-publicar-campos';
+import { MENSAJE_PESTANA_ANTIGUA, soloLoEnviado, type CamposPublicables } from '@/lib/theme-publicar-campos';
 import { themeDraftSchema } from '@/lib/theme-schema';
+import { MENSAJE_IMAGEN_AJENA } from '@/lib/banner-app';
 import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 
 // POST /api/theme/publish → publica la marca. Solo PROPIETARIO y con la marca
@@ -30,7 +33,7 @@ import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 //
 // 409 si otra escritura del tema gana todos los reintentos (lib/theme-data.ts).
 const camposSchema = themeDraftSchema.pick({
-  primary: true, secondary: true, faviconUrl: true, appAlumna: true,
+  primary: true, secondary: true, faviconUrl: true, appAlumna: true, appBanner: true,
   reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true,
   reservarSinInstructor: true, reservarFiltroDesplegable: true,
   reservarTitular: true, reservarSubtitulo: true, reservarCta: true, reservarSobreTitulo: true,
@@ -61,7 +64,7 @@ export async function POST(req: NextRequest) {
   if (!(await featureDeEstudio(sesion.studioId, 'marca')))
     return NextResponse.json({ error: 'La app con tu marca está incluida en todos los planes. Activa tu suscripción para publicarla.' }, { status: 403 });
 
-  const cuerpo = (await req.json().catch(() => null)) as { campos?: unknown } | null;
+  const cuerpo = (await req.json().catch(() => null)) as { campos?: unknown; conoceBotonContraste?: unknown } | null;
   let campos: CamposPublicables | null = null;
   if (cuerpo && typeof cuerpo === 'object' && 'campos' in cuerpo) {
     const parsed = camposSchema.safeParse(cuerpo.campos);
@@ -77,9 +80,13 @@ export async function POST(req: NextRequest) {
 
   try {
     return responder(campos
-      ? await publicarCamposTheme(sesion.studioId, campos)
+      ? await publicarCamposTheme(sesion.studioId, campos, { conoceBotonContraste: cuerpo?.conoceBotonContraste === true })
       : await publicarTheme(sesion.studioId));
   } catch (e) {
+    if (e instanceof ImagenDeBannerAjena)
+      return NextResponse.json({ error: MENSAJE_IMAGEN_AJENA }, { status: 400 });
+    if (e instanceof PestanaAntigua)
+      return NextResponse.json({ error: MENSAJE_PESTANA_ANTIGUA }, { status: 409 });
     if (e instanceof ConflictoTheme)
       return NextResponse.json({ error: MENSAJE_CONFLICTO_THEME }, { status: 409 });
     return errorInterno(campos ? 'theme:publicar-campos' : 'theme:publicar', e,

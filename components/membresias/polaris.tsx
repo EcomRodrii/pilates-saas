@@ -178,19 +178,19 @@ export function PaginaEdicion({ etiqueta, seccion, miga, sucio, guardando, texto
   const Rejilla = enviarConIntro ? 'form' : 'div';
 
   return (
-    <div data-testid={testid} role="dialog" aria-modal="false" aria-label={etiqueta} data-tour="paquetes-vista" className="pb-24">
-      <div className="sticky top-0 z-20 -mx-1 bg-[var(--background)] px-1 py-2">
+    <div data-testid={testid} data-pantalla-formulario="" role="dialog" aria-modal="false" aria-label={etiqueta} data-tour="paquetes-vista" className="pb-24">
+      <div data-cabecera-formulario="" className="sticky top-0 z-20 -mx-1 bg-[var(--background)] px-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={salir} aria-label={`Volver a ${seccion}`} className={cn(botonSecundario, 'size-10 !px-0 md:size-8')}>
+        <button type="button" onClick={salir} aria-label={`Volver a ${seccion}`} className={cn(botonSecundario, 'size-11 !px-0 md:size-8')}>
           <ArrowLeft size={15} aria-hidden />
         </button>
         <p className="min-w-0 truncate text-[13px] text-muted-foreground">{seccion} / <span className="font-medium text-foreground">{miga}</span></p>
-        <div className="ml-auto flex items-center gap-1.5 rounded-[var(--pn-radio-control,0.75rem)] bg-foreground p-1 pl-3 text-background">
+        <div data-acciones-edicion="" className="ml-auto flex items-center gap-1.5 rounded-[var(--pn-radio-control,0.75rem)] bg-foreground p-1 pl-3 text-background max-md:w-full max-md:pl-1">
           <span className="mr-1 hidden text-[13px] font-medium sm:inline">{sucio ? 'Cambios no guardados' : 'Sin cambios'}</span>
-          <button type="button" onClick={salir} disabled={guardando} className="zona-tactil min-h-9 rounded-[var(--pn-radio-interior,0.5rem)] bg-background/15 px-2.5 text-[13px] font-semibold hover:bg-background/25 disabled:opacity-40 md:min-h-7">
+          <button type="button" onClick={salir} disabled={guardando} className="zona-tactil min-h-9 rounded-[var(--pn-radio-interior,0.5rem)] bg-background/15 px-2.5 text-[13px] font-semibold hover:bg-background/25 disabled:opacity-40 max-md:min-h-11 max-md:flex-1 max-md:text-[15px] md:min-h-7">
             Descartar
           </button>
-          <button type="button" onClick={onGuardar} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 md:min-h-7">
+          <button type="button" onClick={onGuardar} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 max-md:min-h-11 max-md:flex-[2] max-md:justify-center max-md:text-[15px] md:min-h-7">
             {guardando && <Loader2 size={13} className="animate-spin" aria-hidden />}
             {guardando ? 'Guardando…' : textoGuardar}
           </button>

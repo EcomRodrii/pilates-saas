@@ -76,7 +76,7 @@ test.describe('Marca, en filas que dicen cómo está', () => {
 
     // El estilo, el color, la tipografía y la portada se cambian en su pantalla:
     // esta fila lleva allí, no abre un cajón.
-    await expect(page.locator('#color-de-marca')).toHaveAttribute('href', '/configuracion/apariencia');
+    await expect(page.locator('#color-de-marca')).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&volver=app');
   });
 
   // El color ya no se guarda aquí: vive en «Apariencia de tu app», con el estilo

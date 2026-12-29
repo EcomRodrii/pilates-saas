@@ -5,8 +5,10 @@
 // le deja) y, aparte, el calendario general del estudio en solo lectura.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, QrCode, Search } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import Link from './enlace';
+import { FUNDIDO } from './recorrido';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { HojaClase } from './HojaClase';
@@ -26,7 +28,7 @@ const mayuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 export function Agenda() {
   const { sesion, sinRed, alCaducar } = useManager();
-  const ahora = useAhora();
+  const ahora = useAhora(5_000);
   const hoy = hoyISO(new Date(ahora));
   // `?fecha=` y `?nueva=1`, como en el calendario del ordenador.
   const pedido = useSearchParams();
@@ -89,6 +91,10 @@ export function Agenda() {
                 <Plus aria-hidden size={22} />
                 <span className="sr-only">Nueva clase</span>
               </button>
+            )}
+            <Link href="/manager/buscar" transitionTypes={FUNDIDO} className="gm-icono" aria-label="Buscar"><Search aria-hidden size={22} /></Link>
+            {sesion.qrAcceso && (
+              <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-icono" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
             )}
           </>
         )}

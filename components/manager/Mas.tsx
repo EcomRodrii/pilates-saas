@@ -4,12 +4,16 @@
 // instructor tiene además lo de su trabajo, su sede y su cuenta (el equipo, la sede y la cuenta las tiene en «Hoy»).
 
 import { useState } from 'react';
-import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, LogOut, Settings, type LucideIcon } from 'lucide-react';
+import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, LayoutGrid, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
 import { HojaAcciones } from './hojas';
 import { Iniciales, Pantalla } from './piezas';
+import { MenuDelPanel } from './DelPanel';
+import { useMenuDelEstudio } from './use-menu-del-estudio';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { gruposDelPanel } from '@/lib/gestion/menu-panel';
 import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
@@ -36,6 +40,8 @@ function Fila({ href, texto, Icono, empuja, actual }: { href: string; texto: str
 export function Mas() {
   const { sesion } = useManager();
   const secciones = seccionesDe(sesion);
+  const enApp = useAppManager();
+  const { menu, cambiarModo } = useMenuDelEstudio(sesion.studioId);
   // De dónde se viene: al abrir el menú, marcada.
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
 
@@ -48,6 +54,13 @@ export function Mas() {
           {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         </ul>
       </nav>
+      {menu && <MenuDelPanel grupos={gruposDelPanel(sesion, menu, enApp)} />}
+      {/* El mismo «Esencial / Todo» del menú del panel (con el panel nuevo manda Módulos y no existe). */}
+      {menu && !menu.panelNuevo && sesion.rol !== 'INSTRUCTOR' && (
+        <button type="button" className="gm-menu-fila" aria-pressed={menu.modo === 'avanzado'} onClick={() => cambiarModo(menu.modo === 'avanzado' ? 'esencial' : 'avanzado')}>
+          <LayoutGrid aria-hidden size={20} /><span className="gm-menu-texto">{menu.modo === 'avanzado' ? 'Solo lo esencial' : 'Ver el menú entero'}</span>
+        </button>
+      )}
       {sesion.rol === 'INSTRUCTOR' ? <DelInstructor /> : <Ayuda />}
     </Pantalla>
   );

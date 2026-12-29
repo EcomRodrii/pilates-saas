@@ -81,12 +81,16 @@ const TEXTOS = {
   v1: {
     aplicado: 'Aplicado. Tu web lo enseñará en unos minutos.',
     copiadoSinAplicar: 'El código está copiado, pero tus cambios no se han aplicado: tu web enseñará lo de antes hasta que pulses «Aplicar en mi web».',
+    // En el editor se publica con «Guardar», no con la barra de la pantalla.
+    copiadoSinGuardar: 'El código está copiado, pero tus cambios no se han aplicado: tu web enseñará lo de antes hasta que pulses «Guardar».',
     ocupado: 'Ya se están aplicando tus cambios. Espera un momento.',
     noExiste: 'Este widget ya no existe.',
   },
   v2: {
     aplicado: 'Publicado. Tu web lo enseñará en unos minutos.',
     copiadoSinAplicar: 'El código está copiado, pero tus cambios no se han publicado: tu web enseñará lo de antes hasta que pulses «Publicar en mi web».',
+    // En el editor se publica con «Guardar», no con la barra de la pantalla.
+    copiadoSinGuardar: 'El código está copiado, pero tus cambios no se han publicado: tu web enseñará lo de antes hasta que pulses «Guardar».',
     ocupado: 'Ya se están publicando tus cambios. Espera un momento.',
     noExiste: 'Este widget ya no existe.',
   },
@@ -97,6 +101,8 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   showToast: MostrarToast;
   /** Qué pantalla lo usa: cambia solo cómo se dice publicar. */
   textos?: 'v1' | 'v2';
+  /** El botón que publica, si no es el de la pantalla (en el editor, «Guardar»). */
+  botonPublicar?: string;
 }) {
   const textos = TEXTOS[opciones.textos ?? 'v1'];
   const v2 = opciones.textos === 'v2';
@@ -303,7 +309,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // en Safari, esperar a la red antes de escribir en el portapapeles pierde el
   // gesto y la copia falla; y el código por id es el mismo antes y después de
   // aplicar. Si aplicar falla, se dice, y el aviso de «sin aplicar» se queda.
-  function registrarCopia(firma: string) {
+  function registrarCopia(firma: string, publicarDesdeCopia?: (id: string, copiados: Record<string, Copiado>) => Promise<boolean>) {
     const nueva = nuevaCopia(copiados[w.id], {
       firma, en: new Date().toISOString(), metodo, config: configEfectiva, contenido: firmaContenidoDe(entrada, metodo),
       botonVivo: botonSigueElEstilo(configEfectiva, metodo), pieza: entrada.pieza,
@@ -315,7 +321,10 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
       guardar({ copiados: siguientes }, true);
     }
     if (entrada.pieza && sinAplicar.length) {
-      void aplicarContenido({
+      if (publicarDesdeCopia) void publicarDesdeCopia(w.id, siguientes).then((ok) => {
+        if (!ok) showToast(textos.copiadoSinGuardar, { variant: 'error' });
+      });
+      else void aplicarContenido({
         copiados: siguientes,
         alFallar: textos.copiadoSinAplicar,
       });
@@ -436,7 +445,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
       codigoAntiguo: !k.pieza && rol === 'PROPIETARIO' && publicacion.estado === 'listo',
       // Lo copiado es de antes de «Tu horario, tus clases»: cómo recuperarlo. Solo la propietaria (es quien copia y publica).
       soloHorario: rol === 'PROPIETARIO'
-        ? avisoSoloHorario({ widget: otro, copia: k, ahora: c, metodoAhora: m, publicada: publicacion.estado === 'listo' ? (suya?.config ?? null) : null })
+        ? avisoSoloHorario({ widget: otro, copia: k, ahora: c, metodoAhora: m, publicada: publicacion.estado === 'listo' ? (suya?.config ?? null) : null, botonPublicar: opciones.botonPublicar })
         : null,
     });
   }

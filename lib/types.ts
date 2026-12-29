@@ -368,6 +368,11 @@ export interface Studio {
   // fin del mes siguiente; PROPORCIONAL = solo los días hasta fin de mes y el día 1 la entera.
   // SOLO LECTURA desde el navegador: la cambia `/api/cobros/alineacion-dia1` tras la vista previa.
   cobroDia1Modo: 'ENTERA' | 'PROPORCIONAL';
+  // Puede crear bonos que reparten sesiones por actividad (migr 20261228120000). Apagado de serie. SOLO LECTURA desde el
+  // navegador; lo ya comprado funciona igual aunque se apague.
+  bonosCombinadosActivo?: boolean;
+  /** Además, se pueden VENDER (migr 20261228131000). Cerrada de serie. SOLO LECTURA desde el navegador. */
+  bonosCombinadosVentaAbierta?: boolean;
   // true (default) = comportamiento de siempre: alguien del estudio marca su
   // asistencia (escaneando su QR de acceso o en la lista de la clase) antes de que
   // la reserva cuente como asistida. false = el estudio confía en que quien
@@ -777,6 +782,9 @@ export interface RespuestaSesionRow {
 /** Una fila de «Repartir por actividad»: tantas sesiones por periodo para cualquiera de esos tipos de clase. */
 export type GrupoSesiones = { id: string; sesiones: number; tipos: string[] };
 
+/** Una bolsa de un bono combinado ya comprado: la fila de la tarifa el día de la compra, más lo que le queda. */
+export type Bolsa = GrupoSesiones & { restantes: number };
+
 export interface PlanTarifa {
   id: string;
   studioId: string;
@@ -795,7 +803,8 @@ export interface PlanTarifa {
   limiteMensual?: number | null;
   // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
   cancelacionTardiaGastaClase?: boolean;
-  // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
+  // Sesiones repartidas por actividad. En una cuota MENSUAL, cada periodo (migr 20261217010000); en un BONO, una sola vez
+  // (bono combinado, migr 20261228120000): cada compra guarda su foto en `Suscripcion.bolsas`. Ausente o null = sin reparto.
   repartoSesiones?: GrupoSesiones[] | null;
   // Cuota repartida cuyas clientas pueden tener clase fija: cada fecha gasta de la bolsa de su actividad (migr 20261224100000).
   plazaFijaConReparto?: boolean;
@@ -817,6 +826,8 @@ export interface PlanTarifa {
   // para ids que estén en `tiposClaseIds`.
   limitePorTipo?: Record<string, number | null>;
   activo: boolean;
+  /** Solo en el catálogo público: bono combinado con la venta cerrada (`conVentaCerrada`), que llega con `activo: false`. */
+  ventaCerrada?: boolean;
   /** Sin estar a la venta, el equipo puede asignarla desde el panel. */
   ventaInterna?: boolean;
   /** Retirado con historial: no se muestra en el panel ni se vende, pero sus suscripciones siguen. */
@@ -870,6 +881,8 @@ export interface PlanTarifa {
   bajaPreavisoDias?: number | null;
   /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
   controlaCapacidad?: boolean;
+  /** Venta anticipada: primer día de servicio de quien compre antes. Null = el día de la compra. */
+  inicioServicio?: string | null;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**
@@ -886,6 +899,8 @@ export interface PlanTarifa {
 }
 
 export interface Suscripcion {
+  /** Venta anticipada: sin derecho a reservar antes de este día. Ausente = como siempre. */
+  derechosDesde?: string | null;
   id: string;
   studioId: string;
   socioId: string;
@@ -901,6 +916,13 @@ export interface Suscripcion {
   bajaAlVencer?: boolean;
   /** Dada sin cobrar (cortesía): ni recibo ni renovación. Solo la marca el servidor. */
   esCortesia?: boolean;
+  /**
+   * Bono combinado: lo que compró, por actividad, y lo que le queda a cada una. `sesionesRestantes` es siempre su suma.
+   * Ausente = bono o cuota sin bolsas. Solo lo escribe la base de datos.
+   */
+  bolsas?: Bolsa[];
+  /** La fila lleva `bolsas`, también la marca `[]` de una importada terminada (que no trae saldo que enseñar): no se renueva. */
+  pagoUnico?: true;
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza
@@ -1325,6 +1347,8 @@ export interface Reserva {
    * es anterior a que se rastreara.
    */
   bonoSuscripcionId?: string | null;
+  /** La pagó una compra que después se reactivó con otro ciclo: cancelarla ya no devuelve la sesión. */
+  bonoCicloAnterior?: true;
   /**
    * Quién decidió ASISTIDA/NO_ASISTIO (`reservas.asistencia_origen`, migr 20261112233833): 'PERSONA' o
    * 'SISTEMA'; null fuera de esos estados. NO_ASISTIO + 'SISTEMA' es «sin comprobar»

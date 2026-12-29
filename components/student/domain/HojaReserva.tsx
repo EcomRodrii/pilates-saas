@@ -45,7 +45,8 @@ export function HojaReserva({
   instructora?: Instructora;
   disp: Disponibilidad;
   bono: Bono | null;
-  bonoNoCubre: boolean;
+  /** Por qué sus bonos no pagan esta clase (`porQueNoCubreSuBono`). */
+  bonoNoCubre: string | null;
   /** La ventana de cancelación YA resuelta (tipo ?? estudio). */
   politicaHoras: number;
   /** Los sitios de la sala, si los tiene (solo la ficha deja elegir sitio). */

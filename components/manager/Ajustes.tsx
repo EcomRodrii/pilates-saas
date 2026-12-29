@@ -1,7 +1,7 @@
 'use client';
 
-// «Configuración» de Tentare Manager para el equipo, corta a propósito: lo que se cambia de pie en el estudio, lo de este
-// dispositivo (solo en la app de iOS), la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
+// «Configuración» de Tentare Manager para el equipo: lo que se cambia de pie en el estudio, todas las categorías de la
+// Configuración del panel, lo de este dispositivo (solo en la app de iOS), la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
 // no se enseña nada— es «Ajustes»: lo mismo sin el estudio.
 
 import { useEffect, useState } from 'react';
@@ -17,6 +17,9 @@ import { HojaAcciones } from './hojas';
 import { seccionesDelEstudio } from './pestanas';
 import { Cabecera, Pantalla, Seccion } from './piezas';
 import { TuEstudio } from './TuEstudio';
+import { FilasDelPanel } from './DelPanel';
+import { gruposDeConfiguracion } from '@/lib/gestion/menu-panel';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 
 /** En el navegador, en otra pestaña. En la app se abren dentro, con su «Volver» (`VolverEnApp`). */
 const LEGAL = [
@@ -27,6 +30,7 @@ const LEGAL = [
 
 export function Ajustes() {
   const { sesion, cerrado } = useManager();
+  const enApp = useAppManager();
   const delEquipo = sesion.capacidades.equipo && !cerrado;
   const fila = delEquipo ? 'gm-fila gm-fila-boton gm-fila-ajuste' : 'gm-fila gm-fila-boton';
   // `/configuracion#canjes` pide una sección que aquí no está, y el ancla no llega al servidor: se abre la del panel.
@@ -38,6 +42,7 @@ export function Ajustes() {
     <Pantalla>
       {delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
       {delEquipo && <TuEstudio />}
+      {delEquipo && <FilasDelPanel grupos={gruposDeConfiguracion(sesion, enApp)} />}
       <EnEsteDispositivo studioId={sesion.studioId} />
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto, Icono }) => (
@@ -51,7 +56,6 @@ export function Ajustes() {
         ))}
       </Seccion>
       <TuCuenta delEquipo={delEquipo} fila={fila} />
-      {delEquipo && sesion.rol !== 'RECEPCION' && <p className="gm-pie">Lo demás se configura en el ordenador.</p>}
     </Pantalla>
   );
 }

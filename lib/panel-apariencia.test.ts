@@ -39,20 +39,21 @@ const EDITOR = 'app/(dashboard)/configuracion/apariencia/editor/page.tsx';
 // la posición y claro/oscuro en «Tu panel»; el color, en «Marca». Su ruta de
 // antes redirige.
 const PANEL = 'components/configuracion/secciones/seccion-panel.tsx';
-const EDITOR_NUEVO = 'components/apariencia/editor-apariencia-app.tsx';
+const EDITOR_NUEVO = 'components/editor-web/pagina-app.tsx';
+const PIEZAS_APP = 'components/apariencia/editor-apariencia-app.tsx';
 const PANEL_ANTIGUO = 'app/(dashboard)/configuracion/apariencia/panel/page.tsx';
 
 // ── La pantalla nueva, y la puerta de antes ─────────────────────────────────
 
-test('Apariencia monta el editor guiado, y no un cartel', () => {
+test('Apariencia redirige al único editor, y no monta otro formulario', () => {
   const src = leerCodigo(APARIENCIA);
-  assert.match(src, /<EditorAparienciaApp/);
+  assert.match(src, /redirect\(destinoApariencia\(/);
   assert.ok(!/mantenimiento/i.test(src), 'El mantenimiento terminó el 22-sep: un cartel viejo aquí manda al propietario a ninguna parte.');
 });
 
 test('la ruta del editor de antes lleva a la pantalla nueva', () => {
   const src = leerCodigo(EDITOR);
-  assert.match(src, /redirect\('\/configuracion\/apariencia'\)/,
+  assert.match(src, /redirect\(destinoApariencia\(/,
     'Quien lo tenga en marcadores tiene que llegar al editor de hoy.');
   assert.ok(!src.includes('<ThemeEditorFullscreen'), 'El editor viejo no vuelve por esta ruta.');
 });
@@ -60,8 +61,8 @@ test('la ruta del editor de antes lleva a la pantalla nueva', () => {
 test('lo que se elige llega a la app: el editor publica y la app lo pinta en servidor', () => {
   // Las dos mitades. Sin la primera no se guarda nada; sin la segunda, la
   // propietaria elige un estilo y sus alumnas siguen viendo el de siempre.
-  assert.match(leer(EDITOR_NUEVO), /publicarThemeApi\(\{/);
-  assert.match(leer(EDITOR_NUEVO), /appAlumna/);
+  assert.match(leer(EDITOR_NUEVO), /publicarThemeApi\(camposApp\(publicado, b\)\)/);
+  assert.match(leer('lib/editor-web/apariencia.ts'), /appAlumna/);
   const layout = leer('app/portal/[slug]/layout.tsx');
   assert.match(layout, /temaAppCssText\(estudio\.colorPrimario, estudio\.apariencia, '\.student-app', \{ aplicarEleccion: estudio\.aparienciaAplicada !== false \}\)/,
     'La app tiene que pintar lo elegido en SERVIDOR, y solo si el estudio lo publicó con esta versión (aparienciaAplicada).');
@@ -70,7 +71,7 @@ test('lo que se elige llega a la app: el editor publica y la app lo pinta en ser
 test('la vista previa es la app de verdad, y el marco propio está permitido', () => {
   // Una maqueta del panel se desincroniza de la app en cuanto una cambia; y sin
   // abrir el marco a nuestro propio origen, el iframe sale en blanco.
-  assert.match(leer(EDITOR_NUEVO), /src=\{`\/portal\//);
+  assert.match(leer(PIEZAS_APP), /src=\{`\/portal\//);
   const proxy = leerCodigo('proxy.ts');
   assert.match(proxy, /startsWith\('\/portal\/'\)/);
   assert.match(proxy, /frame-ancestors 'self'/);
@@ -163,7 +164,7 @@ test('se publica SOLO lo cambiado, sobre lo PUBLICADO, sin reescribir el borrado
   // Publicar el borrador entero sacaría a producción lo que el editor viejo
   // dejara a medias; reescribirlo desde lo publicado borraba el favicon
   // pendiente. Se mandan los campos tocados y el servidor fusiona solo esos.
-  assert.match(src, /borrador\.primary !== publicado\.primary \? \{ primary/,
+  assert.match(leer('lib/editor-web/apariencia.ts'), /b\.primary !== publicado\.primary \? \{ primary/,
     'Publicar tiene que ser predecible: publicado + lo que se ha tocado, y nada más.');
   assert.ok(!/guardarThemeBorrador/.test(src), 'El color no reescribe el borrador.');
   assert.match(leer('lib/theme-data.ts'), /export async function publicarCamposTheme[\s\S]*fusionarCampos\(/,
@@ -223,6 +224,8 @@ test('el modo Esencial/Todo SÍ sobrevive a la barra (y con el panel nuevo lo su
   assert.match(src, /\{\(horizontal \|\| !collapsed\) && !panelNuevo && \(\n\s*<div className=\{cn\(horizontal \? 'shrink-0 w-\[132px\]'/,
     'Sin él, quien esté en Esencial se queda encerrada en media aplicación.');
   // Con el panel nuevo, lo que sale lo decide Módulos, que es una entrada del menú que no se puede quitar.
-  assert.match(src, /activoEnModulos\(i\.href/);
+  // El filtro lo comparte con el menú de Manager (lib/modulos/items-del-menu.ts).
+  assert.match(src, /itemsDelMenu\(s\.items, puedeVer/);
+  assert.match(leer('lib/modulos/items-del-menu.ts'), /activoEnModulos\(i\.href/);
   assert.match(leer('lib/modulos/menu.ts'), /export function siempreEnElMenu[\s\S]*href === HREF_MODULOS/);
 });

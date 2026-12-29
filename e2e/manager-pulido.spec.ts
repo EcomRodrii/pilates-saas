@@ -333,6 +333,9 @@ test.describe('al volver a abrirla', () => {
     contestar((r) => r.fallback());
     await expect(qr).toBeChecked();
     await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('"qrAcceso":true');
+    // El servidor ya lo tiene guardado: al recargar contesta lo mismo.
+    await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => json(r, suSesion('PROPIETARIO', { qrAcceso: true })));
+    await page.goto('/manager/hoy');
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toBeVisible();
   });
 

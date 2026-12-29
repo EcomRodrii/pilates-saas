@@ -13,12 +13,15 @@ import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
 import type { Ejemplo } from '@/lib/ayuda/ejemplos';
 import type { PlanTarifa, TipoPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { nombrePeriodo } from '@/lib/bono-logic';
+import { cicloInicialDe, nombrePeriodo } from '@/lib/bono-logic';
+import { textosCompartidas } from '@/lib/planes/reparto-texto';
+import { ventaCerrada } from '@/lib/planes/venta-cerrada';
 import { useStudio } from '@/lib/studio-context';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
   resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
-  type FormularioPlan, type CampoPlan, puedeContarSinReparto } from '@/lib/planes/formulario';
+  type FormularioPlan, type CampoPlan, puedeContarSinReparto, esBonoCombinado, sesionesDeFila } from '@/lib/planes/formulario';
+import { ventaAnticipadaActiva } from '@/lib/billing/inicio-servicio';
 import { Bloque, Lateral, PaginaEdicion, campoPn } from '@/components/membresias/polaris';
 
 function fmt(n: number) { return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -116,6 +119,15 @@ function periodoDe(f: FormularioPlan): string {
   return nombrePeriodo({ periodicidadMeses: parseInt(f.periodicidadMeses, 10) });
 }
 
+/** «Si lo compra hoy, vale hasta el 27 de enero de 2027, incluido»: el mismo cálculo con el que se entrega. */
+function ejemploCaducidad(f: FormularioPlan, ahoraISO: string): string | undefined {
+  const dias = /^\d{1,4}$/.test(f.validezDias.trim()) ? Number(f.validezDias) : 0;
+  const { fechaFin } = dias > 0 ? cicloInicialDe({ tipo: 'BONO', sesiones: 1, validezDias: dias }, ahoraISO) : { fechaFin: null };
+  if (!fechaFin) return undefined;
+  const dia = new Date(`${fechaFin}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return `Si lo compra hoy, vale hasta el ${dia}, incluido.`;
+}
+
 /**
  * Cómo va a quedar, mientras se escribe.
  *
@@ -123,9 +135,10 @@ function periodoDe(f: FormularioPlan): string {
  * huecos: sin nombre pone «Sin nombre» en vez de no pintar nada, porque un
  * resumen que se calla no avisa de que falta algo.
  */
-function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: { id: string; nombre: string }[] }) {
+function ResumenPlan({ form, tiposClase, cerrada }: { form: FormularioPlan; tiposClase: { id: string; nombre: string }[]; cerrada: boolean }) {
   const precio = precioANumero(form.precio);
   const nombres = tiposClase.filter(tc => form.tiposClaseIds.includes(tc.id)).map(tc => tc.nombre);
+  const reparto = form.tipo === 'PUNTUAL' ? null : form.reparto;
   return (
     <div className="border-b border-border pb-4">
       <p className="text-[13px] font-semibold text-foreground mb-2">Así lo verá tu cliente</p>
@@ -142,20 +155,22 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
         {form.descripcion.trim() && (
           <p className="mt-2 text-[13px] text-muted-foreground break-words">{form.descripcion.trim()}</p>
         )}
-        {form.tipo === 'MENSUAL' && form.reparto && (
+        {reparto && (
           <div className="mt-3 pt-3 border-t border-border space-y-3" data-testid="resumen-reparto">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Se cobra hoy</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">{form.tipo === 'BONO' ? 'Se paga una vez' : 'Se cobra hoy'}</p>
               <p className="text-[13px] text-foreground">
-                {Number.isFinite(precio) && form.precio.trim() ? `${fmt(precio)} €` : '—'} en un solo cobro, o la parte proporcional si la tienes activada.
+                {Number.isFinite(precio) && form.precio.trim() ? `${fmt(precio)} €` : '—'}{form.tipo === 'BONO'
+                  ? ' en un solo pago. No se renueva ni se vuelve a cobrar.'
+                  : ' en un solo cobro, o la parte proporcional si la tienes activada.'}
               </p>
             </div>
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                Incluye {totalReparto(form.reparto)} sesiones
+                Incluye {totalReparto(reparto)} {totalReparto(reparto) === 1 ? 'sesión' : 'sesiones'}
               </p>
               <ul className="space-y-1">
-                {form.reparto.map(g => {
+                {reparto.map(g => {
                   const acts = g.tipos.map(id => tiposClase.find(tc => tc.id === id)?.nombre ?? 'Actividad borrada');
                   return (
                     <li key={g.id} className="text-[13px] text-foreground">
@@ -175,7 +190,7 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
             </li>
           ))}
         </ul>
-        {!(form.tipo === 'MENSUAL' && form.reparto) && (
+        {!reparto && (
         <div className="mt-3 pt-3 border-t border-border">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Sirve para</p>
           <p className="text-[13px] text-foreground">
@@ -184,7 +199,7 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
         </div>
         )}
       </div>
-      {!form.activo && (
+      {!form.activo && !cerrada && (
         <p className="mt-3 text-[12px] text-muted-foreground">
           Ahora mismo está oculto: nadie puede comprarlo hasta que lo pongas a la venta.
         </p>
@@ -209,7 +224,7 @@ interface DisponibilidadPanel {
  */
 function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
   form: FormularioPlan;
-  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto', v: string | boolean) => void;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad' | 'plazaFijaConReparto' | 'inicioServicio', v: string | boolean) => void;
   planId?: string;
   uid: string;
   visible: string | undefined;
@@ -295,6 +310,16 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
                 encendido (o repartidas por actividad), descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget,
                 mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.{conReparto ? '' : ' Solo con tope semanal se cuentan 6 semanas.'}
               </p>
+              {ventaAnticipadaActiva() && form.controlaCapacidad && form.periodicidadMeses === '1' && (
+                <div className="mt-2">
+                  <label htmlFor={`${uid}-inicio-servicio`} className="text-[12px] font-medium text-foreground">Empieza a partir del (venta anticipada)</label>
+                  <input id={`${uid}-inicio-servicio`} type="date" value={form.inicioServicio} onChange={e => set('inicioServicio', e.target.value)}
+                    className="mt-1 block rounded-md border border-border bg-background px-2 py-1 text-sm" />
+                  <p className="text-[12px] text-muted-foreground mt-0.5">
+                    Quien compre antes paga al comprar, ocupa plaza desde ese día y no puede reservar con la cuota hasta entonces. Solo se vende online hasta que llegue. Revisa la factura con tu gestoría.
+                  </p>
+                </div>
+              )}
               {/* I-117: el máximo de clases va por mes natural y el aforo por periodo de cobro; solo cuadran cobrando el día 1. */}
               {form.controlaCapacidad && studio && !studio.cobroDia1Activo && (
                 <p role="status" data-testid="aforo-sin-cobro-dia-1" className="text-[12px] text-warning mt-1">
@@ -490,7 +515,14 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   const [intentado, setIntentado] = useState(false);
 
   const set = (k: keyof FormularioPlan, v: string | boolean | string[] | FormularioPlan['reparto']) => setForm(f => ({ ...f, [k]: v }));
-  const conReparto = form.tipo === 'MENSUAL' && form.reparto !== null;
+  const { studio } = useStudio();
+  const bonoCombinado = esBonoCombinado(form);
+  // Con la venta de bonos combinados cerrada, ni «Disponible para vender» ni «Asignable desde el panel» lo venden.
+  const cerrada = ventaCerrada({ tipo: form.tipo, repartoSesiones: form.reparto }, studio?.bonosCombinadosVentaAbierta);
+  const conReparto = form.tipo !== 'PUNTUAL' && form.reparto !== null;
+  // Un bono puede repartir por actividad si el estudio lo tiene encendido; el que ya lo hacía se puede seguir editando.
+  const bonosCombinados = studio?.bonosCombinadosActivo === true || (initial?.tipo === 'BONO' && !!initial.repartoSesiones);
+  const [ahoraISO] = useState(() => new Date().toISOString());
   const filaNueva = () => ({ id: crypto.randomUUID(), sesiones: '2', tipos: [] as string[] });
   const tocar = (k: string) => setTocados(t => ({ ...t, [k]: true }));
 
@@ -504,9 +536,9 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
     limiteMensual: form.tipo === 'MENSUAL' && !conReparto && form.limiteMensual.trim() !== '',
     reparto: conReparto, maxAltas: form.tipo === 'MENSUAL' && form.maxAltasActivas.trim() !== '',
     preaviso: form.tipo === 'MENSUAL' && form.bajaPreavisoDias.trim() !== '',
-    sesiones: form.tipo === 'BONO', validezDias: form.tipo !== 'MENSUAL',
+    sesiones: form.tipo === 'BONO' && !conReparto, validezDias: form.tipo !== 'MENSUAL',
     matricula: form.matricula.trim() !== '',
-    esPrueba: form.tipo !== 'MENSUAL',
+    esPrueba: form.tipo !== 'MENSUAL' && !conReparto,
   };
   const camposConErrorVisibles = (Object.keys(errores) as CampoPlan[]).some(c => enPantalla[c]);
   const sucio = JSON.stringify(form) !== JSON.stringify(inicial);
@@ -523,6 +555,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
       validezDias: tipo === 'MENSUAL' ? '' : f.validezDias,
       // Una cuota nunca es clase de prueba: se apaga, no se deja escondida.
       esPrueba: tipo === 'MENSUAL' ? false : f.esPrueba,
+      reparto: tipo === 'BONO' && !bonosCombinados ? null : f.reparto,
     }));
   }
 
@@ -567,6 +600,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   }
 
   const esBono = form.tipo === 'BONO';
+  const puedeRepartir = form.tipo === 'MENSUAL' || (esBono && bonosCombinados);
+  const nombresTipo = new Map(tiposClase.map(tc => [tc.id, tc.nombre]));
   const tipoSugerido = tipoSugeridoPorNombre(form.nombre, form.tipo);
   const repetida = initial ? null : tarifaDuplicada(form.nombre, form.tipo, otrasTarifas);
   const precioRaro = precioSospechoso(form.precio, form.tipo, otrasTarifas, initial?.id);
@@ -592,9 +627,11 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
             <Interruptor activo={form.activo} onChange={v => set('activo', v)} labelledBy={`${uid}-activo-tx`} describedBy={`${uid}-activo-ayuda`} />
           </div>
           <p id={`${uid}-activo-ayuda`} className="mt-1.5 text-[12px] text-muted-foreground">
-            {form.activo
-              ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
-              : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
+            {cerrada
+              ? 'La venta de bonos combinados está cerrada: ahora no se puede comprar ni asignar, aunque lo actives. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'
+              : form.activo
+                ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
+                : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
           </p>
           {!form.activo && (
             <>
@@ -603,14 +640,14 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 <Interruptor activo={form.ventaInterna} onChange={v => set('ventaInterna', v)} labelledBy={`${uid}-interna-tx`} />
               </div>
               <p className="mt-1.5 text-[12px] text-muted-foreground">
-                {form.ventaInterna
+                {form.ventaInterna && !cerrada
                   ? 'No se ve en la web ni en la app, pero tu equipo puede dársela a una clienta, con su cobro y sus límites de siempre.'
                   : 'Tampoco tu equipo puede asignarla.'}
               </p>
             </>
           )}
         </Lateral>
-        <ResumenPlan form={form} tiposClase={tiposClase} />
+        <ResumenPlan form={form} tiposClase={tiposClase} cerrada={cerrada} />
       </>}
     >
           {ejemplo && (
@@ -624,7 +661,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 <div role="radiogroup" aria-label="Tipo de tarifa" className="grid gap-2 sm:grid-cols-3">
                   {(['MENSUAL', 'BONO', 'PUNTUAL'] as TipoPlan[]).map(t => (
                     <button key={t} type="button" role="radio" aria-checked={form.tipo === t} onClick={() => cambiarTipo(t)} className={opcionCls(form.tipo === t)}>
-                      <span className="block text-[13px] font-semibold text-foreground">{NOMBRE_TIPO_PLAN[t]}</span>
+                      <span className="block text-[13px] font-semibold text-foreground max-md:text-[15px]">{NOMBRE_TIPO_PLAN[t]}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{EXPLICACION_TIPO_PLAN[t]}</span>
                     </button>
                   ))}
@@ -671,7 +708,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 )}
                 <Campo
                   id={`${uid}-desc`} etiqueta="Descripción"
-                  ayuda={form.tipo === 'MENSUAL' && form.reparto
+                  ayuda={form.tipo === 'MENSUAL' && conReparto
                     ? 'Si dice cuántas clases lleva («2 de Reformer + 2 de Yoga al mes»), también resume la cuota en «Mi cuenta».'
                     : 'El argumento de venta, no las condiciones: esas las redacta Tentare sola ahí al lado.'}>
                   {p => (
@@ -752,7 +789,14 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                     sesión por definición y no se pregunta. */}
                 {form.tipo !== 'MENSUAL' && (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {esBono && (
+                    {bonoCombinado && (
+                      <div data-testid="total-combinado">
+                        <p className="mb-1.5 text-sm font-medium text-foreground">Sesiones que incluye</p>
+                        <p className="py-2 text-sm text-foreground"><b className="tabular-nums">{totalReparto(form.reparto)}</b> en total</p>
+                        <p className="mt-1.5 text-[12px] text-muted-foreground">Es la suma de lo que repartes abajo, en «Clases incluidas».</p>
+                      </div>
+                    )}
+                    {esBono && !conReparto && (
                       <Campo id={`${uid}-sesiones`} etiqueta="Sesiones que incluye" obligatorio error={visible('sesiones')}>
                         {p => (
                           <div className="flex items-center gap-2">
@@ -765,13 +809,15 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                       </Campo>
                     )}
                     <Campo
-                      id={`${uid}-validez`} etiqueta="Caducidad" error={visible('validezDias')}
-                      ayuda="Empieza a contar cuando lo compra. Vacío = no caduca.">
+                      id={`${uid}-validez`} etiqueta="Caducidad" error={visible('validezDias')} obligatorio={bonoCombinado}
+                      ayuda={bonoCombinado
+                        ? ejemploCaducidad(form, ahoraISO) ?? 'Empieza a contar cuando lo compra.'
+                        : 'Empieza a contar cuando lo compra. Vacío = no caduca.'}>
                       {p => (
                         <div className="flex items-center gap-2">
                           <input {...p} value={form.validezDias} onChange={e => set('validezDias', e.target.value)}
                             onBlur={() => tocar('validezDias')} type="number" min="1" inputMode="numeric"
-                            className={cn(cajaCls(visible('validezDias')), 'tabular-nums')} placeholder="Sin caducidad" />
+                            className={cn(cajaCls(visible('validezDias')), 'tabular-nums')} placeholder={bonoCombinado ? '30' : 'Sin caducidad'} />
                           <span className="text-sm text-muted-foreground shrink-0">días</span>
                         </div>
                       )}
@@ -895,7 +941,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                     visita. Solo clase suelta o bono; con ella encendida no hay
                     matrícula, y la caducidad es obligatoria (la base lo exige
                     igual). Una vez vendida, no se cambia. */}
-                {form.tipo !== 'MENSUAL' && (
+                {form.tipo !== 'MENSUAL' && !conReparto && (
                   <div>
                     <div className="flex items-center gap-2.5">
                       <Interruptor
@@ -974,17 +1020,17 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                       debajo («Sin marcar nada, sirve para todas tus clases»)
                       que era la regla de negocio entera escondida en letra
                       pequeña. Ahora la decisión se toma arriba y explícita. */}
-                  <div role="radiogroup" aria-label="Clases incluidas" className={cn('grid gap-2', form.tipo === 'MENSUAL' ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+                  <div role="radiogroup" aria-label="Clases incluidas" className={cn('grid gap-2', puedeRepartir ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
                     {([['todas', 'Todas las clases', 'Sirve para cualquier clase de tu horario.'],
                        ['algunas', 'Solo algunas clases', 'Tú eliges en cuáles se puede usar.'],
-                       ...(form.tipo === 'MENSUAL' ? [['reparto', 'Repartir por actividad', 'Tantas sesiones de una cosa y tantas de otra.'] as const] : []),
+                       ...(puedeRepartir ? [['reparto', 'Repartir por actividad', 'Tantas sesiones de una cosa y tantas de otra.'] as const] : []),
                       ] as const).map(([v, t, d]) => {
                       const elegido = v === 'reparto' ? conReparto : !conReparto && modoClases === v;
                       return (
                       <button
                         key={v} type="button" role="radio" aria-checked={elegido}
                         onClick={() => {
-                          if (v === 'reparto') { if (!conReparto) set('reparto', [filaNueva()]); return; }
+                          if (v === 'reparto') { if (!conReparto) setForm(f => ({ ...f, reparto: [filaNueva()], esPrueba: false })); return; }
                           set('reparto', null);
                           setModoClases(v);
                           if (v === 'todas') set('tiposClaseIds', []);
@@ -1013,7 +1059,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                                 aria-label={`Sesiones de la fila ${i + 1}`}
                                 onChange={e => cambiar({ sesiones: e.target.value })}
                                 className={cn(cajaCls(undefined), 'tabular-nums w-20')} />
-                              <span className="text-sm text-muted-foreground">sesiones al mes de</span>
+                              <span className="text-sm text-muted-foreground">{sesionesDeFila(fila.sesiones) === 1 ? 'sesión' : 'sesiones'} {esBono ? 'incluidas' : 'al mes'} de</span>
                               {filas.length > 1 && (
                                 <button type="button" className="ml-auto text-[12px] font-semibold text-muted-foreground hover:underline"
                                   onClick={() => set('reparto', filas.filter(x => x.id !== fila.id))}>
@@ -1046,9 +1092,18 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                         + Añadir otra fila
                       </button>
                       {visible('reparto') && <p role="alert" className="text-[12px]" style={{ color: 'var(--destructive)' }}>{visible('reparto')}</p>}
-                      <p className="text-[12px] text-muted-foreground leading-snug">
-                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula.
-                      </p>
+                      {esBono ? (
+                        <div className="space-y-1 text-[12px] leading-snug text-muted-foreground" data-testid="ayuda-combinado">
+                          {textosCompartidas(form.reparto.map(g => ({ sesiones: sesionesDeFila(g.sesiones) ?? 0, tipos: g.tipos })), nombresTipo)
+                            .map(x => <p key={x} className="font-semibold text-foreground">{x}.</p>)}
+                          <p>Las actividades de una misma fila comparten sus sesiones; las de filas distintas no se mezclan nunca. Al acabarse o caducar, tu cliente compra otro: no se renueva solo.</p>
+                          {yaVendida && <p>Quien ya lo compró conserva lo suyo: lo que cambies vale para las compras nuevas.</p>}
+                        </div>
+                      ) : (
+                        <p className="text-[12px] text-muted-foreground leading-snug">
+                          Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula.
+                        </p>
+                      )}
                     </div>
                   )}
 

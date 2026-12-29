@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { BotonTutorial } from '@/components/tutorial/boton-tutorial';
 import e from './escaparate.module.css';
+import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 
 // Las piezas de «Mi app» y «Mi web» con la forma de «Tienda online» (27-nov-2026). Solo pintan: qué abre cada
 // cosa lo deciden las secciones, igual que en las pantallas guiadas.
@@ -81,6 +82,7 @@ export function Marco({ src, titulo, ancho, alto, escala, estiloDentro }: {
     <div ref={caja} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       {visible && (
         <iframe
+          name={src.includes('/portal/') ? NOMBRE_MARCO_SOLO_MIRAR : undefined}
           ref={ref} title={titulo} src={src} onLoad={alCargar} tabIndex={-1} loading="lazy" className={e.marco}
           style={{ width: ancho, height: alto, transform: `scale(${escala ?? medido / ancho})`, opacity: listo ? 1 : 0 }}
         />

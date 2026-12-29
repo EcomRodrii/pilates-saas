@@ -436,7 +436,7 @@ test('el instructor no tiene kiosco; el equipo, solo si el estudio usa el QR', a
 
   await montar(page, { rol: 'RECEPCION', qrAcceso: false });
   await page.goto('/manager/mas');
-  await expect(page.getByRole('link', { name: 'Membresías' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: 'Membresías', exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Modo kiosco' })).toHaveCount(0);
   await page.goto('/manager/kiosco');
   await expect(page.getByText('El control de acceso con QR está desactivado')).toBeVisible({ timeout: 60_000 });

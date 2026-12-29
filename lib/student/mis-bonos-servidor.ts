@@ -3,7 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { COLUMNAS_LEDGER, TIPOS_DE_BONO, serializarMovimiento, type FilaLedger, type MovimientoBonoVista, type ReservaSuya, type SesionMin } from './movimientos-bono.ts';
 import { FILTRO_USA_LA_CLASE } from '../recuperaciones/derecho-semanal.ts';
 import { contarSemana, lunesDeLaSemana, ventanaSemana, type PlanSemana, type SemanaCuota } from './semana-cuota.ts';
-import { etiquetasDeFilas } from '../planes/reparto-texto.ts';
+import { etiquetasDeFilas, saldoDeBolsas } from '../planes/reparto-texto.ts';
+import { leerBolsas } from '../bolsas.ts';
 import { contarMes, limitesDelMes, type MesCuota } from './mes-cuota.ts';
 import { hoyEnEstudio, inicioDelDiaEstudio } from '../utils.ts';
 
@@ -40,7 +41,8 @@ export async function suscripcionesSuyas(admin: Admin, p: { studioId: string; so
       id: f.id, planId: f.plan_id, saldo: f.sesiones_restantes,
       tipoPlan: f.planes_tarifa?.tipo ?? null, limiteSemanal: f.planes_tarifa?.limite_semanal ?? null,
       limiteMensual: f.planes_tarifa?.limite_mensual ?? null,
-      conReparto: !!f.planes_tarifa?.reparto_sesiones,
+      // Por periodo solo cuenta una cuota; un bono combinado lleva su saldo en `bolsas`.
+      conReparto: f.planes_tarifa?.tipo === 'MENSUAL' && !!f.planes_tarifa.reparto_sesiones,
     });
   }
   return out;
@@ -129,9 +131,22 @@ export async function leerMovimientosBono(admin: Admin, p: {
     }
   }
 
+  // Bono combinado: el nombre de cada bolsa sale de lo que COMPRÓ, no de cómo esté hoy la tarifa.
+  let nombresBolsa: Map<string, string> | undefined;
+  if (pagina.some((f) => f.bolsas)) {
+    const [{ data: sus, error: es }, { data: tipos, error: et }] = await Promise.all([
+      admin.from('suscripciones').select('bolsas').eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('id', p.bonoId).maybeSingle(),
+      admin.from('tipos_clase').select('id, nombre').eq('studio_id', p.studioId),
+    ]);
+    if (es) throw es;
+    if (et) throw et;
+    const todos = new Map(((tipos ?? []) as Array<{ id: string; nombre: string }>).map((t) => [t.id, t.nombre]));
+    nombresBolsa = new Map(saldoDeBolsas(leerBolsas((sus as { bolsas?: unknown } | null)?.bolsas) ?? [], todos).map((b) => [b.id, b.actividades]));
+  }
+
   const primera = ((primero ?? []) as Array<{ tipo: string; creado_en: string }>)[0] ?? null;
   return {
-    movimientos: pagina.map((f) => serializarMovimiento(f, reservas, sesiones, nombres, fechaEstudio)),
+    movimientos: pagina.map((f) => serializarMovimiento(f, reservas, sesiones, nombres, fechaEstudio, nombresBolsa)),
     hayMas: todas.length > p.limite,
     cuadra: (descuadre ?? []).length === 0,
     historialCompleto: primera ? primera.tipo !== 'APERTURA' : true,

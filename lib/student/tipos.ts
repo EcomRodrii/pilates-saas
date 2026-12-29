@@ -237,6 +237,8 @@ export interface Reserva {
   desenlace?: string;
   /** El bono que la pagó (`reservas.bono_suscripcion_id`); `null`/ausente = no se sabe (ver la nota de abajo). */
   bonoId?: string | null;
+  /** La pagó una compra anterior a la que hoy tiene ese mismo bono: cancelarla no devuelve sesión. */
+  bonoCicloAnterior?: boolean;
   /**
    * ⚠️ Con qué se pagó: lo guarda `reservas.bono_suscripcion_id`, que escribe `reservar_plaza` al consumir el bono en
    * su misma transacción (motor de derechos, 2-oct-2026), y viaja en el payload (`mapReserva.bonoSuscripcionId`).
@@ -272,6 +274,8 @@ export interface Bono {
    * límite.
    */
   creditosTotales: number; creditosUsados: number;
+  /** Venta anticipada: comprada pero sin empezar; hasta ese día no cubre ninguna clase. */
+  empiezaEl?: string;
   compradoEn: string; expiraEn: string | null; estado: EstadoBono; precio: number;
   /** Tipos de clase que cubre. Vacío = todos (misma regla que el servidor). */
   tiposClaseIds?: string[];
@@ -279,6 +283,12 @@ export interface Bono {
   limiteSemanal?: number | null;
   /** Cuota con sesiones por actividad (`planes_tarifa.reparto_sesiones`). `null`/ausente = cuota normal. */
   reparto?: { id: string; sesiones: number; tipos: string[] }[] | null;
+  /** Bono combinado: su saldo por actividad, con el nombre ya escrito. Ausente = un bono de un solo saldo. */
+  bolsas?: (import('../types.ts').Bolsa & { actividades: string })[];
+  /** Bono combinado, también uno importado ya terminado o de una tarifa que ahora reparte: no se renueva, se compra otro. */
+  pagoUnico?: boolean;
+  /** El estado de la compra tal cual (`ACTIVA` aunque esté agotada o vencida): por él elige el servidor cuál se renueva. */
+  estadoCompra?: string;
   /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
   limiteMensual?: number | null;
   /**

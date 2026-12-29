@@ -112,3 +112,10 @@ test('Configuración no enseña como «tuyo» un texto que ya no sale: el de fá
   assert.deepEqual(textoEnLista(e, vale), { texto: vale, propio: true, yaNoSeUsa: false });
   assert.deepEqual(textoEnLista(e, undefined), { texto: textoDeFabrica(e), propio: false, yaNoSeUsa: false });
 });
+
+test('la vista previa de los avisos de bono habla del bono, no de ampliar una clase fija', () => {
+  const de = (e: string) => previsualizar(textoDeFabrica(e)!, {}, e).body;
+  assert.match(de('bono.por_caducar'), /Renueva para no perderlas\.$/);
+  assert.match(de('bono.agotado'), /Renueva para seguir reservando\.$/);
+  assert.match(de('clase_fija.termina_pronto'), /Amplíala desde tu app/);
+});

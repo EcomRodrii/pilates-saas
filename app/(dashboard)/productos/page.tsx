@@ -1,7 +1,8 @@
 'use client';
 
 import type { FijasPorConfirmar } from '@/lib/supabase-data';
-import { Suspense, useState, useMemo, useEffect } from 'react';
+import { Suspense, useState, useMemo, useEffect, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTutorial } from '@/lib/tutorial-context';
 import { EJEMPLOS } from '@/lib/ayuda/ejemplos';
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
@@ -18,6 +19,7 @@ import type { PlanTarifa, ProductoPOS, TipoPlan } from '@/lib/types';
 import { cn, hoyEnEstudio, uid } from '@/lib/utils';
 import { formularioAPlan, type FormularioPlan } from '@/lib/planes/formulario';
 import { avisoCoberturaFallida } from '@/lib/planes/cobertura-fallida';
+import { avisoVentaCerrada, ventaCerrada } from '@/lib/planes/venta-cerrada';
 import { clientasPorPlan } from '@/lib/planes/cifras-paquetes';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/ui/page-header';
@@ -61,10 +63,28 @@ function FotoProducto({ url }: { url?: string | null }) {
   return url ? <img src={url} alt="" className="size-9 shrink-0 rounded-[var(--pn-radio-interior,0.5rem)] border border-border object-cover" /> : <Miniatura Icono={ShoppingBag} />;
 }
 
+/** `?editar=<id>` o `?nueva=1` (Membresías del móvil): abre el editor una vez, con los datos ya leídos, y limpia la URL. */
+function PedidoDeLaUrl({ listo, abrir }: { listo: boolean; abrir: (id: string | null) => void }) {
+  const consulta = useSearchParams();
+  const editar = consulta.get('editar');
+  const nueva = consulta.get('nueva') === '1';
+  const hecho = useRef(false);
+  useEffect(() => {
+    if (!listo || hecho.current || (!editar && !nueva)) return;
+    hecho.current = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('editar');
+    url.searchParams.delete('nueva');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    abrir(editar);
+  }, [listo, editar, nueva, abrir]);
+  return null;
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function Productos() {
-  const { planesTarifa: planesConArchivados, addPlan, updatePlan, deletePlan, productosPOS, addProductoPOS, updateProductoPOS, deleteProductoPOS, suscripciones, tiposClase, refrescarTrasVentaPOS, dataLoaded } = useStudio();
+  const { planesTarifa: planesConArchivados, addPlan, updatePlan, deletePlan, productosPOS, addProductoPOS, updateProductoPOS, deleteProductoPOS, suscripciones, tiposClase, refrescarTrasVentaPOS, dataLoaded, studio } = useStudio();
   const [tab, setTab] = useState<Tab>('planes');
   useUrlSigueALaVista('tab', tab, 'planes');
   const [tipoTab, setTipoTab] = useState<FiltroTipo>('TODOS');
@@ -154,6 +174,7 @@ export default function Productos() {
   async function savePlan(f: FormularioPlan, huellaFijas?: string): Promise<string | FijasPorConfirmar | null> {
     // La derivación (qué caduca, qué se descarta, qué es null) vive en
     // lib/planes/formulario.ts y la comparte con el formulario de Configuración.
+    if (!mueveDinero) return 'No tienes permiso para esto.';
     const datos = formularioAPlan(f);
     const editando = planModal && planModal !== 'new';
     const res = editando ? await updatePlan(planModal.id, datos, huellaFijas) : await addPlan(datos);
@@ -177,6 +198,7 @@ export default function Productos() {
     // Caja sin saber por qué.
     setAviso(!datos.activo
       ? `"${datos.nombre}" guardada, pero NO está a la venta: no sale en la Caja ni en la web`
+      : ventaCerrada(datos, studio?.bonosCombinadosVentaAbierta) ? avisoVentaCerrada(datos.nombre)
       : editando ? 'Tarifa actualizada' : `"${datos.nombre}" ya está a la venta`);
     return null;
   }
@@ -236,7 +258,8 @@ export default function Productos() {
 
   async function ponerALaVenta(plan: PlanTarifa) {
     const res = await updatePlan(plan.id, { activo: true });
-    if (res.ok) setAviso(`"${plan.nombre}" ya está a la venta`); else setAvisoError(res.error);
+    if (!res.ok) { setAvisoError(res.error); return; }
+    setAviso(ventaCerrada({ ...plan, activo: true }, studio?.bonosCombinadosVentaAbierta) ? avisoVentaCerrada(plan.nombre) : `"${plan.nombre}" ya está a la venta`);
   }
 
   const planesFiltrados = planesTarifa
@@ -285,10 +308,28 @@ export default function Productos() {
     </Suspense>
   );
 
-  const envolver = (contenido: React.ReactNode) => <>{urlVista}{contenido}{avisos}</>;
+  const envolver = (contenido: React.ReactNode) => (
+    <>
+      {urlVista}
+      <Suspense fallback={null}>
+        <PedidoDeLaUrl
+          listo={dataLoaded}
+          abrir={(id) => {
+            if (!mueveDinero) return;
+            const plan = id === null ? 'new' as const : planesTarifa.find(p => p.id === id);
+            if (!plan) return;
+            setTab('planes');
+            setPlanModal(plan);
+          }}
+        />
+      </Suspense>
+      {contenido}
+      {avisos}
+    </>
+  );
 
   // Crear y editar ocupan la pantalla entera; la lista, con su filtro, se queda como estaba al volver.
-  if (planModal) {
+  if (planModal && mueveDinero) {
     return envolver(
         <EditorTarifa
           initial={planModal !== 'new' ? planModal : undefined}

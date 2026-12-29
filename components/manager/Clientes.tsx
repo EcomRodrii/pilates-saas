@@ -115,15 +115,10 @@ function FichaDelEquipo({ id }: { id: string }) {
       />
       {error ? <Fallo error={error} reintentar={reintentar} /> : !datos ? <Esqueleto /> : (
         <>
-          {(datos.telefono || datos.email) && (
-            <Seccion etiqueta="Contacto">
-              {datos.telefono && fila(Phone, 'Llamar', datos.telefono, `tel:${datos.telefono}`)}
-              {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
-            </Seccion>
-          )}
-          {(datos.planes ?? []).length > 0 && (
+          {/* Primero lo que decide qué se hace con esta persona: qué tiene y cómo cobrarle o renovarle. */}
+          {((datos.planes ?? []).length > 0 || sesion.capacidades.verDinero) && (
             <Seccion titulo="Bono o cuota">
-              {datos.planes.map((p) => (
+              {(datos.planes ?? []).map((p) => (
                 <li key={p.id} className="gm-fila">
                   <span className="gm-fila-centro">
                     <span className="gm-fila-titulo">{p.nombre}</span>
@@ -132,9 +127,17 @@ function FichaDelEquipo({ id }: { id: string }) {
                   {p.estado !== 'ACTIVA' && <span className="gm-etiqueta">{ESTADO_CONTRATADA[p.estado].etiqueta}</span>}
                 </li>
               ))}
+              {sesion.capacidades.verDinero && (
+                <li>
+                  <Link href={`/clientas/${id}?pestana=pagos`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+                    <span className="gm-fila-centro"><span className="gm-fila-titulo">Bono, cuota y pagos</span></span>
+                    <ChevronRight aria-hidden className="gm-chevron" size={18} />
+                  </Link>
+                </li>
+              )}
             </Seccion>
           )}
-          {datos.proximas.length === 0 ? <Vacio titulo="Sin clases reservadas" /> : (
+          {datos.proximas.length === 0 ? <p className="gm-nota">Sin clases reservadas</p> : (
             <Seccion titulo="Próximas clases" contador={datos.proximas.length}>
               {datos.proximas.map((p) => (
                 <li key={p.sesionId}>
@@ -147,6 +150,12 @@ function FichaDelEquipo({ id }: { id: string }) {
                   </Link>
                 </li>
               ))}
+            </Seccion>
+          )}
+          {(datos.telefono || datos.email) && (
+            <Seccion etiqueta="Contacto">
+              {datos.telefono && fila(Phone, 'Llamar', datos.telefono, `tel:${datos.telefono}`)}
+              {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
             </Seccion>
           )}
           {(datos.ultimas ?? []).length > 0 && (
@@ -163,17 +172,6 @@ function FichaDelEquipo({ id }: { id: string }) {
             </Seccion>
           )}
           <NotasCliente socioId={id} />
-          {/* Lo único de la ficha del panel que se hace de pie, en el mostrador. */}
-          {sesion.capacidades.verDinero && (
-            <Seccion etiqueta="Bono, cuota y pagos">
-              <li>
-                <Link href={`/clientas/${id}?pestana=pagos`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
-                  <span className="gm-fila-centro"><span className="gm-fila-titulo">Bono, cuota y pagos</span></span>
-                  <ChevronRight aria-hidden className="gm-chevron" size={18} />
-                </Link>
-              </li>
-            </Seccion>
-          )}
           <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}

@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, ir, STUDIO_ID } from './panel-sembrado';
+import { montar, ir, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las secciones del panel nuevo (interruptor `panelNuevo`, 14-oct-2026). El
@@ -42,7 +42,10 @@ for (const ruta of SECCIONES) {
     const errores = vigilarErrores(page);
     await preparar(page, { nuevo: true });
     await ir(page, ruta);
-    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+    if (ruta === 'configuracion/apariencia') {
+      await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByLabel('Página que editas')).toHaveValue('app');
+    } else await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Algo ha ido mal')).toHaveCount(0);
     expect(errores, errores.join('\n')).toEqual([]);
   });
@@ -50,31 +53,37 @@ for (const ruta of SECCIONES) {
 
 test('Apariencia: el editor nuevo navega por secciones y muestra sus controles', async ({ page }) => {
   await preparar(page, { nuevo: true });
+  // Guardar la apariencia pide suscripción activa, aquí y en el servidor.
+  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, plan: 'ESTUDIO', subscription_status: 'active' }));
   await ir(page, 'configuracion/apariencia');
-  await expect(page.getByRole('heading', { name: 'Tu app', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('[data-editor-app]')).toBeVisible();
+  await expect(page.getByTestId('editor-web')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByLabel('Página que editas')).toHaveValue('app');
+  await expect(page).toHaveURL(/configuracion\/editor-web\?pagina=app/);
   const navegacion = page.getByRole('navigation', { name: 'Secciones de tu app' });
   const estilo = navegacion.getByRole('button', { name: 'Estilo' });
   await expect(estilo).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: 'Elige el estilo de tu app' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Estilo', exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('radiogroup', { name: 'Estilo de la app' })).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Paletas' })).toHaveCount(0);
 
   await navegacion.getByRole('button', { name: 'Colores' }).click();
-  await expect(page.getByRole('heading', { name: 'Tus colores' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Colores', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/seccion=color/);
   await expect(navegacion.getByRole('button', { name: 'Colores' })).toHaveAttribute('aria-current', 'page');
   const paletas = page.getByRole('radiogroup', { name: 'Paletas' });
   await expect(paletas.getByRole('radio')).toHaveCount(6);
-  // Elegir una paleta cambia el color del borrador: «Publicar» se enciende.
+  // Elegir una paleta cambia el borrador: «Guardar» se enciende.
   await paletas.getByRole('radio', { name: /Océano/ }).click();
   await expect(paletas.getByRole('radio', { name: /Océano/ })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('Tienes cambios sin publicar.')).toBeVisible();
+  await expect(page.getByTestId('editor-web').getByRole('button', { name: 'Guardar', exact: true })).toBeEnabled();
 });
 
-test('apagado, Apariencia sigue con todas sus secciones a la vez', async ({ page }) => {
+test('apagado, Apariencia entra también en el editor común con sus controles', async ({ page }) => {
   await preparar(page, { nuevo: false });
   await ir(page, 'configuracion/apariencia');
+  await expect(page.getByTestId('editor-web')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByLabel('Página que editas')).toHaveValue('app');
   await expect(page.getByRole('radiogroup', { name: 'Estilo de la app' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: 'Tipografía' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Tipografía de la app' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Pasos' })).toHaveCount(0);
 });

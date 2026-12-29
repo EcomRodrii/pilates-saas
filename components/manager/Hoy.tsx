@@ -5,11 +5,12 @@
 //   también el dinero).
 // - Recepción («Llegadas»): lo que entra por la puerta ahora y después; reservas, no cifras de negocio.
 // - Instructora: sus clases de hoy.
-// En los tres, lo que se puede atender ya va primero, y cada clase abre su lista.
+// En los tres: las clases primero, con una sola acción principal (la lista de la que toca); luego lo pendiente, y las
+// cifras al final.
 // Arriba, sobre negro: tu cuenta, el estudio (con sus sedes, si lleva varias) y los avisos.
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, ChevronRight, LogOut, UserRound } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, LogOut, QrCode, Search, UserRound } from 'lucide-react';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import Link, { useRouter } from './enlace';
 import { useManager } from './contexto';
@@ -24,7 +25,7 @@ import { useSedes } from './use-sedes';
 import { useSinLeer } from './use-sin-leer';
 import { textoPrueba } from './use-bloqueo';
 import { AvisoLectura, Esqueleto, FilaClase, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
-import { EMPUJE } from './recorrido';
+import { EMPUJE, FUNDIDO } from './recorrido';
 import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
 import { leerAvisosDelEstudio } from '@/lib/gestion/avisos-estudio';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
@@ -40,7 +41,7 @@ import { formatEuroCorto } from '@/lib/utils';
 
 export function Hoy() {
   const { sesion, prueba, sinRed, alCaducar } = useManager();
-  const ahora = useAhora();
+  const ahora = useAhora(5_000);
   const hoy = hoyISO(new Date(ahora));
   const cargar = useCallback(() => leerAgenda(sesion, hoy, hoy), [sesion, hoy]);
   const { datos, leidoEn, error, refrescar } = useLectura<ClaseGestion[]>({ sesion, que: `dia:${hoy}`, cargar, guardar: true, alCaducar });
@@ -70,6 +71,7 @@ export function Hoy() {
   );
 
   let cuerpo: ReactNode;
+  let terminadas: ReactNode = null;
   if (!datos) {
     cuerpo = error ? (
       <Vacio titulo={error === 'sin-red' ? 'Sin conexión' : 'No hemos podido cargar el día'}>
@@ -84,22 +86,30 @@ export function Hoy() {
     );
   } else {
     const p = partirDia(datos, ahora);
+    // La única acción principal: la lista de la clase que está en marcha o, si no, la de la siguiente.
+    const enMarcha = p.ahora[0];
+    const toca = enMarcha ?? p.despues.find((c) => !c.cancelada);
     cuerpo = (
       <>
         {p.ahora.length > 0 && <Seccion titulo="Ahora" contador={p.ahora.length}>{p.ahora.map(fila)}</Seccion>}
         {p.despues.length > 0 && <Seccion titulo={p.ahora.length || p.antes.length ? 'Más tarde' : 'Clases de hoy'} contador={p.despues.length}>{p.despues.map(fila)}</Seccion>}
-        {p.antes.length > 0 && <Seccion titulo="Terminadas" contador={p.antes.length}>{p.antes.map(fila)}</Seccion>}
+        {toca && (
+          <Link href={`/manager/clase/${toca.id}`} transitionTypes={EMPUJE} className="gm-boton gm-principal">
+            {enMarcha ? 'Pasar lista' : `Abrir la clase de las ${toca.hora}`}
+          </Link>
+        )}
       </>
     );
+    if (p.antes.length > 0) terminadas = <Seccion titulo="Terminadas" contador={p.antes.length}>{p.antes.map(fila)}</Seccion>;
   }
 
   return (
     <Pantalla clase="gm-portada">
       <Cima />
-      {equipo && !llegadas && <Cifras clases={datos} dinero={sesion.capacidades.negocio} hoy={hoy} />}
       <div className="gm-lamina">
         <div className="gm-titular"><h1>{llegadas ? 'Llegadas de hoy' : 'Hoy'}, {fechaLarga(hoy)}</h1></div>
         <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
+        {cuerpo}
         {pendiente.length > 0 && (
           <Seccion titulo="Tu estudio">
             {pendiente.map(({ href, texto, detalle }) => (
@@ -118,7 +128,12 @@ export function Hoy() {
         )}
         {sesion.capacidades.personal ? <ParaDecidir /> : equipo && <PorAprobarEnLlegadas />}
         {sesion.rol === 'INSTRUCTOR' && <Ofertas alAceptar={() => void refrescar()} />}
-        {cuerpo}
+        {terminadas}
+        {equipo && !llegadas && (
+          <Seccion titulo="Cifras del día" plana>
+            <li><Cifras clases={datos} dinero={sesion.capacidades.negocio} hoy={hoy} /></li>
+          </Seccion>
+        )}
       </div>
     </Pantalla>
   );
@@ -209,7 +224,11 @@ function Cima() {
             <ChevronDown aria-hidden size={18} />
           </button>
         ) : <p className="gm-portada-estudio"><span>{sesion.estudio}</span></p>}
-        <Avisos otraSede={otraSede} />
+        <div className="gm-portada-acciones">
+          <Link href="/manager/buscar" transitionTypes={FUNDIDO} className="gm-portada-boton" aria-label="Buscar"><Search aria-hidden size={21} /></Link>
+          {sesion.qrAcceso && <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-portada-boton" aria-label="Escanear QR"><QrCode aria-hidden size={21} /></Link>}
+          <Avisos otraSede={otraSede} />
+        </div>
       </header>
 
       <PanelArriba abierta={panel === 'cuenta'} etiqueta="Tu cuenta" alCerrar={cerrar}>

@@ -11,6 +11,7 @@
 // rellena cada token ausente o inválido con el default del sistema, sin romper
 // la UI (requisito 3 del brief).
 
+import { DESTINO_IDS, MAX_BANNER, OSCURECER_MAX, OSCURECER_MIN } from './banner-app.ts';
 import { z } from 'zod';
 import { NAV_SEG_IDS, NAV_ICONOS_DISPONIBLES, DEFAULT_NAV_CONFIG, migrarNavConfigRaw } from './portal-nav.ts';
 import { VARIANTES_PORTAL, type EjeVariante } from './theme-variantes.ts';
@@ -417,11 +418,32 @@ export const appAlumnaSchema = z.object({
   marca: z.enum(['suave', 'fiel']),
   boton: z.enum(['tinta', 'marca', 'propio']),
   encuadre: z.enum(['arriba', 'centro', 'abajo']).nullable(),
-  // Los dos colores libres: siempre #RRGGBB, y la app corrige su contraste al pintar.
+  // Colores libres #RRGGBB; los botones nuevos adaptan el texto sin cambiar el fondo.
   acento: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   botonColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  botonContraste: z.literal('texto').optional(),
 }).strict();
 export type AppAlumna = z.infer<typeof appAlumnaSchema>;
+
+/**
+ * El banner del Inicio de la app (lib/banner-app.ts). Va en una clave APARTE de `appAlumna` a propósito: ese objeto es
+ * estricto, y un despliegue anterior descartaría entera la apariencia del estudio por un campo que no conoce.
+ */
+export const bannerAppSchema = z.object({
+  activo: z.boolean(),
+  antetitulo: z.string().max(MAX_BANNER.antetitulo),
+  titulo: z.string().max(MAX_BANNER.titulo),
+  tamano: z.enum(['normal', 'grande']),
+  texto: z.string().max(MAX_BANNER.texto),
+  boton: z.string().max(MAX_BANNER.boton),
+  destino: z.enum(DESTINO_IDS),
+  boton2: z.string().max(MAX_BANNER.boton),
+  destino2: z.enum(DESTINO_IDS),
+  imagenUrl: z.string().max(600).url().nullable(),
+  alineacion: z.enum(['izquierda', 'centro']),
+  altura: z.enum(['baja', 'media', 'alta']),
+  oscurecer: z.number().int().min(OSCURECER_MIN).max(OSCURECER_MAX),
+}).strict();
 
 /**
  * El estilo de los widgets en la web del estudio (Fase B del constructor): un
@@ -545,6 +567,7 @@ export const themeConfigSchema = z
     // Apariencia de la app de la alumna (lib/student/apariencia.ts). Ausente =
     // el aspecto de siempre; la app lo lee con lectura tolerante, clave a clave.
     appAlumna: appAlumnaSchema.optional(),
+    appBanner: bannerAppSchema.optional(),
     // Señal de SERVIDOR, no del estudio: la escribe solo «Publicar» la apariencia (publicarTheme / publicarCamposTheme con
     // `appAlumna`) de esta versión de la app. La app nueva solo pinta lo elegido en «Apariencia» de quien la tiene. Una
     // publicación de la versión anterior no la conoce: su `resolveTheme` la descarta y la reescribe sin ella.
@@ -806,6 +829,7 @@ export function resolveTheme(raw: unknown): ThemeConfig {
       ? { appAlumna: appAlumnaSchema.parse(obj.appAlumna) }
       : {}),
     ...(obj.appAlumnaServidor === 1 ? { appAlumnaServidor: 1 as const } : {}),
+    ...(bannerAppSchema.safeParse(obj.appBanner).success ? { appBanner: bannerAppSchema.parse(obj.appBanner) } : {}),
     // Lo mismo, y por lo mismo, con el estilo de los widgets en su web.
     ...(widgetWeb.success ? { widgetWeb: widgetWeb.data } : {}),
     navPortal: pick('navPortal', navConfigSchema),

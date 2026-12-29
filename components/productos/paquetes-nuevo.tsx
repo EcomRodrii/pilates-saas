@@ -17,10 +17,12 @@ import { cn, formatFechaLarga, hoyEnEstudio } from '@/lib/utils';
 import { nombrePeriodo } from '@/lib/bono-logic';
 import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
 import { cifrasPaquetes, datosDeTarjeta, precioCorto } from '@/lib/planes/cifras-paquetes';
+import { conVentaCerrada, estadoDeVenta, ventaCerrada, type EstadoDeVenta } from '@/lib/planes/venta-cerrada';
 import { esCuotaMixta } from '@/lib/membresias/contratadas';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
-import { Insignia, TiraMetricas, Vacio, botonPrimario, botonSecundario, tarjetaPn } from '@/components/membresias/polaris';
+import { Insignia, TiraMetricas, Vacio, botonPrimario, botonSecundario, tarjetaPn, type TonoInsignia } from '@/components/membresias/polaris';
+import { useStudio } from '@/lib/studio-context';
 
 export const ICONO_TIPO: Record<TipoPlan, ElementType> = { MENSUAL: Repeat, BONO: Zap, PUNTUAL: Tag };
 const TIPOS: TipoPlan[] = ['MENSUAL', 'BONO', 'PUNTUAL'];
@@ -46,8 +48,10 @@ export function CifrasPaquetes({ planes, suscripciones, verFinanzas, onTipo }: {
 }) {
   // El día del estudio, leído una vez al entrar (no en cada render).
   const [hoy] = useState(() => hoyEnEstudio());
-  const c = useMemo(() => cifrasPaquetes({ planes, suscripciones, hoy }), [planes, suscripciones, hoy]);
+  const abierta = useStudio().studio?.bonosCombinadosVentaAbierta;
+  const c = useMemo(() => cifrasPaquetes({ planes: conVentaCerrada(planes, abierta), suscripciones, hoy }), [planes, abierta, suscripciones, hoy]);
   const pendientes = c.sinVender + c.borradores;
+  const algunaCerrada = planes.some(p => estadoDeVenta(p, abierta) === 'VENTA_CERRADA');
   const dif = c.bonosMes - c.bonosMesAnteriorAlDia;
   const mesPasado = c.mesAnterior.slice(0, 3);
 
@@ -74,6 +78,7 @@ export function CifrasPaquetes({ planes, suscripciones, verFinanzas, onTipo }: {
           etiqueta: 'A la venta', valor: c.total > c.aLaVenta ? `${c.aLaVenta} de ${c.total}` : c.aLaVenta,
           pie: c.total === 0
             ? 'Aún no vendes nada'
+            : algunaCerrada ? `${pendientes} que ahora no se ${pendientes === 1 ? 'vende' : 'venden'}`
             : pendientes > 0 ? `${pendientes} sin poner a la venta` : c.total === 1 ? 'tu tarifa está a la venta' : 'todas tus tarifas',
         },
       ]} />
@@ -121,6 +126,7 @@ export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEdi
   /** Abre «Contratadas» filtrada por esta tarifa. Sin él, la cifra no es enlace. */
   onVerContratadas?: () => void;
 }) {
+  const cerrada = ventaCerrada(plan, useStudio().studio?.bonosCombinadosVentaAbierta);
   const d = datosDeTarjeta(plan);
   const la = <><b className="font-semibold tabular-nums">{clientas}</b> {clientas === 1 ? 'cliente la tiene' : 'clientes la tienen'} ahora</>;
   return (
@@ -171,13 +177,13 @@ export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEdi
       {plan.descripcion && <p className="border-t border-border pt-3 text-[12px] text-muted-foreground">{plan.descripcion}</p>}
 
       <div className="mt-auto">
-        {plan.activo ? <Insignia tono="exito">A la venta</Insignia> : (
+        {plan.activo && !cerrada ? <Insignia tono="exito">A la venta</Insignia> : (
           // Un borrador y una tarifa retirada no salen en la Caja ni en la web: se dice en claro.
           <div data-testid="plan-sin-vender" className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--pn-radio-control,0.75rem)] bg-muted px-3 py-2">
             <span className="text-[12px] font-medium text-foreground">
-              {plan.precio > 0 ? 'No está a la venta: no sale en la Caja ni en la web' : 'Borrador: ponle precio y ponla a la venta'}
+              {cerrada ? VENTA_CERRADA : plan.precio > 0 ? 'No está a la venta: no sale en la Caja ni en la web' : 'Borrador: ponle precio y ponla a la venta'}
             </span>
-            {mueveDinero && plan.precio > 0 && (
+            {mueveDinero && plan.precio > 0 && !cerrada && (
               <button type="button" onClick={onPonerALaVenta} className={botonSecundario}>Ponerla a la venta</button>
             )}
           </div>
@@ -230,13 +236,22 @@ function nombreDeTipo(plan: PlanTarifa) {
   return `${NOMBRE_TIPO_PLAN[plan.tipo]}${esCuotaMixta(plan) ? ' · mixta' : ''}${plan.esPrueba ? ' · clase de prueba' : ''}`;
 }
 
+/** Con la venta de bonos combinados cerrada, «Ponerla a la venta» no la vende: ni se dice que sí ni se ofrece. */
+const VENTA_CERRADA = 'La venta de bonos combinados está cerrada: no sale en la Caja ni en la web. Quien ya lo tiene lo conserva.';
+const ESTADO: Record<EstadoDeVenta, [TonoInsignia, string]> = {
+  A_LA_VENTA: ['exito', 'A la venta'], VENTA_CERRADA: ['neutro', 'Venta cerrada'], RETIRADA: ['neutro', 'No a la venta'], BORRADOR: ['info', 'Borrador'],
+};
+
 function EstadoVenta({ plan }: { plan: PlanTarifa }) {
-  return plan.activo
-    ? <Insignia tono="exito">A la venta</Insignia>
-    : <Insignia tono={plan.precio > 0 ? 'neutro' : 'info'} data-testid="plan-sin-vender">{plan.precio > 0 ? 'No a la venta' : 'Borrador'}</Insignia>;
+  const estado = estadoDeVenta(plan, useStudio().studio?.bonosCombinadosVentaAbierta);
+  const [tono, texto] = ESTADO[estado];
+  return estado === 'A_LA_VENTA'
+    ? <Insignia tono={tono}>{texto}</Insignia>
+    : <Insignia tono={tono} title={estado === 'VENTA_CERRADA' ? VENTA_CERRADA : undefined} data-testid="plan-sin-vender">{texto}</Insignia>;
 }
 
 function AccionesPlan({ plan, onEditar, onBorrar, onPonerALaVenta, onVerContratadas }: { plan: PlanTarifa; onEditar: () => void; onBorrar: () => void; onPonerALaVenta: () => void; onVerContratadas?: () => void }) {
+  const cerrada = ventaCerrada(plan, useStudio().studio?.bonosCombinadosVentaAbierta);
   return (
     <MenuAcciones
       etiqueta={`Acciones de ${plan.nombre}`}
@@ -244,7 +259,7 @@ function AccionesPlan({ plan, onEditar, onBorrar, onPonerALaVenta, onVerContrata
       acciones={[
         { texto: 'Editar', icono: Pencil, onClick: onEditar },
         ...(onVerContratadas ? [{ texto: 'Ver quién la tiene', icono: Users, onClick: onVerContratadas }] : []),
-        ...(!plan.activo && plan.precio > 0 ? [{ texto: 'Ponerla a la venta', icono: ShoppingBag, nota: 'Sale en la Caja y en la web', onClick: onPonerALaVenta }] : []),
+        ...(!plan.activo && plan.precio > 0 && !cerrada ? [{ texto: 'Ponerla a la venta', icono: ShoppingBag, nota: 'Sale en la Caja y en la web', onClick: onPonerALaVenta }] : []),
         { texto: 'Eliminar', icono: Trash2, onClick: onBorrar, peligro: true, separar: true },
       ]}
     />

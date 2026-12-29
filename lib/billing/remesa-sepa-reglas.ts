@@ -28,6 +28,7 @@
 // Puro, sin Supabase, para probarlo con node --test.
 
 import { cobroManualDeRecibo, PREFIJO_RECIBO_PENALIZACION, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
+import { esDePagoUnico } from '../bolsas.ts';
 import { renovacionDeCuotaEnEspera, tipoPlanEmbebido, type MotivoRenovacionEnEspera } from './renovacion-adoptable.ts';
 
 /**
@@ -51,7 +52,7 @@ export const COLUMNAS_COBRO_EN_MARCHA = [
 
 type ColumnaCobroEnMarcha = (typeof COLUMNAS_COBRO_EN_MARCHA)[number];
 
-type CuotaEmbebida = { estado?: string | null; fecha_fin?: string | null; planes_tarifa?: unknown };
+type CuotaEmbebida = { estado?: string | null; fecha_fin?: string | null; bolsas?: unknown; planes_tarifa?: unknown };
 
 export type FilaReciboRemesa = { id: string; estado: string | null } & { [K in ColumnaCobroEnMarcha]?: string | null } & {
   // Para no meter en la remesa la renovación de una cuota que no toca cobrar
@@ -63,7 +64,7 @@ export type FilaReciboRemesa = { id: string; estado: string | null } & { [K in C
 
 /** Lo que lee `dbLeerRecibosParaRemesa`: las columnas de «cobro en marcha» y la cuota del recibo. */
 export const SELECT_RECIBOS_REMESA =
-  `id, estado, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}, es_renovacion, tras_cancelar_cuota, suscripciones(estado, fecha_fin, planes_tarifa(tipo))`;
+  `id, estado, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}, es_renovacion, tras_cancelar_cuota, suscripciones(estado, fecha_fin, bolsas, planes_tarifa(tipo, reparto_sesiones))`;
 
 /**
  * Lo leído de la base justo antes de marcar. `ok: false` = no se pudo leer. `hoy`
@@ -92,6 +93,14 @@ export function renovacionEnEsperaDeFila(fila: FilaReciboRemesa, hoy: string): M
   }, hoy);
 }
 
+/** ¿Renovación de un bono de pago único? La base no lo recarga: domiciliarla sería cobrar sin dar nada. */
+export function renovacionPagoUnicoDeFila(fila: FilaReciboRemesa): boolean {
+  const cuota = Array.isArray(fila.suscripciones) ? fila.suscripciones[0] : fila.suscripciones;
+  if (!cuota || fila.es_renovacion !== true) return false;
+  const plan = (Array.isArray(cuota.planes_tarifa) ? cuota.planes_tarifa[0] : cuota.planes_tarifa) as { reparto_sesiones?: unknown } | null | undefined;
+  return esDePagoUnico(cuota.bolsas, { tipo: tipoPlanEmbebido(cuota.planes_tarifa), reparto: plan?.reparto_sesiones });
+}
+
 export function tieneCobroEnMarcha(fila: FilaReciboRemesa): boolean {
   return COLUMNAS_COBRO_EN_MARCHA.some(col => !!fila[col]);
 }
@@ -116,17 +125,20 @@ export interface RemesaSinCobroEnMarcha<R> {
   fueraSinComprobar: number;
   /** La renovación de una cuota que todavía no toca cobrar (`renovacionEnEsperaDeFila`). */
   fueraRenovacionEnEspera?: number;
+  /** La renovación de un bono de pago único: no se cobra por ninguna vía. */
+  fueraPagoUnico?: number;
 }
 
 export function recibosSinCobroEnMarcha<R extends { id: string }>(
   recibos: readonly R[], lectura: LecturaRecibosRemesa,
 ): RemesaSinCobroEnMarcha<R> {
-  const out: RemesaSinCobroEnMarcha<R> = { entran: [], fueraCobroEnMarcha: 0, fueraYaNoPendientes: 0, fueraSinComprobar: 0, fueraRenovacionEnEspera: 0 };
+  const out: RemesaSinCobroEnMarcha<R> = { entran: [], fueraCobroEnMarcha: 0, fueraYaNoPendientes: 0, fueraSinComprobar: 0, fueraRenovacionEnEspera: 0, fueraPagoUnico: 0 };
   for (const r of recibos) {
     if (!lectura.ok) { out.fueraSinComprobar++; continue; }
     const fila = lectura.filas.get(r.id);
     if (!fila || fila.estado !== 'PENDIENTE') out.fueraYaNoPendientes++;
     else if (tieneCobroEnMarcha(fila) || reciboSinReintentosSinCuota(fila)) out.fueraCobroEnMarcha++;
+    else if (renovacionPagoUnicoDeFila(fila)) out.fueraPagoUnico = (out.fueraPagoUnico ?? 0) + 1;
     else if (lectura.hoy && renovacionEnEsperaDeFila(fila, lectura.hoy)) out.fueraRenovacionEnEspera = (out.fueraRenovacionEnEspera ?? 0) + 1;
     else out.entran.push(r);
   }
@@ -145,6 +157,10 @@ export function avisoCobrosEnMarchaFueraDeRemesa(f: Omit<RemesaSinCobroEnMarcha<
   const enEspera = f.fueraRenovacionEnEspera ?? 0;
   if (enEspera > 0) {
     partes.push(`${recibos(enEspera)} no ${enEspera === 1 ? 'entra' : 'entran'}: ${enEspera === 1 ? 'es la renovación' : 'son renovaciones'} de una cuota que todavía no toca cobrar (sin vencer, en pausa o cancelada).`);
+  }
+  const unico = f.fueraPagoUnico ?? 0;
+  if (unico > 0) {
+    partes.push(`${recibos(unico)} no ${unico === 1 ? 'entra: es la renovación de un bono' : 'entran: son renovaciones de bonos'} de pago único, que no se renueva.`);
   }
   if (f.fueraSinComprobar > 0) {
     partes.push(`${recibos(f.fueraSinComprobar)} no ${f.fueraSinComprobar === 1 ? 'entra' : 'entran'}: no hemos podido comprobar si ya se ${f.fueraSinComprobar === 1 ? 'está' : 'están'} cobrando. Vuelve a prepararlo en un momento.`);
@@ -255,7 +271,9 @@ export type MotivoFueraDeRemesa =
   /** No se pudo comprobar: fuera, por si acaso. */
   | 'SIN_COMPROBAR'
   /** La renovación de una cuota que aún no toca cobrar: cuál, en `detalle`. */
-  | 'RENOVACION_EN_ESPERA';
+  | 'RENOVACION_EN_ESPERA'
+  /** La renovación de un bono de pago único. */
+  | 'PAGO_UNICO';
 
 const DETALLE_COBRO_EN_MARCHA: Record<ColumnaCobroEnMarcha, string> = {
   proximo_reintento: 'se cobra solo con su tarjeta o domiciliación',
@@ -276,6 +294,7 @@ export const TEXTO_MOTIVO_FUERA: Record<Exclude<MotivoFueraDeRemesa, 'COBRO_EN_M
   PENALIZACION_SIN_APROBAR: 'es una penalización sin el cobro aprobado',
   YA_NO_PENDIENTE: 'ya no está pendiente',
   SIN_COMPROBAR: 'no hemos podido comprobar si ya se está cobrando',
+  PAGO_UNICO: 'es la renovación de un bono de pago único, que no se renueva',
 };
 
 export interface VistaPreviaRemesa<R> {
@@ -321,6 +340,7 @@ export function vistaPreviaRemesa<R extends { id: string; socioId: string | null
     if (columna) { out.fuera.push({ recibo: r, motivo: 'COBRO_EN_MARCHA', detalle: DETALLE_COBRO_EN_MARCHA[columna] }); continue; }
     // Misma regla que al generar: un recibo marcado «sin reintentos» sin cuota no entra, y la vista previa no lo suma al total.
     if (reciboSinReintentosSinCuota(fila)) { out.fuera.push({ recibo: r, motivo: 'REVISION_PENDIENTE', detalle: TEXTO_MOTIVO_FUERA.REVISION_PENDIENTE }); continue; }
+    if (renovacionPagoUnicoDeFila(fila)) { out.fuera.push({ recibo: r, motivo: 'PAGO_UNICO', detalle: TEXTO_MOTIVO_FUERA.PAGO_UNICO }); continue; }
     const espera = p.cobrosEnMarcha.hoy ? renovacionEnEsperaDeFila(fila, p.cobrosEnMarcha.hoy) : null;
     if (espera) { out.fuera.push({ recibo: r, motivo: 'RENOVACION_EN_ESPERA', detalle: DETALLE_RENOVACION_EN_ESPERA[espera] }); continue; }
     out.entran.push(r);

@@ -19,6 +19,11 @@ test('el botón principal NO llega a /reservar (el texto dice que solo cambia en
       css({ estilo, marca, tipografia: 'editorial', boton: 'marca' }),
       `${estilo}/${marca}`,
     );
+    assert.equal(
+      css({ estilo, marca, tipografia: 'editorial', boton: 'tinta' }),
+      css({ estilo, marca, tipografia: 'editorial', boton: 'propio', botonColor: '#FFD1DE', botonContraste: 'texto' }),
+      `${estilo}/${marca}: el botón propio nuevo tampoco cambia reservas`,
+    );
   }
   assert.match(TEXTO_RESERVAS_Y_WIDGET, /botón principal[^.]*solo cambian en tu app/);
 });
@@ -52,10 +57,14 @@ test('el color secundario: /reservar no lo recibe; el panel y los correos sí', 
 });
 
 test('el editor usa estos textos y no vuelven las frases que no eran verdad', () => {
-  const editor = readFileSync(new URL('../../components/apariencia/editor-apariencia-app.tsx', import.meta.url), 'utf8');
-  assert.match(editor, /\{TEXTO_RESERVAS_Y_WIDGET\}/);
-  assert.match(editor, /\{TEXTO_SECUNDARIO\}/);
-  assert.doesNotMatch(editor, /solo tu panel y tu página de reservas/);
-  assert.doesNotMatch(editor, /También se aplica a tu página de reservas/);
-  assert.doesNotMatch(editor, /Cambia también tu página de reservas y el widget/);
+  const editor = readFileSync(new URL('../../components/editor-web/pagina-app.tsx', import.meta.url), 'utf8');
+  const piezas = readFileSync(new URL('../../components/apariencia/editor-apariencia-app.tsx', import.meta.url), 'utf8');
+  assert.match(editor, /import \{ TEXTO_RESERVAS_Y_WIDGET, TEXTO_SECUNDARIO \} from '@\/lib\/student\/textos-apariencia'/);
+  assert.match(editor, /<p[^>]*>\{TEXTO_RESERVAS_Y_WIDGET\}<\/p>/, 'la explicación es visible en el editor canónico');
+  assert.match(editor, /<p[^>]*>\{TEXTO_SECUNDARIO\}<\/p>\s*<CampoColor etiqueta="Color secundario"/, 'la ayuda acompaña al control que afecta');
+  for (const fuente of [editor, piezas]) {
+    assert.doesNotMatch(fuente, /solo tu panel y tu página de reservas/);
+    assert.doesNotMatch(fuente, /También se aplica a tu página de reservas/);
+    assert.doesNotMatch(fuente, /Cambia también tu página de reservas y el widget/);
+  }
 });

@@ -18,7 +18,7 @@ import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { puedeVer } from '@/lib/permisos-reglas';
 import { nadaParaSinMarco } from '@/lib/widget/estilo-nativa';
 import { leerWeb, nombrePlataforma, type EstadoWeb, type PlataformaWeb } from '@/lib/widgets/recetas';
-import { FOCO, TACTIL, fechaCorta } from './piezas';
+import { FOCO, TACTIL, fechaCorta, PUBLICAR_DE_SIEMPRE, PUBLICAR_EN_EDITOR, TextosDePublicar } from './piezas';
 import { PasoPlataforma } from './paso-plataforma';
 import { PasoQue } from './paso-que';
 import { PasoComo } from './paso-como';
@@ -117,10 +117,16 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
    */
   onVerResultados?: (etiqueta: string | null) => void;
 }) {
+  const s = useConstructorWidgets({ slug, showToast });
+  return <ContenidoConstructorWidgets estado={s} onVerResultados={onVerResultados} />;
+}
+
+/** Controles completos del constructor, sin crear una segunda fuente de estado. */
+export function ContenidoConstructorWidgets({ estado, onVerResultados, enEditor = false }: { estado: ReturnType<typeof useConstructorWidgets>; onVerResultados?: (etiqueta: string | null) => void; enEditor?: boolean }) {
   const { studio } = useStudio();
   const panelNuevo = usePanelNuevo();
   const {
-    rol, origen, estiloWeb,
+    rol, origen, estiloWeb, slug, showToast,
     setActivoId, w, copiados, web, configEfectiva, entrada,
     guardado, cambiar, guardarWeb, plataforma, receta, metodo, elegirMetodo,
     veResultados, resultadosMes, paginaOculta, sinAplicar, creando, prepararCodigo, aplicando, aplicarContenido,
@@ -128,7 +134,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
     copias, filasTienes, copia, desfase, porId, conCopias, etiquetaActiva, resultadoActivo,
     faltaPrevia, paginaCompleta, urlPrevia, contenido, anchoWidget, noSigueElEstilo, forma, suWeb, piezas, avisos,
     quitarDisenoPropio,
-  } = useConstructorWidgets({ slug, showToast });
+  } = estado;
 
   const [paso, setPaso] = useState<Paso>(() => {
     if (!leerWeb(studio?.widgetBuilder).plataforma) return 'plataforma';
@@ -230,6 +236,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
   }
 
   return (
+    <TextosDePublicar.Provider value={enEditor ? PUBLICAR_EN_EDITOR : PUBLICAR_DE_SIEMPRE}>
     <div className="space-y-5">
       {paginaOculta && (
         <div role="note" data-testid="aviso-pagina-oculta" className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-[13px] leading-relaxed text-foreground">
@@ -304,6 +311,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
             <EstadoGuardadoLinea
               estado={guardado}
               porId={porId}
+              boton={enEditor ? PUBLICAR_EN_EDITOR.boton : PUBLICAR_DE_SIEMPRE.boton}
               pendiente={copia?.pieza && sinAplicar.length > 0 ? 'aplicar' : desfase ? 'pegar' : null}
             />
           )}
@@ -334,7 +342,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
           <p className="min-w-0 flex-[1_1_16rem]">
             <strong>Tienes cambios sin aplicar en tu web</strong> ({unirGrupos(sinAplicar)}). No hace falta volver a pegar nada: al aplicarlos, tu web los enseña en unos minutos.
           </p>
-          {panelNuevo ? (
+          {enEditor ? <p className="text-[12.5px] text-muted-foreground">Usa Guardar, en la cabecera del editor.</p> : panelNuevo ? (
             <BotonVivo onClick={() => void aplicarContenido()} disabled={aplicando} label={<>{aplicando && <Loader2 size={14} className="animate-spin" aria-hidden />}Aplicar en mi web</>} />
           ) : (
             <button type="button" onClick={() => void aplicarContenido()} disabled={aplicando} className={cn(btnPrimary, 'inline-flex items-center gap-1.5')}>
@@ -410,6 +418,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
               verApariencia={puedeVer(rol, '/configuracion/apariencia')}
               piezas={piezas}
               porId={porId}
+              sinBarraAplicar={enEditor}
             />
           </div>
           <div ref={el => { contenedores.current.ponlo = el; }} tabIndex={-1} hidden={paso !== 'ponlo'} className="outline-none">
@@ -475,7 +484,7 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
         </div>
 
         {conPrevia && (
-          <div className="order-first min-w-0 @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:order-none @4xl/config:max-h-[calc(100dvh-var(--panel-sticky-top,0px)-4.5rem)] @4xl/config:overflow-y-auto">
+          <div className={cn('order-first min-w-0 @4xl/config:sticky @4xl/config:order-none @4xl/config:overflow-y-auto', enEditor ? '@4xl/config:top-4 @4xl/config:max-h-[calc(var(--editor-alto-contenido,100dvh)-2rem)]' : '@4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:max-h-[calc(100dvh-var(--panel-sticky-top,0px)-4.5rem)]')}>
             {/* Pegada DEBAJO de la barra de arriba (sticky y translúcida: con `top-4` la
                 cabecera de la vista previa pasaba por debajo y se leía a medias). Lo mismo
                 que la columna de Configuración: lo que mide el menú (`--panel-sticky-top`)
@@ -524,14 +533,17 @@ export function ConstructorWidgets({ slug, showToast, onVerResultados }: {
         )}
       </div>
     </div>
+    </TextosDePublicar.Provider>
   );
 }
 
 // El estado de lo guardado, sin que parezca que su web ya ha cambiado: lo
 // guardado es lo de esta pantalla; lo que va en el código llega a su web cuando
 // lo pega. (El estilo de sus widgets no pasa por aquí: se aplica con su botón.)
-function EstadoGuardadoLinea({ estado, porId, pendiente }: {
+function EstadoGuardadoLinea({ estado, porId, pendiente, boton }: {
   estado: EstadoGuardado;
+  /** El botón que lleva los cambios a su web, según dónde se pinte. */
+  boton: string;
   porId: boolean;
   /** Lo guardado aquí aún no está en su web: qué falta para que llegue. */
   pendiente: 'aplicar' | 'pegar' | null;
@@ -540,10 +552,10 @@ function EstadoGuardadoLinea({ estado, porId, pendiente }: {
     <p role="status" aria-live="polite" className={cn('flex min-h-5 items-center gap-1.5 text-[12px] text-muted-foreground', estado === 'error' && 'text-destructive')}>
       {estado === 'guardando' && <><Loader2 size={12} className="animate-spin" aria-hidden />Guardando tus ajustes…</>}
       {/* «Guardado» con un ✓ verde se lee como «ya está en mi web»: con algo pendiente, se dice que aquí sí y allí aún no. */}
-      {estado === 'guardado' && pendiente === 'aplicar' && 'Guardado aquí. En tu web, aún no: pulsa «Aplicar en mi web».'}
+      {estado === 'guardado' && pendiente === 'aplicar' && `Guardado aquí. En tu web, aún no: pulsa «${boton}».`}
       {estado === 'guardado' && pendiente === 'pegar' && 'Guardado aquí. En tu web, aún no: copia el código y pégalo en lugar del de antes.'}
       {estado === 'guardado' && !pendiente && <><CheckCircle2 size={12} className="text-success" aria-hidden />{porId
-        ? 'Tus ajustes están guardados. Llegan a tu web al pulsar «Aplicar en mi web» o al copiar el código.'
+        ? `Tus ajustes están guardados. Llegan a tu web al pulsar «${boton}» o al copiar el código.`
         : 'Tus ajustes están guardados. Lo que va en el código llega a tu web cuando lo pegues.'}</>}
       {estado === 'error' && 'No se han guardado tus ajustes. El código que copies sigue valiendo.'}
     </p>

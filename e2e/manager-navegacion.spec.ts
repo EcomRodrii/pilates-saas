@@ -4,7 +4,7 @@ import { clase, foto, json, montar, STUDIO, type Rol } from './manager-sembrado'
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Manager: la barra flotante, el menú, buscar, los avisos y las hojas, por rol y a tamaño de iPhone.
 //
-//   1. La barra: buscar, las secciones de cada rol y escanear SOLO si el estudio usa el control de acceso.
+//   1. La barra con las secciones de cada rol; buscar en «Hoy» y escanear SOLO si el estudio usa el control de acceso.
 //      En la portada y en el menú, escanear sale una vez.
 //   2. El menú: pocas y las de cada rol; lo del instructor, solo a él; la sección de la que se viene, marcada.
 //   3. Buscar: el equipo, por su ruta; el instructor, por la suya, nunca por la del equipo; sin texto no se pide nada.
@@ -22,9 +22,9 @@ const enlaces = async (page: Page) => (await secciones(page).getByRole('link').a
 
 /** `menu`: lo que hay además de la barra. Es la lista cerrada que pidió Marcos (26-dic-2026): añadir una sección es decisión suya. */
 const POR_ROL: Array<{ rol: Rol; barra: string[]; menu: string[] }> = [
-  { rol: 'PROPIETARIO', barra: ['Hoy', 'Calendario', 'Clientes', 'Más'], menu: ['Equipo', 'Membresías', 'Informes', 'Configuración', 'Modo kiosco'] },
+  { rol: 'PROPIETARIO', barra: ['Hoy', 'Calendario', 'Clientes', 'Cobros', 'Más'], menu: ['Equipo', 'Membresías', 'Informes', 'Configuración', 'Modo kiosco'] },
   { rol: 'MANAGER', barra: ['Hoy', 'Calendario', 'Clientes', 'Más'], menu: ['Equipo', 'Membresías', 'Configuración', 'Modo kiosco'] },
-  { rol: 'RECEPCION', barra: ['Llegadas', 'Calendario', 'Clientes', 'Más'], menu: ['Membresías', 'Configuración', 'Modo kiosco'] },
+  { rol: 'RECEPCION', barra: ['Llegadas', 'Calendario', 'Clientes', 'Cobros', 'Más'], menu: ['Membresías', 'Configuración', 'Modo kiosco'] },
   { rol: 'INSTRUCTOR', barra: ['Hoy', 'Agenda', 'Clientes', 'Más'], menu: [] },
 ];
 
@@ -55,7 +55,7 @@ for (const { rol, barra, menu } of POR_ROL) {
 
 test('sin control de acceso con QR no se ofrece escanear en ningún sitio', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
-  for (const ruta of ['hoy', 'agenda', 'mas']) {
+  for (const ruta of ['hoy', 'mas']) {
     await page.goto(`/manager/${ruta}`);
     await expect(page.getByRole('link', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(0);

@@ -575,7 +575,7 @@ export function PanelPayments() {
               </div>
             ) : (
               <>
-                <div className="hidden overflow-x-auto md:block">
+                <div data-tabla-ancha className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
                     <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>

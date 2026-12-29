@@ -70,7 +70,7 @@ test('la versión que se escribe supera siempre a la leída, aunque el reloj vay
 
 test('se publica suelto el color, el favicon, la apariencia de la app y la página de reservas', () => {
   assert.deepEqual([...CAMPOS_PUBLICABLES], [
-    'primary', 'secondary', 'faviconUrl', 'appAlumna',
+    'primary', 'secondary', 'faviconUrl', 'appAlumna', 'appBanner',
     'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
     'reservarSinInstructor', 'reservarFiltroDesplegable',
     'reservarTitular', 'reservarSubtitulo', 'reservarCta', 'reservarSobreTitulo', 'reservarSobreTexto',

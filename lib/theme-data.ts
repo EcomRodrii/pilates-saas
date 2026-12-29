@@ -15,6 +15,7 @@
 // Escrituras (guardarBorrador/publicar): usadas por el route handler del editor
 // en la Fase 3, que verifica antes que el llamante es PROPIETARIO del estudio.
 
+import { esImagenDeBanner, type BannerApp } from '@/lib/banner-app';
 import { cache } from 'react';
 import { invalidarCatalogoPublico } from '@/lib/cache/catalogo-estudio';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -31,6 +32,7 @@ import {
   esFaviconDeBorrador,
   fusionarCampos,
   siguienteVersionTheme,
+  conservarBotonElegido,
   soloLoEnviado,
   type CamposPublicables,
   conSenalDeApariencia,
@@ -75,11 +77,35 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
   return faviconPermitido(theme.faviconUrl, studioId) ? theme : { ...theme, faviconUrl: null };
 }
 
+/** El único estudio de la suite sin base de datos con tema publicado propio (`tentare-marca`, lib/studio-seo.ts). */
+const TEMA_E2E_MARCA: ThemeConfig = {
+  ...DEFAULT_THEME, primary: '#8A3B5E', appAlumnaServidor: 1,
+  appAlumna: { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca', encuadre: 'arriba' },
+  appBanner: {
+    activo: true, antetitulo: '', titulo: 'Semana de puertas abiertas', tamano: 'normal', texto: 'Ven a probar.',
+    boton: 'Ver clases', destino: 'reservar', boton2: '', destino2: 'reservar', imagenUrl: null,
+    alineacion: 'izquierda', altura: 'media', oscurecer: 40,
+  },
+};
+
+export class ImagenDeBannerAjena extends Error {
+  constructor() {
+    super('THEME_BANNER_AJENO');
+    this.name = 'ImagenDeBannerAjena';
+  }
+}
+
+/** La misma regla para las dos formas de publicar: el banner no puede apuntar a una imagen que no sea del estudio. */
+function exigirBannerDelEstudio(banner: BannerApp | null | undefined, studioId: string): void {
+  const imagen = banner?.imagenUrl;
+  if (imagen && !esImagenDeBanner(imagen, studioId, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) throw new ImagenDeBannerAjena();
+}
+
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
   // La suite E2E sin base de datos ya acababa en este mismo tema, pero tras los reintentos del cliente en las dos
   // lecturas (~14 s por carga de /reservar). Con una base de verdad se lee siempre.
-  if (e2eSinBaseDeDatos({ E2E_TEST: process.env.E2E_TEST, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL })) return DEFAULT_THEME;
+  if (e2eSinBaseDeDatos({ E2E_TEST: process.env.E2E_TEST, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL })) return studioId === 'studio-marca' ? TEMA_E2E_MARCA : DEFAULT_THEME;
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
   const { data } = await admin
@@ -141,6 +167,14 @@ export class ConflictoTheme extends Error {
   constructor() {
     super('THEME_CONFLICTO');
     this.name = 'ConflictoTheme';
+  }
+}
+
+/** Una pestaña anterior al despliegue iba a pisar la elección de botón (`conservarBotonElegido`). */
+export class PestanaAntigua extends Error {
+  constructor() {
+    super('THEME_PESTANA_ANTIGUA');
+    this.name = 'PestanaAntigua';
   }
 }
 
@@ -297,8 +331,15 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
   for (let intento = 0; intento < INTENTOS_ESCRITURA; intento++) {
     const fila = await leerFila(admin, studioId);
     const borrador = sanearFavicon(resolveTheme(fila?.config_draft ?? null), studioId);
+    exigirBannerDelEstudio(borrador.appBanner, studioId);
     const contraste = validarContrasteTheme(borrador);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
+    // Publicar el borrador entero no lo hace ningún editor actual: solo una pestaña anterior.
+    if (fila?.config_published) {
+      const appAlumna = conservarBotonElegido(resolveTheme(fila.config_published).appAlumna, borrador.appAlumna);
+      if (appAlumna === null) throw new PestanaAntigua();
+      borrador.appAlumna = appAlumna;
+    }
 
     const publicado: ThemeConfig = conSenalDeApariencia({ ...borrador, faviconUrl: await favicon(borrador.faviconUrl) }, true);
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
@@ -325,10 +366,15 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
  * publicado borraba el favicon pendiente. El contraste se comprueba aquí, sobre
  * lo que se va a publicar, fusionado desde la misma lectura que se escribe.
  */
-export async function publicarCamposTheme(studioId: string, campos: CamposPublicables): Promise<ResultadoPublicacion> {
+export async function publicarCamposTheme(
+  studioId: string,
+  pedidos: CamposPublicables,
+  { conoceBotonContraste = false }: { conoceBotonContraste?: boolean } = {},
+): Promise<ResultadoPublicacion> {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('THEME_SIN_ADMIN');
-  if (!faviconPermitido(campos.faviconUrl, studioId)) throw new Error('THEME_FAVICON_AJENO');
+  if (!faviconPermitido(pedidos.faviconUrl, studioId)) throw new Error('THEME_FAVICON_AJENO');
+  exigirBannerDelEstudio(pedidos.appBanner, studioId);
   const favicon = publicadorDeFavicon(admin, studioId);
 
   for (let intento = 0; intento < INTENTOS_ESCRITURA; intento++) {
@@ -339,6 +385,13 @@ export async function publicarCamposTheme(studioId: string, campos: CamposPublic
     const borradorActual = fila?.config_draft
       ? sanearFavicon(resolveTheme(fila.config_draft), studioId)
       : publicadoActual;
+
+    let campos = pedidos;
+    if (!conoceBotonContraste && pedidos.appAlumna !== undefined) {
+      const appAlumna = conservarBotonElegido(publicadoActual.appAlumna, pedidos.appAlumna);
+      if (appAlumna === null) throw new PestanaAntigua();
+      campos = { ...pedidos, appAlumna };
+    }
 
     const contraste = validarContrasteTheme(fusionarCampos(publicadoActual, borradorActual, campos).publicado);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };

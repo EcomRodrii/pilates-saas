@@ -48,8 +48,8 @@ async function preparar(page: Page, opciones: {
 }
 
 const abrir = async (page: Page) => {
-  await ir(page, 'configuracion/apariencia');
-  await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 60_000 });
+  await ir(page, 'configuracion/apariencia?paso=instalar');
+  await expect(page.getByRole('combobox', { name: 'Página que editas' })).toHaveValue('app', { timeout: 60_000 });
 };
 
 test.describe('Pedir mi app', () => {
@@ -241,7 +241,7 @@ test.describe('Pedir mi app · panel nuevo y móvil', () => {
     await expect(pasos).toBeVisible({ timeout: 60_000 });
     // En el primer paso (Estilo) no está.
     await expect(page.getByTestId('mi-app-pedir')).toHaveCount(0);
-    await pasos.getByRole('button', { name: /Tu app/ }).click();
+    await pasos.getByRole('button', { name: 'Instalar', exact: true }).click();
     await expect(page.getByTestId('mi-app-pedir')).toBeVisible({ timeout: 30_000 });
     expect(n.lecturas).toBeGreaterThan(0);
   });
@@ -249,7 +249,7 @@ test.describe('Pedir mi app · panel nuevo y móvil', () => {
   test('móvil: el formulario cabe y se puede pedir', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const n = await preparar(page, { encendido: true });
-    await ir(page, 'configuracion/apariencia');
+    await ir(page, 'configuracion/apariencia?paso=instalar');
     const boton = page.getByTestId('pedir-app');
     await boton.scrollIntoViewIfNeeded({ timeout: 60_000 });
     await expect(boton).toBeInViewport();

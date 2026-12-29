@@ -13,6 +13,7 @@ import { enPilotoVoz } from '@/lib/piloto-ficha-viva';
 import { estructurarNotaIA } from '@/lib/ai/instructor-note-client';
 import { resumenSocio } from '@/lib/socio-resumen';
 import { saldoSesionesBono, nombrePeriodo } from '@/lib/bono-logic';
+import { esDePagoUnico } from '@/lib/bolsas';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
 import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
@@ -20,7 +21,8 @@ import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, 
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
-import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
+import { FilasSaldo, SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
+import { saldoDeBolsas } from '@/lib/planes/reparto-texto';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
@@ -915,6 +917,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // caducidad, salvo que esté en rojo: eso va aparte y con color).
   const lineaPlan = (() => {
     if (!plan || !suscripcion) return null;
+    if (estadoSus.kind === 'sin_empezar') return textoCaducidadSus;
     const partes = [`Desde ${fechaCorta(suscripcion.fechaInicio.slice(0, 10), hoyTxt)}`];
     const urgente = estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente;
     if (suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && textoCaducidadSus && !urgente) partes.push(textoCaducidadSus.toLowerCase());
@@ -1171,10 +1174,18 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
       return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
     });
-  // Cuota repartida por actividad: lo que le queda de cada una (la ven quienes gestionan clientes).
-  const saldoPorActividad = gestionaClientas && plan?.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
-    ? <SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />
-    : null;
+  // Lo que le queda de cada actividad. De un bono combinado lo trae su suscripción, uno por bono vigente (pueden convivir
+  // dos); el de una cuota repartida se cuenta en el servidor y lo ven quienes gestionan clientes.
+  const nombresTipo = new Map(tiposClase.map(t => [t.id, t.nombre]));
+  const combinados = suscripciones.filter(s => s.socioId === id && s.estado === 'ACTIVA' && s.bolsas && (!s.fechaFin || s.fechaFin.slice(0, 10) >= hoyTxt));
+  const saldosPorActividad = [
+    ...(gestionaClientas && plan?.tipo === 'MENSUAL' && plan.repartoSesiones?.length && suscripcion?.estado === 'ACTIVA'
+      ? [<SaldoPorActividad key={suscripcion.id} socioId={id} suscripcionId={suscripcion.id} />] : []),
+    ...combinados.map(s => (
+      <FilasSaldo key={s.id} filas={saldoDeBolsas(s.bolsas!, nombresTipo)}
+        titulo={`${planesTarifa.find(p => p.id === s.planId)?.nombre ?? 'Bono'}${s.fechaFin ? ` · vale hasta el ${fecha(s.fechaFin)}` : ''} · pago único`} />
+    )),
+  ];
   const planNuevo = plan && suscripcion ? {
     nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
     lineas: [
@@ -1183,10 +1194,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
         ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
       ...(suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin
-        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
+        ? [<span key="ren">{estadoSus.kind === 'sin_empezar' ? 'Cubrirá' : 'Cubierta'} hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
           <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
-      ...(saldoPorActividad ? [saldoPorActividad] : []),
+      ...saldosPorActividad,
     ],
   } : null;
   const accionesPlanNuevo = (
@@ -1617,7 +1628,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               un estudio que cobra a mano y quiere todas el día 1 no tenía dónde corregirla. */}
                           {suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin && (
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground">
-                              <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> Cubierta hasta el {fecha(suscripcion.fechaFin)}</span>
+                              <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> {estadoSus.kind === 'sin_empezar' ? 'Cubrirá' : 'Cubierta'} hasta el {fecha(suscripcion.fechaFin)}</span>
                               {membresia.puede.cambiarFecha && (
                                 <button
                                   type="button" data-testid="cambiar-fecha-renovacion"
@@ -1657,13 +1668,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               por qué no puede reservarle); el botón, solo quien cobra. */}
                           {sesionesRestantes <= 2 && puedeCobrar && (
                             <button type="button" onClick={() => membresia.abrirAsignar()} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
-                              {sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
+                              {esDePagoUnico(suscripcion.pagoUnico, { tipo: plan.tipo, reparto: plan.repartoSesiones }) ? 'Asignarle otro bono'
+                                : sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
                             </button>
                           )}
                         </div>
                       )}
 
-                      {saldoPorActividad}
+                      {saldosPorActividad}
 
                       {/* Baja programada: «Próxima renovación en N días» sería mentira,
                           así que se dice la fecha de baja y cómo deshacerla. */}

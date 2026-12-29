@@ -1,12 +1,13 @@
 'use client';
 
 // Las tarifas del estudio en Tentare Manager, para el equipo: qué se vende, a cuánto y cuántos la tienen. Quien mueve dinero
-// en el panel (la propietaria y recepción) puede además ponerla o quitarla de la venta; crearlas y cambiar precios, en el
-// ordenador. Nada se guarda en el móvil.
+// en el panel (la propietaria y recepción) puede además ponerla o quitarla de la venta, y crearlas o editarlas con el
+// editor del panel (`/productos`). Nada se guarda en el móvil.
 
 import { useCallback, useState } from 'react';
-import { EyeOff, Repeat, Store, Tag, Zap, type LucideIcon } from 'lucide-react';
+import { EyeOff, Pencil, Plus, Repeat, Store, Tag, Zap, type LucideIcon } from 'lucide-react';
 import { useManager } from './contexto';
+import Link, { useRouter } from './enlace';
 import { HojaAcciones, type AccionHoja } from './hojas';
 import { AvisoLectura, Cabecera, Datos, Esqueleto, Pantalla, Seccion, Vacio } from './piezas';
 import { seccionesDelEstudio } from './pestanas';
@@ -15,7 +16,7 @@ import { Fallo, useRecordado } from './use-servidor';
 import { leerMembresias, ponerALaVenta } from '@/lib/gestion/cliente-membresias';
 import { ventaDe, type MembresiaGestion } from '@/lib/gestion/membresias-reglas';
 import { useLectura } from '@/lib/gestion/use-lectura';
-import { puedeMoverDinero } from '@/lib/permisos-reglas';
+import { puedeMoverDinero, puedeVer } from '@/lib/permisos-reglas';
 import { precioCorto } from '@/lib/planes/cifras-paquetes';
 import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
 import type { TipoPlan } from '@/lib/types';
@@ -38,6 +39,7 @@ export function Membresias() {
 
 function Catalogo() {
   const { sesion, alCaducar } = useManager();
+  const router = useRouter();
   const cargar = useCallback(() => leerMembresias(sesion), [sesion]);
   const { datos, leidoEn, error, refrescar } = useLectura({ sesion, que: 'membresias', cargar, alCaducar });
   const [tipo, setTipo] = useRecordado<TipoPlan | 'todas'>('membresias', 'todas');
@@ -59,13 +61,20 @@ function Catalogo() {
     await refrescar();
     setGuardando(null);
   };
-  const acciones: AccionHoja[] = !abierta || !puedeMoverDinero(sesion.rol) ? []
-    : abierta.activo ? [{ texto: 'Quitar de la venta', icono: <EyeOff aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }]
-      : abierta.precio > 0 ? [{ texto: 'Poner a la venta', icono: <Store aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }] : [];
+  // Crear y editar es el editor del panel, con quien ya podía usarlo allí.
+  const edita = puedeMoverDinero(sesion.rol) && puedeVer(sesion.rol, '/productos');
+  const acciones: AccionHoja[] = !abierta || !puedeMoverDinero(sesion.rol) ? [] : [
+    ...(edita ? [{ texto: 'Editar', icono: <Pencil aria-hidden size={20} />, alElegir: () => router.push(`/productos?tab=planes&editar=${encodeURIComponent(abierta.id)}`) }] : []),
+    ...(abierta.activo ? [{ texto: 'Quitar de la venta', icono: <EyeOff aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }]
+      : abierta.precio > 0 && !abierta.ventaCerrada ? [{ texto: 'Poner a la venta', icono: <Store aria-hidden size={20} />, alElegir: () => { void cambiar(abierta); } }] : []),
+  ];
 
   return (
     <Pantalla>
       <Cabecera titulo="Membresías" secciones={seccionesDelEstudio(sesion)} />
+      {edita && (
+        <Link href="/productos?tab=planes&nueva=1" className="gm-boton gm-principal" data-testid="crear-tarifa"><Plus aria-hidden size={18} />Crear cuota o bono</Link>
+      )}
       {hay.length > 1 && (
         <div className="gm-chips" role="group" aria-label="Qué se ve">
           {[{ tipo: 'todas' as const, chip: 'Todas' }, ...hay].map((t) => (
@@ -77,7 +86,7 @@ function Catalogo() {
         <div className="gm-aparece">
           <AvisoLectura error={error} leidoEn={leidoEn} alReintentar={() => void refrescar()} />
           {fallo && <p role="alert" className="gm-nota" data-error>{fallo}</p>}
-          {datos.length === 0 ? <Vacio titulo="Todavía no hay tarifas" texto="Créalas en el ordenador, en Membresías." /> : (
+          {datos.length === 0 ? <Vacio titulo="Todavía no hay tarifas" texto={edita ? 'Crea la primera con el botón de arriba.' : 'Las crea la propietaria.'} /> : (
             <Seccion etiqueta="Tus tarifas" plana>
               {visibles.map((m) => {
                 const Icono = iconoDe[m.tipo];
@@ -123,6 +132,7 @@ function Catalogo() {
             <Dato que={abierta.tipo === 'MENSUAL' ? 'Renovación' : 'Caducidad'}>{abierta.caducidad}</Dato>
             <Dato que="La tienen">{clientesDe(abierta.clientes)}</Dato>
             {abierta.ofertaHasta && <Dato que="Oferta hasta">{formatFechaLarga(abierta.ofertaHasta)}</Dato>}
+            {abierta.ventaCerrada && <Dato que="Venta">La de bonos combinados está cerrada: no sale en la Caja ni en la web</Dato>}
             {abierta.esPrueba && <Dato que="Para">Solo primera visita</Dato>}
           </dl>
         )}

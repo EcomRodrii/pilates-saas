@@ -15,10 +15,11 @@ import { haElegidoColor } from './student/tema.ts';
 // `node --test` directamente.
 
 import type { AppAlumna } from './theme-schema.ts';
+import type { BannerApp } from './banner-app.ts';
 
 /** Lo que se puede publicar suelto, sin el borrador: el color y el favicon (Marca), la apariencia de la app y la presentación de la página de reservas (Mi web). */
 export const CAMPOS_PUBLICABLES = [
-  'primary', 'secondary', 'faviconUrl', 'appAlumna',
+  'primary', 'secondary', 'faviconUrl', 'appAlumna', 'appBanner',
   'reservarLogoHorizontal', 'reservarFotoAncha', 'reservarSinDescripcion',
   'reservarSinInstructor', 'reservarFiltroDesplegable',
   // Los textos y redes de la página de reservas (editor de la página).
@@ -29,7 +30,7 @@ export const CAMPOS_PUBLICABLES = [
 ] as const;
 
 export type CamposPublicables = Partial<{
-  primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna;
+  primary: string; secondary: string; faviconUrl: string | null; appAlumna: AppAlumna; appBanner: BannerApp;
   reservarLogoHorizontal: boolean; reservarFotoAncha: boolean; reservarSinDescripcion: boolean;
   reservarSinInstructor: boolean; reservarFiltroDesplegable: boolean;
   reservarTitular: string; reservarSubtitulo: string; reservarCta: string; reservarSobreTitulo: string;
@@ -38,6 +39,23 @@ export type CamposPublicables = Partial<{
   redesSociales: { instagram: string; facebook: string; tiktok: string; whatsapp: string };
   seoTitulo: string; seoDescripcion: string; seoImagenUrl: string | null;
 }>;
+
+export const MENSAJE_PESTANA_ANTIGUA =
+  'Esta pestaña es de una versión anterior y cambiaría el color de botón que ya elegiste. No se ha guardado nada: recarga la página y vuelve a hacer el cambio.';
+
+/**
+ * La apariencia que manda un editor que NO conoce `botonContraste` (una pestaña abierta antes del despliegue), contra lo
+ * publicado. Sin una elección «tal cual» guardada no hay nada que proteger. Con ella: si el botón no cambia, se conserva
+ * la señal que la pestaña omite; si cambia, `null` = no se publica.
+ *
+ * ⚠️ Un botón propio guardado SIN la señal (anterior a este campo) se sigue pintando corregido y no se migra: en lo
+ * guardado nada distingue «quería ese tono exacto» de «aceptó el ajuste» que el editor le anunciaba.
+ */
+export function conservarBotonElegido<T extends AppAlumna | undefined>(publicada: AppAlumna | undefined, enviada: T): T | AppAlumna | null {
+  if (publicada?.boton !== 'propio' || publicada.botonContraste !== 'texto' || enviada?.botonContraste === 'texto') return enviada;
+  const mismoBoton = enviada?.boton === 'propio' && enviada.botonColor?.toLowerCase() === publicada.botonColor?.toLowerCase();
+  return mismoBoton ? { ...enviada, botonContraste: 'texto' } : null;
+}
 
 /**
  * Lo publicado y el borrador con SOLO `campos` cambiados. Lo que el borrador

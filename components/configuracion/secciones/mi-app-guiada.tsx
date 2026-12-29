@@ -64,7 +64,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
           )}
           {/* Pedir la app de tienda estaba solo al final del editor: nadie la encontraba. */}
           {datos.appEnTienda && (
-            <Link href="/configuracion/apariencia?paso=instalar" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               <Smartphone size={16} aria-hidden />Publicar en la App Store
             </Link>
           )}
@@ -95,7 +95,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
                 <>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/12 px-2.5 py-1 font-medium text-warning"><Clock size={13} aria-hidden />Cambios sin publicar en «Color y estilo»</span>
                   {acciones.estilo?.tipo === 'enlace' && (
-                    <Link href={acciones.estilo.href} className="inline-flex h-8 items-center rounded-lg bg-foreground px-3 font-semibold text-background">Revisar y publicar</Link>
+                    <Link href={acciones.estilo.href} className="max-md:min-h-11 inline-flex h-8 items-center rounded-lg bg-foreground px-3 font-semibold text-background">Revisar y publicar</Link>
                   )}
                   <span className="text-muted-foreground">Lo demás se aplica al momento.</span>
                 </>

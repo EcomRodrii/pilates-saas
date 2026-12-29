@@ -12,28 +12,38 @@ export interface SedeEnElMapa { slug: string; nombre: string; direccion: string;
 
 export const CAJA_MOMENCE = 'color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface))';
 
+/** El mapa del estudio con «Cómo llegar». Solo con dirección escrita: sin ella no se pinta (nunca se adivina dónde está). */
+export function MapaComoLlegar({ sede }: { sede: SedeEnElMapa }) {
+  if (!sede.direccion.trim()) return null;
+  const comoLlegar = urlComoLlegar(consultaMapa(sede.direccion, sede.ciudad), sede.nombre, typeof navigator === 'undefined' ? '' : navigator.userAgent);
+  if (!comoLlegar) return null;
+  return (
+    <div className="ficha-mapa-web">
+      <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
+      <p><strong>{sede.nombre}</strong><span>{[sede.direccion, sede.ciudad].filter(Boolean).join(', ')}</span></p>
+      <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
+    </div>
+  );
+}
+
 export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos, sala, direccion, sede, filas, descripcion }: {
   foto: ReactNode; nombre: string; nivel?: string | null; inicio: string; duracionMinutos?: number | null;
   sala?: string | null; direccion: string; sede?: SedeEnElMapa | null; filas: { clave: string; valor: string }[]; descripcion?: string | null;
 }) {
   const dato = { display: 'flex', alignItems: 'center', gap: 8 } as const;
   const lugar = sala || direccion;
-  // Solo con dirección escrita: sin ella no se pinta mapa ni enlace (nunca se adivina dónde está).
-  const comoLlegar = sede?.direccion.trim()
-    ? urlComoLlegar(consultaMapa(sede.direccion, sede.ciudad), sede.nombre, typeof navigator === 'undefined' ? '' : navigator.userAgent)
-    : null;
   return (
     <div className="pantalla-reserva-heroe kit-tarjeta" style={{
       minWidth: 0, padding: 'calc(20px * var(--reservar-densidad-esc, 1))', background: 'var(--portal-surface)',
       border: '1px solid var(--portal-line)', borderRadius: 'var(--reservar-radio-tarjeta, 16px)',
       display: 'flex', flexDirection: 'column', gap: 16, color: 'var(--portal-ink)',
     }}>
-      <div style={{ aspectRatio: '16 / 9', overflow: 'hidden', borderRadius: 8 }}>{foto}</div>
+      <div style={{ aspectRatio: '2 / 1', overflow: 'hidden', borderRadius: 10 }}>{foto}</div>
       <div>
         {nivel && <p style={{ margin: '0 0 4px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--portal-muted)' }}>{nivel}</p>}
-        <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: 24, lineHeight: 1.15 }}>{nombre}</h1>
+        <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(700), fontSize: 28, lineHeight: 1.15 }}>{nombre}</h1>
       </div>
-      <ul style={{ margin: 0, padding: '0 0 16px', listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 14, borderBottom: '1px solid var(--portal-line)' }}>
+      <ul style={{ margin: 0, padding: '0 0 16px', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, borderBottom: '1px solid var(--portal-line)' }}>
         <li style={dato}><CalendarDays size={16} aria-hidden />{fmtLong(new Date(inicio))}</li>
         <li style={dato}><Clock size={16} aria-hidden />{fmtTime(inicio)}</li>
         {duracionMinutos != null && <li style={dato}><Timer size={16} aria-hidden />{duracionMinutos} minutos</li>}
@@ -47,12 +57,7 @@ export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos
           </div>
         </div>
       )}
-      {sede && comoLlegar && (
-        <div className="ficha-mapa-web">
-          <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
-          <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
-        </div>
-      )}
+      {sede && <MapaComoLlegar sede={sede} />}
       {filas.length > 0 && (
         <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           {filas.map((f) => (

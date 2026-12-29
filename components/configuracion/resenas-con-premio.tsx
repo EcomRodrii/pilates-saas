@@ -180,7 +180,7 @@ function Cuerpo({ respuesta, resenas, onGuardado }: { respuesta: RespuestaResena
                   <button
                     key={t} type="button" role="radio" aria-checked={form.tipo === t}
                     onClick={() => cambiar({ tipo: t })}
-                    className={cn('rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors', form.tipo === t ? 'border-brand bg-brand/5 text-foreground' : 'border-border text-muted-foreground hover:bg-muted')}
+                    className={cn('max-md:min-h-11 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors', form.tipo === t ? 'border-brand bg-brand/5 text-foreground' : 'border-border text-muted-foreground hover:bg-muted')}
                   >{nombre}</button>
                 ))}
                 <div className="flex items-center gap-1.5">

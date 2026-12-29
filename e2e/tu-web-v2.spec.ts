@@ -181,7 +181,7 @@ async function montar(page: Page, opts: {
 }
 
 const barra = (page: Page) => page.getByRole('region', { name: 'Publicar en tu web' });
-const publicar = (page: Page) => barra(page).getByRole('button', { name: 'Publicar en mi web' });
+const publicar = (page: Page) => page.getByTestId('editor-web').locator('header').getByRole('button', { name: 'Guardar', exact: true });
 const pasos = (page: Page) => page.getByRole('list', { name: 'Pasos' });
 const PUBLICADO = 'Publicado. Tu web lo enseñará en unos minutos.';
 /** El horario copiado por id, y AHORA enseñando solo Mat: «qué clases salen» sin publicar. */
@@ -319,7 +319,7 @@ test('publicar el estilo y una pieza: dos POST en secuencia, y «Publicado» sol
   await publicar(page).click();
   const dialogo = page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' });
   await expect(dialogo).toContainText('Y a la vez, lo que enseña «Horario y reservas»: qué clases salen.');
-  await dialogo.getByRole('button', { name: 'Publicar en mi web' }).click();
+  await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect.poll(() => c.piezas.length).toBe(1);
   expect(c.orden).toEqual(['estilo', 'pieza']);
   expect(c.piezas[0]).toMatchObject({ widget: 'horario', esperado: T0, config: { tipos: ['tc-m'] } });
@@ -336,7 +336,7 @@ test('500 en la pieza con el estilo bien: lo dice a medias, nunca «Publicado»,
   const { c } = await montar(page, { piezas: PUBLICADA(), widgetBuilder: SOLO_MAT, pieza: '500' });
   await elegirArena(page);
   await publicar(page).click();
-  await page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' }).getByRole('button', { name: 'Publicar en mi web' }).click();
+  await page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' }).getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect.poll(() => c.piezas.length).toBeGreaterThan(0);
   expect(c.estilos.length).toBeGreaterThan(0);
   await expect(barra(page).getByRole('alert')).toContainText('Publicado el estilo. «Horario y reservas» no se ha podido publicar');
@@ -463,7 +463,7 @@ test('sin las tres etiquetas ni «Cómo llega cada cambio»: una línea en «Dó
   // El diseño propio ya no está en «Cómo se ve»: se fue a «Ponlo en tu web».
   await expect(page.getByRole('switch', { name: /Usar un diseño propio/ }).filter({ visible: true })).toHaveCount(0);
   await irA(page, 'Ponlo en tu web');
-  await expect(page.getByText(/^Lo pegas una vez\. Tus clases, precios y plazas se actualizan solos; el estilo y lo que enseña llegan cuando pulsas «Publicar en mi web»\.$/)).toBeVisible();
+  await expect(page.getByText(/^Lo pegas una vez\. Tus clases, precios y plazas se actualizan solos; el estilo y lo que enseña llegan cuando pulsas «Guardar»\.$/)).toBeVisible();
   // Los pasos de su plataforma, cada uno con su dibujo.
   await expect(page.getByRole('heading', { name: 'En WordPress, en 3 pasos' })).toBeVisible();
   await expect(page.locator('[data-dibujo-paso]').filter({ visible: true })).toHaveCount(3);
@@ -822,7 +822,7 @@ test('el aviso de recuperarlo: quien tiene pegado un código de ANTES lo ve en s
   expect(await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado)).toContain(`w=${ID}`);
   // Ya copiado el nuevo, el aviso se va (la copia nueva no es «de antes»).
   await irA(page, 'Qué pones');
-  await page.getByRole('button', { name: /^Salir/ }).click();
+  await page.getByRole('button', { name: 'Salir a tus widgets' }).click();
   await expect(filaHorario(page).locator('[data-aviso-fila="solo-horario"]')).toHaveCount(0);
 });
 
@@ -862,7 +862,7 @@ test('por id: el aviso dice «activa y publica» (el código pegado no cambia), 
   await expect(fila).toBeVisible({ timeout: 60_000 });
   const aviso = fila.locator('[data-aviso-fila]');
   await expect(aviso).toHaveAttribute('data-aviso-fila', 'solo-horario');
-  await expect(aviso).toContainText('activa «Tu horario, tus clases» y pulsa «Publicar en mi web»: el código que ya tienes pegado no cambia');
+  await expect(aviso).toContainText('activa «Tu horario, tus clases» y pulsa «Guardar»: el código que ya tienes pegado no cambia');
   // Al llegar, NADA está sin publicar (no se enciende sola: no se toca lo publicado sin pedirlo).
   await expect(barra(page)).toHaveCount(0);
   expect(c.piezas.length + c.estilos.length).toBe(0);
@@ -875,7 +875,7 @@ test('por id: el aviso dice «activa y publica» (el código pegado no cambia), 
   expect(c.piezas[0]).toMatchObject({ widget: 'horario', config: { soloHorario: true } });
   await expect(barra(page).getByText(PUBLICADO)).toBeVisible();
   // Publicada la opción, el aviso se va.
-  await page.getByRole('button', { name: /^Salir/ }).click();
+  await page.getByRole('button', { name: 'Salir a tus widgets' }).click();
   await expect(filaHorario(page).locator('[data-aviso-fila="solo-horario"]')).toHaveCount(0);
 });
 

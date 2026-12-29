@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { LoQueTengo } from '@/lib/student/lo-que-tengo';
-import { cuotaConTope, lineaRecibo, resumenClaseFija, textoHasta, textoRecuperaciones, textoRenovacionCorto, textoSaldoDe, topeDeCuota, type PorPagar } from '@/lib/student/mi-plan-vista';
+import { cuotaConTope, lineaRecibo, resumenClaseFija, textoHasta, textoRecuperaciones, textoRenovacionCorto, textoSaldoDe, textoSaldoPorActividad, topeDeCuota, type PorPagar } from '@/lib/student/mi-plan-vista';
 import { euros } from '@/lib/student/formato';
 import { useSemanaCuota } from '@/components/student/domain/SemanaCuota';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
@@ -91,7 +91,7 @@ export function LoTuyo({ slug, t, hoy, racha, hrefMiPlan, hrefClaseFija, hrefTie
       {t.bono && t.saldo && (
         <Linea
           icono="bono" href={hrefMiPlan} testId="lo-tuyo-bono"
-          titulo={<><b>Tu bono</b> · {t.saldo.de != null ? `${t.saldo.quedan} de ${t.saldo.de}` : textoSaldoDe(t.saldo)}</>}
+          titulo={<><b>Tu bono</b> · {t.bono.bolsas ? textoSaldoPorActividad(t.bono.bolsas) : t.saldo.de != null ? `${t.saldo.quedan} de ${t.saldo.de}` : textoSaldoDe(t.saldo)}</>}
           sub={`${t.bono.nombre} · ${textoHasta(t.bono).toLowerCase()}`}
         />
       )}

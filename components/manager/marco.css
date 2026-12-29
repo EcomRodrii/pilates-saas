@@ -106,16 +106,15 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
   pointer-events: none;
   transition: opacity var(--pn-dur-150) var(--pn-ease), translate var(--pn-dur-250) var(--pn-ease-out), visibility var(--pn-dur-150);
 }
-/* Lo que pasa por detrás se desvanece hacia el borde. */
+/* Base opaca: lo que pasa por detrás se corta aquí y no queda a medio leer bajo los botones. */
 .gm-barra-fija::before {
   content: '';
   position: absolute;
   /* No más ancho que la pantalla (40rem): en una tableta, a los lados de la portada hay negro. */
-  inset: -2.5rem max(0px, 50% - 20rem) 0;
+  inset: -0.5rem max(0px, 50% - 20rem) 0;
   z-index: -1;
-  background: linear-gradient(to top, color-mix(in srgb, var(--gm-fondo) 88%, transparent), transparent);
-  -webkit-mask-image: linear-gradient(to top, #000 45%, transparent);
-  mask-image: linear-gradient(to top, #000 45%, transparent);
+  background: var(--gm-fondo);
+  border-top: 1px solid color-mix(in srgb, var(--pn-texto) 10%, transparent);
   view-transition-name: gm-barra-fondo;
 }
 /* El nombre de transición va en cada pieza y no en la fila: quien lo lleva deja a sus hijos sin ver lo de detrás, y
@@ -133,7 +132,7 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
   height: var(--gm-barra-alto);
   border-radius: var(--pn-radio-pildora);
 }
-.gm-barra { position: relative; flex: 0 1 222px; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; }
+.gm-barra { position: relative; flex: 0 1 28rem; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 4px; }
 .gm-barra-circulo { position: relative; z-index: 0; flex: 0 0 var(--gm-barra-alto); display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; color: var(--pn-texto-2); }
 /* Dónde estás: un círculo que va de una pestaña a otra mientras el icono se rellena. */
 .gm-indicador {
@@ -150,13 +149,17 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 .gm-pestana {
   position: relative;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
   border-radius: var(--pn-radio-pildora);
   color: var(--pn-texto-2);
   transition: color var(--pn-dur-200) var(--pn-ease);
 }
 /* En una pantalla estrecha la pestaña mide 40 de alto: se toca toda la altura de la barra. */
 .gm-pestana::before { content: ''; position: absolute; inset: -0.25rem 0; }
+.gm-pestana-texto { max-width: 100%; overflow: hidden; font-size: 0.6875rem; font-weight: var(--pn-peso-titulo); line-height: 1.1; white-space: nowrap; }
 .gm-pestana[data-activa], .gm-barra-circulo[data-activa] { color: var(--pn-texto); }
 .gm-barra-circulo[data-activa]::after { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: inherit; background: var(--gm-vidrio-pulsado); }
 /* El icono de donde estás se rellena: el contorno por dentro, y lo que va encima, en hueco. */
@@ -166,7 +169,7 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 .gm-pestana[data-activa] svg rect ~ path { stroke: var(--pn-superficie); }
 
 /* En el menú (sobre negro): escanear con su texto y la ✕ de cerrar. */
-.gm-barra-fija[data-negro]::before { background: linear-gradient(to top, var(--gm-negro) 30%, transparent); }
+.gm-barra-fija[data-negro]::before { background: var(--gm-negro); border-top-color: transparent; }
 .gm-barra-fija[data-negro] > * {
   background: color-mix(in srgb, var(--pn-boton-texto) 13%, transparent);
   color: var(--gm-sobre-negro);
@@ -241,6 +244,11 @@ html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara
 
 @media (min-width: 768px) { .panel-app:not(.gm) .gm-marco { display: none; } }
 /* «Atrás», arriba y a la vista mientras se baja. No ocupa sitio a los lados: el título de la pantalla va debajo. */
+/* Si la pantalla del panel ya trae su «volver», no se pone otro encima. */
+.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '])) .gm-marco[data-atras] { display: none; }
+/* Creando o editando a pantalla completa mandan la cabecera de la pantalla y su botón: ni barra flotante encima de los
+   campos ni un segundo «Atrás». La pantalla se marca con `data-pantalla-formulario`. */
+.panel-app:has(main [data-pantalla-formulario]) .gm-marco { display: none; }
 .gm-marco[data-atras] { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 0.5rem); z-index: 25; width: max-content; margin-bottom: 0.75rem; }
 
 @media (prefers-reduced-motion: reduce) {

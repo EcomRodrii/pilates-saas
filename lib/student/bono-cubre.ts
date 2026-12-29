@@ -1,4 +1,4 @@
-// ¿Qué bono sirve para ESTA clase? Sin imports ni `@/` (ver push-estado.ts).
+// ¿Qué bono sirve para ESTA clase? Sin `@/`; imports relativos con `.ts` (lo prueba `node --test`).
 // Y ¿es una cuota? (`esCuota`): una sola definición para toda la app.
 //
 // Un plan puede estar acotado a ciertos tipos de clase (`plan_tipos_clase`), y
@@ -7,7 +7,12 @@
 // socia con bono de Mat le decía «No pagas nada hoy» en un Reformer y el
 // servidor rechazaba la reserva. Aquí se aplica la MISMA regla.
 
+import { bolsaDe, porQueNoPaga, rechazoDeBonoCombinado } from '../bolsas.ts';
+import type { Bolsa } from '../types.ts';
+
 export interface BonoMin {
+  /** Comprado y sin empezar: no cubre ninguna clase todavía. */
+  empiezaEl?: string;
   estado: string;
   creditosUsados: number;
   creditosTotales: number;
@@ -22,6 +27,8 @@ export interface BonoMin {
    * Ausente o `null` = no se sabe (sin plan, o un tipo que la app no conoce).
    */
   tipoPlan?: string | null;
+  /** Bono combinado: el saldo de cada actividad. Una clase solo se paga con la suya. */
+  bolsas?: Bolsa[];
 }
 
 /**
@@ -56,6 +63,21 @@ function tieneSaldo(b: BonoMin): boolean {
 }
 
 /**
+ * El bono tal como lo ve ESTA clase, o `null` si no la paga. En uno combinado, con el saldo de la bolsa de su
+ * actividad: así «Te quedan 2» dice lo que le queda para esta clase y no la suma con las de otras. `dia` es el de la
+ * clase (YYYY-MM-DD del estudio): un bono combinado no paga una clase posterior a su caducidad.
+ */
+function vistoDesdeLaClase<T extends BonoMin>(b: T, tipoClaseId: string | null | undefined, dia: string | null | undefined): T | null {
+  if (!b.bolsas) return tieneSaldo(b) && cubreTipo(b, tipoClaseId) ? b : null;
+  const bolsa = bolsaDe(b.bolsas, tipoClaseId);
+  if (!bolsa || porQueNoPaga({ bolsas: b.bolsas, fechaFin: b.expiraEn ?? null }, { tipoClaseId, hoyISO: '', diaClaseISO: dia })) return null;
+  return {
+    ...b, tiposClaseIds: bolsa.tipos, creditosTotales: bolsa.sesiones, creditosUsados: bolsa.sesiones - bolsa.restantes,
+    sesionesDelPlan: bolsa.sesiones,
+  };
+}
+
+/**
  * El bono que de verdad cubre esta clase, o `null`.
  *
  * ⚠️ ORDENA IGUAL QUE EL SERVIDOR, y eso no es un detalle: la que manda es
@@ -69,10 +91,10 @@ function tieneSaldo(b: BonoMin): boolean {
  * también prefiere el acotado («no gastar el comodín en balde») y la app lo hereda.
  * Aquí solo puede haber una regla.
  */
-export function bonoParaClase<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined): T | null {
+export function bonoParaClase<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined, dia?: string | null): T | null {
   const cuota = cuotaQueCubre(bonos, tipoClaseId);
   if (cuota) return cuota;
-  const validos = bonos.filter((b) => b.estado === 'activo' && tieneSaldo(b) && cubreTipo(b, tipoClaseId));
+  const validos = bonos.flatMap((b) => (b.estado === 'activo' && !b.empiezaEl ? vistoDesdeLaClase(b, tipoClaseId, dia) ?? [] : []));
   if (validos.length === 0) return null;
   return [...validos].sort(compararPorElegibilidad)[0] ?? null;
 }
@@ -81,8 +103,8 @@ export function bonoParaClase<T extends BonoMin>(bonos: T[], tipoClaseId: string
  * Con qué se pueden reservar varias semanas de una vez: un bono. `'cuota'` = la clase la cubre una cuota, y entonces no
  * se ofrece: la mensual gana (`elegirBono`) y el servidor contesta «sin-bono», también con su cupo agotado.
  */
-export function bonoParaVariasSemanas<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined): T | 'cuota' | null {
-  const b = bonoParaClase(bonos, tipoClaseId);
+export function bonoParaVariasSemanas<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined, dia?: string | null): T | 'cuota' | null {
+  const b = bonoParaClase(bonos, tipoClaseId, dia);
   return b && esCuota(b) ? 'cuota' : b;
 }
 
@@ -97,7 +119,7 @@ export function bonoParaVariasSemanas<T extends BonoMin>(bonos: T[], tipoClaseId
  */
 function cuotaQueCubre<T extends BonoMin>(bonos: T[], tipoClaseId: string | null | undefined): T | null {
   if (!tipoClaseId) return null;
-  const cuotas = bonos.filter((b) => b.estado === 'activo' && esCuota(b) && cubreTipo(b, tipoClaseId));
+  const cuotas = bonos.filter((b) => b.estado === 'activo' && !b.empiezaEl && esCuota(b) && cubreTipo(b, tipoClaseId));
   return [...cuotas].sort(compararPorElegibilidad)[0] ?? null;
 }
 
@@ -124,7 +146,22 @@ export function compararPorElegibilidad(a: BonoMin, b: BonoMin): number {
  * hay que explicar: «tienes bono, pero no vale para esta clase» no es lo mismo
  * que «no tienes bono».
  */
-export function tieneBonoQueNoCubre(bonos: BonoMin[], tipoClaseId: string | null | undefined): boolean {
-  const conSaldo = bonos.filter((b) => b.estado === 'activo' && tieneSaldo(b));
-  return conSaldo.length > 0 && !conSaldo.some((b) => cubreTipo(b, tipoClaseId));
+export function tieneBonoQueNoCubre(bonos: BonoMin[], tipoClaseId: string | null | undefined, dia?: string | null): boolean {
+  const conSaldo = bonos.filter((b) => b.estado === 'activo' && !b.empiezaEl && tieneSaldo(b));
+  return conSaldo.length > 0 && !conSaldo.some((b) => vistoDesdeLaClase(b, tipoClaseId, dia));
+}
+
+/**
+ * Lo que se le dice cuando ninguno de sus bonos paga esta clase: el motivo exacto si es de un bono combinado (esa
+ * actividad ya está gastada, caduca antes, ya caducó) y si no, el de siempre. `null` = no tiene bono del que hablar.
+ * Mismas palabras que el rechazo del servidor (`rechazoDeBonoCombinado`).
+ */
+export function porQueNoCubreSuBono(
+  bonos: BonoMin[], clase: { tipoClaseId: string | null | undefined; dia?: string | null }, hoy: string,
+): string | null {
+  const combinados = bonos.flatMap((b) => (b.bolsas && ['activo', 'agotado', 'expirado'].includes(b.estado)
+    ? [{ socioId: '', estado: b.estado === 'expirado' ? 'EXPIRADA' : 'ACTIVA', fechaFin: b.expiraEn ?? null, bolsas: b.bolsas }] : []));
+  const motivo = rechazoDeBonoCombinado('', combinados, { tipoClaseId: clase.tipoClaseId, hoyISO: hoy, diaClaseISO: clase.dia });
+  if (motivo) return motivo.error;
+  return tieneBonoQueNoCubre(bonos, clase.tipoClaseId, clase.dia) ? 'Tu bono no incluye este tipo de clase' : null;
 }

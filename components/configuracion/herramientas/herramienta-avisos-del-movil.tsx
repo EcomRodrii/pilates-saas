@@ -79,7 +79,7 @@ export function HerramientaAvisosDelMovil({ showToast }: { showToast: MostrarToa
                 role="tab"
                 aria-selected={pestana === id}
                 onClick={() => setPestana(id)}
-                className={cn('min-h-9 rounded-full px-4 text-[13.5px] font-semibold transition-colors', pestana === id ? 'bg-card text-foreground shadow-t-card' : 'text-muted-foreground hover:text-foreground')}
+                className={cn('max-md:min-h-11 min-h-9 rounded-full px-4 text-[13.5px] font-semibold transition-colors', pestana === id ? 'bg-card text-foreground shadow-t-card' : 'text-muted-foreground hover:text-foreground')}
               >
                 {texto}
               </button>
@@ -581,7 +581,7 @@ function Editor({ evento, nombre, propio, studioId, onCerrar, onGuardado }: {
             {variables.map(v => (
               <button
                 key={v} type="button"
-                className="rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-muted"
+                className="max-md:min-h-11 rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-muted"
                 onClick={() => setBody(b => `${b}${b.endsWith(' ') || !b ? '' : ' '}{${v}}`)}
               >
                 {ETIQUETA_VARIABLE[v] ?? v}

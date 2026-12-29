@@ -88,6 +88,15 @@ test.describe('En el portátil', () => {
       }
 
       await fila(page, h.id).click();
+      if (h.id === 'widgets' || h.id === 'contenido-de-tu-app') {
+        await expect(page.getByLabel('Página que editas')).toHaveValue(h.id === 'widgets' ? 'widgets' : 'app', { timeout: 30_000 });
+        await expect(page.getByLabel('Página que editas')).toBeFocused();
+        await page.getByRole('button', { name: 'Salir del editor' }).click();
+        await expect(h2(page, h.tituloSeccion)).toBeVisible({ timeout: 30_000 });
+        await expect(fila(page, h.id)).toBeFocused({ timeout: 15_000 });
+        await expect(page).toHaveURL(new RegExp(`/configuracion\\?tab=${h.seccion}$`));
+        continue;
+      }
       await expect(h2(page, h.titulo)).toBeFocused({ timeout: 30_000 });
       await expect(page).toHaveURL(new RegExp(`/configuracion\\?tab=${h.seccion}&abrir=${h.id}$`));
       // A todo el ancho: sin la columna de secciones.
@@ -104,7 +113,8 @@ test.describe('En el portátil', () => {
     await panel(page);
     await ir(page, 'configuracion?tab=web');
     await fila(page, 'widgets').click({ timeout: 30_000 });
-    await expect(h2(page, 'Widgets para tu web')).toBeFocused({ timeout: 30_000 });
+    await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
+    await expect(page.getByLabel('Página que editas')).toBeFocused();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/configuracion\?tab=web$/);
@@ -123,7 +133,8 @@ test.describe('En el portátil', () => {
       window.history.pushState = (estado, titulo, url) => History.prototype.pushState.call(window.history, estado, titulo, url);
     });
     await fila(page, 'widgets').click();
-    await expect(h2(page, 'Widgets para tu web')).toBeFocused({ timeout: 30_000 });
+    await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
+    await expect(page.getByLabel('Página que editas')).toBeFocused();
     await page.goBack();
 
     await expect(page).toHaveURL(/\/configuracion\?tab=web$/);
@@ -134,7 +145,7 @@ test.describe('En el portátil', () => {
     await panel(page);
 
     await ir(page, 'configuracion?tab=api');
-    await expect(h2(page, 'Widgets para tu web')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
     await expect(page.locator('#widgets')).toBeAttached({ timeout: 15_000 });
 
     await ir(page, 'configuracion?tab=gamificacion&sub=canjes');
@@ -224,8 +235,8 @@ test.describe('En el móvil', () => {
     await panel(page);
     await ir(page, 'configuracion?tab=web');
     await fila(page, 'widgets').click({ timeout: 30_000 });
-    await expect(h2(page, 'Widgets para tu web')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Volver a Mi app y mi web' })).toBeInViewport();
+    await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Salir del editor' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: test.info().outputPath('widgets-375x812.png') });
   });

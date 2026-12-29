@@ -20,7 +20,7 @@ import { aCentimos, importeAdeudado, situacionRecibo } from '../billing/situacio
 
 /** Lo que se ve en la columna Estado. El orden es el de la lista (lo que pide atención, primero). */
 export type EstadoContratada =
-  | 'PAGO_PENDIENTE' | 'AGOTADA' | 'VENCIDA' | 'BAJA_PROGRAMADA' | 'ACTIVA' | 'PAUSADA' | 'CANCELADA' | 'CADUCADA';
+  | 'PAGO_PENDIENTE' | 'AGOTADA' | 'VENCIDA' | 'BAJA_PROGRAMADA' | 'ACTIVA' | 'POR_EMPEZAR' | 'PAUSADA' | 'CANCELADA' | 'CADUCADA';
 
 export type TonoEstado = 'exito' | 'aviso' | 'peligro' | 'info' | 'neutro';
 
@@ -30,6 +30,7 @@ export const ESTADO_CONTRATADA: Record<EstadoContratada, { etiqueta: string; ton
   VENCIDA: { etiqueta: 'Caducada', tono: 'aviso', orden: 2 },
   BAJA_PROGRAMADA: { etiqueta: 'Baja programada', tono: 'info', orden: 3 },
   ACTIVA: { etiqueta: 'Activa', tono: 'exito', orden: 4 },
+  POR_EMPEZAR: { etiqueta: 'Por empezar', tono: 'info', orden: 4 },
   PAUSADA: { etiqueta: 'En pausa', tono: 'info', orden: 5 },
   CANCELADA: { etiqueta: 'Cancelada', tono: 'neutro', orden: 6 },
   CADUCADA: { etiqueta: 'Caducada', tono: 'neutro', orden: 7 },
@@ -87,12 +88,14 @@ export function esCuotaMixta(plan: Pick<PlanTarifa, 'tipo' | 'repartoSesiones' |
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /** Lo que le queda o lo que le permite su membresía. */
-export function saldoDe(s: Pick<Suscripcion, 'sesionesRestantes'>, plan: PlanTarifa | null | undefined): string {
+export function saldoDe(s: Pick<Suscripcion, 'sesionesRestantes' | 'bolsas'>, plan: PlanTarifa | null | undefined): string {
   if (!plan) return '—';
   if (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') {
     if (s.sesionesRestantes === null || s.sesionesRestantes === undefined) return '—';
     if (s.sesionesRestantes <= 0) return 'Sin sesiones';
-    const total = Math.max(plan.sesiones ?? s.sesionesRestantes, s.sesionesRestantes);
+    // De un bono combinado manda lo que compró, no lo que diga hoy la tarifa.
+    const comprado = s.bolsas?.reduce((n, b) => n + b.sesiones, 0) ?? plan.sesiones;
+    const total = Math.max(comprado ?? s.sesionesRestantes, s.sesionesRestantes);
     return `Quedan ${s.sesionesRestantes} de ${plural(total, 'sesión', 'sesiones')}`;
   }
   const reparto = (plan.repartoSesiones ?? []).reduce((n, g) => n + (g.sesiones > 0 ? g.sesiones : 0), 0);
@@ -122,7 +125,7 @@ export function proximoCobroDe(
 }
 
 export function estadoDe(
-  s: Pick<Suscripcion, 'estado' | 'fechaFin' | 'bajaAlVencer' | 'sesionesRestantes'>,
+  s: Pick<Suscripcion, 'estado' | 'fechaFin' | 'bajaAlVencer' | 'sesionesRestantes' | 'derechosDesde'>,
   plan: PlanTarifa | null | undefined,
   deuda: number,
   hoy: string,
@@ -131,6 +134,7 @@ export function estadoDe(
   if (s.estado === 'EXPIRADA') return 'CADUCADA';
   if (s.estado === 'PAUSADA') return deuda > 0 ? 'PAGO_PENDIENTE' : 'PAUSADA';
   if (deuda > 0) return 'PAGO_PENDIENTE';
+  if (s.derechosDesde && s.derechosDesde > hoy) return 'POR_EMPEZAR';
   if (s.fechaFin && s.fechaFin.slice(0, 10) < hoy) return 'VENCIDA';
   if ((plan?.tipo === 'BONO' || plan?.tipo === 'PUNTUAL') && s.sesionesRestantes !== null && s.sesionesRestantes !== undefined && s.sesionesRestantes <= 0) return 'AGOTADA';
   if (s.bajaAlVencer) return 'BAJA_PROGRAMADA';
@@ -205,8 +209,8 @@ export const FILTROS_CONTRATADAS: { id: FiltroContratadas; etiqueta: string }[] 
 ];
 
 const EN_FILTRO: Record<FiltroContratadas, ReadonlySet<EstadoContratada> | null> = {
-  // En vigor: lo que hoy le da acceso o se lo daba hasta ayer, incluido lo que pide atención.
-  vigentes: new Set(['ACTIVA', 'BAJA_PROGRAMADA', 'PAGO_PENDIENTE', 'AGOTADA', 'VENCIDA']),
+  // En vigor: lo que hoy le da acceso o se lo daba hasta ayer, incluido lo que pide atención y lo ya comprado sin empezar.
+  vigentes: new Set(['ACTIVA', 'POR_EMPEZAR', 'BAJA_PROGRAMADA', 'PAGO_PENDIENTE', 'AGOTADA', 'VENCIDA']),
   atencion: new Set(['PAGO_PENDIENTE', 'AGOTADA', 'VENCIDA']),
   pausadas: new Set(['PAUSADA']),
   bajas: new Set(['CANCELADA', 'CADUCADA']),

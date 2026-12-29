@@ -32,7 +32,8 @@ test('el título deja saltar entre las secciones del estudio, y lo cobrado de In
   await page.goto('/manager/informes');
   await page.getByRole('link', { name: 'Cobrado este mes' }).click();
   await expect(page).toHaveURL(/\/manager\/cobros$/);
-  await page.getByRole('button', { name: 'Atrás' }).click();
+  // Cobros es una pestaña de la barra: no lleva «Atrás» propio.
+  await page.goBack();
   await expect(page).toHaveURL(/\/manager\/informes$/);
   await page.goto('/manager/equipo');
   await page.getByRole('button', { name: 'Equipo', exact: true }).click();
@@ -108,8 +109,8 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
 test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'MANAGER' });
   await page.goto('/manager/mas');
-  await expect(page.getByRole('link', { name: 'Equipo' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Informes' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Equipo', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Informes', exact: true })).toHaveCount(0);
   await page.goto('/manager/cobros');
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect(page.getByTestId('resumen-dia')).toBeVisible();
@@ -122,7 +123,8 @@ for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
     const { registro } = await montar(page, { rol, decidir: [{ id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros' }] });
     await page.goto('/manager/mas');
     await expect(page.getByRole('navigation', { name: 'Secciones' }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: /^(Equipo|Informes|Cobros)$/ })).toHaveCount(0);
+    // Recepción cobra: su barra ofrece «Cobros», que es quién debe.
+    await expect(page.getByRole('link', { name: rol === 'RECEPCION' ? /^(Equipo|Informes)$/ : /^(Equipo|Informes|Cobros)$/ })).toHaveCount(0);
     for (const ruta of ['cobros', 'informes', 'equipo', 'equipo/m1', ...(rol === 'INSTRUCTOR' ? ['membresias'] : [])]) {
       await page.goto(`/manager/${ruta}`);
       // Recepción sí cobra: su «Cobros» es quién debe, en la pantalla del panel.

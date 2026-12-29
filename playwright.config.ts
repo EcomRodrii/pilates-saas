@@ -63,6 +63,8 @@ const SPECS_WEBKIT = [
   // ESTE es su motor de verdad. Pública, la sufre la alumna antes de tener nada.
   // Siete tests de unos segundos cada uno con todo mockeado.
   '**/app-entrada.spec.ts',
+  // La entrada a un estudio desde el iPhone: una sola espera hasta «Tus datos».
+  '**/portal-sin-ficha.spec.ts',
   // «Descubrir» de la app Tentare: lo mismo, el primer contacto de quien la instala sin estudio.
   '**/app-descubrir.spec.ts', '**/app-gestion.spec.ts', '**/app-capa-global.spec.ts',
   // Tentare Manager: la app del equipo en el móvil (Fase 2, 21-dic-2026), pensada para correr en un WKWebView.
@@ -70,7 +72,7 @@ const SPECS_WEBKIT = [
   // Y lo que el equipo escribe desde el móvil, más un recorrido entero por rol. El escáner se queda en Chromium: su
   // cámara falsa es un lienzo.
   '**/manager-por-rol.spec.ts', '**/manager-altas-y-renovar.spec.ts', '**/manager-clase.spec.ts', '**/manager-lista-decidir.spec.ts',
-  '**/manager-configuracion.spec.ts', '**/manager-pulido.spec.ts',
+  '**/manager-configuracion.spec.ts', '**/manager-pulido.spec.ts', '**/manager-formularios.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.

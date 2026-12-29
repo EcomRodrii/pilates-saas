@@ -907,7 +907,7 @@ export function evaluarAfinidad(
 
     const excluida: ExclusionAfinidad | null = yaTienenSitio.has(socio.id)
       ? 'ya-reservada'
-      : !tieneEntitlementActivo(socio.id, s.suscripciones, s.planesTarifa, hoyISO, sesion.tipoClaseId)
+      : !tieneEntitlementActivo(socio.id, s.suscripciones, s.planesTarifa, hoyISO, sesion.tipoClaseId, hoyEnEstudio(new Date(sesion.inicio)))
         ? 'sin-plan'
         : null;
 

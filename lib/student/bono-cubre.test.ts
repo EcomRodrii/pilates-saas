@@ -111,10 +111,12 @@ test('el comparador es copia del que usa el servidor, en TypeScript y en SQL', (
     'El servidor ordena con el centinela 9999-12-31; si cambia, hay que replicarlo en bono-cubre.ts.');
   assert.match(servidor, /fa !== fb \? \(fa < fb \? -1 : 1\)/,
     'El orden del servidor cambió: revisa compararPorElegibilidad en lib/student/bono-cubre.ts.');
-  assert.match(servidor, /\(planDe\(s\)\?\.tiposClaseIds\?\.length \?\? 0\) > 0 \? 0 : 1/,
+  assert.match(servidor, /esBonoAcotado\(s, planDe\(s\)\) \? 0 : 1/,
     'La especificidad del servidor cambió: revisa compararPorElegibilidad en lib/student/bono-cubre.ts.');
-  const sql = readFileSync(join(raiz, 'supabase/migrations/20261002134242_reglas_derechos_noshow_y_especificidad.sql'), 'utf8');
-  const orden = sql.slice(sql.indexOf('order by case when exists ('));
+  assert.match(servidor, /!!s\.bolsas \|\| \(plan\?\.tiposClaseIds\?\.length \?\? 0\) > 0/,
+    'Qué cuenta como bono acotado cambió en el servidor: revisa compararPorElegibilidad en lib/student/bono-cubre.ts.');
+  const sql = readFileSync(join(raiz, 'supabase/migrations/20261228120000_bonos_combinados.sql'), 'utf8');
+  const orden = sql.slice(sql.indexOf('order by case when s.bolsas is not null or exists ('));
   assert.ok(orden.indexOf('plan_tipos_clase') < orden.indexOf("coalesce(s.fecha_fin, '9999-12-31'::date)"),
     'En SQL el bono acotado tiene que ir ANTES que la caducidad, como en TypeScript.');
   assert.ok(orden.indexOf("coalesce(s.fecha_fin, '9999-12-31'::date)") < orden.indexOf('s.id collate "C"'));

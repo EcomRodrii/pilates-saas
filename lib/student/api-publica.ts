@@ -10,11 +10,14 @@ import { CODIGO_CONDICIONES_PENDIENTES, condicionesAceptadas } from '@/lib/stude
 import { CABECERA_CUENTA_PREVISTA } from '@/lib/auth/cuenta-prevista';
 import { avisarSiEsOtraCuenta, cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
+import { enMarcoPreviewReservas } from '@/lib/reservar/auth-preview';
 
 // Cabecera Authorization con el JWT de la SOCIA (portal, magic link). La validan
 // verificarUsuarioSupabase + socioAutenticado en los endpoints públicos que ya
 // exigen sesión real. Devuelve {} si no hay sesión de socia.
 export async function portalAuthHeader(): Promise<Record<string, string>> {
+  if (enMarcoSoloMirar()) return {};
   // Antes de esperar: de quién era la pantalla cuando se pidió, no cuando se envía.
   const prevista = cuentaPrevista();
   const { data: { session }, error } = await supabasePortal.auth.getSession();
@@ -24,6 +27,12 @@ export async function portalAuthHeader(): Promise<Record<string, string>> {
   }
   avisarSiEsOtraCuenta(session.user?.id ?? null);
   return { Authorization: `Bearer ${session.access_token}`, ...(prevista ? { [CABECERA_CUENTA_PREVISTA]: prevista } : {}) };
+}
+
+/** La vista previa de «Reservas» del panel pide el catálogo SIN la sesión de clienta que haya en el navegador: enseña lo público. */
+async function cabeceraDelCatalogo(): Promise<Record<string, string>> {
+  if (enMarcoPreviewReservas()) return {};
+  return portalAuthHeader();
 }
 
 // ── Datos públicos (proxy scopeado) ─────────────────────────────────────────
@@ -57,7 +66,7 @@ export async function cargarDatosPublicos(slug: string, opts?: { liviano?: boole
     : '/api/public/studio-data';
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+    headers: { 'Content-Type': 'application/json', ...(await cabeceraDelCatalogo()) },
     body: JSON.stringify({ slug, liviano: opts?.liviano ?? false, ...(opts?.estiloWidget ? { estiloWidget: true } : {}) }),
   });
   // 404 es la única respuesta que significa de verdad «no hay datos»: ese

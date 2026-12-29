@@ -23,9 +23,28 @@ export function altoDeBarrasArriba(doc: Document = document): number {
   return alto;
 }
 
-/** Lleva `el` justo debajo de las barras de arriba. Respeta `prefers-reduced-motion`. */
+/** El recuadro que desplaza a `el` cuando no es la ventana (el editor tiene el suyo). */
+function cajaConScroll(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+/** Lleva `el` justo debajo de las barras de arriba. Fuera del editor, suave salvo con `prefers-reduced-motion`. */
 export function llevarAlTitulo(el: HTMLElement) {
   const reducir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const behavior: ScrollBehavior = reducir ? 'auto' : 'smooth';
+  // Solo el editor introduce este desplazamiento: fuera se conserva la ventana
+  // de los consumidores anteriores, aunque tengan otro ancestro con overflow.
+  const caja = el.closest('[data-testid="editor-web"]') ? cajaConScroll(el) : null;
+  if (caja) {
+    const top = el.getBoundingClientRect().top - caja.getBoundingClientRect().top + caja.scrollTop - 16;
+    // De golpe, sin animar: un desplazamiento suave dentro del recuadro se quedaba a medias cuando el paso nuevo
+    // seguía cambiando de alto, y el título acababa fuera de la pantalla.
+    caja.scrollTo({ top: Math.max(0, Math.round(top)), behavior: 'auto' });
+    return;
+  }
   const arriba = el.getBoundingClientRect().top + window.scrollY - altoDeBarrasArriba() - 16;
-  window.scrollTo({ top: Math.max(0, Math.round(arriba)), behavior: reducir ? 'auto' : 'smooth' });
+  window.scrollTo({ top: Math.max(0, Math.round(arriba)), behavior });
 }

@@ -45,7 +45,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
         className="flex min-h-0 flex-1 flex-col"
         onKeyDown={e => { if (onAtajo && (e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onAtajo(); } }}
       >
-        <div className="flex items-start gap-3 bg-card px-5 pb-3 pt-4 shadow-[0_1px_0_0_var(--border)] sm:px-7">
+        <div className="flex items-start gap-3 bg-card px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))] shadow-[0_1px_0_0_var(--border)] sm:px-7 sm:pt-4">
           <div className="min-w-0 flex-1">
             <p className={ayudaCls}>{miga}</p>
             <h2 className="text-[20px] font-semibold leading-7 tracking-[-0.02em] text-foreground">{titulo}</h2>
@@ -55,7 +55,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="-mr-2 shrink-0 rounded-[10px] p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
@@ -70,7 +70,7 @@ export function MarcoFormulario({ open, onClose, etiqueta, miga, titulo, descrip
           </div>
         </div>
 
-        <div className="bg-card px-5 py-3 shadow-[0_-1px_0_0_var(--border)] sm:px-7">
+        <div className="bg-card px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_0_var(--border)] sm:px-7">
           {errorGuardar && (
             <p role="alert" className="mb-2.5 text-[13px] text-destructive">
               No se ha guardado. {errorGuardar}

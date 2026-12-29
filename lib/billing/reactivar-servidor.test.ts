@@ -83,6 +83,7 @@ test('reactivar: los rechazos de la base llegan con su mensaje (Stripe sin recib
     ['CUOTA_STRIPE', 409, /Stripe/], ['CUOTA_PAUSADA', 409, /Reanudar/], ['CUOTA_DUPLICADA', 409, /otra cuota/],
     ['REACTIVACION_CAMBIADA', 409, /importe ha cambiado/], ['SIN_PERMISO_CORTESIA', 403, /cortesía/],
     ['RECIBO_IMPAGADO', 409, /impagado/], ['REVISAR_PAGO', 409, /Revisa/],
+    ['BONO_COMBINADO_SALDO_PARCIAL', 409, /qué actividad.*bono nuevo/],
   ] as const) {
     const { d } = deps({ tx: { ok: false, codigo, mensaje: codigo } });
     const r = await reactivarSuscripcionServidor(d, sesion('PROPIETARIO'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69, casoEsperado: 'NUEVO_CICLO' });
