@@ -209,14 +209,14 @@ async function compraDelPago(
     .maybeSingle();
   if (!sus) return null;
   let nombre: string | null = null;
-  let reparto: unknown = null;
+  let tarifa: { tipo?: unknown; reparto_sesiones?: unknown } | null = null;
   let topes: string | null = null;
   if (sus.plan_id) {
     // `*` y no la columna: así esta lectura no falla si el código llega antes que la migración.
     const { data: plan } = await admin
       .from('planes_tarifa').select('*').eq('id', sus.plan_id as string).eq('studio_id', studioId).maybeSingle();
     nombre = (plan?.nombre as string | null | undefined) ?? null;
-    reparto = plan?.reparto_sesiones ?? null;
+    tarifa = plan;
     // Los topes por actividad viven aparte; sin ellos una cuota solo limitada por tipo se anunciaba ilimitada.
     const { data: porTipo } = await admin.from('plan_tipos_clase')
       .select('tipo_clase_id, limite_semanal').eq('plan_id', sus.plan_id as string).eq('studio_id', studioId);
@@ -237,7 +237,7 @@ async function compraDelPago(
   return compraDeSuscripcion(
     sus as { estado: string | null; sesiones_restantes: number | null; fecha_fin: string | null },
     nombre,
-    reparto,
+    tarifa,
     topes,
   );
 }

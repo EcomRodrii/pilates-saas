@@ -180,6 +180,23 @@ test('compraDeSuscripcion: una suscripción que ya no está viva (reembolsada) n
   assert.equal(compraDeSuscripcion({ estado: 'CANCELADA', sesiones_restantes: 0, fecha_fin: null }, 'Bono'), null);
 });
 
+test('compraDeSuscripcion: con sesiones por actividad, solo la cuota mensual es «al mes»', async () => {
+  const { resumenDeCompra } = await import('../student/estado-compra-reglas.ts');
+  const reparto_sesiones = [{ id: 'a', sesiones: 2, tipos: ['ref'] }, { id: 'b', sesiones: 2, tipos: ['yoga'] }];
+  const dice = (tipo: string | null, sesiones_restantes: number | null) => {
+    const c = compraDeSuscripcion({ estado: 'ACTIVA', sesiones_restantes, fecha_fin: '2027-01-28' }, 'Mix 4', { tipo, reparto_sesiones });
+    return resumenDeCompra(c!, () => '28 de enero');
+  };
+  // Bono de pago único: esas sesiones no vuelven. Comprado desde una clase, ya ha gastado una.
+  assert.equal(dice('BONO', 4), 'Mix 4 activo · te quedan 4 clases hasta el 28 de enero');
+  assert.equal(dice('BONO', 3), 'Mix 4 activo · te quedan 3 clases hasta el 28 de enero');
+  // La cuota sigue igual, lleve contador o no.
+  assert.equal(dice('MENSUAL', null), 'Mix 4 activo · 4 sesiones al mes hasta el 28 de enero');
+  assert.equal(dice('MENSUAL', 4), 'Mix 4 activo · 4 sesiones al mes hasta el 28 de enero');
+  // Sin saber qué tarifa es, no se promete que se repite cada mes.
+  assert.doesNotMatch(dice(null, 4), /al mes/);
+});
+
 test('compraDeSuscripcion: sin nombre de plan, uno neutro', () => {
   assert.equal(compraDeSuscripcion({ estado: 'ACTIVA', sesiones_restantes: 1, fecha_fin: null }, null)?.plan, 'Tu bono');
 });
