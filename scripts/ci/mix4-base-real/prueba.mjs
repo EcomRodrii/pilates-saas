@@ -233,6 +233,8 @@ try {
 
   // Venta cerrada con una tienda abierta de antes: la pantalla sigue enseñando el bono, el servidor no lo vende.
   // La petición es la de la app (misma sesión, misma ruta). Se rechaza ANTES de llegar a Stripe.
+  // Con una cuenta de cobro inventada: sin ella la hoja de compra solo dice que el estudio no tiene pagos. No se llega a pagar.
+  await ok(db.from('studios').update({ stripe_account_id: 'acct_ficticia_ci' }).eq('id', S));
   const tienda = await ana('comprar');
   await tienda.getByText('Mix 4').first().waitFor();
   await tienda.route('**/api/public/studio-data', (r) => r.abort());
