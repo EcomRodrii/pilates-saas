@@ -91,15 +91,17 @@ test('quien no puede mover dinero no abre el editor ni pidiéndolo en la direcci
   const escrituras: string[] = [];
   page.on('request', (r) => { if (r.method() !== 'GET' && /planes_tarifa/.test(r.url())) escrituras.push(r.url()); });
   await abrir(page, 'MANAGER', '/productos?tab=planes&nueva=1');
+  // La del teléfono: la tabla de escritorio también está en la página, oculta.
+  const fila = page.getByTestId('fila-plan-movil').filter({ hasText: 'Mensual ilimitado' });
   await expect(panelDelMarco(page)).toBeVisible({ timeout: 60_000 });
   // La dirección se limpia cuando los datos ya están: a partir de ahí el pedido está atendido.
   await expect(page).toHaveURL(/\/productos\?tab=planes$/);
   // El catálogo a la vista: un editor abierto lo habría tapado, así que el 0 de abajo no es por llegar pronto.
-  await expect(page.getByText('Mensual ilimitado').first()).toBeVisible({ timeout: 60_000 });
+  await expect(fila).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Nueva tarifa' })).toHaveCount(0);
   await page.goto('/productos?tab=planes&editar=pl-mensual');
   await expect(page).toHaveURL(/\/productos\?tab=planes$/, { timeout: 60_000 });
-  await expect(page.getByText('Mensual ilimitado').first()).toBeVisible({ timeout: 60_000 });
+  await expect(fila).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Editar tarifa' })).toHaveCount(0);
   expect(escrituras).toEqual([]);
 });
