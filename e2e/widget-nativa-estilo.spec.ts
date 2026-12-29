@@ -516,3 +516,17 @@ test('⚠️ el servidor de verdad sirve las fuentes con CORS abierto y un año 
     expect(r.headers()['cache-control'], ruta).toBe('public, max-age=31536000, immutable');
   }
 });
+
+test('la tarjeta del listado solo sale con data-diseno="completo"; el compacto de serie no cambia', async ({ page }) => {
+  const div = divDe(entrada());
+  const completo = div.replace('<div data-tentare-booking', '<div data-diseno="completo" data-tentare-booking');
+  await enSuWeb(page, `${div}${completo}${SCRIPT}`);
+  const hosts = page.locator('[data-tentare-booking]');
+  await expect(hosts.nth(0).locator('button[title="Reformer"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(hosts.nth(0).locator('.tarjeta-lista')).toHaveCount(0);
+  const tarjeta = hosts.nth(1).locator('.tarjeta-lista').first();
+  await expect(tarjeta).toBeVisible();
+  // La hoja de la tarjeta ha llegado al shadow root (si no, sería HTML sin estilo).
+  await expect(tarjeta).toHaveCSS('container-type', 'inline-size');
+});
+

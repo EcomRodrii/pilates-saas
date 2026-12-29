@@ -499,8 +499,9 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         // cambia a la tira+día de Modo A; sin atributo se queda la rejilla
         // de siempre — un snippet viejo se ve EXACTAMENTE igual que hoy.
         estiloDias={config.diseno === 'completo' ? 'dias' : 'grid'}
-        // La misma tarjeta que en /reservar; la rejilla (sin `data-diseno`) no la usa y sigue igual.
-        Tarjeta={TarjetaClaseLista}
+        // La misma tarjeta (y ficha) que en /reservar, solo si el estudio eligió `data-diseno="completo"`:
+        // el modo compacto de serie no cambia.
+        Tarjeta={config.diseno === 'completo' ? TarjetaClaseLista : undefined}
         vistaInicial={config.vistaInicial}
         ocultarPrecio={config.ocultarPrecio}
         ocultarNivel={config.ocultarNivel}
