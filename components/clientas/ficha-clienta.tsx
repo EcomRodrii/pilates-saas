@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import Link from 'next/link';
@@ -53,7 +53,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { normalizarEmail, motivoLegible } from '@/lib/emails/rebotes';
 import {
-  ArrowLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
+  ArrowLeft, ChevronLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
   AlertTriangle, Plus, Tag, Pause, Play, X, Clock, Megaphone,
   Send, CheckCircle2, Filter, ShieldCheck, FileSignature,
   Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
@@ -95,6 +95,7 @@ import type { AccionMenu } from '@/components/ui/menu-acciones';
 import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
 import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
+import { BarraFichaMovil, FichaMovil, VolverFicha, botonAtrasFicha } from '@/components/clientas/ficha/ficha-movil';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
@@ -105,6 +106,7 @@ import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-com
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 import { enTelefono } from '@/lib/gestion/direcciones';
+import { esPilotoPanelMovil } from '@/lib/pilotos';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -218,6 +220,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 }) {
   const rol = useRol();
   const panelNuevo = usePanelNuevo();
+  const telefono = useSyncExternalStore(() => () => {}, enTelefono, () => false);
   const [mesesAsistencia, setMesesAsistencia] = useState<6 | 12>(6);
   // Sin esto, una instructora veía «Cobrar» y «Cancelar suscripción»: botones que
   // desde la 0112 la base de datos rechaza. Enseñar un botón que no funciona es
@@ -1224,39 +1227,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   );
   const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
   const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  const resumenNuevo = (
-    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
-    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
-      <div className="min-w-0 space-y-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
-            <NivelGlobal socioId={socio.id} />
-            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
-            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-            {plazaFijaViva && (
-              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
-                {etiquetaFija(socio.genero)}
-              </span>
-            )}
-          </div>
-          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
-        </div>
-        {alertas.length > 0 && (
-          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
-            {alertas.map((a, i) => (
-              <li key={i} className="text-[13px] md:text-[12px]">
-                {a.onClick
-                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
-                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        <PlanYProximaClase
-          plan={planNuevo}
-          acciones={accionesPlanNuevo}
-          proximas={proximasReservas.slice(0, 3).map(r => {
+  const proximasFicha = proximasReservas.slice(0, 3).map(r => {
             const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
             return {
               id: r.id,
@@ -1265,8 +1236,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               enEspera: r.estado === 'LISTA_ESPERA',
               extra: r.estado === 'CONFIRMADA' ? <BotonBajaRecuperacion reserva={r} socio={socio} /> : null,
             };
-          })}
-        >
+          });
+  const seguimiento = gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
+          <TarjetaSeguimiento
+            seguimientos={seguimientos}
+            error={errorSeguimientos}
+            hoyISO={hoyTxt}
+            uid={user?.id ?? null}
+            equipo={equipoSeguimientos}
+            puedeBorrarTodo={rol === 'PROPIETARIO'}
+            ella={t.ella}
+            lo={t.lo}
+            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
+            onCambio={() => void recargarSeguimientos()}
+            onToast={setToast}
+          />
+        );
+  const avisosPlan = (
+    <>
           {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
               {suscripcion.esCortesia
@@ -1286,24 +1273,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             onCambio={() => refrescarTrasPausa(id)}
             onAviso={setToast}
           />
-        </PlanYProximaClase>
-        {gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
-          <TarjetaSeguimiento
-            seguimientos={seguimientos}
-            error={errorSeguimientos}
-            hoyISO={hoyTxt}
-            uid={user?.id ?? null}
-            equipo={equipoSeguimientos}
-            puedeBorrarTodo={rol === 'PROPIETARIO'}
-            ella={t.ella}
-            lo={t.lo}
-            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
-            onCambio={() => void recargarSeguimientos()}
-            onToast={setToast}
-          />
-        )}
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+    </>
+  );
+  const lateral = (
         <LateralFicha
           onCopiado={setToast}
           contacto={{
@@ -1346,8 +1318,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             return [{ etiqueta: c.etiqueta, valor: c.tipo === 'booleano' ? (v ? 'Sí' : 'No') : String(v) }];
           })}
         />
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+  );
+  const actividad = (
         <ActividadFicha
           socioId={id}
           iniciales={inicialesMias}
@@ -1370,6 +1342,181 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             );
           }}
         />
+  );
+
+  // ── Teléfono, estudio piloto (solo cambia cómo se ve) ──
+  // Los mismos datos, acciones y permisos de arriba; nada de aquí decide quién puede qué.
+  const fichaMovil = telefono && modo === 'pagina' && esPilotoPanelMovil(studio?.id);
+  const principalMovil = socio.activo === false
+    ? (gestionaClientas ? { texto: dandoDeAlta ? 'Dando de alta…' : `Volver a dar${t.lo} de alta`, icono: UserCheck, alPulsar: () => void handleVolverADarDeAlta() } : null)
+    : verFinanzas && adeudado > 0 ? { texto: `Ver lo pendiente · ${formatEuro(adeudado)}`, icono: CreditCard, alPulsar: () => setActiveTab('pagos') }
+    : !planNuevo && membresia.puede.asignar ? { texto: 'Asignar un plan', icono: CircleDollarSign, alPulsar: membresia.abrirAsignar }
+    : reservaPermitida ? { texto: 'Reservar clase', icono: CalendarPlus, alPulsar: () => setShowReservar(true) }
+    : null;
+  const contactosMovil = [
+    ...(waHref ? [{ nombre: 'WhatsApp', icono: MessageCircle, href: waHref, externo: true, alPulsar: () => setContactoEnCurso('WHATSAPP') }] : []),
+    ...(telefonoLimpio ? [{ nombre: 'Llamar', icono: Phone, href: `tel:${telefonoLimpio}`, alPulsar: () => setContactoEnCurso('LLAMADA') }] : []),
+    ...(gestionaClientas && socio.email ? [{ nombre: 'Correo', icono: Mail, alPulsar: () => setShowSendMessage(true) }] : []),
+  ];
+  // Las mismas entradas de `menu` (ya filtradas por rol), repartidas en grupos; lo que ya está a la vista no se repite.
+  const aLaVista = new Set([principalMovil?.texto, ...(socio.email ? ['Escribirle un correo'] : [])]);
+  const deContacto: LucideIcon[] = [MessagesSquare, Bell, Smartphone, ShieldCheck];
+  const deDinero: LucideIcon[] = [CircleDollarSign, Plus];
+  // Si asignar plan ya es el botón principal, no se repite en la hoja ni con «Gestionar».
+  const asignarArriba = principalMovil?.icono === CircleDollarSign;
+  const restoMenu = menu.filter(a => !aLaVista.has(a.texto) && !(asignarArriba && a.icono === CircleDollarSign));
+  const gruposMovil = [
+    { titulo: 'Clases', acciones: reservaPermitida && socio.activo !== false && principalMovil?.icono !== CalendarPlus
+      ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : [] },
+    { titulo: 'Contacto y seguimiento', acciones: restoMenu.filter(a => deContacto.includes(a.icono)) },
+    { titulo: 'Plan y cobros', acciones: restoMenu.filter(a => deDinero.includes(a.icono)) },
+    { titulo: 'Su ficha', acciones: restoMenu.filter(a => !deContacto.includes(a.icono) && !deDinero.includes(a.icono)) },
+  ].filter(g => g.acciones.length > 0);
+  const seccionesMovil = pestanas.filter(p => p.id !== 'resumen').map(p => ({
+    id: p.id,
+    nombre: p.id === 'historia' ? 'Historial y notas' : p.id === 'reservas' ? 'Reservas y asistencia' : p.nombre,
+    icono: p.id === 'historia' ? Clock : iconoDePestana[p.id] ?? ChevronRight,
+    detalle: p.id === 'reservas' ? `${estesMes} ${estesMes === 1 ? 'clase' : 'clases'} este mes`
+      : p.id === 'pagos' && adeudado > 0 ? `${formatEuro(adeudado)} pendiente` : null,
+    alAbrir: () => { setActiveTab(p.id); window.scrollTo(0, 0); },
+  }));
+  // Los avisos de la ficha: arriba en el panel; en el teléfono, debajo del nombre y las acciones.
+  const avisos = (
+    <>
+        {reboteCorreo && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
+              {reboteCorreo && (
+                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
+                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
+                  <div className="text-[11px] leading-snug text-destructive">
+                    <p>
+                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
+                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
+                      recibir recordatorios, facturas y accesos.
+                    </p>
+                    {/* I-8: si la dirección ya es correcta (typo corregido, o
+                        confirmado con ella que su buzón funciona), esto es lo
+                        único que la desatasca — sin webhook posible que lo
+                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
+                    {gestionaClientas && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
+                            reactivarBuzon();
+                          }
+                        }}
+                        disabled={reactivandoBuzon}
+                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
+                      >
+                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+          </div>
+        )}
+
+        {aviso && (!seccionNueva || fichaMovil) && (
+          <PorQueTeAviso
+            aviso={aviso}
+            atendido={avisoAtendido && ultimoContactoSuyo
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
+              : null}
+            contexto={
+              <>
+                {!avisoAtendido && (ultimoContactoSuyo
+                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
+                  : ultimoCorreoDelEquipo
+                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
+                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
+                {aviso.origen === 'CENTRO_DE_CONTROL' && (
+                  // Directo a SU situación, no a la lista entera.
+                  <Link
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
+                    className="font-semibold text-foreground underline-offset-2 hover:underline"
+                  >
+                    Ver en Rendimiento
+                  </Link>
+                )}
+              </>
+            }
+            acciones={aviso.dinero ? (
+              <>
+                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
+                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
+              </>
+            ) : (
+              <>
+                {!avisoAtendido && (
+                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
+                )}
+              </>
+            )}
+          />
+        )}
+    </>
+  );
+  const pastillasMovil = (
+    <>
+      <NivelGlobal socioId={socio.id} />
+      {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+      {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+      {plazaFijaViva && <span data-testid="etiqueta-clienta-fija" className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{etiquetaFija(socio.genero)}</span>}
+    </>
+  );
+
+  const resumenNuevo = (
+    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
+    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
+      <div className="min-w-0 space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
+            <NivelGlobal socioId={socio.id} />
+            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+            {plazaFijaViva && (
+              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {etiquetaFija(socio.genero)}
+              </span>
+            )}
+          </div>
+          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
+        </div>
+        {alertas.length > 0 && (
+          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
+            {alertas.map((a, i) => (
+              <li key={i} className="text-[13px] md:text-[12px]">
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
+                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <PlanYProximaClase
+          plan={planNuevo}
+          acciones={accionesPlanNuevo}
+          proximas={proximasFicha}
+        >
+          {avisosPlan}
+        </PlanYProximaClase>
+        {seguimiento}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+        {lateral}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+        {actividad}
       </div>
     </div>
   );
@@ -1377,17 +1524,27 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   return (
     <div data-tour="ficha-clienta" data-testid={panelNuevo ? 'ficha-cliente' : undefined} className={cn(modo === 'pagina' && 'min-h-dvh pb-24', panelNuevo && LIENZO_CLIENTE)} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
       <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
-        {panelNuevo && (
+        {fichaMovil && (
+          <BarraFichaMovil
+            titulo={activeTab === 'resumen' ? undefined : seccionesMovil.find(x => x.id === activeTab)?.nombre}
+            sub={activeTab === 'resumen' ? undefined : nombreCompleto}
+            grupos={activeTab === 'resumen' ? gruposMovil : []}
+            volver={activeTab === 'resumen'
+              ? <Link href="/clientas" onClick={volverALista} aria-label="Volver a clientes" data-slot="page-header-back" className={botonAtrasFicha}><ChevronLeft size={22} aria-hidden /></Link>
+              : <VolverFicha etiqueta="Volver a su ficha" alPulsar={() => setActiveTab('resumen')} />}
+          />
+        )}
+        {panelNuevo && !fichaMovil && (
           <BarraFicha nombre={nombreCompleto} seccion={seccionNueva} menu={menuNuevo} conVolver={modo === 'pagina'} onVolver={volverALista} onResumen={() => setActiveTab('resumen')} />
         )}
-        {modo === 'pagina' && !panelNuevo && (
+        {modo === 'pagina' && !panelNuevo && !fichaMovil && (
           <Link href="/clientas" onClick={volverALista} className="zona-tactil inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-2 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft size={16} aria-hidden />
             Clientes
           </Link>
         )}
 
-        {!panelNuevo && <CabeceraFicha
+        {!panelNuevo && !fichaMovil && <CabeceraFicha
           estrecha={estrecha}
           avatar={
             <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -1435,7 +1592,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           alertas={alertas}
         />}
 
-        {panelNuevo && puedeVerNotasInternas(rol) && (
+        {(panelNuevo || fichaMovil) && puedeVerNotasInternas(rol) && (
           <Dialog open={verNotasEquipo} onOpenChange={setVerNotasEquipo}>
             <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
               <DialogHeader><DialogTitle className="sr-only">Notas</DialogTitle></DialogHeader>
@@ -1459,89 +1616,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {reboteCorreo && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
-              {reboteCorreo && (
-                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
-                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
-                  <div className="text-[11px] leading-snug text-destructive">
-                    <p>
-                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
-                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
-                      recibir recordatorios, facturas y accesos.
-                    </p>
-                    {/* I-8: si la dirección ya es correcta (typo corregido, o
-                        confirmado con ella que su buzón funciona), esto es lo
-                        único que la desatasca — sin webhook posible que lo
-                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
-                    {gestionaClientas && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
-                            reactivarBuzon();
-                          }
-                        }}
-                        disabled={reactivandoBuzon}
-                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
-                      >
-                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-          </div>
-        )}
-
-        {aviso && !seccionNueva && (
-          <PorQueTeAviso
-            aviso={aviso}
-            atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
-              : null}
-            contexto={
-              <>
-                {!avisoAtendido && (ultimoContactoSuyo
-                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
-                  : ultimoCorreoDelEquipo
-                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
-                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
-                {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, no a la lista entera.
-                  <Link
-                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
-                    className="font-semibold text-foreground underline-offset-2 hover:underline"
-                  >
-                    Ver en Rendimiento
-                  </Link>
-                )}
-              </>
-            }
-            acciones={aviso.dinero ? (
-              <>
-                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
-                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
-              </>
-            ) : (
-              <>
-                {!avisoAtendido && (
-                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
-                )}
-              </>
-            )}
-          />
-        )}
+        {!fichaMovil && avisos}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
-        {!panelNuevo && <div
+        {!panelNuevo && !fichaMovil && <div
           role="tablist"
           aria-label="Secciones de la ficha"
           // Panel nuevo: en píldora, como las pestañas del resto del panel.
@@ -1571,8 +1649,34 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </div>}
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
-          {enResumenNuevo && resumenNuevo}
-          {activeTab === 'resumen' && !panelNuevo && (
+          {enResumenNuevo && !fichaMovil && resumenNuevo}
+          {fichaMovil && activeTab !== 'resumen' && avisos}
+          {fichaMovil && panelNuevo && activeTab === 'historia' && actividad}
+          {fichaMovil && activeTab === 'resumen' && (
+            <FichaMovil
+              avatar={
+                <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <ProfileAvatar avatarId={socio.avatar} nombre={socio.nombre} apellidos={socio.apellidos} size="lg" />
+                </button>
+              }
+              nombre={nombreCompleto}
+              pastillas={pastillasMovil}
+              contactoLinea={[socio.telefono ? telefonoLegible(socio.telefono) : null, socio.email || null].filter(Boolean).join(' · ') || null}
+              principal={principalMovil}
+              contactos={contactosMovil}
+              avisos={avisos}
+              alertas={alertas}
+              resumen={celdasNuevas}
+              plan={planNuevo}
+              gestionar={puedeCobrar && !asignarArriba ? `/clientas/${id}?vista=bonos` : null}
+              avisosPlan={avisosPlan}
+              proximas={proximasFicha}
+              secciones={seccionesMovil}
+              seguimiento={seguimiento}
+              datos={lateral}
+            />
+          )}
+          {activeTab === 'resumen' && !panelNuevo && !fichaMovil && (
             <div className={cn('grid items-start gap-4', !estrecha && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
               <div className="min-w-0 space-y-4">
                 {/* La valoración va PRIMERO: lo que la define es qué busca y de

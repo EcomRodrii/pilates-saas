@@ -1,0 +1,118 @@
+import { test, expect, type Page } from '@playwright/test';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { cabeDeLado, retratar, UA_IPHONE } from './manager-sembrado';
+
+// Las pantallas del panel en el teléfono con la forma de la app de Shopify (piloto, `esPilotoPanelMovil`): el estudio piloto
+// ve la nueva y los demás la de siempre (la foto del «antes»). Recorrerlas no escribe nada. Datos inventados.
+
+const CAPTURAS = 'test-results/capturas-rendimiento/manager-movil';
+const PILOTO = 'studio-1';
+
+test.use({ userAgent: UA_IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+
+async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
+  await montar(page);
+  const escrituras: string[] = [];
+  const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
+  await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
+  await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
+  await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|sesiones|planes)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
+  });
+  return escrituras;
+}
+
+const PANTALLAS: Array<[nombre: string, ruta: string, titulo: string | RegExp]> = [
+  ['clientes', 'clientas?completo=1', 'Clientes'],
+  ['cobros', 'cobros?completo=1', 'Cobros'],
+  ['facturas', 'cobros?tab=facturas', 'Facturas'],
+  ['productos', 'productos?tab=planes', /./],
+  ['equipo', 'equipo?completo=1', /./],
+  ['sustituciones', 'sustituciones', /./],
+  ['citas', 'citas', /./],
+  ['mensajeria', 'mensajeria', /./],
+  ['informes', 'informes?completo=1', /./],
+  ['calendario', 'calendario?completo=1', /./],
+  ['configuracion', 'configuracion?completo=1', /./],
+];
+
+test('estudio piloto: el marco nuevo en las pantallas del panel, a 390 y 320', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Una vez basta.');
+  test.setTimeout(420_000);
+  const escrituras = await abrir(page, PILOTO);
+  for (const [nombre, ruta, titulo] of PANTALLAS) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await ir(page, ruta);
+    await expect(page.locator('[data-panel-movil]')).toBeAttached({ timeout: 60_000 });
+    const h1 = page.locator('main h1').first();
+    await expect.soft(h1, nombre).toBeVisible({ timeout: 60_000 });
+    if (typeof titulo === 'string') await expect.soft(h1, nombre).toContainText(titulo);
+    // Una sola forma de volver, y ninguna donde el título ya trae las vistas.
+    expect.soft(await page.locator('.gm-marco[data-atras] button:visible, [data-atras-titulo] button:visible, [data-slot="page-header-back"]:visible').count(), `${nombre}: volver`).toBeLessThanOrEqual(1);
+    for (const ancho of [390, 320]) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
+      await retratar(page, `${CAPTURAS}/f1-despues-${nombre}-${ancho}.png`);
+    }
+  }
+  expect(escrituras).toEqual([]);
+});
+
+test('otro estudio: las mismas pantallas siguen como estaban (el «antes»)', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Una vez basta.');
+  test.setTimeout(300_000);
+  await abrir(page, STUDIO_ID);
+  for (const [nombre, ruta] of PANTALLAS) {
+    await ir(page, ruta);
+    await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-panel-movil], [data-titulo-vistas], [data-atras-titulo]')).toHaveCount(0);
+    await retratar(page, `${CAPTURAS}/f1-antes-${nombre}-390.png`);
+  }
+});
+
+test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', async ({ page }) => {
+  await abrir(page, PILOTO);
+  await ir(page, 'clientas?completo=1');
+  const titulo = page.locator('[data-titulo-vistas] > button');
+  await expect(titulo).toContainText('Clientes', { timeout: 60_000 });
+
+  await titulo.tap();
+  const menu = page.getByRole('menu', { name: 'Vistas' });
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
+  await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
+  await retratar(page, `${CAPTURAS}/f1-despues-clientes-vistas-390.png`);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(titulo).toBeFocused();
+
+  await page.getByRole('button', { name: 'Filtrar' }).tap();
+  const filtrar = page.getByRole('dialog', { name: 'Filtrar' });
+  for (const n of ['Plan', 'Frecuencia', 'Constancia', 'Le quedan', 'Más filtros']) await expect(filtrar.getByText(n, { exact: true }).first()).toBeVisible();
+  await retratar(page, `${CAPTURAS}/f1-despues-clientes-filtrar-390.png`);
+  await filtrar.getByRole('button', { name: /^Ver \d+ cliente/ }).tap();
+  await expect(filtrar).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Ordenar' }).tap();
+  const ordenar = page.getByRole('dialog', { name: 'Ordenar' });
+  await ordenar.getByRole('radio', { name: 'De mayor a menor' }).tap();
+  await expect(ordenar.getByRole('radio', { name: 'De mayor a menor' })).toBeChecked();
+  await retratar(page, `${CAPTURAS}/f1-despues-clientes-ordenar-390.png`);
+  await ordenar.getByRole('button', { name: 'Cerrar' }).tap();
+
+  await titulo.tap();
+  await menu.getByRole('menuitemradio', { name: /Interesados y pruebas/ }).tap();
+  await expect(titulo).toContainText('Interesados y pruebas');
+  await expect(page).toHaveURL(/vista=interesadas/);
+  await retratar(page, `${CAPTURAS}/f1-despues-interesados-390.png`);
+});
+
+test('recepción ve las vistas de su rol, no más', async ({ page }) => {
+  await abrir(page, PILOTO, 'RECEPCION');
+  await ir(page, 'cobros?completo=1');
+  const titulo = page.locator('[data-titulo-vistas] > button');
+  await expect(titulo).toBeVisible({ timeout: 60_000 });
+  await titulo.tap();
+  await expect(page.getByRole('menu', { name: 'Vistas' }).getByRole('menuitemradio', { name: 'Historial' })).toHaveCount(0);
+});

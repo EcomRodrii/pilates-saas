@@ -54,7 +54,8 @@ function ConVistas({ children, cuentas }: { children: ReactNode; cuentas?: Reado
   const modulo = moduloDe(ruta);
   const vistas = modulo ? submenuDe(modulo, rol, puedeVer) : [];
   const activa = vistas.find((f) => subItemActivo(f, ruta, params));
-  if (!activa || vistas.length < 2) return children;
+  // Importar es una tarea, no una vista: conserva su flecha.
+  if (!activa || vistas.length < 2 || ruta.endsWith('/importar')) return children;
 
   return (
     <span ref={caja} data-titulo-vistas className="relative inline-flex max-w-full">

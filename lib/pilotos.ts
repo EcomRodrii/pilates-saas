@@ -11,7 +11,7 @@ export function esPilotoMetodoDePago(studioId: string | null | undefined): boole
 }
 
 const PILOTO_PANEL_MOVIL = new Set([
-  'studio-1', // Pilates Boutique
+  'studio-1',
 ]);
 
 /** En el teléfono, las pantallas del panel con la forma de la app de Shopify (`app/estilos/panel-movil.css`). */
