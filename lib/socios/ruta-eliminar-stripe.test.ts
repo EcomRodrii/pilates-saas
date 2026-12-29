@@ -25,6 +25,8 @@ let pagos: Record<string, string> = {};
 // De quién dice Stripe que es cada cliente (por defecto, de la socia).
 let titulares: Record<string, Record<string, string>> = {};
 let fallaAlGuardar = false;
+let sinMigrar = false;
+const tocado: string[] = [];
 let compraSinFicha = false;
 // Lo que la función de base de datos anota dentro de su transacción.
 let anotaLaFuncion: Pendiente[] = [];
@@ -70,6 +72,7 @@ const responder = (cuerpo: unknown) => new Response(JSON.stringify(cuerpo), { st
 function filas(tabla: string, q: URLSearchParams): unknown[] {
   switch (tabla) {
     case 'studios': return q.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba', ...cuentas }];
+    case 'documentos_socio': return sinMigrar ? [{ storage_path: 'ficticio/doc.pdf' }] : [];
     case 'recibos': return Object.keys(pagos).map(id => ({ id, stripe_payment_intent_id: id }));
     case 'pagos_clase': case 'compras_plan_abiertas': return compraSinFicha && q.get('socio_id') === 'is.null' ? [{ studio_id: ESTUDIO }] : [];
     // La consulta «¿figura en otra ficha?»: ninguna.
@@ -85,7 +88,11 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   if (url.pathname.startsWith('/auth/v1/user')) return responder({ id: USUARIA, email: 'duena@estudio-prueba.es', role: 'authenticated', aud: 'authenticated', factors: [] });
   if (url.pathname.startsWith('/auth/')) return responder({ keys: [] });
   if (url.pathname.startsWith('/rest/v1/rpc/')) { rpcs.push(url.pathname.split('/').pop()!); previos = [...previos, ...anotaLaFuncion]; }
+  if (url.pathname.startsWith('/storage/') || (init.method && init.method !== 'GET' && init.method !== 'HEAD')) tocado.push(url.pathname);
   if (url.pathname.startsWith('/storage/') || url.pathname.startsWith('/rest/v1/rpc/')) return responder([]);
+  if (sinMigrar && url.pathname === '/rest/v1/supresiones' && url.searchParams.get('select')?.includes('terceros_verificados_en')) {
+    return new Response(JSON.stringify({ code: '42703', message: 'column does not exist' }), { status: 400 });
+  }
   const tabla = url.pathname.replace('/rest/v1/', '');
   if (tabla === 'supresiones' && init.method === 'PATCH' && fallaAlGuardar) return new Response(JSON.stringify({ message: 'fallo simulado' }), { status: 500 });
   if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([]); }
@@ -167,6 +174,26 @@ test('un pendiente sin cuenta se completa cuando el estudio vuelve a la cuenta d
 test('si la consulta falla, queda pendiente como cualquier fallo', async () => {
   quedaPendiente(await borrar({ suprimida: true, actual: 'acct_b', pendiente: anotado('acct_b'), cliente: { acct_a: 'vivo' }, fallaLaConsulta: true }), 'acct_b');
 });
+
+// Con documentos y foto de por medio: sin el freno habría borrados en Storage antes de fallar.
+for (const suprimida of [false, true]) {
+  test(`base sin la migración: cero borrados, cero escrituras y nada a Stripe (${suprimida ? 'repetición' : 'borrado nuevo'})`, async () => {
+    const { POST } = await import('@/app/api/socios/eliminar/route');
+    const { NextRequest } = await import('next/server');
+    cuentas = { stripe_account_id: 'acct_a', stripe_account_id_anterior: null };
+    yaSuprimida = suprimida;
+    previos = [anotado('acct_a')];
+    sinMigrar = true;
+    tocado.length = 0;
+    aStripe.length = 0;
+    const res = await POST(new NextRequest('https://tentare.test/api/socios/eliminar', {
+      method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ socioId: 'socia-1' }),
+    }));
+    sinMigrar = false;
+    assert.equal(res.status, 500);
+    assert.deepEqual([tocado, aStripe], [[], []]);
+  });
+}
 
 test('desconectado: un pendiente anotado con la cuenta anterior no se da por borrado sin confirmarlo', async () => {
   quedaPendiente(await borrar({ suprimida: true, actual: null, anterior: 'acct_b', pendiente: anotado('acct_b'), cliente: { acct_a: 'vivo' } }), null);

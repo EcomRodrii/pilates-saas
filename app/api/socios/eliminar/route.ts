@@ -82,8 +82,9 @@ export async function POST(req: NextRequest) {
   if (!socia) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
   // Lo anotado en un intento anterior. Si no se puede leer, no se puede prometer que no quede nada.
+  // Pide una columna de la migración que trae la función de abajo: sin ella se para AQUÍ, antes de borrar nada.
   const { data: supresion, error: errSupresion } = await admin
-    .from('supresiones').select('terceros_pendientes')
+    .from('supresiones').select('terceros_pendientes, terceros_verificados_en')
     .eq('studio_id', sesion.studioId).eq('socio_id', socioId).maybeSingle();
   if (errSupresion) return NextResponse.json({ error: 'No se pudo leer el estado de la supresión. Vuelve a intentarlo.' }, { status: 500 });
   const previos = Array.isArray(supresion?.terceros_pendientes)
