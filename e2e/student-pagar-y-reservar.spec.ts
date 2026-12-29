@@ -393,6 +393,28 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.reservas, 'la reserva la hace el servidor tras cobrar').toBe(0);
   });
 
+  // La petición del botón, también con el agente de la app nativa (WebView). El Stripe falso rechaza la disposición que
+  // rechaza el de verdad; que Apple Pay salga en un iPhone no lo prueba ninguna simulación.
+  for (const agente of ['', ' TentareApp']) {
+    test(`botón oficial «reservar»: la disposición la acepta Stripe${agente ? ' (WebView de la app)' : ''}`, async ({ browser }) => {
+      const base = test.info().project.use;
+      const contexto = await browser.newContext({ baseURL: base.baseURL, ...(agente ? { userAgent: `Mozilla/5.0 (iPhone) AppleWebKit/605.1.15${agente}` } : {}) });
+      const page = await contexto.newPage();
+      await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+      await montar(page);
+      await abrirPago(page);
+      await aApplePay(page);
+      type Opciones = { layout: { maxRows: number; overflow: string }; paymentMethodOrder: string[]; buttonType: unknown; paymentMethods: Record<string, string> };
+      const pedidas = await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_OPCIONES: Opciones[] }).__TENTARE_EXPRESS_OPCIONES.at(-1)!);
+      expect(pedidas.layout).toMatchObject({ maxRows: 1, overflow: 'auto' });
+      // Con las dos carteras, la principal es la que nombra la pantalla.
+      expect(pedidas.paymentMethodOrder).toEqual(['apple_pay', 'google_pay']);
+      expect(pedidas.buttonType).toEqual({ applePay: 'book', googlePay: 'book' });
+      expect(pedidas.paymentMethods).toMatchObject({ applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never' });
+      await contexto.close();
+    });
+  }
+
   test('Apple Pay que Stripe anuncia DESPUÉS de montarse: sale su pestaña', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS_TARDE: boolean }).__TENTARE_EXPRESS_TARDE = true; });
     await montar(page);
