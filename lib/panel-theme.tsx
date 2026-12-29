@@ -8,12 +8,11 @@ import { fetchThemePublicado } from '@/lib/api-client';
 // desde ahí bundlaría zod en las 22.
 import { ID_ANFITRION_PANEL } from '@/lib/panel-portal';
 import { variablesDeMarca, VARIABLES_DE_MARCA } from '@/lib/panel-marca';
+import { enTelefono } from '@/lib/gestion/direcciones';
 import type { ThemeConfig } from '@/lib/theme-schema';
 
 const DARK_KEY = 'panel-dark-mode';
 const THEME_CACHE_KEY = 'panel-theme-cache';
-/** El panel en el teléfono es Tentare Manager: con su identidad, nunca con el color del estudio. */
-const TELEFONO = '(max-width: 767.98px)';
 
 interface PanelThemeValue {
   dark: boolean;
@@ -38,7 +37,9 @@ export function usePanelTheme(): PanelThemeValue {
 // defecto del Brand System (`.marca-panel`, app/globals.css). Ver lib/panel-marca.ts.
 function aplicarMarca(el: HTMLElement, theme: ThemeConfig, dark: boolean) {
   for (const v of VARIABLES_DE_MARCA) el.style.removeProperty(v);
-  if (window.matchMedia(TELEFONO).matches) return;
+  // El panel en el teléfono, o dentro de la app (también en un iPad), es Tentare Manager: con su identidad, nunca con el
+  // color del estudio. Se decide por el dispositivo y no por el ancho: al girarlo sigue siendo Manager.
+  if (enTelefono()) return;
   const vars = variablesDeMarca(theme, dark);
   if (vars) for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
 }
@@ -137,17 +138,6 @@ export function PanelThemeProvider({ children, className, panelNuevo = false, sh
       vivo = false;
       window.removeEventListener('tentare-theme-changed', onCambio);
     };
-  }, []);
-
-  // Al girar el teléfono o estrechar la ventana se cruza de un marco al otro.
-  useEffect(() => {
-    const ancho = window.matchMedia(TELEFONO);
-    const alCambiar = () => {
-      const el = ref.current;
-      if (el && temaRef.current) aplicarMarca(el, temaRef.current, el.classList.contains('dark'));
-    };
-    ancho.addEventListener('change', alCambiar);
-    return () => ancho.removeEventListener('change', alCambiar);
   }, []);
 
   function setDark(v: boolean) {
