@@ -20,6 +20,9 @@
 //     3DS a medias) se «toca» al pasar: va al final de la cola y no tapa a las nuevas
 //     (el `limit` no se queda atascado en las mismas 50 filas).
 //
+// Y borra las intenciones de pago (`intenciones_pago_clase`) que nadie usa hace un mes: a esas alturas su cobro está
+// entregado, cancelado o caducado, y no hace falta seguir guardándolas.
+//
 // La regla es pura (`queHacerEnElBarrido`); aquí, la base y Stripe.
 // Imports relativos: lo importa `lib/inngest/conciliar-cobros.ts`.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -40,6 +43,9 @@ export const MINUTOS_REINTENTO_PAGADO = 10;
 export const MINUTOS_ABANDONO = 45;
 /** Un cobro abierto que nadie toca se cancela pasado este rato desde su última entrega (el de la matrícula). */
 export const MINUTOS_ABANDONO_COBRO = ABANDONO_PI_SEGUNDOS / 60;
+
+/** Cuánto se guarda la intención de pago de una clase desde su último uso. */
+export const DIAS_INTENCION_DE_PAGO = 30;
 
 export interface FilaBarrido {
   id: string;
@@ -77,6 +83,18 @@ export function queHacerEnElBarrido(f: FilaBarrido, ahoraMs: number, estadoPI: s
   if (estadoPI === 'requires_action') return minDesde(f.actualizado_en) >= MINUTOS_ABANDONO_COBRO ? 'cancelar-cobro' : 'al-final';
   if (estadoPI && ABANDONABLE.has(estadoPI)) return minDesde(f.actualizado_en) >= MINUTOS_ABANDONO_COBRO ? 'cancelar-cobro' : 'nada';
   return 'nada';
+}
+
+/** De todos los estudios a la vez, también los que han desconectado Stripe: lo llama el cron diario de vigilancia. */
+export async function borrarIntencionesViejas(admin: SupabaseClient): Promise<void> {
+  const limite = new Date(Date.now() - DIAS_INTENCION_DE_PAGO * 86_400_000).toISOString();
+  const { error } = await admin.from('intenciones_pago_clase').delete()
+    .lt('actualizado_en', limite)
+    // La que alguien está usando ahora mismo, no.
+    .or(`turno.is.null,turno_en.lt.${limite}`);
+  if (error && !esTablaQueFalta(error)) {
+    Sentry.captureMessage('[conciliador] no se pudieron borrar las intenciones de pago viejas', { level: 'warning', tags: { area: 'cobros' }, extra: { detalle: error.message } });
+  }
 }
 
 export async function barrerPagosDeClase(

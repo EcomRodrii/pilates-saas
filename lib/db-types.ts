@@ -5494,6 +5494,18 @@ export interface RowInterruptorCierreVinculo {
   cambiado_por: string | null;
 }
 
+export interface RowIntencionesPagoClase {
+  id: string;
+  studio_id: string;
+  sesion_id: string;
+  identidad: string;
+  referencia_stripe: string | null;
+  turno: string | null;
+  turno_en: string | null;
+  creado_en: string;
+  actualizado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15169,6 +15181,30 @@ export type InterruptorCierreVinculoUpdate = {
   cambiado_por?: string | null | null;
 }
 
+export type IntencionesPagoClaseInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  identidad?: string | null;
+  referencia_stripe?: string | null | null;
+  turno?: string | null | null;
+  turno_en?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type IntencionesPagoClaseUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  identidad?: string | null;
+  referencia_stripe?: string | null | null;
+  turno?: string | null | null;
+  turno_en?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16891,6 +16927,11 @@ export type Database = {
         Row: RowInterruptorCierreVinculo;
         Insert: InterruptorCierreVinculoInsert;
         Update: InterruptorCierreVinculoUpdate;
+      };
+      intenciones_pago_clase: {
+        Row: RowIntencionesPagoClase;
+        Insert: IntencionesPagoClaseInsert;
+        Update: IntencionesPagoClaseUpdate;
       };
     };
     Functions: {

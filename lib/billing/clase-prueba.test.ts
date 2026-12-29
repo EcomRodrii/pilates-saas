@@ -205,7 +205,7 @@ test('⚠️ prueba de pago con otra prueba viva (ABIERTO/PAGADO) en OTRA clase:
   const r = await rechazoCompraPrueba(admin, { studioId: 'st', plan: { es_prueba: true, precio: 12 }, socioId: 'soc-1', email: null, sesionId: 's2' });
   assert.equal(r?.codigo, 'prueba-en-curso');
   const pc = llamadas.find((l) => l.tabla === 'pagos_clase');
-  assert.deepEqual(pc?.filtros, { studio_id: 'st', pagador: 'soc-1', 'estado[]': ['ABIERTO', 'PAGADO'], 'sesion_id!=': 's2' });
+  assert.deepEqual(pc?.filtros, { studio_id: 'st', 'pagador[]': ['soc-1'], 'estado[]': ['ABIERTO', 'PAGADO'], 'sesion_id!=': 's2' });
 });
 
 test('el pago vivo de un plan normal en otra clase no cuenta; sin tabla (42P01), tampoco; otro error, fail-closed', async () => {

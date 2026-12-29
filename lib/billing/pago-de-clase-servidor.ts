@@ -3,14 +3,15 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import {
-  comoQuedoSinCancelar, decidirPagoDeClase, SEGUNDOS_PREPARANDOSE, MENSAJE_PAGO_DE_CLASE_EN_CURSO, MENSAJE_PAGO_PREPARANDOSE, CODIGO_PAGO_A_MEDIAS, MENSAJE_PAGO_DE_CLASE_A_MEDIAS,
+  claveDePagoDeClase, comoQuedoSinCancelar, decidirPagoDeClase, SEGUNDOS_PREPARANDOSE, MENSAJE_PAGO_DE_CLASE_EN_CURSO, MENSAJE_PAGO_PREPARANDOSE, CODIGO_PAGO_A_MEDIAS, MENSAJE_PAGO_DE_CLASE_A_MEDIAS,
   MENSAJE_PAGO_ANTERIOR_SIN_CERRAR, MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR, MENSAJE_PAGO_DE_PANTALLA_SIN_CERRAR, MENSAJE_PAGO_SIN_PREPARAR,
   type ContenidoPagoClase, type FilaPagoClase,
 } from '@/lib/billing/pago-de-clase';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, loEmpezo, MENSAJE_PAGO_SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
 import { quienPaga } from '@/lib/billing/clave-checkout-embebido';
 import { claveMatriculaDePagoClase, plazaDePICancelado, plazaDeSesionCaducada } from '@/lib/billing/cupo-matricula-abandonado';
 import { liberarCupoMatriculaUnaVez } from '@/lib/billing/matricula-online';
-import { liberarPlazaPorRef } from '@/lib/opening/cupo';
+import { liberarPlazaPorRef, liberarPlazasSinCobroDe } from '@/lib/opening/cupo';
 import { CODIGO_PAGO_EN_CURSO } from '@/lib/billing/pago-en-curso';
 import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
 
@@ -46,6 +47,8 @@ function sinTabla(e: { code?: string } | null | undefined): boolean {
 export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
   studioId: string; socioId: string | null; email: string | null; sesionId: string;
   contenido: ContenidoPagoClase; terminosHash: string | null; plazaComprobadaEn: Date;
+  /** Lo que demuestra que el cobro que ya hubiera es suyo. Sin ello ni se le entrega, ni se cierra, ni se le dice cómo va. */
+  titular: Titularidad;
   /** Deja su pago a medias en el banco y empieza otro. Solo con su sesión: por el correo a secas no se cancela el de nadie. */
   abandona?: boolean;
   ahora?: Date;
@@ -66,7 +69,9 @@ export async function soltarLoDeLaPaginaCaducada(admin: SupabaseClient, studioId
  * `null`: ya no queda ninguno que se pueda pagar.
  */
 export async function cerrarPagoDeClaseVivo(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
-  studioId: string; socioId: string | null; email: string | null; sesionId: string; abandona?: boolean;
+  studioId: string; socioId: string | null; email: string | null; sesionId: string; titular: Titularidad; abandona?: boolean;
+  /** Las filas de otra identidad suya (la de su correo sin cuenta, o la de su ficha). Por defecto, la de quien paga. */
+  pagador?: string;
 }): Promise<RechazoPagoClase | null> {
   const r = await resolverPagoVivo(admin, stripe, stripeAccount, {
     ...p, soloCerrar: true, terminosHash: null, plazaComprobadaEn: new Date(),
@@ -79,8 +84,9 @@ export async function cerrarPagoDeClaseVivo(admin: SupabaseClient, stripe: Strip
 async function resolverPagoVivo(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: Parameters<typeof prepararPagoDeClase>[3] & {
   /** No se abre otro: basta con que no quede ninguno vivo. */
   soloCerrar?: boolean;
+  pagador?: string;
 }): Promise<PreparacionPagoClase | { tipo: 'libre' }> {
-  const pagador = quienPaga(p.socioId, p.email);
+  const pagador = p.pagador ?? quienPaga(p.socioId, p.email);
   const ahora = p.ahora ?? new Date();
 
   for (let vuelta = 0; vuelta < 3; vuelta++) {
@@ -105,12 +111,31 @@ async function resolverPagoVivo(admin: SupabaseClient, stripe: Stripe, stripeAcc
       }
       decision = decidirPagoDeClase(fila, p.contenido, ahora.getTime(), estadoStripe);
     }
+    let abandona = p.abandona === true;
+    // El cobro de otra persona (o de esta, sin demostrarlo): el mismo texto esté como esté. Uno cancelado ya no es de nadie.
+    if (fila?.payment_intent_id && estadoStripe !== null && estadoStripe !== 'canceled') {
+      // Decidido sin mirar Stripe (ya pagado): quién lo empezó lo dice el cobro.
+      if (!pi) pi = await stripe.paymentIntents.retrieve(fila.payment_intent_id, undefined, { stripeAccount }).catch(() => null);
+      if (!pi) return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR };
+      if (!esSuCobro(p.titular, pi)) {
+        return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_SIN_DEMOSTRAR, error: MENSAJE_PAGO_SIN_DEMOSTRAR };
+      }
+      // Suyo por su correo, pero no lo empezó ella: se cierra, también a medias en el banco, y se abre otro. Quien lo
+      // empezara conserva su client_secret.
+      if (!loEmpezo(p.titular, pi)) {
+        abandona = true;
+        if (decision === 'reutilizar') decision = 'cancelar-y-crear';
+      }
+    }
+    // Sin ficha, la clave del cobro lleva el navegador, y no se sabe cuál dejó esta fila a medio crear: se cierra y se empieza
+    // otra. Retomarla desde otro abriría dos cobros con la misma matrícula retenida.
+    if (decision === 'recrear' && !p.socioId) decision = 'cancelar-y-crear';
 
     switch (decision) {
       case 'en-curso':
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, ...(fila?.payment_intent_id ? { pi: fila.payment_intent_id } : {}) };
       case 'a-medias':
-        if (p.abandona && p.socioId && fila?.payment_intent_id) {
+        if (abandona && fila?.payment_intent_id) {
           const dejado = await abandonarPagoDeClase(admin, stripe, stripeAccount, p.studioId, fila.payment_intent_id);
           if (dejado === 'cerrado') continue;
           return dejado === 'pagado'
@@ -254,6 +279,7 @@ async function cerrarPagoAnterior(
     });
   }
   if (cancelado) await soltarLoRetenido(admin, studioId, cancelado, fila.id);
+  else await liberarPlazasSinCobroDe(admin, studioId, claveDePagoDeClase(fila.id));
   return 'cerrado';
 }
 

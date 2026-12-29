@@ -36,13 +36,13 @@ test('el mensaje dice lo que pasa, sin culpar a nadie', () => {
 
 test('cada POST directo de /reservar pasa por la guardia antes de salir', () => {
   const pagina = leer('app/reservar/[slug]/page.tsx');
-  const posts = [...pagina.matchAll(/fetch\(\s*['`](\/api\/[^'`]+)['`]\s*,\s*\{\s*method:\s*'POST'/g)];
+  const posts = [...pagina.matchAll(/(?:fetch\(\s*['`](\/api\/[^'`]+)['`]\s*,\s*\{\s*method:\s*'POST'|pedirPagoDeClase\('(\/api\/[^']+)')/g)];
   assert.ok(posts.length >= 3, `esperaba al menos los tres cobros, hay ${posts.length}`);
   for (const m of posts) {
     const antes = pagina.slice(0, m.index);
     const funcion = antes.lastIndexOf('async function ');
     assert.ok(funcion >= 0);
-    assert.match(antes.slice(funcion), /enVistaPreviaDelPanel\(\)/, `${m[1]} sale sin mirar si es la vista previa`);
+    assert.match(antes.slice(funcion), /enVistaPreviaDelPanel\(\)/, `${m[1] ?? m[2]} sale sin mirar si es la vista previa`);
   }
   // El enlace de acceso, además, se corta antes del captcha (no se espera para nada).
   assert.match(cuerpoDe(pagina, 'async function handleEnviarEnlace('), /enVistaPreviaDelPanel\(\)[\s\S]*pedirToken/);

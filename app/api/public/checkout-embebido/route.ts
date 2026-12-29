@@ -16,10 +16,12 @@ import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
-import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
+import { claveDePagoDeClase, MENSAJE_PAGO_PREPARANDOSE, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
 import { anclarCobroDeCompra, cerrarBonoDeSuEspera, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
-import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseAbierto, cerrarPagoDeClaseVivo, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
+import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, soltarIntencion, type AperturaDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, loEmpezo, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
+import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseVivo, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
@@ -160,6 +162,16 @@ async function sesionDeTarjetas(
 }
 
 export async function POST(req: NextRequest) {
+  // El turno de la clase que se paga se suelta acabe como acabe: la petición tiene muchas salidas.
+  const turno: { soltar: (() => Promise<void>) | null } = { soltar: null };
+  try {
+    return await cobrar(req, turno);
+  } finally {
+    await turno.soltar?.();
+  }
+}
+
+async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) | null }): Promise<Response> {
   // Bucket dedicado, no 'stripe-checkout': un checkout embebido tiene más idas
   // y vueltas por el mismo intento legítimo (crear intent → posible reintento
   // de 3DS → posible cambio de método sin recargar) que "un click, una
@@ -230,6 +242,8 @@ export async function POST(req: NextRequest) {
     // continuar). Si sigue pagable y es de esta persona, estudio y clase, se
     // cancela antes de crear el nuevo: un cobro por pantalla. Ver lib/billing/pago-anterior.ts.
     pagoAnterior?: string | null;
+    // El valor al azar de este navegador (lib/billing/intento-de-pago.ts): reconoce como suyo el pago que empezó sin cuenta.
+    intentoDePago?: string | null;
     /** La página de Stripe que esta pantalla abrió antes para la misma compra (`cs_…`). */
     paginaDeStripeAnterior?: string | null;
     /** Empieza de nuevo: su cobro anterior, a medias en la verificación de su banco, lo deja. El reintento sobre el mismo NO lo manda. */
@@ -444,12 +458,14 @@ export async function POST(req: NextRequest) {
   // gemelo /api/stripe/checkout). Un plan normal no toca la base aquí.
   const rechazoPrueba = await rechazoCompraPrueba(admin, {
     studioId: body.studioId, plan: { es_prueba: plan.es_prueba, precio: plan.precio },
-    socioId, email: socioEmail, sesionId: body.sesionId,
+    socioId, email: socioEmail, sesionId: body.sesionId, correoDeSesion: emailDeSesion,
     // P07: una prueba abandonada en OTRA clase se cierra en Stripe (no bloquea); solo bloquea si se está pagando.
     cerrarPagoAbierto: async (pagoClaseId: string) => {
       const { data: est } = await admin.from('studios').select('stripe_account_id').eq('id', body.studioId!).maybeSingle();
       const cuenta = (est?.stripe_account_id as string | null | undefined) ?? null;
-      return cuenta ? cerrarPagoDeClaseAbierto(admin, stripe, cuenta, body.studioId!, pagoClaseId) : 'no-se-sabe';
+      return cuenta ? cerrarPruebaDeOtraClase(admin, stripe, cuenta, {
+        studioId: body.studioId!, pagoClaseId, socioId, correoDeSesion: emailDeSesion, intentoDePago: body.intentoDePago,
+      }) : 'no-se-sabe';
     },
   });
   if (rechazoPrueba) {
@@ -690,17 +706,19 @@ export async function POST(req: NextRequest) {
   const esCobroDeCuota = !!socioId && plan.tipo === 'MENSUAL';
   const esCobroDeBono = bonoIdentificado;
   // La clase suelta, igual (29-dic-2026): su página de Bizum, abierta en otro dispositivo u otra pestaña, no la conoce esta
-  // pantalla y se puede aprobar en el móvil. Sin cuenta, la identidad es la de su fila de `pagos_clase`: el correo con el
-  // que paga ESTA clase. Sin clase y sin cuenta no hay nada fiable con lo que casar dos compras.
+  // pantalla y se puede aprobar en el móvil. Sin cuenta, un correo escrito no demuestra que sea suya: solo se mira.
   const identificada = !!socioId || (!!emailDeSesion && emailDeSesion === socioEmail);
   const esperaDeSesionId = !body.sesionId && socioId && typeof body.esperaDeSesionId === 'string' && body.esperaDeSesionId.length <= 100
     ? body.esperaDeSesionId || null : null;
+  // Sin clase no hay intención: la compra de un plan la guarda su propia fila (`compras_plan_abiertas`).
+  let abierta: Extract<AperturaDeIntencion, { tipo: 'abierta' }> | null = null;
+  let titular: Titularidad = { ...SIN_DEMOSTRAR, socioId };
   const cobros = cobrosDeApp(admin, stripe, stripeAccount, body.studioId);
   const devoluciones = vigiaDeDevoluciones(stripe, stripeAccount);
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion: devoluciones.devolucion,
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: identificada ? emailDeSesion : null, correoEscrito: socioEmail, app: cobros, cobroActual,
+    emailVerificado: identificada ? emailDeSesion : null, correoEscrito: socioEmail, laEmpezo: s => loEmpezo(titular, s), app: cobros, cobroActual,
     soloEstePlan: esCobroDeBono, suelta: !esCobroDeCuota && !esCobroDeBono, clase: body.sesionId ?? esperaDeSesionId,
   });
   // Los bonos que empezó para una lista de espera: con el de esta clase, si la paga; con cualquier otro, si se apunta con este.
@@ -710,30 +728,46 @@ export async function POST(req: NextRequest) {
       ...(body.sesionId ? { sesionId: body.sesionId } : { planId: body.planId! }),
     })
     : null);
-  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
+  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'ajena' | 'no-se-sabe') => conCorsWidget(req, previo === 'ajena'
+    ? NextResponse.json({ error: MENSAJE_PAGO_SIN_DEMOSTRAR, codigo: CODIGO_PAGO_SIN_DEMOSTRAR }, { status: 409 })
+    : previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' }, { status: 503 }));
+  const rechazoDePago = (r: { error: string; codigo: string; status: number; pi?: string }) =>
+    conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.pi ? { pi: r.pi } : {}) }, { status: r.status }));
   const rechazoDeCompra = (r: { error: string; codigo: string; status: number; yaPagada?: boolean }) =>
     conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.yaPagada ? { sinReintento: true } : {}) }, { status: r.status }));
   // `null` = se puede entregar. Si no, el propio también se cierra (otra pantalla puede tener su client_secret).
   const descartarSiHayOtroCobroDeCuota = async (piId: string, propia: { canal: 'compra' | 'clase'; id: string } | null) => {
+    const turnoAhora = await conservaElTurno(admin, abierta?.intencion ?? null, piId);
+    const preparandose = () => conCorsWidget(req, NextResponse.json({ error: MENSAJE_PAGO_PREPARANDOSE, codigo: 'pago-preparandose' }, { status: 409 }));
+    if (turnoAhora === 'es-el-suyo') return preparandose();
+    // Perdido el turno no se toca el de nadie: solo se cancela este.
+    const deAntes = turnoAhora === 'si' ? await abierta?.confirmarAnterior(piId) ?? null : null;
+    const seguir = turnoAhora === 'si' && !deAntes;
     // Otra pestaña pudo empezar el suyo mientras se creaba este: se vuelve a mirar, ya anotado el propio.
-    const deLaEspera = await cerrarBonosDeLaEspera();
-    const previo = deLaEspera ? null : await otrosCobrosDeCuota(piId);
+    const deLaEspera = seguir ? await cerrarBonosDeLaEspera() : null;
+    const previo = !seguir || deLaEspera ? null : await otrosCobrosDeCuota(piId);
     // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
     const yaTiene = previo === 'libre' && esCobroDeCuota ? await cobroCuotaOnline(admin, entradaCuota) : null;
-    if (previo === 'libre' && yaTiene?.tipo !== 'rechazo') return null;
+    const libre = previo === 'libre' && yaTiene?.tipo !== 'rechazo';
+    // Lo último antes de entregarlo: pasa a ser EL cobro de esta clase, si el turno sigue siendo de esta petición.
+    if (libre && await anclarIntencion(admin, abierta?.intencion ?? null, piId)) {
+      turno.soltar = null;
+      return null;
+    }
     try {
       if (propia) await cobros.cerrar(propia.canal, propia.id, piId);
       else await stripe.paymentIntents.cancel(piId, undefined, { stripeAccount });
     } catch (errCerrar) {
       console.error('[checkout-embebido] no se pudo cerrar el cobro de cuota descartado', piId, errCerrar);
     }
+    if (deAntes) return rechazoDePago(deAntes);
     if (deLaEspera) return rechazoDeCompra(deLaEspera);
     if (previo && previo !== 'libre') return respuestaCuotaSinCobro(previo);
     return yaTiene?.tipo === 'rechazo'
       ? conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }))
-      : null;
+      : preparandose();
   };
   // El bono no se corta aquí: `prepararPagoDeClase` y `prepararCompraDePlan` saben si lo ya pagado es este mismo intento
   // (pasan a confirmar la plaza y avisan si lleva tiempo sin entregar). Se mira igual antes de dar el client_secret.
@@ -781,10 +815,30 @@ export async function POST(req: NextRequest) {
       ...(r.extra ?? {}),
     }));
   };
+  // ── Un solo cobro de esta clase para esta persona, sea cual sea el canal ──
+  // Antes de retener o crear nada: el turno (dos peticiones a la vez no abren uno cada una) y el cobro que ya tuviera, que
+  // solo se reutiliza o se cierra si demuestra que es suyo. Ver lib/billing/intencion-pago-clase-servidor.ts.
+  if (body.sesionId) {
+    const r = await abrirIntencion(admin, stripe, stripeAccount, {
+      studioId: body.studioId, sesionId: body.sesionId, socioId, correo: socioEmail, correoDeSesion: emailDeSesion, canal: 'tarjeta', pruebas: body,
+    });
+    if (r.tipo === 'rechazo') return rechazoDePago(r);
+    abierta = r;
+    titular = r.titular;
+    turno.soltar = () => soltarIntencion(admin, r.intencion);
+    const corte = await r.cerrarAnterior();
+    if (corte) return rechazoDePago(corte);
+    // La página de Stripe que esa fila no conozca (de antes de la tabla).
+    const previo = identificada ? 'libre' : await otrosCobrosDeCuota(null);
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+  }
   if (body.sesionId) {
     // Empezó un bono para la lista de espera y se ha liberado una plaza: aquel no puede quedar vivo junto al de la clase.
     const deLaEspera = await cerrarBonosDeLaEspera();
     if (deLaEspera) return rechazoDeCompra(deLaEspera);
+    // Lo de arriba ha hablado con Stripe y ha podido tardar: lo que sigue cierra o reutiliza el cobro que haya.
+    const sinTurno = await abierta?.sigueSiendoSuTurno();
+    if (sinTurno) return rechazoDePago(sinTurno);
   }
   if (body.sesionId) {
     const prep = await prepararPagoDeClase(admin, stripe, stripeAccount, {
@@ -795,7 +849,7 @@ export async function POST(req: NextRequest) {
       },
       terminosHash: sello?.hash ?? null,
       plazaComprobadaEn: plazaComprobadaEn ?? new Date(),
-      abandona: body.abandonaPagoAnterior === true,
+      titular, abandona: body.abandonaPagoAnterior === true,
     });
     if (prep.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json({ error: prep.error, codigo: prep.codigo, ...(prep.pi ? { pi: prep.pi } : {}) }, { status: prep.status }));
@@ -837,7 +891,7 @@ export async function POST(req: NextRequest) {
   if (esperaDeSesionId) {
     // Iba a pagar la clase y se llenó: ese cobro, rechazado o a medias en su banco, tampoco puede quedar vivo junto al del bono.
     const deLaClase = await cerrarPagoDeClaseVivo(admin, stripe, stripeAccount, {
-      studioId: body.studioId, sesionId: esperaDeSesionId, socioId, email: null, abandona: body.abandonaPagoAnterior === true,
+      studioId: body.studioId, sesionId: esperaDeSesionId, socioId, email: null, titular, abandona: body.abandonaPagoAnterior === true,
     });
     if (deLaClase) {
       return conCorsWidget(req, NextResponse.json({ error: deLaClase.error, codigo: deLaClase.codigo, ...(deLaClase.pi ? { pi: deLaClase.pi } : {}) }, { status: deLaClase.status }));
@@ -1003,7 +1057,9 @@ export async function POST(req: NextRequest) {
   // Con fila de `pagos_clase`, la clave es su id (P06): un reintento del mismo pago, el mismo
   // cobro; un pago nuevo (tras cancelar el anterior), otra fila y otra clave.
   // Con fila de `compras_plan_abiertas` (compra sin clase), lo mismo: la clave es su id, no el minuto.
-  const idemKey = pagoClase ? claveDePagoDeClase(pagoClase.id) : compraPlan ? claveDeCompraPlan(compraPlan.id) : claveCheckoutEmbebido({
+  // Una clase sin ficha: el cobro lleva la marca de este navegador, y por eso su clave también.
+  const intentoDelCobro = body.sesionId && !socioId ? hashDelIntento(body.intentoDePago, body.studioId, body.sesionId) : null;
+  const idemKey = pagoClase ? claveDePagoDeClase(pagoClase.id, intentoDelCobro) : compraPlan ? claveDeCompraPlan(compraPlan.id) : claveCheckoutEmbebido({
     studioId: body.studioId, planId: body.planId, socioId,
     socioEmail, sesionId: body.sesionId ?? null,
     codigoDescuentoId,
@@ -1179,6 +1235,8 @@ export async function POST(req: NextRequest) {
     cuotaTexto: cuotaProrrateada?.texto ?? null,
     // Solo con fila: su id es la clave de Stripe, y sin ella el mismo bono pedido desde la tienda iría con otros parámetros.
     esperaDeSesionId: compraPlan ? esperaDeSesionId : null,
+    // Sin fila, la clave de Stripe no lleva el navegador: el cobro tampoco.
+    intento: pagoClase ? intentoDelCobro : null,
   };
   // Solo lo ESTABLE del intento: lo que el formulario puede cambiar va después
   // (`metadataVolatilEmbebida`, por `update`). Ver lib/billing/pago-embebido-parametros.ts.

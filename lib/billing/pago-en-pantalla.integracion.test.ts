@@ -1,5 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { quienPaga } from './clave-checkout-embebido.ts';
 import {
   arrancarArnes, baseEnMemoria, comoAlumna, ecoAlCrear, fueraDeLocal, parametrosDe, peticiones, rechazadas, reiniciar, resumen, retocar, stripeMockEnMarcha, usarBase,
@@ -31,14 +32,19 @@ const CORREO = 'invitada@example.com';
 const PI = 'pi_PantallaAntes';
 const SECRETO = `${PI}_secret_deSuPantalla`;
 const FILA = 'pc-pantalla';
+/** El valor al azar del navegador donde empezó el pago, que sobrevive a recargar la página (lib/billing/intento-de-pago.ts). */
+const NAVEGADOR = '5a1c0f4e-0000-4000-8000-00000000000a';
+/** Recargó: ya no tiene el secreto del cobro, pero sigue en su navegador. */
+const RECARGO = { pagoAnterior: undefined, intentoDePago: NAVEGADOR };
 const NO_COBRADO = /no (se )?te (hemos|ha) cobrado|ning[uú]n cargo/i;
 
-interface Cobro { status: string; correo?: string; ilegible?: boolean; cargo?: { refunded: boolean; amount: number }; alCancelar?: 'pagado' | 'nada'; sesionId?: string }
+interface Cobro { status: string; correo?: string; ilegible?: boolean; cargo?: { refunded: boolean; amount: number }; alCancelar?: 'pagado' | 'nada'; sesionId?: string; ficha?: string }
 
 /** El cobro que dejó en pantalla, con su fila de `pagos_clase`, y lo que queda de sitio en la clase. */
 function preparar(cobro: Cobro, clase: { llena?: boolean; filaDe?: string | null } = {}): BaseMemoria {
   reiniciar();
   const correo = cobro.correo ?? CORREO;
+  const suClase = cobro.sesionId ?? CLASE;
   const filaDe = clase.filaDe === undefined ? correo : clase.filaDe;
   const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
   const db = baseEnMemoria({
@@ -50,13 +56,16 @@ function preparar(cobro: Cobro, clase: { llena?: boolean; filaDe?: string | null
     reservas: clase.llena ? [{ id: 'res-ultima', studio_id: STUDIO, sesion_id: CLASE, estado: 'CONFIRMADA' }] : [],
     pagos_clase: [
       ...(filaDe ? [{
-        id: FILA, studio_id: STUDIO, pagador: quienPaga(null, filaDe), socio_id: null, sesion_id: CLASE, plan_id: 'plan-suelta', codigo_descuento_id: null, spot_id: null,
+        id: FILA, studio_id: STUDIO, pagador: quienPaga(null, filaDe), socio_id: null, sesion_id: suClase, plan_id: 'plan-suelta', codigo_descuento_id: null, spot_id: null,
         importe_centimos: 1500, matricula_centimos: 0, cupo_matricula: false, estado: 'ABIERTO', payment_intent_id: PI, referencia_stripe: PI, creado_en: hace(2), actualizado_en: hace(2),
       }] : []),
       // Otra persona pagando la misma clase: nadie la toca.
       { id: 'pc-de-otra', studio_id: STUDIO, pagador: quienPaga(null, 'otra@example.com'), socio_id: null, sesion_id: CLASE, plan_id: 'plan-suelta', codigo_descuento_id: null, spot_id: null,
         importe_centimos: 1500, matricula_centimos: 0, cupo_matricula: false, estado: 'ABIERTO', payment_intent_id: 'pi_DeOtraPersona', referencia_stripe: 'pi_DeOtraPersona', creado_en: hace(2), actualizado_en: hace(2) },
     ],
+    intenciones_pago_clase: filaDe ? [{
+      id: 'ipc-pantalla', studio_id: STUDIO, sesion_id: suClase, identidad: quienPaga(null, filaDe), referencia_stripe: PI, turno: null, turno_en: null, creado_en: hace(2), actualizado_en: hace(2),
+    }] : [],
   }, {
     aforo_efectivo: () => ({ data: 1, error: null }),
     estado_venta_tarifa: () => ({ data: 'ABIERTA', error: null }),
@@ -90,7 +99,8 @@ function preparar(cobro: Cobro, clase: { llena?: boolean; filaDe?: string | null
     }
     return {
       ...j, id: PI, client_secret: SECRETO, status, amount: 1500, latest_charge: cobro.cargo ? { id: 'ch_Pantalla', object: 'charge', ...cobro.cargo } : null,
-      metadata: { origen: 'plan_web_embebido', studioId: STUDIO, planId: 'plan-suelta', sesionId: cobro.sesionId ?? CLASE, socioEmail: correo, cupoMatriculaReservado: '1' },
+      metadata: { origen: 'plan_web_embebido', studioId: STUDIO, planId: 'plan-suelta', sesionId: cobro.sesionId ?? CLASE, socioEmail: correo, cupoMatriculaReservado: '1',
+        ...(cobro.ficha ? { socioId: cobro.ficha } : { intento: createHash('sha256').update(`${NAVEGADOR}:${STUDIO}:${suClase}`).digest('hex') }) },
     };
   });
   return db;
@@ -221,12 +231,31 @@ test('tarjeta · reintentar SIN haber cancelado (o una pantalla antigua): el mis
   assert.deepEqual([creados('tarjeta'), cancelados(), fila(db)], [0, [], 'ABIERTO']);
 });
 
-test('tarjeta · sin el secreto de ese cobro (recargó la página) pedir que se abandone no cancela nada', { skip: omitir }, async () => {
-  const db = preparar({ status: 'requires_action' });
-  const r = await continuar('tarjeta', db, { pagoAnterior: undefined, abandonaPagoAnterior: true });
-  assert.deepEqual([r.status, r.json.codigo], [409, 'pago-a-medias'], r.detalle);
-  assert.deepEqual([creados('tarjeta'), cancelados(), fila(db)], [0, [], 'ABIERTO']);
-});
+for (const via of ['tarjeta', 'Bizum'] as const) {
+  test(`${via} · recargó la página con el banco a medias: su navegador demuestra que es suyo; sin decir que lo deja no se toca, y si lo dice se cancela`, { skip: omitir }, async () => {
+    const db = preparar({ status: 'requires_action' });
+    const r = await continuar(via, db, RECARGO);
+    assert.deepEqual([r.status, r.json.codigo], [409, 'pago-a-medias'], r.detalle);
+    assert.deepEqual([creados(via), cancelados(), fila(db)], [0, [], 'ABIERTO']);
+    const b = await continuar(via, db, { ...RECARGO, abandonaPagoAnterior: true });
+    assert.equal(b.status, 200, b.detalle);
+    assert.deepEqual([creados(via), cancelados(), fila(db), fila(db, 'pc-de-otra')], [1, [`/v1/payment_intents/${PI}/cancel`], 'CANCELADO', 'ABIERTO']);
+  });
+
+  test(`⚠️ P0 · ${via} · solo con el correo y la clase, desde otro navegador: no se cancela nada, no se abre otro y se contesta lo mismo esté como esté`, { skip: omitir }, async () => {
+    const respuestas = new Set<string>();
+    for (const status of ['requires_payment_method', 'requires_action', 'processing', 'succeeded']) {
+      for (const mas of [{}, { abandonaPagoAnterior: true }, { intentoDePago: 'otro-navegador-0001', abandonaPagoAnterior: true }]) {
+        const db = preparar({ status });
+        const r = await continuar(via, db, { pagoAnterior: undefined, ...mas });
+        assert.deepEqual([r.status, r.json.codigo], [409, 'pago-empezado'], r.detalle);
+        assert.deepEqual([creados(via), cancelados(), fila(db), liberadas(db)], [0, [], 'ABIERTO', []]);
+        respuestas.add(JSON.stringify(r.json));
+      }
+    }
+    assert.equal(respuestas.size, 1);
+  });
+}
 
 test('tarjeta · el cobro de su pantalla está devuelto entero: puede volver a pagar la clase', { skip: omitir }, async () => {
   const db = preparar({ status: 'succeeded', cargo: { refunded: true, amount: 1500 } }, { filaDe: null });
@@ -248,7 +277,7 @@ test('⚠️ tarjeta · con la devolución todavía en marcha: ni «ya has pagad
 // ── La socia, con su sesión (la app): el pago es suyo por quién es, aunque la hoja ya no lo recuerde ──
 const SOCIA = 'soc-pantalla';
 function prepararSocia(cobro: Cobro): BaseMemoria {
-  const db = preparar(cobro, { filaDe: null });
+  const db = preparar({ ficha: SOCIA, ...cobro }, { filaDe: null });
   db.tablas.socios.push({ id: SOCIA, studio_id: STUDIO, auth_user_id: 'usr-pantalla', email: 'socia@example.com', nombre: 'Socia', borrado_en: null });
   const deOtra = db.tablas.pagos_clase[0];
   db.tablas.pagos_clase.push({ ...deOtra, id: FILA, pagador: SOCIA, socio_id: SOCIA, payment_intent_id: PI, referencia_stripe: PI });
@@ -295,7 +324,7 @@ const antesDe = (a: string, b: string) => { const o = peticiones('POST', /./).ma
 
 for (const [caso, mas] of [
   ['con su secreto', { abandonaPagoAnterior: true }],
-  ['recargó la página (sin secreto)', { pagoAnterior: undefined }],
+  ['recargó la página (sin secreto)', RECARGO],
 ] as const) {
   test(`⚠️ P0 · tarjeta rechazada y elige Bizum, ${caso}: el de tarjeta se cierra ANTES; nunca dos pagables`, { skip: omitir }, async () => {
     const db = preparar({ status: 'requires_payment_method' });
@@ -317,7 +346,7 @@ test('⚠️ P0 · tarjeta rechazada, cambia el correo y elige Bizum: el secreto
 });
 
 test('⚠️ P0 · al cerrar el de tarjeta resulta que ya se pagó: es su pago, no se abre el de Bizum', { skip: omitir }, async () => {
-  for (const mas of [{ abandonaPagoAnterior: true }, { pagoAnterior: undefined }]) {
+  for (const mas of [{ abandonaPagoAnterior: true }, RECARGO]) {
     const db = preparar({ status: 'requires_payment_method', alCancelar: 'pagado' });
     const r = await continuar('Bizum', db, mas);
     assert.deepEqual([r.status, r.json.codigo, r.json.pi], [409, 'pago-en-curso', PI], r.detalle);
@@ -327,7 +356,7 @@ test('⚠️ P0 · al cerrar el de tarjeta resulta que ya se pagó: es su pago, 
 });
 
 test('⚠️ P0 · Stripe no confirma que el de tarjeta esté cerrado: ni Bizum ni nada soltado', { skip: omitir }, async () => {
-  for (const mas of [{ abandonaPagoAnterior: true }, { pagoAnterior: undefined }]) {
+  for (const mas of [{ abandonaPagoAnterior: true }, RECARGO]) {
     const db = preparar({ status: 'requires_payment_method', alCancelar: 'nada' });
     const r = await continuar('Bizum', db, mas);
     assert.equal(r.status, 503, r.detalle);
@@ -336,17 +365,10 @@ test('⚠️ P0 · Stripe no confirma que el de tarjeta esté cerrado: ni Bizum 
   }
 });
 
-test('⚠️ P0 · recargó con el banco a medias y elige Bizum: por el correo a secas no se cancela, y tampoco se abre otro', { skip: omitir }, async () => {
-  const db = preparar({ status: 'requires_action' });
-  const r = await continuar('Bizum', db, { pagoAnterior: undefined, abandonaPagoAnterior: true });
-  assert.deepEqual([r.status, r.json.codigo], [409, 'pago-a-medias'], r.detalle);
-  assert.deepEqual([creados('Bizum'), cancelados(), fila(db)], [0, [], 'ABIERTO']);
-});
-
 test('⚠️ P0 · recargó, el de tarjeta SÍ se cobró y elige Bizum: es su pago', { skip: omitir }, async () => {
   for (const status of ['succeeded', 'processing', 'requires_capture']) {
     const db = preparar({ status });
-    const r = await continuar('Bizum', db, { pagoAnterior: undefined });
+    const r = await continuar('Bizum', db, RECARGO);
     assert.deepEqual([r.status, r.json.codigo, r.json.pi], [409, 'pago-en-curso', PI], r.detalle);
     assert.deepEqual([creados('Bizum'), cancelados(), fila(db)], [0, [], 'ABIERTO']);
   }

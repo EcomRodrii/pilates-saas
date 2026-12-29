@@ -199,6 +199,11 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261006052737_pagos_clase.sql',
     detalle: 'El registro de cada pago de una clase (ids, importes, estados y fechas): cuadra con el recibo fiscal que ya se conserva, con el mismo seudónimo por socio_id. `pagador` es su socio_id o un hash de su email, nunca el email.',
   },
+  intenciones_pago_clase: {
+    accion: 'CONSERVAR',
+    documentadaEn: '20261229150000_intenciones_pago_clase.sql',
+    detalle: 'Qué cobro de Stripe tiene el derecho a pagar una clase (ids y fechas): evita cobrarla dos veces. `identidad` es un hash de su email o su socio_id, nunca el email. Se borra sola a los 30 días de su último uso (cron `conciliar-cobros-vigilancia`).',
+  },
   compras_plan_abiertas: {
     accion: 'CONSERVAR',
     documentadaEn: '20261219163000_compras_plan_abiertas.sql',
