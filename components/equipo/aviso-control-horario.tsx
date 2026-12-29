@@ -30,12 +30,12 @@ export function AvisoControlHorario({ pendientes, enLiquidaciones = false }: {
           <h2 id="aviso-control-horario-titulo" className="text-[14px] font-semibold text-foreground">
             Control horario: dinos cómo trabaja cada instructor
           </h2>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground max-md:hidden">
             Tus instructores empiezan cada clase desde su app («Empezar clase») y Tentare anota si la dieron y a qué hora.
             {' '}<strong className="text-foreground">Contratada</strong>: además ficha su jornada, como exige la ley.
             {' '}<strong className="text-foreground">Autónoma</strong>: no ficha, y se le paga por las clases que da.
           </p>
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground max-md:hidden">
             A fin de mes, una clase que terminó sin saberse si se dio no deja confirmar la liquidación: lo confirma ella
             desde su app, o tú en <Link href="/equipo/tiempo-trabajado" className="underline">Tiempo trabajado</Link>.
           </p>
@@ -45,11 +45,11 @@ export function AvisoControlHorario({ pendientes, enLiquidaciones = false }: {
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             {!enLiquidaciones && (
-              <Link href="/equipo/liquidaciones" className="px-3 py-1.5 rounded-lg bg-brand text-brand-foreground text-[12px] font-semibold hover:brightness-95">
+              <Link href="/equipo/liquidaciones" className="px-3 py-1.5 max-md:flex max-md:min-h-11 max-md:items-center rounded-lg bg-brand text-brand-foreground text-[12px] font-semibold hover:brightness-95">
                 Elegir contratado o autónomo
               </Link>
             )}
-            <Link href="/ayuda/instructores/control-horario" className="px-3 py-1.5 rounded-lg border border-border bg-card text-[12px] font-semibold hover:bg-muted">
+            <Link href="/ayuda/instructores/control-horario" className="px-3 py-1.5 max-md:flex max-md:min-h-11 max-md:items-center rounded-lg border border-border bg-card text-[12px] font-semibold hover:bg-muted">
               Cómo funciona
             </Link>
           </div>

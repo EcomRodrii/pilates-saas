@@ -29,12 +29,12 @@ export function Formulario({ titulo, onVolver, onGuardar, ocupado, error, princi
   principal: ReactNode; lateral: ReactNode; onBorrar?: () => void;
 }) {
   return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onGuardar(); }}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-label="Volver" onClick={onVolver} className="rounded-lg p-1.5 hover:bg-muted"><ArrowLeft className="size-5" aria-hidden /></button>
+    <form data-pantalla-formulario="" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onGuardar(); }}>
+      <div data-cabecera-formulario="" className="flex flex-wrap items-center gap-2 max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-background max-md:py-2">
+        <button type="button" aria-label="Volver" onClick={onVolver} className="rounded-lg p-1.5 hover:bg-muted max-md:grid max-md:size-11 max-md:place-items-center"><ArrowLeft className="size-5" aria-hidden /></button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold">{titulo}</h1>
-        <button type="button" onClick={onVolver} className={botonSuave}>Descartar</button>
-        <button type="submit" disabled={ocupado} className={botonPrincipal}>Guardar</button>
+        <button type="button" onClick={onVolver} className={`${botonSuave} max-md:min-h-11`}>Descartar</button>
+        <button type="submit" disabled={ocupado} className={`${botonPrincipal} max-md:min-h-11`}>Guardar</button>
       </div>
       {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">

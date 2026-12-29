@@ -165,12 +165,14 @@ test('recepción cobra: su «Cobros» es quién debe, sin las cifras del negocio
   expect(registro.llamadas.filter((l) => l.startsWith('negocio'))).toEqual([]);
 });
 
-test('recepción: en su pantalla de «Cobros» la pestaña está marcada y no hay «Atrás»', async ({ page }) => {
+for (const rol of ['RECEPCION', 'PROPIETARIO'] as const) test(`${rol}: en la pantalla de «Cobros» la pestaña está marcada y no hay «Atrás»`, async ({ page }) => {
   await montarPanel(page);
-  await montar(page, { rol: 'RECEPCION', sobreElPanel: { studioId: STUDIO_ID } });
-  // El panel sembrado entra como propietaria: hay que decir el papel también a lo que él lee.
-  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, owner_auth_user_id: 'otra-persona' }));
-  await page.route('**/rest/v1/instructores**', (r) => json(r, EQUIPO.map((e) => (e.auth_user_id === UID ? { ...e, rol: 'RECEPCION' } : e))));
+  await montar(page, { rol, sobreElPanel: { studioId: STUDIO_ID } });
+  if (rol === 'RECEPCION') {
+    // El panel sembrado entra como propietaria: hay que decir el papel también a lo que él lee.
+    await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, owner_auth_user_id: 'otra-persona' }));
+    await page.route('**/rest/v1/instructores**', (r) => json(r, EQUIPO.map((e) => (e.auth_user_id === UID ? { ...e, rol } : e))));
+  }
   await page.goto('/cobros?tab=deudas');
   await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Cobros' })).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
