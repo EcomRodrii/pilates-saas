@@ -24,7 +24,7 @@ export function DatosFacturaPendientes({ inicial, mensaje, onEnviar, onCerrar }:
     <Dialog open onOpenChange={v => { if (!v) onCerrar(); }}>
     <DialogContent className="sm:max-w-md">
     <DialogTitle>Datos para tu factura</DialogTitle>
-    <DialogDescription>{mensaje} Se guardan en tus datos fiscales, que también usan las facturas a tus alumnas.</DialogDescription>
+    <DialogDescription>{mensaje} El nombre y el NIF español se guardan en tus datos fiscales, que también usan las facturas a tus alumnas.</DialogDescription>
     <form className="grid gap-3 text-left" onSubmit={e => { e.preventDefault(); onEnviar({ razonSocial, nif, noResidente }); }}>
       <label className="grid gap-1 text-xs font-semibold">
         Nombre fiscal o razón social
