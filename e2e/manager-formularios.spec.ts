@@ -185,12 +185,13 @@ async function bonos(page: Page, filas: () => unknown[], pausas: unknown[] = [])
 
 test('bonos en el teléfono: tras cambiar de cuota sigue saliendo «¿Le das una clase fija?»', async ({ page }) => {
   let nueva = '';
+  await bonos(page, () => (nueva ? [cuotaDe('sus-2', 'CANCELADA'), cuotaDe(nueva, 'ACTIVA')] : [cuotaDe('sus-2', 'ACTIVA')]));
+  // DESPUÉS de montar: registrado antes, el comodín de `/api/**` del arnés gana y este doble no se usa nunca.
   await page.route('**/api/suscripciones/asignar', (r) => {
     const cuerpo = JSON.parse(r.request().postData() || '{}') as { suscripcion: { id: string }; reciboCuota: Record<string, unknown> | null };
     nueva = cuerpo.suscripcion.id;
     return json(r, { yaHecho: false, reciboCuota: cuerpo.reciboCuota && { ...cuerpo.reciboCuota, suscripcionId: nueva }, reciboMatricula: null, matriculaEximida: false });
   });
-  await bonos(page, () => (nueva ? [cuotaDe('sus-2', 'CANCELADA'), cuotaDe(nueva, 'ACTIVA')] : [cuotaDe('sus-2', 'ACTIVA')]));
   await page.getByRole('button', { name: 'Cambiar de tarifa' }).tap();
   await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /^Mensual ilimitado/ }).tap();
   await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible({ timeout: 60_000 });
