@@ -114,7 +114,7 @@ async function mockearApp(page: Page, codigoBueno = '123456') {
     const { code } = JSON.parse(r.request().postData() ?? '{}') as { code?: string };
     return responder(() => {
       n.verificar++;
-      return code === codigoBueno ? { status: 200, body: sesion } : { status: 422, body: { code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' } };
+      return code === codigoBueno ? { status: 200, body: sesion } : { status: 422, body: { error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' } };
     })(r);
   });
   await page.route('**/auth/v1/token*', responder(() => ({ status: 200, body: sesion })));
