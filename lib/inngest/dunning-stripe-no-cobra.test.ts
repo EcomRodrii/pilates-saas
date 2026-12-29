@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 
 type Fila = Record<string, unknown>;
 type Arnes = typeof import('../billing/stripe-mock-arnes.ts');
-type Resultado = { cobrados: number; omitidos: number; stripeNoDeja: number; stripeNoContesta: number };
+type Resultado = { cobrados: number; omitidos: number; stripeNoDeja: number; stripeSinAcceso: number; stripeNoContesta: number };
 
 const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[] };
 g.__sentry = [];
@@ -19,12 +19,13 @@ const SENTRY = `data:text/javascript,${encodeURIComponent(`
   export const captureException = (e) => { globalThis.__sentry.push({ mensaje: 'excepción: ' + e?.message, extra: {} }); };`)}`;
 registerHooks({ resolve: (e, c, sig) => (e === '@sentry/nextjs' ? { url: SENTRY, shortCircuit: true } : sig(e, c)) });
 
-let cuenta: 'puede' | 'no puede' | 'no contesta' = 'puede';
+let cuenta: 'puede' | 'no puede' | 'no contesta' | 'sin acceso' = 'puede';
 const stripe = createServer((q, r) => {
   const dar = (estado: number, cuerpo: unknown) => { r.writeHead(estado, { 'content-type': 'application/json' }); r.end(JSON.stringify(cuerpo)); };
   q.resume().on('end', () => {
     if (q.url!.startsWith('/v1/accounts/')) {
       if (cuenta === 'no contesta') return dar(500, { error: { type: 'api_error', message: 'sin servicio' } });
+      if (cuenta === 'sin acceso') return dar(403, { error: { type: 'invalid_request_error', code: 'account_invalid', message: 'Application access may have been revoked.' } });
       return dar(200, { id: 'acct_prueba', object: 'account', charges_enabled: cuenta === 'puede' });
     }
     if (q.method === 'POST' && q.url === '/v1/payment_intents') {
@@ -64,18 +65,29 @@ function estudioCon(n: number) {
   return { db, avisos, recibos };
 }
 
-/** La pasada de un día. Lo que devuelve cada paso viaja como JSON, igual que en Inngest. */
+class Corte extends Error {}
+
+/** La pasada de un día, como la hace Inngest: un paso por invocación, lo guarda como JSON y repite el cuerpo entero. */
 async function pasada(dia: string) {
   mock.timers.reset();
   mock.timers.enable({ apis: ['Date'], now: Date.parse(`${dia}T08:30:00Z`) });
-  const pasos: string[] = [];
-  const run = async (id: string, f: () => Promise<unknown>) => { pasos.push(id); return JSON.parse(JSON.stringify(await f() ?? null)); };
-  const fin = await trabajo.fn({ event: { data: { studioId: ESTUDIO, nowISO: `${dia}T08:30:00.000Z` } }, step: { run, sendEvent: async () => {} } });
+  const hechos = new Map<string, string>();
+  const run = async (id: string, f: () => Promise<unknown>) => {
+    if (hechos.has(id)) return JSON.parse(hechos.get(id)!);
+    hechos.set(id, JSON.stringify(await f() ?? null));
+    throw new Corte();
+  };
+  let fin: Resultado | undefined;
+  while (!fin) {
+    assert.ok(hechos.size < 100, 'el trabajo no termina');
+    await trabajo.fn({ event: { data: { studioId: ESTUDIO, nowISO: `${dia}T08:30:00.000Z` } }, step: { run, sendEvent: async () => {} } })
+      .then(r => { fin = r; }, e => { if (!(e instanceof Corte)) throw e; });
+  }
   assert.deepEqual(arnes.fueraDeLocal(), [], 'nada sale de este ordenador');
-  return { fin, avisa: pasos.includes('aviso-stripe-no-cobra') };
+  return { fin, avisa: hechos.has('aviso-stripe-no-cobra') };
 }
 const cobrosPedidos = () => arnes.peticiones('POST', '/v1/payment_intents').length;
-const deDunning = () => g.__sentry.filter(s => s.mensaje.startsWith('[dunning] Stripe no contesta'));
+const deDunning = () => g.__sentry.filter(s => s.mensaje.startsWith('[dunning] Stripe no '));
 
 test('la cuenta puede cobrar: cobra y ni avisa ni gasta un paso de más', async () => {
   const e = estudioCon(1);
@@ -124,7 +136,29 @@ test('Stripe no contesta: al estudio no se le dice nada; nos enteramos nosotros,
   const { fin } = await pasada('2027-03-03');
   assert.deepEqual([fin.omitidos, fin.stripeNoDeja, fin.stripeNoContesta, cobrosPedidos()], [3, 0, 3, 0]);
   assert.deepEqual(e.avisos(), []);
-  assert.deepEqual(deDunning().map(s => s.extra), [{ studioId: ESTUDIO, cobros: 3 }]);
+  assert.deepEqual(deDunning(), [{ mensaje: '[dunning] Stripe no contesta por la cuenta del estudio: cobros de hoy sin hacer', extra: { studioId: ESTUDIO, cobros: 3 } }]);
+});
+
+test('Stripe no nos da acceso a la cuenta: tampoco se avisa al estudio, pero nos llega como otra cosa que un corte', async () => {
+  cuenta = 'sin acceso';
+  const e = estudioCon(2);
+  const { fin } = await pasada('2027-03-03');
+  assert.deepEqual([fin.omitidos, fin.stripeNoDeja, fin.stripeSinAcceso, fin.stripeNoContesta, cobrosPedidos()], [2, 0, 2, 0, 0]);
+  assert.deepEqual([e.avisos(), e.recibos()], [[], [['PENDIENTE', 0], ['PENDIENTE', 0]]]);
+  assert.deepEqual(deDunning(), [{ mensaje: '[dunning] Stripe no nos da acceso a la cuenta del estudio: no se le cobra hasta reconectarla', extra: { studioId: ESTUDIO, cobros: 2 } }]);
+});
+
+test('arreglada y vuelta a parar la misma semana: el siguiente aviso espera al lunes', async () => {
+  const e = estudioCon(1);
+  const otra = () => { (e.db.tablas.recibos as Fila[]).push({ ...(e.db.tablas.recibos as Fila[])[0], id: 'r-otra', estado: 'PENDIENTE', proximo_reintento: '2027-03-04T00:00:00Z' }); };
+  const total = [];
+  for (const [dia, como] of [['2027-03-02', 'no puede'], ['2027-03-03', 'puede'], ['2027-03-04', 'no puede'], ['2027-03-08', 'no puede']] as const) {
+    if (dia === '2027-03-04') otra();
+    cuenta = como;
+    await pasada(dia);
+    total.push(e.avisos().length);
+  }
+  assert.deepEqual(total, [1, 1, 1, 2]);
 });
 
 test('sin nada que cobrar hoy no se avisa, aunque la cuenta no pueda', async () => {

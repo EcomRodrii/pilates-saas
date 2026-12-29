@@ -5,6 +5,7 @@ import { puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
+import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { stripeServidor, TIMEOUT_STRIPE_MS } from '@/lib/opening/servidor';
 import type { CobroDelEstudio } from '@/lib/cobros/reintento-automatico';
 
@@ -27,9 +28,13 @@ export async function GET(req: NextRequest) {
 
   const { data: studio, error } = await admin.from('studios').select('stripe_account_id').eq('id', sesion.studioId).maybeSingle();
   if (error) return NextResponse.json({ error: 'No se pudo leer la cuenta del estudio' }, { status: 503 });
-  if (await bloqueoPorModoPrueba(admin, sesion.studioId)) return responder('EN_PRUEBA');
+  if (await bloqueoPorModoPrueba(admin, sesion.studioId)) {
+    // También bloquea si no ha podido leer el modo, y eso no es estar en prueba.
+    const { data } = await admin.from('studios').select('pagos_modo_prueba').eq('id', sesion.studioId).maybeSingle();
+    return responder(data?.pagos_modo_prueba ? 'EN_PRUEBA' : 'SIN_RESPUESTA');
+  }
   const cuenta = studio?.stripe_account_id as string | null | undefined;
   const stripe = stripeServidor();
-  if (!cuenta || !stripe) return responder('SIN_RESPUESTA');
+  if (!cuenta || !stripe || !comprobarModoStripe().puedeCobrar) return responder('SIN_RESPUESTA');
   return responder(await estadoCobroCuenta(stripe, cuenta, { timeoutMs: TIMEOUT_STRIPE_MS }));
 }

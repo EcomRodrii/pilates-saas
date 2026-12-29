@@ -1055,7 +1055,8 @@ export async function emitirStripeDesconectado(
 
 // Conectada, pero Stripe no la deja cobrar: lo ve el cobro diario (lib/inngest/dunning.ts), que hasta ahora se
 // saltaba esos recibos en silencio. Como mucho uno por semana natural del estudio: el cobro diario lo vuelve a ver
-// cada mañana y un aviso diario acabaría ignorado. Nunca lanza.
+// cada mañana y un aviso diario acabaría ignorado. Si se arregla y se vuelve a parar la misma semana, el siguiente
+// sale el lunes. Nunca lanza.
 export async function emitirStripeNoCobra(
   p: { studioId: string; cobros: number; ahoraISO: string },
 ): Promise<void> {

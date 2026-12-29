@@ -186,7 +186,7 @@ export const procesarDunningEstudio = inngest.createFunction(
     });
 
     let cobrados = 0, enCurso = 0, reprogramados = 0, fallidos = 0, omitidos = 0;
-    let stripeNoDeja = 0, stripeNoContesta = 0;
+    let stripeNoDeja = 0, stripeSinAcceso = 0, stripeNoContesta = 0;
 
     for (let i = 0; i < recibos.length; i++) {
       const r = recibos[i] as { id: string; socio_id: string };
@@ -272,19 +272,26 @@ export const procesarDunningEstudio = inngest.createFunction(
         omitidos++;
         const cuenta = 'cuentaStripe' in res ? res.cuentaStripe : undefined;
         if (cuenta === 'NO_PUEDE') stripeNoDeja++;
+        else if (cuenta === 'SIN_ACCESO') stripeSinAcceso++;
         else if (cuenta === 'SIN_RESPUESTA') stripeNoContesta++;
       }
     }
 
     // La cuenta de Stripe del estudio no ha dejado cobrar. Como no cuenta como intento, el recibo seguía «en marcha»
     // y nadie se enteraba. Si Stripe dice que no puede, se avisa a la propietaria (una vez por semana: ver el
-    // emisor). Si no contesta, solo a nosotros: suele ser pasajero y el estudio no puede hacer nada. Un step para
-    // las dos cosas, y ninguno los días normales. No lanza: avisar no puede tumbar lo que viene detrás.
-    if (stripeNoDeja > 0 || stripeNoContesta > 0) {
+    // emisor). Lo demás, solo a nosotros: que no conteste suele ser pasajero, y que no nos dé acceso NO se pasa solo
+    // pero también saldría, en todos los estudios a la vez, con una clave nuestra mal puesta. Un step para todo, y
+    // ninguno los días normales. No lanza: avisar no puede tumbar lo que viene detrás.
+    if (stripeNoDeja + stripeSinAcceso + stripeNoContesta > 0) {
       await step.run('aviso-stripe-no-cobra', async () => {
         if (stripeNoContesta > 0) {
           Sentry.captureMessage('[dunning] Stripe no contesta por la cuenta del estudio: cobros de hoy sin hacer', {
             level: 'warning', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, cobros: stripeNoContesta },
+          });
+        }
+        if (stripeSinAcceso > 0) {
+          Sentry.captureMessage('[dunning] Stripe no nos da acceso a la cuenta del estudio: no se le cobra hasta reconectarla', {
+            level: 'error', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, cobros: stripeSinAcceso },
           });
         }
         if (stripeNoDeja > 0) await emitirStripeNoCobra({ studioId, cobros: stripeNoDeja, ahoraISO: nowISO });
@@ -374,6 +381,6 @@ export const procesarDunningEstudio = inngest.createFunction(
       return rellenadas;
     });
 
-    return { studioId, candidatos: recibos.length, cobrados, enCurso, reprogramados, fallidos, omitidos, stripeNoDeja, stripeNoContesta, sepaReconciliados, sepaSiguenEnCurso, caducidadesRellenadas };
+    return { studioId, candidatos: recibos.length, cobrados, enCurso, reprogramados, fallidos, omitidos, stripeNoDeja, stripeSinAcceso, stripeNoContesta, sepaReconciliados, sepaSiguenEnCurso, caducidadesRellenadas };
   },
 );

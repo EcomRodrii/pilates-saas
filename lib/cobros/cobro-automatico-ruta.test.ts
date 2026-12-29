@@ -58,6 +58,17 @@ test('en modo de prueba no se cobra nada: se dice, sin preguntar a Stripe', asyn
   assert.deepEqual(consultadas, []);
 });
 
+test('si no se puede leer el modo de prueba, no se dice que está en prueba', async () => {
+  const from = (base.cliente as { from: (t: string) => unknown }).from;
+  arnes.falsear('lib/db/supabase-admin.ts', { getSupabaseAdmin: () => ({ from: (t: string) => {
+    const q = from(t) as { select: (c: string) => unknown };
+    return { select: (c: string) => (c === 'pagos_modo_prueba'
+      ? { eq: () => ({ maybeSingle: async () => ({ data: null, error: { code: '57014', message: 'tiempo agotado' } }) }) }
+      : q.select(c)) };
+  } }) });
+  assert.deepEqual(await pedir('PROPIETARIO', 'studio-1'), [200, { estado: 'SIN_RESPUESTA' }]);
+});
+
 test('la pantalla de Cobros usa esa respuesta en las etiquetas, en el botón de cobrar y en las próximas cuotas', () => {
   const hook = readFileSync('components/cobros/use-datos-cobros.ts', 'utf8');
   assert.match(hook, /fetch\('\/api\/cobros\/cobro-automatico'/);

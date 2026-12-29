@@ -118,19 +118,21 @@ export function reintentoAutomatico(p: {
   if (!metodo.ok || !clienta.stripeCustomerId) {
     return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'No se cobrará solo: no tiene tarjeta ni domiciliación guardadas.' };
   }
-  if (estudioNoPuedeCobrar(p.cobroDelEstudio)) {
-    // Se dice también que se cobrará al arreglarlo: quien lo cobre a mano tiene que marcarlo.
-    return {
-      tipo: 'NO_SE_COBRA_SOLO',
-      motivo: p.cobroDelEstudio === 'EN_PRUEBA'
-        ? 'No se cobrará solo mientras los cobros estén en modo de prueba.'
-        : 'No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará a la mañana siguiente.',
-    };
-  }
   const cuando = pasadaQueLoCoge(new Date(recibo.proximoReintento), ahora);
   if (metodo.metodo === 'TARJETA'
       && caducaAntesDe({ expMes: clienta.tarjetaExpMes ?? null, expAnio: clienta.tarjetaExpAnio ?? null }, cuando)) {
     return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Se intentará con su tarjeta, pero está caducada: fallará. Pídele una nueva.' };
+  }
+  // Va detrás de lo que depende de la clienta: eso hay que arreglarlo igual, pueda cobrar el estudio o no.
+  if (estudioNoPuedeCobrar(p.cobroDelEstudio)) {
+    // Se dice también que se cobrará al arreglarlo: quien lo cobre a mano tiene que marcarlo.
+    const despues = new Date(recibo.proximoReintento).getTime() <= ahora.getTime() ? 'a la mañana siguiente' : 'cuando le toque';
+    return {
+      tipo: 'NO_SE_COBRA_SOLO',
+      motivo: p.cobroDelEstudio === 'EN_PRUEBA'
+        ? `No se cobrará solo mientras los cobros estén en modo de prueba. Al quitarlo, se cobrará ${despues}.`
+        : `No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará ${despues}.`,
+    };
   }
   return { tipo: 'SE_COBRA_SOLO', cuando, metodo: metodo.metodo };
 }

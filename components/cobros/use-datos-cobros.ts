@@ -51,18 +51,25 @@ export function cuandoEnPalabras(instante: Date, hoy: string): string {
   return cuandoSera(dia, hoy, DIAS[dow]);
 }
 
-/** Se pregunta una vez al abrir Cobros: que la cuenta esté conectada no quiere decir que Stripe la deje cobrar. */
+/**
+ * Que la cuenta esté conectada no quiere decir que Stripe la deje cobrar. Se pregunta al abrir Cobros y, mientras la
+ * respuesta no sea que sí, al volver a la pestaña: lo normal es irse a Stripe a arreglarlo.
+ */
 function useCobroDelEstudio(cuenta: string | null): CobroDelEstudio | null {
   const [leido, setLeido] = useState<{ cuenta: string; estado: CobroDelEstudio } | null>(null);
   useEffect(() => {
     if (!cuenta) return;
     let vivo = true;
-    void (async () => {
+    let ultimo: CobroDelEstudio | null = null;
+    const preguntar = async () => {
       const r = await fetch('/api/cobros/cobro-automatico', { headers: await authHeader() }).catch(() => null);
       const c = r?.ok ? await r.json().catch(() => null) as { estado?: CobroDelEstudio } | null : null;
-      if (vivo && c?.estado) setLeido({ cuenta, estado: c.estado });
-    })();
-    return () => { vivo = false; };
+      if (vivo && c?.estado) { ultimo = c.estado; setLeido({ cuenta, estado: c.estado }); }
+    };
+    const alVolver = () => { if (document.visibilityState === 'visible' && ultimo && ultimo !== 'PUEDE') void preguntar(); };
+    void preguntar();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', alVolver); };
   }, [cuenta]);
   return leido && leido.cuenta === cuenta ? leido.estado : null;
 }

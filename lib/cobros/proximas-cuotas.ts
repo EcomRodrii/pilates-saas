@@ -94,11 +94,12 @@ function comoSeCobrara(
     sepa_mandate_id: pago.sepaMandateId ?? null,
   });
   if (p.estudioConStripe && pago.stripeCustomerId && metodo.ok) {
-    if (estudioNoPuedeCobrar(p.cobroDelEstudio)) return p.cobroDelEstudio === 'EN_PRUEBA' ? 'EN_PRUEBA' : 'STRIPE_NO_DEJA';
-    if (metodo.metodo === 'SEPA') return 'SOLA_DOMICILIACION';
     // El cobro es ese día por la mañana: si para entonces ya no vale, fallará.
     const momento = new Date(`${dia}T12:00:00Z`);
-    return caducaAntesDe({ expMes: pago.tarjetaExpMes ?? null, expAnio: pago.tarjetaExpAnio ?? null }, momento) ? 'TARJETA_CADUCA' : 'SOLA_TARJETA';
+    if (metodo.metodo === 'TARJETA'
+        && caducaAntesDe({ expMes: pago.tarjetaExpMes ?? null, expAnio: pago.tarjetaExpAnio ?? null }, momento)) return 'TARJETA_CADUCA';
+    if (estudioNoPuedeCobrar(p.cobroDelEstudio)) return p.cobroDelEstudio === 'EN_PRUEBA' ? 'EN_PRUEBA' : 'STRIPE_NO_DEJA';
+    return metodo.metodo === 'SEPA' ? 'SOLA_DOMICILIACION' : 'SOLA_TARJETA';
   }
   if (p.estudioHaceRemesas && p.tieneMandatoVigente(s.socioId)) return 'REMESA';
   return 'A_MANO';

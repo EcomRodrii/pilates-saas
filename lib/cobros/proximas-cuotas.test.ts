@@ -91,13 +91,13 @@ test('cada frase dice lo que va a pasar, también lo malo', () => {
   assert.match(textoComoSeCobrara('A_MANO', '1 nov'), /La cobras tú/);
 });
 
-test('si el estudio no puede cobrar ahora, ninguna «se cobra sola»; lo que cobra a mano o por el banco no cambia', () => {
+test('si el estudio no puede cobrar ahora, ninguna «se cobra sola»; la tarjeta que caduca, lo que cobra a mano y lo del banco no cambian', () => {
   const como = (cobroDelEstudio: Parameters<typeof proximasCuotas>[0]['cobroDelEstudio']) => Object.fromEntries(proximasCuotas({
     ...base, cobroDelEstudio, suscripciones: [cuota('tarjeta'), cuota('caduca'), cuota('remesa'), cuota('nada')],
     clienta: id => ({ activa: true, pago: id === 'caduca' ? { ...TARJETA, tarjetaExpMes: 10, tarjetaExpAnio: 2026 } : id === 'tarjeta' ? TARJETA : {} }),
   }).cuotas.map(c => [c.socioId, c.como]));
-  assert.deepEqual(como('NO_PUEDE'), { tarjeta: 'STRIPE_NO_DEJA', caduca: 'STRIPE_NO_DEJA', remesa: 'REMESA', nada: 'A_MANO' });
-  assert.deepEqual(como('EN_PRUEBA'), { tarjeta: 'EN_PRUEBA', caduca: 'EN_PRUEBA', remesa: 'REMESA', nada: 'A_MANO' });
+  assert.deepEqual(como('NO_PUEDE'), { tarjeta: 'STRIPE_NO_DEJA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' });
+  assert.deepEqual(como('EN_PRUEBA'), { tarjeta: 'EN_PRUEBA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' });
   for (const sinSaber of ['PUEDE', 'SIN_RESPUESTA', null, undefined] as const) {
     assert.deepEqual(como(sinSaber), { tarjeta: 'SOLA_TARJETA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' }, String(sinSaber));
   }
