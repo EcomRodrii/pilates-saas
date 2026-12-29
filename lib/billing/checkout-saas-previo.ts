@@ -67,7 +67,8 @@ export interface OfertaEnCheckout { cupon: string | null; toca: boolean }
 export type DecisionCheckoutPrevio =
   | { accion: 'bloquear'; motivo: 'suscripcion-viva' | 'pago-pendiente'; expirar: string[] }
   | { accion: 'reutilizar'; url?: string; secreto?: string; expirar: string[] }
-  | { accion: 'crear'; expirar: string[] };
+  /** `cuponHeredado`: el descuento ya canjeado de una sesión que se caduca para proteger el nombre fiscal. */
+  | { accion: 'crear'; expirar: string[]; cuponHeredado?: string };
 
 /** Con el primer pago aún cobrable. */
 export const aMedias = (s: SuscripcionPrevia) => s.status === 'incomplete' || s.primerPagoEnCurso === true;
@@ -113,7 +114,10 @@ export function decidirCheckoutPrevio(p: {
       ? { accion: 'reutilizar', secreto: elegida.secreto, expirar: otras }
       : { accion: 'reutilizar', url: elegida.url as string, expirar: otras };
   }
-  return { accion: 'crear', expirar: p.sesionesAbiertas.map(s => s.id) };
+  const cuponHeredado = p.protegeNombre
+    ? p.sesionesAbiertas.find(s => s.recogeNombre && s.cupon && s.cupon !== cuponDeOferta)?.cupon
+    : undefined;
+  return { accion: 'crear', expirar: p.sesionesAbiertas.map(s => s.id), ...(cuponHeredado ? { cuponHeredado } : {}) };
 }
 
 const cuponDe = (s: Stripe.Checkout.Session): string | undefined => {

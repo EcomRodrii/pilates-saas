@@ -120,3 +120,11 @@ test('un Checkout abierto que deja cambiar el nombre no se reutiliza si el fisca
   assert.equal(decidirCheckoutPrevio(base).accion, 'reutilizar');
   assert.deepEqual(decidirCheckoutPrevio({ ...base, protegeNombre: true }), { accion: 'crear', expirar: ['cs_1'] });
 });
+
+test('al caducar una sesión para proteger el nombre, el descuento ya canjeado no se pierde', () => {
+  const sesion = { id: 'cs_1', url: 'https://x', plan: 'BASE', recogeNombre: true as const, cupon: 'boost', conDescuento: true };
+  const base = { plan: 'BASE', suscripciones: [], hayDescuentoNuevo: false, sesionesAbiertas: [sesion], protegeNombre: true };
+  assert.deepEqual(decidirCheckoutPrevio(base), { accion: 'crear', expirar: ['cs_1'], cuponHeredado: 'boost' });
+  // La oferta de temporada no se hereda: la decide cada vez su plazo.
+  assert.deepEqual(decidirCheckoutPrevio({ ...base, oferta: { cupon: 'boost', toca: false } }), { accion: 'crear', expirar: ['cs_1'] });
+});

@@ -154,9 +154,11 @@ export async function POST(req: NextRequest) {
     ): Promise<NextResponse> => {
       const canjeadaEn = recompensa ? await canjearRecompensa(admin, recompensa) : null;
       const discounts = oferta ? [{ coupon: oferta }] : recompensa && canjeadaEn ? [{ coupon: recompensa.cupon }] : undefined;
+      // Una recompensa ya canjeada no se vuelve a leer: viaja con el cupón de la sesión que se ha caducado.
+      const conHeredado = discounts ?? (cuponHeredado ? [{ coupon: cuponHeredado }] : undefined);
       let session: Stripe.Checkout.Session;
       try {
-        session = await crear(discounts);
+        session = await crear(conHeredado);
       } catch (err) {
         if (recompensa && canjeadaEn) await devolverRecompensa(admin, recompensa, canjeadaEn);
         throw err;
@@ -173,6 +175,7 @@ export async function POST(req: NextRequest) {
     // Se sabe tras sincronizar el cliente del estudio (la rama de cadena no recoge nombre en la página de pago).
     let nombreSincronizado = true;
     let protegeNombre = false;
+    let cuponHeredado: string | undefined;
     async function checkoutPrevio(customerId: string): Promise<NextResponse | null> {
       const previo = await consultarCheckoutPrevio(
         stripe, customerId, clavePlan, Boolean(recompensa), incrustado,
@@ -194,6 +197,7 @@ export async function POST(req: NextRequest) {
           { status: 409 },
         );
       }
+      if (previo.accion === 'crear') cuponHeredado = previo.cuponHeredado;
       if (previo.accion === 'reutilizar') {
         return NextResponse.json(previo.secreto ? { clientSecret: previo.secreto } : { url: previo.url });
       }
