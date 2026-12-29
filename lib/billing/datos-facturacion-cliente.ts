@@ -110,8 +110,8 @@ export function protegeNombreFiscal(e: DatosFiscalesEstudio, nombreSincronizado 
  *
  * Con razón social en Tentare no se vuelve a pedir nombre ni NIF: Stripe solo
  * deja pedir el NIF con `customer_update.name: 'auto'`, y lo tecleado en la
- * página de pago SUSTITUYE el nombre fiscal (pasó: la factura salió a nombre
- * comercial). El NIF que haya en Tentare ya lo pone la sincronización.
+ * página de pago SUSTITUYE el nombre fiscal en la factura. El NIF que haya en
+ * Tentare ya lo pone la sincronización.
  */
 export function recogidaDatosFacturaCheckout(e: DatosFiscalesEstudio, nombreSincronizado = true) {
   if (protegeNombreFiscal(e, nombreSincronizado)) {
