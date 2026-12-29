@@ -15,7 +15,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CalendarClock, CalendarX, Check, Ellipsis, Minus, Pencil, QrCode, X } from 'lucide-react';
+import { Check, Ellipsis, Minus, Pencil, QrCode, X } from 'lucide-react';
 import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
@@ -195,20 +195,8 @@ export function ListaClase() {
         atras
         titulo={clase.tipo}
         sub={equipo && data.instructora && !puedeMover ? `${sub} · ${data.instructora.nombre}` : sub}
-        accion={puedeMover ? (
-          <>
-            <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
-              <CalendarClock aria-hidden size={22} />
-            </button>
-            {puedeCancelar && (
-              <button type="button" className="gm-icono" aria-label="Cancelar clase" onClick={() => setConfirmarCancelar(true)}>
-                <CalendarX aria-hidden size={22} />
-              </button>
-            )}
-          </>
-        ) : null}
       />
-      <div><EtiquetaEstado estado={tramo} /></div>
+      <div className="gm-estado-clase"><EtiquetaEstado estado={tramo} /></div>
       {puedeCompletar && (
         <button type="button" className="gm-boton gm-ancho" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación
@@ -217,12 +205,6 @@ export function ListaClase() {
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
-      {puedeMover && (
-        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
-          <Pencil aria-hidden size={18} />
-          Editar clase
-        </button>
-      )}
       {equipo && (tramo === 'en-curso' || tramo === 'finalizada') && (
         <p className="gm-aviso" role="status" data-testid="clase-sin-cambios">
           {tramo === 'finalizada' ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
@@ -354,6 +336,12 @@ export function ListaClase() {
         <AnadirPersona sesionId={sesionId} alApuntar={(texto) => { setHecho({ texto, error: false }); void refrescar(); }} />
       )}
 
+      {puedeMover && (
+        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
+          <Pencil aria-hidden size={18} />
+          Editar clase
+        </button>
+      )}
       {puedeAvisarBaja && (
         <div className="gm-accion-clase">
           <button type="button" className="gm-boton-secundario" data-peligro disabled={avisando} aria-haspopup="dialog" onClick={() => setNoPuedo(true)}>
@@ -394,6 +382,7 @@ export function ListaClase() {
             { texto: 'Tipo de clase', alElegir: () => setTipoNoSeCambia(true) },
             ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
             ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
+            ...(puedeCancelar ? [{ texto: 'Cancelar la clase', peligro: true, alElegir: () => setConfirmarCancelar(true) }] : []),
           ]}
         />
       )}

@@ -62,7 +62,7 @@ export function CajaValor({ valor, externo = false }: { valor: string | null; ex
   // Como Shopify: el valor va en gris, sin caja, y la flecha al final.
   if (shellNuevo) {
     return (
-      <span className="flex w-full shrink-0 items-center justify-between gap-2 text-[13px] text-muted-foreground sm:w-auto sm:max-w-[46%]">
+      <span className="flex w-full shrink-0 items-center justify-between gap-2 text-[13px] text-muted-foreground group-data-[sangre]/config:w-auto group-data-[sangre]/config:max-w-[46%] sm:w-auto sm:max-w-[46%]">
         <span className="truncate">{valor ?? 'Configurar'}</span>
         {externo
           ? <ArrowUpRight size={16} className="shrink-0" aria-hidden />

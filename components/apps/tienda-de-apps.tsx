@@ -121,7 +121,7 @@ export function TiendaDeApps() {
   // La tienda no se lista a sí misma como un módulo más.
   const modulos = useMemo(() => grupos.flatMap(g => g.modulos).filter(m => m.href !== '/apps'), [grupos]);
   const moduloActivo = (m: ModuloTuTentare) => m.fijo || (leido && estadoDe(m) !== 'fuera');
-  const integracionConectada = (a: AppDeTienda) => { const t = TIPO_DE_INTEGRACION[a.id]; return t ? integracionActiva(t) : false; };
+  const integracionConectada = (a: AppDeTienda) => { const t = TIPO_DE_INTEGRACION[a.id]; return t ? (t === 'STRIPE' ? !!studio?.stripeAccountId : integracionActiva(t)) : false; };
   const complementoActivo = (a: AppDeTienda) => !!a.addon && (!aparte || activosAddon.has(a.addon));
   const estaActiva = (a: AppDeTienda) => a.origen === 'complemento' ? complementoActivo(a) : a.origen === 'integracion' ? integracionConectada(a) : false;
 

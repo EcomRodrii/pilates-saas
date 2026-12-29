@@ -65,7 +65,8 @@ export function AnadirPersona({ sesionId, alApuntar }: { sesionId: string; alApu
     alApuntar(r.enEspera ? `${c.nombre} queda en lista de espera.` : `${c.nombre}, dentro.`);
   }
 
-  const clientes = resultado?.q === q ? resultado.clientes : undefined;
+  // Mientras llega la búsqueda nueva se deja la anterior: vaciar la lista en cada tecla la hacía saltar con el teclado abierto.
+  const clientes = resultado?.clientes;
   const fallo = resultado?.q === q && !resultado.clientes;
 
   return (

@@ -101,7 +101,7 @@ for (const { rol, pantallas } of ROLES) {
     expect(registro.escrituras).toEqual([{ ...por, accion: 'asistio' }, { ...por, accion: 'deshacer' }]);
 
     // 3. Lo que cada uno puede crear y cambiar.
-    for (const [ruta, boton] of [['clientes', 'Nuevo cliente'], ['clientes/s1', 'Editar'], ['agenda', 'Nueva clase'], ['clase/c-futura', 'Mover clase']] as const) {
+    for (const [ruta, boton] of [['clientes', 'Nuevo cliente'], ['clientes/s1', 'Editar'], ['agenda', 'Nueva clase'], ['clase/c-futura', 'Editar clase']] as const) {
       await abrir(page, ruta);
       const abre = page.getByRole('button', { name: boton, exact: true });
       if (!equipo) { await expect(abre, `${boton} es del equipo`).toHaveCount(0); continue; }
