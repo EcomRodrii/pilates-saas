@@ -67,7 +67,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo cambiar de plan más adelante?',
-    a: 'Sí, en los dos sentidos. Si bajas de plan, las funciones exclusivas del plan superior dejan de estar disponibles: por ejemplo, las varias sedes al dejar el plan Cadena.',
+    a: 'Sí, en los dos sentidos. Para bajar de plan, escríbenos a soporte@tentare.app. Si bajas de plan, las funciones exclusivas del plan superior dejan de estar disponibles: por ejemplo, las varias sedes al dejar el plan Cadena.',
   },
 ];
 

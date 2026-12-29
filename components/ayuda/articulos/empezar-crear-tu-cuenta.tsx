@@ -42,8 +42,9 @@ export default function Contenido() {
       <AyudaPaso numero={3} titulo="Mira con qué plan empiezas y dinos en qué te ayudamos">
         <p style={{ margin: '0 0 12px' }}>
           Empiezas en {PLAN_INFO.BASE.nombre}, gratis {LIMITES_GRATIS}. Si tu estudio pasa de ahí, sigues en el mismo
-          plan por {PRECIO_FOUNDING_PAGO} €/mes. Para cambiar de plan, entra desde la web en Configuración → Plan de Tentare y pulsa
-          «Cambiar plan»: no pierdes nada de lo que hayas configurado. En ese plan de pago, {COMPLEMENTOS_CORTO} van aparte, como complementos.
+          plan por {PRECIO_FOUNDING_PAGO} €/mes. Para subir de plan, entra desde la web en Configuración → Plan de Tentare y pulsa
+          «Cambiar plan»: no pierdes nada de lo que hayas configurado. Para bajar de plan,
+          escríbenos a soporte@tentare.app. En ese plan de pago, {COMPLEMENTOS_CORTO} van aparte, como complementos.
         </p>
         <p style={{ margin: '0 0 12px' }}>
           Después elige en qué te podemos ayudar. Con eso ordenamos lo que ves primero en tu panel. Puedes omitirlo.
