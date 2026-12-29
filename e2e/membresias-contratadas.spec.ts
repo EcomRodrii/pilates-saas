@@ -420,3 +420,20 @@ test.describe('Membresías › Clientas con plan en el móvil', () => {
     expect(ancho, 'nada se sale por la derecha').toBeLessThanOrEqual(390);
   });
 });
+
+// Con la pausa en marcha no se puede «pausar» ni «reanudar»: aun así se tiene que poder cambiar y terminar.
+for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) {
+  test(`${rol}: una pausa abierta se puede cambiar y terminar desde Contratadas`, async ({ page }) => {
+    // Registrado después que el comodín del arnés (Playwright resuelve al revés), y antes de abrir la fila que lo pide.
+    await montar(page, { rol });
+    await page.route('**/api/socios/soc-dora/pausa', (r) => json(r, {
+      pausas: [{ id: 'pau-dora', estado: 'ACTIVA', desde: '2026-01-01', vuelveEl: null, finalizadaEl: null, cuotaMensual: null, cobroAutomatico: false, cobrarDesde: '2026-01-01', creadaEn: '2026-01-01T08:00:00Z' }],
+      cuotaPorDefecto: null, conMetodo: false,
+    }));
+    await page.getByTestId('filtro-pausadas').click({ timeout: 30_000 });
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Dora Vidal' }).click();
+    const pausa = page.getByTestId('detalle-membresia').getByTestId('estado-pausa');
+    await expect(pausa.getByRole('button', { name: 'Cambiar' })).toBeVisible({ timeout: 30_000 });
+    await expect(pausa.getByRole('button', { name: 'Terminar pausa' })).toBeVisible();
+  });
+}
