@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { modoDeClave, entornoDespliegue, comprobarModoStripe, esClavePublicable } from './modo-stripe.ts';
+import { modoDeClave, entornoDespliegue, comprobarModoStripe, esClavePublicable, avisoDePruebaConClaveReal } from './modo-stripe.ts';
 
 const env = (o: Record<string, string | undefined>) => o as NodeJS.ProcessEnv;
 
@@ -118,4 +118,11 @@ test('esClavePublicable: no confunde el centinela de "sin configurar"', () => {
   // `sk_test_XXXX` significa "sin configurar" (ver cabecera de este módulo), y
   // sigue siendo secreta: al navegador no va.
   assert.equal(esClavePublicable('sk_test_XXXX'), false);
+});
+
+test('los avisos de modo prueba solo se descartan con clave real', () => {
+  assert.equal(avisoDePruebaConClaveReal('sk_live_51abc', false), true);
+  assert.equal(avisoDePruebaConClaveReal('sk_live_51abc', true), false);
+  assert.equal(avisoDePruebaConClaveReal('sk_test_51abc', false), false);
+  assert.equal(avisoDePruebaConClaveReal('sk_live_51abc', undefined), false);
 });
