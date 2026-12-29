@@ -3259,9 +3259,9 @@ export interface RowSupresiones {
   origen: string;
   terceros_pendientes: any;
   reaplicada_en: string | null;
-  // migr 20261227130000.
+  // migr 20261229140000.
   terceros_verificados_en: string | null;
-  // migr 20261227130000.
+  // migr 20261229140000.
   correo_comprobado_en: string | null;
 }
 
