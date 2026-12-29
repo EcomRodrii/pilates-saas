@@ -118,3 +118,26 @@ test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha compl
   await page.goBack();
   await expect(bono).toBeVisible({ timeout: 60_000 });
 });
+
+for (const alcance of ['serie', 'toda']) {
+  test(`cancelar la serie desde el móvil (${alcance}): abre su confirmación y no cancela nada solo`, async ({ page }) => {
+    await montarPanel(page);
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    const fila = (id: string, dias: number) => {
+      const inicio = new Date(Date.now() + dias * 86_400_000);
+      return { id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-reformer', sala_id: null, instructor_id: null, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 3_000_000).toISOString(), aforo_maximo: 8, cancelada: false, notas: null, serie_id: 'serie-1' };
+    };
+    const escrituras: string[] = [];
+    // Después de montar: registrado antes, ganaría el comodín del arnés.
+    await page.route('**/rest/v1/sesiones**', (r) => {
+      if (r.request().method() !== 'GET') escrituras.push(r.request().method());
+      return r.fulfill({ contentType: 'application/json', body: JSON.stringify([fila('s-1', 2), fila('s-2', 9)]) });
+    });
+    await page.goto(`/calendario?sesion=s-2&completo=1&cancelar=${alcance}`);
+    const pregunta = page.getByRole('dialog', { name: alcance === 'toda' ? '¿Cancelar 2 clases de esta serie?' : '¿Cancelar la próxima clase de esta serie?' });
+    await expect(pregunta).toBeVisible({ timeout: 60_000 });
+    await cabeDeLado(page, `cancelar ${alcance}`);
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/paridad-cancelar-${alcance}.png` });
+    expect(escrituras).toEqual([]);
+  });
+}

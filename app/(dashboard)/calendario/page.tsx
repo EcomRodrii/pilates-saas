@@ -734,10 +734,13 @@ export default function Calendario() {
   // `&editar=1` se lee AQUÍ, junto a `sesion`: con las clases ya cargadas, el efecto de abajo limpia la URL en el
   // mismo commit y quien la leyera después no encontraría nada.
   const editarPendiente = useRef(false);
+  /** `&cancelar=serie` (esta y las siguientes) o `&cancelar=toda`: abre su confirmación, igual que «⋯». */
+  const cancelarPendiente = useRef<string | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     saltoPendiente.current = q.get('sesion');
     editarPendiente.current = q.get('editar') === '1';
+    cancelarPendiente.current = q.get('cancelar');
   }, []);
   useEffect(() => {
     const id = saltoPendiente.current;
@@ -1503,6 +1506,16 @@ export default function Calendario() {
     r => idsACancelar.has(r.sesionId) && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'),
   );
   const apuntadasACancelar = reservasACancelar.length;
+
+  // Desde la clase de Manager: solo abre la confirmación de siempre; no cancela nada sin que se confirme.
+  useEffect(() => {
+    const alcance = cancelarPendiente.current;
+    if (!alcance || !sesionActual?.serieId || esInstructorTop) return;
+    cancelarPendiente.current = null;
+    const desde = alcance === 'toda' ? primeraPorDarId : sesionActual.id;
+    if (desde && sesionesSerieRestantes.length + todaLaSerie.length > 0) setCancelarSerieDesdeId(desde);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- manda la llegada de la clase; el resto se calcula con ella.
+  }, [sesionActual?.id]);
 
   async function cancelarSesion() {
     if (!sesionId) return;
