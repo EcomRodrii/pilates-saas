@@ -1362,7 +1362,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const aLaVista = new Set([principalMovil?.texto, ...(socio.email ? ['Escribirle un correo'] : [])]);
   const deContacto: LucideIcon[] = [MessagesSquare, Bell, Smartphone, ShieldCheck];
   const deDinero: LucideIcon[] = [CircleDollarSign, Plus];
-  const restoMenu = menu.filter(a => !aLaVista.has(a.texto));
+  // Si asignar plan ya es el botón principal, no se repite en la hoja ni con «Gestionar».
+  const asignarArriba = principalMovil?.icono === CircleDollarSign;
+  const restoMenu = menu.filter(a => !aLaVista.has(a.texto) && !(asignarArriba && a.icono === CircleDollarSign));
   const gruposMovil = [
     { titulo: 'Clases', acciones: reservaPermitida && socio.activo !== false && principalMovil?.icono !== CalendarPlus
       ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : [] },
@@ -1417,7 +1419,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {aviso && !seccionNueva && (
+        {aviso && (!seccionNueva || fichaMovil) && (
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
@@ -1648,7 +1650,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
           {enResumenNuevo && !fichaMovil && resumenNuevo}
-          {fichaMovil && activeTab === 'historia' && actividad}
+          {fichaMovil && activeTab !== 'resumen' && avisos}
+          {fichaMovil && panelNuevo && activeTab === 'historia' && actividad}
           {fichaMovil && activeTab === 'resumen' && (
             <FichaMovil
               avatar={
@@ -1665,7 +1668,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               alertas={alertas}
               resumen={celdasNuevas}
               plan={planNuevo}
-              gestionar={puedeCobrar ? `/clientas/${id}?vista=bonos` : null}
+              gestionar={puedeCobrar && !asignarArriba ? `/clientas/${id}?vista=bonos` : null}
               avisosPlan={avisosPlan}
               proximas={proximasFicha}
               secciones={seccionesMovil}
@@ -2003,7 +2006,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </div>
           )}
 
-          {activeTab === 'historia' && !panelNuevo && !fichaMovil && (
+          {activeTab === 'historia' && !panelNuevo && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {gruposHistoria.map(g => (

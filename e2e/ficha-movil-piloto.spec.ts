@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // La ficha completa del cliente en el teléfono (piloto): la nueva en el estudio piloto, la de siempre en los demás (es
@@ -12,7 +12,7 @@ test.use({
   viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
 });
 
-async function abrir(page: Page, studioId: string) {
+async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   await montar(page);
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
@@ -22,6 +22,7 @@ async function abrir(page: Page, studioId: string) {
   page.on('request', (r) => {
     if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|notas)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
+  await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
   await ir(page, 'clientas/soc-1?completo=1');
   await expect(page.getByRole('heading', { name: /María García Fernández/ }).first()).toBeVisible({ timeout: 60_000 });
   return escrituras;
@@ -75,3 +76,21 @@ test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page })
   await expect(page.getByTestId('ficha-cliente')).toBeVisible();
   await fotos(page, 'antes-ficha');
 });
+
+// La ficha nueva no reparte permisos: cada rol ve lo que ya veía.
+for (const c of [
+  { rol: 'RECEPCION', secciones: ['Pagos'], sin: ['Salud'], acciones: ['Anotar un cobro', 'Dar de baja'], nunca: ['Borrar sus datos'] },
+  { rol: 'MANAGER', secciones: ['Documentos'], sin: ['Pagos', 'Salud'], acciones: ['Editar sus datos', 'Dar de baja'], nunca: ['Anotar un cobro', 'Borrar sus datos'] },
+]) {
+  test(`por rol (${c.rol}): ni más ni menos que antes`, async ({ page }) => {
+    await abrir(page, 'studio-1', c.rol);
+    const secciones = page.getByRole('navigation', { name: 'Secciones de la ficha' });
+    for (const n of c.secciones) await expect(secciones.getByRole('button', { name: n })).toBeVisible();
+    for (const n of c.sin) await expect(secciones.getByRole('button', { name: n })).toHaveCount(0);
+    if (c.rol === 'MANAGER') await expect(page.getByRole('link', { name: 'Gestionar bono o cuota' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Más acciones' }).tap();
+    const hoja = page.getByRole('dialog', { name: 'Más acciones' });
+    for (const n of c.acciones) await expect(hoja.getByRole('button', { name: n })).toBeVisible();
+    for (const n of c.nunca) await expect(hoja.getByRole('button', { name: n })).toHaveCount(0);
+  });
+}
