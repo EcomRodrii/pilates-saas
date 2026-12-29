@@ -100,7 +100,7 @@ test('baja sin BSUID: se retiran los vínculos de las fichas con ese número, so
 });
 
 test('el enlace de pago deja de servir tras la baja o si la ficha sale de la lista', async () => {
-  const enlace = { id: 'p1', studio_id: 'e', socio_id: 'ana', sesion_id: 's', plan_id: 'pl', importe_centimos: 100, contacto_ref: `tel:${TEL}`, expira_en: hace(-1) };
+  const enlace = { id: 'p1', studio_id: 'e', socio_id: 'ana', sesion_id: 's', plan_id: 'pl', importe_centimos: 100, contacto_ref: 'bsuid:ES.ana', expira_en: hace(-1) };
   const abre = async (identidades: Fila[]) => {
     const base = falso(identidades, [ficha('ana')]) as unknown as { from: (t: string) => unknown };
     const q = { select: () => q, eq: () => q, maybeSingle: () => Promise.resolve({ data: enlace, error: null }) };
@@ -108,6 +108,7 @@ test('el enlace de pago deja de servir tras la baja o si la ficha sale de la lis
   };
   assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), true);
   assert.equal(await abre([]), false);
+  assert.equal(await abre([fila('bsuid:ES.otra', 'ana')]), false, 'otro vínculo de la misma ficha no reabre un enlace dado de baja');
   const lista = process.env.WHATSAPP_VINCULACION_FICHAS;
   process.env.WHATSAPP_VINCULACION_FICHAS = 'berta';
   assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), false);

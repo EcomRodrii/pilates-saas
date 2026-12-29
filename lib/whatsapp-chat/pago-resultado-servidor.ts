@@ -22,7 +22,7 @@ export async function notificarResultadoPagoWhatsApp(admin: SupabaseClient, p: {
       .select('id, studio_id, socio_id, sesion_id, contacto_ref, notificado_en')
       .eq('id', p.enlaceId).eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('sesion_id', p.sesionId).maybeSingle();
     if (!e || e.notificado_en) return;
-    if (!(await sigueVinculada(admin, p.studioId, p.socioId))) return;
+    if (!(await sigueVinculada(admin, p.studioId, p.socioId, e.contacto_ref as string))) return;
     const cfg = await dbGetIntegracionConfig(p.studioId, 'WHATSAPP');
     const wa = whatsappDelEstudio(cfg);
     if (!wa || !reservasWhatsappActivas(wa, p.studioId)) return;

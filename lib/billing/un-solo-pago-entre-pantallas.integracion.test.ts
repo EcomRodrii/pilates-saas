@@ -491,7 +491,7 @@ test('⚠️ P0 · por el enlace de WhatsApp: cierra lo que empezó con su ficha
   for (const primera of ['tarjeta', 'Bizum'] as const) {
     for (const [suyo, cuerpo] of [[true, socia], [false, aqui]] as const) {
       const e = escena(true);
-      e.db.tablas.whatsapp_identidades = [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion' }];
+      e.db.tablas.whatsapp_identidades = [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion', contacto_ref: 'c-1' }];
       e.db.tablas.whatsapp_enlaces_pago = [{
         id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: CLASE, plan_id: 'suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token),
       }];

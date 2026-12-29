@@ -1149,7 +1149,7 @@ async function bonoConFicha(o: { socioEmail?: string; emailFicha?: string; enlac
       ...(o.enlace ? {
         sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
         plan_tipos_clase: [],
-        whatsapp_identidades: [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion' }],
+        whatsapp_identidades: [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion', contacto_ref: 'c-1' }],
         whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-bono', importe_centimos: 9000, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
       } : {}),
     },
@@ -1195,7 +1195,7 @@ async function enlaceDeClase() {
       planes_tarifa: PLANES.map(x => (x.id === 'plan-suelta' ? { ...x, tipo: 'PUNTUAL' } : x)),
       sesiones: [{ id: 'ses-wa', studio_id: STUDIO, inicio: new Date(Date.now() + 86_400_000).toISOString(), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null, capacidad: 10 }],
       plan_tipos_clase: [],
-      whatsapp_identidades: [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion' }],
+      whatsapp_identidades: [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion', contacto_ref: 'c-1' }],
       whatsapp_enlaces_pago: [{ id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: 'ses-wa', plan_id: 'plan-suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token) }],
     },
     { email: 'mal@example.com' },

@@ -3,11 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { hashToken, TOKEN_VALIDO } from './enlaces.ts';
 import { fichaVerificada } from './interruptor.ts';
 
-/** La ficha sigue unida a un WhatsApp y en la lista de verificadas: tras la baja, sus enlaces dejan de servir. */
-export async function sigueVinculada(admin: SupabaseClient, studioId: string, socioId: string): Promise<boolean> {
+/** El WhatsApp que pidió el enlace sigue unido a esa ficha, y ella en la lista de verificadas. */
+export async function sigueVinculada(admin: SupabaseClient, studioId: string, socioId: string, contactoRef: string): Promise<boolean> {
   if (!fichaVerificada(process.env.WHATSAPP_VINCULACION_FICHAS, socioId)) return false;
   const { data, error } = await admin.from('whatsapp_identidades').select('origen')
-    .eq('studio_id', studioId).eq('socio_id', socioId).eq('origen', 'vinculacion').limit(1);
+    .eq('studio_id', studioId).eq('socio_id', socioId).eq('contacto_ref', contactoRef).eq('origen', 'vinculacion').limit(1);
   if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
   return !!data?.length;
 }
@@ -34,7 +34,7 @@ export async function resolverEnlacePago(admin: SupabaseClient, token: unknown):
   // La ficha tiene que seguir viva en ese estudio (suprimida = el enlace deja de servir).
   const { data: ficha } = await admin.from('socios').select('id').eq('id', data.socio_id as string)
     .eq('studio_id', data.studio_id as string).is('borrado_en', null).maybeSingle();
-  if (!ficha || !(await sigueVinculada(admin, data.studio_id as string, data.socio_id as string))) return { ok: false, motivo: 'no-existe' };
+  if (!ficha || !(await sigueVinculada(admin, data.studio_id as string, data.socio_id as string, data.contacto_ref as string))) return { ok: false, motivo: 'no-existe' };
   return {
     ok: true,
     enlace: {

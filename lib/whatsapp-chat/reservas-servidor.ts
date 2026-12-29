@@ -236,7 +236,8 @@ async function ofrecerPago(admin: SupabaseClient, c: { studioId: string; socia: 
   const expira = expiraEn(Date.now(), MINUTOS_ENLACE_PAGO);
   const { error } = await admin.from('whatsapp_enlaces_pago').insert({
     id: `wp-${uid()}`, studio_id: c.studioId, socio_id: c.socia.id, sesion_id: sesionId, plan_id: plan.id,
-    contacto_ref: c.contacto.ref, token_hash: hashToken(token), importe_centimos: importeCentimos, expira_en: expira.toISOString(),
+    // El mismo identificador que se unió a la ficha: tras su baja, este enlace deja de valer aunque queden otros vínculos.
+    contacto_ref: c.contacto.bsuid ? refBsuid(c.contacto.bsuid) : c.contacto.ref, token_hash: hashToken(token), importe_centimos: importeCentimos, expira_en: expira.toISOString(),
   });
   if (error) throw new Error(`whatsapp: enlace de pago: ${error.message}`);
   return { tipo: 'enlace', url: urlAbsoluta(c.baseUrl, rutaPagar(token)), importeCentimos, expira };
