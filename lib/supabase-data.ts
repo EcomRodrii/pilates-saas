@@ -5309,6 +5309,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('nombre' in changes) db.nombre = changes.nombre;
   if ('nif' in changes) db.nif = changes.nif;
   if ('razonSocial' in changes) db.razon_social = changes.razonSocial;
+  if ('facturaMuestraNombreComercial' in changes) db.factura_muestra_nombre_comercial = changes.facturaMuestraNombreComercial;
   if ('direccion' in changes) db.direccion = changes.direccion;
   if ('ciudad' in changes) db.ciudad = changes.ciudad;
   if ('codigoPostal' in changes) db.codigo_postal = changes.codigoPostal;
@@ -5718,6 +5719,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     nombre: r.nombre,
     nif: r.nif,
     razonSocial: r.razon_social,
+    facturaMuestraNombreComercial: r.factura_muestra_nombre_comercial === true,
     direccion: r.direccion,
     ciudad: r.ciudad,
     descripcion: r.descripcion ?? null,

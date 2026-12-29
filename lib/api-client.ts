@@ -1698,6 +1698,15 @@ export async function gestionarSuscripcion(flujo?: 'metodo_pago'): Promise<{ url
   }
 }
 
+/** Lleva los datos fiscales guardados a las próximas facturas de la suscripción. `false` si no se pudo. */
+export async function actualizarDatosFacturaTentare(): Promise<boolean> {
+  try {
+    return (await fetch('/api/billing/datos-factura', { method: 'POST', headers: { ...(await authHeader()) } })).ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Activa o quita un complemento de Founding (una línea más de la suscripción de
  * Stripe). Devuelve los complementos que hay DE VERDAD tras el cambio.

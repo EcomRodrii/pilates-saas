@@ -2,6 +2,9 @@
 
 import { cn } from '@/lib/utils';
 import { nifValido } from '@/lib/nif';
+import { useStudio } from '@/lib/studio-context';
+import { actualizarDatosFacturaTentare } from '@/lib/api-client';
+import { nombreComercialEnFactura, nombreFacturacion } from '@/lib/billing/datos-facturacion-cliente';
 import type { Studio } from '@/lib/types';
 import { inputCls } from '@/components/configuracion/estilos';
 import { BarraGuardar } from '@/components/configuracion/shell/barra-guardar';
@@ -22,6 +25,7 @@ type DatosFiscalesForm = {
   nif: string;
   /** Como texto porque es el valor del `<select>`; se guarda como número. */
   ivaPorDefecto: string;
+  facturaMuestraNombreComercial: boolean;
 };
 
 function aFormulario(s: Studio | null): DatosFiscalesForm {
@@ -29,6 +33,7 @@ function aFormulario(s: Studio | null): DatosFiscalesForm {
     razonSocial: s?.razonSocial ?? '',
     nif: s?.nif ?? '',
     ivaPorDefecto: String(s?.ivaPorDefecto ?? 21),
+    facturaMuestraNombreComercial: s?.facturaMuestraNombreComercial ?? false,
   };
 }
 
@@ -39,6 +44,13 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
 
   const nifInvalido = form.nif.trim() !== '' && !nifValido(form.nif);
   const cambiaIva = form.ivaPorDefecto !== base.ivaPorDefecto;
+  const { studio } = useStudio();
+  const enFactura = {
+    nombre: studio?.nombre ?? null,
+    razon_social: form.razonSocial,
+    factura_muestra_nombre_comercial: form.facturaMuestraNombreComercial,
+  };
+  const comercialEnFactura = nombreComercialEnFactura(enFactura);
 
   async function alGuardar(): Promise<string | null> {
     const res = await guardar({
@@ -46,10 +58,12 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
       nif: form.nif,
       // Lo lee el TPV (app/api/pos/catalogo) y el desglose de cada factura nueva.
       ivaPorDefecto: Number(form.ivaPorDefecto),
+      facturaMuestraNombreComercial: form.facturaMuestraNombreComercial,
     }, null);
     if (!res) return 'Ya se estaba guardando';
     if (!res.ok) return res.error;
-    onGuardado('Datos fiscales guardados');
+    const enTentare = await actualizarDatosFacturaTentare();
+    onGuardado(enTentare ? 'Datos fiscales guardados' : 'Guardado. La factura de tu suscripción aún no se ha actualizado: vuelve a guardar más tarde');
     return null;
   }
 
@@ -86,6 +100,25 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
             </select>
           )}
         </Campo>
+        <div className="rounded-xl border border-border p-4">
+          <p className="text-sm font-semibold">En las facturas de tu suscripción a Tentare</p>
+          <label className="mt-2 flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={form.facturaMuestraNombreComercial}
+              disabled={!form.razonSocial.trim()}
+              onChange={e => { const v = e.target.checked; setForm(f => ({ ...f, facturaMuestraNombreComercial: v })); }} />
+            Mostrar también el nombre comercial
+          </label>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs" aria-label="Vista previa de la factura">
+            <dt className="text-muted-foreground">Facturado a</dt><dd className="font-medium">{nombreFacturacion(enFactura) ?? '—'}</dd>
+            {comercialEnFactura && <><dt className="text-muted-foreground">Nombre comercial</dt><dd>{comercialEnFactura}</dd></>}
+            <dt className="text-muted-foreground">NIF</dt><dd>{form.nif.trim() || 'Falta'}</dd>
+          </dl>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {form.razonSocial.trim()
+              ? 'El nombre fiscal sale siempre. Vale para las próximas facturas; las ya emitidas no cambian.'
+              : 'Pon tu razón social: sin ella la factura puede salir a tu nombre comercial.'}
+          </p>
+        </div>
       </div>
       <BarraGuardar
         seccion="cobros"

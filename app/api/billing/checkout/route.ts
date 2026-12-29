@@ -1,4 +1,4 @@
-import { nombreFacturacion, sincronizarClienteFacturacion, RECOGIDA_DATOS_FACTURA_CHECKOUT } from '@/lib/billing/datos-facturacion-cliente';
+import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout } from '@/lib/billing/datos-facturacion-cliente';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   const regimenAddons = complementosALaVenta(intervalo);
 
   const { data: studio } = await admin
-    .from('studios').select('id, nombre, razon_social, nif, email, cadena_id, stripe_customer_id, subscription_id, subscription_status, owner_auth_user_id, creado_en')
+    .from('studios').select('*') // `*`: la preferencia de la factura no rompe el pago si la migración aún no está
     .eq('id', sesion.studioId).single();
   if (!studio) return NextResponse.json({ error: 'Estudio no encontrado' }, { status: 404 });
 
@@ -438,7 +438,7 @@ export async function POST(req: NextRequest) {
         // En la página de Stripe siguen todos los de la cuenta.
         ? { ui_mode: 'elements' as const, payment_method_types: ['card' as const], return_url: `${appUrl}/suscripcion?suscripcion=ok` }
         // En la página de Stripe, quien paga puede indicar empresa y NIF, y se guardan en el cliente.
-        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...RECOGIDA_DATOS_FACTURA_CHECKOUT }),
+        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...recogidaDatosFacturaCheckout(studio) }),
       locale: 'es',
       // La pantalla incrustada no tiene casilla de código: se canjea en la página de Stripe.
       ...(discounts ? { discounts } : incrustado ? {} : { allow_promotion_codes: true }),
