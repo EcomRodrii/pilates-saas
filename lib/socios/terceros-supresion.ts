@@ -89,13 +89,38 @@ export function estadoSupresion(
   return pendientes.length > 0 || !anotado ? 'INDETERMINADA' : 'VERIFICADA';
 }
 
+/** Motivos que repetir no arregla: ese cliente de Stripe no se borra solo, lo mira una persona. */
+export const MOTIVO_NO_CONSTA_SUYO = 'No consta que este cliente de Stripe sea suyo: revísalo a mano';
+export const MOTIVO_EN_OTRA_FICHA = 'El cliente de Stripe figura también en otra ficha';
+
+/**
+ * Quita las compras anotadas cuyo pago está cancelado o caducado SIN cobro: no hay nada que revisar. `sinCobro` solo
+ * dice `true` si Stripe lo confirma; ante duda o error se queda.
+ */
+export async function quitarSinCobro<T extends { ref?: string }>(
+  pendientes: readonly T[], sinCobro: (ref: string) => Promise<boolean>,
+): Promise<T[]> {
+  const quedan: T[] = [];
+  for (const p of pendientes) {
+    const ref = p.ref?.match(/^(?:compra|sin-verificar):((?:pi|cs)_\w+)$/)?.[1];
+    if (!ref || !await sinCobro(ref).catch(() => false)) quedan.push(p);
+  }
+  return quedan;
+}
+
 /** Texto para el panel. Sin ids: a la propietaria le basta con saber QUÉ falta. */
 export function avisoPendientes(
   pendientes: readonly (Pick<TerceroPendiente, 'tercero'> & { ref?: string })[],
 ): string | null {
   if (pendientes.length === 0) return null;
   if (pendientes.every(noVerificable)) return AVISO_INDETERMINADA;
-  const partes = new Set(pendientes.map(p =>
+  // Una compra por revisar no es una ficha de cliente sin borrar: no se dice lo que no es.
+  const porBorrar = pendientes.filter(p => p.tercero !== 'stripe_customer' || (!noVerificable(p) && !p.ref?.startsWith('compra:') && p.ref !== ''));
+  if (porBorrar.length === 0) {
+    return 'Los datos del cliente se han borrado del estudio, pero quedan compras suyas por revisar en Stripe. '
+      + 'No cuenta como supresión verificada.';
+  }
+  const partes = new Set(porBorrar.map(p =>
     p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe' : 'su cuenta de acceso'));
   return `Los datos del cliente se han borrado del estudio, pero ${[...partes].join(' y ')} `
     + 'no se ha podido borrar todavía. Queda registrado para completarlo; si persiste, escríbenos a soporte.';

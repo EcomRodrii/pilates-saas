@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supresionConEvidencia } from '@/lib/socios/clientes-stripe-socia';
+import { cierreConConstancia, supresionConEvidencia } from '@/lib/socios/clientes-stripe-socia';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { puedeGestionarClientas } from '@/lib/permisos-reglas';
+import { puedeBorrarDatosClienta, puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { mapSolicitudDerechos, validarCierreSolicitud } from '@/lib/socios/solicitudes-derechos';
 
@@ -77,7 +77,7 @@ export async function PATCH(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
-  const body = (await req.json().catch(() => null)) as { id?: unknown; accion?: unknown; nota?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { id?: unknown; accion?: unknown; nota?: unknown; constancia?: unknown } | null;
   if (typeof body?.id !== 'string' || !body.id) return errorPeticion('Falta la solicitud.');
 
   // El estudio sale de la sesión, nunca del cuerpo.
@@ -94,6 +94,7 @@ export async function PATCH(req: NextRequest) {
   const cierre = validarCierreSolicitud(body, solicitud, !!socia?.borrado_en);
   if (!cierre.ok) return NextResponse.json({ error: cierre.error }, { status: cierre.status });
 
+  let nota = cierre.nota;
   // Una supresión con terceros sin borrar no está atendida: no se puede dar por resuelta.
   if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
     const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en, terceros_verificados_en')
@@ -101,14 +102,25 @@ export async function PATCH(req: NextRequest) {
     if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
     // Sin constancia de la supresión no se resuelve; para retención legal está «rechazar», con su nota.
     if (!supresionConEvidencia(supresion)) {
-      return NextResponse.json({ error: 'No consta que su supresión esté terminada. Repite la eliminación o revísalo antes de cerrar la solicitud.' }, { status: 409 });
+      // Con constancia: solo la propietaria, explicando qué ha comprobado, y sin darla por verificada.
+      if (body.constancia !== true || !cierreConConstancia(supresion)) {
+        return NextResponse.json({
+          error: 'No consta que su supresión esté terminada. Repite la eliminación o revísalo antes de cerrar la solicitud.',
+          admiteConstancia: cierreConConstancia(supresion) && puedeBorrarDatosClienta(sesion.rol),
+        }, { status: 409 });
+      }
+      if (!puedeBorrarDatosClienta(sesion.rol)) {
+        return NextResponse.json({ error: 'Solo la propietaria puede cerrarla dejando constancia.' }, { status: 403 });
+      }
+      if (!nota || nota.length < 30) return errorPeticion('Explica qué has comprobado y qué no se ha podido comprobar (al menos 30 caracteres).');
+      nota = `Cerrada sin verificar del todo en Stripe. ${nota}`;
     }
   }
 
   // Compare-and-set sobre `estado = 'pendiente'`: si otra persona la cerró a la
   // vez, no se pisa su decisión.
   const { data: cerrada, error: eCerrar } = await admin.from('solicitudes_derechos')
-    .update({ estado: cierre.estado, nota: cierre.nota, resuelta_en: new Date().toISOString(), resuelta_por: sesion.userId })
+    .update({ estado: cierre.estado, nota, resuelta_en: new Date().toISOString(), resuelta_por: sesion.userId })
     .eq('id', solicitud.id).eq('studio_id', sesion.studioId).eq('estado', 'pendiente')
     .select(COLUMNAS).maybeSingle();
   if (eCerrar) return errorInterno('socios/solicitudes-derechos:PATCH:cerrar', eCerrar);

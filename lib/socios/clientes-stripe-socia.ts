@@ -1,3 +1,4 @@
+import { MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO } from './terceros-supresion.ts';
 // Qué clientes de Stripe tiene UNA socia (art. 17). El Checkout crea uno por compra y la ficha solo guarda el último.
 // Solo se sacan de registros del propio estudio (su ficha y los pagos de SUS recibos), nunca buscando por correo:
 // así no se borra el cliente de otra persona ni de otro estudio. Los recibos se conservan (obligación fiscal), de
@@ -68,4 +69,17 @@ export function supresionConEvidencia(
 ): boolean {
   return !!fila?.ejecutada_en && !!fila.terceros_verificados_en
     && Array.isArray(fila.terceros_pendientes) && fila.terceros_pendientes.length === 0;
+}
+
+/**
+ * Cerrar una solicitud dejando constancia, cuando lo que queda no se puede terminar repitiendo (compras sin atribuir,
+ * fichas de Stripe que se revisan a mano). No la da por verificada: lo pendiente sigue anotado. Lo que sí se puede
+ * reintentar (su cuenta de acceso o un cliente de Stripe que falló al borrar) sigue bloqueando.
+ */
+export function cierreConConstancia(
+  fila: { ejecutada_en?: unknown; terceros_pendientes?: unknown } | null | undefined,
+): boolean {
+  if (!fila?.ejecutada_en || !Array.isArray(fila.terceros_pendientes)) return false;
+  return (fila.terceros_pendientes as TerceroPendiente[]).every((p) => p.tercero === 'stripe_customer'
+    && (!p.ref?.startsWith('cus_') || p.motivo === MOTIVO_NO_CONSTA_SUYO || p.motivo === MOTIVO_EN_OTRA_FICHA));
 }
