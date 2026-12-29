@@ -69,7 +69,7 @@ import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apert
 import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import { caducaAntesDeLaClase, cicloInicialDe } from '@/lib/bono-logic';
-import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
+import { CODIGO_PLAN_NO_DISPONIBLE, rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Fase 3 del "Booking Experience Engine" — checkout embebido dentro del widget
 // (Modo B): sustituye `stripe.checkout.sessions.create()` (redirect de página
@@ -346,11 +346,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     return conCorsWidget(req, NextResponse.json({ error: 'Ese plan no pertenece a este estudio' }, { status: 403 }));
   }
   if (!plan.activo) {
-    return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible' }, { status: 409 }));
+    return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible', codigo: CODIGO_PLAN_NO_DISPONIBLE }, { status: 409 }));
   }
   const sinVenta = await rechazoDeVenta(admin, body.studioId, body.planId);
   if (sinVenta) {
-    return conCorsWidget(req, NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status }));
+    return conCorsWidget(req, NextResponse.json({ error: sinVenta.error, codigo: sinVenta.codigo }, { status: sinVenta.status }));
   }
   // ¿Este pago autoriza cargos futuros? Solo MENSUAL (renovación automática).
   // El CHECK de planes_tarifa garantiza que `tipo` es uno de los tres valores.

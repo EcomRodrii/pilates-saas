@@ -5,6 +5,7 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { Suspense, useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 
+import { sigueALaVenta, YA_NO_SE_VENDE } from '@/lib/student/comprar';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { catalogo } from '@/lib/student/catalogo';
@@ -135,17 +136,29 @@ function Comprar() {
     };
   }, [estudio.slug, estudio.id, para]);
 
-  const { data, estado, reintentar } = useAsync(cargar);
+  const { data, estado, reintentar, refrescar } = useAsync(cargar);
+  // Lo que el servidor ha dicho, con la tienda abierta, que ya no se vende. Se quita ya, y la tienda se vuelve a leer UNA vez.
+  const [retirados, setRetirados] = useState<ReadonlySet<string>>(new Set());
+  const retirar = useCallback((planId: string) => {
+    setRetirados((r) => new Set(r).add(planId));
+    invalidarCatalogo(estudio.slug);
+    void refrescar();
+  }, [estudio.slug, refrescar]);
+  // Al elegirlo se pregunta si sigue a la venta: solo un bono combinado, que es lo único cuya venta se cierra de golpe.
+  const revalidar = async (p: ProductoTienda) => {
+    if (combinado(p) && (await sigueALaVenta(estudio.id, p.id)) === false) retirar(p.id);
+  };
 
   const claseDestino = data?.clase ?? null;
   const filtrando = !!claseDestino && !verTodo;
-  const productos = (data?.productos ?? []).filter((p) => !filtrando || claseDestino!.planIds.has(p.id));
+  const productos = (data?.productos ?? []).filter((p) => !retirados.has(p.id) && (!filtrando || claseDestino!.planIds.has(p.id)));
   const nombresTipo = data?.nombresTipo ?? new Map<string, string>();
   const familias = (['suscripcion', 'bono', 'suelta', 'servicio', 'producto'] as FamiliaProducto[])
     .map((f) => ({ familia: f, items: productos.filter((p) => p.familia === f) }))
     .filter((g) => g.items.length > 0);
 
   const comprar = (p: ProductoTienda) => {
+      void revalidar(p);
       if (p.familia === 'servicio') {
         // A la pestaña que SÍ contiene servicios de cita. El ancla
         // `#bonos-membresias` solo pinta planes de tarifa y no
@@ -191,7 +204,7 @@ function Comprar() {
                   </>
                 )}
               </div>
-              {textoBotonCompra(detalle) && (
+              {retirados.has(detalle.id) ? <p role="alert" className="note note--warn">{YA_NO_SE_VENDE}</p> : textoBotonCompra(detalle) && (
                 <Button full className="ficha-bono__comprar" onClick={() => { const p = detalle; setDetalle(null); comprar(p); }}>{detalle.agotada ? textoBotonCompra(detalle) : 'Comprar ahora'}</Button>
               )}
             </>
@@ -235,8 +248,8 @@ function Comprar() {
           // vender nada online y eso no es un error.
           <EmptyState
             ilustracion="tienda"
-            titulo="Todavía no hay nada a la venta"
-            cuerpo={`${estudio.nombre} aún no ha publicado cuotas ni bonos. Escríbeles y te lo cuentan.`}
+            titulo="Ahora mismo no hay nada a la venta"
+            cuerpo={`${estudio.nombre} no tiene cuotas ni bonos en su tienda. Escríbeles y te lo cuentan.`}
             accion="Ver contacto"
             href={href('/ayuda')}
           />
@@ -295,7 +308,7 @@ function Comprar() {
                   // `planId`— así que esos siguen saliendo al flujo existente
                   // en vez de fingir un cobro que este endpoint no sabe hacer.
                   onComprar={() => comprar(p)}
-                  onDetalle={() => setDetalle(p)}
+                  onDetalle={() => { setDetalle(p); void revalidar(p); }}
                 />
               ))}
             </div>
@@ -304,7 +317,9 @@ function Comprar() {
       </div>
 
       <Sheet open={!!pendiente} onClose={() => setPendiente(null)} label={`Antes de comprar en ${estudio.nombre}`}>
-        {pendiente && (
+        {pendiente && (retirados.has(pendiente.id) ? (
+          <p role="alert" className="note note--warn">{YA_NO_SE_VENDE}</p>
+        ) : (
           <ConAlta>
             {(alta) => (
               <>
@@ -318,7 +333,7 @@ function Comprar() {
               </>
             )}
           </ConAlta>
-        )}
+        ))}
       </Sheet>
 
       <HojaCompra
@@ -336,6 +351,8 @@ function Comprar() {
         stripeAccountId={data?.stripeAccountId ?? null}
         textosLegales={data?.textosLegales ?? null}
         onCerrar={() => setComprando(null)}
+        retirado={!!comprando && retirados.has(comprando.id)}
+        onNoDisponible={() => { if (comprando) retirar(comprando.id); }}
         onComprado={() => {
           // El servidor ya ha confirmado el bono (la hoja no llega aquí antes):
           // el catálogo cacheado ya no vale. `?compra=ok&plan=` hace que Bonos

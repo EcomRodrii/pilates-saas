@@ -54,7 +54,7 @@ export type InicioCobro =
       /** P16: la sesión para enseñar sus tarjetas guardadas (y la casilla para guardar). Solo en la app. */
       customerSessionClientSecret: string | null;
     }
-  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true };
+  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true; noDisponible?: true };
 
 export type { ComprobacionCodigo };
 
@@ -80,6 +80,22 @@ export async function comprobarCodigo(
     return leerComprobacion(res.status, await res.json().catch(() => null));
   } catch {
     return { ok: false, motivo: 'No hemos podido comprobar el código. Revisa tu conexión.', sinRespuesta: true };
+  }
+}
+
+/** Lo que se enseña cuando el estudio ha dejado de vender lo que ella estaba mirando. Puede tener pagado uno de antes: se le dice dónde verlo. */
+const SI_YA_LO_PAGO = 'Si ya lo habías pagado, míralo en Mis membresías.';
+export const YA_NO_SE_VENDE = `Ya no está disponible. ${SI_YA_LO_PAGO}`;
+const RECHAZADO_YA_NO_SE_VENDE = `Ya no está disponible. En este intento no se te ha cobrado nada. ${SI_YA_LO_PAGO}`;
+
+/** `false` solo si el servidor dice que ya no se vende. Sin red o sin respuesta, `null`: no se afirma nada y decide el cobro. */
+export async function sigueALaVenta(studioId: string, planId: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`/api/public/venta-plan?studioId=${encodeURIComponent(studioId)}&planId=${encodeURIComponent(planId)}`, { cache: 'no-store' });
+    const c = res.ok ? (await res.json().catch(() => null)) as { aLaVenta?: unknown } | null : null;
+    return typeof c?.aLaVenta === 'boolean' ? c.aLaVenta : null;
+  } catch {
+    return null;
   }
 }
 
@@ -146,6 +162,8 @@ export async function iniciarCompra(
         ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' && cuerpo.espera === true ? { cuotaCompleta: true as const } : {}),
         // Ya pagada o pagándose: «Intentar de nuevo» abriría otra compra en cuanto la primera se entregue.
         ...(res.status === 409 && (cuerpo?.codigo === 'ya-pagado' || cuerpo?.sinReintento === true) ? { sinReintento: true as const } : {}),
+        // Se ha dejado de vender con la tienda ya abierta: repetir daría lo mismo y lo que enseña la tienda está atrasado.
+        ...(res.status === 409 && cuerpo?.codigo === 'plan-no-disponible' ? { error: RECHAZADO_YA_NO_SE_VENDE, sinReintento: true as const, noDisponible: true as const } : {}),
       };
     }
     if (!cuerpo?.clientSecret) {
@@ -197,7 +215,7 @@ export async function comprarConBizum(
   totalMostradoCentimos?: number,
   /** El cobro con tarjeta que hay en la hoja: se cierra antes de abrir el de Bizum, que es otro. */
   pagoAnterior?: string,
-): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number; yaPagado?: true }> {
+): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number; yaPagado?: true; noDisponible?: true }> {
   try {
     const auth = await portalAuthHeader();
     const res = await fetchConCondiciones('/api/stripe/checkout', {
@@ -223,6 +241,7 @@ export async function comprarConBizum(
     }
     const cuerpo = (await res.json().catch(() => null)) as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; pi?: string; totalCentimos?: number } | null;
     if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+    if (res.status === 409 && cuerpo?.codigo === 'plan-no-disponible') return { ok: false, error: RECHAZADO_YA_NO_SE_VENDE, noDisponible: true };
     if (!res.ok || !cuerpo?.url) {
       // El de tarjeta de esta hoja ya está hecho (o haciéndose): a esperar su compra, no a pagar otra vez.
       const yaPagado = cuerpo?.codigo === 'pago-en-curso' && !!cuerpo.pi && cuerpo.pi === piDeClientSecret(pagoAnterior);
