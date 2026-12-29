@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
-import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { cabeDeLado, json, montar, UA_IPHONE } from './manager-sembrado';
+import { montar as montarPanel, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // Creando o editando en el teléfono no hay nada flotando encima de los campos: ni la barra de secciones ni un segundo
 // «Atrás». La salida y «Guardar» son los de la propia pantalla, y se pueden tocar. Las pestañas se ven enteras. No se guarda nada.
@@ -8,9 +8,10 @@ import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 180_000 });
 
-async function abrir(page: Page, ruta: string) {
+async function abrir(page: Page, ruta: string, estudio?: Record<string, unknown>) {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  if (estudio) await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, ...estudio }));
   await page.goto(ruta);
 }
 
@@ -102,7 +103,8 @@ test('nueva sala: se llega, se ve entera y se cierra', async ({ page }) => {
 });
 
 test('nueva recompensa: se llega, cabe y se cierra sin guardar', async ({ page }) => {
-  await abrir(page, '/configuracion?tab=motivacion');
+  // Las recompensas van con un plan que incluye la motivación; sin él solo sale el candado.
+  await abrir(page, '/configuracion?tab=motivacion', { plan: 'ESTUDIO', subscription_status: 'active' });
   await page.getByRole('button', { name: 'Nueva recompensa' }).tap({ timeout: 60_000 });
   const dialogo = page.getByRole('dialog', { name: 'Nueva recompensa' });
   await enteros(page, dialogo, 'nueva recompensa');
