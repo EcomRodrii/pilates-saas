@@ -134,7 +134,7 @@ function FichaDelEquipo({ id }: { id: string }) {
               ))}
             </Seccion>
           )}
-          {datos.proximas.length === 0 ? <Vacio titulo="Sin clases reservadas" /> : (
+          {datos.proximas.length === 0 ? <p className="gm-nota">Sin clases reservadas</p> : (
             <Seccion titulo="Próximas clases" contador={datos.proximas.length}>
               {datos.proximas.map((p) => (
                 <li key={p.sesionId}>

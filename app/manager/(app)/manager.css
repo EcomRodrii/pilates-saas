@@ -661,6 +661,15 @@ button.gm-portada-estudio { cursor: pointer; }
   cursor: pointer;
   transition: background-color var(--pn-dur-150) var(--pn-ease);
 }
+.gm-plegado > summary { list-style: none; cursor: pointer; }
+.gm-plegado > summary::-webkit-details-marker { display: none; }
+.gm-plegado > summary .gm-chevron { transition: rotate var(--pn-dur-150) var(--pn-ease); }
+.gm-plegado[open] > summary .gm-chevron { rotate: 90deg; }
+.gm-menu-grupo > summary { list-style: none; }
+.gm-menu-grupo > summary::-webkit-details-marker { display: none; }
+.gm-menu-grupo > summary > svg:last-child { flex-shrink: 0; color: var(--gm-sobre-negro-2); transition: rotate var(--pn-dur-150) var(--pn-ease); }
+.gm-menu-grupo[open] > summary > svg:last-child { rotate: 90deg; }
+.gm-menu-grupo > ul { padding-inline-start: 1rem; }
 .gm-menu-fila > svg:first-child { flex-shrink: 0; color: var(--gm-sobre-negro-2); }
 /* Elegida: la sede en la que se está o, en las secciones, de la que se viene. */
 .gm-menu-fila:is(:active, [aria-pressed='true'], [aria-current]) { background: var(--gm-menu-elegido); }
