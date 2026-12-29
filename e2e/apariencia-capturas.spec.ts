@@ -96,6 +96,9 @@ test('marca desde el servidor: app con banner, entrada con portada y reservas', 
   await page.locator('#horario').waitFor({ timeout: 90_000 });
   const marca = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--portal-brand-estudio').trim());
   expect(marca.toUpperCase()).toBe('#8A3B5E');
+  // Y la que de verdad pinta la página.
+  const pintada = await page.evaluate(() => getComputedStyle(document.querySelector('#horario')!).getPropertyValue('--portal-brand').trim());
+  expect(pintada.toUpperCase()).toBe('#8A3B5E');
   await page.waitForTimeout(1_500);
   await foto('2-reservas');
 

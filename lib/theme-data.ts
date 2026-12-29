@@ -76,11 +76,22 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
   return faviconPermitido(theme.faviconUrl, studioId) ? theme : { ...theme, faviconUrl: null };
 }
 
+/** El único estudio de la suite sin base de datos con tema publicado propio (`tentare-marca`, lib/studio-seo.ts). */
+const TEMA_E2E_MARCA: ThemeConfig = {
+  ...DEFAULT_THEME, primary: '#8A3B5E', appAlumnaServidor: 1,
+  appAlumna: { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca', encuadre: 'arriba' },
+  appBanner: {
+    activo: true, antetitulo: '', titulo: 'Semana de puertas abiertas', tamano: 'normal', texto: 'Ven a probar.',
+    boton: 'Ver clases', destino: 'reservar', boton2: '', destino2: 'reservar', imagenUrl: null,
+    alineacion: 'izquierda', altura: 'media', oscurecer: 40,
+  },
+};
+
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
   // La suite E2E sin base de datos ya acababa en este mismo tema, pero tras los reintentos del cliente en las dos
   // lecturas (~14 s por carga de /reservar). Con una base de verdad se lee siempre.
-  if (e2eSinBaseDeDatos({ E2E_TEST: process.env.E2E_TEST, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL })) return DEFAULT_THEME;
+  if (e2eSinBaseDeDatos({ E2E_TEST: process.env.E2E_TEST, NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL })) return studioId === 'studio-marca' ? TEMA_E2E_MARCA : DEFAULT_THEME;
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
   const { data } = await admin
