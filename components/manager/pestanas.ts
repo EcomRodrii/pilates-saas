@@ -1,9 +1,10 @@
 // Las secciones de Manager para quien ha entrado: las mismas en la barra, en el menú, en el título y en «Buscar».
 // Con pantalla propia son pocas a propósito (Marcos, 26-dic-2026). Lo demás del panel se ofrece debajo, en «Más» y en
 // Configuración (`lib/gestion/menu-panel.ts`): abre la pantalla del panel dentro del marco del móvil.
-import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Settings, Sun, TabletSmartphone, Ticket, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ChartNoAxesColumn, DoorOpen, IdCard, Menu, Settings, Sun, TabletSmartphone, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
 import { INICIO_MANAGER, RUTA_KIOSCO } from '@/lib/gestion/rutas';
+import { puedeVer } from '@/lib/permisos-reglas';
 
 export const MENU_MANAGER = '/manager/mas';
 export const AJUSTES_MANAGER = '/manager/ajustes';
@@ -30,6 +31,8 @@ export function pestanasDe({ rol, capacidades: { llegadas, clientes, equipo } }:
     { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, busca: 'inicio' },
     { href: '/manager/agenda', texto: equipo ? 'Calendario' : 'Agenda', Icono: CalendarDays, busca: 'agenda horario clases' },
     ...(clientes || rol === 'INSTRUCTOR' ? [{ href: '/manager/clientes', texto: 'Clientes', Icono: Users }] : []),
+    // La misma puerta que el panel: quien no puede abrir Cobros no lo ve. A recepción le lleva a quién debe.
+    ...(puedeVer(rol, '/cobros') ? [{ href: '/manager/cobros', texto: 'Cobros', Icono: Wallet, busca: 'cobrar deudas recibos' }] : []),
     { href: MENU_MANAGER, texto: 'Más', Icono: Menu },
   ];
 }

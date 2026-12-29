@@ -73,7 +73,7 @@ function Catalogo() {
     <Pantalla>
       <Cabecera titulo="Membresías" secciones={seccionesDelEstudio(sesion)} />
       {edita && (
-        <Link href="/productos?tab=planes&nueva=1" className="gm-boton" data-testid="crear-tarifa"><Plus aria-hidden size={18} />Crear cuota o bono</Link>
+        <Link href="/productos?tab=planes&nueva=1" className="gm-boton gm-principal" data-testid="crear-tarifa"><Plus aria-hidden size={18} />Crear cuota o bono</Link>
       )}
       {hay.length > 1 && (
         <div className="gm-chips" role="group" aria-label="Qué se ve">

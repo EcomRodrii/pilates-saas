@@ -5,8 +5,10 @@
 // le deja) y, aparte, el calendario general del estudio en solo lectura.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, QrCode, Search } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import Link from './enlace';
+import { FUNDIDO } from './recorrido';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { HojaClase } from './HojaClase';
@@ -89,6 +91,10 @@ export function Agenda() {
                 <Plus aria-hidden size={22} />
                 <span className="sr-only">Nueva clase</span>
               </button>
+            )}
+            <Link href="/manager/buscar" transitionTypes={FUNDIDO} className="gm-icono" aria-label="Buscar"><Search aria-hidden size={22} /></Link>
+            {sesion.qrAcceso && (
+              <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-icono" aria-label="Escanear QR"><QrCode aria-hidden size={22} /></Link>
             )}
           </>
         )}
