@@ -128,3 +128,30 @@ test('las pestañas de Cobros y de Informes se ven enteras', async ({ page }) =>
   await expect(informes).toBeVisible({ timeout: 60_000 });
   await enteros(page, informes.getByRole('tab'), 'pestañas de Informes');
 });
+
+// Desde la ficha del teléfono, cada gestión del plan abre la ventana de siempre del panel. No se confirma ninguna.
+for (const [accion, ventana] of [['Cambiar de plan', 'Cambiar plan'], ['Pausar', 'Pausar la membresía']] as const) {
+  test(`la ficha del teléfono: «${accion}» abre su ventana y no escribe nada`, async ({ page }) => {
+    await abrir(page, '/manager/hoy');
+    await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { ficha: {
+      id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
+      planes: [{ id: 'sus-2', nombre: 'Mensual ilimitado', saldo: '—', estado: 'ACTIVA', hasta: null }],
+    } }));
+    await page.route((u) => u.pathname === '/api/socios/soc-2/pausa', (r) => json(r, { pausas: [], cuotaPorDefecto: null, conMetodo: false }));
+    const escrituras: string[] = [];
+    page.on('request', (p) => { if (p.method() !== 'GET' && /\/rest\/v1\/(suscripciones|recibos|pausas)/.test(p.url())) escrituras.push(p.url()); });
+    await page.goto('/manager/clientes/soc-2');
+    const gestionar = page.getByRole('button', { name: 'Gestionar bono o cuota' });
+    await expect(gestionar).toBeVisible({ timeout: 60_000 });
+    for (const ancho of ANCHOS) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await cabeDeLado(page, `ficha a ${ancho}`);
+      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/ficha-cliente-${ancho}.png`, fullPage: true });
+    }
+    await gestionar.tap();
+    await page.getByRole('dialog', { name: 'Bono o cuota' }).getByRole('button', { name: accion, exact: true }).tap();
+    await expect(page.getByRole('dialog', { name: ventana })).toBeVisible({ timeout: 60_000 });
+    await expect(page).not.toHaveURL(/accion=/);
+    expect(escrituras).toEqual([]);
+  });
+}
