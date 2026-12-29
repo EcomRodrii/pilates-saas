@@ -138,3 +138,24 @@ for (const caso of [
     expect(caja.x + caja.width).toBeLessThanOrEqual(caso.ancho);
   });
 }
+
+// La tarjeta del listado en móvil estrecho: botón de 44 px, sin desbordar a lo ancho, y una captura para revisarla.
+for (const ancho of [320, 375, 390]) {
+  test(`la tarjeta del listado a ${ancho} px (captura)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
+    await page.route('**/api/**', (r) => r.fulfill(json({})));
+    await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
+    await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(datos)));
+
+    await page.goto(`/reservar/${SLUG}?tab=clases`);
+    const boton = page.getByRole('button', { name: /Reformer a las 10:00/ });
+    await expect(boton).toBeVisible({ timeout: 90_000 });
+    await page.screenshot({ path: `capturas-kit/reservar-listado-${ancho}.png`, fullPage: true, animations: 'disabled' });
+    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const tarjeta = (await page.locator('.tarjeta-lista').first().boundingBox())!;
+    expect(tarjeta.x + tarjeta.width).toBeLessThanOrEqual(ancho);
+  });
+}

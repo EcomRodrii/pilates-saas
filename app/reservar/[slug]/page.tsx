@@ -81,6 +81,7 @@ import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto 
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
 import { RADIOS_KIT } from '@/lib/reservar/tema-app';
 import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
+import { MapaComoLlegar } from '@/components/reserva/ficha-clase-momence';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -3999,6 +4000,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
                 Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
+                pieFicha={temaApp.kit && studio?.direccion?.trim()
+                  ? <MapaComoLlegar sede={{ slug, nombre: studio.nombre, direccion: studio.direccion, ciudad: studio.ciudad ?? '' }} />
+                  : undefined}
                 fotoAncha={presentacionReservar.fotoAncha}
                 sinDescripcion={presentacionReservar.sinDescripcion}
                 t={tokensCalendario}

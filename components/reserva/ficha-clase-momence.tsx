@@ -12,16 +12,25 @@ export interface SedeEnElMapa { slug: string; nombre: string; direccion: string;
 
 export const CAJA_MOMENCE = 'color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface))';
 
+/** El mapa del estudio con «Cómo llegar». Solo con dirección escrita: sin ella no se pinta (nunca se adivina dónde está). */
+export function MapaComoLlegar({ sede }: { sede: SedeEnElMapa }) {
+  if (!sede.direccion.trim()) return null;
+  const comoLlegar = urlComoLlegar(consultaMapa(sede.direccion, sede.ciudad), sede.nombre, typeof navigator === 'undefined' ? '' : navigator.userAgent);
+  if (!comoLlegar) return null;
+  return (
+    <div className="ficha-mapa-web">
+      <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
+      <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
+    </div>
+  );
+}
+
 export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos, sala, direccion, sede, filas, descripcion }: {
   foto: ReactNode; nombre: string; nivel?: string | null; inicio: string; duracionMinutos?: number | null;
   sala?: string | null; direccion: string; sede?: SedeEnElMapa | null; filas: { clave: string; valor: string }[]; descripcion?: string | null;
 }) {
   const dato = { display: 'flex', alignItems: 'center', gap: 8 } as const;
   const lugar = sala || direccion;
-  // Solo con dirección escrita: sin ella no se pinta mapa ni enlace (nunca se adivina dónde está).
-  const comoLlegar = sede?.direccion.trim()
-    ? urlComoLlegar(consultaMapa(sede.direccion, sede.ciudad), sede.nombre, typeof navigator === 'undefined' ? '' : navigator.userAgent)
-    : null;
   return (
     <div className="pantalla-reserva-heroe kit-tarjeta" style={{
       minWidth: 0, padding: 'calc(20px * var(--reservar-densidad-esc, 1))', background: 'var(--portal-surface)',
@@ -47,12 +56,7 @@ export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos
           </div>
         </div>
       )}
-      {sede && comoLlegar && (
-        <div className="ficha-mapa-web">
-          <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
-          <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
-        </div>
-      )}
+      {sede && <MapaComoLlegar sede={sede} />}
       {filas.length > 0 && (
         <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           {filas.map((f) => (

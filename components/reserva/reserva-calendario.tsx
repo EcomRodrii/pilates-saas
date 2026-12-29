@@ -312,6 +312,8 @@ export interface ReservaCalendarioProps {
    * mismo control dos veces en el mismo viaje confunde. El llamador (que sí
    * sabe si hay sesión) lo apaga aquí para quien no la tiene.
    */
+  /** Lo que la página añade al final de la ficha (el mapa). Llega ya montado: este fichero va también en `widget.js`. */
+  pieFicha?: ReactNode;
   ocultarSelectorSitio?: boolean;
   /**
    * Petición explícita del fundador (2026-08-30, "no quiero que se coma 3
@@ -590,7 +592,7 @@ export function ReservaCalendario({
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
   irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips, filtroDesplegable = false,
   ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, saltarFichaSiInvitada = false, vistaInicial = 'todo',
-  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
+  pieFicha, enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
   estiloFicha = 'modal', abrirSlotExterno, onAntesDeAbrir,
   avisoRequisitoCompra = null, direccionEstudio = null,
 }: ReservaCalendarioProps) {
@@ -1246,6 +1248,7 @@ export function ReservaCalendario({
           ocultarNivel={ocultarNivel}
           ocultarSustituta={ocultarSustituta}
           ocultarSelectorSitio={ocultarSelectorSitio}
+          pieFicha={pieFicha}
           enIframe={enIframe}
           franjaVisible={franjaVisible}
           origenTentare={origenTentare}
@@ -1696,7 +1699,7 @@ export { TarjetaClase as TarjetaClaseReservar };
 
 function BookingSheet({
   t, slot, variantePresentacion = 'modal', selectedSpot, onSelectSpot, resultado, errorReserva, enviando, cancelacionVentanaHoras, ventanaPorTipo,
-  fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false,
+  fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, pieFicha,
   enIframe = false, franjaVisible = null, origenTentare = '', direccionEstudio = null, radioBoton = radius.pill,
   avisoRequisitoCompra = null,
   cobertura, avisoApuntada = null, onClose, onReservar, onCancelar, onAceptarOferta,
@@ -1725,6 +1728,7 @@ function BookingSheet({
   ocultarNivel?: boolean;
   ocultarSustituta?: boolean;
   /** Ver el docblock en `ReservaCalendarioProps`. */
+  pieFicha?: ReactNode;
   ocultarSelectorSitio?: boolean;
   enIframe?: boolean;
   franjaVisible?: { top: number; height: number } | null;
@@ -2235,6 +2239,8 @@ function BookingSheet({
             )}
           </div>
         </div>
+
+        {pieFicha}
 
         {/* Selector de sitio. Con aforo grande (8+ plazas) la rejilla ocupa
             varias pantallas de scroll antes del botón "Reservar" — el atajo
