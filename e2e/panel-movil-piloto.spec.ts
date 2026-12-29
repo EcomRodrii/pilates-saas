@@ -20,7 +20,7 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, filtrosClientas: true })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
   page.on('request', (r) => {
     const ruta = new URL(r.url()).pathname;

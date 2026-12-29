@@ -920,7 +920,7 @@ export default function MarketingPage() {
                         </button>
                       )}
                       <span className="text-xs text-muted-foreground">{formatDateEs(c.creadaEn)}</span>
-                      <div className={cn('flex gap-1 transition-opacity', hoveredCampana === c.id ? 'opacity-100' : 'opacity-0')}>
+                      <div className={cn('flex gap-1 transition-opacity', hoveredCampana === c.id ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 [@media(hover:none)]:opacity-100')}>
                         <button
                           onClick={() => abrirEditarCampana(c)}
                           className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"

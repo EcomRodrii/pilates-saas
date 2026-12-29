@@ -16,7 +16,7 @@
       --pm-elegido: var(--pn-borde);
       --pm-gris: var(--pn-superficie-3);
       --pm-arriba: calc(env(safe-area-inset-top, 0px) + 0.5rem);
-      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif !important;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--fuente-sans), system-ui, 'Segoe UI', Roboto, sans-serif !important;
     }
 
     /* La letra del ordenador (13 px) se queda corta en la mano: un punto más, con la misma jerarquía. */
@@ -130,7 +130,7 @@
     .panel-app[data-panel-movil] [data-menu-vistas] > a:active { background: var(--gm-vidrio-pulsado, var(--pm-gris)) !important; }
     .panel-app[data-panel-movil] [data-menu-vistas] [data-cuenta] { margin-left: auto !important; padding-left: 1rem !important; font-size: 0.9375rem !important; color: var(--pn-texto-3) !important; font-variant-numeric: tabular-nums !important; }
     /* Si el título ya trae las vistas, sus pestañas no se repiten debajo. */
-    .panel-app[data-panel-movil] main:has([data-titulo-vistas]) [data-vistas-en-menu] { display: none !important; }
+    .panel-app[data-panel-movil]:has([data-titulo-vistas]) [data-panel-contenido] [data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu] { display: none !important; } /* repetido a propósito: gana a la fila de filtros de abajo */
 
     /* Las acciones: solo su icono, juntas en una cápsula. El nombre sigue en el botón para quien lo oye. */
     .panel-app[data-panel-movil] [data-slot='page-header-actions'] { margin-left: auto !important; }
@@ -165,7 +165,7 @@
       font-size: 0.9375rem !important;
       font-weight: var(--pn-peso-titulo) !important;
     }
-    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button):has(svg) { width: 2.75rem !important; padding: 0 !important; font-size: 0 !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button):not(.hidden, .max-md\:hidden, .max-sm\:hidden):has(svg) { width: 2.75rem !important; padding: 0 !important; font-size: 0 !important; }
     .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button) > svg { flex-shrink: 0 !important; width: 1.375rem !important; height: 1.375rem !important; color: var(--pn-texto-icono) !important; }
     .panel-app[data-panel-movil] [data-slot='page-header-actions'] :is(a, button) > svg.lucide-chevron-down:not(:only-child) { display: none !important; }
     .panel-app[data-panel-movil] [data-slot='page-header-actions'] :is(a, button):active { background: var(--pm-gris) !important; transform: none !important; }
@@ -237,6 +237,13 @@
       color: var(--pn-texto) !important;
     }
     .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']):has(> button + button) > button span { background: none !important; color: inherit !important; }
+
+    /* Lo que se desliza guarda dentro lo que va en `absolute` (los textos para lector de pantalla): sin esto ensanchaban la página. */
+    .panel-app[data-panel-movil] :is(.pm-fila-filtros > :first-child, [data-pm-tira], [data-vivo='pildoras'], [data-vistas-en-menu], [data-testid='cifras-clase']),
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(div, section, ul):has(> [data-vivo='cifra']) { position: relative !important; }
+    @media (max-width: 359.98px) {
+      .panel-app[data-panel-movil] [data-slot='page-header'] [data-slot='page-header-title']:has([data-titulo-vistas]) { font-size: 1.375rem !important; }
+    }
 
     /* ── Cifras: una tira que se desliza, no cuatro cajas ───────────────────── */
 
