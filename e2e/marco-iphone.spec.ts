@@ -99,7 +99,7 @@ test('«Apariencia de tu app»: la app real va dentro del iPhone, a 402 × 874, 
   }));
   await page.route((u) => u.pathname === '/api/theme', (r) => json(r, { ...DEFAULT_THEME, primary: '#666DCC' }));
   await ir(page, 'configuracion/apariencia');
-  await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('combobox', { name: 'Página que editas' })).toHaveValue('app', { timeout: 90_000 });
 
   const marco = page.getByTestId('iphone-pantalla').first();
   await expect(marco.getByTestId('iphone-isla')).toBeVisible();

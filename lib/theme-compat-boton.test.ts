@@ -57,3 +57,33 @@ test('un valor desconocido de la señal se rechaza al escribir', async () => {
   await assert.rejects(datos.guardarBorradorTheme(E, { appAlumna: { ...APP, botonContraste: 'otro' as never } }));
   assert.deepEqual(fila().config_draft.appAlumna, APP);
 });
+
+const PESTANA_ANTIGUA = { name: 'PestanaAntigua' };
+const { botonContraste: _, ...SIN_SENAL } = APP;
+
+test('una pestaña anterior que cambia otra cosa publica y la elección de botón sigue', async () => {
+  const { datos, fila } = await preparar();
+  assert.ok((await datos.publicarCamposTheme(E, { appAlumna: { ...SIN_SENAL, tipografia: 'elegante' } })).ok);
+  for (const c of ['config_draft', 'config_published'] as const) assert.deepEqual(fila()[c].appAlumna, { ...APP, tipografia: 'elegante' }, c);
+});
+
+test('una pestaña anterior que cambiaría el botón elegido se rechaza sin escribir nada', async () => {
+  const { datos, fila } = await preparar();
+  await assert.rejects(datos.publicarCamposTheme(E, { primary: '#5a5a3c', appAlumna: { ...SIN_SENAL, boton: 'tinta', botonColor: undefined } }), PESTANA_ANTIGUA);
+  assert.deepEqual(fila().config_published.appAlumna, APP);
+  assert.equal(fila().config_published.primary, '#343825');
+});
+
+test('el editor actual sí puede cambiar el botón elegido', async () => {
+  const { datos, fila } = await preparar();
+  const tinta = { ...SIN_SENAL, boton: 'tinta' as const, botonColor: undefined };
+  assert.ok((await datos.publicarCamposTheme(E, { appAlumna: tinta }, { conoceBotonContraste: true })).ok);
+  assert.equal((fila().config_published.appAlumna as { boton: string }).boton, 'tinta');
+});
+
+test('publicar entero un borrador viejo tampoco pisa el botón elegido', async () => {
+  const { datos, fila, tema } = await preparar();
+  (fila() as unknown as { config_draft: unknown }).config_draft = { ...tema, appAlumna: { ...SIN_SENAL, botonColor: '#245C42' } };
+  await assert.rejects(datos.publicarTheme(E), PESTANA_ANTIGUA);
+  assert.deepEqual(fila().config_published.appAlumna, APP);
+});

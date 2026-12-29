@@ -78,18 +78,18 @@ async function montar(page: Page, layout: Record<string, unknown> = {}, oscuro =
 test.describe('Apariencia de tu app', () => {
   test('la pantalla es el editor, no un cartel de mantenimiento', async ({ page }) => {
     // Del 7 al 22-sep aquí había un aviso de mantenimiento con una salida al
-    // color. Ahora es el editor guiado; lo que hace se prueba en
+    // color. Ahora es el editor canónico; lo que hace se prueba en
     // `e2e/app-alumna-apariencia.spec.ts`, aquí solo que la ruta es esa.
     await montar(page);
     await page.goto('/configuracion/apariencia');
-    await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('combobox', { name: 'Página que editas' })).toHaveValue('app', { timeout: 30_000 });
     await expect(page.getByText('mantenimiento')).toHaveCount(0);
   });
 
-  test('el editor no se abre ni escribiendo la URL', async ({ page }) => {
+  test('la URL del editor antiguo llega al editor canónico', async ({ page }) => {
     await montar(page);
     await page.goto('/configuracion/apariencia/editor');
-    await expect(page).toHaveURL(/\/configuracion\/apariencia$/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/configuracion\/editor-web\?pagina=app&volver=app&seccion=estilo$/, { timeout: 30_000 });
   });
 });
 
@@ -118,7 +118,7 @@ test.describe('Personalizar tu panel', () => {
     // El color ya no vive en «Tu panel» ni en un cajón de Marca: su fila lleva
     // a «Apariencia de tu app».
     await page.goto('/configuracion?tab=marca');
-    await expect(page.locator('#color-de-marca')).toHaveAttribute('href', '/configuracion/apariencia', { timeout: 30_000 });
+    await expect(page.locator('#color-de-marca')).toHaveAttribute('href', '/configuracion/editor-web?pagina=app&volver=app', { timeout: 30_000 });
   });
 
   test('los módulos que no se pueden esconder salen con candado, no sin control', async ({ page }) => {

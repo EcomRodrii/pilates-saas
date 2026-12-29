@@ -268,7 +268,7 @@ export function DetalleDireccionYEnlaces({ showToast }: Pick<PropsFormularioCajo
               detalle="El enlace que compartes con tus clientes: Instagram, WhatsApp, la puerta o tus folletos. Entran con su email, reservan, ven su bono y su progreso, y se instala en el móvil."
               nota={miWebNueva ? (
                 <>Cómo se instala y cómo se ve, en{' '}
-                  <Link href="/configuracion/apariencia?paso=instalar" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app → Compártela</Link>.</>
+                  <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app → Compártela</Link>.</>
               ) : undefined}
               url={`${origen}${rutaApp(slug)}`}
               que="El enlace de la app"

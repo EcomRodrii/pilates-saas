@@ -1,25 +1,35 @@
 'use client';
 
+import { Link2 } from 'lucide-react';
+import { PantallaVacia } from '@/components/dashboard/vivo';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { EditorWeb } from '@/components/editor-web/editor-web';
 import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { usePermisos } from '@/lib/permisos';
 import { useStudio } from '@/lib/studio-context';
+import { puedeGestionarPortalHome } from '@/lib/permisos-reglas';
 
 export default function PaginaEditorWeb() {
+  return <Suspense fallback={<p className="p-6 text-sm">Cargando editor…</p>}><EntradaEditor /></Suspense>;
+}
+function EntradaEditor() {
   const { studio } = useStudio();
   const { rol } = usePermisos();
   const encendido = useInterruptorConEspera('editorWeb', studio?.id);
 
   if (encendido === null || !studio) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
-  if (!encendido || rol !== 'PROPIETARIO') {
-    return (
-      <p className="p-6 text-sm text-muted-foreground">
-        El editor de la página de reservas no está disponible. <Link href="/configuracion" className="underline">Volver a Configuración</Link>
-      </p>
-    );
-  }
+  if (!puedeGestionarPortalHome(rol)) return <p className="p-6 text-sm">No tienes acceso a este editor. <Link href="/configuracion">Volver a Configuración</Link></p>;
   return studio.slug
-    ? <EditorWeb slug={studio.slug} />
-    : <p className="p-6 text-sm text-muted-foreground">Tu estudio aún no tiene dirección pública.</p>;
+    ? <EditorWeb key={studio.id} slug={studio.slug} disponibles={encendido && rol === 'PROPIETARIO' ? ['app', 'widgets', 'reservas'] : ['app', 'widgets']} />
+    : (
+      <PantallaVacia
+        imagen="integraciones"
+        tono="azul"
+        Icono={Link2}
+        titulo="Primero, la dirección de tu página"
+        texto="Tu app, tus widgets y tu página de reservas necesitan la dirección de tu página para funcionar."
+        accion={{ label: 'Poner mi dirección', href: '/configuracion?tab=web#direccion-y-enlaces' }}
+      />
+    );
 }

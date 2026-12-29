@@ -39,6 +39,23 @@ export type CamposPublicables = Partial<{
   seoTitulo: string; seoDescripcion: string; seoImagenUrl: string | null;
 }>;
 
+export const MENSAJE_PESTANA_ANTIGUA =
+  'Esta pestaña es de una versión anterior y cambiaría el color de botón que ya elegiste. No se ha guardado nada: recarga la página y vuelve a hacer el cambio.';
+
+/**
+ * La apariencia que manda un editor que NO conoce `botonContraste` (una pestaña abierta antes del despliegue), contra lo
+ * publicado. Sin una elección «tal cual» guardada no hay nada que proteger. Con ella: si el botón no cambia, se conserva
+ * la señal que la pestaña omite; si cambia, `null` = no se publica.
+ *
+ * ⚠️ Un botón propio guardado SIN la señal (anterior a este campo) se sigue pintando corregido y no se migra: en lo
+ * guardado nada distingue «quería ese tono exacto» de «aceptó el ajuste» que el editor le anunciaba.
+ */
+export function conservarBotonElegido<T extends AppAlumna | undefined>(publicada: AppAlumna | undefined, enviada: T): T | AppAlumna | null {
+  if (publicada?.boton !== 'propio' || publicada.botonContraste !== 'texto' || enviada?.botonContraste === 'texto') return enviada;
+  const mismoBoton = enviada?.boton === 'propio' && enviada.botonColor?.toLowerCase() === publicada.botonColor?.toLowerCase();
+  return mismoBoton ? { ...enviada, botonContraste: 'texto' } : null;
+}
+
 /**
  * Lo publicado y el borrador con SOLO `campos` cambiados. Lo que el borrador
  * tuviera de más (un favicon pendiente, cambios del editor) sigue en él y no

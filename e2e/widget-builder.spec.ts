@@ -97,9 +97,12 @@ function json(route: Route, body: unknown, status = 200) {
  * `widget_builder._web` como la dejaría una visita anterior. Sin ella, el
  * constructor empieza por la pregunta (un estudio que llega por primera vez).
  */
-async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown>; plataforma?: string } = {}) {
+async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown>; plataforma?: string; rol?: 'MANAGER'; entrada?: 'configuracion' | 'editor' } = {}) {
+  // Nada sale del Mac: lo que no es local se corta. Va el primero, así los mocks de después mandan sobre él,
+  // y las peticiones a Tentare (con su token) siguen llegando a sus mocks.
+  await page.route((u) => !['localhost', '127.0.0.1'].includes(u.hostname), (r) => r.abort());
   const studioRow: Record<string, unknown> = {
-    id: STUDIO_ID, nombre: 'Pilates Centro', slug: SLUG, owner_auth_user_id: AUTH_UID,
+    id: STUDIO_ID, nombre: 'Pilates Centro', slug: SLUG, owner_auth_user_id: opts.rol ? 'auth-e2e-otra' : AUTH_UID,
     email: 'duena@example.com', color_primario: '#343825',
     widget_dominios_autorizados: ['https://midominio.com'],
     widget_builder: { ...(opts.widgetBuilder ?? {}), ...(opts.plataforma ? { _web: { plataforma: opts.plataforma } } : {}) },
@@ -151,7 +154,9 @@ async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown
   await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
   await page.route('**/rest/v1/tipos_clase**', route => json(route, TIPOS));
   await page.route('**/rest/v1/salas**', route => json(route, SALAS));
-  await page.route('**/rest/v1/instructores**', route => json(route, EQUIPO));
+  await page.route('**/rest/v1/instructores**', route => json(route, opts.rol
+    ? [...EQUIPO, { id: 'ins-yo', studio_id: STUDIO_ID, nombre: 'Yo', activo: true, rol: opts.rol, color: '#5A6142', auth_user_id: AUTH_UID }]
+    : EQUIPO));
   // Una clase futura en el panel: la materia prima de «Reserva una clase».
   await page.route('**/rest/v1/sesiones**', route => json(route, [{
     id: 's1', studio_id: STUDIO_ID, tipo_clase_id: 'tc-r', sala_id: 'sala-1', instructor_id: 'ins-1',
@@ -159,8 +164,12 @@ async function montar(page: Page, opts: { widgetBuilder?: Record<string, unknown
     aforo_maximo: 8, cancelada: false,
   }]));
 
-  await page.goto('/configuracion?tab=api');
-  await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+  await page.goto(opts.entrada === 'editor' ? '/configuracion/editor-web?pagina=widgets&volver=web' : '/configuracion?tab=api');
+  if (opts.rol && opts.entrada !== 'editor') {
+    // El alias lleva a Mi web, sección reservada a la propietaria. No se
+    // amplían sus permisos para probar el modo de lectura del editor canónico.
+    await expect(page.getByText('Esta parte la gestiona el propietario.', { exact: true })).toBeVisible({ timeout: 60_000 });
+  } else await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
   return { patches };
 }
 
@@ -375,7 +384,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     // Otra visita, sin tocar nada: lo copiado sigue siendo lo de ahora. Con
     // algo copiado se entra por «Lo que tienes en tu web».
     await page.reload();
-    await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
     await expect(portada(page)).toBeVisible();
     await page.getByRole('button', { name: 'Cambiar Horario y reservas', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'Pasos' })).toBeVisible();
@@ -464,7 +473,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     // En la página también solo las que sirve Tentare (seis y «la de por
     // defecto»): /reservar ya no le pide nada a Google.
     await page.getByRole('button', { name: 'Letra', exact: true }).click();
-    await expect(page.getByRole('option')).toHaveCount(7);
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(7);
     await expect(page.getByRole('option', { name: /^Inter/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
@@ -483,11 +492,11 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     await paso(page, 'Cómo se ve');
     await abrir(page, 'Un diseño distinto');
     await page.getByRole('button', { name: 'Letra', exact: true }).click();
-    await expect(page.getByRole('option')).toHaveCount(7);
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(7);
     await expect(page.getByRole('option', { name: /Poppins/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Letra de los titulares', exact: true }).click();
-    await expect(page.getByRole('option')).toHaveCount(7);
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(7);
     await expect(page.getByRole('option', { name: /Cormorant Garamond/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Escape');
   });
@@ -504,7 +513,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     await abrir(page, 'Un diseño distinto');
     // El control: el selector se abrió y enseña sus muestras (si no, «cero peticiones» no diría nada).
     await page.getByRole('button', { name: 'Letra', exact: true }).click();
-    await expect(page.getByRole('option')).toHaveCount(7);
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(7);
     const muestra = await page.getByRole('option', { name: /Poppins/ }).locator('span span').first()
       .evaluate(el => getComputedStyle(el).fontFamily);
     // Poppins de las fuentes de la app (`next/font`), no la de Google.
@@ -546,7 +555,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     // No se quita del código: se enseña al final (las seis y la suya) y se
     // dice qué pasará con ella en la página, que es otro documento.
     await page.getByRole('button', { name: 'Letra', exact: true }).click();
-    await expect(page.getByRole('option')).toHaveCount(8);
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(8);
     await expect(page.getByRole('option', { name: /Space Grotesk/ })).toContainText('No la servimos: en su lugar se verá una del sistema.');
     await expect(page.getByRole('option', { name: /Space Grotesk/ })).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Escape');
@@ -765,16 +774,36 @@ const escribe = (route: Route, c: CuerpoEstilo) => json(route, { aplicado: c.est
 
 const estilos = (page: Page) => page.getByRole('radiogroup', { name: 'Estilo de tus widgets' });
 const arena = (page: Page) => estilos(page).getByRole('radio', { name: 'Arena', exact: true });
-const barraEstilo = (page: Page) => page.getByRole('group', { name: 'Aplicar el estilo en tu web' });
+const barraEstilo = (page: Page) => page.getByRole('region', { name: 'Publicar en tu web' });
 const estadoEstilo = (page: Page) => barraEstilo(page).getByRole('status');
-const botonAplicar = (page: Page) => barraEstilo(page).getByRole('button', { name: 'Aplicar en mi web' });
 const previa = (page: Page) => page.getByTitle(/^Vista previa:/);
-const dialogoAplicar = (page: Page) => page.getByRole('dialog', { name: '¿Aplicar este estilo en tu web?' });
 
+/** En el editor no hay barra de estilo: se publica con «Guardar», en la cabecera, con la misma confirmación. */
+const guardarEditor = (page: Page) => page.getByTestId('editor-web').getByRole('banner').getByRole('button', { name: 'Guardar', exact: true });
+const dialogoPublicar = (page: Page) => page.getByRole('dialog', { name: '¿Publicar este estilo en tu web?' });
+const PUBLICADO = 'Publicado. Tu web lo enseñará en unos minutos.';
+const CAMBIADO_EN_OTRA = 'El estilo de tus widgets acaba de cambiar desde otra pestaña. Hemos vuelto a leer lo que hay en tu web: revísalo y vuelve a publicar.';
+const SIN_PUBLICAR = 'Sin publicar en tu web: el estilo';
+/** Nada pendiente: ni frase de «sin publicar» ni «Guardar» encendido. */
+async function sinNadaPendiente(page: Page) {
+  await expect(page.getByText(/Sin publicar en tu web/)).toHaveCount(0);
+  await expect(guardarEditor(page)).toBeDisabled();
+}
 async function aplicarYConfirmar(page: Page) {
-  await botonAplicar(page).click();
-  await expect(dialogoAplicar(page)).toBeVisible();
-  await dialogoAplicar(page).getByRole('button', { name: 'Aplicar en mi web' }).click();
+  await guardarEditor(page).click();
+  await expect(dialogoPublicar(page)).toBeVisible();
+  await dialogoPublicar(page).getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(dialogoPublicar(page)).toHaveCount(0);
+}
+
+/** Contadores desde antes de entrar: también detectan un envío previo a montar los handlers del caso. */
+function vigilarEscriturasWidgets(page: Page) {
+  const pedidos: string[] = [];
+  page.on('request', r => {
+    const p = new URL(r.url()).pathname;
+    if ((r.method() === 'POST' && ['/api/estudio/widget-estilo', '/api/estudio/widget-pieza'].includes(p)) || (r.method() === 'PATCH' && p.startsWith('/rest/v1/studios'))) pedidos.push(`${r.method()} ${p}`);
+  });
+  return pedidos;
 }
 
 test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en su web, sin mentir', () => {
@@ -785,12 +814,12 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     const codigo = await snippet(page).textContent();
     await paso(page, 'Cómo se ve');
     await expect(estilos(page).getByRole('radio', { name: /Igual que tu app · Crema/ })).toHaveAttribute('aria-checked', 'true');
-    await expect(estadoEstilo(page)).toHaveText('Es lo que hay ahora en tu web');
-    await expect(botonAplicar(page)).toBeDisabled();
+    await sinNadaPendiente(page);
+    await expect(guardarEditor(page)).toBeDisabled();
 
     await arena(page).click();
     await expect(arena(page)).toHaveAttribute('aria-checked', 'true');
-    await expect(estadoEstilo(page)).toContainText('Cambios sin aplicar');
+    await expect(estadoEstilo(page)).toContainText(SIN_PUBLICAR);
     await expect(previa(page)).toHaveAttribute('src', /vista-previa=1&borrador-web=/);
     expect(decodeURIComponent((await previa(page).getAttribute('src'))!)).toContain('"estilo":"arena"');
     // Nada de esto va en el código: el estilo vive en su web, no en lo copiado.
@@ -808,16 +837,16 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     const cuerpos = await servidorDelEstilo(page, escribe);
     await paso(page, 'Cómo se ve');
     await arena(page).click();
-    await expect(estadoEstilo(page)).toContainText('Cambios sin aplicar');
+    await expect(estadoEstilo(page)).toContainText(SIN_PUBLICAR);
     await barraEstilo(page).getByRole('button', { name: 'Descartar' }).click();
-    await expect(estadoEstilo(page)).toHaveText('Es lo que hay ahora en tu web');
+    await sinNadaPendiente(page);
     await expect(estilos(page).getByRole('radio', { name: /Igual que tu app · Crema/ })).toHaveAttribute('aria-checked', 'true');
     await expect(previa(page)).not.toHaveAttribute('src', /borrador-web=/);
     await page.waitForTimeout(500);
     expect(cuerpos).toHaveLength(0);
   });
 
-  test('⚠️ «Aplicar en mi web»: la confirmación nombra lo copiado (si sigue siendo el código de ahora), el cuerpo es exacto y «Aplicado» llega con la respuesta', async ({ page }) => {
+  test('⚠️ «Guardar»: la confirmación nombra lo copiado (si sigue siendo el código de ahora), el cuerpo es exacto y «Publicado» llega con la respuesta', async ({ page }) => {
     await montar(page, {
       plataforma: 'otra',
       // Una copia de otra visita cuya huella no es la de su código de ahora:
@@ -830,11 +859,11 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await page.getByRole('button', { name: 'Cambiar el estilo', exact: true }).click();
     await paso(page, 'Cómo se ve');
     await arena(page).click();
-    await botonAplicar(page).click();
-    await expect(dialogoAplicar(page)).toContainText('No tienes que volver a pegar ningún código.');
-    await expect(dialogoAplicar(page)).not.toContainText('los que copiaste desde aquí');
-    await dialogoAplicar(page).getByRole('button', { name: 'Cancelar' }).click();
-    await expect(dialogoAplicar(page)).toHaveCount(0);
+    await guardarEditor(page).click();
+    await expect(dialogoPublicar(page)).toContainText('No tienes que volver a pegar ningún código.');
+    await expect(dialogoPublicar(page)).not.toContainText('los que copiaste desde aquí');
+    await dialogoPublicar(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialogoPublicar(page)).toHaveCount(0);
 
     // Copiado el código de ahora, ya se sabe qué hay pegado: se nombra.
     await paso(page, 'Ponlo en tu web');
@@ -842,22 +871,22 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await expect(page.getByRole('button', { name: 'Copiado' })).toBeVisible();
     await paso(page, 'Cómo se ve');
     await expect(arena(page)).toHaveAttribute('aria-checked', 'true');
-    await botonAplicar(page).click();
-    const dialogo = dialogoAplicar(page);
+    await guardarEditor(page).click();
+    const dialogo = dialogoPublicar(page);
     await expect(dialogo).toContainText('No tienes que volver a pegar ningún código.');
     await expect(dialogo).toContainText('Entre ellos, los que copiaste desde aquí: Horario y reservas.');
     await expect(dialogo).toContainText('Los widgets con un diseño propio dentro de su código no cambian.');
     // Abrir la confirmación no manda nada todavía.
     expect(cuerpos).toHaveLength(0);
-    await dialogo.getByRole('button', { name: 'Aplicar en mi web' }).click();
+    await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(dialogo).toHaveCount(0);
 
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento');
-    await expect(barraEstilo(page)).toContainText('Aplicado en tu web. Tus widgets lo toman al volver a abrirse.');
+    await expect(page.getByText(PUBLICADO)).toBeVisible();
     expect(cuerpos).toHaveLength(1);
     expect(cuerpos[0]).toEqual({ estilo: ARENA, esperado: null, motivo: 'aplicar' });
     // Aplicado ya no es un borrador: la previa carga lo publicado, como cualquier web.
     await expect(previa(page)).not.toHaveAttribute('src', /borrador-web=/);
-    await expect(botonAplicar(page)).toBeDisabled();
+    await expect(guardarEditor(page)).toBeDisabled();
     await expect(barraEstilo(page).getByRole('button', { name: 'Deshacer' })).toBeVisible();
   });
 
@@ -867,13 +896,13 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await paso(page, 'Cómo se ve');
     await arena(page).click();
     await aplicarYConfirmar(page);
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento');
+    await expect(estadoEstilo(page)).toHaveText(PUBLICADO);
 
     await barraEstilo(page).getByRole('button', { name: 'Deshacer' }).click();
-    await expect(barraEstilo(page)).toContainText('Hemos vuelto a poner el estilo de antes en tu web.');
+    await expect(estadoEstilo(page)).toContainText('Hemos vuelto a poner el estilo de antes en tu web.');
     expect(cuerpos).toHaveLength(2);
     expect(cuerpos[1]).toEqual({ estilo: null, esperado: ARENA, motivo: 'deshacer' });
-    await expect(estadoEstilo(page)).toHaveText('Es lo que hay ahora en tu web');
+    await sinNadaPendiente(page);
     await expect(estilos(page).getByRole('radio', { name: /Igual que tu app · Crema/ })).toHaveAttribute('aria-checked', 'true');
     await expect(barraEstilo(page).getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
   });
@@ -897,8 +926,8 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
       await aplicarYConfirmar(page);
       await expect.poll(() => cuerpos.length, { message: `${caso}: ni lo intentó` }).toBeGreaterThan(antes);
       await expect(barraEstilo(page).getByRole('alert'), caso).toHaveText(NO_APLICADO);
-      await expect(page.getByText(/Aplicado en tu web/), caso).toHaveCount(0);
-      await expect(estadoEstilo(page), caso).toContainText('Cambios sin aplicar');
+      await expect(page.getByText(PUBLICADO), caso).toHaveCount(0);
+      await expect(estadoEstilo(page), caso).toContainText(SIN_PUBLICAR);
       await expect(arena(page), caso).toHaveAttribute('aria-checked', 'true');
     }
     expect(cuerpos.length).toBeGreaterThan(0);
@@ -929,27 +958,27 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await aplicarYConfirmar(page);
     await expect.poll(() => cuerpos.length).toBe(1);
     await expect(barraEstilo(page).getByRole('alert'))
-      .toHaveText('El estilo de tus widgets acaba de cambiar desde otra pestaña. Recarga la página para ver el de ahora.');
+      .toHaveText(CAMBIADO_EN_OTRA);
     // Tras el 409 vuelve a leer lo que hay (contador real, no fe)…
     await expect.poll(() => lecturas, { message: 'tras el 409 no se volvió a leer el tema' }).toBeGreaterThan(lecturasAntes);
     // …y mientras no lo tiene, no afirma qué hay en su web ni deja aplicar contra lo viejo.
-    await expect(estadoEstilo(page)).toContainText('Leyendo lo que hay ahora en tu web');
-    await expect(estadoEstilo(page)).not.toHaveText('Es lo que hay ahora en tu web');
+    await expect(barraEstilo(page)).toContainText('Leyendo lo que hay ahora en tu web');
+    await expect(estadoEstilo(page)).not.toContainText('Publicado');
     await expect(page.getByText('Es lo que hay ahora en tu web')).toHaveCount(0);
-    await expect(botonAplicar(page)).toBeDisabled();
-    await expect(page.getByText(/Aplicado en tu web/)).toHaveCount(0);
+    await expect(guardarEditor(page)).toBeDisabled();
+    await expect(page.getByText(PUBLICADO)).toHaveCount(0);
 
     soltar();
     // Leído: el aviso del 409 se queda, y su borrador (Arena) también.
-    await expect(estadoEstilo(page)).toContainText('Cambios sin aplicar');
+    await expect(estadoEstilo(page)).toContainText(SIN_PUBLICAR);
     await expect(barraEstilo(page).getByRole('alert'))
-      .toHaveText('El estilo de tus widgets acaba de cambiar desde otra pestaña. Recarga la página para ver el de ahora.');
+      .toHaveText(CAMBIADO_EN_OTRA);
     await expect(arena(page)).toHaveAttribute('aria-checked', 'true');
 
     // Si lo vuelve a aplicar, el `esperado` es lo que acaba de leer, no lo de antes.
     responder = escribe;
     await aplicarYConfirmar(page);
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento');
+    await expect(estadoEstilo(page)).toHaveText(PUBLICADO);
     expect(cuerpos).toHaveLength(2);
     expect(cuerpos[0]).toEqual({ estilo: ARENA, esperado: null, motivo: 'aplicar' });
     expect(cuerpos[1]).toEqual({ estilo: ARENA, esperado: PIEDRA, motivo: 'aplicar' });
@@ -964,10 +993,10 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await aplicarYConfirmar(page);
     await expect.poll(() => cuerpos.length).toBeGreaterThan(0);
     await expect(barraEstilo(page).getByRole('alert')).toHaveText(MENSAJE_FUNDIDO);
-    await expect(page.getByText(/Aplicado en tu web/)).toHaveCount(0);
+    await expect(page.getByText(PUBLICADO)).toHaveCount(0);
   });
 
-  test('⚠️ doble clic en «Aplicar en mi web»: una sola petición', async ({ page }) => {
+  test('⚠️ doble clic al publicar desde «Guardar»: una sola petición', async ({ page }) => {
     await montar(page, { plataforma: 'otra' });
     const cuerpos = await servidorDelEstilo(page, async (route, c) => {
       // Lento a propósito: el segundo clic llega con la primera aún en vuelo.
@@ -976,24 +1005,50 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     });
     await paso(page, 'Cómo se ve');
     await arena(page).click();
-    await botonAplicar(page).click();
-    await dialogoAplicar(page).getByRole('button', { name: 'Aplicar en mi web' }).dblclick();
-    await expect(estadoEstilo(page)).toHaveText('Aplicando…');
-    await expect(botonAplicar(page)).toBeDisabled();
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento', { timeout: 10_000 });
+    await guardarEditor(page).click();
+    await dialogoPublicar(page).getByRole('button', { name: 'Guardar', exact: true }).dblclick();
+    await expect(page.getByTestId('editor-web').getByRole('button', { name: /^Guardar|Guardando/ }).first()).toBeDisabled();
+    await expect(page.getByText(PUBLICADO)).toBeVisible({ timeout: 10_000 });
     expect(cuerpos).toHaveLength(1);
+    expect(cuerpos[0]).toEqual({ estilo: ARENA, esperado: null, motivo: 'aplicar' });
   });
 
-  test('fundido sobre una web gris que no se lee: se avisa y «Aplicar» no se deja pulsar (0 peticiones)', async ({ page }) => {
+  test('quien no es propietario no publica: «Guardar» apagado y 0 peticiones', async ({ page }) => {
+    const pedidos = vigilarEscriturasWidgets(page);
+    const { patches } = await montar(page, { plataforma: 'otra', rol: 'MANAGER', entrada: 'editor' });
+    const cuerpos = await servidorDelEstilo(page, escribe);
+    await paso(page, 'Cómo se ve');
+    await expect(page.getByText('Solo el propietario puede cambiar el estilo de tus widgets.')).toBeVisible();
+    await expect(guardarEditor(page)).toBeDisabled();
+    await expect(dialogoPublicar(page)).toHaveCount(0);
+    expect(cuerpos).toHaveLength(0);
+    expect(pedidos).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  test('el alias de Mi web deniega Manager y no programa publicación ni PATCH', async ({ page }) => {
+    const pedidos = vigilarEscriturasWidgets(page);
+    const { patches } = await montar(page, { plataforma: 'otra', rol: 'MANAGER' });
+    await expect(page.getByTestId('editor-web')).toHaveCount(0);
+    await expect(dialogoPublicar(page)).toHaveCount(0);
+    // Supera el debounce de guardado del constructor: no debe haberse montado
+    // por detrás ni programado una escritura antes de conocer los permisos.
+    await page.waitForTimeout(1500);
+    expect(pedidos).toEqual([]);
+    expect(patches).toEqual([]);
+  });
+
+  test('fundido sobre una web gris que no se lee: se avisa y «Guardar» no se deja pulsar (0 peticiones)', async ({ page }) => {
     await montar(page, { plataforma: 'otra' });
     const cuerpos = await servidorDelEstilo(page, escribe);
     await paso(page, 'Cómo se ve');
     await page.getByRole('radiogroup', { name: 'Cómo es tu web' }).getByRole('radio', { name: 'Otro color' }).click();
     await page.getByLabel('Color de tu web').fill('#808080');
     await page.getByRole('radiogroup', { name: 'Fondo', exact: true }).getByRole('radio', { name: 'Que se funda con tu web' }).click();
-    await expect(page.getByText(MENSAJE_FUNDIDO)).toBeVisible();
-    await expect(estadoEstilo(page)).toContainText('Cambios sin aplicar');
-    await expect(botonAplicar(page)).toBeDisabled();
+    await expect(page.getByText(MENSAJE_FUNDIDO)).toHaveCount(2);
+    await expect(barraEstilo(page)).toContainText(MENSAJE_FUNDIDO);
+    await expect(estadoEstilo(page)).toContainText(SIN_PUBLICAR);
+    await expect(guardarEditor(page)).toBeDisabled();
     // La previa lo enseña igual, para que vea por qué.
     await expect(previa(page)).toHaveAttribute('src', /borrador-web=/);
     await page.waitForTimeout(500);
@@ -1006,12 +1061,13 @@ test.describe('El estilo de tus widgets: se prueba en la previa y se aplica en s
     await page.route('**/api/theme**', route => { lecturas++; return json(route, { error: 'no' }, 500); });
     const cuerpos = await servidorDelEstilo(page, escribe);
     await page.reload();
-    await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
     await paso(page, 'Cómo se ve');
     const tarjeta = page.getByRole('region', { name: '¿Cómo quieres que se vea?' });
     await expect(tarjeta.getByRole('alert')).toHaveText('No hemos podido leer el estilo de tus widgets.');
     expect(lecturas).toBeGreaterThan(0);
-    await expect(page.getByRole('button', { name: 'Aplicar en mi web' })).toHaveCount(0);
+    await expect(guardarEditor(page)).toBeDisabled();
+    await expect(dialogoPublicar(page)).toHaveCount(0);
     await expect(estilos(page)).toHaveCount(0);
 
     // Con el tema de vuelta, «Reintentar» lo trae.
@@ -1080,7 +1136,7 @@ const respuestaVistos = (page: Page, status: number) =>
 
 async function recargar(page: Page) {
   await page.reload();
-  await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
   await expect(portada(page)).toBeVisible();
 }
 
@@ -1149,18 +1205,18 @@ test.describe('La vista previa enseña de verdad el estilo, y dice cuándo no le
     await expect.poll(() => fondoDeLaPrevia(page, '"estilo":"carbon"'), { timeout: 45_000 }).toBe('rgb(23, 24, 27)');
   });
 
-  test('con cambios sin aplicar, «Aplicar en mi web» se ve sin bajar al final de la tarjeta', async ({ page }) => {
+  test('con cambios sin publicar, «Guardar» se ve sin bajar al final de la tarjeta', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await montar(page, { plataforma: 'otra' });
     await paso(page, 'Cómo se ve');
-    const barra = page.getByRole('group', { name: 'Aplicar el estilo en tu web' });
+    await expect(guardarEditor(page)).toBeDisabled();
     await estilos(page).getByRole('radio', { name: 'Carbón', exact: true }).click();
     await estilos(page).scrollIntoViewIfNeeded();
-    await expect(barra.getByRole('button', { name: 'Aplicar en mi web' })).toBeInViewport();
-    // Sin nada pendiente vuelve a su sitio, al final.
-    await barra.getByRole('button', { name: 'Descartar' }).click();
-    await estilos(page).scrollIntoViewIfNeeded();
-    await expect(barra).not.toBeInViewport();
+    await expect(guardarEditor(page)).toBeInViewport();
+    await expect(guardarEditor(page)).toBeEnabled();
+    // Descartado, no queda nada que publicar.
+    await page.getByTestId('editor-web').getByRole('button', { name: 'Descartar', exact: true }).last().click();
+    await expect(guardarEditor(page)).toBeDisabled();
   });
 
   test('con un enlace, dice que su página se ve como su app (la previa no cambia con el estilo) y no ofrece quitar nada', async ({ page }) => {
@@ -1457,7 +1513,7 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
 
     await paso(page, 'Ponlo en tu web');
     await expect(comoLlega(page)).toContainText('Siempre al día: Tus clases, precios y plazas.');
-    await expect(comoLlega(page)).toContainText('Con «Aplicar en mi web»: El estilo de tus widgets, dentro de la ventana y en el botón que la abre (su color y sus esquinas).');
+    await expect(comoLlega(page)).toContainText('Con «Guardar»: El estilo de tus widgets, dentro de la ventana y en el botón que la abre (su color y sus esquinas).');
     await page.getByRole('button', { name: 'Copiar código' }).click();
     await expect(page.getByRole('button', { name: 'Copiado' })).toBeVisible();
     await expect.poll(() => copiadoDe(patches)?.botonVivo, { timeout: 10_000 }).toBe(true);
@@ -1495,7 +1551,7 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
       return json(route, { primary: '#343825', secondary: '#D9C29E', logoUrl: null, radius: 12, widgetWeb: { ...ARENA, estilo: null, forma: 'recto' } });
     });
     await page.reload();
-    await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
     await expect(snippet(page)).toContainText('border-radius:6px;border-radius:var(--tentare-boton-radio,6px);', { timeout: 15_000 });
     expect(lecturas).toBeGreaterThan(0);
     const botonPrevia = page.getByRole('button', { name: 'Reservar clase' });
@@ -1505,7 +1561,7 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
     await paso(page, 'Cómo se ve');
     await abrir(page, 'Ajustes finos');
     await page.getByRole('radiogroup', { name: 'Esquinas de tus widgets' }).getByRole('radio', { name: 'Suaves' }).click();
-    await expect(estadoEstilo(page)).toContainText('Cambios sin aplicar');
+    await expect(estadoEstilo(page)).toContainText(SIN_PUBLICAR);
     await expect(botonPrevia).toHaveCSS('border-radius', '13px');
     await expect(snippet(page)).toContainText('border-radius:6px;border-radius:var(--tentare-boton-radio,6px);');
     await expect(snippet(page)).not.toContainText('13px');
@@ -1532,12 +1588,12 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
     // La confirmación: su botón, aparte y con lo que lo arregla. Abrirla no manda nada.
     await paso(page, 'Cómo se ve');
     await arena(page).click();
-    await botonAplicar(page).click();
-    await expect(dialogoAplicar(page)).toContainText('Entre ellos, los que copiaste desde aquí: Horario y reservas.');
-    await expect(dialogoAplicar(page)).toContainText(CONFIRMA_CONGELADO);
-    await expect(dialogoAplicar(page)).not.toContainText(CONFIRMA_VIVO);
+    await guardarEditor(page).click();
+    await expect(dialogoPublicar(page)).toContainText('Entre ellos, los que copiaste desde aquí: Horario y reservas.');
+    await expect(dialogoPublicar(page)).toContainText(CONFIRMA_CONGELADO);
+    await expect(dialogoPublicar(page)).not.toContainText(CONFIRMA_VIVO);
     expect(cuerpos).toHaveLength(0);
-    await dialogoAplicar(page).getByRole('button', { name: 'Cancelar' }).click();
+    await dialogoPublicar(page).getByRole('button', { name: 'Cancelar' }).click();
 
     // Copia el código de ahora: su botón ya lee las variables.
     await paso(page, 'Ponlo en tu web');
@@ -1547,11 +1603,11 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
     await expect(page.getByText(LINEA_BOTON_ANTERIOR)).toHaveCount(0);
 
     await paso(page, 'Cómo se ve');
-    await botonAplicar(page).click();
-    await expect(dialogoAplicar(page)).toContainText(CONFIRMA_VIVO);
-    await expect(dialogoAplicar(page)).not.toContainText('es de un código anterior');
-    await dialogoAplicar(page).getByRole('button', { name: 'Aplicar en mi web' }).click();
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento');
+    await guardarEditor(page).click();
+    await expect(dialogoPublicar(page)).toContainText(CONFIRMA_VIVO);
+    await expect(dialogoPublicar(page)).not.toContainText('es de un código anterior');
+    await dialogoPublicar(page).getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(estadoEstilo(page)).toHaveText(PUBLICADO);
     expect(cuerpos).toHaveLength(1);
 
     // Y la portada deja de decirlo.
@@ -1782,7 +1838,7 @@ test.describe('Fase E: sin marco sigue el estilo de sus widgets y dice qué vers
     await montar(page, { plataforma: 'otra' });
     await sinMarco(page);
     await expect(comoLlega(page)).toContainText('Siempre al día: Tus clases, precios y plazas, y tu color (con la letra de tu web).');
-    await expect(comoLlega(page)).toContainText('Con «Aplicar en mi web»: El estilo de tus widgets, en cuanto apliques uno.');
+    await expect(comoLlega(page)).toContainText('Con «Guardar»: El estilo de tus widgets, en cuanto apliques uno.');
     await expect(page.getByText(/Ocupa su hueco en tu web como si fuera suyo y, sin un diseño propio, toma la letra de tu web mientras no elijas otra en «Cómo se ve»/)).toBeVisible();
 
     await paso(page, 'Cómo se ve');
@@ -1813,7 +1869,7 @@ test.describe('Fase E: sin marco sigue el estilo de sus widgets y dice qué vers
     await paso(page, 'Ponlo en tu web');
     await expect(comoLlega(page)).toContainText('Siempre al día: Tus clases, precios y plazas.');
     // Con su propio diseño, el estilo de sus widgets no le llega: nada que aplicar.
-    await expect(comoLlega(page)).not.toContainText('Con «Aplicar en mi web»');
+    await expect(comoLlega(page)).not.toContainText('Con «Guardar»');
   });
 
   test('E3 · el color es el del TEMA, no el de la columna: en la vista previa sin marco y en el botón que lleva a su página', async ({ page }) => {
@@ -1825,7 +1881,7 @@ test.describe('Fase E: sin marco sigue el estilo de sus widgets y dice qué vers
       return json(route, { primary: '#7A2E4F', secondary: '#D9C29E', logoUrl: null, radius: 12 });
     });
     await page.reload();
-    await expect(page.getByText('Widgets para tu web')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('editor-web')).toBeVisible({ timeout: 60_000 });
 
     await sinMarco(page);
     const celda = previaSinMarco(page).getByRole('button', { name: '10:00 Reformer' });
@@ -1857,33 +1913,33 @@ test.describe('Fase E: sin marco sigue el estilo de sus widgets y dice qué vers
 
     // Carbón con el horario en columnas (lo de por defecto sin marco): no le llega nada, ni se nombra entre los que cambian.
     await estilos(page).getByRole('radio', { name: 'Carbón', exact: true }).click();
-    await botonAplicar(page).click();
-    await expect(dialogoAplicar(page)).toContainText(CONFIRMA_COLUMNAS_NADA);
-    await expect(dialogoAplicar(page)).not.toContainText('los que copiaste desde aquí');
-    await dialogoAplicar(page).getByRole('button', { name: 'Cancelar' }).click();
-    await expect(dialogoAplicar(page)).toHaveCount(0);
+    await guardarEditor(page).click();
+    await expect(dialogoPublicar(page)).toContainText(CONFIRMA_COLUMNAS_NADA);
+    await expect(dialogoPublicar(page)).not.toContainText('los que copiaste desde aquí');
+    await dialogoPublicar(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialogoPublicar(page)).toHaveCount(0);
 
     // Arena: le llega entero, aunque la pegara antes de esta fase.
     await arena(page).click();
-    await botonAplicar(page).click();
-    const dialogo = dialogoAplicar(page);
+    await guardarEditor(page).click();
+    const dialogo = dialogoPublicar(page);
     await expect(dialogo).toContainText('Entre ellos, los que copiaste desde aquí: Horario y reservas.');
     await expect(dialogo).toContainText(CONFIRMA_SIN_MARCO);
     await expect(dialogo).not.toContainText('no sigue este estilo');
     // Abrir la confirmación no manda nada.
     expect(cuerpos).toHaveLength(0);
-    await dialogo.getByRole('button', { name: 'Aplicar en mi web' }).click();
-    await expect(estadoEstilo(page)).toHaveText('Aplicado en tu web · hace un momento');
+    await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect(estadoEstilo(page)).toHaveText(PUBLICADO);
     expect(cuerpos).toHaveLength(1);
     await paso(page, 'Ponlo en tu web');
-    await expect(comoLlega(page)).toContainText('Con «Aplicar en mi web»: El estilo de tus widgets.');
+    await expect(comoLlega(page)).toContainText('Con «Guardar»: El estilo de tus widgets.');
 
     // Con Arena en su web, volver a «Igual que tu app»: vuelve a verse como antes.
     await paso(page, 'Cómo se ve');
     await estilos(page).getByRole('radio', { name: /Igual que tu app/ }).click();
-    await botonAplicar(page).click();
-    await expect(dialogoAplicar(page)).toContainText(CONFIRMA_SIN_MARCO_VUELVE);
-    await dialogoAplicar(page).getByRole('button', { name: 'Cancelar' }).click();
+    await guardarEditor(page).click();
+    await expect(dialogoPublicar(page)).toContainText(CONFIRMA_SIN_MARCO_VUELVE);
+    await dialogoPublicar(page).getByRole('button', { name: 'Cancelar' }).click();
     expect(cuerpos).toHaveLength(1);
 
     // Y con un estilo aplicado, la portada ya no promete su aspecto de siempre.

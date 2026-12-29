@@ -17,7 +17,7 @@ import type { BarraPublicar as Barra } from './usar-publicar-en-mi-web';
 // El botón lleva el degradado de lo destacado (su cuarto sitio, decisión 1).
 // Lo que se publica y cómo, en ./usar-publicar-en-mi-web.ts.
 
-export function BarraPublicarEnMiWeb({ s, barra }: { s: ConstructorWidgets; barra: Barra }) {
+export function BarraPublicarEnMiWeb({ s, barra, sinBotonPublicar = false }: { s: ConstructorWidgets; barra: Barra; sinBotonPublicar?: boolean }) {
   const { estiloWeb } = s;
   const propietaria = s.rol === 'PROPIETARIO';
   const publicando = barra.fase === 'publicando';
@@ -101,7 +101,7 @@ export function BarraPublicarEnMiWeb({ s, barra }: { s: ConstructorWidgets; barr
                   Deshacer
                 </button>
               )}
-              {(conCambios || publicando) && (
+              {!sinBotonPublicar && (conCambios || publicando) && (
                 <BotonVivo
                   destacado
                   onClick={barra.pedir}
@@ -121,7 +121,8 @@ export function BarraPublicarEnMiWeb({ s, barra }: { s: ConstructorWidgets; barr
           piezas={s.piezas}
           borrador={estiloWeb.borrador}
           titulo="¿Publicar este estilo en tu web?"
-          verbo="Publicar en mi web"
+          // Sin botón propio se está en el editor, y allí se publica con «Guardar».
+          verbo={sinBotonPublicar ? 'Guardar' : 'Publicar en mi web'}
           extra={extra}
           onConfirmar={() => void barra.publicar()}
         />

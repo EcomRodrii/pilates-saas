@@ -45,6 +45,8 @@ export function avisoSoloHorario(x: {
   metodoAhora: MetodoIntegracion;
   /** Lo PUBLICADO de este widget por id (`widget_piezas`), si se ha podido leer. */
   publicada: ConfigConstructor | null | undefined;
+  /** El botón que publica; en el editor es «Guardar». */
+  botonPublicar?: string;
 }): AvisoSoloHorario | null {
   const k = x.copia;
   if (!k || k.antesDeSolo !== true) return null;
@@ -60,7 +62,7 @@ export function avisoSoloHorario(x: {
     if (!x.publicada || x.publicada.soloHorario) return null;
     return {
       modo: 'publicar',
-      texto: `${DEBAJO}, activa «${NOMBRE_SOLO_HORARIO}» y pulsa «Publicar en mi web»: el código que ya tienes pegado no cambia, lo que se publica llega a tu web sin volver a pegar nada.`,
+      texto: `${DEBAJO}, activa «${NOMBRE_SOLO_HORARIO}» y pulsa «${x.botonPublicar ?? 'Publicar en mi web'}»: el código que ya tienes pegado no cambia, lo que se publica llega a tu web sin volver a pegar nada.`,
       accion: x.ahora.soloHorario ? null : { texto: `Activar «${NOMBRE_SOLO_HORARIO}»`, hace: 'activar-solo-horario' },
     };
   }

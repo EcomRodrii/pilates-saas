@@ -6,8 +6,8 @@
 // Quién la pide: el iframe del alta lleva `name="tentare-solo-mirar"`
 // (`NOMBRE_MARCO_SOLO_MIRAR`). `window.name` es del marco, no del documento: se
 // conserva al navegar dentro de él (también en una recarga completa) y no lo
-// tiene ninguna otra ventana. La vista previa de «Apariencia de tu app» no lo
-// lleva y sigue como siempre.
+// tiene ninguna otra ventana. También lo usan las vistas de App del editor y
+// del escaparate: muestran el estudio sin usar una sesión personal de alumna.
 //
 // La cerradura: un script en línea en el layout del portal (`SCRIPT_SOLO_MIRAR`,
 // que es `instalarSoloMirar` tal cual) que, en ese marco y solo en él, sustituye

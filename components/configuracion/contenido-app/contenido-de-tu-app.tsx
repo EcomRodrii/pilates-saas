@@ -123,8 +123,8 @@ function LineaEstado({ estado, frase, onReintentar }: { estado: EstadoGuardado; 
   );
 }
 
-function EditorTarjeta({ banner, hoy, onVolver, onAvisar }: {
-  banner: BannerPortal; hoy: string; onVolver: () => void; onAvisar: Avisar;
+function EditorTarjeta({ banner, hoy, onVolver, onAvisar, onPendiente }: {
+  banner: BannerPortal; hoy: string; onVolver: () => void; onAvisar: Avisar; onPendiente?: (valor: boolean) => void;
 }) {
   const { updateBannerPortal, deleteBannerPortal, achievementDefinitions, challengeDefinitions, levelDefinitions, rewardCatalog } = useStudio();
   const idPublicar = useId();
@@ -157,6 +157,8 @@ function EditorTarjeta({ banner, hoy, onVolver, onAvisar }: {
     onAvisar(res.ok ? null : res.error);
     return res;
   });
+  const pendiente = guardado.estado.e === 'pendiente' || guardado.estado.e === 'guardando' || guardado.estado.e === 'error' || subiendo || publicando;
+  useEffect(() => { onPendiente?.(pendiente); }, [onPendiente, pendiente]);
   function editar(local: Partial<typeof campos>, aGuardar: Partial<CamposBanner> | null, inmediato = false) {
     setCampos(prev => ({ ...prev, ...local }));
     if (aGuardar) guardado.cambiar(aGuardar, inmediato);
@@ -614,7 +616,7 @@ function EditorMensaje({ guardado, borrador, onBorrador, estado, onGuardar, onQu
 
 // ── La pantalla ──────────────────────────────────────────────────────────────
 
-export function ContenidoDeTuApp() {
+export function ContenidoDeTuApp({ enEditor = false, onPendiente }: { enEditor?: boolean; onPendiente?: (valor: boolean) => void }) {
   const { rol } = usePermisos();
   const {
     studio, bannersPortal, novedadesEstudio, contenidoPortal,
@@ -649,6 +651,9 @@ export function ContenidoDeTuApp() {
   const [editado, setBorrador] = useState<string | null>(null);
   const borrador = editado ?? contenidoPortal?.mensajeDestacado ?? '';
   const [estadoMensaje, setEstadoMensaje] = useState<'quieto' | 'guardando' | 'guardado'>('quieto');
+  const [tarjetaPendiente, setTarjetaPendiente] = useState(false);
+  const contenidoPendiente = mensajeParaLaApp(borrador) !== mensajeGuardado || estadoMensaje === 'guardando' || (editando !== null && tarjetaPendiente);
+  useEffect(() => { onPendiente?.(contenidoPendiente); }, [onPendiente, contenidoPendiente]);
   const [pasado, setPasado] = useState<string | null>(null);
   const antesDelPaso = useRef<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -780,7 +785,7 @@ export function ContenidoDeTuApp() {
       />
     )
     : enEdicion && hoy
-      ? <EditorTarjeta key={enEdicion.id} banner={enEdicion} hoy={hoy} onVolver={() => { setEnfocar(enEdicion.id); setEditando(null); }} onAvisar={setFallo} />
+      ? <EditorTarjeta key={enEdicion.id} banner={enEdicion} hoy={hoy} onVolver={() => { setEnfocar(enEdicion.id); setEditando(null); }} onAvisar={setFallo} onPendiente={setTarjetaPendiente} />
       : nTarjetas === 0
         ? <VacioTarjetas creando={creando} onNueva={() => void crear()} />
         : <ListaTarjetas tarjetas={tarjetas} hoy={hoy} creando={creando} moviendo={moviendo} enfocar={enfocar} posicion={posicion}
@@ -815,17 +820,18 @@ export function ContenidoDeTuApp() {
 
       <div className="grid items-start gap-8 @4xl/config:grid-cols-[minmax(0,1fr)_minmax(352px,420px)]">
         <div className="min-w-0">{izquierda}</div>
-        <div className="hidden @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:block">{panelVista()}</div>
+        <div className={enEditor ? 'min-w-0' : 'hidden @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:block'}>{panelVista()}</div>
       </div>
 
       {/* En el móvil la vista va en una hoja: a la derecha no cabe. */}
-      <button
+      {!enEditor && <button
         type="button"
         onClick={() => setHoja(true)}
+        data-app-vista-flotante
         className={cn(BOTON_VIVO, 'fixed bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] left-1/2 z-30 h-11 lg:bottom-6 -translate-x-1/2 whitespace-nowrap px-5 text-[14px] shadow-lg @4xl/config:hidden')}
       >
         <Eye size={16} aria-hidden /> Ver cómo queda en su app
-      </button>
+      </button>}
       <DashboardSheet
         open={hoja}
         onClose={() => setHoja(false)}

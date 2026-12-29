@@ -213,7 +213,7 @@ function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, aviso
       </div>
 
       <p className={e.pieDePagina}>
-        <span className={e.suave}>El enlace y el QR de tu app están en </span><Link href="/configuracion/apariencia?paso=instalar">Mi app</Link>
+        <span className={e.suave}>El enlace y el QR de tu app están en </span><Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app">Mi app</Link>
         <span className={e.suave}> · La dirección de tu web, en </span><Link href={hrefDeTarjeta('contacto')}>Mi estudio</Link>
       </p>
     </div>

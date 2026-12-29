@@ -7,7 +7,6 @@ import {
   ChevronRight, ExternalLink, Image as ImageIcon, ImagePlus, Megaphone, Palette, PenLine, ScrollText, Smartphone,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { pasosMiApp, type DatosMiApp, type IdPasoMiApp, type PasoMiApp } from '@/lib/configuracion/mi-app-pasos';
 import { hrefDeLugar } from '@/lib/configuracion/destino';
 import { Barra, BotonAccion, Etiqueta, Fila, Telefono, Tema, type Accion, type Tono } from './piezas';
@@ -29,7 +28,6 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
   hrefPresentacion: string;
 }) {
   const { studio, tiposClase, instructores } = useStudio();
-  const conEditor = useInterruptor('editorWeb', studio?.id);
   const pasos = useMemo(() => pasosMiApp(datos), [datos]);
   const paso = (id: IdPasoMiApp) => pasos.find(p => p.id === id)!;
   const url = slug ? `/portal/${encodeURIComponent(slug)}` : null;
@@ -51,10 +49,10 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
         {url && (
           <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Vista previa</a>
         )}
-        <Link href={conEditor ? '/configuracion/editor-web?pagina=app' : '/configuracion/apariencia?paso=entrada'} className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
+        <Link href="/configuracion/editor-web?pagina=app&volver=app" className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
         {acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Compartir enlace" />}
         {datos.appEnTienda && (
-          <Link href="/configuracion/apariencia?paso=instalar" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
+          <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
         )}
       </Barra>
 
@@ -64,12 +62,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
           <div className={e.escena} aria-hidden>
             <Telefono src={`${url}/acceso`} titulo="La entrada a tu app" ancho={226} clase={e.movilEntrada} />
             <Telefono src={url} titulo="El inicio de tu app" ancho={244} clase={e.movilInicio} />
-            <div className={`${e.telefono} ${e.movilReservar}`} style={{ '--w': '188px' } as React.CSSProperties}>
-              <div className={e.pantalla}>
-                <img src="/landing/capturas/app-alumna-reservar-v4-390.webp" alt="Vista de ejemplo del horario para reservar" />
-              </div>
-              <span className={e.isla} aria-hidden />
-            </div>
+            <Telefono src={`${url}/reservar`} titulo="El horario de tu app" ancho={188} clase={e.movilReservar} />
           </div>
         )}
         <div className={e.velo} />

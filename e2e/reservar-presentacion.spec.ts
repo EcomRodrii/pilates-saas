@@ -29,7 +29,7 @@ for (const [titulo, campo] of [['Ocultar instructores', 'reservarSinInstructor']
     await expect(interruptor).toHaveAttribute('aria-checked', 'false', { timeout: 90_000 });
     await interruptor.click();
     await expect.poll(() => publicaciones.length).toBe(1);
-    expect(publicaciones[0]).toEqual({ campos: { [campo]: true } });
+    expect(publicaciones[0]).toEqual({ campos: { [campo]: true }, conoceBotonContraste: true });
     await expect(interruptor).toHaveAttribute('aria-checked', 'true');
   });
 }
@@ -42,7 +42,7 @@ for (const falla of [false, true]) {
     await expect(interruptor).toHaveAttribute('aria-checked', 'false', { timeout: 90_000 });
     await interruptor.click();
     await expect.poll(() => publicaciones.length).toBe(1);
-    expect(publicaciones[0]).toEqual({ campos: { reservarFotoAncha: true } });
+    expect(publicaciones[0]).toEqual({ campos: { reservarFotoAncha: true }, conoceBotonContraste: true });
     if (falla) await expect(page.locator('#reservas-foto-ancha')).toContainText('No se han podido publicar los cambios.');
     await expect(interruptor).toHaveAttribute('aria-checked', falla ? 'false' : 'true');
   });
