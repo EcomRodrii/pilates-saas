@@ -29,6 +29,7 @@ import { ImportadoDelSoftwareAnterior } from './importado-anterior';
 import { MenuRecibo } from './menu-recibo';
 import type { AccionesRecibo, AvisosCobros } from './use-acciones-recibo';
 import type { DatosCobros } from './use-datos-cobros';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useDescargaCobrado } from './use-descarga-cobrado';
 
 const PERIODOS: { id: Periodo; texto: string }[] = [
@@ -54,6 +55,7 @@ const colorDeComo = (c: ComoSeCobro) => {
 export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { datos: DatosCobros; acciones: AccionesRecibo; avisos: AvisosCobros; nueva?: boolean }) {
   const { recibos, ventasPOS } = useStudio();
   const hoy = datos.hoy;
+  const formaMovil = usePanelMovil() && nueva;
   const [periodo, setPeriodo] = useState<Periodo>('MES');
   const [ref, setRef] = useState(hoy);
   const [busqueda, setBusqueda] = useState('');
@@ -128,7 +130,7 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { dat
           </button>
         </div>
         <span className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-          <Buscador valor={busqueda} onCambio={setBusqueda} texto="Buscar cliente o concepto" className="min-w-0 flex-1 sm:w-[250px] sm:flex-none" />
+          <Buscador valor={busqueda} onCambio={setBusqueda} texto="Buscar cliente o concepto" className={cn('min-w-0 flex-1 sm:w-[250px] sm:flex-none', formaMovil && 'basis-full')} />
           <Link href="/pos" className="max-md:min-h-11 zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
             <Wallet size={15} aria-hidden />Caja
           </Link>
@@ -180,7 +182,7 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { dat
       )}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-        <section aria-label="Cobros del periodo" className={nueva ? 'overflow-hidden rounded-t-card border border-border bg-card shadow-t-card' : 'overflow-hidden rounded-2xl border border-border bg-card'}>
+        <section aria-label="Cobros del periodo" className={formaMovil ? 'pm-lista' : nueva ? 'overflow-hidden rounded-t-card border border-border bg-card shadow-t-card' : 'overflow-hidden rounded-2xl border border-border bg-card'}>
           {dias.total === 0 ? (
             <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
               {busqueda ? 'Ningún cobro coincide con la búsqueda.' : 'No hay cobros en este periodo.'}

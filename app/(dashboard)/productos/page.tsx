@@ -405,10 +405,10 @@ export default function Productos() {
       ) : (
         <>
           <CifrasPaquetes planes={planesTarifa} suscripciones={suscripciones} verFinanzas={verFinanzas} onTipo={verTipo} />
-          <div data-tour="paquetes-lista" className={cn(tarjetaPn, 'overflow-hidden', vistaPaquetes === 'tarjetas' && 'border-0 bg-transparent shadow-none')}>
+          <div data-tour="paquetes-lista" data-pm-catalogo className={cn(tarjetaPn, 'overflow-hidden', vistaPaquetes === 'tarjetas' && 'border-0 bg-transparent shadow-none')}>
             <div className={cn('flex flex-wrap items-center gap-2 p-2', vistaPaquetes === 'tarjetas' ? tarjetaPn : 'border-b border-border')}>
               <SelectorTipo valor={tipoTab} onCambio={setTipoTab} cuantas={cuantasPorTipo} etiquetas={ETIQUETA_TIPO_TAB} />
-              <label className="relative min-w-[180px] flex-1">
+              <label data-pm-buscar className="relative min-w-[180px] flex-1">
                 <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <input
                   value={busqueda}
@@ -480,7 +480,7 @@ export default function Productos() {
         />
       )}
       {tab === 'pos' && productosPOS.length > 0 && (
-        <div className={cn(tarjetaPn, 'overflow-hidden')}>
+        <div data-pm-catalogo className={cn(tarjetaPn, 'overflow-hidden')}>
           <table className="hidden w-full text-left sm:table">
             <thead>
               <tr className="border-b border-border bg-muted text-[12px] text-muted-foreground">

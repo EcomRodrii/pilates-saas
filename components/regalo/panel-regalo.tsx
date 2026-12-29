@@ -198,9 +198,9 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
             : mueveDinero ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'vender' })}><Plus size={14} aria-hidden /> Vender la primera</button> : null}
         </Vacio>
       ) : (
-        <section className={cn(tarjetaPn, 'overflow-hidden')} aria-label="Tarjetas vendidas">
+        <section data-pm-catalogo className={cn(tarjetaPn, 'overflow-hidden')} aria-label="Tarjetas vendidas">
           <div className="flex flex-col gap-3 p-4 border-b border-border md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
+            <div data-vivo="pildoras" className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
               {(['TODAS', 'ACTIVA', 'AGOTADA', 'CADUCADA', 'ANULADA'] as Filtro[]).map(f => (
                 <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)}
                   className={cn(chip, filtro === f ? 'border-transparent bg-muted text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
@@ -209,7 +209,7 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
                 </button>
               ))}
             </div>
-            <label className="relative md:w-64">
+            <label data-pm-buscar className="relative md:w-64">
               <span className="sr-only">Buscar por nombre o email</span>
               <Search size={16} aria-hidden className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <input type="search" className={`${campo} pl-9`} placeholder="Buscar por nombre o email" value={busqueda} onChange={e => setBusqueda(e.target.value)} />

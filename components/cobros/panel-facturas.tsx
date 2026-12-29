@@ -3,9 +3,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
-import { useListaMovil } from '@/components/ui/use-lista-movil';
-import { DashboardSheet } from '@/components/ui/dashboard-sheet';
-import { Search, Download, SlidersHorizontal, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaMovil } from '@/components/ui/hoja-movil';
+import { Check, Search, Download, SlidersHorizontal, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { nifEmisorValido } from '@/lib/nif';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
@@ -51,7 +51,7 @@ export function PanelFacturas() {
   const [agrupador, setAgrupador] = useState<AgrupadorFact>('mes');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<string | null>(null);
-  const movil = useListaMovil(studio?.id);
+  const movil = usePanelMovil();
   const [opciones, setOpciones] = useState(false);
 
   // Abrir directamente una factura cuando se llega con ?ver=<id> (p.ej. desde el
@@ -210,9 +210,9 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
   };
   const p = PINTA[estado] ?? { txt: `AEAT: ${estado}`, cls: 'text-muted-foreground' };
   return (
-    <p className={`text-[11px] font-semibold mt-0.5 ${p.cls}`} title={csv ? `CSV: ${csv}` : undefined}>
+    <span className={`block text-[11px] font-semibold mt-0.5 ${p.cls}`} title={csv ? `CSV: ${csv}` : undefined}>
       {p.txt}
-    </p>
+    </span>
   );
 }
 
@@ -239,7 +239,28 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
       </div>}
 
       {/* Lo facturado en el mes, en una línea */}
-      {emite && (
+      {emite && movil && (
+        <div>
+          <div data-pm-tira data-testid="facturado-mes" role="group" aria-label={`Facturado en ${MESES[Number(hoy.slice(5, 7)) - 1]}`}>
+            {[
+              { etiqueta: `Facturado en ${MESES[Number(hoy.slice(5, 7)) - 1]}`, valor: mes.facturado.total },
+              { etiqueta: 'Base', valor: mes.facturado.base },
+              ...mes.facturado.porIva.map(l => ({ etiqueta: `IVA ${l.tipoIva} %`, valor: l.cuota })),
+            ].map(c => (
+              <div key={c.etiqueta}>
+                <span>{c.etiqueta}</span>
+                <b className="tabular-nums"><CifraPrivada inline>{kpi(c.valor)} €</CifraPrivada></b>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 px-1 text-[13px] text-muted-foreground">
+            {mes.facturado.nFacturas} {mes.facturado.nFacturas === 1 ? 'factura' : 'facturas'}
+            {mes.facturado.nAnuladas > 0 && ` (y ${mes.facturado.nAnuladas} anulada${mes.facturado.nAnuladas === 1 ? '' : 's'}, que no suman)`}
+            {mes.sinFactura.enEfectivo.n > 0 && <> · {mes.sinFactura.enEfectivo.n} {mes.sinFactura.enEfectivo.n === 1 ? 'cobro' : 'cobros'} en efectivo sin factura (<CifraPrivada inline>{kpi(mes.sinFactura.enEfectivo.importe)} €</CifraPrivada>)</>}
+          </p>
+        </div>
+      )}
+      {emite && !movil && (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px] text-foreground" data-testid="facturado-mes">
           <span>Facturado en {MESES[Number(hoy.slice(5, 7)) - 1]}:</span>
           <span>base <b className="font-semibold tabular-nums"><CifraPrivada inline>{kpi(mes.facturado.base)} €</CifraPrivada></b></span>
@@ -296,7 +317,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div className={cn('relative flex-1', movil ? 'min-w-0' : 'min-w-[200px]')}>
+        <div data-pm-buscar className={cn('relative flex-1', movil ? 'min-w-0' : 'min-w-[200px]')}>
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
@@ -307,8 +328,8 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
           />
         </div>
         {movil && (
-          <button type="button" onClick={() => setOpciones(true)} aria-haspopup="dialog" aria-label="Agrupar y exportar" className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground">
-            <SlidersHorizontal size={17} aria-hidden />
+          <button type="button" onClick={() => setOpciones(true)} aria-haspopup="dialog" aria-label="Agrupar y exportar" className="pm-redondo">
+            <SlidersHorizontal size={18} aria-hidden />
           </button>
         )}
         {!movil && <div className="flex bg-card border border-border rounded-xl overflow-hidden">
@@ -327,32 +348,22 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
         </div>}
       </div>
       {movil && (
-        <DashboardSheet
-          open={opciones}
-          onClose={() => setOpciones(false)}
-          label="Agrupar y exportar"
-          backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
-          sheetClassName="bg-card w-full max-w-[560px] rounded-t-3xl p-4 shadow-2xl"
-          sheetStyle={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
-        >
-          <p className="mb-2 text-[13px] font-semibold text-muted-foreground">Agrupar</p>
-          <div className="grid grid-cols-2 gap-2">
+        <HojaMovil abierta={opciones} titulo="Agrupar y exportar" alCerrar={() => setOpciones(false)}>
+          <div className="pm-ajustes" role="radiogroup" aria-label="Agrupar">
             {(['mes', 'cliente'] as const).map(opt => (
-              <button key={opt} type="button" aria-pressed={agrupador === opt} onClick={() => { setAgrupador(opt); setExpanded(new Set()); setOpciones(false); }}
-                className={cn('min-h-12 rounded-xl border text-[14px] font-semibold', agrupador === opt ? 'border-foreground bg-muted text-foreground' : 'border-border text-muted-foreground')}>
-                Por {opt}
+              <button key={opt} type="button" role="radio" aria-checked={agrupador === opt} onClick={() => { setAgrupador(opt); setExpanded(new Set()); setOpciones(false); }}>
+                <span>Por {opt}</span>{agrupador === opt && <Check size={18} aria-hidden />}
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => { exportarCSV(); setOpciones(false); }} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-semibold text-foreground">
-            <Download size={15} aria-hidden /> Exportar CSV
-          </button>
-          <button type="button" onClick={() => setOpciones(false)} className="mt-2 flex min-h-12 w-full items-center justify-center text-[14px] font-semibold text-muted-foreground">Cerrar</button>
-        </DashboardSheet>
+          <div className="pm-ajustes mt-4">
+            <button type="button" onClick={() => { exportarCSV(); setOpciones(false); }}><span>Exportar CSV</span><Download size={18} aria-hidden /></button>
+          </div>
+        </HojaMovil>
       )}
 
       {/* Table grouped */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <div className={movil ? 'pm-lista' : 'bg-card rounded-xl border border-border overflow-hidden'}>
         {grupos.length === 0 ? (
           <div className="text-center py-16 text-sm text-muted-foreground">No se encontraron facturas.</div>
         ) : grupos.map(grupo => {
@@ -388,24 +399,21 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                   {grupo.items.map(f => {
                     const socio = socioParaFactura(f.reciboId);
                     if (movil) return (
-                      <div key={f.id} className="px-4 py-3.5" data-testid="fila-factura-movil">
-                        <div className="flex items-start gap-3">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[15px] font-semibold text-foreground">{f.receptorNombre}</p>
-                            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{f.numeroCompleto} · {fecha(f.fechaEmision)}</p>
+                      <div key={f.id} className="flex items-center gap-1 pr-2" data-testid="fila-factura-movil">
+                        <button type="button" onClick={() => setPreview(f.id)} aria-label={`Ver la factura ${f.numeroCompleto} de ${f.receptorNombre}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left active:bg-muted">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-semibold text-foreground">{f.receptorNombre}</span>
+                            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{f.numeroCompleto} · {fecha(f.fechaEmision)}</span>
                             <EstadoAeat estado={f.verifactuEstado} csv={f.verifactuCsv} />
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <CifraPrivada className="whitespace-nowrap text-[16px] font-semibold tabular-nums text-foreground">{kpi(f.total)} €</CifraPrivada>
-                            <p className="whitespace-nowrap text-[11.5px] text-muted-foreground">base <CifraPrivada inline>{kpi(f.baseImponible)} €</CifraPrivada> · IVA {f.tipoIVA}%</p>
-                          </div>
-                        </div>
-                        <div className="mt-2.5 flex gap-2">
-                          <button type="button" onClick={() => setPreview(f.id)} className="min-h-11 flex-1 rounded-full bg-muted text-[13.5px] font-semibold text-foreground">Ver</button>
-                          <button type="button" onClick={() => descargarPDF(f, socio)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted text-[13.5px] font-semibold text-foreground">
-                            <Download size={14} aria-hidden /> PDF
-                          </button>
-                        </div>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block whitespace-nowrap text-[15px] font-semibold tabular-nums text-foreground"><CifraPrivada inline>{kpi(f.total)} €</CifraPrivada></span>
+                            <span className="block whitespace-nowrap text-[12px] text-muted-foreground">base <CifraPrivada inline>{kpi(f.baseImponible)} €</CifraPrivada> · {f.tipoIVA} %</span>
+                          </span>
+                        </button>
+                        <button type="button" onClick={() => descargarPDF(f, socio)} aria-label={`PDF de la factura ${f.numeroCompleto}`} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-muted">
+                          <Download size={18} aria-hidden />
+                        </button>
                       </div>
                     );
                     return (

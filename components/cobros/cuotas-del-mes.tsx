@@ -8,6 +8,7 @@ import { Check } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { cuotasDelMes, mesDeLaCuota } from '@/lib/cobros/cuotas-del-mes';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn, formatEuro } from '@/lib/utils';
 
 const nombreDelMes = (mes: string) => {
@@ -21,6 +22,7 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
   const alineadoDia1 = studio?.cobroDia1Activo === true;
   const [mes, setMes] = useState(mesActual);
   const [soloPendientes, setSoloPendientes] = useState(false);
+  const formaMovil = usePanelMovil();
 
   const meses = useMemo(() => {
     const todos = new Set([mesActual]);
@@ -43,8 +45,8 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
   const visibles = soloPendientes ? filas.filter((f) => f.estado === 'PENDIENTE') : filas;
 
   return (
-    <section aria-label="Cuotas mes a mes" className="rounded-2xl border border-border bg-card">
-      <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+    <section aria-label="Cuotas mes a mes" className={formaMovil ? 'pm-lista' : 'rounded-2xl border border-border bg-card'}>
+      <div className={cn('flex flex-wrap items-center gap-3 p-4', formaMovil ? 'pt-0' : 'border-b border-border')}>
         <select
           value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mes"
           className="h-9 rounded-lg border border-border bg-card px-2.5 text-[13px] font-semibold"
@@ -73,7 +75,7 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
               </span>
               <Link href={`/clientas/${f.socioId}`} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">{f.nombre}</Link>
               {f.estado !== 'SIN_RECIBO' && <span className="text-[13px] tabular-nums">{formatEuro(f.importe)}</span>}
-              <span className="flex w-32 shrink-0 justify-end">
+              <span className={cn('flex shrink-0 justify-end', !formaMovil && 'w-32')}>
                 {f.estado === 'PAGADA' && <span className="text-[12px] font-semibold text-success">Pagada</span>}
                 {f.estado === 'SIN_RECIBO' && <span className="text-[12px] text-muted-foreground">Sin recibo este mes</span>}
                 {f.estado === 'PENDIENTE' && (

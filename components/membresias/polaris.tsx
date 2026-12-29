@@ -46,7 +46,7 @@ export interface Metrica {
 /** La tira de cifras de encima de una lista: sin tarjetas, separadas por una raya. */
 export function TiraMetricas({ metricas }: { metricas: Metrica[] }) {
   return (
-    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border">
+    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border" data-pm-tira>
       {metricas.map(m => {
         const cuerpo = (
           <>

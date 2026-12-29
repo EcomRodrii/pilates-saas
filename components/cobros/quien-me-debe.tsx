@@ -21,6 +21,7 @@ import {
 } from '@/lib/cobros/deudas';
 import { useEsAncho } from '@/lib/hooks/use-es-ancho';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
@@ -56,6 +57,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const { recibos } = useStudio();
   const esAncho = useEsAncho();
   const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const formaMovil = usePanelMovil() && nueva;
 
   const [chip, setChip] = useState<Chip | null>(null);
   // «Devueltos y fallidos» (la cifra de arriba del panel nuevo): los dos estados a la vez.
@@ -116,8 +118,8 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
     setMetodoLote(null);
   }
 
-  const barra = (
-    <div className="flex flex-wrap items-center gap-2">
+  const chipsDeEstado = (
+    <>
       <ChipFiltro activo={chip === null && !atencion} n={grupos.length} onClick={() => { setChip(null); setAtencion(false); }}>Todas</ChipFiltro>
       {atencion && (
         <ChipFiltro activo n={grupos.filter(grupoRequiereAtencion).length} onClick={() => setAtencion(false)}>
@@ -132,8 +134,14 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           <RefreshCw size={12} aria-hidden />Se reintenta solo
         </ChipFiltro>
       )}
+    </>
+  );
+  const buscar = (v: string) => { setBusqueda(v); setCuantas(POR_PAGINA); };
+  const barra = (
+    <div className="flex flex-wrap items-center gap-2">
+      {chipsDeEstado}
       <span className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-        <Buscador valor={busqueda} onCambio={v => { setBusqueda(v); setCuantas(POR_PAGINA); }} texto="Buscar cliente o concepto" className="flex-1 sm:w-[250px] sm:flex-none" />
+        <Buscador valor={busqueda} onCambio={buscar} texto="Buscar cliente o concepto" className="flex-1 sm:w-[250px] sm:flex-none" />
         {grupos.length > 0 && !nueva && (
           <button
             type="button"
@@ -152,7 +160,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const todasMarcadas = marcables.length > 0 && marcables.every(g => marcadas.has(g.clave));
   const lista = (
     <>
-      {nueva && marcables.length > 0 && (
+      {nueva && !formaMovil && marcables.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5 text-[13px]">
           <button
             type="button"
@@ -192,7 +200,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
             seleccionando={seleccionando}
             marcada={marcadas.has(g.clave)}
             sinLote={loteDe(g).length === 0}
-            conCasilla={nueva}
+            conCasilla={nueva && !formaMovil}
             onAlternar={() => alternar(g.clave)}
             compacta={lateral || enMovil}
             onAbrir={() => (seleccionando ? (loteDe(g).length > 0 && alternar(g.clave)) : setAbierta(g.clave === abierta ? null : g.clave))}
@@ -205,7 +213,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           Ver {Math.min(POR_PAGINA, filtrados.length - visibles.length)} más
         </button>
       )}
-      <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-2.5 text-[12.5px] text-muted-foreground">
+      <div className={cn('flex items-center justify-between gap-3 px-4 py-2.5 text-[12.5px] text-muted-foreground', !formaMovil && 'border-t border-border bg-muted/40')}>
         <span>{filtrados.length} {filtrados.length === 1 ? 'cliente' : 'clientes'} · {nRecibos} {nRecibos === 1 ? 'recibo' : 'recibos'} · la deuda más antigua primero</span>
         <span className="whitespace-nowrap font-semibold tabular-nums text-foreground"><CifraPrivada inline>{formatEuro(total)}</CifraPrivada></span>
       </div>
@@ -218,6 +226,21 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
         {nueva ? (
           grupos.length === 0 ? (
             <VacioPositivo titulo="Nadie te debe nada" texto="Cuando un cliente tenga un recibo sin cobrar, saldrá aquí con lo que debe y cómo se le puede cobrar." />
+          ) : formaMovil ? (
+            <>
+              <Buscador valor={busqueda} onCambio={buscar} texto="Buscar cliente o concepto" className="w-full" />
+              <div className="pm-fila-filtros">
+                <div className="overflow-x-auto"><div data-vivo="pildoras">{chipsDeEstado}</div></div>
+                {(marcables.length > 0 || seleccionando) && (
+                  <button type="button" className="pm-redondo" aria-pressed={seleccionando} aria-label={seleccionando ? 'Dejar de seleccionar' : 'Seleccionar varias'} onClick={() => (seleccionando ? salirDeSeleccion() : setSeleccionando(true))}>
+                    {seleccionando ? <X size={18} aria-hidden /> : <CheckSquare size={18} aria-hidden />}
+                  </button>
+                )}
+              </div>
+              {filtrados.length === 0
+                ? <p className="px-4 py-6 text-center text-[13px] text-muted-foreground">Nadie coincide con «{coincidencia}».</p>
+                : <section aria-label="Quién me debe" className="pm-lista">{lista}</section>}
+            </>
           ) : (
             <section aria-label="Quién me debe" className="overflow-hidden rounded-t-card border border-border bg-card shadow-t-card">
               <div className="space-y-3 border-b border-border px-4 py-4 sm:px-5">
@@ -310,6 +333,20 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
             <strong className="px-1 text-[13px] font-semibold">
               {marcadas.size} {marcadas.size === 1 ? 'seleccionada' : 'seleccionadas'} · <CifraPrivada inline>{formatEuro(importeLote)}</CifraPrivada>
             </strong>
+            {formaMovil ? (
+              // Un solo botón: al tocarlo se elige cómo han pagado, y después se confirma como siempre.
+              <span className="ml-auto">
+                <MenuAcciones
+                  arriba
+                  etiqueta={`Marcar ${marcadas.size} como cobrado`}
+                  titulo="¿Cómo te han pagado?"
+                  claseBoton="inline-flex min-h-11 items-center rounded-full bg-sidebar-foreground px-5 text-[15px] font-semibold text-sidebar"
+                  boton="Cobrar"
+                  acciones={METODOS.map(m => ({ texto: m.texto, icono: m.icono, onClick: () => { setMetodoLote(m.metodo); setCobrandoLote(true); } }))}
+                />
+              </span>
+            ) : (
+            <>
             <span className="text-[12.5px] text-sidebar-foreground/70">Cómo pagan:</span>
             {METODOS.map(m => (
               <button
@@ -327,6 +364,8 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
             >
               Cobrar {marcadas.size === 1 ? 'la seleccionada' : `las ${marcadas.size}`}
             </button>
+            </>
+            )}
           </div>
         </div>
       )}

@@ -14,11 +14,11 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowUpRight, ChevronDown, CircleHelp, Euro, Plus, Search, UserRound, Users, X,
+  ArrowUpRight, Check, ChevronDown, CircleHelp, Euro, Plus, Search, SlidersHorizontal, UserRound, Users, X,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { useListaMovil } from '@/components/ui/use-lista-movil';
-import { DashboardSheet } from '@/components/ui/dashboard-sheet';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaMovil } from '@/components/ui/hoja-movil';
 import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
 import type { Recibo, TipoPlan } from '@/lib/types';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
@@ -81,9 +81,9 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
   planId: string | null;
   onPlanId: (id: string | null) => void;
 }) {
-  const { suscripciones, planesTarifa, socios, recibos, studio } = useStudio();
+  const { suscripciones, planesTarifa, socios, recibos } = useStudio();
   const mueveDinero = puedeMoverDinero(useRol());
-  const movil = useListaMovil(studio?.id);
+  const movil = usePanelMovil();
   const [verFiltros, setVerFiltros] = useState(false);
   const [hoy] = useState(() => hoyEnEstudio());
   const [filtro, setFiltro] = useState<FiltroContratadas>('vigentes');
@@ -114,88 +114,77 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
 
   const cambiarFiltro = (f: FiltroContratadas) => { setFiltro(f); setVisibles(POR_PAGINA); };
 
+  const ayuda = (
+    <div className={cn(tarjetaPn, 'px-4 py-2')}>
+      <button type="button" onClick={() => setVerAyuda(v => !v)} aria-expanded={verAyuda} className="zona-tactil flex w-full items-center gap-2 text-left text-[13px] font-semibold text-foreground">
+        <CircleHelp size={15} aria-hidden className="text-muted-foreground" />
+        Cómo funciona esta lista
+        <ChevronDown size={15} aria-hidden className={cn('ml-auto text-muted-foreground transition-transform', verAyuda && 'rotate-180')} />
+      </button>
+      {verAyuda && (
+        <div data-testid="ayuda-contratadas" className="mt-3 grid gap-3 text-[13px] text-muted-foreground md:grid-cols-3">
+          <p><b className="font-semibold text-foreground">Catálogo y contratadas.</b> En Catálogo defines lo que vendes. Aquí ves lo que tiene cada cliente: cambiar una tarifa del catálogo no cambia lo que ya contrataron.</p>
+          <p><b className="font-semibold text-foreground">Próximo cobro.</b> Una cuota se renueva el día siguiente al último cubierto, al precio de su tarifa. Las de Stripe las cobra Stripe. Bonos, clases sueltas, cortesías y bajas programadas no tienen cobro siguiente.</p>
+          <p><b className="font-semibold text-foreground">Acciones.</b> Abre una fila para asignar, cambiar, pausar, reactivar o dar de baja. Son las mismas acciones que en la ficha del cliente, y antes de confirmar se explica lo que se cobra y lo que pierde.</p>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <section data-testid="membresias-contratadas" className="space-y-4">
-      {/* Cifras: cada una filtra la lista. En el teléfono están en la hoja de filtros. */}
-      {!movil && <div className={cn(tarjetaPn, 'p-2')}>
+      {/* Cifras: cada una filtra la lista. */}
+      <div className={cn(tarjetaPn, 'p-2')}>
         <TiraMetricas metricas={[
           { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
           { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
           { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
           { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
         ]} />
-      </div>}
-
-      {/* Ayuda contextual: qué significa cada cosa y qué pasa al tocarla. */}
-      <div className={cn(tarjetaPn, 'px-4 py-2')}>
-        <button type="button" onClick={() => setVerAyuda(v => !v)} aria-expanded={verAyuda} className="zona-tactil flex w-full items-center gap-2 text-left text-[13px] font-semibold text-foreground">
-          <CircleHelp size={15} aria-hidden className="text-muted-foreground" />
-          Cómo funciona esta lista
-          <ChevronDown size={15} aria-hidden className={cn('ml-auto text-muted-foreground transition-transform', verAyuda && 'rotate-180')} />
-        </button>
-        {verAyuda && (
-          <div data-testid="ayuda-contratadas" className="mt-3 grid gap-3 text-[13px] text-muted-foreground md:grid-cols-3">
-            <p><b className="font-semibold text-foreground">Catálogo y contratadas.</b> En Catálogo defines lo que vendes. Aquí ves lo que tiene cada cliente: cambiar una tarifa del catálogo no cambia lo que ya contrataron.</p>
-            <p><b className="font-semibold text-foreground">Próximo cobro.</b> Una cuota se renueva el día siguiente al último cubierto, al precio de su tarifa. Las de Stripe las cobra Stripe. Bonos, clases sueltas, cortesías y bajas programadas no tienen cobro siguiente.</p>
-            <p><b className="font-semibold text-foreground">Acciones.</b> Abre una fila para asignar, cambiar, pausar, reactivar o dar de baja. Son las mismas acciones que en la ficha del cliente, y antes de confirmar se explica lo que se cobra y lo que pierde.</p>
-          </div>
-        )}
       </div>
 
       {movil && (
-        <div className="space-y-2">
-          {mueveDinero && (
-            <button type="button" onClick={() => setEligiendoCliente(true)} data-testid="asignar-membresia" className={cn(botonPrimario, 'min-h-12 w-full justify-center rounded-full')}>
-              <Plus size={16} aria-hidden /> Asignar membresía
-            </button>
-          )}
-          <div className="flex gap-2">
-            <label className="relative min-w-0 flex-1">
+        <>
+          <div className="flex items-center gap-2">
+            <label data-pm-buscar className="relative min-w-0 flex-1">
               <span className="sr-only">Buscar por cliente o tarifa</span>
               <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input type="search" value={texto} onChange={e => { setTexto(e.target.value); setVisibles(POR_PAGINA); }} placeholder="Buscar cliente o tarifa" data-testid="buscar-contratadas" className={cn(campoPn, 'min-h-11 w-full pl-9')} />
+              <input type="search" value={texto} onChange={e => { setTexto(e.target.value); setVisibles(POR_PAGINA); }} placeholder="Buscar cliente o tarifa" data-testid="buscar-contratadas" className={cn(campoPn, 'w-full pl-9')} />
             </label>
-            <button type="button" onClick={() => setVerFiltros(true)} aria-haspopup="dialog" className={cn(botonSecundario, 'min-h-11 shrink-0')}>Filtros</button>
+            {mueveDinero && (
+              <button type="button" onClick={() => setEligiendoCliente(true)} data-testid="asignar-membresia" aria-label="Asignar membresía" className="pm-redondo" data-puestos>
+                <Plus size={20} aria-hidden />
+              </button>
+            )}
           </div>
-          <p className="px-1 text-[13px] text-muted-foreground" data-testid="resumen-contratadas">
-            <b className="font-semibold text-foreground">{FILTROS_CONTRATADAS.find(f => f.id === filtro)?.etiqueta}: {filtradas.length}</b>
-            {tipo !== 'TODOS' && <> · {NOMBRE_TIPO_PLAN[tipo]}</>}
-            {deudaTotal > 0 && <> · {formatEuro(deudaTotal)} pendientes de cobro</>}
-          </p>
-          <DashboardSheet
-            open={verFiltros}
-            onClose={() => setVerFiltros(false)}
-            label="Filtros"
-            backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
-            sheetClassName="bg-card w-full max-w-[560px] max-h-[85dvh] overflow-y-auto rounded-t-3xl p-4 shadow-2xl"
-            sheetStyle={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
-          >
-            <p className="mb-2 text-[13px] font-semibold text-muted-foreground">Estado</p>
-            <div className="space-y-1.5" role="group" aria-label="Filtrar membresías">
-              {FILTROS_CONTRATADAS.map(f => (
-                <button key={f.id} type="button" aria-pressed={filtro === f.id} data-testid={`filtro-${f.id}`} onClick={() => { cambiarFiltro(f.id); setVerFiltros(false); }}
-                  className={cn('flex min-h-12 w-full items-center justify-between rounded-xl border px-4 text-[14px] font-medium', filtro === f.id ? 'border-foreground bg-muted text-foreground' : 'border-border text-muted-foreground')}>
-                  {f.etiqueta}<span className="tabular-nums">{cuentas[f.id]}</span>
+          <div className="pm-fila-filtros">
+            <div className="overflow-x-auto">
+              <div data-vivo="pildoras" role="group" aria-label="Filtrar membresías">
+                {FILTROS_CONTRATADAS.map(f => (
+                  <button key={f.id} type="button" aria-pressed={filtro === f.id} data-testid={`filtro-${f.id}`} onClick={() => cambiarFiltro(f.id)}>
+                    {f.etiqueta}<span className="ml-1.5 tabular-nums">{cuentas[f.id]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button type="button" className="pm-redondo" aria-haspopup="dialog" aria-label={tipo === 'TODOS' ? 'Filtrar por tipo' : `Filtrar por tipo (${NOMBRE_TIPO_PLAN[tipo]})`} data-puestos={tipo !== 'TODOS' || undefined} onClick={() => setVerFiltros(true)}>
+              <SlidersHorizontal size={18} aria-hidden />
+            </button>
+          </div>
+          <HojaMovil abierta={verFiltros} titulo="Tipo de membresía" alCerrar={() => setVerFiltros(false)}>
+            <div className="pm-ajustes" role="radiogroup" aria-label="Tipo de membresía">
+              {([['TODOS', 'Todos los tipos'], ['MENSUAL', 'Cuotas'], ['BONO', 'Bonos'], ['PUNTUAL', 'Clases sueltas']] as const).map(([v, t]) => (
+                <button key={v} type="button" role="radio" aria-checked={tipo === v} onClick={() => { setTipo(v); setVisibles(POR_PAGINA); setVerFiltros(false); }}>
+                  <span>{t}</span>{tipo === v && <Check size={18} aria-hidden />}
                 </button>
               ))}
             </div>
-            <label className="mt-4 block">
-              <span className="mb-2 block text-[13px] font-semibold text-muted-foreground">Tipo de membresía</span>
-              <select value={tipo} onChange={e => { setTipo(e.target.value as TipoPlan | 'TODOS'); setVisibles(POR_PAGINA); }} className={cn(campoPn, 'min-h-12 w-full')}>
-                <option value="TODOS">Todos los tipos</option>
-                <option value="MENSUAL">Cuotas</option>
-                <option value="BONO">Bonos</option>
-                <option value="PUNTUAL">Clases sueltas</option>
-              </select>
-            </label>
-            <p className="mt-4 text-[13px] text-muted-foreground">
-              Renuevan en 7 días: <b className="font-semibold text-foreground">{enSieteDias.length}</b>
-              {enSieteDias.length > 0 && <> · {formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)</>}
-            </p>
-            <button type="button" onClick={() => setVerFiltros(false)} className="mt-3 flex min-h-12 w-full items-center justify-center text-[14px] font-semibold text-muted-foreground">Cerrar</button>
-          </DashboardSheet>
-        </div>
+          </HojaMovil>
+        </>
       )}
+
+      {/* Ayuda contextual: qué significa cada cosa y qué pasa al tocarla. En el teléfono, al final. */}
+      {!movil && ayuda}
 
       {/* Filtros */}
       {!movil && <div className={cn(tarjetaPn, 'flex flex-col gap-2 p-2 xl:flex-row xl:items-center')}>
@@ -267,7 +256,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
             : 'Prueba con otro filtro o quita la búsqueda.'}
         />
       ) : (
-        <div className={cn(tarjetaPn, 'overflow-hidden')}>
+        <div className={movil ? 'pm-lista' : cn(tarjetaPn, 'overflow-hidden')}>
           {/* Escritorio */}
           <table className="hidden w-full text-left md:table">
             <thead>
@@ -341,6 +330,8 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
           )}
         </div>
       )}
+
+      {movil && ayuda}
 
       {abierta && <DetalleMembresia suscripcionId={abierta} onCerrar={() => setAbierta(null)} avisos={avisos} />}
 

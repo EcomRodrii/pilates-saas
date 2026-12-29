@@ -10,6 +10,7 @@ import { useRol, puedeVerAuditoriaFinanciera } from '@/lib/permisos';
 import { agruparDeudas } from '@/lib/cobros/deudas';
 import { ResumenCobrosMovil, useResumenCobros } from '@/components/cobros/resumen-cobros';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { PageHeader } from '@/components/ui/page-header';
 import { MenuAcciones } from '@/components/ui/menu-acciones';
@@ -66,6 +67,7 @@ export default function Cobros() {
   const panelNuevo = usePanelNuevo();
   // En el teléfono: pendiente y cobrado como dos cifras que se tocan, en vez de la línea o las tarjetas del ordenador.
   const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const formaMovil = usePanelMovil() && panelNuevo;
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
@@ -221,7 +223,9 @@ export default function Cobros() {
 
       <DecisionesPendientes en="/cobros" />
 
-      {enMovil ? <ResumenCobrosMovil datos={datos} activa={tab} onVer={irA} />
+      {/* Con la forma nueva del teléfono, las mismas cuatro cifras que el ordenador, en una tira y solo donde se cobra. */}
+      {formaMovil ? tab === 'deudas' && <CifrasCobros datos={datos} onIr={irDesdeCifra} />
+        : enMovil ? <ResumenCobrosMovil datos={datos} activa={tab} onVer={irA} />
         : panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
 
       {/* `max-w-full` + scroll: en un móvil de 375 px las cuatro no caben. */}

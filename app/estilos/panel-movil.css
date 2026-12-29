@@ -269,6 +269,25 @@
     .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra'] > :has(> [data-vivo='cifra-valor']) { padding-top: 0.25rem !important; row-gap: 0.125rem !important; }
     .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra-valor'] { font-size: 1.25rem !important; line-height: 1.2 !important; font-weight: var(--pn-peso-titulo) !important; letter-spacing: -0.01em !important; }
 
+    /* La misma tira para las cifras de Membresías, Tarjeta regalo y Facturas. */
+    .panel-app[data-panel-movil] [data-cifras-movil] { display: block !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(div):has(> [data-pm-tira]):not(:has(> [data-pm-tira] + *)) { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] {
+      display: flex !important;
+      flex-flow: row nowrap !important;
+      gap: 0 !important;
+      padding: 0.875rem 0 !important;
+      border: 1px solid var(--pn-borde) !important;
+      border-radius: 1.25rem !important;
+      background: var(--pn-superficie) !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > :is(div, button) { flex: 1 0 auto !important; align-self: stretch !important; width: auto !important; min-width: 8.25rem !important; max-width: 13rem !important; padding: 0 1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; text-align: left !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * + * { border-left: 1px solid var(--pn-borde) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * > :nth-child(1) { display: block !important; font-size: 0.875rem !important; font-weight: var(--pn-peso-boton) !important; color: var(--pn-texto-2) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * > :nth-child(2) { display: block !important; margin-top: 0.25rem !important; font-size: 1.25rem !important; line-height: 1.2 !important; font-weight: var(--pn-peso-titulo) !important; letter-spacing: -0.01em !important; color: var(--pn-texto) !important; }
+
     /* ── Botones ────────────────────────────────────────────────────────────── */
 
     /* El principal, píldora negra; los demás, gris sin borde. */
@@ -284,7 +303,7 @@
 
     /* ── Buscar ─────────────────────────────────────────────────────────────── */
 
-    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar]) input {
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar], [data-pm-buscar]) input {
       height: 2.875rem !important;
       min-height: 2.875rem !important;
       padding-left: 2.75rem !important;
@@ -294,7 +313,7 @@
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pn-texto) 4%, transparent), var(--pn-sombra-menu) !important;
       font-size: 1rem !important;
     }
-    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar]) > svg { left: 1rem !important; width: 1.125rem !important; height: 1.125rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar], [data-pm-buscar]) > svg { left: 1rem !important; width: 1.125rem !important; height: 1.125rem !important; }
 
     /* Filtrar y ordenar: dos círculos al final de la fila. */
     .panel-app[data-panel-movil] .pm-fila-filtros { display: flex !important; align-items: center !important; gap: 0.5rem !important; }
@@ -324,6 +343,13 @@
     .panel-app[data-panel-movil] .pm-lista > ul > li > a { min-height: 4rem !important; gap: 0.875rem !important; padding: 0.625rem 1rem !important; }
     .panel-app[data-panel-movil] .pm-lista > ul > li > a:active { background: var(--pn-superficie-2) !important; }
 
+    .panel-app[data-panel-movil] .pm-lista > ul > li > button { min-height: 4rem !important; }
+    /* Un catálogo que ya trae sus filtros dentro: la caja desaparece y las filas llegan a los bordes. */
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] { margin-inline: -1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] > div:first-child:has([data-pm-buscar]) { padding: 0 1rem 0.5rem !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] > .grid { padding-inline: 1rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] :is(ul, div).divide-y > * { border: 0 !important; }
+
     /* ── Hoja que sube desde abajo ──────────────────────────────────────────── */
 
     .panel-app[data-panel-movil] .pm-hoja { border-radius: 2rem 2rem 0 0 !important; background: var(--pn-superficie) !important; }
@@ -332,6 +358,32 @@
     .panel-app[data-panel-movil] .pm-hoja-cuerpo { overflow-y: auto !important; overscroll-behavior: contain !important; padding: 0.25rem 1rem 1rem !important; }
     .panel-app[data-panel-movil] .pm-hoja-pie { padding: 0.5rem 1rem calc(env(safe-area-inset-bottom, 0px) + 0.875rem) !important; }
     .panel-app[data-panel-movil] .pm-boton { display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; min-height: 3rem !important; border: 0 !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; font-size: 1rem !important; font-weight: var(--pn-peso-titulo) !important; }
+    /* Un formulario corto (nuevo cobro) sube desde abajo, como las demás hojas. */
+    .panel-app[data-panel-movil] [data-slot='dialog-content'][data-pm-hoja] {
+      top: auto !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      translate: none !important;
+      width: 100% !important;
+      max-width: none !important;
+      max-height: 92dvh !important;
+      padding: 1.25rem 1rem calc(env(safe-area-inset-bottom, 0px) + 1rem) !important;
+      border-radius: 2rem 2rem 0 0 !important;
+    }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-header'] { align-items: center !important; min-height: 2.25rem !important; justify-content: center !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-close'] { top: 1rem !important; right: 1rem !important; width: 2.75rem !important; height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pm-gris) !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] :is(input:not([type='checkbox'], [type='radio']), select, textarea) { min-height: 3rem !important; border-radius: 0.875rem !important; font-size: 1rem !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] button[aria-pressed] { min-height: 2.875rem !important; border-radius: var(--pn-radio-pildora) !important; font-size: 0.9375rem !important; }
+
+    /* Crear o editar a pantalla entera: volver, qué se edita y guardar, en una línea. Volver ya hace lo mismo que «Descartar» (pregunta si hay cambios). */
+    .panel-app[data-panel-movil] [data-cabecera-formulario] { top: 0 !important; margin-inline: -1rem !important; padding: var(--pm-arriba) 1rem 0.5rem !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child { flex-flow: row nowrap !important; gap: 0.75rem !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p { flex: 1 1 0% !important; font-size: 0 !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p > span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] { width: auto !important; margin: 0 !important; padding: 0 !important; background: none !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] > button:first-of-type { display: none !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] > button:last-of-type { min-height: 2.75rem !important; padding: 0 1.125rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; font-size: 0.9375rem !important; }
+
     /* Cada filtro, una fila: qué es a la izquierda y lo elegido a la derecha. */
     .panel-app[data-panel-movil] .pm-ajustes { display: grid !important; border: 1px solid var(--pn-borde) !important; border-radius: 1.25rem !important; overflow: hidden !important; }
     .panel-app[data-panel-movil] .pm-ajustes > * + * { border-top: 1px solid var(--pn-borde) !important; }
