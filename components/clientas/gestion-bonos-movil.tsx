@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
 import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
+import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { useGestionMembresia, type AvisosMembresia } from '@/components/membresias/gestion-membresia';
 import { Insignia, botonPrimario, botonSecundario, tarjetaPn } from '@/components/membresias/polaris';
 import { Toast, useToast } from '@/components/ui/toast';
@@ -84,21 +85,26 @@ function Tarjeta({ fila, socioId, avisos, pausas, anterior = false, oculta = fal
   const suscripcion = suscripciones.find((s) => s.id === fila.id);
   const gestion = useGestionMembresia({ socioId, suscripcion, avisos, pausasCompartidas: pausas });
   const { puede } = gestion;
+  const [mas, setMas] = useState(false);
   const estado = ESTADO_CONTRATADA[fila.estado];
   const plan = planesTarifa.find((p) => p.id === fila.planId);
   const cuota = fila.tipo === 'MENSUAL';
   const cobro = fila.proximoCobro;
-  // Una sola acción a la vista: volver de una pausa o, si no, cambiarla. Reactivar es de las anteriores.
-  const principal = puede.reanudar ? { texto: 'Reanudar', alPulsar: () => void gestion.reanudar() }
-      : puede.cambiar ? { texto: cuota ? 'Cambiar de tarifa' : 'Asignar otro bono', alPulsar: gestion.abrirAsignar }
-        : null;
-  const resto = [
-    ...(puede.cambiar && puede.reanudar ? [{ texto: cuota ? 'Cambiar de tarifa' : 'Asignar otro bono', alPulsar: gestion.abrirAsignar }] : []),
-    ...(puede.pausar ? [{ texto: 'Pausar', alPulsar: gestion.abrirPausa, apagado: puede.pausarApagado, ayuda: puede.pausarAyuda }] : []),
-    ...(puede.cambiarFecha ? [{ texto: 'Cambiar fecha de renovación', alPulsar: gestion.abrirFechaRenovacion }] : []),
-    ...(puede.deshacerBaja ? [{ texto: 'Quitar la baja programada', alPulsar: () => void gestion.quitarBajaProgramada(), apagado: gestion.ocupado }] : []),
-    ...(puede.darDeBaja ? [{ texto: 'Dar de baja', alPulsar: gestion.abrirBaja, apagado: gestion.ocupado, peligro: true }] : []),
-  ];
+  // Lo de todos los días, a la vista (volver de una pausa o cambiar de plan, y pausar); lo demás, en una hoja por grupos.
+  const cambiar = { texto: cuota ? 'Cambiar de tarifa' : 'Asignar otro bono', alPulsar: gestion.abrirAsignar };
+  const principal = puede.reanudar ? { texto: 'Reanudar', alPulsar: () => void gestion.reanudar() } : puede.cambiar ? cambiar : null;
+  const pausarALaVista = puede.pausar && !puede.pausarApagado;
+  const grupos: { titulo: string; acciones: Accion[] }[] = [
+    { titulo: 'Plan', acciones: [
+      ...(puede.cambiar && puede.reanudar ? [cambiar] : []),
+      ...(puede.pausar && !pausarALaVista ? [{ texto: 'Pausar', alPulsar: gestion.abrirPausa, apagado: true, ayuda: puede.pausarAyuda }] : []),
+      ...(puede.cambiarFecha ? [{ texto: 'Cambiar fecha de renovación', alPulsar: gestion.abrirFechaRenovacion }] : []),
+    ] },
+    { titulo: 'Baja', acciones: [
+      ...(puede.deshacerBaja ? [{ texto: 'Quitar la baja programada', alPulsar: () => void gestion.quitarBajaProgramada(), apagado: gestion.ocupado }] : []),
+      ...(puede.darDeBaja ? [{ texto: 'Dar de baja', alPulsar: gestion.abrirBaja, apagado: gestion.ocupado, peligro: true }] : []),
+    ] },
+  ].filter((g) => g.acciones.length > 0);
 
   if (anterior) {
     return (
@@ -127,31 +133,63 @@ function Tarjeta({ fila, socioId, avisos, pausas, anterior = false, oculta = fal
         <h2 className="min-w-0 text-[16px] font-semibold text-foreground">{fila.plan}</h2>
         <Insignia tono={estado.tono}>{estado.etiqueta}</Insignia>
       </div>
-      {fila.saldo !== '—' && <p className="mt-2 text-[20px] font-semibold tabular-nums text-foreground">{fila.saldo}</p>}
-      <p className="mt-1 text-[13px] text-muted-foreground">
-        {[fila.fin && `${cuota ? 'Cubierta' : 'Caduca'} ${cuota ? 'hasta el' : 'el'} ${dia(fila.fin)}`,
-          cobro.fecha ? `Próximo cobro el ${dia(cobro.fecha)}${cobro.importe !== null ? `: ${formatEuro(cobro.importe)}` : ''}` : cobro.texto,
-        ].filter(Boolean).join(' · ')}
-      </p>
-      {fila.deuda > 0 && <p className="mt-2 text-[13.5px] font-semibold text-destructive">Debe {formatEuro(fila.deuda)}</p>}
+      {fila.saldo !== '—' && <p className="mt-2 text-[24px] font-semibold leading-tight tabular-nums text-foreground">{fila.saldo}</p>}
+      <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-[13.5px]">
+        {fila.fin && <Dato nombre={cuota ? 'Cubierta hasta' : 'Caduca'} valor={dia(fila.fin)} />}
+        {cobro.fecha
+          ? <Dato nombre="Próximo cobro" valor={[dia(cobro.fecha), cobro.importe !== null && formatEuro(cobro.importe)].filter(Boolean).join(' · ')} />
+          : cobro.texto && <Dato nombre="Cobro" valor={cobro.texto} />}
+      </dl>
+      {fila.deuda > 0 && <p className="mt-3 rounded-xl bg-destructive/10 px-3 py-2 text-[13.5px] font-semibold text-destructive">Debe {formatEuro(fila.deuda)}</p>}
       {plan?.repartoSesiones?.length ? <SaldoPorActividad socioId={socioId} suscripcionId={fila.id} /> : null}
 
-      {principal && <button type="button" onClick={principal.alPulsar} className={cn(botonPrimario, 'mt-3 min-h-11 w-full justify-center')}>{principal.texto}</button>}
-      {resto.length > 0 && (
-        <details className="mt-1">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-center text-[13.5px] font-semibold text-muted-foreground">Más opciones</summary>
-          <div className="space-y-2">
-            {resto.map((a) => (
-              <button key={a.texto} type="button" onClick={a.alPulsar} disabled={'apagado' in a && a.apagado} title={'ayuda' in a ? a.ayuda : undefined}
-                className={cn(botonSecundario, 'min-h-11 w-full justify-center', 'peligro' in a && 'text-destructive')}>
-                {a.texto}
-              </button>
-            ))}
-          </div>
-        </details>
+      {principal && <button type="button" onClick={principal.alPulsar} className={cn(botonPrimario, 'mt-4 min-h-11 w-full justify-center')}>{principal.texto}</button>}
+      {(pausarALaVista || grupos.length > 0) && (
+        <div className="mt-2 flex gap-2">
+          {pausarALaVista && <button type="button" onClick={gestion.abrirPausa} className={cn(botonSecundario, 'min-h-11 flex-1 justify-center')}>Pausar</button>}
+          {grupos.length > 0 && <button type="button" onClick={() => setMas(true)} aria-haspopup="dialog" className={cn(botonSecundario, 'min-h-11 flex-1 justify-center')}>Más opciones</button>}
+        </div>
       )}
+      <DashboardSheet
+        open={mas}
+        onClose={() => setMas(false)}
+        label={`Más opciones de ${fila.plan}`}
+        backdropClassName="fixed inset-0 z-50 flex items-end justify-center"
+        sheetClassName="bg-card w-full max-w-[560px] max-h-[85dvh] overflow-y-auto rounded-t-2xl p-4 shadow-2xl"
+        sheetStyle={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
+      >
+        <p className="text-[16px] font-semibold text-foreground">{fila.plan}</p>
+        {grupos.map((g) => (
+          <div key={g.titulo} className="mt-4">
+            <h3 className="text-[12.5px] font-medium text-muted-foreground">{g.titulo}</h3>
+            <div className="mt-1.5 space-y-2">
+              {g.acciones.map((a) => (
+                <div key={a.texto}>
+                  <button type="button" onClick={() => { setMas(false); a.alPulsar(); }} disabled={a.apagado}
+                    className={cn(botonSecundario, 'min-h-12 w-full justify-center', a.peligro && 'text-destructive')}>
+                    {a.texto}
+                  </button>
+                  {a.ayuda && <p className="mt-1 text-[12.5px] text-muted-foreground text-pretty">{a.ayuda}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button type="button" onClick={() => setMas(false)} className="mt-4 flex min-h-12 w-full items-center justify-center text-[14px] font-semibold text-muted-foreground">Cerrar</button>
+      </DashboardSheet>
       {gestion.dialogos}
     </section>
+  );
+}
+
+interface Accion { texto: string; alPulsar: () => void; apagado?: boolean; ayuda?: string; peligro?: boolean }
+
+function Dato({ nombre, valor }: { nombre: string; valor: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="shrink-0 text-muted-foreground">{nombre}</dt>
+      <dd className="min-w-0 text-right font-medium tabular-nums text-foreground">{valor}</dd>
+    </div>
   );
 }
 
