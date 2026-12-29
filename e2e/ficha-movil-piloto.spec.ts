@@ -1,8 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { montar, ir, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { retratar } from './manager-sembrado';
 
-// Piloto de la ficha en el teléfono: «Reservar» y «WhatsApp» bajo el nombre, solo en el estudio piloto. Los demás, como
-// estaban. Abrir y mirar no escribe nada. Datos inventados.
+// La ficha completa del cliente en el teléfono (piloto): la nueva en el estudio piloto, la de siempre en los demás (es
+// la foto del «antes»). Las mismas funciones a mano; abrir y recorrerla no escribe nada. Datos inventados.
+
+const CAPTURAS = 'test-results/capturas-rendimiento/manager-movil';
 
 test.use({
   userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
@@ -17,32 +20,58 @@ async function abrir(page: Page, studioId: string) {
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true })));
   page.on('request', (r) => {
-    if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
+    if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|notas)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
   await ir(page, 'clientas/soc-1?completo=1');
-  await expect(page.getByTestId('ficha-cliente')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: /María García Fernández/ }).first()).toBeVisible({ timeout: 60_000 });
   return escrituras;
 }
 
-test('estudio piloto: las dos acciones bajo el nombre, sin repetirlas, a 390 y 320', async ({ page }) => {
-  const escrituras = await abrir(page, 'studio-1');
-  const acciones = page.getByTestId('acciones-ficha-movil');
-  await expect(acciones.getByRole('button', { name: 'Reservar' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveCount(1);
+async function fotos(page: Page, nombre: string) {
   for (const ancho of [390, 320]) {
     await page.setViewportSize({ width: ancho, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-    for (const caja of await acciones.locator('a, button').all()) expect((await caja.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await retratar(page, `${CAPTURAS}/${nombre}-${ancho}.png`);
   }
-  // El resto sigue en «Más acciones».
+}
+
+test('estudio piloto: la ficha nueva, con todo a mano, a 390 y 320', async ({ page }) => {
+  const escrituras = await abrir(page, 'studio-1');
+  const ficha = page.getByTestId('ficha-movil');
+  await expect(ficha).toBeVisible();
+  await fotos(page, 'despues-ficha');
+
+  for (const b of await page.getByTestId('acciones-ficha-movil').locator('a, button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Gestionar bono o cuota' })).toHaveAttribute('href', '/clientas/soc-1?vista=bonos');
+
+  // Lo que antes estaba en «Más acciones»: sigue, agrupado en una hoja.
   await page.getByRole('button', { name: 'Más acciones' }).tap();
-  await expect(page.getByRole('menu', { name: 'Más acciones' })).toBeVisible();
+  const hoja = page.getByRole('dialog', { name: 'Más acciones' });
+  for (const texto of ['Apuntar un contacto', 'Editar sus datos', 'Enviarle el acceso a la app', 'Verificación en dos pasos', 'Anotar un cobro', 'Cambiar su foto', 'Dar de baja']) {
+    await expect(hoja.getByRole('button', { name: texto })).toBeVisible();
+  }
+  await retratar(page, `${CAPTURAS}/despues-hoja-320.png`);
+  await hoja.getByRole('button', { name: 'Cerrar' }).tap();
+
+  // Las secciones de siempre, cada una con su vuelta.
+  const secciones = page.getByRole('navigation', { name: 'Secciones de la ficha' });
+  for (const nombre of ['Historial y notas', 'Reservas y asistencia', 'Pagos', 'Salud', 'Documentos', 'Datos y permisos']) {
+    await secciones.getByRole('button', { name: nombre }).tap();
+    await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await retratar(page, `${CAPTURAS}/despues-${nombre.split(' ')[0].toLowerCase()}-320.png`);
+    await page.getByRole('button', { name: 'Volver a su ficha' }).tap();
+  }
+
+  await page.getByRole('button', { name: 'Contacto, etiquetas y notas' }).tap();
+  await expect(page.getByRole('button', { name: 'Añadir etiqueta' })).toBeVisible();
   expect(escrituras).toEqual([]);
 });
 
-test('otro estudio: la ficha sigue como estaba', async ({ page }) => {
+test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page }) => {
   await abrir(page, STUDIO_ID);
-  await expect(page.getByTestId('acciones-ficha-movil')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveCount(1);
+  await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
+  await expect(page.getByTestId('ficha-cliente')).toBeVisible();
+  await fotos(page, 'antes-ficha');
 });

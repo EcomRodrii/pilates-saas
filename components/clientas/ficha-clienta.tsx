@@ -95,6 +95,7 @@ import type { AccionMenu } from '@/components/ui/menu-acciones';
 import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
 import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
+import { BarraFichaMovil, FichaMovil, VolverFicha, botonAtrasFicha } from '@/components/clientas/ficha/ficha-movil';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
@@ -1226,52 +1227,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   );
   const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
   const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  // Piloto (solo cambio visual): en el teléfono, lo de cada día bajo el nombre. No depende de ni toca permisos o cobros.
-  const accionesArriba = telefono && esPilotoFichaMovil(studio?.id);
-  const reservarArriba = accionesArriba && reservaPermitida && socio.activo !== false;
-  const whatsappArriba = accionesArriba && !!waHref;
-  const llamarArriba = accionesArriba && !waHref && !!telefonoLimpio;
-
-  const resumenNuevo = (
-    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
-    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
-      <div className="min-w-0 space-y-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
-            <NivelGlobal socioId={socio.id} />
-            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
-            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-            {plazaFijaViva && (
-              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
-                {etiquetaFija(socio.genero)}
-              </span>
-            )}
-          </div>
-          {(reservarArriba || whatsappArriba || llamarArriba) && (
-            <div data-testid="acciones-ficha-movil" className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
-              {reservarArriba && <AccionGrande icono={CalendarPlus} primaria onClick={() => setShowReservar(true)}>Reservar</AccionGrande>}
-              {whatsappArriba && <AccionGrande icono={MessageCircle} href={waHref} externo onClick={() => setContactoEnCurso('WHATSAPP')}>WhatsApp</AccionGrande>}
-              {llamarArriba && <AccionGrande icono={Phone} href={`tel:${telefonoLimpio}`} onClick={() => setContactoEnCurso('LLAMADA')}>Llamar</AccionGrande>}
-            </div>
-          )}
-          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
-        </div>
-        {alertas.length > 0 && (
-          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
-            {alertas.map((a, i) => (
-              <li key={i} className="text-[13px] md:text-[12px]">
-                {a.onClick
-                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
-                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        <PlanYProximaClase
-          plan={planNuevo}
-          acciones={accionesPlanNuevo}
-          proximas={proximasReservas.slice(0, 3).map(r => {
+  const proximasFicha = proximasReservas.slice(0, 3).map(r => {
             const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
             return {
               id: r.id,
@@ -1280,8 +1236,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               enEspera: r.estado === 'LISTA_ESPERA',
               extra: r.estado === 'CONFIRMADA' ? <BotonBajaRecuperacion reserva={r} socio={socio} /> : null,
             };
-          })}
-        >
+          });
+  const seguimiento = gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
+          <TarjetaSeguimiento
+            seguimientos={seguimientos}
+            error={errorSeguimientos}
+            hoyISO={hoyTxt}
+            uid={user?.id ?? null}
+            equipo={equipoSeguimientos}
+            puedeBorrarTodo={rol === 'PROPIETARIO'}
+            ella={t.ella}
+            lo={t.lo}
+            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
+            onCambio={() => void recargarSeguimientos()}
+            onToast={setToast}
+          />
+        );
+  const avisosPlan = (
+    <>
           {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
               {suscripcion.esCortesia
@@ -1301,31 +1273,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             onCambio={() => refrescarTrasPausa(id)}
             onAviso={setToast}
           />
-        </PlanYProximaClase>
-        {gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
-          <TarjetaSeguimiento
-            seguimientos={seguimientos}
-            error={errorSeguimientos}
-            hoyISO={hoyTxt}
-            uid={user?.id ?? null}
-            equipo={equipoSeguimientos}
-            puedeBorrarTodo={rol === 'PROPIETARIO'}
-            ella={t.ella}
-            lo={t.lo}
-            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
-            onCambio={() => void recargarSeguimientos()}
-            onToast={setToast}
-          />
-        )}
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+    </>
+  );
+  const lateral = (
         <LateralFicha
           onCopiado={setToast}
           contacto={{
             email: socio.email || null,
             telefono: socio.telefono ? telefonoLegible(socio.telefono) : null,
-            waHref: whatsappArriba ? null : waHref,
-            telHref: telefonoLimpio && !llamarArriba ? `tel:${telefonoLimpio}` : null,
+            waHref,
+            telHref: telefonoLimpio ? `tel:${telefonoLimpio}` : null,
             onWhatsApp: () => setContactoEnCurso('WHATSAPP'),
             onLlamar: () => setContactoEnCurso('LLAMADA'),
             lineas: [
@@ -1361,8 +1318,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             return [{ etiqueta: c.etiqueta, valor: c.tipo === 'booleano' ? (v ? 'Sí' : 'No') : String(v) }];
           })}
         />
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+  );
+  const actividad = (
         <ActividadFicha
           socioId={id}
           iniciales={inicialesMias}
@@ -1385,6 +1342,94 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             );
           }}
         />
+  );
+
+  // ── Teléfono, estudio piloto (solo cambia cómo se ve) ──
+  // Los mismos datos, acciones y permisos de arriba; nada de aquí decide quién puede qué.
+  const fichaMovil = telefono && modo === 'pagina' && esPilotoFichaMovil(studio?.id);
+  const principalMovil = socio.activo === false
+    ? (gestionaClientas ? { texto: dandoDeAlta ? 'Dando de alta…' : `Volver a dar${t.lo} de alta`, icono: UserCheck, alPulsar: () => void handleVolverADarDeAlta() } : null)
+    : verFinanzas && adeudado > 0 ? { texto: `Ver lo pendiente · ${formatEuro(adeudado)}`, icono: CreditCard, alPulsar: () => setActiveTab('pagos') }
+    : !planNuevo && membresia.puede.asignar ? { texto: 'Asignar un plan', icono: CircleDollarSign, alPulsar: membresia.abrirAsignar }
+    : reservaPermitida ? { texto: 'Reservar clase', icono: CalendarPlus, alPulsar: () => setShowReservar(true) }
+    : null;
+  const contactosMovil = [
+    ...(waHref ? [{ nombre: 'WhatsApp', icono: MessageCircle, href: waHref, externo: true, alPulsar: () => setContactoEnCurso('WHATSAPP') }] : []),
+    ...(telefonoLimpio ? [{ nombre: 'Llamar', icono: Phone, href: `tel:${telefonoLimpio}`, alPulsar: () => setContactoEnCurso('LLAMADA') }] : []),
+    ...(gestionaClientas && socio.email ? [{ nombre: 'Correo', icono: Mail, alPulsar: () => setShowSendMessage(true) }] : []),
+  ];
+  // Las mismas entradas de `menu` (ya filtradas por rol), repartidas en grupos; lo que ya está a la vista no se repite.
+  const aLaVista = new Set([principalMovil?.texto, ...(socio.email ? ['Escribirle un correo'] : [])]);
+  const deContacto: LucideIcon[] = [MessagesSquare, Bell, Smartphone, ShieldCheck];
+  const deDinero: LucideIcon[] = [CircleDollarSign, Plus];
+  const restoMenu = menu.filter(a => !aLaVista.has(a.texto));
+  const gruposMovil = [
+    { titulo: 'Clases', acciones: reservaPermitida && socio.activo !== false && principalMovil?.icono !== CalendarPlus
+      ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : [] },
+    { titulo: 'Contacto y seguimiento', acciones: restoMenu.filter(a => deContacto.includes(a.icono)) },
+    { titulo: 'Plan y cobros', acciones: restoMenu.filter(a => deDinero.includes(a.icono)) },
+    { titulo: 'Su ficha', acciones: restoMenu.filter(a => !deContacto.includes(a.icono) && !deDinero.includes(a.icono)) },
+  ].filter(g => g.acciones.length > 0);
+  const seccionesMovil = pestanas.filter(p => p.id !== 'resumen').map(p => ({
+    id: p.id,
+    nombre: p.id === 'historia' ? 'Historial y notas' : p.id === 'reservas' ? 'Reservas y asistencia' : p.nombre,
+    icono: p.id === 'historia' ? Clock : iconoDePestana[p.id] ?? ChevronRight,
+    detalle: p.id === 'reservas' ? `${estesMes} ${estesMes === 1 ? 'clase' : 'clases'} este mes`
+      : p.id === 'pagos' && adeudado > 0 ? `${formatEuro(adeudado)} pendiente` : null,
+    alAbrir: () => { setActiveTab(p.id); window.scrollTo(0, 0); },
+  }));
+  const pastillasMovil = (
+    <>
+      <NivelGlobal socioId={socio.id} />
+      {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+      {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+      {plazaFijaViva && <span data-testid="etiqueta-clienta-fija" className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{etiquetaFija(socio.genero)}</span>}
+    </>
+  );
+
+  const resumenNuevo = (
+    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
+    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
+      <div className="min-w-0 space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
+            <NivelGlobal socioId={socio.id} />
+            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+            {plazaFijaViva && (
+              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {etiquetaFija(socio.genero)}
+              </span>
+            )}
+          </div>
+          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
+        </div>
+        {alertas.length > 0 && (
+          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
+            {alertas.map((a, i) => (
+              <li key={i} className="text-[13px] md:text-[12px]">
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
+                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <PlanYProximaClase
+          plan={planNuevo}
+          acciones={accionesPlanNuevo}
+          proximas={proximasFicha}
+        >
+          {avisosPlan}
+        </PlanYProximaClase>
+        {seguimiento}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+        {lateral}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+        {actividad}
       </div>
     </div>
   );
@@ -1392,17 +1437,27 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   return (
     <div data-tour="ficha-clienta" data-testid={panelNuevo ? 'ficha-cliente' : undefined} className={cn(modo === 'pagina' && 'min-h-dvh pb-24', panelNuevo && LIENZO_CLIENTE)} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
       <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
-        {panelNuevo && (
+        {fichaMovil && (
+          <BarraFichaMovil
+            titulo={activeTab === 'resumen' ? undefined : seccionesMovil.find(x => x.id === activeTab)?.nombre}
+            sub={activeTab === 'resumen' ? undefined : nombreCompleto}
+            grupos={activeTab === 'resumen' ? gruposMovil : []}
+            volver={activeTab === 'resumen'
+              ? <Link href="/clientas" onClick={volverALista} aria-label="Volver a clientes" className={botonAtrasFicha}><ArrowLeft size={20} aria-hidden /></Link>
+              : <VolverFicha etiqueta="Volver a su ficha" alPulsar={() => setActiveTab('resumen')} />}
+          />
+        )}
+        {panelNuevo && !fichaMovil && (
           <BarraFicha nombre={nombreCompleto} seccion={seccionNueva} menu={menuNuevo} conVolver={modo === 'pagina'} onVolver={volverALista} onResumen={() => setActiveTab('resumen')} />
         )}
-        {modo === 'pagina' && !panelNuevo && (
+        {modo === 'pagina' && !panelNuevo && !fichaMovil && (
           <Link href="/clientas" onClick={volverALista} className="zona-tactil inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-2 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft size={16} aria-hidden />
             Clientes
           </Link>
         )}
 
-        {!panelNuevo && <CabeceraFicha
+        {!panelNuevo && !fichaMovil && <CabeceraFicha
           estrecha={estrecha}
           avatar={
             <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -1450,7 +1505,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           alertas={alertas}
         />}
 
-        {panelNuevo && puedeVerNotasInternas(rol) && (
+        {(panelNuevo || fichaMovil) && puedeVerNotasInternas(rol) && (
           <Dialog open={verNotasEquipo} onOpenChange={setVerNotasEquipo}>
             <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
               <DialogHeader><DialogTitle className="sr-only">Notas</DialogTitle></DialogHeader>
@@ -1510,7 +1565,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {aviso && !seccionNueva && (
+        {aviso && !seccionNueva && (!fichaMovil || activeTab === 'resumen') && (
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
@@ -1556,7 +1611,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         )}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
-        {!panelNuevo && <div
+        {!panelNuevo && !fichaMovil && <div
           role="tablist"
           aria-label="Secciones de la ficha"
           // Panel nuevo: en píldora, como las pestañas del resto del panel.
@@ -1586,8 +1641,32 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </div>}
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
-          {enResumenNuevo && resumenNuevo}
-          {activeTab === 'resumen' && !panelNuevo && (
+          {enResumenNuevo && !fichaMovil && resumenNuevo}
+          {fichaMovil && activeTab === 'historia' && actividad}
+          {fichaMovil && activeTab === 'resumen' && (
+            <FichaMovil
+              avatar={
+                <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <ProfileAvatar avatarId={socio.avatar} nombre={socio.nombre} apellidos={socio.apellidos} size="lg" />
+                </button>
+              }
+              nombre={nombreCompleto}
+              pastillas={pastillasMovil}
+              contactoLinea={[socio.telefono ? telefonoLegible(socio.telefono) : null, socio.email || null].filter(Boolean).join(' · ') || null}
+              principal={principalMovil}
+              contactos={contactosMovil}
+              alertas={alertas}
+              resumen={celdasNuevas}
+              plan={planNuevo}
+              gestionar={puedeCobrar ? `/clientas/${id}?vista=bonos` : null}
+              avisosPlan={avisosPlan}
+              proximas={proximasFicha}
+              secciones={seccionesMovil}
+              seguimiento={seguimiento}
+              datos={lateral}
+            />
+          )}
+          {activeTab === 'resumen' && !panelNuevo && !fichaMovil && (
             <div className={cn('grid items-start gap-4', !estrecha && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
               <div className="min-w-0 space-y-4">
                 {/* La valoración va PRIMERO: lo que la define es qué busca y de
@@ -1917,7 +1996,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </div>
           )}
 
-          {activeTab === 'historia' && !panelNuevo && (
+          {activeTab === 'historia' && !panelNuevo && !fichaMovil && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {gruposHistoria.map(g => (
