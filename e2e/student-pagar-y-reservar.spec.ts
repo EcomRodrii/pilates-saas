@@ -435,14 +435,25 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       await montar(page);
       await abrirPago(page);
       await aApplePay(page);
-      type Opciones = { layout: { maxRows: number; overflow: string }; buttonType: unknown; paymentMethods: Record<string, string> };
+      type Opciones = { layout: { maxRows: number; overflow: string }; paymentMethodOrder: string[]; buttonType: unknown; paymentMethods: Record<string, string> };
       const pedidas = await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_OPCIONES: Opciones[] }).__TENTARE_EXPRESS_OPCIONES.at(-1)!);
-      expect(pedidas.layout).toMatchObject({ maxRows: 0, overflow: 'never' });
+      expect(pedidas.layout).toMatchObject({ maxRows: 1, overflow: 'auto' });
+      // Con las dos carteras, la principal es la que nombra la pantalla.
+      expect(pedidas.paymentMethodOrder).toEqual(['apple_pay', 'google_pay']);
       expect(pedidas.buttonType).toEqual({ applePay: 'book', googlePay: 'book' });
       expect(pedidas.paymentMethods).toMatchObject({ applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never' });
       await contexto.close();
     });
   }
+
+  test('con Apple Pay y Google Pay a la vez, la pantalla nombra Apple Pay, que va primero en el botón', async ({ page }) => {
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_GOOGLE: true }); });
+    await montar(page);
+    await abrirPago(page);
+    await aApplePay(page);
+    await alResumen(page);
+    await expect(page.getByTestId('metodo-resumen')).toContainText('Apple Pay');
+  });
 
   test('Apple Pay que Stripe anuncia DESPUÉS de montarse: sale su pestaña', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS_TARDE: boolean }).__TENTARE_EXPRESS_TARDE = true; });

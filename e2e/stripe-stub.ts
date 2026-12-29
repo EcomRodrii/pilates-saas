@@ -84,7 +84,7 @@ window.Stripe = function (pk, opcionesStripe) {
         }
         if (node) node.textContent = 'stripe-stub';
         var listo = tipo === 'expressCheckout'
-          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: false } : undefined }
+          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: !!window.__TENTARE_EXPRESS_GOOGLE } : undefined }
           : el;
         setTimeout(function () {
           // __TENTARE_EXPRESS_QUITADO: Stripe retira Apple Pay por el aviso de cambio, «antes» o «despues» de un ready que aún lo ofrece.
