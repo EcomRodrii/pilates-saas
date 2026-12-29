@@ -123,12 +123,26 @@ try {
   // recarga de datos: es el caso de quien reserva con lo que tiene delante desde hace un rato.
   console.log('   pantalla atrasada antes de pulsar: ' + (await texto(atrasada)).slice(0, 500));
   await foto(atrasada, 'tercera-antes');
-  atrasada.on('request', (r) => { if (r.url().includes('/api/')) console.log(`   atrasada → ${r.method()} ${new URL(r.url()).pathname}`); });
-  const respuesta = atrasada.waitForResponse((r) => r.url().includes('/api/public/reserva') && r.request().method() === 'POST', { timeout: 60_000 }).catch(() => null);
-  await reservar(atrasada);
-  igual('3.ª Reformer: el servidor real la rechaza', (await respuesta)?.status() ?? 'sin petición', 400);
+  // Al abrir la hoja, la app pregunta al servidor cómo se pagaría (solo lectura, base real) y ya no deja confirmar.
+  const cobertura = atrasada.waitForResponse((r) => r.url().includes('/api/public/cobertura-reserva'), { timeout: 60_000 });
+  await atrasada.locator('.cta-flotante').getByRole('button', { name: /^Reservar/ }).first().click();
+  const c = await (await cobertura).json();
+  console.log('   cobertura del servidor: ' + JSON.stringify(c).slice(0, 300));
+  igual('3.ª: el servidor dice que este bono no la paga', c.puede, false);
   await atrasada.getByText(/Ya has usado las sesiones de tu bono/).first().waitFor();
   await foto(atrasada, 'tercera-rechazada');
+  // Y aunque alguien se salte la hoja: la MISMA petición de reserva de la app, desde esta pantalla.
+  const intento = await atrasada.evaluate(async (studioId) => {
+    const { access_token: token } = JSON.parse(localStorage.getItem('sb-portal-auth'));
+    const r = await fetch('/api/public/reserva', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ accion: 'crear', studioId, sesionId: 'reformer-3', socioId: 'ana', email: 'ana@prueba.invalid', origen: 'app' }),
+    });
+    return { status: r.status, cuerpo: await r.json().catch(() => null) };
+  }, S);
+  console.log('   reserva directa: ' + JSON.stringify(intento));
+  igual('3.ª Reformer: la API de reserva la rechaza', [intento.status, intento.cuerpo?.codigo], [400, 'bolsa-agotada']);
   igual('3.ª: la pantalla no la da por reservada', /Reserva confirmada/.test(await texto(atrasada)), false);
   igual('3.ª: sin fila', await filas('ana', 'reformer-3'), []);
   igual('3.ª: saldo sin tocar', await saldo('ana'), [0, 2]);
@@ -173,6 +187,31 @@ try {
   await bonos.getByText('Yoga o Pilates Fuerza').first().waitFor();
   console.log('   pantalla de bonos: ' + (await texto(bonos)).slice(0, 500));
   await foto(bonos, 'saldo');
+
+  // Venta cerrada con una tienda abierta de antes: la pantalla sigue enseñando el bono, el servidor no lo vende.
+  // La petición es la de la app (misma sesión, misma ruta); no se pulsa el botón. Se rechaza ANTES de llegar a Stripe.
+  const tienda = await ana('comprar');
+  await tienda.getByText('Mix 4').first().waitFor();
+  await tienda.route('**/api/public/studio-data', (r) => r.abort());
+  const compradas = async () => [
+    (await ok(db.from('recibos').select('id').eq('studio_id', S))).length,
+    (await ok(db.from('suscripciones').select('id').eq('studio_id', S))).length,
+  ];
+  const antes = await compradas();
+  await ok(db.from('studios').update({ bonos_combinados_venta_abierta: false }).eq('id', S));
+  igual('la pantalla atrasada aún ofrece el bono', /Mix 4/.test(await texto(tienda)), true);
+  await foto(tienda, 'venta-cerrada-pantalla-atrasada');
+  const compra = await tienda.evaluate(async (studioId) => {
+    const { access_token: token } = JSON.parse(localStorage.getItem('sb-portal-auth'));
+    const r = await fetch('/api/public/checkout-embebido', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ studioId, planId: 'mix4', socioId: 'ana', socioEmail: 'ana@prueba.invalid' }),
+    });
+    return { status: r.status, cuerpo: await r.json().catch(() => null) };
+  }, S);
+  igual('venta cerrada: el servidor deniega la compra', [compra.status, compra.cuerpo?.error], [409, 'Ese plan ya no está disponible']);
+  igual('y no deja recibo ni bono nuevo', await compradas(), antes);
 
   console.log('Filas finales de reservas:');
   console.table(await ok(db.from('reservas').select('socio_id, sesion_id, estado, bono_grupo_id').eq('studio_id', S).order('sesion_id')));

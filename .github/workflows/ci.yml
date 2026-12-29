@@ -806,6 +806,8 @@ jobs:
           export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_LOCAL_URL"
           export NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_LOCAL_ANON_KEY"
           export SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_LOCAL_SERVICE_ROLE_KEY"
+          # Cadena inventada, no es una clave: la compra con venta cerrada se rechaza antes de hablar con Stripe.
+          export STRIPE_SECRET_KEY=sk_test_ficticia_sin_red
           # Con base de datos de verdad, el servidor no puede sembrar estudios de mentira.
           unset E2E_TEST
           mkdir -p mix4-evidencia
