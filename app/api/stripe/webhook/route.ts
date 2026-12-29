@@ -1,4 +1,5 @@
 import { eventoSandbox } from '@/lib/payments/sandbox';
+import { avisoDePruebaConClaveReal } from '@/lib/billing/modo-stripe';
 import { NextRequest, NextResponse, after } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -376,6 +377,10 @@ export async function POST(req: NextRequest) {
   const event: Stripe.Event = firma.evento;
   // Solo eventos de prueba firmados. Nunca entran en recibos, reservas o avisos.
   if (eventoSandbox(event)) return NextResponse.json({ received: true });
+  // El destino Connect real recibe también los avisos de modo prueba de las cuentas
+  // conectadas. No son dinero y la clave real no puede leer sus objetos: se acusan y
+  // no se procesan.
+  if (avisoDePruebaConClaveReal(key, event.livemode)) return NextResponse.json({ received: true });
 
   // ⚠️ Auditoría 2026-09-24 (PAY-7): este endpoint acepta DOS secretos (índice 0 =
   // plataforma, 1 = Connect) y hasta ahora no miraba cuál había verificado. Un
