@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Sheet } from '@/components/student/ui/Sheet';
 import { useEstudio } from '@/components/student/contexto';
 import { StudioHeader } from '@/components/student/shell/StudioHeader';
 import { Button } from '@/components/student/ui/Button';
@@ -14,25 +15,34 @@ import { validarTrazo, type Trazo } from '@/lib/firma-acuerdos';
  *
  * El trazo se guarda en una cuadrícula 0..1000 (independiente del tamaño de pantalla). «Firmar» no se activa
  * hasta que hay una firma de verdad (`validarTrazo`, la misma función que el servidor).
+ *
+ * `enHoja`: dentro de la «Reserva» (su fila «Acuerdos»), en vez de ocupar la app: se firma ANTES de pagar y no después de
+ * que el cobro lo rechace, que se llevaba por delante la tarjeta ya escrita. Mismo texto, mismo trazo y mismo servidor.
  */
-export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null; onCerrar: () => void }) {
+export function FirmaAcuerdos({ sesionId, onCerrar, enHoja }: {
+  sesionId: string | null; onCerrar: () => void;
+  enHoja?: { abierta: boolean; inicial: EstadoFirmaRemoto; /** Lo demás que acepta (las condiciones del estudio). */ antes?: ReactNode; onFirmado: () => void };
+}) {
   const { estudio } = useEstudio();
   const { online } = useOnline();
-  const [estado, setEstado] = useState<EstadoFirmaRemoto | null | undefined>(undefined);
+  const [estado, setEstado] = useState<EstadoFirmaRemoto | null | undefined>(enHoja?.inicial);
   const [trazo, setTrazo] = useState<Trazo>([]);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const lienzo = useRef<HTMLCanvasElement>(null);
   const dibujando = useRef(false);
 
+  const yaLeido = !!enHoja;
   useEffect(() => {
+    if (yaLeido) return;
     let vivo = true;
     void getEstadoFirma(estudio.id, sesionId).then((e) => { if (vivo) setEstado(e); });
     return () => { vivo = false; };
-  }, [estudio.id, sesionId]);
+  }, [estudio.id, sesionId, yaLeido]);
 
   // Ya no hace falta firmar (otra pestaña, el estudio lo apagó): se cierra sola.
-  useEffect(() => { if (estado && !estado.necesita) onCerrar(); }, [estado, onCerrar]);
+  const alFirmar = enHoja?.onFirmado ?? onCerrar;
+  useEffect(() => { if (estado && !estado.necesita) alFirmar(); }, [estado, alFirmar]);
 
   const pintar = (t: Trazo) => {
     const c = lienzo.current;
@@ -105,13 +115,68 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
         }
         setTrazo([]); setEstado(r.estado); return;
       }
-      onCerrar();
+      alFirmar();
       return;
     }
     setError(r.error);
     // El estudio cambió el texto mientras firmaba: se recarga para que lea el nuevo.
-    if (r.textoCambiado) { setTrazo([]); setEstado(await getEstadoFirma(estudio.id, sesionId)); }
+    if (r.textoCambiado) {
+      setTrazo([]);
+      // Si no se puede releer, se queda el que había: al volver a firmar se reintenta (sin él, el botón no hacía nada).
+      const nuevo = await getEstadoFirma(estudio.id, sesionId);
+      if (nuevo) setEstado(nuevo);
+    }
   };
+
+  const nombre = estado?.plantillaId && estado.nombre ? estado.nombre : `Acuerdos de ${estudio.nombre}`;
+  const explicacion = (
+    <>
+      Lee y firma con el dedo para poder reservar.
+      {(estado?.pendientes ?? 0) > 1 ? ` Te faltan ${estado?.pendientes} documentos.` : ''}
+      {estado?.modo === 'una_vez' ? ' Solo lo pedimos una vez.' : ''}
+    </>
+  );
+  const firma = (
+    <div>
+      <p className="t-meta" style={{ margin: '0 0 6px 2px', fontWeight: 700 }}>Tu firma</p>
+      <canvas
+        ref={lienzo}
+        role="img"
+        aria-label="Zona para firmar con el dedo"
+        data-testid="firma-lienzo"
+        onPointerDown={empezar}
+        onPointerMove={mover}
+        onPointerUp={terminar}
+        onPointerCancel={terminar}
+        style={{ width: '100%', height: 160, touchAction: 'none', borderRadius: 14, border: '1.5px dashed var(--line, #c9c9d0)', background: '#fff' }}
+      />
+      <button type="button" className="btn btn--ghost btn--sm" style={{ marginTop: 6 }} onClick={() => { setTrazo([]); setError(''); }} disabled={trazo.length === 0}>
+        Borrar firma
+      </button>
+    </div>
+  );
+  const avisos = (
+    <>
+      {error && <p role="alert" className="note note--danger">{error}</p>}
+      {!online && <p className="note note--warn">Necesitas conexión para firmar.</p>}
+    </>
+  );
+  const boton = <Button full loading={enviando} disabled={!firmable || !online} onClick={() => void firmar()}>{enHoja ? 'Firmar y aceptar' : 'Firmar'}</Button>;
+
+  if (enHoja) {
+    return (
+      <Sheet open={enHoja.abierta} onClose={() => { if (!enviando) onCerrar(); }} label="Acuerdos" alta={{ titulo: 'Acuerdos', pie: boton }}>
+        <div className="reserva__acuerdos" data-testid="firma-acuerdos">
+          {enHoja.antes}
+          <h3>{nombre}</h3>
+          <p className="reserva__acuerdos-nota">{explicacion}</p>
+          <p tabIndex={0} aria-label="Texto de los acuerdos">{estado?.texto}</p>
+          {firma}
+          {avisos}
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <div className="shell" role="dialog" aria-modal="true" aria-labelledby="firma-titulo" data-testid="firma-acuerdos">
@@ -119,14 +184,8 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
       <main className="page" style={{ paddingBottom: 'calc(var(--s-6) + var(--safe-bottom))' }}>
         <div className="px stack a-up" style={{ ['--gap' as string]: 'var(--s-4)', marginTop: 18, maxWidth: 520 }}>
           <div>
-            <h1 id="firma-titulo" className="t-h1">
-              {estado?.plantillaId && estado.nombre ? estado.nombre : `Acuerdos de ${estudio.nombre}`}
-            </h1>
-            <p className="t-body t-dim" style={{ marginTop: 8 }}>
-              Lee y firma con el dedo para poder reservar.
-              {(estado?.pendientes ?? 0) > 1 ? ` Te faltan ${estado?.pendientes} documentos.` : ''}
-              {estado?.modo === 'una_vez' ? ' Solo lo pedimos una vez.' : ''}
-            </p>
+            <h1 id="firma-titulo" className="t-h1">{nombre}</h1>
+            <p className="t-body t-dim" style={{ marginTop: 8 }}>{explicacion}</p>
           </div>
 
           {estado === undefined && <p className="t-body t-dim" aria-busy="true">Cargando…</p>}
@@ -142,28 +201,9 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
               >
                 {estado.texto}
               </section>
-
-              <div>
-                <p className="t-meta" style={{ margin: '0 0 6px 2px', fontWeight: 700 }}>Tu firma</p>
-                <canvas
-                  ref={lienzo}
-                  role="img"
-                  aria-label="Zona para firmar con el dedo"
-                  data-testid="firma-lienzo"
-                  onPointerDown={empezar}
-                  onPointerMove={mover}
-                  onPointerUp={terminar}
-                  onPointerCancel={terminar}
-                  style={{ width: '100%', height: 160, touchAction: 'none', borderRadius: 14, border: '1.5px dashed var(--line, #c9c9d0)', background: '#fff' }}
-                />
-                <button type="button" className="btn btn--ghost btn--sm" style={{ marginTop: 6 }} onClick={() => { setTrazo([]); setError(''); }} disabled={trazo.length === 0}>
-                  Borrar firma
-                </button>
-              </div>
-
-              {error && <p role="alert" className="note note--danger">{error}</p>}
-              {!online && <p className="note note--warn">Necesitas conexión para firmar.</p>}
-              <Button full loading={enviando} disabled={!firmable || !online} onClick={() => void firmar()}>Firmar</Button>
+              {firma}
+              {avisos}
+              {boton}
             </>
           )}
           <Button variant="ghost" full onClick={onCerrar}>Ahora no</Button>

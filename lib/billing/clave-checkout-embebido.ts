@@ -123,6 +123,11 @@ export interface DatosClaveCheckoutPlan {
    * Stripe respondería `idempotency_error`. Ausente = la clave de siempre (las compras en vuelo no cambian).
    */
   prorrateo?: { importeCentimos: number; cicloFin: string } | null;
+  /**
+   * Una clase sin ficha: el hash del navegador que la paga. Con la misma clave Stripe devuelve la MISMA página, y dos
+   * navegadores que escriben el mismo correo no tienen por qué ser la misma persona.
+   */
+  intento?: string | null;
 }
 
 export function claveCheckoutPlanModoA(
@@ -144,6 +149,7 @@ export function claveCheckoutPlanModoA(
     partes.push(String(Math.floor(ahoraMs / 60000)));
   }
   if (datos.prorrateo) partes.push(`p${datos.prorrateo.importeCentimos}-${datos.prorrateo.cicloFin}`);
+  if (datos.intento) partes.push(`i${datos.intento.slice(0, 32)}`);
   return partes.join('-');
 }
 

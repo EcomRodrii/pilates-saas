@@ -12,7 +12,7 @@ import { idsDe } from '@/lib/billing/entregar-plan-comprado';
 import { EVENTOS } from '@/lib/notifications/catalog';
 import {
   avisoDeYaTenia, compraDeSuscripcion, elegirAvisoDelPago, emailsCoinciden, modoDeIdentidad, reservaPreviaDe,
-  estadoConPagoDeClase, reciboIdValido, resolverEstadoPago, type AvisoSinPlaza, type CompraEntregada, type FilaPagoParaEstado,
+  estadoConPagoDeClase, reciboIdValido, resolverEstadoPago, sitioPerdido, type AvisoSinPlaza, type CompraEntregada, type FilaPagoParaEstado,
   type ReservaPrevia, type RespuestaEstadoPago,
 } from '@/lib/billing/estado-pago-publico';
 import { situacionRecibo } from '@/lib/billing/situacion-recibo';
@@ -260,7 +260,7 @@ async function estadoDeLaReserva(
   //    estudio y socia propios.
   const { data: reserva } = await admin
     .from('reservas')
-    .select('estado, sesion_id')
+    .select('estado, sesion_id, spot_id')
     .eq('id', ids.reservaId)
     .eq('studio_id', studioId)
     .eq('socio_id', socioId)
@@ -269,7 +269,7 @@ async function estadoDeLaReserva(
   // 3b. El pago de clase con su fila (P06): si el servidor ya decidió, eso manda
   //     (salvo una reserva confirmada, que manda siempre: `estadoConPagoDeClase`).
   const { data: filaPago } = await admin.from('pagos_clase')
-    .select('estado, motivo, aviso_estudio_en, suscripcion_id, reserva_id')
+    .select('estado, motivo, aviso_estudio_en, suscripcion_id, reserva_id, spot_id')
     .eq('payment_intent_id', pi).eq('studio_id', studioId).maybeSingle();
   const decidido = estadoConPagoDeClase(reserva?.estado as string | null | undefined, filaPago as FilaPagoParaEstado | null);
   if (decidido === 'compensada' && filaPago) {
@@ -367,5 +367,6 @@ async function estadoDeLaReserva(
     }
   }
 
-  return { estado, clase, ...(previa ? { previa } : {}) };
+  const sinSuSitio = sitioPerdido(estado, filaPago?.spot_id as string | null | undefined, reserva?.spot_id as string | null | undefined);
+  return { estado, clase, ...(previa ? { previa } : {}), ...(sinSuSitio ? { sitioPerdido: true as const } : {}) };
 }

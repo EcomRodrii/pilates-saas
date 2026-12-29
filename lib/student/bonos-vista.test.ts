@@ -89,7 +89,7 @@ test('textoVigencia: nunca «se renueva sola»', () => {
 
 test('textoUltimoRecibo: el último de esa cuota, con la palabra de /pagos', () => {
   const t = textoUltimoRecibo([pago({ fecha: '2026-09-01' }), pago({ id: 'p2', fecha: '2026-10-01' }), pago({ id: 'p3', fecha: '2026-10-05', bonoId: 'otra' })], 'q1', () => 'Pagado');
-  assert.equal(t, 'Último: 1 oct · 69 € · Pagado');
+  assert.equal(t, 'Último: 1 oct · 69,00 € · Pagado');
   assert.equal(textoUltimoRecibo([], 'q1', () => 'Pagado'), null);
 });
 
@@ -127,8 +127,8 @@ test('precioPorClaseDe: solo con UN recibo cobrado, sin devolver, sin renovar y 
 });
 
 test('textoPrecioPorClase', () => {
-  assert.equal(textoPrecioPorClase({ precioPorClase: 12 }), '12 € por clase');
-  assert.equal(textoPrecioPorClase({ precioPorClase: 12.5 }), '12,5 € por clase');
+  assert.equal(textoPrecioPorClase({ precioPorClase: 12 }), '12,00 € por clase');
+  assert.equal(textoPrecioPorClase({ precioPorClase: 12.5 }), '12,50 € por clase');
   assert.equal(textoPrecioPorClase({ precioPorClase: null }), null);
 });
 

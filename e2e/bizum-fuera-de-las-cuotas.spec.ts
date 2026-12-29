@@ -44,7 +44,7 @@ async function montar(page: Page, plan: { id: string; nombre: string; precio: nu
 async function abrirPago(page: Page, nombre: string, boton: 'Comprar' | 'Contratar') {
   await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByText(nombre)).toBeVisible({ timeout: 30_000 });
-  // El botón lleva el importe desde P09 («Comprar por 70 €», «Contratar por 89 €/mes»).
+  // El botón lleva el importe desde P09 («Comprar por 70,00 €», «Contratar por 89,00 €/mes»).
   await page.locator('article').filter({ hasText: nombre }).getByRole('button', { name: new RegExp(`^${boton} por `) }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Continuar al pago' }).click();
@@ -59,7 +59,7 @@ test.describe('Bizum fuera de las cuotas', () => {
       await montar(page, { id: `p-${periodo}`, nombre, precio, tipo: 'MENSUAL', periodicidadMeses: meses });
       await abrirPago(page, nombre, 'Contratar');
       // Primero que el formulario de pago está: sin él, «no hay Bizum» sería verdad por no haber nada.
-      await expect(page.getByRole('button', { name: `Pagar ${precio} €`, exact: true })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: `Pagar ${precio},00 €`, exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0);
     });
   }
@@ -67,7 +67,7 @@ test.describe('Bizum fuera de las cuotas', () => {
   test('contraprueba: un bono sí ofrece Bizum', async ({ page }) => {
     await montar(page, { id: 'p-bono', nombre: 'Bono Reformer', precio: 70, sesiones: 5, tipo: 'BONO' });
     await abrirPago(page, 'Bono Reformer', 'Comprar');
-    await expect(page.getByRole('button', { name: 'Pagar 70 €', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Pagar 70,00 €', exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(1);
   });
 
@@ -77,11 +77,31 @@ test.describe('Bizum fuera de las cuotas', () => {
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_CARGA_FALLA: 1, __TENTARE_PI_TARDA: 6000 }); });
     await montar(page, { id: 'p-bono', nombre: 'Bono Reformer', precio: 70, sesiones: 5, tipo: 'BONO' });
     await abrirPago(page, 'Bono Reformer', 'Comprar');
-    await expect(page.getByRole('button', { name: 'Pagar 70 €', exact: true })).toBeDisabled({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Pagar 70,00 €', exact: true })).toBeDisabled({ timeout: 30_000 });
     await expect(page.getByText('Comprobando cómo ha quedado el pago…')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0, { timeout: 2_000 });
     await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toHaveCount(0);
     await expect(page.getByText('No vuelvas a pagar todavía', { exact: false })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toHaveCount(0);
+  });
+
+  // La tarjeta rechazada deja su cobro pagable: el Bizum lo manda para que el servidor lo cierre antes, y si ya estaba
+  // pagado se espera esa compra en vez de salir a pagar otra vez.
+  test('⚠️ de la tarjeta al Bizum: manda el cobro que tenía en la hoja; si ya estaba pagado, espera su bono', async ({ page }) => {
+    await montar(page, { id: 'p-bono', nombre: 'Bono Reformer', precio: 70, sesiones: 5, tipo: 'BONO' });
+    const pedidos: Record<string, unknown>[] = [];
+    await page.route((u) => u.pathname === '/api/stripe/checkout', (r) => {
+      pedidos.push(r.request().postDataJSON() as Record<string, unknown>);
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: 'pago-en-curso', pi: 'pi_x', error: 'Ya has pagado este bono.' }) });
+    });
+    await page.route((u) => u.pathname === '/api/public/estado-pago', (r) => r.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ estado: 'en_proceso', compra: { entregada: true, plan: 'Bono Reformer', sesionesRestantes: 5, fechaFin: null } }),
+    }));
+    await abrirPago(page, 'Bono Reformer', 'Comprar');
+    await page.getByRole('button', { name: 'Pagar con Bizum' }).click({ timeout: 30_000 });
+    await expect(page.getByTestId('compra-entregada')).toContainText('Bono Reformer', { timeout: 30_000 });
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0]).toMatchObject({ pagoAnterior: 'pi_x_secret_y', abandonaPagoAnterior: true, bizum: true });
   });
 });

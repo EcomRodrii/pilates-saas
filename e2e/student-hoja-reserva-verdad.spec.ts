@@ -64,7 +64,7 @@ async function conDeudaDeYoga(page: Page, reservas: unknown[] = []) {
 
 async function abrirHoja(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
+  await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click({ timeout: 45_000 });
   return page.locator('[role="dialog"]').last();
 }
 
@@ -87,7 +87,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     const m = await montar(page, { exige: false, stripe: false });
     await m.responder({ cuerpo: { ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' } });
     const hoja = await abrirHoja(page);
-    await expect(hoja.getByText('Pagas 15 € al llegar')).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByText('Pagas 15,00 € al llegar')).toBeVisible({ timeout: 30_000 });
     await hoja.getByRole('button', { name: 'Reservar · pagas en el estudio' }).click();
     await expect(page.getByText('Reserva confirmada')).toBeVisible({ timeout: 30_000 });
     expect(m.reservas.length).toBeGreaterThanOrEqual(1);
@@ -135,15 +135,15 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
       ] }));
     });
     await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-    // En la ficha, las formas de venir con su precio (sin la cuota: no es «venir a esta clase»).
-    const opciones = page.getByTestId('opciones-de-clase');
-    await expect(opciones).toBeVisible({ timeout: 45_000 });
-    await expect(opciones.locator('li')).toHaveCount(2);
-    await expect(opciones).toContainText('Clase suelta');
-    await expect(opciones).toContainText('15 €');
-    await expect(opciones).toContainText('ahorras un 20 %');
-    // Sin nada con qué venir: «Reservar clase» abre DIRECTAMENTE la pantalla de pagar, sin una hoja en medio.
-    await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+    // En la ficha, las membresías que sirven para ESTA clase, con su precio y dichas una sola vez.
+    const membresias = page.getByTestId('membresias-de-la-clase');
+    await expect(membresias).toBeVisible({ timeout: 45_000 });
+    await expect(membresias).toContainText('Clase suelta 15,00 €');
+    await expect(membresias).toContainText('89,00 € al mes');
+    await expect(page.getByTestId('como-vienes')).toHaveCount(0);
+    await expect(page.getByTestId('pago-corto')).toHaveCount(0);
+    // Sin nada con qué venir: «Reservar ahora» abre DIRECTAMENTE la pantalla de pagar, sin una hoja en medio.
+    await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click();
     await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
     expect(opcionesClase).toHaveLength(1);
@@ -186,9 +186,8 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     const ficha = page.getByTestId('como-vienes');
     await expect(ficha).toContainText('Tienes tu cuota sin pagar', { timeout: 45_000 });
     await expect(ficha).toContainText(motivo);
-    await expect(page.getByTestId('opciones-de-clase')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+    await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click();
     const hoja = page.locator('[role="dialog"]').last();
     await expect(hoja.getByTestId('cuota-sin-pagar')).toContainText(motivo, { timeout: 30_000 });
     await expect(hoja.getByRole('button', { name: 'Pagar mi cuota' })).toBeVisible();
@@ -204,7 +203,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await conDeudaDeYoga(page, [{ id: 'res-pf-e2e', socioId: 'socio-e2e-1', sesionId: SESION_ID, estado: 'CONFIRMADA', creadoEn: '2026-08-01T09:00:00Z' }]);
     await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('como-vienes')).toContainText('Tu clase fija', { timeout: 45_000 });
-    await expect(page.getByRole('button', { name: /^Reservar clase$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Reservar ahora$/ })).toHaveCount(0);
     await expect(page.getByText(/cuota sin pagar|habla con el estudio/)).toHaveCount(0);
   });
 
@@ -260,7 +259,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     let opciones = 0;
     await page.route((u) => u.pathname === '/api/public/opciones-clase', (r) => { opciones += 1; return r.fulfill(json({})); });
     await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
+    await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click({ timeout: 45_000 });
     const reserva = page.getByRole('dialog', { name: 'Reservar clase' });
     await expect(reserva.getByRole('heading', { name: 'Reserva', exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(reserva.getByRole('heading', { name: 'Cómo vienes' })).toBeVisible();

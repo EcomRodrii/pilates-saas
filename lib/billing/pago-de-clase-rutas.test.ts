@@ -31,7 +31,7 @@ test('checkout-embebido: plaza y pago vivo antes de matrícula, Customer y cobro
   antes(f, 'prepararPagoDeClase(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'reservarPlazaEtapa('], ruta);
   // La clave de Stripe, la de la fila cuando la hay.
   // Sin clase, la de su fila de `compras_plan_abiertas`; la del minuto solo queda para quien no se identifica.
-  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id\) : compraPlan \? claveDeCompraPlan\(compraPlan\.id\) : claveCheckoutEmbebido\(/);
+  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id, intentoDelCobro\) : compraPlan \? claveDeCompraPlan\(compraPlan\.id\) : claveCheckoutEmbebido\(/);
   // Y el cobro queda anclado a su fila antes de entregarse.
   antes(f, 'anclarCobroDePago(admin, pagoClase.id, paymentIntent.id', ['clientSecret: paymentIntent.client_secret'], ruta);
 });
@@ -56,10 +56,12 @@ test('checkout-embebido: con Authorization, la identidad SIEMPRE del token', () 
   assert.match(f, /conPaso\.paso === 'doble_factor'[\s\S]{0,200}codigo: CODIGO_SEGUNDO_PASO/);
 });
 
-test('checkout-embebido: con clase, la casilla de condiciones; y nunca por debajo del mínimo de Stripe', () => {
+test('checkout-embebido: las condiciones, con clase y sin ella, antes de reservar o crear nada; y nunca por debajo del mínimo de Stripe', () => {
   const ruta = 'app/api/public/checkout-embebido/route.ts';
   const f = leer(ruta);
   assert.match(f, /exigeAceptacionExplicita\(admin, body\.studioId\) && body\.aceptaCondiciones !== true/);
+  // Fuera de la rama de la clase: un bono comprado sin clase también las acepta.
+  antes(f, 'body.aceptaCondiciones !== true', ["error: 'Clase no encontrada'", 'prepararCompraDePlan(admin', 'reservarMatricula(', 'reservarPlazaEtapa(', 'stripe.customers.create(', 'stripe.paymentIntents.create('], ruta);
   antes(f, 'importe < IMPORTE_MINIMO_EUR', ['stripe.paymentIntents.create('], ruta);
   antes(f, "codigo: 'precio-especial'", ['stripe.paymentIntents.create('], ruta);
 });
@@ -75,7 +77,7 @@ test('/api/stripe/checkout (Bizum con clase): plaza antes de matrícula y sesió
 
 test('/reservar manda la casilla de condiciones al cobrar la clase', () => {
   const f = readFileSync(join(raiz, 'app/reservar/[slug]/page.tsx'), 'utf8');
-  const ini = f.indexOf("fetch('/api/public/checkout-embebido'");
+  const ini = f.indexOf("pedirPagoDeClase('/api/public/checkout-embebido'");
   assert.ok(ini > 0);
   assert.match(f.slice(ini, ini + 3000), /aceptaCondiciones: privacidadAceptada/);
 });

@@ -18,6 +18,8 @@ export interface Alta {
   campos: ReactNode;
   /** Creando la ficha, o aún sin saber si la tiene: no dejar reservar. */
   ocupado: boolean;
+  /** De la ficha recién pedida a la reserva enviada: la pantalla no se cierra, porque la reserva saldría igual. */
+  enCurso: boolean;
   /** Reservar o pagar, con la ficha creada antes si hace falta. */
   conFicha: (seguir: () => unknown) => Promise<void>;
 }
@@ -100,11 +102,17 @@ function useAltaAlReservar(onFicha?: () => unknown): Alta {
     </div>
   );
 
+  const [enCurso, setEnCurso] = useState(false);
   const conFicha = async (seguir: () => unknown) => {
-    if (!(await asegurar())) return;
-    if (falta) await onFicha?.();
-    await seguir();
+    setEnCurso(true);
+    try {
+      if (!(await asegurar())) return;
+      if (falta) await onFicha?.();
+      await seguir();
+    } finally {
+      setEnCurso(false);
+    }
   };
 
-  return { campos, ocupado: creando || isLoading, conFicha };
+  return { campos, ocupado: creando || isLoading, enCurso, conFicha };
 }

@@ -47,16 +47,33 @@ import { Icono } from '@/components/student/ui/Icono';
  *    del render anterior. Se sustituye por un estado `arrastrando`, que es lo
  *    que de verdad tiene que repintar.
  */
+/** Lo que tarda en irse la pantalla completa (`--dur-pantalla`), menos el final de la curva, que ya no se ve. */
+const SALIDA_MS = 360;
+
 /** No hay nada a lo que suscribirse: solo interesa servidor vs. cliente. */
 const sinSuscripcion = () => () => {};
 
-export function Sheet({ open, onClose, children, label, completa }: {
+export function Sheet({ open, onClose, children, label, completa, alta }: {
   open: boolean; onClose: () => void; children: ReactNode; label: string;
   /**
    * A pantalla completa (la «Reserva» de la referencia): cabecera con ✕ y título, el contenido con su propio scroll y
    * `pie` fijo abajo. Sin asa ni arrastre: se cierra con la ✕ (o Escape). La trampa de foco y el bloqueo del fondo, los mismos.
+   * El contenido pasa por debajo de la cabecera y del pie. Entra empujando desde la derecha, como cualquier pantalla de
+   * iOS, y al cerrar se va por donde vino antes de avisar a quien la abrió.
+   * `directa`: ya ha llegado con la navegación (desde el horario): ni entra ni sale por su cuenta, la mueve la página.
+   * `segundo`: el paso siguiente, dentro de la misma pantalla («Continuar»). Entra desde la derecha mientras el primero se
+   * aparta, con la cabecera y el pie quietos: «‹» vuelve al primero, que sigue montado con lo que se haya escrito.
+   * `quieta`: está cambiando de paso y todavía no se toca. El botón que cobra ocupa el sitio de «Continuar» y la ✕ el de
+   * «‹»: el segundo toque de un doble toque caería en ellos.
    */
-  completa?: { titulo: string; pie?: ReactNode; sinCerrar?: boolean };
+  completa?: {
+    titulo: string; pie?: ReactNode; sinCerrar?: boolean; directa?: boolean; quieta?: boolean;
+    segundo?: { abierto: boolean; children: ReactNode; onVolver?: () => void };
+    /** Lo que tapa la pantalla entera, también la cabecera y el pie («Compra en curso…»). */
+    encima?: ReactNode;
+  };
+  /** Hoja alta con ✕ y título (acuerdos, tarjeta): sube desde abajo y deja ver la pantalla de detrás por arriba. */
+  alta?: { titulo: string; pie?: ReactNode };
 }) {
   // M-7 (auditoría 58ª pasada): con la hoja abierta, `body` seguía en
   // `overflow: visible` — «scroll chaining» clásico, el gesto que llega al
@@ -69,6 +86,34 @@ export function Sheet({ open, onClose, children, label, completa }: {
   const [arrastrando, setArrastrando] = useState(false);
   const y0 = useRef<number | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const pie = useRef<HTMLDivElement>(null);
+  const pasoDos = useRef<HTMLDivElement>(null);
+
+  // Quien abre esta pantalla suele desmontarla al cerrar, y así desaparecía de golpe: primero se va y luego se avisa.
+  const [saliendo, setSaliendo] = useState(false);
+  const esCompleta = !!completa;
+  // Hoja alta recién cerrada: su velo sigue recogiendo toques un momento. Su botón («Usar esta plaza») está justo encima del
+  // que paga: el segundo toque de un doble toque caería en él. Con un reloj y no con la transición, que con «reducir
+  // movimiento» no existe.
+  const [antes, setAntes] = useState(open);
+  const [recogiendo, setRecogiendo] = useState(false);
+  if (antes !== open) { setAntes(open); setRecogiendo(!!alta && !open); }
+  useEffect(() => {
+    if (!recogiendo) return;
+    const reloj = window.setTimeout(() => setRecogiendo(false), SALIDA_MS);
+    return () => window.clearTimeout(reloj);
+  }, [recogiendo]);
+  const sinCerrar = completa?.sinCerrar === true;
+  const directa = completa?.directa === true;
+  const enPasoDos = completa?.segundo?.abierto === true;
+  const quieta = completa?.quieta === true;
+  const volver = enPasoDos && !sinCerrar ? completa?.segundo?.onVolver : undefined;
+  const cerrarCompleta = useCallback(() => {
+    if (sinCerrar || saliendo || quieta) return;
+    if (directa || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onClose(); return; }
+    setSaliendo(true);
+    window.setTimeout(() => { setSaliendo(false); onClose(); }, SALIDA_MS);
+  }, [sinCerrar, saliendo, quieta, directa, onClose]);
 
   // Lo que puede recibir foco DENTRO de la hoja, en orden de tabulación. Se
   // recalcula en cada Tab a propósito: el contenido cambia mientras está
@@ -77,16 +122,18 @@ export function Sheet({ open, onClose, children, label, completa }: {
     panel.current?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])',
     ) ?? [],
-  ).filter((el) => el.offsetParent !== null || el.tagName === 'IFRAME'), []);
+  ).filter((el) => (el.offsetParent !== null || el.tagName === 'IFRAME') && !el.closest('[inert]')), []);
 
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => {
       // Con una hoja encima de otra (el código de descuento sobre la «Reserva»), Escape y Tab son de la de ARRIBA: sin
-      // esto Escape cerraba las dos a la vez. La de arriba es el último diálogo modal abierto del documento.
-      const abiertos = document.querySelectorAll('[role="dialog"][aria-modal]:not([inert])');
-      if (abiertos.length > 1 && abiertos[abiertos.length - 1] !== panel.current) return;
-      if (e.key === 'Escape') { onClose(); return; }
+      // esto Escape cerraba las dos a la vez. La de arriba es la de mayor `z-index` y, a igualdad, la última del documento:
+      // el orden solo no vale, porque una hoja que vive DENTRO de otra se monta antes que ella.
+      const capa = (n: Element) => Number(getComputedStyle(n).zIndex) || 0;
+      const abiertos = [...document.querySelectorAll('[role="dialog"][aria-modal]:not([inert])')];
+      if (abiertos.length > 1 && abiertos.reduce((a, b) => (capa(b) >= capa(a) ? b : a)) !== panel.current) return;
+      if (e.key === 'Escape') { if (volver) volver(); else if (esCompleta) cerrarCompleta(); else onClose(); return; }
       if (e.key !== 'Tab') return;
       // Trampa de foco. Sin esto, Tab desde el último control de la hoja se
       // iba a la página de debajo —que está tapada por el velo— y no había
@@ -115,7 +162,20 @@ export function Sheet({ open, onClose, children, label, completa }: {
     };
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
-  }, [open, onClose, focosables]);
+  }, [open, onClose, focosables, esCompleta, cerrarCompleta, volver]);
+
+  // Lo que ocupa el pie (cambia con la opción elegida), para que lo último del contenido no se quede debajo.
+  const conPie = !!completa?.pie;
+  useEffect(() => {
+    const barra = pie.current;
+    const hoja = panel.current;
+    if (!conPie || !barra || !hoja) return;
+    const medir = () => hoja.style.setProperty('--alto-pie', `${barra.offsetHeight}px`);
+    medir();
+    const o = new ResizeObserver(medir);
+    o.observe(barra);
+    return () => { o.disconnect(); hoja.style.removeProperty('--alto-pie'); };
+  }, [conPie]);
 
   // Entrar al abrir y VOLVER al cerrar. El destino de vuelta se captura al
   // abrir: en ese momento `document.activeElement` sigue siendo el control que
@@ -129,6 +189,15 @@ export function Sheet({ open, onClose, children, label, completa }: {
     panel.current?.focus({ preventScroll: true });
     return () => { previo?.focus?.({ preventScroll: true }); };
   }, [open]);
+
+  // Al cambiar de paso, el foco va al que se ve (el botón que lo tenía ha desaparecido) y el segundo empieza por arriba.
+  const pasoVisto = useRef(false);
+  useEffect(() => {
+    if (pasoVisto.current === enPasoDos) return;
+    pasoVisto.current = enPasoDos;
+    if (enPasoDos) pasoDos.current?.scrollTo({ top: 0 });
+    panel.current?.focus({ preventScroll: true });
+  }, [enPasoDos]);
 
   // Derivado, no sincronizado: cerrada, el desplazamiento es 0 sin más.
   const desplazamiento = open ? dy : 0;
@@ -149,22 +218,47 @@ export function Sheet({ open, onClose, children, label, completa }: {
   const montado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   if (!montado) return null;
 
+  const anfitrion = document.getElementById('student-portal-host') ?? document.body;
   if (completa) {
+    const puesta = open && !saliendo ? '' : undefined;
     return createPortal(
-      <div
-        ref={panel} tabIndex={-1} role="dialog" aria-modal aria-label={label} inert={!open}
-        className="pantalla-completa" data-abierta={open ? '' : undefined}
-      >
-        <header className="pantalla-completa__cabecera">
-          <button type="button" className="pantalla-completa__cerrar" aria-label="Cerrar" onClick={onClose} disabled={completa.sinCerrar}>
-            <Icono nombre="cerrar" tamano={18} grosor={2} aria-hidden />
-          </button>
-          <h2>{completa.titulo}</h2>
-        </header>
-        <div className="pantalla-completa__cuerpo">{children}</div>
-        {completa.pie && <div className="pantalla-completa__pie">{completa.pie}</div>}
-      </div>,
-      document.getElementById('student-portal-host') ?? document.body,
+      <>
+        {/* La pantalla de detrás se oscurece un poco mientras se aparta (`.va-detras`), como al entrar en una pantalla de iOS. */}
+        {!directa && <div aria-hidden className="pantalla-completa__velo" data-abierta={puesta} />}
+        <div
+          ref={panel} tabIndex={-1} role="dialog" aria-modal aria-label={label} inert={!open || saliendo}
+          className="pantalla-completa" data-abierta={puesta} data-directa={directa ? '' : undefined}
+        >
+          <CabeceraDePantalla titulo={completa.titulo} onCerrar={cerrarCompleta} sinCerrar={completa.sinCerrar} onVolver={volver} />
+          <div className="pantalla-completa__cuerpo" data-apartado={enPasoDos ? '' : undefined} inert={enPasoDos}>{children}</div>
+          {completa.segundo && (
+            <div ref={pasoDos} className="pantalla-completa__cuerpo pantalla-completa__cuerpo--segundo" data-abierto={enPasoDos ? '' : undefined} inert={!enPasoDos}>
+              {completa.segundo.children}
+            </div>
+          )}
+          {completa.pie && <div ref={pie} className="pantalla-completa__pie">{completa.pie}</div>}
+          {completa.encima}
+          {quieta && <div aria-hidden className="pantalla-completa__quieta" />}
+        </div>
+      </>,
+      anfitrion,
+    );
+  }
+
+  if (alta) {
+    return createPortal(
+      <>
+        <div aria-hidden onClick={onClose} className="hoja-alta__velo" data-abierta={open ? '' : undefined} data-recogiendo={recogiendo ? '' : undefined} />
+        <div
+          ref={panel} tabIndex={-1} role="dialog" aria-modal aria-label={label} inert={!open}
+          className="hoja-alta" data-abierta={open ? '' : undefined}
+        >
+          <CabeceraDePantalla titulo={alta.titulo} onCerrar={onClose} />
+          <div className="hoja-alta__cuerpo">{children}</div>
+          {alta.pie && <div className="hoja-alta__pie">{alta.pie}</div>}
+        </div>
+      </>,
+      anfitrion,
     );
   }
 
@@ -235,5 +329,27 @@ export function Sheet({ open, onClose, children, label, completa }: {
     // es para las pantallas sueltas que no montan el shell — mejor descolocada
     // que no pintada.
     document.getElementById('student-portal-host') ?? document.body,
+  );
+}
+
+/**
+ * La ✕ redonda a la izquierda y el título centrado: la misma barra en la pantalla completa, en las hojas altas y en la carga.
+ * Con `onVolver` (el segundo paso), a la izquierda va «‹» y la ✕ pasa a la derecha.
+ */
+export function CabeceraDePantalla({ titulo, onCerrar, sinCerrar = false, onVolver }: {
+  titulo: string; onCerrar: () => void; sinCerrar?: boolean; onVolver?: () => void;
+}) {
+  return (
+    <header className="cabecera-pantalla">
+      {onVolver && (
+        <button type="button" className="cabecera-pantalla__cerrar" aria-label="Volver" onClick={onVolver}>
+          <Icono nombre="chevron-izquierda" tamano={22} grosor={1.8} aria-hidden />
+        </button>
+      )}
+      <button type="button" className={`cabecera-pantalla__cerrar${onVolver ? ' cabecera-pantalla__cerrar--derecha' : ''}`} aria-label="Cerrar" onClick={onCerrar} disabled={sinCerrar}>
+        <Icono nombre="cerrar" tamano={22} grosor={1.8} aria-hidden />
+      </button>
+      <h2>{titulo}</h2>
+    </header>
   );
 }

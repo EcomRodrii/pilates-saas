@@ -45,17 +45,17 @@ export function FavoritoButton({ slug, studioId, tipoClaseId, marcada, onCambio,
   return (
     <button
       // Redondo y suelto sobre la foto: crece en las dos direcciones.
-      className="tap tap--icono"
+      className="tap tap--icono ficha-barra__boton"
       type="button" onClick={() => void alternar()} disabled={ocupado}
       aria-pressed={marcada} aria-label={marcada ? 'Quitar de favoritas' : 'Guardar como favorita'}
       data-testid="favorito"
-      style={{ width: 34, height: 34, border: 'none', borderRadius: 999, background: 'rgba(250,249,245,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', ...style }}
+      style={style}
     >
       {/* El corazón de HugeIcons (Favourite), el mismo set y grosor que la
           barra y las baldosas de Inicio: esto era el de Feather, con otra
           silueta, y a un toque de distancia se veían dos corazones distintos. */}
       <Icono nombre="favorito"
-        fill={marcada ? 'var(--destructive)' : 'none'} stroke={marcada ? 'var(--destructive)' : 'var(--on-dark-tinta)'}
+        fill={marcada ? 'var(--destructive)' : 'none'} stroke={marcada ? 'var(--destructive)' : 'currentColor'}
         onAnimationEnd={() => setLatiendo(false)}
         style={{
           transition: 'transform .25s var(--ease-spring)',

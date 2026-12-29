@@ -2,9 +2,14 @@
 
 import { spotsActivosDeLaSala } from '@/lib/student/huecos-sala';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
+import { FilaQueAbre } from '@/components/student/domain/ReservaKit';
+import { Button } from '@/components/student/ui/Button';
+import { Sheet } from '@/components/student/ui/Sheet';
 import { OCUPA_PLAZA } from '@/lib/student/mapeo';
 
-// Elegir sitio (reformer, cama, esterilla) antes de confirmar.
+// «Plazas»: elegir sitio (reformer, cama, esterilla) en la «Reserva», como la referencia: una tarjeta con su fila y el
+// mapa de la sala en su propia hoja. La misma en la de pagar (`HojaPagarYReservar`) y en la de venir con lo suyo
+// (`HojaReserva`).
 //
 // ⚠️ NO ES UN SELECTOR NUEVO. `SpotPickerPublico` ya existe y se extrajo en su
 // día precisamente para que el widget no tuviera dos copias; aquí se usa el
@@ -21,6 +26,7 @@ import { OCUPA_PLAZA } from '@/lib/student/mapeo';
 
 export interface SpotMin { id: string; salaId: string; nombre: string; fila: number; columna: number; activo?: boolean | null }
 export interface AforoMin { sesion_id: string; estado: string; spot_id: string | null }
+export interface Huecos { spots: SpotMin[]; ocupados: Set<string> }
 
 /**
  * Los huecos de la sala de ESTA clase, y cuáles se ven ocupados.
@@ -28,7 +34,7 @@ export interface AforoMin { sesion_id: string; estado: string; spot_id: string |
  * la mayoría de estudios, y entonces no se pinta nada en vez de una rejilla
  * vacía.
  */
-export function huecosDeClase(spots: SpotMin[] | undefined, aforo: AforoMin[] | undefined, salaId: string, sesionId: string) {
+export function huecosDeClase(spots: SpotMin[] | undefined, aforo: AforoMin[] | undefined, salaId: string, sesionId: string): Huecos | null {
   const deLaSala = spotsActivosDeLaSala(spots, salaId);
   if (deLaSala.length === 0) return null;
   const ocupados = new Set(
@@ -39,38 +45,45 @@ export function huecosDeClase(spots: SpotMin[] | undefined, aforo: AforoMin[] | 
   return { spots: deLaSala, ocupados };
 }
 
-export function ElegirHueco({ spots, ocupados, elegido, onElegir }: {
-  spots: SpotMin[];
-  ocupados: Set<string>;
+/** «Reformer 3» se dice tal cual; un sitio que solo es un número, «Plaza 3». */
+const nombreDeHueco = (s: SpotMin) => (/^\d+$/.test(s.nombre.trim()) ? `Plaza ${s.nombre.trim()}` : s.nombre);
+
+export function PlazaEnLaReserva({ huecos, elegido, onElegir, abierta, onAbierta, falta = false, ocupado = false }: {
+  huecos: Huecos;
   elegido: string | null;
   onElegir: (id: string | null) => void;
+  /** La hoja con el mapa, abierta. La lleva quien la monta: «atrás» la cierra antes que la pantalla. */
+  abierta: boolean;
+  onAbierta: (abierta: boolean) => void;
+  /** Ha querido reservar sin elegir: se marca en rojo, como lo demás que falta. */
+  falta?: boolean;
+  ocupado?: boolean;
 }) {
+  const suyo = huecos.spots.find((s) => s.id === elegido) ?? null;
   return (
-    <div style={{ marginTop: 12 }}>
-      <p className="t-label" style={{ marginBottom: 7 }}>Elige tu sitio</p>
-      <div
-        style={{
-          // El puente de tokens: el selector es del widget y habla su paleta.
-          ['--portal-surface' as string]: 'var(--card)',
-          ['--portal-surface-2' as string]: 'var(--muted)',
-          ['--portal-line' as string]: 'var(--border-strong)',
-          ['--portal-muted' as string]: 'var(--muted-foreground)',
-          ['--portal-ink' as string]: 'var(--foreground)',
-        }}
+    <section className="reserva__caja" data-pide="plaza" data-testid="plaza-en-la-reserva" data-falta={falta ? '' : undefined}>
+      <h3>Plazas <span aria-hidden className="reserva__obligatorio">*</span></h3>
+      <FilaQueAbre hecho={!!suyo} deshabilitada={ocupado} onClick={() => onAbierta(true)}>
+        {suyo ? nombreDeHueco(suyo) : 'Selecciona una plaza'}
+      </FilaQueAbre>
+      <Sheet
+        open={abierta} onClose={() => onAbierta(false)} label="Plazas"
+        alta={{ titulo: 'Plazas', pie: <Button full disabled={!suyo} onClick={() => onAbierta(false)}>{suyo ? 'Usar esta plaza' : 'Selecciona una plaza'}</Button> }}
       >
-        <SpotPickerPublico
-          spots={spots}
-          takenIds={ocupados}
-          selected={elegido}
-          onSelect={onElegir}
-          primary="var(--primary)"
-        />
-      </div>
-      {/* Opcional a propósito: sin elegir, el estudio le asigna uno. Decirlo
-          evita que se quede atascada creyendo que hace falta. */}
-      <p className="t-meta" style={{ marginTop: 7, textAlign: 'center' }}>
-        {elegido ? 'Puedes tocarlo otra vez para quitarlo.' : 'Si no eliges, te asignan uno al llegar.'}
-      </p>
-    </div>
+        <div
+          className="reserva__sala"
+          style={{
+            // El puente de tokens: el selector es del widget y habla su paleta.
+            ['--portal-surface' as string]: 'var(--card)',
+            ['--portal-surface-2' as string]: 'var(--muted)',
+            ['--portal-line' as string]: 'var(--border-strong)',
+            ['--portal-muted' as string]: 'var(--muted-foreground)',
+            ['--portal-ink' as string]: 'var(--foreground)',
+          }}
+        >
+          <SpotPickerPublico spots={huecos.spots} takenIds={huecos.ocupados} selected={elegido} onSelect={onElegir} primary="var(--primary)" />
+        </div>
+      </Sheet>
+    </section>
   );
 }

@@ -8,7 +8,7 @@
 // Qué hace, sin tocar el código de producción:
 //   · Carga las rutas de `app/api/**` tal cual (resuelve `@/`, compila TS/TSX con
 //     esbuild) y sustituye SOLO lo que no puede correr fuera de Next: la base de
-//     datos (una en memoria), quién es la alumna, el límite de peticiones y `after()`.
+//     datos (una en memoria), quién es la alumna, el límite de peticiones, el correo con un código y `after()`.
 //   · Todo `new Stripe(...)` del proceso habla con stripe-mock: se fuerza en el
 //     prototipo del SDK (`_getPropsFromConfig`) y, por si acaso, el `fetch` del
 //     cliente reescribe CUALQUIER URL a stripe-mock. Ninguna petición sale a Stripe.
@@ -77,7 +77,7 @@ export interface PeticionStripe {
   traducido: boolean;
 }
 
-type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams; idempotencia: string | null }, json: Record<string, unknown>) => Record<string, unknown> | void;
+type Retoque = (p: { metodo: string; ruta: string; params: URLSearchParams; idempotencia: string | null }, json: Record<string, unknown>) => Record<string, unknown> | void | Promise<Record<string, unknown> | void>;
 
 interface EstadoArnes {
   peticiones: PeticionStripe[];
@@ -104,7 +104,7 @@ export function reiniciar(): void {
   e.fueraDeLocal.length = 0;
 }
 
-/** Cambia la respuesta (ya validada) de las peticiones que casen. */
+/** Cambia la respuesta (ya validada) de las peticiones que casen. Con una promesa, Stripe «tarda»: deja colar otra petición en medio. */
 export function retocar(r: Retoque): void {
   estado().retoques.push(r);
 }
@@ -126,6 +126,7 @@ const SUSTITUIDOS: Record<string, string[]> = {
   'lib/auth-server.ts': ['verificarUsuarioSupabase', 'usuarioSupabaseConPaso', 'verificarSesionStaff'],
   'lib/auth-instructora.ts': ['verificarInstructoraEnEstudio'],
   'lib/rate-limit.ts': ['enforceRateLimit', 'rateLimit'],
+  'lib/emails/codigo-acceso-server.ts': ['enviarEmailCodigoAcceso', 'envioDeCodigosListo'],
   'next/server.js': ['after'],
 };
 
@@ -281,7 +282,7 @@ async function fetchAStripeMock(url: string | URL | Request, init?: RequestInit)
   let status = r.status;
   if (r.status < 400) {
     for (const ret of estado().retoques) {
-      const otro = ret({ metodo, ruta: u.pathname, params, idempotencia: cabeceras.get('idempotency-key') }, json);
+      const otro = await ret({ metodo, ruta: u.pathname, params, idempotencia: cabeceras.get('idempotency-key') }, json);
       if (otro) json = otro;
     }
     // Un retoque puede simular que Stripe contesta con error (p. ej. no deja cerrar una
@@ -366,6 +367,13 @@ export async function arrancarArnes(): Promise<void> {
     enforceRateLimit: async () => null,
     rateLimit: async () => ({ allowed: true, remaining: 99, resetAt: Date.now() + 60_000 }),
   });
+  // Lo mismo que contesta el de verdad sin clave de Resend.
+  falsear('lib/emails/codigo-acceso-server.ts', { enviarEmailCodigoAcceso: async () => ({ ok: false, skipped: true }), envioDeCodigosListo: () => false });
+  falsearDespues();
+}
+
+/** `after()`: arranca y se espera con `esperarDespues()`. Aparte, para volver a ponerlo si una prueba lo cambia. */
+export function falsearDespues(): void {
   falsear('next/server.js', {
     after: (tarea: unknown) => {
       const p = typeof tarea === 'function' ? Promise.resolve().then(() => (tarea as () => unknown)()) : Promise.resolve(tarea);
@@ -420,7 +428,14 @@ export interface BaseMemoria {
 
 const comparar = (a: unknown, b: unknown) => (a == null || b == null ? NaN : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
 
-export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<string, Rpc> = {}): BaseMemoria {
+/** Lo que la base de verdad hace sola: `unicos` = columnas de un índice único por tabla (23505); `faltan` = tablas sin crear (42P01). */
+export interface OpcionesBase { unicos?: Record<string, string[]>; faltan?: string[] }
+
+/** `like` de Postgres (`ilike` con «i»: da igual mayúsculas que minúsculas): `%` y `_` son comodines salvo con `\` delante. */
+const patronLike = (patron: string, modo: '' | 'i') => new RegExp(`^${patron.replace(/\\([\s\S])|([%_])|([.*+?^${}()|[\]])/g, (_, literal: string | undefined, comodin: string | undefined, especial: string | undefined) =>
+  (literal !== undefined ? literal.replace(/[.*+?^${}()|[\]\\]/, '\\$&') : comodin ? (comodin === '%' ? '[\\s\\S]*' : '[\\s\\S]') : `\\${especial}`))}$`, modo);
+
+export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<string, Rpc> = {}, { unicos = {}, faltan = [] }: OpcionesBase = {}): BaseMemoria {
   const db: BaseMemoria = {
     tablas, escrituras: [], rpcsLlamadas: [], consultas: [], fallosEscritura: [],
     fallarSiguienteEscritura(tabla, op, error = { message: 'fallo transitorio de fixture', code: '40001' }) {
@@ -443,6 +458,7 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<strin
 
     const resolver = (): Res => {
       db.consultas.push(`${tabla} ${op} ${apuntes.join(' & ')}`);
+      if (faltan.includes(tabla)) return { data: null, error: { message: `relation "public.${tabla}" does not exist`, code: '42P01' } };
       const filas = (db.tablas[tabla] ??= []);
       const casan = () => filas.filter(f => filtros.every(fn => fn(f)));
       let salida: Fila[] = [];
@@ -452,6 +468,10 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<strin
         const indiceFallo = db.fallosEscritura.findIndex(f => f.tabla === tabla && f.op === op);
         if (indiceFallo >= 0) return { data: null, error: db.fallosEscritura.splice(indiceFallo, 1)[0].error };
         const nuevas = (Array.isArray(payload) ? payload : [payload]) as Fila[];
+        const columnas = unicos[tabla];
+        if (op === 'insert' && columnas && nuevas.some(n => filas.some(f => columnas.every(c => f[c] === n[c])))) {
+          return { data: null, error: { message: `duplicate key value violates unique constraint (${tabla})`, code: '23505' } };
+        }
         db.escrituras.push({ tabla, op, payload, filtros: apuntes });
         for (const n of nuevas) {
           const ya = op === 'upsert' ? filas.find(f => conflicto.every(c => f[c] === n[c])) : undefined;
@@ -504,13 +524,15 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<strin
       gte: (c: string, v: unknown) => { filtro(`${c}>=`, f => comparar(f[c], v) >= 0); return proxy; },
       lt: (c: string, v: unknown) => { filtro(`${c}<`, f => comparar(f[c], v) < 0); return proxy; },
       lte: (c: string, v: unknown) => { filtro(`${c}<=`, f => comparar(f[c], v) <= 0); return proxy; },
+      like: (c: string, v: unknown) => { const re = patronLike(String(v), ''); filtro(`${c} like ${String(v)}`, f => typeof f[c] === 'string' && re.test(f[c] as string)); return proxy; },
+      ilike: (c: string, v: unknown) => { const re = patronLike(String(v), 'i'); filtro(`${c} ilike ${String(v)}`, f => typeof f[c] === 'string' && re.test(f[c] as string)); return proxy; },
       match: (o: Fila) => { for (const [c, v] of Object.entries(o)) filtro(`${c}=${String(v)}`, f => f[c] === v); return proxy; },
       limit: (n: number) => { limite = n; return proxy; },
       single: () => { una = 'single'; return proxy; },
       maybeSingle: () => { una = 'maybe'; return proxy; },
       then: (ok: (r: Res) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve().then(resolver).then(ok, ko),
     };
-    // Lo que no se modela (`or`, `order`, `range`, `ilike`, `returns`…) no filtra: sigue la cadena.
+    // Lo que no se modela (`or`, `order`, `range`, `returns`…) no filtra: sigue la cadena.
     const proxy: Record<string, unknown> = new Proxy(q, {
       get: (_t, k: string) => metodos[k] ?? (k === 'catch' || k === 'finally' ? undefined : () => proxy),
     });

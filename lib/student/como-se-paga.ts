@@ -26,7 +26,7 @@ function ilimitadoNoCuota(bono: BonoMin | null): boolean {
  *
  * ⚠️ Los cuatro mensajes se pintaban con el MISMO adorno: círculo verde de
  * `--success` con un ✓ y fondo de acento. Dos de los cuatro no son buenas
- * noticias sino un MURO —«esta clase solo se reserva con bono»— y un tercero
+ * noticias sino un MURO —«esta clase solo se reserva con una membresía»— y un tercero
  * avisa de que va a pagar. Un ✓ verde encima de «no puedes reservar esto» es
  * exactamente la señal contraria, y estaba en la última pantalla antes de
  * confirmar, que es donde más caro sale equivocarse.
@@ -63,11 +63,11 @@ export function comoSePaga(
   const razon = razonDe(bonoNoCubre);
   if (razon) {
     return clase.sinPrecioSuelto
-      ? { texto: `${razon}, y esta solo se reserva con bono.`, tono: 'bloqueo' }
+      ? { texto: `${razon}, y esta solo se reserva con una membresía.`, tono: 'bloqueo' }
       : { texto: `${razon}: se cobra como suelta, ${euros(clase.precioSuelto)}.`, tono: 'coste' };
   }
   return clase.sinPrecioSuelto
-    ? { texto: 'Esta clase solo se reserva con bono o cuota.', tono: 'bloqueo' }
+    ? { texto: 'Esta clase solo se reserva con una membresía.', tono: 'bloqueo' }
     : { texto: `Sin bono activo: clase suelta ${euros(clase.precioSuelto)}.`, tono: 'coste' };
 }
 
@@ -80,7 +80,7 @@ export function textoPagoCorto(clase: ClaseMin, bono: BonoMin | null): string {
   if (esCuota(bono)) return 'Incluida en tu cuota';
   if (ilimitadoNoCuota(bono)) return 'Incluida en tu bono';
   if (bono) return 'Con tu bono · 1 sesión';
-  return clase.sinPrecioSuelto ? 'Solo con bono' : `${euros(clase.precioSuelto)} clase suelta`;
+  return clase.sinPrecioSuelto ? 'Solo con membresía' : `${euros(clase.precioSuelto)} clase suelta`;
 }
 
 /**

@@ -101,7 +101,7 @@ test.describe('Student PWA · pagar un recibo sin salir de la app (RECIBOS)', ()
     await pagarAhora(page);
     await expect(page.getByText(/no se te ha cobrado nada/i).first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Intentar de nuevo' }).click();
-    await expect(page.getByText(/Comprueba tu conexión: no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Comprueba tu conexión: en este intento no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
     expect(m.checkout.length).toBeGreaterThanOrEqual(2);
     expect(await embebidos(page)).toHaveLength(0);
   });

@@ -254,12 +254,12 @@ const TIPOS = new Map([['tc-r', 'Reformer'], ['tc-m', 'Mat'], ['tc-b', 'Barre']]
 const HOY = new Date('2026-10-05T10:00:00Z');
 
 test('el precio y el botón llevan el importe, con el periodo de la cuota', () => {
-  assert.equal(precioDeTienda(de('bono10')), '136 €');
-  assert.equal(precioDeTienda(de('cuota')), '69 €/mes');
-  assert.equal(textoBotonCompra(de('bono10')), 'Comprar · 136 €');
-  assert.equal(textoBotonCompra(de('cuota')), 'Contratar · 69 €/mes');
+  assert.equal(precioDeTienda(de('bono10')), '136,00 €');
+  assert.equal(precioDeTienda(de('cuota')), '69,00 €/mes');
+  assert.equal(textoBotonCompra(de('bono10')), 'Comprar · 136,00 €');
+  assert.equal(textoBotonCompra(de('cuota')), 'Contratar · 69,00 €/mes');
   // Una trimestral no se anuncia «/mes»: se cobra cada tres.
-  assert.equal(textoBotonCompra(de('tri')), 'Contratar · 180 €/trimestre');
+  assert.equal(textoBotonCompra(de('tri')), 'Contratar · 180,00 €/trimestre');
   // Con céntimos, los dos; sin ellos, ninguno (el mismo formato que /reservar).
   assert.equal(textoBotonCompra(de('priv')), 'Comprar · 45,50 €');
   // Lo que se compra en el estudio no tiene botón.
