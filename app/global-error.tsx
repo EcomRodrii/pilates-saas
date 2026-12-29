@@ -12,10 +12,10 @@ import { useEffect } from 'react';
 // inline para que se vea decente aunque la app se haya caído entera.
 export default function GlobalError({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   // `capturarExcepcion` encola y fuerza la carga del SDK en el acto (no espera
   // al idle): si hemos llegado aquí la app se ha caído entera, y ese informe es
@@ -47,7 +47,7 @@ export default function GlobalError({
             si sigue sin funcionar, prueba de nuevo en unos minutos.
           </p>
           <button
-            onClick={() => unstable_retry()}
+            onClick={() => retry()}
             style={{
               border: 'none',
               borderRadius: 10,
