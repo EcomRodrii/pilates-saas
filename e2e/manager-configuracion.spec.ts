@@ -172,6 +172,10 @@ test('el instructor no entra en Membresías ni ve la configuración del estudio'
 });
 
 // «Atrás» (el gesto o el botón del navegador) con algo escrito y sin guardar.
+// En el teléfono «Hoy» conserva la dirección del panel.
+const HOY = /\/dashboard$/;
+// El aviso se pone un instante después de escribir: un dedo no llega antes, el test sí.
+const avisoPuesto = (page: Page) => page.waitForFunction(() => !!window.history.state?.editorConCambios);
 const atrasDesdeHoy = async (page: Page, rol: Rol) => {
   const sembrado = await montar(page, { rol });
   await page.goto('/manager/hoy');
@@ -187,6 +191,7 @@ test('atrás con cambios en el horario: pregunta, «Seguir editando» los conser
   const antes = await sabado.getAttribute('aria-checked');
   await sabado.tap();
   const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  await avisoPuesto(page);
   await page.goBack();
   await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
   await expect(sabado).not.toHaveAttribute('aria-checked', antes!);
@@ -198,7 +203,7 @@ test('atrás con cambios en el horario: pregunta, «Seguir editando» los conser
   expect(registro.delEstudio).toEqual([]);
   // Sin nada pendiente, un solo «atrás» sale de Configuración.
   await page.goBack();
-  await expect(page).toHaveURL(/\/manager\/hoy$/);
+  await expect(page).toHaveURL(HOY);
 });
 
 test('datos del estudio: atrás pregunta, y después de guardar no hace falta atrás dos veces', async ({ page }) => {
@@ -208,13 +213,14 @@ test('datos del estudio: atrás pregunta, y después de guardar no hace falta at
   await expect(hoja.getByLabel('Teléfono')).toHaveValue('910000000');
   await hoja.getByLabel('Teléfono').fill('911111111');
   const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  await avisoPuesto(page);
   await page.goBack();
   await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
   await expect(hoja.getByLabel('Teléfono')).toHaveValue('911111111');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
   await expect(page.getByText('Datos guardados')).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/manager\/hoy$/);
+  await expect(page).toHaveURL(HOY);
 });
 
 test('atrás sin haber tocado nada: se va como siempre', async ({ page }) => {
@@ -222,7 +228,7 @@ test('atrás sin haber tocado nada: se va como siempre', async ({ page }) => {
   await estudio(page).getByRole('button', { name: 'Horario' }).tap();
   await expect(page.getByRole('dialog', { name: 'Horario' })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/manager\/hoy$/);
+  await expect(page).toHaveURL(HOY);
 });
 
 test('cerrar la hoja con cambios (✕, Escape o deslizando) pregunta una vez, y seguir conserva lo escrito', async ({ page }) => {
