@@ -132,14 +132,17 @@ export interface CompraEntregada {
 export function compraDeSuscripcion(
   sus: { estado?: string | null; sesiones_restantes?: number | null; fecha_fin?: string | null } | null | undefined,
   nombrePlan: string | null | undefined,
-  /** `planes_tarifa.reparto_sesiones`: con él, se dice cuántas sesiones al mes en vez de «ilimitadas». */
-  reparto?: unknown,
+  /**
+   * La fila de `planes_tarifa`. Una CUOTA con `reparto_sesiones` dice cuántas sesiones trae al mes en vez de
+   * «ilimitadas». Un bono con reparto no: sus sesiones no vuelven, y se cuenta lo que le queda como en cualquier otro.
+   */
+  tarifa?: { tipo?: unknown; reparto_sesiones?: unknown } | null,
   /** «8 clases al mes», si la cuota tiene topes: tampoco son «ilimitadas». */
   topes?: string | null,
 ): CompraEntregada | null {
   if (!sus || sus.estado !== 'ACTIVA') return null;
-  const alMes = Array.isArray(reparto)
-    ? reparto.reduce((t: number, g: { sesiones?: unknown }) => t + (typeof g?.sesiones === 'number' ? g.sesiones : 0), 0)
+  const alMes = tarifa?.tipo === 'MENSUAL' && Array.isArray(tarifa.reparto_sesiones)
+    ? tarifa.reparto_sesiones.reduce((t: number, g: { sesiones?: unknown }) => t + (typeof g?.sesiones === 'number' ? g.sesiones : 0), 0)
     : 0;
   return {
     ...(alMes > 0 ? { sesionesAlMes: alMes } : {}),
