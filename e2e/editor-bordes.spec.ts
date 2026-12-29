@@ -130,6 +130,7 @@ test('cambio de estudio remonta la entrada real sin filtrar ni publicar el borra
   await seccion(page, 'Colores');
   await expect(page.getByLabel('Color de tu marca en hexadecimal', { exact: true })).toHaveValue('#245C42');
   await expect(guardar(page)).toBeDisabled();
+  await seccion(page, 'Tipografía');
   await expect(page.getByRole('radio', { name: /Editorial/ })).toHaveAttribute('aria-checked', 'true');
   await cambiar(page, 'widgets');
   await expect(page.getByLabel('Estilo de widgets en borrador')).toHaveText('bosque');
