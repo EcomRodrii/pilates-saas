@@ -43,6 +43,8 @@ export interface Studio {
   nombre: string;
   nif: string;
   razonSocial: string;
+  /** La factura de la suscripción de Tentare enseña además el nombre comercial. */
+  facturaMuestraNombreComercial?: boolean;
   direccion: string;
   ciudad: string;
   codigoPostal: string;
