@@ -2,7 +2,8 @@
 
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CreditCard, Landmark, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CreditCard, Landmark, Plus } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeVerAuditoriaFinanciera } from '@/lib/permisos';
@@ -190,6 +191,30 @@ export default function Cobros() {
           </div>
         )}
       />
+
+      {/* Sin esto, los «Se reintenta sola» desaparecen de la lista sin que nadie diga por qué. */}
+      {datos.cobroDelEstudio === 'NO_PUEDE' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Stripe no deja cobrar a la cuenta del estudio.</b> Nada se cobrará solo hasta que se resuelva; lo que te paguen en mano sí puedes apuntarlo.
+            {rol === 'PROPIETARIO' && <>{' '}<Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Ver qué pasa</Link></>}
+          </p>
+        </div>
+      )}
+      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago.
+          El enlace va a Payments, que le pregunta a Stripe: la tarjeta de Conexiones dice «Conectado» con solo tener cuenta. */}
+      {datos.cobroDelEstudio === 'SIN_ACCESO' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer. Si te pagan en mano, apúntalo para que no se cobre otra vez después.{' '}
+            {rol === 'PROPIETARIO'
+              ? <><Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Revisa la conexión</Link>: si sale conectada, o si algún pago no te deja apuntarlo, escríbenos.</>
+              : 'La conexión la revisa el propietario; si algún pago no te deja apuntarlo, escríbenos.'}
+          </p>
+        </div>
+      )}
 
       <DecisionesPendientes en="/cobros" />
 

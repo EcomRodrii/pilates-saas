@@ -235,7 +235,7 @@ test('vista previa: qué entra y, de lo que no, por qué; los clientes sin domic
   assert.equal(v.total, 154);
   assert.deepEqual(v.sinDomiciliar, { recibos: 3, clientas: 1, importe: 116 });
   assert.deepEqual(v.fuera.map(f => [f.recibo.id, f.motivo, f.detalle]), [
-    ['r', 'COBRO_EN_MARCHA', 'se cobra solo con su tarjeta o domiciliación'],
+    ['r', 'COBRO_EN_MARCHA', 'tiene programado el cobro automático con su tarjeta o domiciliación'],
     ['o', 'COBRO_EN_MARCHA', 'tiene abierto un pago online'],
     ['x', 'YA_NO_PENDIENTE', 'ya no está pendiente'],
     ['rec-penaliz-p1', 'PENALIZACION_SIN_APROBAR', 'es una penalización sin el cobro aprobado'],
