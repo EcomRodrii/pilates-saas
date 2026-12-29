@@ -125,6 +125,16 @@ const cuponDe = (s: Stripe.Checkout.Session): string | undefined => {
   return (typeof cupon === 'string' ? cupon : cupon?.id) ?? undefined;
 };
 
+/**
+ * Las páginas de pago abiertas que dejan cambiar el nombre fiscal y que se pueden
+ * cerrar sin perder nada. Las que llevan un descuento ya aplicado NO: la
+ * recompensa está canjeada y solo vive en esa sesión; la hereda el siguiente
+ * intento con los datos completos.
+ */
+export function sesionesCerrablesSinPerder(sesiones: readonly SesionAbiertaPrevia[]): string[] {
+  return sesiones.filter(s => s.recogeNombre && !s.conDescuento).map(s => s.id);
+}
+
 /** Lo que el cliente ya tiene en Stripe: sus suscripciones y sus Checkout de suscripción abiertos. */
 export async function leerPagosDelCliente(
   stripe: Pick<Stripe, 'subscriptions' | 'checkout'>,

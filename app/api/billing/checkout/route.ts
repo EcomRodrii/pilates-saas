@@ -14,7 +14,7 @@ import { planSueltoACancelarAlPasarACadena } from '@/lib/billing/cancelar-suscri
 import { errorInterno } from '@/lib/errores-servidor';
 import { capturar } from '@/lib/analytics';
 import { MENSAJE_PAGO_PENDIENTE } from '@/lib/billing/pago-pendiente';
-import { claveDePlan, consultarCheckoutPrevio } from '@/lib/billing/checkout-saas-previo';
+import { claveDePlan, consultarCheckoutPrevio, leerPagosDelCliente, sesionesCerrablesSinPerder } from '@/lib/billing/checkout-saas-previo';
 import { claveCheckoutLock, reclamarCheckoutLock, liberarCheckoutLock } from '@/lib/billing/checkout-lock';
 import {
   decidirPlanSuelto, consultarCadenaAntesDeIndividual, checkoutsAbiertosDeLasSedes, caducarCheckouts,
@@ -142,6 +142,16 @@ export async function POST(req: NextRequest) {
     // contesta `alojado` y se canjea cuando la propietaria pulse para pagar. Con la
     // oferta, igual: se termina en la página de Stripe, que enseña el precio rebajado.
     if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });
+    // Si no se abre el pago por los datos, una pestaña antigua que pida el nombre no debe seguir cobrando con otro.
+    const cerrarPestanasViejas = async (cliente: string | null) => {
+      if (!cliente) return;
+      try {
+        const { sesionesAbiertas } = await leerPagosDelCliente(stripe, cliente);
+        await caducarCheckouts(stripe, sesionesCerrablesSinPerder(sesionesAbiertas));
+      } catch (e) {
+        console.error('billing/checkout: no se han podido cerrar las páginas de pago antiguas', e);
+      }
+    };
     let identificacionExtranjera: string | null = null;
     // Antes de un pago NUEVO de verdad (no en modo de pruebas, ni renovaciones, ni el plan gratis): sin titular y NIF no
     // se abre. Va antes de tocar Stripe y de canjear descuentos.
@@ -152,6 +162,7 @@ export async function POST(req: NextRequest) {
       const nif = typeof nuevos?.nif === 'string' ? nuevos.nif.toUpperCase().replace(/[\s.\-/]/g, '').slice(0, 30) : null;
       const datos = { nombre: studio.nombre, razon_social: razonSocial ?? studio.razon_social, nif: nif ?? studio.nif };
       if (faltaParaFacturar(datos, nuevos?.noResidente === true)) {
+        await cerrarPestanasViejas(studio.stripe_customer_id as string | null);
         return NextResponse.json({
           error: 'Para tu factura necesitamos tu nombre fiscal y un NIF válido.',
           codigo: 'datos_fiscales',
@@ -172,10 +183,13 @@ export async function POST(req: NextRequest) {
         if (guardaNif) studio.nif = datos.nif;
       }
     }
-    const sinDatosEnStripe = () => NextResponse.json(
-      { error: 'No hemos podido preparar los datos de tu factura y no se ha abierto ningún pago. Vuelve a intentarlo o escribe a soporte@tentare.app.' },
-      { status: 503 },
-    );
+    const sinDatosEnStripe = async (cliente: string) => {
+      await cerrarPestanasViejas(cliente);
+      return NextResponse.json(
+        { error: 'No hemos podido preparar los datos de tu factura y no se ha abierto ningún pago. Vuelve a intentarlo o escribe a soporte@tentare.app.' },
+        { status: 503 },
+      );
+    };
     const metadataOferta: Record<string, string> = oferta ? { oferta: OFERTA_FIN_DE_ANO.id } : {};
     // El descuento en la clave de idempotencia. La oferta no se gasta, así que elegir otro plan
     // y volver en el mismo minuto repetiría la clave y Stripe devolvería el Checkout ya caducado:
@@ -331,7 +345,7 @@ export async function POST(req: NextRequest) {
         const syncCadena = await sincronizarClienteFacturacion(stripe, customerId,
           identificacionExtranjera ? { ...studio, nif: null, identificacion_extranjera: identificacionExtranjera } : studio);
         if (syncCadena.errores.length) console.error('billing/checkout: datos de facturación de la cadena no sincronizados', syncCadena.errores);
-        if (impideAbrirPago(syncCadena.errores, studio)) return sinDatosEnStripe();
+        if (impideAbrirPago(syncCadena.errores, studio)) return await sinDatosEnStripe(customerId);
       }
 
       // Y al revés que en la rama individual: un Checkout de plan individual que
@@ -464,7 +478,7 @@ export async function POST(req: NextRequest) {
     });
     if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
-    if (studio.razon_social?.trim() && impideAbrirPago(sync.errores, studio)) return sinDatosEnStripe();
+    if (studio.razon_social?.trim() && impideAbrirPago(sync.errores, studio)) return await sinDatosEnStripe(customerId);
     protegeNombre = protegeNombreFiscal(studio);
     const yaHay = await checkoutPrevio(customerId);
     if (yaHay) return yaHay;
