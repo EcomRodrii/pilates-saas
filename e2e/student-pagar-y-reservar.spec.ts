@@ -374,6 +374,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
     await abrirPago(page);
     await aApplePay(page);
+    await expect(page.getByTestId('cartera-elegida')).toBeVisible();
     await alResumen(page);
     await expect(page.getByTestId('pago-expres')).toBeVisible();
     // Con su pestaña propia, el formulario de tarjeta no la ofrece otra vez.

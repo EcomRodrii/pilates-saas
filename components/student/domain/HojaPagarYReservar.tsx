@@ -881,6 +881,7 @@ export function HojaPagarYReservar({
                         </button>
                       ))}
                     </div>
+                    {enCartera && <p className="reserva__detalle" data-testid="cartera-elegida">{`Pagas con ${cartera} en el último paso, sin escribir la tarjeta.`}</p>}
                     {conFormulario && (
                       <div className="reserva__grupo" hidden={enCartera}>
                         <p className="reserva__rotulo">Selecciona una tarjeta</p>
