@@ -194,6 +194,9 @@ test('bonos en el teléfono: tras cambiar de cuota sigue saliendo «¿Le das una
   await page.getByRole('button', { name: 'Cambiar de tarifa' }).tap();
   await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /^Mensual ilimitado/ }).tap();
   await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible({ timeout: 60_000 });
+  // No vale con que asome: la cuota de antes tiene que haber pasado a «Anteriores» y la pregunta seguir ahí.
+  await expect(page.getByText('Anteriores (1)')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible();
 });
 
 test('bonos en el teléfono: una pausa abierta se ve una vez y se puede cambiar y terminar', async ({ page }) => {
