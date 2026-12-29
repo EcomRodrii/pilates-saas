@@ -273,6 +273,22 @@ const sobraDeLado = (page: Page) => page.evaluate(() => Math.max(
 
 export const cabeDeLado = (page: Page, donde: string) => expect.poll(() => sobraDeLado(page), { message: donde }).toBeLessThanOrEqual(0);
 
+/**
+ * Retrata una pantalla cuando ya está: sin esqueletos y con las animaciones de entrada acabadas. Sin esto salía en blanco
+ * (se capturaba durante el fundido), y una captura en blanco no prueba nada: pesa ~2,5 KB y aquí es un fallo.
+ */
+export async function retratar(page: Page, ruta: string) {
+  await expect(page.locator('.animate-pulse, .gm-cargando, .gm-esqueleto')).toHaveCount(0, { timeout: 30_000 }).catch(() => {});
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations()
+      .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+      .map((a) => a.finished.catch(() => null))),
+    new Promise((seguir) => setTimeout(seguir, 5_000)),
+  ]));
+  const png = await page.screenshot({ path: ruta, fullPage: true, animations: 'disabled' });
+  expect.soft(png.length, `${ruta} salió en blanco`).toBeGreaterThan(8_000);
+}
+
 /** Ensancha y luego estrecha: lo que se midió en ancho tiene que volver a caber (girar el móvil). */
 export async function sinDesbordar(page: Page, donde: string, enCada?: (ancho: number) => Promise<unknown>) {
   for (const ancho of [768, 390, 320]) {
