@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
+import { cabeDeLado, montar, UA_IPHONE, retratar } from './manager-sembrado';
 import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 
 // Los demás módulos del panel abiertos desde Manager en el teléfono, con datos inventados: ninguno se sale de lado, y quedan
@@ -43,8 +43,8 @@ for (const ancho of [390, 375, 320]) {
       await page.goto(ruta);
       // Unas son el panel dentro del marco y otras pantallas de Manager.
       await expect(page.locator('[data-panel-contenido], .gm').first(), nombre).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.animate-pulse')).toHaveCount(0, { timeout: 30_000 }).catch(() => {});
-      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/${nombre}-${ancho}.png`, fullPage: true });
+      if (nombre === 'configuracion') await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeVisible({ timeout: 60_000 });
+      await retratar(page, `test-results/capturas-rendimiento/manager-movil/${nombre}-${ancho}.png`);
       await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
     }
   });
