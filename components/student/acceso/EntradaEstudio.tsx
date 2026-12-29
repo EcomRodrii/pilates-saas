@@ -139,7 +139,8 @@ export function EntradaEstudio({ children }: { children: React.ReactNode }) {
 export function CargandoEntrada({ sinConexion = false }: { sinConexion?: boolean }) {
   return (
     <EntradaEstudio>
-      <div role="status" aria-busy="true" style={{ minHeight: 260, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+      {/* Tan alta como «Tus datos» en su versión corta: si la tarjeta creciera después, empujaría el logo hacia arriba. */}
+      <div role="status" aria-busy="true" style={{ minHeight: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
         <span aria-hidden style={{ width: 26, height: 26, border: '2.5px solid #fff', borderRightColor: 'transparent', borderRadius: 99, animation: 'apSpin .7s linear infinite' }} />
         {sinConexion ? <span>Sin conexión. Entrarás en cuanto vuelva.</span> : <span className="sr-only">Cargando…</span>}
       </div>
