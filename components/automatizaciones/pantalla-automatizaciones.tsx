@@ -1539,6 +1539,16 @@ export function PantallaAutomatizaciones() {
                   </p>
                 )}
               </DialogDescription>
+            ) : confirmarEncender?.trigger === 'PAGO_MENSUAL_DIA_10' ? (
+              // Solo avisa en la app: contar a quienes tienen email o teléfono prometía de más
+              // (y el panel no sabe quién tiene cuenta, así que aquí no va cifra).
+              <>
+                <p>{confirmarEncender?.descripcion}</p>
+                <p>
+                  No envía correo ni WhatsApp. Solo lo ven los clientes con cuenta en la app, y el
+                  aviso en el móvil solo les llega a quienes tengan las notificaciones activadas.
+                </p>
+              </>
             ) : (
               <>
                 <p>{confirmarEncender?.descripcion}</p>

@@ -6786,8 +6786,17 @@ export async function dbUpdateAutomationRule(id: string, studioId: string, chang
 
 /** Los mismos ajustes en varias reglas, en una sola sentencia: o cambian todas o ninguna. */
 export async function dbUpdateCondicionReglas(ids: string[], studioId: string, condicion: AutomationRule['condicion']): Promise<ResultadoEscritura> {
-  const { error } = await supabase.from('automation_rules').update({ condicion }).in('id', ids).eq('studio_id', studioId);
-  return error ? falloEscritura('[dbUpdateCondicionReglas]', error) : ESCRITURA_OK;
+  const { data, error } = await supabase.from('automation_rules').update({ condicion }).in('id', ids).eq('studio_id', studioId).select('id');
+  // Sin filas no hay error de PostgREST (RLS, sede cambiada): no es un guardado.
+  return error || !data?.length
+    ? falloEscritura('[dbUpdateCondicionReglas]', error ?? { message: 'ninguna regla actualizada' })
+    : ESCRITURA_OK;
+}
+
+/** Las reglas tal como están ahora en la base; `null` si no se han podido leer. */
+export async function dbReglasAutomatizacion(studioId: string): Promise<AutomationRule[] | null> {
+  const { data, error } = await supabase.from('automation_rules').select('*').eq('studio_id', studioId);
+  return error ? null : (data ?? []).map(mapAutomationRule);
 }
 
 
