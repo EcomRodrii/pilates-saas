@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // Facturas y membresías contratadas en el teléfono (piloto): filas y filtros en una hoja. Los demás estudios, como
@@ -12,7 +12,7 @@ test.use({
   viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
 });
 
-async function abrir(page: Page, studioId: string, ruta: string) {
+async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO') {
   await montar(page);
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
@@ -21,6 +21,7 @@ async function abrir(page: Page, studioId: string, ruta: string) {
   page.on('request', (r) => {
     if (r.method() !== 'GET' && /\/rest\/v1\/(facturas|suscripciones|recibos)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
+  await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
   await ir(page, ruta);
   return escrituras;
 }
@@ -42,6 +43,7 @@ test('facturas: fila, vista previa, PDF y exportar, a 390 y 320', async ({ page 
 
   await fila.getByRole('button', { name: 'Ver' }).tap();
   await expect(page.getByRole('button', { name: 'Descargar PDF' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Descargar PDF' }).click({ trial: true });
   await retratar(page, `${CAPTURAS}/despues-factura-vista-320.png`);
   await page.getByRole('button', { name: 'Cerrar vista previa' }).tap();
 
@@ -77,3 +79,17 @@ for (const [nombre, ruta, marca] of [['facturas', 'facturas', 'facturado-mes'], 
     await fotos(page, `antes-${nombre}`);
   });
 }
+
+// La disposición no reparte permisos: recepción asigna, manager no ve lo que ya no veía.
+test('por rol: recepción asigna desde su lista', async ({ page }) => {
+  await abrir(page, 'studio-1', 'productos?tab=contratadas', 'RECEPCION');
+  await expect(page.getByTestId('resumen-contratadas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('asignar-membresia')).toBeVisible();
+});
+
+test('por rol: el manager sigue sin la lista ni asignar', async ({ page }) => {
+  await abrir(page, 'studio-1', 'productos?tab=contratadas', 'MANAGER');
+  await expect(page.getByRole('heading', { name: 'Clientas con plan' }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
+  await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
