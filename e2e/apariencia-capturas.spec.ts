@@ -80,6 +80,37 @@ for (const tema of TEMAS) {
   }
 }
 
+// La marca que sale del SERVIDOR, sin que el editor ponga nada: app, entrada y página de reservas de un estudio con
+// color, banner y portada propios (`tentare-marca`, lib/studio-seo.ts), también después de recargar.
+const MARCA_RGB = 'rgb(138, 59, 94)';
+
+test('marca desde el servidor: app con banner, entrada con portada y reservas', async ({ page }) => {
+  const foto = (nombre: string) => page.screenshot({ path: `${process.env.CAPTURAS}/servidor-${nombre}.png` });
+  await page.goto('/portal/tentare-marca/acceso/login');
+  await expect(page.locator(".student-app[data-capa='nueva']").first()).toHaveAttribute('data-estilo', 'rubor', { timeout: 90_000 });
+  await expect(page.locator('img[src*="hero-video-poster"]').first()).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(1_500);
+  await foto('1-entrada');
+
+  await page.goto('/reservar/tentare-marca');
+  await page.locator('#horario').waitFor({ timeout: 90_000 });
+  const marca = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--portal-brand-estudio').trim());
+  expect(marca.toUpperCase()).toBe('#8A3B5E');
+  await page.waitForTimeout(1_500);
+  await foto('2-reservas');
+
+  await sembrarSociaCompleta(page, { relojMadrid: true });
+  await page.goto('/portal/tentare-marca');
+  const banner = page.getByTestId('banner-inicio');
+  for (const vuelta of ['3-inicio', '4-inicio-recargado']) {
+    await expect(banner).toContainText('Semana de puertas abiertas', { timeout: 90_000 });
+    await expect(banner.getByRole('link', { name: 'Ver clases' })).toHaveCSS('background-color', MARCA_RGB);
+    await page.clock.runFor(3000);
+    await foto(vuelta);
+    if (vuelta === '3-inicio') await page.reload();
+  }
+});
+
 // El editor de verdad (el panel compilado, con la app real en la vista previa) en sus tres modos, con el panel en claro
 // y en oscuro, sobre un estudio con color y tipografía propios. De paso comprueba que abrirlo no marca cambios y que
 // añadir un banner publica solo el banner.

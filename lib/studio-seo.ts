@@ -217,7 +217,14 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // `page.route` no puede llegar a él y sin esta palanca NINGÚN test puede
       // comprobar que la app se tiñe con la marca de cada estudio. Ausente =
       // '#1A1A1A', como siempre.
-      colorPrimario: process.env.E2E_COLOR_PRIMARIO ?? '#1A1A1A',
+      // `tentare-marca`: estudio con color, letra, banner y portada propios resueltos en el SERVIDOR
+      // (e2e/apariencia-capturas.spec.ts).
+      colorPrimario: slug === 'tentare-marca' ? '#8A3B5E' : process.env.E2E_COLOR_PRIMARIO ?? '#1A1A1A',
+      bannerApp: slug === 'tentare-marca' ? {
+        activo: true, antetitulo: '', titulo: 'Semana de puertas abiertas', tamano: 'normal', texto: 'Ven a probar.',
+        boton: 'Ver clases', destino: 'clases', boton2: '', destino2: 'clases', imagenUrl: null,
+        alineacion: 'izquierda', altura: 'media', oscurecer: 40,
+      } : null,
       // Además de la variable global (que el `webServer` de Playwright NO
       // reenvía, así que en CI no llega), una palanca por SLUG, mismo patrón
       // que `tentare-preguntas` más abajo: /reservar toma el estilo de la app
@@ -228,6 +235,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       aparienciaAplicada: slug !== 'tentare-heredado',
       aparienciaApp: process.env.E2E_APARIENCIA_APP ? JSON.parse(process.env.E2E_APARIENCIA_APP)
         : slug === 'tentare-carbon' || slug === 'tentare-heredado' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
+        : slug === 'tentare-marca' ? { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca' }
         : null,
       // La misma palanca por SLUG para el estilo de sus widgets en su web:
       // también se resuelve en el servidor (el layout lo pasa por el
@@ -288,7 +296,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       appMuestraProgreso: process.env.E2E_APP_SIN_PROGRESO !== '1',
       appPideValoracion: process.env.E2E_APP_SIN_VALORACION !== '1',
       normasTexto: process.env.E2E_NORMAS ?? null,
-      imagenBienvenidaUrl: process.env.E2E_PORTADA_URL ?? null,
+      imagenBienvenidaUrl: slug === 'tentare-marca' ? '/hero-video-poster.jpg' : process.env.E2E_PORTADA_URL ?? null,
       // Configurable para que el gate de página oculta se pueda ejercitar
       // alguna vez desde la suite: se decide en el SERVIDOR, así que
       // `page.route` no puede llegar a él y sin esto el camino de "oculta" no
