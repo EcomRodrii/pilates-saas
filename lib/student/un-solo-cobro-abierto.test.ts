@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { comprarConBizum, iniciarCompra } from './comprar.ts';
+import { comprarConBizum, iniciarCompra, sigueALaVenta } from './comprar.ts';
 import { iniciarPagoDeClase } from './pagar-clase.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,9 +81,24 @@ test('⚠️ el bono de la lista de espera dice para qué es; el pago de una cla
   assert.deepEqual(pedidos.map(p => [p.cuerpo.esperaDeSesionId ?? null, p.cuerpo.sesionId ?? null, p.cuerpo.abandonaPagoAnterior]), [['ses-llena', null, true], [null, 'ses', true]]);
 });
 
+const CERRADO = 'Ya no está disponible. En este intento no se te ha cobrado nada.';
 test('cerrado con la tienda abierta: la app lo sabe y no ofrece reintentar; si no se ha podido comprobar, sí', async () => {
   respuestas[TARJETA] = { status: 409, cuerpo: { error: 'Ese plan ya no está disponible', codigo: 'plan-no-disponible' } };
-  assert.deepEqual(await iniciarCompra('st', 'bono', 'so', null), { ok: false, error: 'Ese plan ya no está disponible', sinReintento: true, noDisponible: true });
+  assert.deepEqual(await iniciarCompra('st', 'bono', 'so', null), { ok: false, error: CERRADO, sinReintento: true, noDisponible: true });
+  respuestas[BIZUM] = respuestas[TARJETA];
+  assert.deepEqual(await bizum(), { ok: false, error: CERRADO, noDisponible: true });
+  assert.equal(destino, null, 'no sale a pagar a ningún sitio');
   respuestas[TARJETA] = { status: 503, cuerpo: { error: 'No hemos podido comprobar ese plan.' } };
   assert.deepEqual(await iniciarCompra('st', 'bono', 'so', null), { ok: false, error: 'No hemos podido comprobar ese plan.' });
+});
+
+test('al elegirlo: solo un «no» del servidor lo quita; sin red o sin respuesta no se afirma nada', async () => {
+  const VENTA = '/api/public/venta-plan?studioId=st&planId=bono';
+  const casos: [unknown, number, boolean | null][] = [[{ aLaVenta: false }, 200, false], [{ aLaVenta: true }, 200, true], [{}, 200, null], [{ error: 'x' }, 503, null], [{ aLaVenta: false }, 429, null]];
+  for (const [cuerpo, status, esperado] of casos) {
+    respuestas[VENTA] = { status, cuerpo };
+    assert.equal(await sigueALaVenta('st', 'bono'), esperado, JSON.stringify([cuerpo, status]));
+  }
+  respuestas = {};
+  assert.equal(await sigueALaVenta('st', 'bono'), null);
 });

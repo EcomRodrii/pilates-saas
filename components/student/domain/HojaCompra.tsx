@@ -8,7 +8,7 @@ import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { CasillaLegal } from '@/components/checkout-widget/casilla-legal';
 import { tokensDePago } from '@/lib/student/tokens-pago';
-import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
+import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe, YA_NO_SE_VENDE } from '@/lib/student/comprar';
 import { avisoTotalBizum, codigoQueViaja } from '@/lib/billing/comprobacion-codigo';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -51,7 +51,7 @@ type Estado =
 
 export function HojaCompra({ textosLegales,
   plan, cobertura, studioId, socioId, socioEmail, stripeAccountId, onCerrar, onComprado, onSesionCaducada,
-  onSegundoPaso, enlaceEstudio, paraClase, onNoDisponible,
+  onSegundoPaso, enlaceEstudio, paraClase, retirado = false, onNoDisponible,
 }: {
   plan: PlanTarifa | null;
   /** Condiciones y privacidad del estudio, para poder leerlas ANTES de pagar. */
@@ -75,6 +75,8 @@ export function HojaCompra({ textosLegales,
   onSesionCaducada: () => void;
   /** Le falta el segundo paso de la verificación (lo dice el servidor al confirmar). */
   onSegundoPaso?: () => void;
+  /** Ya no se vende (se ha sabido con la hoja abierta). Solo cierra el paso si aún no ha empezado a pagar: lo empezado se respeta. */
+  retirado?: boolean;
   /** El servidor dice que ya no se vende: la tienda de detrás está atrasada. */
   onNoDisponible?: () => void;
   /** Dónde escribir al estudio si la entrega tarda (la bandeja de mensajes). */
@@ -228,8 +230,9 @@ export function HojaCompra({ textosLegales,
       setBizumCambiado({ centimos: r.totalCentimos, texto: avisoTotalBizum(r.totalCentimos) });
       return;
     }
-    setEstado({ fase: 'error', mensaje: r.error });
-  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado, acepta, confirmarEntrega]);
+    if (r.noDisponible) onNoDisponible?.();
+    setEstado({ fase: 'error', mensaje: r.error, sinReintento: r.noDisponible === true });
+  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado, acepta, confirmarEntrega, onNoDisponible]);
 
   if (!plan) return null;
 
@@ -301,6 +304,11 @@ export function HojaCompra({ textosLegales,
               Este estudio todavía no tiene los pagos activados, así que no se puede comprar desde aquí.
               Escríbeles y te lo resuelven en un momento.
             </p>
+            <Button variant="secondary" full onClick={onCerrar} style={{ marginTop: 14 }}>Entendido</Button>
+          </>
+        ) : estado.fase === 'listo' && retirado ? (
+          <>
+            <p role="alert" className="note note--warn" style={{ marginTop: 'var(--s-3)' }}>{YA_NO_SE_VENDE}</p>
             <Button variant="secondary" full onClick={onCerrar} style={{ marginTop: 14 }}>Entendido</Button>
           </>
         ) : estado.fase === 'listo' ? (

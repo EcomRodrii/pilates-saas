@@ -60,13 +60,30 @@ async function comprar(modulo: string, estado: typeof venta) {
   return { status: res.status, error: cuerpo.error ?? '' };
 }
 
+// La pregunta de la app al elegir el bono: la misma de la base, una sola vez, sin escribir ni tocar Stripe.
+for (const [estado, status, cuerpo] of [
+  ['ABIERTA', 200, { aLaVenta: true }],
+  ['CERRADA_SIN_DECIDIR', 200, { aLaVenta: false }],
+  [null, 200, { aLaVenta: false }],
+  ['ERROR', 503, { error: 'No se ha podido comprobar' }],
+] as const) {
+  test(`venta-plan · ${estado}: ${status}`, async () => {
+    venta = estado; preguntas = 0; escrituras = 0; pagos.length = 0;
+    const { GET } = await import('@/app/api/public/venta-plan/route');
+    const { NextRequest } = await import('next/server');
+    const res = await GET(new NextRequest('https://tentare.test/api/public/venta-plan?studioId=e1&planId=p1'));
+    assert.deepEqual([res.status, await res.json()], [status, cuerpo]);
+    assert.deepEqual([preguntas, pagos, escrituras], [1, [], 0]);
+  });
+}
+
 for (const ruta of RUTAS) {
   const nombre = ruta.split('/api/')[1]!.replace('/route', '');
   for (const estado of ['CERRADA_VISIBLE', 'CERRADA_OCULTA', 'CERRADA_SIN_DECIDIR', 'ALGO_NUEVO', null]) {
     test(`${nombre} · ${estado}: 409 sin abrir ningún pago`, async () => {
       assert.deepEqual(await comprar(ruta, estado), { status: 409, error: 'Ese plan ya no está disponible' });
       assert.deepEqual([preguntas, pagos, escrituras], [1, [], 0]);
-      if (ruta.includes('embebido')) assert.equal(codigo, 'plan-no-disponible', 'la app sabe que tiene que quitarlo de la tienda');
+      assert.equal(codigo, 'plan-no-disponible', 'la app sabe que tiene que quitarlo de la tienda');
     });
   }
   test(`${nombre} · no se puede preguntar: 503 sin abrir ningún pago`, async () => {
