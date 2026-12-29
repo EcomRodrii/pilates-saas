@@ -4,7 +4,7 @@
 //  · empezado: se rechaza en el cálculo previo, que va ANTES de devolver el dinero, y también al apuntarla. Nada cambia;
 //  · renovada con otro recibo o cambiada por otra cuota: no se devuelve por la venta original, que dejaría otra viva sin pagar;
 //  · una cuota devuelta ya no tiene el periodo pagado: ni se reactiva gratis, ni impide venderla otra vez, ni conserva fecha
-//    a la que una renovación pueda sumarse;
+//    a la que una renovación pueda sumarse. Con esa renovación a medias, reactivarla no crea otro recibo;
 //  · de un ticket con más cosas se devuelve lo que se pide, y solo eso cuenta como devuelto;
 //  · devolver dos veces, o dos a la vez, devuelve una.
 //
@@ -110,12 +110,16 @@ test('renovada con otro recibo: la venta original no se devuelve, y nada cambia'
 }));
 
 test('cambiada por otra cuota: la venta original no se devuelve, y ninguna de las dos cambia', () => conEstudio(async (studio) => {
-  for (const comoSeCambio of ['camb', 'renov']) {
-    const { devolver, como, socioId, susId } = await vendido(studio, 'cuota');
+  for (const comoSeCambio of ['camb', 'renov', 'otra vez la misma']) {
+    const { devolver, como, socioId, planId, susId } = await vendido(studio, 'cuota');
     const otroPlan = idUnico('plan');
     bien(await admin.from('planes_tarifa').insert({ id: otroPlan, studio_id: studio.studioId, nombre: 'Otra', precio: 69, tipo: 'MENSUAL', activo: true }), 'otra tarifa');
     const cambio = { p_studio_id: studio.studioId, p_socio_id: socioId, p_sus_actual_id: susId, p_plan_nuevo_id: otroPlan, p_hoy: dia(0), p_fecha_fin_esperada: dia(20) };
-    bien(comoSeCambio === 'camb'
+    if (comoSeCambio === 'otra vez la misma') {
+      // Cancelada en la ficha y dada otra vez: la nueva hereda el periodo ya pagado, a 0 €.
+      bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId), 'baja a mano');
+      bien(await admin.from('suscripciones').insert({ id: `sus-${comoSeCambio}-${susId}`, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(20) }), 'otra vez');
+    } else bien(comoSeCambio === 'camb'
       ? await admin.rpc('cambiar_cuota_con_diferencia', { ...cambio, p_importe: 10, p_concepto: 'Diferencia' })
       : await admin.rpc('cambiar_cuota_al_renovar', cambio), 'cambio de cuota');
     const antes = await como();
@@ -142,4 +146,20 @@ test('cuota devuelta: reactivarla es empezar otro periodo, no recuperar el que s
   assert.deepEqual(await caso('todo'), [null, 'NUEVO_CICLO', 69], 'devuelta: se cobra');
   assert.deepEqual(await caso('solo la cuota'), [null, 'NUEVO_CICLO', 69], 'devuelta ella sola de un ticket con más cosas: se cobra');
   assert.deepEqual(await caso('solo lo otro'), ['pagado', 'PERIODO_PAGADO', 0], 'devuelto solo lo otro: la cuota sigue pagada');
+}));
+
+test('cuota devuelta con su renovación a medias: reactivarla no crea un segundo recibo', () => conEstudio(async (studio) => {
+  for (const estado of ['PENDIENTE', 'EN_CURSO'] as const) {
+    const v = await vendido(studio, 'cuota');
+    bien(await v.devolver(false), 'devolución');
+    bien(await admin.from('recibos').insert({
+      id: idUnico('rec'), studio_id: studio.studioId, socio_id: v.socioId, suscripcion_id: v.susId, concepto: 'Renovación', importe: 69,
+      estado, fecha_vencimiento: dia(0), es_renovacion: true,
+    }), 'recibo que ella dejó a medias');
+    const r = await admin.rpc('reactivar_suscripcion', {
+      p_studio_id: studio.studioId, p_suscripcion_id: v.susId, p_hoy: dia(0), p_ciclo: { fecha_fin: dia(30), sesiones_restantes: null, importe: 69, concepto: 'Mensual' },
+      p_recibo_id: `rec-${v.susId}`, p_cortesia_autorizada: false, p_confirmar: false, p_importe_esperado: null, p_auditoria: null,
+    });
+    assert.match(r.error?.message ?? '', /REVISAR_PAGO/, estado);
+  }
 }));

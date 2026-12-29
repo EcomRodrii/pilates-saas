@@ -188,7 +188,7 @@ export function mensajeErrorVenta(codigo: string): string {
     case 'DEVOLUCION_EXCEDE':        return `De «${a}» solo quedan ${b} sin devolver.`;
     case 'BONO_YA_EMPEZADO':         return `«${a}» ya tiene ${b} ${b === '1' ? 'sesión' : 'sesiones'} usada${b === '1' ? '' : 's'}: no se puede devolver desde aquí.`;
     case 'COMPRA_RENOVADA':          return `«${a}» tiene otro recibo de renovación. Devuélvelo o anúlalo antes en Cobros y vuelve a intentarlo.`;
-    case 'COMPRA_CAMBIADA':          return `«${a}» se cambió después por otra cuota, que sigue saliendo de este pago: esta venta no se puede devolver desde la Caja.`;
+    case 'COMPRA_CAMBIADA':          return `«${a}» dio paso a otra cuota, que sigue saliendo de este pago: esta venta no se puede devolver desde la Caja. Si hay que devolver el dinero, hazlo fuera de la Caja y cancela la cuota nueva.`;
     case 'IMPORTE_NO_COINCIDE':      return `Se cobraron ${a} € pero el ticket son ${b} €. No damos la venta por buena; revísalo.`;
     case 'CAJA_NO_ABIERTA':          return 'No hay ninguna caja abierta.';
     case 'CAJA_CERRADA':             return 'Esa caja ya está cerrada. Los movimientos de hoy van en la caja de hoy.';
