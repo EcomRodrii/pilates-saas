@@ -40,7 +40,7 @@ for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) for (const ancho of [39
     await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/cobros-cobrado-${rol}-${ancho}.png`, fullPage: true });
 
     await resumen.getByRole('button', { name: /Te deben/ }).tap();
-    await page.locator('[data-deudora="soc-2"]').getByText('Laura').first().tap();
+    await page.locator('[data-deudora="soc-2"]').getByRole('button', { name: 'Abrir la ficha de Laura Martín' }).tap();
     const ficha = page.getByTestId('ficha-deudora');
     await expect(ficha.getByRole('button', { name: /^Cobrar/ }).first()).toBeVisible();
     await expect(ficha.getByRole('link', { name: 'Escribirle por WhatsApp' })).toHaveCount(0);
