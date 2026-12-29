@@ -15,6 +15,7 @@ import { revertirCreditosVentaPOS } from '@/lib/pos/venta-servidor';
 import { registrarDevolucion } from '@/lib/billing/registrar-devolucion';
 import { seguirCreditosAlRecibo } from '@/lib/billing/creditos-recibo-server';
 import { mensajeErrorVenta, codigoDeErrorPg, COMPRA_NO_SE_QUITA } from '@/lib/pos/tipos';
+import { decidirDevolucionStripe, devueltoEnLineas, firmaDevolucion } from '@/lib/pos/conciliar-devolucion-stripe';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: venta } = await admin.from('ventas_pos')
-    .select('id, estado, total, importe_devuelto, metodo_pago, stripe_payment_intent_id, socio_id, numero, recibo_id')
+    .select('id, estado, total, importe_devuelto, metodo_pago, stripe_payment_intent_id, socio_id, numero, recibo_id, ventas_pos_lineas(total, cantidad, devuelta_cantidad)')
     .eq('id', ventaId).eq('studio_id', sesion.studioId)
     .maybeSingle();
   if (!venta) return NextResponse.json({ error: 'No encontramos esa venta' }, { status: 404 });
@@ -153,13 +154,16 @@ export async function POST(req: NextRequest) {
     sumup = { transaccionId: r.transaccionId, candado: r.candado, yaEstaba: r.yaEstaba };
   }
 
-  // El candado y la clave de Stripe cuelgan del ESTADO de la venta (lo que el
-  // libro lleva ya devuelto) y no de un id nuevo por petición: dos peticiones a
+  // El candado y la clave de Stripe cuelgan del ESTADO de la venta (lo que sus
+  // LÍNEAS llevan ya devuelto) y no de un id nuevo por petición: dos peticiones a
   // la vez (un doble clic, dos pestañas) ven el mismo estado, así que la segunda
   // se para aquí y, si llegara a Stripe, recibiría el MISMO reembolso. Una
   // devolución parcial legítima posterior ve un estado distinto y pasa.
   const devueltoCentimos = Math.round(Number(venta.importe_devuelto ?? 0) * 100);
-  const candadoStripe = `pos-devol:${ventaId}:${devueltoCentimos}`;
+  // Las líneas vienen en la MISMA consulta que la venta: leídas después, una devolución que termine entre medias
+  // daría un estado nuevo, otro candado y otra clave, y esta petición devolvería dinero otra vez.
+  const enLineas = devueltoEnLineas(venta.ventas_pos_lineas ?? []);
+  const candadoStripe = `pos-devol:${ventaId}:${enLineas}`;
   let candadoStripeTomado = false;
   if (porStripe && importe > 0) {
     // Mismo guardia que /api/reembolsos: clave live fuera de producción
@@ -187,14 +191,41 @@ export async function POST(req: NextRequest) {
       }, { status: 409 });
     }
     candadoStripeTomado = true;
+    const pedido = Math.round(importe * 100);
+    const firma = firmaDevolucion(enLineas, lineas);
+    let decision: ReturnType<typeof decidirDevolucionStripe>;
     try {
-      await ctx.ctx.stripe.refunds.create({
+      const hechos = await ctx.ctx.stripe.refunds.list(
+        { payment_intent: venta.stripe_payment_intent_id!, limit: 100 }, { stripeAccount: ctx.ctx.stripeAccount },
+      );
+      if (hechos.has_more) throw new Error('Demasiados reembolsos para comprobarlos');
+      decision = decidirDevolucionStripe({ reembolsos: hechos.data, enLineas, enVenta: devueltoCentimos, pedido, firma });
+    } catch (err) {
+      await fallarWebhookEvent(admin, candadoStripe);
+      Sentry.captureException(err instanceof Error ? err : new Error('No se pudo conciliar una devolución de venta POS'), {
+        level: 'warning', tags: { area: 'cobros' }, extra: { ventaId, studioId: sesion.studioId },
+      });
+      return NextResponse.json({
+        error: 'No hemos podido comprobar en Stripe lo que ya está devuelto. No se ha devuelto nada: inténtalo en un momento.',
+        importe, dineroDevuelto: false,
+      }, { status: 503 });
+    }
+    if (decision.tipo === 'revisar') {
+      await fallarWebhookEvent(admin, candadoStripe);
+      return NextResponse.json({
+        error: `En Stripe ya hay ${(decision.sinApuntar / 100).toFixed(2).replace('.', ',')} € devueltos de esta venta que aquí no están apuntados. No se ha devuelto nada más: revísalo en Stripe antes de repetir.`,
+        importe, dineroDevuelto: false,
+      }, { status: 409 });
+    }
+    try {
+      // `apuntar`: el dinero de esta devolución ya salió; solo falta el libro.
+      if (decision.tipo === 'devolver') await ctx.ctx.stripe.refunds.create({
         payment_intent: venta.stripe_payment_intent_id!,
-        amount: Math.round(importe * 100),
-        metadata: { studioId: sesion.studioId, ventaId, devolucionId, origen: 'pos_devolucion' },
+        amount: pedido,
+        metadata: { studioId: sesion.studioId, ventaId, devolucionId, origen: 'pos_devolucion', firma },
       }, {
         stripeAccount: ctx.ctx.stripeAccount,
-        idempotencyKey: `pos-devol-${ventaId}-${devueltoCentimos}-${Math.round(importe * 100)}`,
+        idempotencyKey: `pos-devol-${ventaId}-${firma}-${pedido}`,
       });
     } catch (err) {
       await fallarWebhookEvent(admin, candadoStripe);
@@ -259,7 +290,8 @@ export async function POST(req: NextRequest) {
     if (!porStripe) return traducirFallo(errAplicar, 'pos:devolucion');
   }
   if (sumup) await marcarWebhookProcesado(admin, sumup.candado);
-  if (candadoStripeTomado) await marcarWebhookProcesado(admin, candadoStripe);
+  // Con el libro sin apuntar se suelta: el reintento concilia con Stripe y solo apunta, no devuelve otra vez.
+  if (candadoStripeTomado) await (errAplicar ? fallarWebhookEvent : marcarWebhookProcesado)(admin, candadoStripe);
 
   const fila = Array.isArray(aplicado) ? aplicado[0] : aplicado;
   const esTotal = fila?.r_es_total === true;
