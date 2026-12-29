@@ -369,6 +369,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, {
+      estudio: 'studio-1',
       checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
       estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }),
     });
@@ -396,7 +397,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
 
   test('el resumen dice con qué se paga y «Cambiar» vuelve a la tarjeta sin cobrar nada', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
-    const c = await montar(page);
+    const c = await montar(page, { estudio: 'studio-1' });
     await abrirPago(page);
     await aApplePay(page);
     // Evidencia visual en el artefacto de CI (datos inventados; el botón de cartera es el Stripe falso de las pruebas).
@@ -424,6 +425,17 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.checkout).toHaveLength(0);
   });
 
+  test('fuera del estudio piloto, el resumen queda como estaba', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    await montar(page);
+    await abrirPago(page);
+    await aApplePay(page);
+    await expect(page.getByTestId('cartera-elegida')).toHaveCount(0);
+    await alResumen(page);
+    await expect(page.getByTestId('pago-expres')).toBeVisible();
+    await expect(page.getByTestId('metodo-resumen')).toHaveCount(0);
+  });
+
   // La petición del botón, también con el agente de la app nativa (WebView). El Stripe falso rechaza la disposición que
   // rechaza el de verdad; que Apple Pay salga en un iPhone no lo prueba ninguna simulación.
   for (const agente of ['', ' TentareApp']) {
@@ -448,7 +460,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
 
   test('con Apple Pay y Google Pay a la vez, la pantalla nombra Apple Pay, que va primero en el botón', async ({ page }) => {
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_GOOGLE: true }); });
-    await montar(page);
+    await montar(page, { estudio: 'studio-1' });
     await abrirPago(page);
     await aApplePay(page);
     await alResumen(page);

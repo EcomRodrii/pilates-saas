@@ -37,6 +37,7 @@ import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
 import { detalleDeOpcion, SelectorDeOpciones } from '@/components/student/domain/SelectorDeOpciones';
 import { codigoPorRevalidar, descuentoVisible, puedeConfirmar, type CodigoDicho } from '@/lib/student/seleccion-de-pago';
+import { esPilotoMetodoDePago } from '@/lib/pilotos';
 
 // Pagar y reservar UNA clase sin salir de su ficha (P06 · Fase A, 6-oct-2026).
 //
@@ -714,6 +715,7 @@ export function HojaPagarYReservar({
     </div>
   ) : estado.fase === 'comprobando' ? <PieDeEspera /> : undefined;
   const pagoDentro = conApplePay || !!cartera;
+  const pilotoMetodo = esPilotoMetodoDePago(studioId);
   /** Lo que hay puesto en el formulario de tarjeta. */
   const enFormulario = tarjetaPuesta && (tarjetaPuesta.cartera ?? (tarjetaPuesta.guardada ? 'Tarjeta guardada' : tarjetaPuesta.tipo && tarjetaPuesta.tipo !== 'card' ? 'Método elegido' : 'Tarjeta añadida'));
 
@@ -797,7 +799,7 @@ export function HojaPagarYReservar({
             {paso === 2 && avisosDelPago}
             {desglose}
             {/* Con qué se va a cobrar, a la vista junto al botón, y cómo cambiarlo. */}
-            {paso === 2 && conFormulario && (enCartera || enFormulario) && (
+            {pilotoMetodo && paso === 2 && conFormulario && (enCartera || enFormulario) && (
               <section className="reserva__caja" data-testid="metodo-resumen">
                 <div className="reserva__fila">
                   <span><small className="t-dim">Método de pago</small><br />{enCartera ? cartera : enFormulario}</span>
@@ -892,7 +894,7 @@ export function HojaPagarYReservar({
                         </button>
                       ))}
                     </div>
-                    {enCartera && <p className="reserva__detalle" data-testid="cartera-elegida">{`Pagas con ${cartera} en el último paso, sin escribir la tarjeta.`}</p>}
+                    {pilotoMetodo && enCartera && <p className="reserva__detalle" data-testid="cartera-elegida">{`Pagas con ${cartera} en el último paso, sin escribir la tarjeta.`}</p>}
                     {conFormulario && (
                       <div className="reserva__grupo" hidden={enCartera}>
                         <p className="reserva__rotulo">Selecciona una tarjeta</p>
