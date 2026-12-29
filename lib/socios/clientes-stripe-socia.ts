@@ -1,3 +1,7 @@
+import {
+  ES_MOTIVO_PAGOS_SIN_CUENTA, MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, MOTIVO_SIN_CONFIRMAR,
+  MOTIVO_SIN_CUENTA, motivoPagosSinCuenta,
+} from './terceros-supresion.ts';
 // Qué clientes de Stripe tiene UNA socia (art. 17). El Checkout crea uno por compra y la ficha solo guarda el último.
 // Solo se sacan de registros del propio estudio (su ficha y los pagos de SUS recibos), nunca buscando por correo:
 // así no se borra el cliente de otra persona ni de otro estudio. Los recibos se conservan (obligación fiscal), de
@@ -33,8 +37,10 @@ export async function clientesDeSusPagos(
 
   const clientes = new Map<string, ClienteStripe>();
   let fallidos = 0;
+  let sinCuenta = 0;
   for (const pago of pagos) {
     let resuelto = false;
+    let fallo = false;
     for (const cuenta of cuentas) {
       try {
         const ref = await deps.clienteDelPago(pago, cuenta);
@@ -42,14 +48,16 @@ export async function clientesDeSusPagos(
         resuelto = true;
         break;
       } catch (e) {
-        if (!stripeYaNoExiste(e)) break;   // fallo de verdad: no se prueba otra cuenta
+        if (!stripeYaNoExiste(e)) { fallo = true; break; }   // fallo de verdad: no se prueba otra cuenta
       }
     }
-    if (!resuelto) fallidos++;
+    if (!resuelto) { if (fallo) fallidos++; else sinCuenta++; }
   }
   return {
     clientes: [...clientes.values()],
-    sinComprobar: fallidos ? `Stripe no ha dejado comprobar ${fallidos} de sus pagos` : null,
+    // El fallo manda: mientras quede algo por reintentar no se anuncia como definitivo.
+    sinComprobar: fallidos ? `Stripe no ha dejado comprobar ${fallidos + sinCuenta} de sus pagos`
+      : sinCuenta ? motivoPagosSinCuenta(sinCuenta) : null,
   };
 }
 
@@ -68,4 +76,19 @@ export function supresionConEvidencia(
 ): boolean {
   return !!fila?.ejecutada_en && !!fila.terceros_verificados_en
     && Array.isArray(fila.terceros_pendientes) && fila.terceros_pendientes.length === 0;
+}
+
+/** Lo que repetir la eliminación no arregla. Cualquier otro motivo (fallo de red, lectura o sin terminar) bloquea. */
+const DEFINITIVOS = new Set([MOTIVO_NO_CONSTA_SUYO, MOTIVO_EN_OTRA_FICHA, MOTIVO_SIN_CUENTA, MOTIVO_SIN_CONFIRMAR, MOTIVO_COMPRA_SIN_PAGO]);
+
+/**
+ * Cerrar una solicitud dejando constancia, cuando lo que queda no se puede terminar repitiendo (compras sin atribuir,
+ * fichas de Stripe que se revisan a mano). No la da por verificada: lo pendiente sigue anotado.
+ */
+export function cierreConConstancia(
+  fila: { ejecutada_en?: unknown; terceros_pendientes?: unknown } | null | undefined,
+): boolean {
+  if (!fila?.ejecutada_en || !Array.isArray(fila.terceros_pendientes)) return false;
+  return (fila.terceros_pendientes as TerceroPendiente[]).every((p) => p.tercero === 'stripe_customer'
+    && (/^(compra|sin-verificar):/.test(p.ref) || DEFINITIVOS.has(p.motivo) || ES_MOTIVO_PAGOS_SIN_CUENTA.test(p.motivo)));
 }

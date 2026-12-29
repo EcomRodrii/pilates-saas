@@ -11,6 +11,8 @@ import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
 import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
 import {
   avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
+  MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, MOTIVO_SIN_CONFIRMAR, MOTIVO_SIN_CUENTA,
+  quitarSinCobro,
 } from '@/lib/socios/terceros-supresion';
 
 // Supresión RGPD (art. 17) de una socia, con RETENCIÓN FISCAL.
@@ -172,6 +174,22 @@ export async function POST(req: NextRequest) {
   return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido }, anotado);
 }
 
+/** `true` solo si Stripe, en alguna cuenta del estudio, dice que ese pago no cobró ni puede cobrar. */
+async function pagoSinCobro(stripe: Stripe, ref: string, cuentas: string[]): Promise<boolean> {
+  for (const stripeAccount of cuentas) {
+    try {
+      if (ref.startsWith('pi_')) {
+        return (await stripe.paymentIntents.retrieve(ref, undefined, { stripeAccount })).status === 'canceled';
+      }
+      const s = await stripe.checkout.sessions.retrieve(ref, undefined, { stripeAccount });
+      return s.status === 'expired' && s.payment_status === 'unpaid';
+    } catch (e) {
+      if (!stripeYaNoExiste(e)) return false;
+    }
+  }
+  return false;
+}
+
 async function leerPendientes(admin: SupabaseClient, studioId: string, socioId: string): Promise<TerceroPendiente[] | null> {
   const { data, error } = await admin.from('supresiones').select('terceros_pendientes')
     .eq('studio_id', studioId).eq('socio_id', socioId).maybeSingle();
@@ -228,10 +246,13 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
 
   // Una compra SUYA sin identificador no se puede comprobar. Las compras sin ficha las acota la migración.
   for (const tabla of ['pagos_clase', 'compras_plan_abiertas'] as const) {
-    const sinPago = await admin.from(tabla).select('studio_id')
-      .eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null).limit(1);
+    let consulta = admin.from(tabla).select('studio_id')
+      .eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null);
+    // Cancelado o cerrada antes de tener cobro: no hubo dinero.
+    consulta = consulta.neq('estado', tabla === 'pagos_clase' ? 'CANCELADO' : 'CERRADA');
+    const sinPago = await consulta.limit(1);
     if (sinPago.error || sinPago.data?.length) {
-      pendientes.push(marca('Hay una compra suya sin identificador de pago: revísala en Stripe'));
+      pendientes.push(marca(sinPago.error ? 'No se han podido comprobar sus compras' : MOTIVO_COMPRA_SIN_PAGO));
       break;
     }
   }
@@ -242,7 +263,7 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
       // Sin filtrar por estudio: dos sedes pueden compartir cuenta de Stripe.
       .eq('stripe_customer_id', ref).neq('id', socioId).limit(1);
     const p = error || otra?.length
-      ? { ...marca(error ? 'No se pudo comprobar a quién pertenece' : 'El cliente de Stripe figura también en otra ficha'), ref, cuenta }
+      ? { ...marca(error ? 'No se pudo comprobar a quién pertenece' : MOTIVO_EN_OTRA_FICHA), ref, cuenta }
       : await borrarClienteStripe(admin, studioId, socioId, ref, cuenta);
     if (p) pendientes.push(p);
   }
@@ -254,8 +275,12 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
     if (r.pendiente) pendientes.push(r.pendiente);
     cuentaConservada = r.conservada;
   }
-  const anotado = await guardarPendientes(admin, studioId, socioId, pendientes);
-  return { pendientes, cuentaConservada, anotado };
+  // Un pago cancelado o caducado sin cobro no deja nada que revisar.
+  const stripeLectura = stripeSiSePuede().cliente;
+  const quedan = stripeLectura && cuentas.length
+    ? await quitarSinCobro(pendientes, (ref) => pagoSinCobro(stripeLectura, ref, cuentas)) : pendientes;
+  const anotado = await guardarPendientes(admin, studioId, socioId, quedan);
+  return { pendientes: quedan, cuentaConservada, anotado };
 }
 
 /** Las mismas puertas que para borrar un cliente: sin clave, o con una live fuera de producción, no se llama. */
@@ -275,7 +300,8 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
     anotado,
     completa: estadoSupresion(pendientes, anotado) === 'VERIFICADA',
     estado: estadoSupresion(pendientes, anotado),
-    pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo })),
+    // Con su referencia de Stripe, para poder buscarlo (esta ruta es solo de la propietaria).
+    pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo, ref: p.ref?.match(/(?:cus|pi|cs)_\w+$/)?.[0] ?? null })),
     aviso: anotado ? avisoPendientes(pendientes)
       : 'Los datos se han borrado del estudio, pero no se ha podido registrar lo que queda. Vuelve a repetir la eliminación.',
   });
@@ -314,7 +340,7 @@ async function borrarClienteStripe(
   }
   // Los clientes viven en la cuenta del estudio (Connect Standard): sin ella no
   // hay dónde borrarlo, y borrar en la plataforma no alcanzaría el correcto.
-  if (!cuenta) return pendiente('El estudio no tiene cuenta de Stripe conectada', null);
+  if (!cuenta) return pendiente(MOTIVO_SIN_CUENTA, null);
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
   // Un «no existe» al borrar no prueba nada por sí solo: solo cuenta como borrado
@@ -345,8 +371,8 @@ async function borrarClienteStripe(
     console.error('[socios/eliminar] no se pudo borrar el cliente de Stripe', r.error);
     return pendiente(`Stripe: ${r.error}`, cuenta);
   }
-  if (sinTitular) return pendiente('No consta que este cliente de Stripe sea suyo: revísalo a mano', cuenta);
+  if (sinTitular) return pendiente(MOTIVO_NO_CONSTA_SUYO, cuenta);
   // Sin cuenta anotada: el reintento preguntará en la que tenga entonces el estudio.
-  if (sinConfirmar) return pendiente('Stripe no ha podido confirmar que el cliente esté borrado', null);
+  if (sinConfirmar) return pendiente(MOTIVO_SIN_CONFIRMAR, null);
   return null;
 }
