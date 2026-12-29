@@ -5,7 +5,7 @@ import { montar } from './panel-sembrado';
 // «Contenido de tu app» v2 (decisiones 10–13 de «Mi app y mi web», tras MI_WEB_NUEVA):
 //   · tarjetas con su estado, su orden y un editor con nombre en cada cosa;
 //   · una tarjeta nueva no lleva a ningún sitio; las pantallas de su app, por su nombre;
-//   · el mensaje destacado se guarda con su botón (ahora sí lo ven) y la vista lo enseña;
+//   · el mensaje destacado se guarda con su botón (ahora sí lo ven);
 //   · los avisos de antes se ofrecen como «Pasar a mensaje destacado», sin guardar solos;
 //   · sin el interruptor, la pantalla de siempre.
 //
@@ -64,13 +64,11 @@ async function abrir(page: Page, opts: {
 }
 
 const v2 = (page: Page) => page.getByTestId('contenido-de-tu-app-v2');
-const vista = (page: Page) => page.getByTestId('vista-app-movil');
 
 test('sin tarjetas, un vacío que enseña; la primera nace oculta, sin foto y sin llevar a ningún sitio, y se abre', async ({ page }) => {
   const c = await abrir(page);
   await expect(page.getByTestId('tarjetas-vacio')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Pon tarjetas en el inicio de su app' })).toBeVisible();
-  await expect(vista(page)).toContainText('Aquí saldrán tus tarjetas');
 
   await page.getByRole('button', { name: 'Crear mi primera tarjeta' }).click();
   await expect(page.getByTestId('editor-tarjeta')).toBeVisible({ timeout: 15_000 });
@@ -81,8 +79,6 @@ test('sin tarjetas, un vacío que enseña; la primera nace oculta, sin foto y si
   // Sin foto no se deja publicar, y se dice.
   await expect(page.getByRole('switch', { name: 'Que la vean en su app' })).toBeDisabled();
   await expect(page.getByText('Ponle una foto para poder publicarla: sin foto no sale.')).toBeVisible();
-  // La vista la enseña como solo suya.
-  await expect(vista(page)).toContainText('Solo la ves tú');
 });
 
 test('si crear falla, lo dice en rojo y no abre nada', async ({ page }) => {
@@ -112,9 +108,6 @@ test('la lista dice de cada tarjeta si sale y por qué, y el orden se cambia con
   await expect(filas.nth(3)).toContainText('Oculta');
   await expect(filas.nth(3)).toContainText('No lleva a ningún sitio');
   await expect(page.getByRole('button', { name: 'Tarjetas · 4' })).toBeVisible();
-  // En su app solo sale la primera.
-  await expect(vista(page)).toContainText('Taller de suelo pélvico');
-  await expect(vista(page)).not.toContainText('Nuevo horario de sábados');
 
   await page.getByRole('button', { name: 'Bajar «Taller de suelo pélvico»' }).click();
   await expect(filas.nth(0)).toContainText('Nuevo horario de sábados', { timeout: 15_000 });
@@ -157,12 +150,11 @@ test('un fallo al guardar la tarjeta se dice, nunca «Guardado», y «Listo» no
   await expect(page.getByTestId('editor-tarjeta')).toBeVisible();
 });
 
-test('el mensaje se ve en su app mientras se escribe, se guarda con su botón y nunca solo', async ({ page }) => {
+test('el mensaje se guarda con su botón y nunca solo', async ({ page }) => {
   const c = await abrir(page);
   await page.getByRole('button', { name: 'Mensaje destacado' }).click();
   const texto = page.getByLabel('Mensaje destacado');
   await texto.fill('Cerramos el 1 de noviembre.');
-  await expect(vista(page).getByTestId('vista-franja')).toContainText('Cerramos el 1 de noviembre.');
   await page.waitForTimeout(1200);
   expect(c.mensajes, 'el mensaje no se guarda solo: lo leen todas sus clientes').toHaveLength(0);
 
@@ -207,8 +199,9 @@ test('en el editor móvil la vista queda inline, sin otra hoja ni botón flotant
   await abrir(page, { banners: [banner('b-1', 'Taller')] });
   await expect(page.getByTestId('fila-tarjeta')).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByLabel('Página que editas')).toHaveValue('app');
-  await expect(v2(page).getByTestId('vista-app-movil')).toBeVisible();
-  await expect(v2(page).getByTestId('vista-app-movil')).toContainText('Taller');
+  // La vista es la app de verdad, en el centro: no se dibuja otro móvil.
+  await expect(page.locator('iframe[title="Vista previa de la app de tus clientes"]')).toBeVisible();
+  await expect(page.getByTestId('vista-app-movil')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ver cómo queda en su app' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Así lo ven tus clientes' })).toHaveCount(0);
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

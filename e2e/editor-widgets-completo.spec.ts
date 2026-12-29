@@ -58,7 +58,9 @@ test('contenido móvil real: preview inline, deshacer y confirmación sin escrit
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('http://editor.local/configuracion/editor-web?pagina=app&seccion=inicio');
   const contenido = page.getByTestId('contenido-de-tu-app-v2');
-  await expect(contenido.getByTestId('vista-app-movil')).toBeVisible();
+  // La vista es la app de verdad, en el centro: no se dibuja otro móvil.
+  await expect(page.locator('iframe[title="Vista previa de la app de tus clientes"]')).toBeVisible();
+  await expect(page.getByTestId('vista-app-movil')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ver cómo queda en su app' })).toHaveCount(0);
   await contenido.getByRole('button', { name: 'Mensaje destacado', exact: true }).click();
   await expect(contenido.getByLabel('Mensaje destacado')).toHaveValue('Bienvenidas');
