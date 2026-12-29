@@ -3,7 +3,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
-import { Search, Download, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { useListaMovil } from '@/components/ui/use-lista-movil';
+import { DashboardSheet } from '@/components/ui/dashboard-sheet';
+import { Search, Download, SlidersHorizontal, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { nifEmisorValido } from '@/lib/nif';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
@@ -49,6 +51,8 @@ export function PanelFacturas() {
   const [agrupador, setAgrupador] = useState<AgrupadorFact>('mes');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<string | null>(null);
+  const movil = useListaMovil(studio?.id);
+  const [opciones, setOpciones] = useState(false);
 
   // Abrir directamente una factura cuando se llega con ?ver=<id> (p.ej. desde el
   // botón "Ver factura" de Pagos, que antes no hacía nada).
@@ -223,7 +227,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
   return (
     <div className="space-y-6">
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      {!movil && <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             onClick={() => exportarCSV()}
             title="Un archivo que se abre en Excel o Google Sheets"
@@ -232,7 +236,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
             <Download size={14} />
             Exportar CSV
           </button>
-      </div>
+      </div>}
 
       {/* Lo facturado en el mes, en una línea */}
       {emite && (
@@ -292,7 +296,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
+        <div className={cn('relative flex-1', movil ? 'min-w-0' : 'min-w-[200px]')}>
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
@@ -302,7 +306,12 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
             className="w-full pl-10 pr-4 py-2.5 text-sm bg-card rounded-xl border border-border focus:outline-none focus:border-foreground placeholder:text-muted-foreground text-foreground transition-colors"
           />
         </div>
-        <div className="flex bg-card border border-border rounded-xl overflow-hidden">
+        {movil && (
+          <button type="button" onClick={() => setOpciones(true)} aria-haspopup="dialog" aria-label="Agrupar y exportar" className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground">
+            <SlidersHorizontal size={17} aria-hidden />
+          </button>
+        )}
+        {!movil && <div className="flex bg-card border border-border rounded-xl overflow-hidden">
           {(['mes', 'cliente'] as const).map(opt => (
             <button
               key={opt}
@@ -315,15 +324,39 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               Por {opt === 'mes' ? 'mes' : 'cliente'}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
+      {movil && (
+        <DashboardSheet
+          open={opciones}
+          onClose={() => setOpciones(false)}
+          label="Agrupar y exportar"
+          backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+          sheetClassName="bg-card w-full max-w-[560px] rounded-t-3xl p-4 shadow-2xl"
+          sheetStyle={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}
+        >
+          <p className="mb-2 text-[13px] font-semibold text-muted-foreground">Agrupar</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(['mes', 'cliente'] as const).map(opt => (
+              <button key={opt} type="button" aria-pressed={agrupador === opt} onClick={() => { setAgrupador(opt); setExpanded(new Set()); setOpciones(false); }}
+                className={cn('min-h-12 rounded-xl border text-[14px] font-semibold', agrupador === opt ? 'border-foreground bg-muted text-foreground' : 'border-border text-muted-foreground')}>
+                Por {opt}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => { exportarCSV(); setOpciones(false); }} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-semibold text-foreground">
+            <Download size={15} aria-hidden /> Exportar CSV
+          </button>
+          <button type="button" onClick={() => setOpciones(false)} className="mt-2 flex min-h-12 w-full items-center justify-center text-[14px] font-semibold text-muted-foreground">Cerrar</button>
+        </DashboardSheet>
+      )}
 
       {/* Table grouped */}
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         {grupos.length === 0 ? (
           <div className="text-center py-16 text-sm text-muted-foreground">No se encontraron facturas.</div>
         ) : grupos.map(grupo => {
-          const isOpen = expanded.has(grupo.key);
+          const isOpen = movil && grupo === grupos[0] ? !expanded.has(grupo.key) : expanded.has(grupo.key);
           return (
             <div key={grupo.key} className="border-b border-border last:border-b-0">
               {/* Group header */}
@@ -354,6 +387,27 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 <div className="lg:hidden divide-y divide-muted border-t border-muted">
                   {grupo.items.map(f => {
                     const socio = socioParaFactura(f.reciboId);
+                    if (movil) return (
+                      <div key={f.id} className="px-4 py-3.5" data-testid="fila-factura-movil">
+                        <div className="flex items-start gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[15px] font-semibold text-foreground">{f.receptorNombre}</p>
+                            <p className="mt-0.5 text-[12.5px] text-muted-foreground">{f.numeroCompleto} · {fecha(f.fechaEmision)}</p>
+                            <EstadoAeat estado={f.verifactuEstado} csv={f.verifactuCsv} />
+                          </div>
+                          <div className="shrink-0 text-right">
+                            <CifraPrivada className="whitespace-nowrap text-[16px] font-semibold tabular-nums text-foreground">{kpi(f.total)} €</CifraPrivada>
+                            <p className="whitespace-nowrap text-[11.5px] text-muted-foreground">base <CifraPrivada inline>{kpi(f.baseImponible)} €</CifraPrivada> · IVA {f.tipoIVA}%</p>
+                          </div>
+                        </div>
+                        <div className="mt-2.5 flex gap-2">
+                          <button type="button" onClick={() => setPreview(f.id)} className="min-h-11 flex-1 rounded-full bg-muted text-[13.5px] font-semibold text-foreground">Ver</button>
+                          <button type="button" onClick={() => descargarPDF(f, socio)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted text-[13.5px] font-semibold text-foreground">
+                            <Download size={14} aria-hidden /> PDF
+                          </button>
+                        </div>
+                      </div>
+                    );
                     return (
                       <div key={f.id} className="px-4 py-3.5 flex items-start gap-3">
                         <div className="flex-1 min-w-0">
@@ -468,7 +522,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
       {/* Invoice preview modal */}
       {previewFactura && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className={cn('fixed inset-0 z-50 flex items-center justify-center', !movil && 'p-4')}
           style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
           onClick={() => setPreview(null)}
         >
@@ -478,10 +532,10 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               factura con Veri*Factu la ventana se veía cortada a mitad del QR y
               para descargar el PDF había que adivinar que había que bajar. */}
           <div
-            className="bg-card rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+            className={cn('bg-card w-full flex flex-col shadow-2xl overflow-hidden', movil ? 'h-dvh pt-[env(safe-area-inset-top,0px)]' : 'rounded-2xl max-w-lg max-h-[90vh]')}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 flex items-start justify-between gap-4 px-8 pt-7 pb-5 border-b border-border">
+            <div className={cn('shrink-0 flex items-start justify-between gap-4 border-b border-border', movil ? 'px-4 py-3' : 'px-8 pt-7 pb-5')}>
               <div className="min-w-0">
                 <p className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">Factura</p>
                 <p className="text-xl font-mono font-bold text-foreground mt-0.5 truncate">{previewFactura.numeroCompleto}</p>
@@ -489,15 +543,15 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               <button
                 onClick={() => setPreview(null)}
                 aria-label="Cerrar vista previa"
-                className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors"
+                className={cn('shrink-0 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors', movil ? 'size-11' : 'w-9 h-9')}
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-8 py-6">
+            <div className={cn('flex-1 overflow-y-auto overscroll-contain', movil ? 'px-4 py-4' : 'px-8 py-6')}>
 
-              <div className="grid grid-cols-2 gap-6 mb-8 text-sm">
+              <div className={cn('grid text-sm', movil ? 'grid-cols-1 gap-4 mb-4 break-words' : 'grid-cols-2 gap-6 mb-8')}>
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Emisor</p>
                   <p className="font-bold text-foreground">{emisorNombre}</p>
@@ -592,7 +646,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 Y UNA sola acción principal. Había dos botones de marca idénticos
                 pegados —«Descargar PDF» y «Cerrar»— que a un vistazo se leen como
                 la misma cosa; cerrar ya está en la X de la cabecera y en el fondo. */}
-            <div className="shrink-0 flex gap-3 px-8 py-5 border-t border-border bg-card">
+            <div className={cn('shrink-0 flex gap-3 border-t border-border bg-card', movil ? 'px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]' : 'px-8 py-5')}>
               <button
                 onClick={() => exportarCSV([previewFactura])}
                 className="flex items-center justify-center gap-2 px-4 h-11 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:bg-muted transition-colors"
