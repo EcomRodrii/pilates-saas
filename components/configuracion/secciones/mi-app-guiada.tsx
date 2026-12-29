@@ -95,7 +95,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
                 <>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/12 px-2.5 py-1 font-medium text-warning"><Clock size={13} aria-hidden />Cambios sin publicar en «Color y estilo»</span>
                   {acciones.estilo?.tipo === 'enlace' && (
-                    <Link href={acciones.estilo.href} className="inline-flex h-8 items-center rounded-lg bg-foreground px-3 font-semibold text-background">Revisar y publicar</Link>
+                    <Link href={acciones.estilo.href} className="max-md:min-h-11 inline-flex h-8 items-center rounded-lg bg-foreground px-3 font-semibold text-background">Revisar y publicar</Link>
                   )}
                   <span className="text-muted-foreground">Lo demás se aplica al momento.</span>
                 </>

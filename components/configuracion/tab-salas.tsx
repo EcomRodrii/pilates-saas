@@ -379,7 +379,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
                         if (res.ok) showToast('Máquina marcada como arreglada');
                         else showToast(res.error, { variant: 'error' });
                       }}
-                      className="px-3 py-1.5 rounded-full text-xs font-semibold border border-border text-muted-foreground hover:bg-muted transition-colors shrink-0"
+                      className="max-md:min-h-11 px-3 py-1.5 rounded-full text-xs font-semibold border border-border text-muted-foreground hover:bg-muted transition-colors shrink-0"
                     >
                       Marcar arreglada
                     </button>
@@ -599,7 +599,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
               Cambiar solo la sala
             </button>
             <button
-              className="text-[13px] text-muted-foreground hover:text-foreground py-1"
+              className="max-md:min-h-11 text-[13px] text-muted-foreground hover:text-foreground py-1"
               onClick={() => setAvisoAforo(null)}
             >
               Cancelar

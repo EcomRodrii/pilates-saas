@@ -661,7 +661,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 <div role="radiogroup" aria-label="Tipo de tarifa" className="grid gap-2 sm:grid-cols-3">
                   {(['MENSUAL', 'BONO', 'PUNTUAL'] as TipoPlan[]).map(t => (
                     <button key={t} type="button" role="radio" aria-checked={form.tipo === t} onClick={() => cambiarTipo(t)} className={opcionCls(form.tipo === t)}>
-                      <span className="block text-[13px] font-semibold text-foreground">{NOMBRE_TIPO_PLAN[t]}</span>
+                      <span className="block text-[13px] font-semibold text-foreground max-md:text-[15px]">{NOMBRE_TIPO_PLAN[t]}</span>
                       <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{EXPLICACION_TIPO_PLAN[t]}</span>
                     </button>
                   ))}

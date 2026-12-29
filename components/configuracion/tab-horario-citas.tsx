@@ -261,7 +261,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
                   </div>
                 ))}
                 <button onClick={() => addFranja(dia.dow)}
-                  className="flex items-center gap-1 text-[12px] font-medium text-brand-medio hover:brightness-90 px-1.5 py-1">
+                  className="max-md:min-h-11 flex items-center gap-1 text-[12px] font-medium text-brand-medio hover:brightness-90 px-1.5 py-1">
                   <Plus size={14} />Franja
                 </button>
               </div>

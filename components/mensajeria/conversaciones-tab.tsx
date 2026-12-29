@@ -415,7 +415,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
             {ambito === 'bandeja' && (
               <button
                 onClick={() => setMostrarNueva(v => !v)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-medio hover:bg-muted transition-colors shrink-0"
+                className="max-md:min-h-11 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-medio hover:bg-muted transition-colors shrink-0"
               >
                 <MessageSquarePlus size={14} aria-hidden="true" /> Nueva
               </button>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { conVentaCerrada, estadoDeVenta, ventaCerrada } from './venta-cerrada.ts';
+import { avisoVentaCerrada, conVentaCerrada, estadoDeVenta, ventaCerrada } from './venta-cerrada.ts';
 import { asignableEnPanel } from './asignable.ts';
 import { catalogoTienda, hayALaVentaQueCubra, tarifaALaVista } from '../student/tienda.ts';
 import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
@@ -165,4 +165,9 @@ test('todo el que ofrece tarifas desde la base pasa por la misma regla', () => {
   for (const f of ['app/(dashboard)/clientas/page.tsx', 'components/clientas/nuevo-cliente.tsx', 'components/membresias/gestion-membresia.tsx']) {
     assert.doesNotMatch(leer(f), /filter\(asignableEnPanel\)/, `${f}: sin el estudio, el combinado no saldría nunca`);
   }
+});
+
+test('con la venta cerrada el aviso no dice que ya está a la venta', () => {
+  assert.doesNotMatch(avisoVentaCerrada('Mixto'), /ya está a la venta/);
+  assert.match(avisoVentaCerrada('Mixto'), /cerrada/);
 });
