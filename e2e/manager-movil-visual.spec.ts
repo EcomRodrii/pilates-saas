@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
-import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { cabeDeLado, json, montar, UA_IPHONE } from './manager-sembrado';
+import { montar as montarPanel, PLANES, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // Las pantallas del panel que se abren desde Manager en el teléfono, con datos inventados: botones que se aciertan con el dedo,
 // nada que se salga de lado y capturas (van en la carpeta que el CI ya sube).
@@ -63,6 +63,41 @@ test('un ajuste en su cajón: «Volver», «Cancelar» y «Guardar» del tamaño
     await seToca(cajon.getByRole('button', { name: 'Guardar', exact: true }), ancho, 'guardar');
     await cabeDeLado(page, `cajón a ${ancho}`);
   }
+});
+
+// Guardar de verdad desde el teléfono (contra datos inventados): se cambia, se toca el botón y se comprueba qué se envía.
+test('editar una cuota: el precio nuevo se guarda desde el móvil', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  const guardado: Array<Record<string, unknown>> = [];
+  await page.route('**/rest/v1/planes_tarifa**', (r) => {
+    if (r.request().method() === 'PATCH') { guardado.push(r.request().postDataJSON() as Record<string, unknown>); return json(r, [{ id: 'pl-mensual' }]); }
+    return json(r, r.request().headers().accept?.includes('vnd.pgrst.object') ? { studio_id: STUDIO_ID } : PLANES);
+  });
+  await page.goto('/productos?tab=planes&editar=pl-mensual');
+  const editor = page.getByRole('dialog', { name: 'Editar tarifa' });
+  await editor.getByLabel(/^Precio al/).fill('95', { timeout: 60_000 });
+  await editor.getByRole('button', { name: 'Guardar cambios' }).tap();
+  await expect(page.getByText('Tarifa actualizada')).toBeVisible({ timeout: 30_000 });
+  expect(guardado.map((c) => c.precio)).toEqual([95]);
+});
+
+test('cambiar un ajuste: se guarda desde el móvil', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  const guardado: Array<Record<string, unknown>> = [];
+  await page.route('**/rest/v1/studios**', (r) => {
+    if (r.request().method() === 'PATCH') { guardado.push(r.request().postDataJSON() as Record<string, unknown>); return json(r, [{ id: STUDIO_ID }]); }
+    return json(r, STUDIO_ROW);
+  });
+  await page.goto('/configuracion?tab=reservas');
+  await page.locator('#cancelar-y-recuperar').tap({ timeout: 60_000 });
+  const interruptor = page.getByRole('switch', { name: /Devolver la sesión del bono/ });
+  await expect(interruptor).toHaveAttribute('aria-checked', 'false', { timeout: 30_000 });
+  await interruptor.tap();
+  await page.getByRole('dialog').first().getByRole('button', { name: 'Guardar', exact: true }).tap();
+  await expect(page.getByText('Reglas de reserva guardadas')).toBeVisible({ timeout: 30_000 });
+  expect(guardado.map((c) => c.cancelacion_devolver_bono_tardia)).toEqual([true]);
 });
 
 const PANTALLAS: Array<[nombre: string, ruta: string]> = [
