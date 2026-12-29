@@ -122,3 +122,14 @@ for (const [caso, ruta] of [['leer de quién es el número', 'integraciones'], [
     assert.equal(enviados, 0);
   });
 }
+
+test('si no se puede anular una vinculación tras un cambio de número: 503 para que Meta repita', async () => {
+  process.env.WHATSAPP_RESERVAS_ACTIVO = 'estudios:est-a';
+  falla = 'whatsapp_identidades';
+  const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
+    metadata: { phone_number_id: 'tel-1' }, messages: [{ id: 'wamid.2', from: '34600000001', type: 'system', system: { type: 'user_changed_number', wa_id: '34600000002' } }],
+  } }] }] });
+  const firma = `sha256=${createHmac('sha256', 'secreto-de-prueba').update(raw).digest('hex')}`;
+  const res = await webhook(new Peticion('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: raw, headers: { 'x-hub-signature-256': firma } }) as never);
+  assert.equal(res.status, 503);
+});

@@ -17,7 +17,7 @@ import { puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 // enlace usado o caducado no vincula. Y solo vale si el WhatsApp que lo pidió es el teléfono de la ficha que confirma: un
 // enlace reenviado a otra persona no une ese chat con su ficha.
 const MENSAJES: Record<string, { status: number; error: string }> = {
-  OTRO_NUMERO: { status: 403, error: 'El WhatsApp que pidió este enlace no es el teléfono de tu ficha. Revísalo en tu app o habla con el estudio.' },
+  OTRO_NUMERO: { status: 403, error: 'No hemos podido comprobar que ese WhatsApp sea el teléfono de tu ficha. Revisa el teléfono en tu app o habla con el estudio.' },
   NO_EXISTE: { status: 404, error: 'Este enlace no es válido. Pide uno nuevo en WhatsApp.' },
   CADUCADA: { status: 410, error: 'Este enlace ha caducado. Pide uno nuevo en WhatsApp.' },
   USADA: { status: 409, error: 'Este enlace ya se ha usado. Si necesitas otro, escríbele de nuevo al asistente.' },

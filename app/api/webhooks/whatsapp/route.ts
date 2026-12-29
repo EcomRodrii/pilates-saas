@@ -233,12 +233,13 @@ export async function POST(req: NextRequest) {
       }
 
       // Cambio de número o de usuario (aviso de sistema de Meta): la confirmación anterior deja de valer. Antes de contestar el
-      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se avisa y la caducidad sigue ahí.
+      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se pide el reintento: no se da por anulado.
       if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
         try {
           await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
         } catch (e) {
           Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
+          return NextResponse.json({ ok: false }, { status: 503 });
         }
       }
 
