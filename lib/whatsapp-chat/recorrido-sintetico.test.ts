@@ -113,7 +113,7 @@ test('desconectada: la entrega rezagada no anota nada y no se contesta', async (
   assert.equal(enviados.length, 0);
 });
 
-test('menú en un estudio y chat de botones en el otro: cada uno contesta por su número, sin datos personales ni cruce', async () => {
+test('menú en un estudio y chat de botones en el otro: cada uno contesta por su número, sin leer reservas ni cuotas', async () => {
   process.env.WHATSAPP_RESERVAS_ACTIVO = 'estudios:est-a';
   filas = [estudio('a', { chatReservas: 'true', reservasMenu: 'true' }), estudio('b', { chatReservas: 'true', reservasMenu: 'true' })];
   for (const letra of ['a', 'b']) {
@@ -136,7 +136,7 @@ test('el mismo mensaje entregado dos veces por Meta se contesta una', async () =
   assert.equal(enviados.length, primera);
 });
 
-test('apagado y fallo cerrado: sin casilla, número desconocido o base caída no se contesta ni se escribe', async () => {
+test('apagado y fallo cerrado: sin casilla, número desconocido o sin poder leer la conexión no se contesta', async () => {
   process.env.WHATSAPP_RESERVAS_ACTIVO = '1';
   filas = [estudio('a')];
   await llega('tel-a', toca('w:res', 'wamid.5'));
