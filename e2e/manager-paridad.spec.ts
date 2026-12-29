@@ -31,8 +31,12 @@ test('cada pantalla corta abre la completa del panel en el mismo teléfono', asy
 test('Ajustes: lo de cada día a la vista, agrupado por tarea', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/configuracion');
-  for (const nombre of ['Tipos de clase', 'Salas', 'Horario', 'Cómo reservan', 'Cuándo se cobra la cuota']) {
+  for (const nombre of ['Tipos de clase', 'Cómo reservan', 'Cuándo se cobra la cuota']) {
     await expect(page.getByRole('link', { name: nombre, exact: true }), nombre).toBeVisible({ timeout: 60_000 });
+  }
+  // Una sola entrada por tarea, sea botón o enlace.
+  for (const nombre of ['Horario', 'Salas', 'Cerrar el centro']) {
+    await expect(page.getByRole('button', { name: nombre, exact: true }).or(page.getByRole('link', { name: nombre, exact: true })), nombre).toHaveCount(1);
   }
   await cabeDeLado(page, 'ajustes');
   await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/paridad-ajustes.png', fullPage: true });
@@ -54,3 +58,19 @@ test('la clase de una serie ofrece editar la serie y lleva a su formulario', asy
   await menu.getByRole('button', { name: /Editar la serie/ }).tap();
   await expect(page).toHaveURL(/\/calendario\?sesion=c-futura&completo=1&editar=1/);
 });
+
+for (const [fila, mas, destino] of [
+  ['Horario', 'Todas las opciones del horario', /\/configuracion\?tab=estudio#horario/],
+  ['Salas', 'Todas las opciones de salas', /\/configuracion\?tab=estudio&abrir=salas/],
+  ['Cerrar el centro', 'Todas las opciones de cierres', /\/configuracion\?tab=estudio#cerrar-el-centro/],
+] as const) {
+  test(`Ajustes → ${fila}: desde su hoja se llega a la configuración completa`, async ({ page }) => {
+    await montarPanel(page);
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    await page.goto('/configuracion');
+    await page.getByRole('button', { name: fila, exact: true }).tap({ timeout: 60_000 });
+    await page.getByRole('link', { name: mas }).tap({ timeout: 60_000 });
+    await expect(page).toHaveURL(destino);
+    await expect(page.locator('[data-panel-contenido]')).toBeVisible({ timeout: 60_000 });
+  });
+}

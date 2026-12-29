@@ -40,10 +40,14 @@ export function gruposDelPanel(quien: QuienMira, menu: MenuDelEstudio, enApp = f
   })).filter((g) => g.enlaces.length > 0);
 }
 
-/** Los ajustes que se tocan desde el móvil, a un toque y agrupados por lo que se quiere hacer. El resto, en la lista entera. */
+/**
+ * Los ajustes que se tocan desde el móvil, a un toque y agrupados por lo que se quiere hacer. El resto, en la lista entera.
+ * Horario, salas y cerrar el centro no van aquí: ya tienen su fila en «Tu estudio» (`TuEstudio`), y desde su hoja se llega
+ * a la del panel.
+ */
 const ATAJOS: ReadonlyArray<{ titulo: string; tarjetas: ReadonlyArray<readonly [TarjetaId, string]> }> = [
   { titulo: 'Clases y horario', tarjetas: [
-    ['tipos-de-clase', 'Tipos de clase'], ['salas', 'Salas'], ['horario', 'Horario'], ['cerrar-el-centro', 'Cerrar el centro'], ['horario-de-citas', 'Horario de citas'],
+    ['tipos-de-clase', 'Tipos de clase'], ['horario-de-citas', 'Horario de citas'],
   ] },
   { titulo: 'Reservas', tarjetas: [['reservar', 'Cómo reservan'], ['cancelar-y-recuperar', 'Cancelar y recuperar'], ['lista-de-espera', 'Lista de espera']] },
   { titulo: 'Cobros y bonos', tarjetas: [['cuando-se-cobra-la-cuota', 'Cuándo se cobra la cuota'], ['integracion-stripe', 'Cobro con tarjeta'], ['codigos-descuento', 'Códigos de descuento']] },

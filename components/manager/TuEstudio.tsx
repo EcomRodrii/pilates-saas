@@ -20,6 +20,10 @@ import { ErrorGestion, guardar as enviar, guardarEnLaBase, llamarAlGuardar } fro
 import { camposTocados } from '@/lib/gestion/clientes-reglas';
 import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { fechaCorta } from '@/lib/student/formato';
+import { hrefDeTarjeta } from '@/lib/configuracion/destino';
+import type { TarjetaId } from '@/lib/configuracion/secciones';
+import { puedeAbrir } from '@/lib/gestion/destino-aviso';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { hoyEnEstudio } from '@/lib/utils';
 import { AccesoConQr } from './AccesoConQr';
 import { Salas } from './Salas';
@@ -69,13 +73,13 @@ export function TuEstudio() {
         {hoja.cual === 'datos' && <DatosDelEstudio key={hoja.vez} alGuardar={guardado} />}
       </HojaCompleta>
       <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={cerrar}>
-        {hoja.cual === 'horario' && <Horario key={hoja.vez} alGuardar={guardado} />}
+        {hoja.cual === 'horario' && <><EnElPanel tarjeta="horario" texto="Todas las opciones del horario" /><Horario key={hoja.vez} alGuardar={guardado} /></>}
       </HojaCompleta>
       <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={cerrar} textoCerrar="Cerrar">
-        {hoja.cual === 'salas' && <Salas key={hoja.vez} alGuardar={guardado} />}
+        {hoja.cual === 'salas' && <><EnElPanel tarjeta="salas" texto="Todas las opciones de salas" /><Salas key={hoja.vez} alGuardar={guardado} /></>}
       </HojaCompleta>
       <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={cerrar} textoCerrar="Cerrar">
-        {hoja.cual === 'cierres' && <Cierres key={hoja.vez} />}
+        {hoja.cual === 'cierres' && <><EnElPanel tarjeta="cerrar-el-centro" texto="Todas las opciones de cierres" /><Cierres key={hoja.vez} /></>}
       </HojaCompleta>
     </>
   );
@@ -90,6 +94,20 @@ function Fila({ Icono, texto, alPulsar }: { Icono: LucideIcon; texto: string; al
         <ChevronRight aria-hidden size={18} className="gm-chevron" />
       </button>
     </li>
+  );
+}
+
+/** Lo que la hoja corta no tiene (p. ej. las averías de una sala), en la del panel: una sola fila por tarea en Ajustes. */
+function EnElPanel({ tarjeta, texto }: { tarjeta: TarjetaId; texto: string }) {
+  const { sesion } = useManager();
+  const enApp = useAppManager();
+  const href = hrefDeTarjeta(tarjeta);
+  if (!puedeAbrir(href, sesion, enApp)) return null;
+  return (
+    <Link href={href} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
+      <span className="gm-fila-centro"><span className="gm-fila-titulo">{texto}</span></span>
+      <ChevronRight aria-hidden size={18} className="gm-chevron" />
+    </Link>
   );
 }
 
