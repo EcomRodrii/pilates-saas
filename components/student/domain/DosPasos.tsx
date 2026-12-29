@@ -14,6 +14,7 @@
 //
 // ⚠️ Verificar un factor nuevo cierra las DEMÁS sesiones de la cuenta (así lo
 // hace Supabase): se avisa antes de activarla.
+import { CONTACTO_TENTARE } from './NormasComunidad';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabasePortal } from '@/lib/db/supabase-portal';
@@ -178,7 +179,8 @@ export function DosPasos({ volverA }: { volverA: string }) {
         <>
           <p className="t-meta" style={{ lineHeight: 1.5 }}>
             Necesitas una app de autenticación en el móvil (Google Authenticator, Authy, 1Password…). Si un día pierdes el
-            móvil y no puedes abrir tu correo, {estudio.nombre} puede quitártela. Al activarla se cerrará tu sesión en tus otros dispositivos.
+            móvil y no puedes abrir tu correo, habla con {estudio.nombre}; si formas parte del equipo de un estudio, escribe a {CONTACTO_TENTARE}.
+            Al activarla, y al escribir su código, se puede cerrar tu sesión en otros dispositivos, también en el panel.
           </p>
           <Button full loading={trabajando} disabled={!online} onClick={() => void empezar()}>Activar</Button>
         </>
@@ -220,7 +222,7 @@ export function DosPasos({ volverA }: { volverA: string }) {
   );
 }
 
-/** Los dispositivos en los que no se vuelve a pedir el código. */
+/** Los dispositivos recordados que quedan de antes, para poder quitarlos: la app ya no recuerda ninguno nuevo. */
 function DispositivosRecordados() {
   const [lista, setLista] = useState<Dispositivo[] | null | 'error'>(null);
   const [quitando, setQuitando] = useState<string | null>(null);
@@ -254,18 +256,15 @@ function DispositivosRecordados() {
     }
   };
 
-  if (lista === null) return null;
+  if (lista === null || (lista !== 'error' && lista.length === 0)) return null;
   if (lista === 'error') return <p className="t-meta">No se han podido cargar tus dispositivos recordados.</p>;
 
   return (
     <div className="stack" style={{ ['--gap' as string]: 'var(--s-2)', marginTop: 'var(--s-2)' }}>
       <h3 className="t-label">Dispositivos recordados</h3>
       <p className="t-meta" style={{ lineHeight: 1.5 }}>
-        En estos no se vuelve a pedir el código durante {DIAS_DISPOSITIVO_CONFIANZA} días desde la última vez que entras. Si no reconoces alguno, quítalo y cambia tu contraseña.
+        Los recordaste antes y caducan a los {DIAS_DISPOSITIVO_CONFIANZA} días sin usarse. Si no reconoces alguno, quítalo y cambia tu contraseña.
       </p>
-      {lista.length === 0 ? (
-        <p className="t-meta">Ninguno. Al escribir el código, marca «No volver a pedirlo en este dispositivo».</p>
-      ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="stack">
           {lista.map((d) => (
             <li key={d.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px' }}>
@@ -279,7 +278,6 @@ function DispositivosRecordados() {
             </li>
           ))}
         </ul>
-      )}
     </div>
   );
 }

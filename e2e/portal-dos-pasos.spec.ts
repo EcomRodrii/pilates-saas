@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { montarPortal, SLUG, SOCIA } from './portal-mock';
 
 // La verificación en dos pasos en la app de la alumna (4-oct-2026). Opcional:
@@ -96,51 +96,103 @@ test('sin la verificación activada: la app entra como siempre y no pide nada de
   expect(n).toEqual({ usar: 0, enviar: 0, verificar: 0 });
 });
 
-test('con la verificación activada: código al correo, se escribe y vuelve a donde iba', async ({ page }) => {
+/** El reto y la comprobación de la app de autenticación, y la renovación que le sigue. */
+async function mockearApp(page: Page, codigoBueno = '123456') {
+  const n = { verificar: 0 };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+  const sesion = {
+    access_token: tokenFalso('aal2'), refresh_token: 'e2e-refresh-2', token_type: 'bearer', expires_in: 999999999, expires_at: 4102444800,
+    user: { id: 'auth-marta', email: SOCIA.email, aud: 'authenticated', role: 'authenticated', factors: [FACTOR] },
+  };
+  const responder = (cuerpo: () => { status: number; body: unknown }) => (r: Route) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const x = cuerpo();
+    return r.fulfill({ status: x.status, headers: cors, contentType: 'application/json', body: JSON.stringify(x.body) });
+  };
+  await page.route('**/auth/v1/factors/fac-1/challenge', responder(() => ({ status: 200, body: { id: 'reto-1', type: 'totp', expires_at: 4102444800 } })));
+  await page.route('**/auth/v1/factors/fac-1/verify', (r) => {
+    const { code } = JSON.parse(r.request().postData() ?? '{}') as { code?: string };
+    return responder(() => {
+      n.verificar++;
+      return code === codigoBueno ? { status: 200, body: sesion } : { status: 422, body: { error_code: 'mfa_verification_failed', msg: 'Invalid TOTP code entered' } };
+    })(r);
+  });
+  await page.route('**/auth/v1/token*', responder(() => ({ status: 200, body: sesion })));
+  await page.route('**/api/auth/doble-factor-correo/reabrir', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  return n;
+}
+
+test('con la verificación activada: pide el código de la app, no manda correos y al volver a abrir no lo repite', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page);
+  const n = await contarSegundoPaso(page);
+  const app = await mockearApp(page);
+
+  await page.goto(`/portal/${SLUG}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/dos-pasos\\?next=`), { timeout: 30_000 });
+  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel('Código de 6 dígitos').fill('123456');
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/perfil$`), { timeout: 30_000 });
+  expect(app.verificar).toBe(1);
+  // Ni se presentó el dispositivo recordado ni salió ningún correo.
+  expect([n.usar, n.enviar]).toEqual([0, 0]);
+});
+
+test('un código equivocado de la app: lo dice, se queda en la pantalla y deja salir a otra cuenta', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page);
+  await contarSegundoPaso(page);
+  const app = await mockearApp(page);
+
+  await page.goto(`/portal/${SLUG}/acceso/dos-pasos?next=/portal/${SLUG}/perfil`);
+  await page.getByLabel('Código de 6 dígitos').fill('000000');
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page.getByText(/Código incorrecto/)).toBeVisible({ timeout: 30_000 });
+  expect(app.verificar).toBe(1);
+  await expect(page).toHaveURL(/\/acceso\/dos-pasos/);
+  await page.getByRole('button', { name: 'Usar otra cuenta' }).click();
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/login`), { timeout: 30_000 });
+});
+
+test('dispositivo ya recordado: con factor y aal1 pide el código de la app, sin presentar el dispositivo', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page);
+  let usar = 0;
+  await page.route('**/api/auth/dispositivo-confianza/usar', (r) => { usar++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"confiada":true,"nueva":false}' }); });
+
+  await page.goto(`/portal/${SLUG}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/dos-pasos\\?next=`), { timeout: 30_000 });
+  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible({ timeout: 30_000 });
+  expect(usar).toBe(0);
+});
+
+test('el enlace directo al segundo paso, sin factor de la cuenta, no pide nada', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page, true, { ...FACTOR, friendly_name: 'Tentare Internal' });
+  const n = await contarSegundoPaso(page);
+
+  await page.goto(`/portal/${SLUG}/acceso/dos-pasos?next=/portal/${SLUG}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/perfil$`), { timeout: 30_000 });
+  expect(n).toEqual({ usar: 0, enviar: 0, verificar: 0 });
+});
+
+test('sin la app a mano: el correo sigue valiendo, avisando de lo que implica', async ({ page }) => {
   await montarPortal(page, { conSesion: true });
   await sesionConVerificacion(page);
   const n = await contarSegundoPaso(page);
 
   await page.goto(`/portal/${SLUG}/perfil`);
-  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/dos-pasos\\?next=`), { timeout: 30_000 });
-  // El dispositivo no estaba recordado: se preguntó, y el correo salió solo.
-  await expect(page.getByText(/Te hemos enviado un código de 6 dígitos/)).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => n.usar).toBeGreaterThan(0);
+  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible({ timeout: 30_000 });
+  expect(n.enviar).toBe(0);
+  await page.getByRole('button', { name: 'Prefiero recibirlo por correo' }).click();
+  await expect(page.getByText(/Te hemos enviado un código de 6 dígitos/)).toBeVisible();
+  await expect(page.getByTestId('aviso-correo')).toBeVisible();
   await expect.poll(() => n.enviar).toBe(1);
-
   await page.getByLabel('Código de 6 dígitos').fill('123456');
   await page.getByRole('button', { name: 'Verificar' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/perfil$`), { timeout: 30_000 });
   expect(n.verificar).toBe(1);
-  // Al recargar no se vuelve a mandar ningún correo: la sesión ya cuenta como verificada.
-  expect(n.enviar).toBe(1);
-});
-
-test('un código equivocado: lo dice el servidor, se queda en la pantalla y no deja entrar', async ({ page }) => {
-  await montarPortal(page, { conSesion: true });
-  await sesionConVerificacion(page);
-  const n = await contarSegundoPaso(page);
-
-  await page.goto(`/portal/${SLUG}/acceso/dos-pasos?next=/portal/${SLUG}/perfil`);
-  await expect(page.getByText(/Te hemos enviado un código/)).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel('Código de 6 dígitos').fill('000000');
-  await page.getByRole('button', { name: 'Verificar' }).click();
-  await expect(page.getByText('El código no es correcto. Te quedan 4 intentos.')).toBeVisible();
-  expect(n.verificar).toBeGreaterThan(0);
-  await expect(page).toHaveURL(/\/acceso\/dos-pasos/);
-});
-
-test('«No tengo acceso a mi correo» pasa a la app de códigos sin mandar otro correo', async ({ page }) => {
-  await montarPortal(page, { conSesion: true });
-  await sesionConVerificacion(page);
-  const n = await contarSegundoPaso(page);
-
-  await page.goto(`/portal/${SLUG}/acceso/dos-pasos`);
-  await expect(page.getByText(/Te hemos enviado un código/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'No tengo acceso a mi correo' }).click();
-  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible();
-  await expect(page.getByText(/puede quitarte la verificación/)).toBeVisible();
-  await expect.poll(() => n.enviar).toBe(1);
 });
 
 test('si el servidor dice que falta el paso aunque el móvil crea que no, la app manda a verificar', async ({ page }) => {
@@ -159,8 +211,8 @@ test('si el servidor dice que falta el paso aunque el móvil crea que no, la app
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/dos-pasos`), { timeout: 30_000 });
   expect(respuestas).toBeGreaterThan(0);
   // Y se queda pidiendo el código (con los factores del servidor), sin rebotar a la app.
-  await expect(page.getByText(/Te hemos enviado un código/)).toBeVisible({ timeout: 30_000 });
-  await expect.poll(() => n.enviar).toBe(1);
+  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible({ timeout: 30_000 });
+  expect(n.enviar).toBe(0);
 });
 
 test('con solo el factor de la zona interna de Tentare, la app no pide el código', async ({ page }) => {

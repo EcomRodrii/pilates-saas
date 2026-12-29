@@ -3,14 +3,19 @@ import assert from 'node:assert/strict';
 import { decidirPasoPortal, destinoTrasDosPasos } from './doble-factor-portal-reglas.ts';
 
 test('sin la verificación activada, la app ni pregunta: nada cambia para ese cliente', () => {
-  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal1', yaConfiada: false }), 'ok');
-  assert.equal(decidirPasoPortal({ actual: null, siguiente: null, yaConfiada: false }), 'ok');
+  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal1', porCorreo: false, yaConfiada: false }), 'ok');
+  assert.equal(decidirPasoPortal({ actual: null, siguiente: null, porCorreo: false, yaConfiada: false }), 'ok');
 });
 
-test('con ella activada: aal2 entra, confiada entra, y si no se pregunta al servidor', () => {
-  assert.equal(decidirPasoPortal({ actual: 'aal2', siguiente: 'aal2', yaConfiada: false }), 'ok');
-  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', yaConfiada: true }), 'ok');
-  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', yaConfiada: false }), 'preguntar');
+test('con ella activada: aal2 entra sin repetir nada; aal1 pide el código aunque el dispositivo esté recordado', () => {
+  assert.equal(decidirPasoPortal({ actual: 'aal2', siguiente: 'aal2', porCorreo: false, yaConfiada: false }), 'ok');
+  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', porCorreo: false, yaConfiada: false }), 'dos-pasos');
+  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', porCorreo: false, yaConfiada: true }), 'dos-pasos');
+});
+
+test('quien eligió el correo en esta sesión no se queda en bucle: se confirma con el servidor', () => {
+  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', porCorreo: true, yaConfiada: false }), 'preguntar');
+  assert.equal(decidirPasoPortal({ actual: 'aal1', siguiente: 'aal2', porCorreo: true, yaConfiada: true }), 'ok');
 });
 
 test('volver tras el segundo paso: solo a la app de este estudio o a su página de reservas', () => {
