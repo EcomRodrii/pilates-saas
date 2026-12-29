@@ -111,6 +111,15 @@ test.describe('editor', () => {
       });
       const bloques = resolveBloquesPantalla(null, 'reservar').publicado;
       await page.route('**/api/portal-bloques**', (r) => json(r, bloques));
+      // Lo que pide la página de reservas de dentro del marco; sin esto la captura sale con el error de carga.
+      await page.route('**/api/public/studio-data', (r) => json(r, {
+        studio: { id: 'studio-test', nombre: 'Pilates Centro', slug: 'tentare', ciudad: 'Marbella', descripcion: 'Estudio pequeño.', colorPrimario: '#8A3B5E' },
+        tiposClase: [], salas: [], instructores: [], spots: [], planesTarifa: [], sesiones: [], videosOnDemand: [],
+        rewardRules: [], rewardCatalog: [], levelDefinitions: [], achievementDefinitions: [], challengeDefinitions: [],
+        citasServicios: [], citasDisponibilidad: [], aforoReservas: [], socia: null,
+        bloquesReservar: bloques, reservarTitular: 'Reserva tu clase',
+      }));
+      await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
 
       const foto = (nombre: string) => page.screenshot({ path: `${process.env.CAPTURAS}/editor-${modo}-${nombre}.png` });
       const seccion = (nombre: string) => page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
@@ -139,6 +148,9 @@ test.describe('editor', () => {
       await expect.poll(() => envios.length).toBe(1);
       expect(Object.keys(envios[0].campos)).toEqual(['appBanner']);
       await expect(guardar).toBeDisabled();
+      // Al guardar se vuelve a montar la vista previa: se espera a que la app vuelva a pintar el banner.
+      await expect(marco.getByTestId('banner-inicio')).toContainText('Semana de puertas abiertas', { timeout: 60_000 });
+      await page.waitForTimeout(1_000);
       await foto('5-app-banner-publicado');
 
       const selector = editor.getByRole('combobox', { name: 'Página que editas' });
@@ -147,8 +159,8 @@ test.describe('editor', () => {
       await page.waitForTimeout(3_000);
       await foto('6-widgets');
       await selector.selectOption('reservas');
-      await expect(page.locator('iframe[title="Vista previa de la página de reservas"]')).toBeVisible({ timeout: 60_000 });
-      await page.waitForTimeout(5_000);
+      await expect(page.frameLocator('iframe[title="Vista previa de la página de reservas"]').locator('h1')).toHaveText('Reserva tu clase', { timeout: 60_000 });
+      await page.waitForTimeout(2_000);
       await foto('7-pagina-de-reservas');
       await selector.selectOption('app');
       await seccion('Banner');
