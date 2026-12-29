@@ -6,7 +6,6 @@ import {
 } from '../whatsapp.ts';
 import { dbGetIntegracionConfig } from '../db/supabase-data-admin.ts';
 import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
-import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
 import { conVentaCerrada } from '../planes/venta-cerrada.ts';
@@ -25,13 +24,13 @@ import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '../reservar/opciones-de
 import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
 import { type MensajeEntrante } from './dialogo.ts';
-import { type Contacto, refsDeBusqueda, refBsuid, vinculosFiables } from './contacto.ts';
+import { type Contacto, refsDeBusqueda, refBsuid, vinculosFiables, esBaja } from './contacto.ts';
 import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular, tokenVinculacion } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva, type SaldoActividad,
 } from './motor.ts';
-import { controlesWhatsapp, reservasWhatsappAutorizadas } from './interruptor.ts';
+import { controlesWhatsapp, fichaVerificada, reservasWhatsappAutorizadas } from './interruptor.ts';
 import { pausar } from './pausa-servidor.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
@@ -65,56 +64,19 @@ export interface EntradaReservas {
 type Socia = { id: string; nombre: string | null; authUserId: string | null };
 
 // ── Identidad ────────────────────────────────────────────────────────────────────────────────────
-/** Días sin mensajes de un teléfono confirmado (sin BSUID) tras los que se vuelve a pedir el enlace. */
-export const DIAS_SIN_ESCRIBIR_CADUCA = 60;
-
 /**
- * Quién es, dentro de ESTE estudio. Solo vale lo que la persona confirmó con un enlace de un solo uso y su sesión: el número
- * por sí solo no enseña ni mueve nada, aunque esté en una única ficha.
- *  - Con BSUID de Meta (es de la persona): solo su BSUID confirmado. Otro distinto vuelve a pedir el enlace.
- *  - Sin BSUID: el teléfono confirmado, mientras el número siga en las mismas fichas que al confirmarlo (`fichas_numero`). Si
- *    sale de la suya o aparece en otra, se vuelve a pedir; al confirmar se anota de nuevo, así que nunca se repite en bucle.
- *    Y caduca tras `DIAS_SIN_ESCRIBIR_CADUCA` sin escribir: un número dado de baja puede acabar en otras manos.
+ * Quién es, dentro de ESTE estudio. Solo vale lo que la persona confirmó con un enlace de un solo uso y su sesión, sobre el
+ * identificador estable que Meta da por persona (BSUID). Un teléfono puede acabar en otras manos: sin BSUID no se reconoce a
+ * nadie. Y la ficha tiene que seguir en la lista de las verificadas por el estudio.
  */
 export async function identificar(admin: SupabaseClient, studioId: string, c: Contacto): Promise<Socia | 'sin-identificar'> {
-  const ref = refsDeBusqueda(c)[0];
-  if (!ref) return 'sin-identificar';
-  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, contacto_ref, origen, fichas_numero, vista_en')
-    .eq('studio_id', studioId).in('contacto_ref', [ref]);
+  if (!c.bsuid) return 'sin-identificar';
+  const { data: filas, error } = await admin.from('whatsapp_identidades').select('socio_id, origen')
+    .eq('studio_id', studioId).in('contacto_ref', [refBsuid(c.bsuid)]);
   if (error) throw new Error(`whatsapp: identidades: ${error.message}`);
   const confirmada = vinculosFiables(filas ?? [])[0];
-  if (!confirmada) return 'sin-identificar';
-  const s = await fichaVigente(admin, studioId, confirmada.socio_id as string);
-  if (!s) return 'sin-identificar';
-  if (c.bsuid || !c.telefono) return s;
-  if (!(Date.now() - Date.parse(String(confirmada.vista_en)) <= DIAS_SIN_ESCRIBIR_CADUCA * 86_400_000)) return 'sin-identificar';
-
-  const ahora = await fichasConElNumero(admin, studioId, c.telefono);
-
-  const antes = confirmada.fichas_numero as string[] | null | undefined;
-  if (antes?.includes(s.id) && !ahora.includes(s.id)) return 'sin-identificar';
-  if (antes && ahora.some((id) => id !== s.id && !antes.includes(id))) return 'sin-identificar';
-  // Ha escrito: el plazo vuelve a contar (y la primera vez se anotan las fichas del número).
-  const { error: e } = await admin.from('whatsapp_identidades').update({ fichas_numero: antes ?? ahora, vista_en: new Date().toISOString() })
-    .eq('studio_id', studioId).eq('contacto_ref', ref);
-  if (e) throw new Error(`whatsapp: identidades: ${e.message}`);
-  return s;
-}
-
-/**
- * Las fichas que tienen HOY este número. Se preseleccionan por sus 9 últimas cifras en orden (valga como esté escrito), así que
- * la respuesta es corta aunque el estudio tenga miles de fichas; decide la comparación exacta del número normalizado. Con menos
- * de 9 cifras no se busca: un patrón corto o vacío casaría con cualquiera.
- */
-async function fichasConElNumero(admin: SupabaseClient, studioId: string, telefono: string): Promise<string[]> {
-  const cifras = telefono.replace(/\D/g, '').slice(-9);
-  if (cifras.length < 9) return [];
-  const patron = `%${cifras.split('').join('%')}%`;
-  const { data, error } = await admin.from('socios').select('id, telefono')
-    .eq('studio_id', studioId).is('borrado_en', null)
-    .ilike('telefono', patron);
-  if (error) throw new Error(`whatsapp: fichas: ${error.message}`);
-  return (data ?? []).filter((x) => telefonoE164(x.telefono as string) === telefono).map((x) => x.id as string);
+  if (!confirmada || !fichaVerificada(process.env.WHATSAPP_VINCULACION_FICHAS, confirmada.socio_id as string)) return 'sin-identificar';
+  return (await fichaVigente(admin, studioId, confirmada.socio_id as string)) ?? 'sin-identificar';
 }
 
 /** Meta avisa de un cambio de número o de usuario: esas confirmaciones se borran y la próxima vez se pide el enlace. */
@@ -426,6 +388,14 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
     const estudio = { nombre: (st?.nombre as string | undefined) ?? 'tu estudio', slug: (st?.slug as string | null | undefined) ?? null };
     const paso: Paso = pasoDeMensaje(e.mensaje) ?? (e.mensaje.type === 'text' ? pasoDeTexto(e.mensaje.text?.body ?? '') : { t: 'menu' });
 
+    // La baja ya la ha aplicado el webhook antes de contestar el 200; aquí solo se le cuenta.
+    if (e.mensaje.type === 'text' && esBaja(e.mensaje.text?.body)) {
+      await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, claveMsg, [
+        { t: 'texto', texto: 'Hecho. Este WhatsApp ya no está unido a tu ficha.' },
+      ]);
+      return;
+    }
+
     const socia = await identificar(admin, e.studioId, e.contacto);
 
     if (socia === 'sin-identificar') {
@@ -436,6 +406,9 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
         const anonimo: Socia = { id: '', nombre: null, authUserId: null };
         const p = puertos(admin, e, estudio, anonimo);
         acciones = await responder(paso, p);
+      } else if (!e.contacto.bsuid || !e.contacto.telefono) {
+        // Sin las dos cosas no se puede comprobar quién es: no se ofrece un enlace que no iba a servir.
+        acciones = [{ t: 'texto', texto: 'Por aquí no puedo comprobar que eres tú. Mira y gestiona tus reservas en la app del estudio.' }];
       } else {
         const url = await crearVinculacion(admin, e.studioId, e.contacto, e.baseUrl);
         acciones = [{

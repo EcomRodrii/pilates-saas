@@ -22,7 +22,7 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
-import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
+import { contactoDeMensaje, esBaja, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
 import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
@@ -171,6 +171,8 @@ export async function POST(req: NextRequest) {
             Sentry.captureMessage('[whatsapp webhook] no se pudo anotar un mensaje entregado', {
               level: 'error', extra: { error: e instanceof Error ? e.message : String(e) },
             });
+            // Sin anotarlo, el tope del mes se quedaría corto: que Meta lo repita (anotar dos veces no suma).
+            return NextResponse.json({ ok: false }, { status: 503 });
           }
         }
         // Idempotencia compartida con el resto del repo (0032/M10): un mismo
@@ -236,7 +238,11 @@ export async function POST(req: NextRequest) {
       // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se pide el reintento: no se da por anulado.
       if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
         try {
-          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
+          // Y las bajas que pida la propia persona: se aplican aunque el chat esté en pausa o sin cupo.
+          await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => {
+            const contacto = m.type === 'text' && esBaja(m.text?.body) ? contactoDeMensaje(m, value.contacts) : null;
+            return [...refsAnuladasPorAviso(m as MensajeSistema), ...(contacto ? refsDeBusqueda(contacto) : [])];
+          }));
         } catch (e) {
           Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
           return NextResponse.json({ ok: false }, { status: 503 });
