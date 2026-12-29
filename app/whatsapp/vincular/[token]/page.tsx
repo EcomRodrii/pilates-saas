@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { IconoDesenlace } from '@/components/publico/icono-desenlace';
-import { hashToken, TOKEN_VALIDO, yaPaso } from '@/lib/whatsapp-chat/enlaces';
+import { hashToken, TOKEN_VINCULACION_VALIDO, yaPaso } from '@/lib/whatsapp-chat/enlaces';
 import { rutaApp } from '@/lib/enlaces-estudio';
 import { VincularForm } from './vincular-form';
 
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function VincularPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const admin = getSupabaseAdmin();
-  const fila = admin && TOKEN_VALIDO.test(token)
+  const fila = admin && TOKEN_VINCULACION_VALIDO.test(token)
     ? (await admin.from('whatsapp_vinculaciones').select('studio_id, expira_en, usada_en').eq('token_hash', hashToken(token)).maybeSingle()).data
     : null;
   if (!admin || !fila || fila.usada_en || yaPaso(fila.expira_en as string)) {

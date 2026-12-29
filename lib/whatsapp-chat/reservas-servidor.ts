@@ -26,7 +26,7 @@ import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
 import { type MensajeEntrante } from './dialogo.ts';
 import { type Contacto, refsDeBusqueda, refBsuid, vinculosFiables } from './contacto.ts';
-import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
+import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular, tokenVinculacion } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ReservaMia, type ResultadoReserva, type SaldoActividad,
@@ -131,7 +131,7 @@ async function fichaVigente(admin: SupabaseClient, studioId: string, socioId: st
 }
 
 async function crearVinculacion(admin: SupabaseClient, studioId: string, c: Contacto, baseUrl: string): Promise<string> {
-  const token = nuevoToken();
+  const token = tokenVinculacion(c.telefono);
   const { error } = await admin.from('whatsapp_vinculaciones').insert({
     // Se confirma el BSUID cuando Meta lo da: es de la persona, no del número.
     id: `wv-${uid()}`, studio_id: studioId, contacto_ref: c.bsuid ? refBsuid(c.bsuid) : c.ref, token_hash: hashToken(token),

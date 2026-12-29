@@ -1,0 +1,124 @@
+// Acceso desde el chat: quién puede unir un WhatsApp con una ficha, y que el webhook pida el reintento cuando no puede leer o
+// reclamar un aviso. Rutas de verdad, firma válida, Supabase y Meta falsos en memoria; datos ficticios.
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { registerHooks } from 'node:module';
+import { pedidoDesde, TOKEN_VINCULACION_VALIDO, tokenVinculacion } from './enlaces.ts';
+
+const VARIABLES = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'META_APP_SECRET', 'WHATSAPP_RESERVAS_ACTIVO'];
+const previas = Object.fromEntries(VARIABLES.map((v) => [v, process.env[v]]));
+const fetchReal = globalThis.fetch;
+const pendientes: Promise<unknown>[] = [];
+Object.assign(globalThis, { pendientesDelAcceso: pendientes });
+
+registerHooks({
+  resolve(especificador, contexto, siguiente) {
+    const r = siguiente(especificador, contexto);
+    if (especificador !== 'next/server' || !/\/(webhooks\/whatsapp|whatsapp\/vincular)\/route\.ts$/.test(contexto.parentURL ?? '')) return r;
+    const codigo = `import * as n from ${JSON.stringify(r.url)}; export const NextRequest = n.NextRequest ?? n.default.NextRequest;`
+      + 'export const NextResponse = n.NextResponse ?? n.default.NextResponse; export const after = (f) => { globalThis.pendientesDelAcceso.push(f()); };';
+    return { url: `data:text/javascript,${encodeURIComponent(codigo)}`, shortCircuit: true };
+  },
+});
+
+let telefonoFicha: string | null = '600000001';
+let falla: string | null = null;
+let llamadas: string[] = [];
+let enviados = 0;
+let webhook: (req: never) => Promise<Response>;
+let vincular: (req: never) => Promise<Response>;
+let Peticion: new (url: string, init: RequestInit) => unknown;
+
+before(async () => {
+  Object.assign(process.env, {
+    NEXT_PUBLIC_SUPABASE_URL: 'https://prueba.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio', META_APP_SECRET: 'secreto-de-prueba',
+  });
+  globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
+    const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', 'content-range': '0-0/0' } });
+    if (url.hostname === 'graph.facebook.com') { enviados += 1; return json({ messages: [{ id: 'wamid.x' }] }); }
+    assert.equal(url.hostname, 'prueba.invalid', 'esta prueba no sale a la red');
+    if (url.pathname.startsWith('/auth/')) return json({ id: 'u-1', email: 'alumna@ejemplo.invalid', aud: 'authenticated', factors: [] });
+    const ruta = url.pathname.replace('/rest/v1/', '');
+    llamadas.push(ruta);
+    if (ruta === falla) return json({ message: 'caída simulada' }, 500);
+    const uno = new Headers(init?.headers).get('accept')?.includes('vnd.pgrst.object');
+    const filas = (f: unknown[]) => json(uno ? f[0] ?? null : f);
+    if (ruta === 'rpc/consumir_vinculacion_whatsapp') return json('OK');
+    if (ruta === 'rpc/rate_limit_hit') return json([{ allowed: true, remaining: 9, reset_at: '2030-01-01T00:00:00Z' }]);
+    if (ruta.startsWith('rpc/')) return json(true);
+    if (ruta === 'whatsapp_vinculaciones') return filas([{ id: 'wv-1', studio_id: 'est-a', contacto_ref: 'tel:+34600000001' }]);
+    if (ruta === 'socios') return filas([{ id: 'soc-1', telefono: telefonoFicha }]);
+    if (ruta === 'integraciones') return filas([{ studio_id: 'est-a', activo: true, config: { token: 'ficticio', phoneId: 'tel-1', chatReservas: 'true' } }]);
+    if (ruta === 'studios') return filas([{ nombre: 'Estudio', slug: 'estudio' }]);
+    return filas([]);
+  }) as typeof fetch;
+  Peticion = (await import('next/server.js')).NextRequest as never;
+  ({ POST: webhook } = (await import('../../app/api/webhooks/whatsapp/route.ts')) as never);
+  ({ POST: vincular } = (await import('../../app/api/public/whatsapp/vincular/route.ts')) as never);
+});
+beforeEach(() => { telefonoFicha = '600000001'; falla = null; llamadas = []; enviados = 0; pendientes.length = 0; delete process.env.WHATSAPP_RESERVAS_ACTIVO; });
+after(() => {
+  globalThis.fetch = fetchReal;
+  for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
+});
+
+async function confirma(token: string) {
+  const res = await vincular(new Peticion('https://prueba.invalid/api/public/whatsapp/vincular', {
+    method: 'POST', body: JSON.stringify({ token }), headers: { authorization: 'Bearer ficticio', 'content-type': 'application/json' },
+  }) as never);
+  await Promise.all(pendientes);
+  return res.status;
+}
+const consumido = () => llamadas.includes('rpc/consumir_vinculacion_whatsapp');
+
+test('el enlace va atado al número que lo pidió y no se puede cambiar de número', () => {
+  const token = tokenVinculacion('+34600000001');
+  assert.match(token, TOKEN_VINCULACION_VALIDO);
+  assert.ok(pedidoDesde(token, '+34600000001'));
+  assert.ok(!pedidoDesde(token, '+34600000002'));
+  assert.ok(!pedidoDesde(token, null));
+  assert.ok(!pedidoDesde(tokenVinculacion(null), '+34600000001'), 'sin teléfono no casa con nadie');
+});
+
+test('confirma quien tiene ese número en su ficha', async () => {
+  assert.equal(await confirma(tokenVinculacion('+34600000001')), 200);
+  assert.ok(consumido());
+});
+
+for (const [caso, telefono, pedido] of [
+  ['enlace reenviado desde otro número', '600000001', '+34600000002'],
+  ['ficha sin teléfono', null, '+34600000001'],
+  ['enlace pedido sin teléfono (solo BSUID)', '600000001', null],
+] as const) {
+  test(`${caso}: 403 y el enlace no se gasta`, async () => {
+    telefonoFicha = telefono;
+    assert.equal(await confirma(tokenVinculacion(pedido)), 403);
+    assert.ok(!consumido());
+  });
+}
+
+test('no se puede leer la ficha: error y el enlace no se gasta', async () => {
+  falla = 'socios';
+  assert.notEqual(await confirma(tokenVinculacion('+34600000001')), 200);
+  assert.ok(!consumido());
+});
+
+async function llega() {
+  const raw = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
+    metadata: { phone_number_id: 'tel-1' }, messages: [{ id: 'wamid.1', from: '34600000001', type: 'interactive', interactive: { button_reply: { id: 'w:res' } } }],
+  } }] }] });
+  const firma = `sha256=${createHmac('sha256', 'secreto-de-prueba').update(raw).digest('hex')}`;
+  const res = await webhook(new Peticion('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: raw, headers: { 'x-hub-signature-256': firma } }) as never);
+  await Promise.all(pendientes);
+  return res.status;
+}
+
+for (const [caso, ruta] of [['leer de quién es el número', 'integraciones'], ['reclamar el mensaje', 'rpc/reclamar_webhook_event']]) {
+  test(`si no se puede ${caso}: 503 para que Meta repita, y no se contesta`, async () => {
+    falla = ruta;
+    assert.equal(await llega(), 503);
+    assert.equal(enviados, 0);
+  });
+}
