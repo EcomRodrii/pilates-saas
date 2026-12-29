@@ -222,9 +222,9 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       colorPrimario: slug === 'tentare-marca' ? '#8A3B5E' : process.env.E2E_COLOR_PRIMARIO ?? '#1A1A1A',
       bannerApp: slug === 'tentare-marca' ? {
         activo: true, antetitulo: '', titulo: 'Semana de puertas abiertas', tamano: 'normal', texto: 'Ven a probar.',
-        boton: 'Ver clases', destino: 'clases', boton2: '', destino2: 'clases', imagenUrl: null,
+        boton: 'Ver clases', destino: 'reservar', boton2: '', destino2: 'reservar', imagenUrl: null,
         alineacion: 'izquierda', altura: 'media', oscurecer: 40,
-      } : null,
+      } satisfies BannerApp : null,
       // Además de la variable global (que el `webServer` de Playwright NO
       // reenvía, así que en CI no llega), una palanca por SLUG, mismo patrón
       // que `tentare-preguntas` más abajo: /reservar toma el estilo de la app
@@ -235,7 +235,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       aparienciaAplicada: slug !== 'tentare-heredado',
       aparienciaApp: process.env.E2E_APARIENCIA_APP ? JSON.parse(process.env.E2E_APARIENCIA_APP)
         : slug === 'tentare-carbon' || slug === 'tentare-heredado' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
-        : slug === 'tentare-marca' ? { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca' }
+        : slug === 'tentare-marca' ? { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca', encuadre: 'arriba' }
         : null,
       // La misma palanca por SLUG para el estilo de sus widgets en su web:
       // también se resuelve en el servidor (el layout lo pasa por el

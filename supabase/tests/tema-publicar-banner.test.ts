@@ -13,7 +13,7 @@ const MARCA = {
 };
 const BANNER = {
   activo: true, antetitulo: '', titulo: 'Semana de puertas abiertas', tamano: 'normal' as const, texto: 'Ven a probar.',
-  boton: 'Ver clases', destino: 'clases' as const, boton2: '', destino2: 'clases' as const, imagenUrl: null,
+  boton: 'Ver clases', destino: 'reservar' as const, boton2: '', destino2: 'reservar' as const, imagenUrl: null,
   alineacion: 'izquierda' as const, altura: 'media' as const, oscurecer: 40,
 };
 
