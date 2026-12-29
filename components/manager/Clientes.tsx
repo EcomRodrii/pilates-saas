@@ -124,17 +124,15 @@ function FichaDelEquipo({ id }: { id: string }) {
                 <li key={p.id} className="gm-fila">
                   <span className="gm-fila-centro">
                     <span className="gm-fila-titulo">{p.nombre}</span>
-                    <span className="gm-fila-detalle">{[p.saldo === '—' ? null : p.saldo, p.hasta && `hasta el ${fechaCorta(p.hasta)}`].filter(Boolean).join(' · ')}</span>
+                    {p.hasta && <span className="gm-fila-detalle">Hasta el {fechaCorta(p.hasta)}</span>}
                   </span>
+                  {p.saldo !== '—' && <span className="gm-fila-dato">{p.saldo}</span>}
                   {p.estado !== 'ACTIVA' && <span className="gm-etiqueta">{ESTADO_CONTRATADA[p.estado].etiqueta}</span>}
                 </li>
               ))}
               {sesion.capacidades.verDinero && (
-                <li>
-                  <Link href={`/clientas/${id}?pestana=pagos&vista=bonos`} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton">
-                    <span className="gm-fila-centro"><span className="gm-fila-titulo">Gestionar bono o cuota</span></span>
-                    <ChevronRight aria-hidden className="gm-chevron" size={18} />
-                  </Link>
+                <li className="gm-fila">
+                  <Link href={`/clientas/${id}?pestana=pagos&vista=bonos`} transitionTypes={EMPUJE} className="gm-boton w-full">Gestionar bono o cuota</Link>
                 </li>
               )}
             </Seccion>

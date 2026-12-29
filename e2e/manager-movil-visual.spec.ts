@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { cabeDeLado, json, montar, UA_IPHONE } from './manager-sembrado';
+import { cabeDeLado, json, montar, UA_IPHONE, retratar } from './manager-sembrado';
 import { montar as montarPanel, PLANES, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // Las pantallas del panel que se abren desde Manager en el teléfono, con datos inventados: botones que se aciertan con el dedo,
@@ -128,9 +128,8 @@ test('capturas a 375 y 320 de las pantallas recuperadas', async ({ page, browser
       await page.setViewportSize({ width: ancho, height: 812 });
       await page.goto(ruta);
       await expect(page.locator('main, .gm').first()).toBeVisible({ timeout: 60_000 });
-      // Que se vayan los esqueletos de carga antes de retratar.
-      await expect(page.locator('.animate-pulse')).toHaveCount(0, { timeout: 30_000 }).catch(() => {});
-      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/${nombre}-${ancho}.png`, fullPage: true });
+      if (nombre === 'configuracion') await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeVisible({ timeout: 60_000 });
+      await retratar(page, `test-results/capturas-rendimiento/manager-movil/${nombre}-${ancho}.png`);
       await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
     }
   }
