@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   const regimenAddons = complementosALaVenta(intervalo);
 
   const { data: studio } = await admin
-    .from('studios').select('*') // `*`: la preferencia de la factura no rompe el pago si la migración aún no está
+    .from('studios').select('id, nombre, razon_social, nif, email, cadena_id, stripe_customer_id, subscription_id, subscription_status, owner_auth_user_id, creado_en')
     .eq('id', sesion.studioId).single();
   if (!studio) return NextResponse.json({ error: 'Estudio no encontrado' }, { status: 404 });
 
@@ -407,7 +407,9 @@ export async function POST(req: NextRequest) {
     // La factura de Stripe sale con el nombre y NIF del cliente: se ponen los de
     // Configuración → Datos fiscales (antes, solo el nombre comercial). Mejor
     // esfuerzo: si Stripe lo rechaza se registra y el pago sigue adelante.
-    const sync = await sincronizarClienteFacturacion(stripe, customerId, studio);
+    // Aparte y sin mirar el error: si la columna aún no existe, el pago no se cae y la preferencia no se toca.
+    const { data: preferencia } = await admin.from('studios').select('factura_muestra_nombre_comercial').eq('id', studio.id).maybeSingle();
+    const sync = await sincronizarClienteFacturacion(stripe, customerId, { ...studio, ...preferencia });
     if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
     const yaHay = await checkoutPrevio(customerId);
