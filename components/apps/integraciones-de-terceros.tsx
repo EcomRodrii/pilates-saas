@@ -72,14 +72,17 @@ export function IntegracionesDeTerceros() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const { integracionActiva } = useStudio();
+  const { integracionActiva, studio } = useStudio();
+  // Stripe se conecta por OAuth y no deja fila en `integraciones`: manda la cuenta del estudio, la misma que mira
+  // la pantalla de cobro con tarjeta. Si no, el rótulo dice «Sin conectar» encima de un «Conectado».
+  const activa = (t: Parameters<typeof integracionActiva>[0]) => (t === 'STRIPE' ? !!studio?.stripeAccountId : integracionActiva(t));
   const pedida = params.get('pestana');
   const pestana: PestanaIntegracion = esPestanaIntegracion(pedida) ? pedida : 'stripe';
   const toast = useToast();
   const actual = PESTANAS_INTEGRACION.find(p => p.id === pestana)!;
   const v = VISUAL[pestana] ?? VISUAL_POR_DEFECTO;
   const tipo = TIPO[pestana];
-  const conectada = tipo ? integracionActiva(tipo) : null;
+  const conectada = tipo ? activa(tipo) : null;
 
   function elegir(id: PestanaIntegracion) {
     router.replace(`${pathname}?pestana=${id}`, { scroll: false });
@@ -104,7 +107,7 @@ export function IntegracionesDeTerceros() {
             const vp = VISUAL[p.id] ?? VISUAL_POR_DEFECTO;
             const t = TIPO[p.id];
             const on = pestana === p.id;
-            const estado = t ? integracionActiva(t) : null;
+            const estado = t ? activa(t) : null;
             const rotulo = i === 0 || PESTANAS_INTEGRACION[i - 1].grupo !== p.grupo ? p.grupo : null;
             return (
               <div key={p.id} className="contents">

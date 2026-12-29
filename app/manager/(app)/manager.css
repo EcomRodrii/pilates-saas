@@ -344,6 +344,7 @@ a.gm-boton { color: var(--pn-boton-texto); }
 .gm-datos [data-peligro] { color: var(--pn-peligro-lleno); font-weight: var(--pn-peso-boton); }
 .gm-datos [data-espera] { color: var(--pn-aviso-texto); font-weight: var(--pn-peso-boton); }
 
+.gm-estado-clase { margin: 0 var(--gm-margen) 0.75rem; }
 .gm-etiqueta {
   flex-shrink: 0;
   align-self: flex-start;
