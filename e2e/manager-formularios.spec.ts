@@ -192,7 +192,7 @@ test('bonos en el teléfono: tras cambiar de cuota sigue saliendo «¿Le das una
   });
   await bonos(page, () => (nueva ? [cuotaDe('sus-2', 'CANCELADA'), cuotaDe(nueva, 'ACTIVA')] : [cuotaDe('sus-2', 'ACTIVA')]));
   await page.getByRole('button', { name: 'Cambiar de tarifa' }).tap();
-  await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /Mensual ilimitado/ }).tap();
+  await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /^Mensual ilimitado/ }).tap();
   await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible({ timeout: 60_000 });
 });
 
