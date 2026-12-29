@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { cabeDeLado, montar, UA_IPHONE } from './manager-sembrado';
+import { cabeDeLado, clase, montar, UA_IPHONE } from './manager-sembrado';
 
 // Lo que la pantalla corta de Manager no tiene sigue al alcance desde el teléfono, pedido a propósito, y con vuelta.
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -40,4 +40,14 @@ test('el instructor no recibe accesos al panel', async ({ page }) => {
   await page.goto('/calendario');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Calendario completo' })).toHaveCount(0);
+});
+
+test('la clase de una serie ofrece editar la serie y lleva a su formulario', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { serie: true })], alumnas: [] });
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
+  const menu = page.getByRole('dialog', { name: 'Editar clase' });
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/paridad-clase-menu.png' });
+  await menu.getByRole('button', { name: /Editar la serie/ }).tap();
+  await expect(page).toHaveURL(/\/calendario\?sesion=c-futura&completo=1&editar=1/);
 });

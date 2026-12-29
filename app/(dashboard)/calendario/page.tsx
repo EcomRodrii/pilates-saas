@@ -932,6 +932,19 @@ export default function Calendario() {
     setShowForm('editar');
   }
 
+  // `&editar=1` (desde la clase de Manager, en el teléfono): además de ir a la clase, abre su formulario, con «solo
+  // esta», «esta y las siguientes» y «toda la serie». Solo lo abre; guardar sigue pidiendo confirmación.
+  const editarPendiente = useRef(false);
+  useEffect(() => {
+    editarPendiente.current = new URLSearchParams(window.location.search).get('editar') === '1';
+  }, []);
+  useEffect(() => {
+    if (!editarPendiente.current || !sesionActual || esInstructorTop || sesionYaEmpezada(sesionActual.inicio)) return;
+    editarPendiente.current = false;
+    openEdit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `openEdit` se redefine en cada render; manda la llegada de la clase.
+  }, [sesionActual?.id]);
+
   // Duplicar: mismo tipo/sala/instructora/aforo, +7 días (nunca el mismo
   // instante — chocaría consigo misma). Nace como clase suelta: sin notas
   // (son de la instancia de origen, no de la plantilla) y sin precio puntual

@@ -1,7 +1,7 @@
 'use client';
 
 // Crear una clase puntual (el equipo; o el instructor la suya, si el estudio le deja) o mover la hora/sala de una (solo el
-// equipo). Una hoja inferior, sin pasos: los campos justos y un botón. Las series, las plazas fijas, los precios y cancelar siguen en el panel.
+// equipo). Una hoja inferior, sin pasos: los campos justos y un botón. Las series (se abren desde la clase), las plazas fijas, los precios y cancelar siguen en el panel.
 // Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
 import { useEffect, useState } from 'react';

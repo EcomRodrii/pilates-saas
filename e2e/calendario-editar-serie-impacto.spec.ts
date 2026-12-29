@@ -251,3 +251,29 @@ test.describe('Un cambio que los clientes no ven no las avisa', () => {
     expect(c.avisos[0].cambios.some(x => x.cambioSala === true), 'la sala tampoco').toBe(false);
   });
 });
+
+// La tarea más frecuente desde el móvil: cambiar una serie. El enlace de la clase de Manager abre el mismo formulario.
+test.describe('Editar una serie desde el teléfono', () => {
+  test.describe.configure({ timeout: 120_000 });
+  test.use({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
+  });
+
+  test('solo esta, esta y las siguientes o toda la serie, con recuento antes de guardar', async ({ page }) => {
+    const c = await montar(page);
+    await page.goto('/calendario?sesion=ses-2&completo=1&editar=1');
+    await expect(page.getByRole('button', { name: 'Guardar solo esta clase' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Guardar esta y las siguientes' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/serie-formulario-390.png' });
+
+    await page.getByRole('textbox', { name: 'Hora inicio' }).fill('11:00');
+    await page.getByRole('textbox', { name: 'Hora fin' }).fill('11:50');
+    await page.getByRole('button', { name: 'Guardar toda la serie' }).tap();
+    const dialogo = page.getByTestId('dialogo-impacto-serie');
+    await expect(dialogo.getByRole('heading', { name: '¿Guardar los cambios en 4 clases?' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/serie-confirmar-390.png' });
+    await dialogo.getByRole('button', { name: 'Volver' }).tap();
+    expect(c.rpc, 'mirar no guarda').toHaveLength(0);
+  });
+});
