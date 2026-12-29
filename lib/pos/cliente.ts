@@ -202,7 +202,7 @@ export function ventasPorAsignarDePlan(planId: string) {
  * si SumUp tiene devuelto justo eso de más (ver `decidirDevolucionSumup`).
  */
 export function devolverVenta(p: { ventaId: string; lineas?: { lineaId: string; cantidad: number }[]; motivo?: string; soloApuntar?: boolean }) {
-  return pedir<{ ok: true; devolucionId: string; importe: number; esTotal: boolean; dineroDevuelto: boolean; creditosRetirados: number; enEfectivo: boolean; yaEstaba?: boolean }>(
+  return pedir<{ ok: true; devolucionId: string; importe: number; esTotal: boolean; dineroDevuelto: boolean; creditosRetirados: number; enEfectivo: boolean; yaEstaba?: boolean; sinQuitar?: boolean }>(
     '/api/pos/devolucion', { method: 'POST', body: JSON.stringify(p) },
   );
 }

@@ -3,7 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { errorInterno } from '@/lib/errores-servidor';
-import { codigoDeErrorPg, mensajeErrorVenta } from '@/lib/pos/tipos';
+import { codigoDeErrorPg, mensajeErrorVenta, partesDeCodigo } from '@/lib/pos/tipos';
 
 export const dynamic = 'force-dynamic';
 
@@ -203,9 +203,7 @@ export async function POST(req: NextRequest) {
  * ya conoce `ARTICULO_NO_ENCONTRADO` y `CANTIDAD_INVALIDA`.
  */
 function mensajeErrorStock(codigo: string): string {
-  const [clave, ...partes] = codigo.split(':');
-  const a = partes[0] ?? '';
-  const b = partes[1] ?? '';
+  const { clave, a, b } = partesDeCodigo(codigo);
   switch (clave) {
     case 'SIN_CONTROL_DE_STOCK':
       return `«${a}» no lleva control de existencias. Actívalo en el artículo antes de mover stock.`;
