@@ -55,3 +55,35 @@ test('quien llega desde Manager abre la ficha de esa persona sin buscarla', asyn
   await abrir(page, 'PROPIETARIO', '/cobros?tab=deudas&de=soc-2');
   await expect(page.getByTestId('ficha-deudora')).toContainText('Laura Martín', { timeout: 60_000 });
 });
+
+// La pantalla de «Cobros» de Manager, en cada uno de sus estados.
+const negocio = (page: Page, responder: (r: import('@playwright/test').Route) => unknown) =>
+  page.route((u) => u.pathname === '/api/gestion/negocio', (r) => responder(r));
+
+test('Manager: mientras carga y si falla, lo dice; «Reintentar» trae los saldos', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  let falla = true;
+  let soltar = () => {};
+  const espera = new Promise<void>((s) => { soltar = s; });
+  await negocio(page, async (r) => {
+    await espera;
+    return falla ? json(r, { error: 'No se ha podido' }, 500) : r.fallback();
+  });
+  await page.goto('/manager/cobros');
+  await expect(page.locator('.gm-cargando')).toBeVisible({ timeout: 60_000 });
+  soltar();
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+  falla = false;
+  await page.getByRole('button', { name: 'Reintentar' }).tap();
+  await expect(page.getByRole('region', { name: 'Cobrado este mes' })).toContainText(/3\.?240/);
+  await expect(page.getByRole('button', { name: /Laura Mena/ })).toContainText(/97,00\s€/);
+});
+
+test('Manager: sin deudas lo dice, y no hay a quién cobrar', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  const nada = { hoy: '2026-01-15', ingresos: { hoy: 0, mes: 0, mesPasadoAlDia: 0 }, acumulado: { este: [0], pasado: [0] }, teDeben: 0, enElBanco: 0, deudas: [], ultimos: [] };
+  await negocio(page, (r) => json(r, { studioId: 'studio-centro', ...nada }));
+  await page.goto('/manager/cobros');
+  await expect(page.getByText('Nadie te debe nada')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Cobrar', exact: true })).toHaveCount(0);
+});
