@@ -33,7 +33,7 @@ test('⚠️ la devolución de SumUp: candado (cerrado) → transacción → com
 test('⚠️ la ruta: el dinero sale antes que el libro; si el libro falla con SumUp, fila de devoluciones, candado suelto y se dice', () => {
   const f = leer('app/api/pos/devolucion/route.ts');
   const sumup = f.indexOf('await devolverEnSumup(admin, {');
-  const libro = f.indexOf('p_por: sesion.userId, p_por_nombre: sesion.nombre, p_simular: false,');
+  const libro = f.indexOf('const { data: aplicado, error: errAplicar }');
   assert.ok(sumup > 0 && libro > sumup, 'SumUp devuelve ANTES de tocar el libro');
   const fallo = f.indexOf('if (errAplicar) {', libro);
   const fila = f.indexOf('await registrarDevolucion(admin, {', fallo);

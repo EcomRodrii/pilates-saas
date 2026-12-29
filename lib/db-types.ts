@@ -5530,6 +5530,15 @@ export interface RowComprasInvitada {
   creado_en: string;
 }
 
+export interface RowPosReembolsosApuntados {
+  stripe_refund_id: string;
+  studio_id: string;
+  venta_id: string;
+  importe_centimos: number;
+  apuntado_por: string;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15273,6 +15282,24 @@ export type ComprasInvitadaUpdate = {
   creado_en?: string | null;
 }
 
+export type PosReembolsosApuntadosInsert = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
+export type PosReembolsosApuntadosUpdate = {
+  stripe_refund_id?: string | null;
+  studio_id?: string | null;
+  venta_id?: string | null;
+  importe_centimos?: number | null;
+  apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17010,6 +17037,11 @@ export type Database = {
         Row: RowComprasInvitada;
         Insert: ComprasInvitadaInsert;
         Update: ComprasInvitadaUpdate;
+      };
+      pos_reembolsos_apuntados: {
+        Row: RowPosReembolsosApuntados;
+        Insert: PosReembolsosApuntadosInsert;
+        Update: PosReembolsosApuntadosUpdate;
       };
     };
     Functions: {

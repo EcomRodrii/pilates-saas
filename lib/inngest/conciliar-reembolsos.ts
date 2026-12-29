@@ -44,7 +44,8 @@ import * as Sentry from '@sentry/nextjs';
 import { inngest } from './client';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
-import { ORIGENES_CON_RECIBO, ORIGENES_POS, procesarChargeRefunded, procesarReembolsoVentaPos, procesarDisputeCreated, procesarDisputeClosed } from '@/lib/billing/procesar-reembolso';
+import { ORIGENES_CON_RECIBO, ORIGENES_POS, procesarChargeRefunded, procesarDisputeCreated, procesarDisputeClosed } from '@/lib/billing/procesar-reembolso';
+import { sincronizarReembolsoVentaPos } from '@/lib/billing/reembolso-venta-pos';
 import { esReciboDePagoOnline, reembolsoTotalDelCargo, reembolsosDelCargoConfirmados } from '@/lib/billing/revertir-compra-de-clase';
 import { origenDeReembolso } from '@/lib/billing/registrar-devolucion';
 import {
@@ -246,7 +247,7 @@ async function conciliarRefundsEstudio(
  * la venta se localiza por PaymentIntent dentro de `procesarReembolsoVentaPos`
  * en vez de leerse aquí.
  */
-async function conciliarRefundsPosEstudio(
+export async function conciliarRefundsPosEstudio(
   admin: SupabaseClient,
   stripe: Stripe,
   studio: { id: string; stripe_account_id: string },
@@ -287,13 +288,9 @@ async function conciliarRefundsPosEstudio(
 
     if (!ORIGENES_POS.has(pi.metadata?.origen ?? '')) continue;
 
-    const resultado = await procesarReembolsoVentaPos(admin, {
-      studioId: studio.id, paymentIntentId: piId,
-      charge: {
-        id: charge.id, refunded: charge.refunded === true,
-        amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null,
-      },
-      fuente: 'conciliador',
+    const resultado = await sincronizarReembolsoVentaPos(admin, stripe, {
+      studioId: studio.id, paymentIntentId: piId, chargeId: charge.id,
+      stripeAccount: studio.stripe_account_id, fuente: 'conciliador',
     });
 
     if (!resultado.ok) {

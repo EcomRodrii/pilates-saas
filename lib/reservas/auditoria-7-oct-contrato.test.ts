@@ -83,8 +83,8 @@ test('devolución del POS por Stripe: candado y clave de Stripe salen del estado
   assert.match(f, /idempotencyKey: `pos-devol-\$\{ventaId\}-\$\{firma\}-\$\{pedido\}`/);
   assert.match(f, /const firma = firmaDevolucion\(enLineas, lineas\);/);
   // Lo que Stripe ya tiene devuelto se mira antes de pedir otro reembolso.
-  const conciliar = f.indexOf('stripe.refunds.list(');
-  assert.ok(conciliar > candado && conciliar < reembolso && f.includes("if (decision.tipo === 'devolver') await ctx.ctx.stripe.refunds.create({"));
+  const conciliar = f.indexOf('stripe.refunds.list(', candado); // antes hay otra lectura, que solo avisa
+  assert.ok(conciliar > candado && conciliar < reembolso && f.includes("if (decision.tipo === 'devolver') creado = await ctx.ctx.stripe.refunds.create({"));
   assert.doesNotMatch(f, /idempotencyKey: `pos-devol-\$\{devolucionId\}`/, 'una clave por petición no frena un doble envío');
   // Si Stripe falla, se suelta el candado para poder reintentar; si todo va bien, se completa.
   assert.ok(f.lastIndexOf('await fallarWebhookEvent(admin, candadoStripe);') > reembolso);
