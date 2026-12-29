@@ -25,6 +25,10 @@ test('sin nada pendiente de apuntar se devuelve; los reembolsos fallidos o anula
   assert.deepEqual(decidir([r(300)], { enLineas: 300, enVenta: 300 }), { tipo: 'devolver' });
 });
 
+test('un parcial apuntado que luego falló no tapa otro sin apuntar del mismo importe', () => {
+  assert.deepEqual(decidir([r(500, 'failed'), r(500, 'succeeded', 'otra')], { enLineas: 500, enVenta: 500 }), { tipo: 'revisar', sinApuntar: 500 });
+});
+
 test('reintento de la misma devolución ya cobrada: solo se apunta, también si estaba pendiente', () => {
   for (const estado of ['succeeded', 'pending']) assert.deepEqual(decidir([r(500, estado)]), { tipo: 'apuntar' });
 });

@@ -88,7 +88,9 @@ test('devolución del POS por Stripe: candado y clave de Stripe salen del estado
   assert.doesNotMatch(f, /idempotencyKey: `pos-devol-\$\{devolucionId\}`/, 'una clave por petición no frena un doble envío');
   // Si Stripe falla, se suelta el candado para poder reintentar; si todo va bien, se completa.
   assert.ok(f.lastIndexOf('await fallarWebhookEvent(admin, candadoStripe);') > reembolso);
-  assert.match(f, /if \(candadoStripeTomado\) await marcarWebhookProcesado\(admin, candadoStripe\);/);
+  // Completado solo si el libro se apuntó; si no, se suelta para que el reintento pueda apuntarlo.
+  assert.match(f, /if \(candadoStripeTomado\) await \(errAplicar \? fallarWebhookEvent : marcarWebhookProcesado\)\(admin, candadoStripe\);/);
+  assert.match(f, /recibo_id, ventas_pos_lineas\(total, cantidad, devuelta_cantidad\)'\)/, 'venta y líneas, en una sola lectura');
 });
 
 test('el precio de la clase suelta que se enseña sale con el tipo de la clase, como lo cobra el mostrador', () => {

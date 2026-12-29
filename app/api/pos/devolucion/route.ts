@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: venta } = await admin.from('ventas_pos')
-    .select('id, estado, total, importe_devuelto, metodo_pago, stripe_payment_intent_id, socio_id, numero, recibo_id')
+    .select('id, estado, total, importe_devuelto, metodo_pago, stripe_payment_intent_id, socio_id, numero, recibo_id, ventas_pos_lineas(total, cantidad, devuelta_cantidad)')
     .eq('id', ventaId).eq('studio_id', sesion.studioId)
     .maybeSingle();
   if (!venta) return NextResponse.json({ error: 'No encontramos esa venta' }, { status: 404 });
@@ -154,15 +154,9 @@ export async function POST(req: NextRequest) {
   // se para aquí y, si llegara a Stripe, recibiría el MISMO reembolso. Una
   // devolución parcial legítima posterior ve un estado distinto y pasa.
   const devueltoCentimos = Math.round(Number(venta.importe_devuelto ?? 0) * 100);
-  let enLineas = devueltoCentimos;
-  if (porStripe && importe > 0) {
-    const { data: filas, error: errLineas } = await admin.from('ventas_pos_lineas')
-      .select('total, cantidad, devuelta_cantidad').eq('venta_id', ventaId).eq('studio_id', sesion.studioId);
-    if (errLineas || !filas) {
-      return NextResponse.json({ error: 'No hemos podido leer la venta. No se ha devuelto nada: inténtalo en un momento.', importe, dineroDevuelto: false }, { status: 503 });
-    }
-    enLineas = devueltoEnLineas(filas);
-  }
+  // Las líneas vienen en la MISMA consulta que la venta: leídas después, una devolución que termine entre medias
+  // daría un estado nuevo, otro candado y otra clave, y esta petición devolvería dinero otra vez.
+  const enLineas = devueltoEnLineas(venta.ventas_pos_lineas ?? []);
   const candadoStripe = `pos-devol:${ventaId}:${enLineas}`;
   let candadoStripeTomado = false;
   if (porStripe && importe > 0) {
@@ -283,7 +277,8 @@ export async function POST(req: NextRequest) {
     if (!porStripe) return traducirFallo(errAplicar, 'pos:devolucion');
   }
   if (sumup) await marcarWebhookProcesado(admin, sumup.candado);
-  if (candadoStripeTomado) await marcarWebhookProcesado(admin, candadoStripe);
+  // Con el libro sin apuntar se suelta: el reintento concilia con Stripe y solo apunta, no devuelve otra vez.
+  if (candadoStripeTomado) await (errAplicar ? fallarWebhookEvent : marcarWebhookProcesado)(admin, candadoStripe);
 
   const fila = Array.isArray(aplicado) ? aplicado[0] : aplicado;
   const esTotal = fila?.r_es_total === true;
