@@ -38,7 +38,9 @@ function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
   abierta: boolean; forma: Forma; corta?: boolean; etiqueta: string; alCerrar: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const sigueAbierta = useRef(abierta);
   useEffect(() => {
+    sigueAbierta.current = abierta;
     const d = ref.current;
     if (!d) return;
     if (abierta && !d.open) mostrar(d);
@@ -64,7 +66,15 @@ function Dialogo({ abierta, forma, corta, etiqueta, alCerrar, children }: {
       data-corta={corta || undefined}
       aria-label={etiqueta}
       // React sube el `close` de una pregunta abierta encima: sin mirar de quién es, cancelarla cerraría también esta hoja.
-      onClose={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
+      // Escape o «atrás» de Android: decide quien la abrió (puede preguntar antes), no el navegador.
+      onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); alCerrar(); } }}
+      // Si el navegador la cierra igualmente y sigue pedida, vuelve con lo escrito.
+      onClose={(e) => {
+        if (e.target !== e.currentTarget || !sigueAbierta.current) return;
+        const d = e.currentTarget;
+        alCerrar();
+        requestAnimationFrame(() => { if (sigueAbierta.current && !d.open) mostrar(d); });
+      }}
       onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
     >
       <Quieto vivo={abierta}>{children}</Quieto>

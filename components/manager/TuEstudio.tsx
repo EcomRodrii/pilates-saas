@@ -51,6 +51,8 @@ export function TuEstudio() {
   const [salida, setSalida] = useState<(() => void) | null>(null);
   // «Atrás» con cambios en la hoja abierta: pregunta y, si se va, cierra la hoja sin moverse de Configuración.
   useAvisoAlSalir(hoja.cual !== null && sucio, (soltar) => setSalida(() => () => { cerrar(); soltar(); }));
+  /** La ✕, deslizar, Escape o tocar fuera: con algo escrito, la misma pregunta que «atrás». */
+  const pedirCerrar = useCallback(() => { if (sucio) setSalida(() => cerrar); else cerrar(); }, [sucio, cerrar]);
   /** `null`: no había nada que guardar. */
   const guardado = useCallback((texto: string | null) => { setHecho(texto); cerrar(); }, [cerrar]);
 
@@ -76,16 +78,16 @@ export function TuEstudio() {
         )}
       </Seccion>
       {hecho && <p role="status" className="gm-nota">{hecho}</p>}
-      <HojaCompleta abierta={hoja.cual === 'datos'} titulo="Datos del estudio" alCerrar={cerrar}>
+      <HojaCompleta abierta={hoja.cual === 'datos'} titulo="Datos del estudio" alCerrar={pedirCerrar}>
         {hoja.cual === 'datos' && <DatosDelEstudio key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} />}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={cerrar}>
+      <HojaCompleta abierta={hoja.cual === 'horario'} titulo="Horario" alCerrar={pedirCerrar}>
         {hoja.cual === 'horario' && <><EnElPanel tarjeta="horario" texto="Todas las opciones del horario" sucio={sucio} preguntar={setSalida} /><Horario key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={cerrar} textoCerrar="Cerrar">
+      <HojaCompleta abierta={hoja.cual === 'salas'} titulo="Salas" alCerrar={pedirCerrar} textoCerrar="Cerrar">
         {hoja.cual === 'salas' && <><EnElPanel tarjeta="salas" texto="Todas las opciones de salas" sucio={sucio} preguntar={setSalida} /><Salas key={hoja.vez} alGuardar={guardado} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
-      <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={cerrar} textoCerrar="Cerrar">
+      <HojaCompleta abierta={hoja.cual === 'cierres'} titulo="Cerrar el centro" alCerrar={pedirCerrar} textoCerrar="Cerrar">
         {hoja.cual === 'cierres' && <><EnElPanel tarjeta="cerrar-el-centro" texto="Todas las opciones de cierres" sucio={sucio} preguntar={setSalida} /><Cierres key={hoja.vez} alEnsuciar={setSucio} /></>}
       </HojaCompleta>
       <HojaAcciones

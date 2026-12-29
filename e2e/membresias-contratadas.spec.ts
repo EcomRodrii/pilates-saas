@@ -421,19 +421,32 @@ test.describe('Membresías › Clientas con plan en el móvil', () => {
   });
 });
 
-// Con la pausa en marcha no se puede «pausar» ni «reanudar»: aun así se tiene que poder cambiar y terminar.
+// Con la pausa en marcha no se puede «pausar» ni «reanudar»: aun así se tiene que poder cambiar, terminar y anular.
 for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) {
-  test(`${rol}: una pausa abierta se puede cambiar y terminar desde Contratadas`, async ({ page }) => {
-    // Registrado después que el comodín del arnés (Playwright resuelve al revés), y antes de abrir la fila que lo pide.
-    await montar(page, { rol });
-    await page.route('**/api/socios/soc-dora/pausa', (r) => json(r, {
-      pausas: [{ id: 'pau-dora', estado: 'ACTIVA', desde: '2026-01-01', vuelveEl: null, finalizadaEl: null, cuotaMensual: null, cobroAutomatico: false, cobrarDesde: '2026-01-01', creadaEn: '2026-01-01T08:00:00Z' }],
-      cuotaPorDefecto: null, conMetodo: false,
-    }));
-    await page.getByTestId('filtro-pausadas').click({ timeout: 30_000 });
-    await page.getByTestId('fila-contratada').filter({ hasText: 'Dora Vidal' }).click();
-    const pausa = page.getByTestId('detalle-membresia').getByTestId('estado-pausa');
-    await expect(pausa.getByRole('button', { name: 'Cambiar' })).toBeVisible({ timeout: 30_000 });
-    await expect(pausa.getByRole('button', { name: 'Terminar pausa' })).toBeVisible();
-  });
+  for (const [estado, boton, confirmar] of [['ACTIVA', 'Terminar pausa', 'Terminar'], ['PROGRAMADA', 'Anular pausa', 'Anular']] as const) {
+    test(`${rol}: una pausa ${estado.toLowerCase()} se puede cambiar y «${boton}» desde Contratadas`, async ({ page }) => {
+      await montar(page, { rol });
+      // Registrado después que el comodín del arnés (Playwright resuelve al revés) y antes de abrir la fila que lo pide.
+      const escrituras: string[] = [];
+      await page.route('**/api/socios/soc-dora/pausa', (r) => {
+        if (r.request().method() !== 'GET') { escrituras.push(r.request().method()); return json(r, { ok: true }); }
+        return json(r, {
+          pausas: escrituras.length ? [] : [{ id: 'pau-dora', estado, desde: estado === 'ACTIVA' ? '2026-01-01' : '2098-01-01', vuelveEl: null, finalizadaEl: null, cuotaMensual: null, cobroAutomatico: false, cobrarDesde: '2026-01-01', creadaEn: '2026-01-01T08:00:00Z' }],
+          cuotaPorDefecto: null, conMetodo: false,
+        });
+      });
+      await page.getByTestId('filtro-pausadas').click({ timeout: 30_000 });
+      await page.getByTestId('fila-contratada').filter({ hasText: 'Dora Vidal' }).click();
+      const pausa = page.getByTestId('detalle-membresia').getByTestId('estado-pausa');
+      await pausa.getByRole('button', { name: 'Cambiar' }).click({ timeout: 30_000 });
+      const dialogo = page.getByTestId('dialogo-pausa');
+      await expect(dialogo).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(dialogo).toBeHidden();
+      await pausa.getByRole('button', { name: boton }).click();
+      await page.getByRole('button', { name: confirmar, exact: true }).click();
+      await expect(pausa).toHaveCount(0, { timeout: 15_000 });
+      expect(escrituras).toEqual(['DELETE']);
+    });
+  }
 }

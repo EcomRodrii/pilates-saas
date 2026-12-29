@@ -224,3 +224,38 @@ test('atrás sin haber tocado nada: se va como siempre', async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveURL(/\/manager\/hoy$/);
 });
+
+test('cerrar la hoja con cambios (✕, Escape o deslizando) pregunta una vez, y seguir conserva lo escrito', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'PROPIETARIO' });
+  await abrirConfiguracion(page);
+  await estudio(page).getByRole('button', { name: 'Datos del estudio' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Datos del estudio' });
+  const telefono = hoja.getByLabel('Teléfono');
+  await expect(telefono).toHaveValue('910000000');
+  await telefono.fill('911111111');
+  const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  const seguir = async () => {
+    await expect(pregunta).toHaveCount(1);
+    await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
+    await expect(pregunta).toBeHidden();
+    await expect(hoja).toBeVisible();
+    await expect(telefono).toHaveValue('911111111');
+  };
+  await hoja.getByRole('button', { name: 'Cancelar' }).tap();
+  await seguir();
+  // Dos veces: la segunda, el navegador ya no deja frenar el cierre si no hubo un toque en medio.
+  await page.keyboard.press('Escape');
+  await seguir();
+  const tirador = (await hoja.locator('.gm-tirador').boundingBox())!;
+  const x = tirador.x + tirador.width / 2;
+  await page.mouse.move(x, tirador.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(x, tirador.y + 300, { steps: 8 });
+  await page.mouse.up();
+  await seguir();
+  await hoja.getByRole('button', { name: 'Cancelar' }).tap();
+  await pregunta.getByRole('button', { name: 'Salir sin guardar' }).tap();
+  await expect(hoja).toBeHidden();
+  await expect(pregunta).toBeHidden();
+  expect(registro.delEstudio).toEqual([]);
+});
