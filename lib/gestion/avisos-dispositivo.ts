@@ -4,7 +4,7 @@
 
 // Sin `import()` en el navegador: sin red, un trozo sin descargar falla y los avisos se quedaban vivos.
 import { avisosDeLaApp, enAppManager, soltarAvisosDeLaApp } from '@/lib/app-manager/avisos';
-import { contextoPushPanel, reapuntarPushPanel, soltarDispositivoEnServidor } from '@/lib/notifications/push-client';
+import { activarPush, contextoPushPanel, desactivarPush, reapuntarPushPanel, soltarDispositivoEnServidor } from '@/lib/notifications/push-client';
 import { usuarioDeLaSesion } from './cache-lectura';
 import { CLAVE_KIOSCO, kioscoDe, leerMarca } from './kiosco-reglas';
 import { leerSesionGuardada } from './cliente';
@@ -16,6 +16,13 @@ async function cabeceras(): Promise<Record<string, string>> {
 
 /** El circuito de la app con la sesión de Manager. */
 export const avisosNativos = () => avisosDeLaApp(cabeceras);
+
+/** Manager en el navegador del móvil: los avisos Web Push de este dispositivo, para cualquier rol, como en la app. */
+export const avisosWeb = {
+  contexto: (studioId: string) => contextoPushPanel(studioId, cabeceras),
+  activar: (studioId: string) => activarPush(studioId, cabeceras),
+  desactivar: () => desactivarPush(cabeceras),
+};
 
 export async function callarDispositivo(): Promise<void> {
   if (enAppManager()) return soltarAvisosDeLaApp(cabeceras);

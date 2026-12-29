@@ -46,7 +46,7 @@ export function Ajustes() {
       {delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
       {delEquipo && <TuEstudio />}
       {delEquipo && <FilasDelPanel grupos={gruposDeConfiguracion(sesion, enApp)} />}
-      <EnEsteDispositivo studioId={sesion.studioId} enNavegador={!enApp && delEquipo && tarjetaVisible('tus-avisos', sesion.rol)} />
+      <EnEsteDispositivo studioId={sesion.studioId} tiposDeAviso={!enApp && delEquipo && tarjetaVisible('tus-avisos', sesion.rol)} />
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto, Icono }) => (
           <li key={href}>
@@ -63,26 +63,26 @@ export function Ajustes() {
   );
 }
 
-function EnEsteDispositivo({ studioId, enNavegador }: { studioId: string; enNavegador: boolean }) {
+function EnEsteDispositivo({ studioId, tiposDeAviso }: { studioId: string; tiposDeAviso: boolean }) {
   const avisos = useAvisosManager(studioId);
   const bloqueo = useBloqueoManager();
-  if (!avisos && !bloqueo && !enNavegador) return null;
+  if (!avisos && !bloqueo && !tiposDeAviso) return null;
   return (
     <>
       <Seccion titulo="En este dispositivo" plana>
-        {/* Fuera de la app, activarlos y elegir cuáles está en la pantalla del panel. */}
-        {enNavegador && (
-          <li>
-            <Link href={hrefDeTarjeta('tus-avisos')} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton gm-fila-ajuste">
-              <span className="gm-fila-centro"><span className="gm-fila-titulo">Avisos</span></span>
-              <ChevronRight aria-hidden size={18} className="gm-chevron" />
-            </Link>
-          </li>
-        )}
-        {avisos && (
+        {avisos && !avisos.sinInstalar && (
           <li className="gm-fila">
             <span className="gm-fila-centro"><span className="gm-fila-titulo">Avisos</span></span>
             <Interruptor on={avisos.activos} ocupado={avisos.ocupado} ariaLabel="Avisos en este dispositivo" onChange={() => void avisos.cambiar()} />
+          </li>
+        )}
+        {/* Elegir cuáles llegan está en la pantalla del panel, que hoy solo tiene la propietaria. */}
+        {tiposDeAviso && (
+          <li>
+            <Link href={hrefDeTarjeta('tus-avisos')} transitionTypes={EMPUJE} className="gm-fila gm-fila-boton gm-fila-ajuste">
+              <span className="gm-fila-centro"><span className="gm-fila-titulo">Tipos de aviso</span></span>
+              <ChevronRight aria-hidden size={18} className="gm-chevron" />
+            </Link>
           </li>
         )}
         {bloqueo && (
@@ -92,6 +92,7 @@ function EnEsteDispositivo({ studioId, enNavegador }: { studioId: string; enNave
           </li>
         )}
       </Seccion>
+      {avisos?.sinInstalar && <p className="gm-nota">Para recibir avisos, añade Manager a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrelo desde ahí.</p>}
       {avisos?.error && <p role="alert" className="gm-nota" data-error>{avisos.error}</p>}
     </>
   );
