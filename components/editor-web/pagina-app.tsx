@@ -4,7 +4,7 @@
 // real, con las mismas piezas que «Apariencia de tu app». Fotos y título de
 // entrada se editan aquí y conservan su guardado inmediato.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useEditorComun } from './contexto-editor';
 import type { ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
@@ -190,12 +190,16 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
       derecha={!b && !soloContenido ? undefined : (
         <aside aria-label="Ajustes de la sección"
           className="order-2 max-h-[55%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background p-4 md:order-none md:max-h-none md:w-[340px]">
-          {inicioVisitado && (
-            <div hidden={seccion !== 'inicio'} className="@container/config space-y-5">
-              <SeccionesDelInicio />
-              {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} onVista={setContenidoVista} /> : <TabDescubre />}
-            </div>
-          )}
+          {/* Límite propio: estos ajustes se cargan cuando el editor ya se ve. Sin él, la espera sube hasta el de la
+              página, que esconde el editor entero y le quita el foco a «Página que editas». */}
+          <Suspense fallback={seccion === 'inicio' ? <p className="text-sm text-muted-foreground">Cargando…</p> : null}>
+            {inicioVisitado && (
+              <div hidden={seccion !== 'inicio'} className="@container/config space-y-5">
+                <SeccionesDelInicio />
+                {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} onVista={setContenidoVista} /> : <TabDescubre />}
+              </div>
+            )}
+          </Suspense>
           {!soloContenido && b && <>
           <section data-seccion-app="banner" hidden={seccion !== 'banner'} className="space-y-3">
             <h2 className={rotulo}>Banner</h2>
