@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
-import { cabeDeLado, retratar, UA_IPHONE } from './manager-sembrado';
+import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, UA_MAC } from './manager-sembrado';
 
 // Las pantallas del panel en el teléfono con la forma de la app de Shopify (piloto, `esPilotoPanelMovil`): el estudio piloto
 // ve la nueva y los demás la de siempre (la foto del «antes»). Recorrerlas no escribe nada. Datos inventados.
@@ -9,6 +9,10 @@ const CAPTURAS = 'test-results/capturas-rendimiento/manager-movil';
 const PILOTO = 'studio-1';
 
 test.use({ userAgent: UA_IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+
+// Lo que cambiaría algo del estudio: por la base y por las rutas del servidor. Las `rpc/` de lectura van por POST y no cuentan.
+const TABLAS = /^\/rest\/v1\/(?!rpc\/)/;
+const APIS = /^\/api\/(socios|clientas|reservas|sesiones|series|calendario|cierres|recibos|cobros|stripe|suscripciones|membresias|planes|productos|pos|facturas|ingresos-manuales|equipo|sustituciones|citas|configuracion|estudio|comunicaciones|campanas|gestion)(\/|$)/;
 
 async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   await montar(page);
@@ -19,7 +23,8 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
   page.on('request', (r) => {
-    if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|sesiones|planes)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
+    const ruta = new URL(r.url()).pathname;
+    if (r.method() !== 'GET' && (TABLAS.test(ruta) || APIS.test(ruta))) escrituras.push(`${r.method()} ${ruta}`);
   });
   return escrituras;
 }
@@ -115,4 +120,40 @@ test('recepción ve las vistas de su rol, no más', async ({ page }) => {
   await expect(titulo).toBeVisible({ timeout: 60_000 });
   await titulo.tap();
   await expect(page.getByRole('menu', { name: 'Vistas' }).getByRole('menuitemradio', { name: 'Historial' })).toHaveCount(0);
+});
+
+// El instructor no tiene panel: entra a Manager y ve a los de sus clases. El piloto no le abre ninguna vista del panel.
+test('instructor: Clientes sigue siendo la suya, sin vistas del panel ni escrituras', async ({ page }) => {
+  // `sobreElPanel` deja elegir el estudio: aquí, el piloto.
+  await montar(page);
+  const { registro } = await montarManager(page, { rol: 'INSTRUCTOR', sobreElPanel: { studioId: PILOTO } });
+  await page.goto('/manager/clientes');
+  await expect(page.getByRole('heading', { level: 1, name: 'Clientes' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Los de tus clases')).toBeVisible();
+  await expect(page.locator('.gm-titulo-boton')).toHaveCount(0);
+  for (const n of ['Filtros y etiquetas', 'Interesados y pruebas', 'Importar clientes', 'Nuevo cliente']) await expect(page.getByText(n)).toHaveCount(0);
+  expect(registro.escrituras).toEqual([]);
+});
+
+// La tableta usa la forma ancha del panel (menú lateral desde 768): el piloto no la toca. La foto es el «antes» de la fase 4.
+test.describe('tableta', () => {
+  test.use({ userAgent: UA_MAC, isMobile: false, hasTouch: true });
+  test('a 768 y 1024: con su menú lateral, sin la forma del teléfono y sin desbordar', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Una vez basta.');
+    test.setTimeout(300_000);
+    const escrituras = await abrir(page, PILOTO);
+    for (const [nombre, ruta] of PANTALLAS) {
+      await page.setViewportSize({ width: 768, height: 1024 });
+      await ir(page, ruta);
+      await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
+      for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
+        await page.setViewportSize({ width: ancho, height: alto });
+        await expect.soft(page.locator('[data-titulo-vistas], [data-atras-titulo]'), `${nombre} a ${ancho}`).toHaveCount(0);
+        await expect.soft(page.locator('[data-panel-menu]').first(), `${nombre} a ${ancho}: menú`).toBeVisible();
+        await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
+        await retratar(page, `${CAPTURAS}/f1-tableta-${nombre}-${ancho}.png`);
+      }
+    }
+    expect(escrituras).toEqual([]);
+  });
 });
