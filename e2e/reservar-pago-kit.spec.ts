@@ -139,23 +139,37 @@ for (const caso of [
   });
 }
 
-// La tarjeta del listado en móvil estrecho: botón de 44 px, sin desbordar a lo ancho, y una captura para revisarla.
-for (const ancho of [320, 375, 390]) {
-  test(`la tarjeta del listado a ${ancho} px (captura)`, async ({ page }) => {
-    await page.setViewportSize({ width: ancho, height: 800 });
+// El listado y «Tus datos» a los anchos de la revisión, con una clase libre y otra completa. Captura para mirarlas;
+// además: botón de 44 px, nada se sale a lo ancho y el cambio Lista/Semana se toca.
+const conLlena = { ...datos, sesiones: [...datos.sesiones, { ...datos.sesiones[0], id: 'ses-2', inicio: '2026-08-12T12:00:00+02:00', fin: '2026-08-12T12:50:00+02:00', aforoMaximo: 0 }] };
+for (const caso of [
+  { nombre: '320', ancho: 320, query: '' },
+  { nombre: '375', ancho: 375, query: '' },
+  { nombre: '390', ancho: 390, query: '' },
+  { nombre: 'escritorio', ancho: 1280, query: '' },
+  { nombre: 'iframe-390', ancho: 390, query: '&embed=1' },
+]) {
+  test(`listado y datos: ${caso.nombre} (captura)`, async ({ page }) => {
+    await page.setViewportSize({ width: caso.ancho, height: 800 });
     await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
     await page.route('**/api/**', (r) => r.fulfill(json({})));
     await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
     await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
     await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
-    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(datos)));
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(conLlena)));
 
-    await page.goto(`/reservar/${SLUG}?tab=clases`);
+    await page.goto(`/reservar/${SLUG}?tab=clases${caso.query}`);
     const boton = page.getByRole('button', { name: /Reformer a las 10:00/ });
     await expect(boton).toBeVisible({ timeout: 90_000 });
-    await page.screenshot({ path: `capturas-kit/reservar-listado-${ancho}.png`, fullPage: true, animations: 'disabled' });
+    await page.screenshot({ path: `capturas-kit/reservar-listado-${caso.nombre}.png`, fullPage: true, animations: 'disabled' });
     expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const tarjeta = (await page.locator('.tarjeta-lista').first().boundingBox())!;
-    expect(tarjeta.x + tarjeta.width).toBeLessThanOrEqual(ancho);
+    expect((await page.getByRole('button', { name: 'Semana', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(caso.ancho);
+
+    await boton.click();
+    await expect(page.getByRole('heading', { name: 'Asegura tu plaza' })).toBeVisible({ timeout: 30_000 });
+    await page.getByPlaceholder('Nombre y apellido').fill('Cliente Prueba');
+    await page.screenshot({ path: `capturas-kit/reservar-datos-${caso.nombre}.png`, fullPage: true, animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(caso.ancho);
   });
 }

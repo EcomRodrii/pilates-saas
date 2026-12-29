@@ -107,7 +107,7 @@ import { Segmentado } from '@/components/cuenta-widget/segmentado';
 import {
   UserRound, CheckCircle2, X, Calendar, CalendarPlus, ChevronLeft,
   FileText, Download, ExternalLink, Mail,
-  Loader2, AlertTriangle, Hourglass,
+  Loader2, AlertTriangle, Hourglass, List, CalendarRange,
 } from 'lucide-react';
 import { tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -551,7 +551,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // en la página suelta, porque el enlace y el botón del constructor de
   // widgets llevan ahí. No es un filtro ni apariencia, es cómo se lee el mismo
   // horario; sin el parámetro, la página es exactamente la de siempre.
-  const horarioEnSemana = leerPresentacion(searchParams) === 'semana';
+  // El visitante puede cambiar de Lista a Semana; hasta que toca, manda el enlace.
+  const [vistaElegida, setVistaElegida] = useState<'lista' | 'semana' | null>(null);
+  const horarioEnSemana = (vistaElegida ?? leerPresentacion(searchParams)) === 'semana';
   // La semana a la vista del calendario semanal (`null` = la de siempre). Aquí
   // y no dentro del componente: el componente se desmonta mientras se ve la
   // ficha o el pago, y al volver la visitante tiene que seguir en su semana.
@@ -3509,6 +3511,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       logoUrl={estudioLogo}
       logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
+      // En el listado no se repite logo y nombre (fundador, 29-dic-2026); quien puso su logo a lo ancho lo conserva.
+      titulo={temaApp.kit && !enVistaReserva && tab === 'clases' && !presentacionReservar.logoHorizontal ? 'Clases' : undefined}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
       navegacion={enVistaReserva ? null : {
@@ -3977,6 +3981,24 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 oculto (`display: none`, fuera también del árbol accesible) —
                 recibe la orden de abrirla por `abrirSlotExterno`, igual que al
                 volver con Atrás. Sin el parámetro, nada de esto existe. */}
+            {temaApp.kit && bookingSesionId === null && !fichaCalendarioAbierta && !abriendoFichaSemana && (
+              <div role="group" aria-label="Ver el horario como" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {([['lista', 'Lista', List], ['semana', 'Semana', CalendarRange]] as const).map(([id, label, Icono]) => {
+                  const activa = horarioEnSemana === (id === 'semana');
+                  return (
+                    <button key={id} type="button" aria-pressed={activa} onClick={() => setVistaElegida(id)}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, padding: '0 14px',
+                        borderRadius: 'var(--reservar-radio-boton, 8px)', cursor: 'pointer', font: 'inherit', fontSize: 13.5, fontWeight: 600,
+                        border: `1px solid ${activa ? 'var(--portal-ink)' : 'var(--portal-line)'}`,
+                        background: activa ? 'var(--portal-surface)' : 'transparent', color: 'var(--portal-ink)',
+                      }}>
+                      <Icono size={16} aria-hidden />{label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {verCalendarioSemanal && bookingSesionId === null && (
               <div style={{ marginTop: 20 }}>
                 <HorarioSemana

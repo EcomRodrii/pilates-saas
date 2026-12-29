@@ -20,6 +20,7 @@ export function MapaComoLlegar({ sede }: { sede: SedeEnElMapa }) {
   return (
     <div className="ficha-mapa-web">
       <MapaFicha estudio={sede} alTocar={() => window.open(comoLlegar, '_blank', 'noopener')} />
+      <p><strong>{sede.nombre}</strong><span>{[sede.direccion, sede.ciudad].filter(Boolean).join(', ')}</span></p>
       <a href={comoLlegar} target="_blank" rel="noopener noreferrer">Cómo llegar<span className="sr-only"> a {sede.nombre} (abre Mapas)</span></a>
     </div>
   );
@@ -37,12 +38,12 @@ export function FichaClaseMomence({ foto, nombre, nivel, inicio, duracionMinutos
       border: '1px solid var(--portal-line)', borderRadius: 'var(--reservar-radio-tarjeta, 16px)',
       display: 'flex', flexDirection: 'column', gap: 16, color: 'var(--portal-ink)',
     }}>
-      <div style={{ aspectRatio: '16 / 9', overflow: 'hidden', borderRadius: 8 }}>{foto}</div>
+      <div style={{ aspectRatio: '2 / 1', overflow: 'hidden', borderRadius: 10 }}>{foto}</div>
       <div>
         {nivel && <p style={{ margin: '0 0 4px', fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--portal-muted)' }}>{nivel}</p>}
-        <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: 24, lineHeight: 1.15 }}>{nombre}</h1>
+        <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(700), fontSize: 28, lineHeight: 1.15 }}>{nombre}</h1>
       </div>
-      <ul style={{ margin: 0, padding: '0 0 16px', listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: '8px 20px', fontSize: 14, borderBottom: '1px solid var(--portal-line)' }}>
+      <ul style={{ margin: 0, padding: '0 0 16px', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, borderBottom: '1px solid var(--portal-line)' }}>
         <li style={dato}><CalendarDays size={16} aria-hidden />{fmtLong(new Date(inicio))}</li>
         <li style={dato}><Clock size={16} aria-hidden />{fmtTime(inicio)}</li>
         {duracionMinutos != null && <li style={dato}><Timer size={16} aria-hidden />{duracionMinutos} minutos</li>}

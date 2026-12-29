@@ -1,15 +1,15 @@
 'use client';
 
-// La tarjeta de clase de la página de reservas, como agenda con foto: miniatura cuadrada, hora y plazas, nombre,
-// instructora y sala, descripción y botón (columna derecha; debajo en estrecho). Sin fecha: la dice la cabecera del día.
-// Color, letra y radios salen de Apariencia. Fichero aparte: `reserva-calendario` va también en `widget.js`.
+// La tarjeta de clase de la página de reservas (composición de Momence): foto, nombre con quién la da, descripción,
+// fecha / hora / sala y plazas, y precio con botón (columna derecha si hay ancho). Color, letra y radios salen de Apariencia. Fichero aparte: `reserva-calendario` va también en `widget.js`.
 //
 // La fila entera se toca (como antes), pero el botón de verdad es el de reservar: así «Ver más» no queda anidado.
 
 import { useState } from 'react';
 import type { PropsTarjetaClase } from '@/components/reserva/reserva-calendario';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
-import { fmtTime } from '@/lib/reservar/formato';
+import { CalendarDays, Clock, MapPin } from 'lucide-react';
+import { fmtLong, fmtTime } from '@/lib/reservar/formato';
 import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 import './tarjeta-clase-lista.css';
@@ -55,16 +55,15 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
             else setFotoRota(slot.claseFotoUrl ?? null);
           } : undefined} />
         <div className="tarjeta-lista__info">
-          <p className="tarjeta-lista__hora">{hora} · {minutos} min <span>{plazas}</span></p>
+          <p className="tarjeta-lista__rotulo">{conNivel ? NIVEL[slot.nivel] : 'Clase'}</p>
           <h3>{slot.claseNombre}</h3>
-          {conNivel && <p className="tarjeta-lista__rotulo">{NIVEL[slot.nivel]}</p>}
-          {(nombre || slot.salaNombre) && (
+          {nombre && (
             <p className="tarjeta-lista__instructora">
-              {nombre && (slot.instructorFotoUrl
+              {slot.instructorFotoUrl
                 // eslint-disable-next-line @next/next/no-img-element -- ídem
                 ? <img alt="" src={slot.instructorFotoUrl} />
-                : <span aria-hidden="true">{nombre.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}</span>)}
-              {[nombre, slot.salaNombre].filter(Boolean).join(' · ')}
+                : <span aria-hidden="true">{nombre.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase()}</span>}
+              {nombre}
             </p>
           )}
         </div>
@@ -74,11 +73,16 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
             {descripcion.length > 90 && (
               <button type="button" className="tarjeta-lista__mas" aria-expanded={entera}
                 onClick={(e) => { e.stopPropagation(); setEntera((v) => !v); }}>
-                {entera ? 'Ver menos' : 'Ver más'}
+                {entera ? 'Mostrar menos' : 'Mostrar más'}
               </button>
             )}
           </div>
         )}
+        <ul className="tarjeta-lista__datos">
+          <li><CalendarDays size={16} aria-hidden />{fmtLong(new Date(slot.inicio))}</li>
+          <li><Clock size={16} aria-hidden /><strong>{hora} · {minutos} min</strong></li>
+          <li><MapPin size={16} aria-hidden /><span>{slot.salaNombre ? `${slot.salaNombre} · ` : ''}{plazas}</span></li>
+        </ul>
         <div className="tarjeta-lista__accion">
           {precio && <span className="tarjeta-lista__precio">{precio}</span>}
           {/* Sin `onClick`: el toque sube a la fila. */}
