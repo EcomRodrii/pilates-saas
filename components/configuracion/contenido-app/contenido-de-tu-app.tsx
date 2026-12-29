@@ -820,7 +820,8 @@ export function ContenidoDeTuApp({ enEditor = false, onPendiente }: { enEditor?:
 
       <div className="grid items-start gap-8 @4xl/config:grid-cols-[minmax(0,1fr)_minmax(352px,420px)]">
         <div className="min-w-0">{izquierda}</div>
-        <div className={enEditor ? 'min-w-0' : 'hidden @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:block'}>{panelVista()}</div>
+        {/* En el editor la vista es la app de verdad, en el centro: aquí no se dibuja otro móvil. */}
+        {!enEditor && <div className="hidden @4xl/config:sticky @4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)] @4xl/config:block">{panelVista()}</div>}
       </div>
 
       {/* En el móvil la vista va en una hoja: a la derecha no cabe. */}

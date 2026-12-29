@@ -182,6 +182,8 @@ export interface AparienciaApp {
   botonColor?: string;
   /** Solo tras elegir un botón nuevo: conserva el fondo y adapta el texto. Ausente = aspecto histórico. */
   botonContraste?: 'texto';
+  /** Solo tras elegir un color de detalles nuevo: si es claro, los rellenos lo usan tal cual y los textos un tono suave. */
+  acentoContraste?: 'texto';
 }
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -209,6 +211,7 @@ export function resolverApariencia(crudo: unknown): AparienciaApp {
     ...(acento ? { acento } : {}),
     ...(botonColor ? { botonColor } : {}),
     ...(o.botonContraste === 'texto' ? { botonContraste: 'texto' as const } : {}),
+    ...(o.acentoContraste === 'texto' ? { acentoContraste: 'texto' as const } : {}),
     estilo: valorDe(o.estilo, ESTILOS.map(e => e.id), d.estilo),
     tipografia: valorDe(o.tipografia, TIPOGRAFIAS.map(t => t.id), d.tipografia),
     marca: valorDe(o.marca, ['suave', 'fiel'] as const, d.marca),
@@ -306,7 +309,7 @@ function acentoClaroSobreOscuro(colorPrimario: string | null | undefined, e: Est
 
 /** El acento que se verá, sea cual sea la intensidad. Lo usa también el editor para pintar muestras. */
 export function acentoDe(colorPrimario: string | null | undefined, a: AparienciaApp): AcentoStudent {
-  if (a.acento) return colorCorregido(a.acento, a);
+  if (a.acento) return a.acentoContraste === 'texto' ? acentoElegidoFiel(a.acento, a) : colorCorregido(a.acento, a);
   const e = estiloPorId(a.estilo);
   if (e.oscuro) return acentoClaroSobreOscuro(colorPrimario, e, a.marca);
   return a.marca === 'fiel' ? acentoFiel(colorPrimario, e.background) : acentoDeEstudio(colorPrimario);
@@ -320,6 +323,29 @@ export function colorCorregido(color: string, a: AparienciaApp): AcentoStudent {
   const e = estiloPorId(a.estilo);
   if (e.oscuro) return acentoClaroSobreOscuro(color, e, 'fiel');
   return acentoFiel(color, e.id === 'crema' ? '#F4F4F6' : e.background);
+}
+
+/**
+ * El color de detalles sin cambiarlo por otro. Oscurecer un pastel conservando su saturación HSL (100 % en un rosa
+ * claro) daba un carmesí que nadie había elegido. Aquí los rellenos suaves llevan EXACTAMENTE el color, y lo que
+ * tiene que leerse (enlaces, subrayados) baja de luz sin ganar color. Un color que ya se lee queda como estaba.
+ */
+export function acentoElegidoFiel(color: string, a: AparienciaApp): AcentoStudent {
+  const base = colorCorregido(color, a);
+  const e = estiloPorId(a.estilo);
+  const hsl = hexToHsl(color);
+  // Solo los claros: un color medio o intenso ya se reconoce al oscurecerlo.
+  if (e.oscuro || !hsl || hsl.l < 70 || base.accent === hslToHex(hsl)) return base;
+  const croma = (1 - Math.abs(hsl.l / 50 - 1)) * hsl.s;
+  const fondo = e.id === 'crema' ? '#F4F4F6' : e.background;
+  let l = hsl.l;
+  let accent = base.accent;
+  do {
+    l -= 2;
+    const s = clamp(croma / Math.max(0.01, 1 - Math.abs(l / 50 - 1)), Math.min(hsl.s, 35), hsl.s);
+    accent = hslToHex({ h: hsl.h, s, l });
+  } while (l > 5 && ((ratioContraste(accent, '#FFFFFF') ?? 0) < 4.5 || (ratioContraste(accent, fondo) ?? 0) < 4.5));
+  return { ...base, accent, accentSoft: color, accentSoftForeground: colorLegibleSobre(accent, color) };
 }
 
 /** Botones y enlaces tienen necesidades distintas: un relleno puede llevar texto oscuro. */

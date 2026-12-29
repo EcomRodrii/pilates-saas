@@ -258,3 +258,24 @@ test('un estudio que publicó antes del corte (o nunca) conserva EXACTAMENTE su 
   // Con lo elegido aplicado, sí se emite.
   assert.match(temaAppCssText('#B0306A', { estilo: 'carbon' }), /--studio-background:#.*--noche-texto:#/s);
 });
+
+test('un color de detalles claro va tal cual en los rellenos y sin volverse chillón en los textos', () => {
+  const rosa = resolverApariencia({ estilo: 'rubor', acento: '#ffdbe5' });
+  // Lo publicado antes (sin la señal) se sigue pintando igual.
+  assert.equal(acentoDe(null, rosa).accent, colorCorregido('#ffdbe5', rosa).accent);
+
+  const fiel = acentoDe(null, resolverApariencia({ estilo: 'rubor', acento: '#ffdbe5', acentoContraste: 'texto' }));
+  assert.equal(fiel.accentSoft, '#ffdbe5');
+  assert.notEqual(fiel.accent, colorCorregido('#ffdbe5', rosa).accent);
+  assert.ok(r(fiel.accent, '#FFFFFF') >= 4.5, 'texto blanco sobre el acento');
+  assert.ok(r(fiel.accentSoftForeground, fiel.accentSoft) >= 4.5, 'texto sobre el relleno');
+  const canales = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const viveza = (h: string) => Math.max(...canales(h)) - Math.min(...canales(h));
+  assert.ok(viveza(fiel.accent) < viveza(colorCorregido('#ffdbe5', rosa).accent) / 2);
+
+  // Un color que ya se lee, o uno intenso, no cambia.
+  for (const c of ['#8A3B5E', '#ff0000']) {
+    const a = resolverApariencia({ acento: c });
+    assert.deepEqual(acentoDe(null, { ...a, acentoContraste: 'texto' }), acentoDe(null, a));
+  }
+});

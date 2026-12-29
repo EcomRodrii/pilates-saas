@@ -289,6 +289,23 @@ test.describe('Apariencia de tu app', () => {
     await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
   });
 
+  test('«Entrada» del editor enseña la pantalla «Tus datos» de verdad y no escribe nada', async ({ page }) => {
+    await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
+    const marco = page.frameLocator(VISTA_PREVIA);
+    await seccion(page, 'Entrada');
+    await expect(page.getByRole('radio', { name: 'Tus datos', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(marco.locator('.st-entrada-tarjeta')).toBeVisible({ timeout: 60_000 });
+    await expect(marco.getByRole('checkbox', { name: /Acepto las condiciones/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(marco.getByRole('checkbox', { name: /Quiero recibir novedades/ })).toHaveAttribute('aria-checked', 'false');
+
+    await marco.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(marco.getByText('Es la vista previa de tu app', { exact: false })).toBeVisible();
+    const iframe = page.frames().find((f) => f.url().includes('vista=tus-datos'));
+    expect(await iframe!.evaluate(() => Object.keys(sessionStorage).length)).toBe(0);
+  });
+
   test('el modo solo mirar no usa la sesión de cliente ni resuelve una ficha', async ({ page }) => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     const alumna = await conAlumna(page);

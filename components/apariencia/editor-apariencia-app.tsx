@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import { inputCls } from '@/components/configuracion/estilos';
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
-import { colorCorregido, colorDelBoton, type AparienciaApp } from '@/lib/student/apariencia';
+import { acentoElegidoFiel, colorCorregido, colorDelBoton, type AparienciaApp } from '@/lib/student/apariencia';
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
 import { pintarBorrador } from '@/lib/apariencia/borrador-en-marco';
 import { MENSAJE_BANNER, MENSAJE_BANNER_LISTO, type BannerApp } from '@/lib/banner-app';
@@ -50,13 +50,19 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onT
   // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
   const nuevoBoton = boton && app.botonContraste === 'texto';
+  const fiel = !boton && app.acentoContraste === 'texto';
   const corregido = !nuevoBoton && !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
+  const enTextos = corregido ? (fiel ? acentoElegidoFiel(valor, app) : colorCorregido(valor, app)).accent : '';
   return (
     <>
       <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
       {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
-      {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">Se mostrará como {colorCorregido(valor, app).accent} para mantener el contraste. El valor elegido se conserva al guardar.</p>}
-      {corregido && onTalCual && <button type="button" className="text-[12px] font-medium underline underline-offset-2" onClick={onTalCual}>Usar {valor} tal cual</button>}
+      {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">
+        {fiel && acentoElegidoFiel(valor, app).accentSoft === valor
+          ? `Los rellenos van en ${valor}. Como es claro, los textos y enlaces usan ${enTextos} para que se lean.`
+          : `Se mostrará como ${enTextos} para mantener el contraste. El valor elegido se conserva al guardar.`}
+      </p>}
+      {corregido && !fiel && onTalCual && <button type="button" className="min-h-9 rounded-lg border border-input px-3 text-[12px] font-medium hover:bg-muted" onClick={onTalCual}>Usar {valor} tal cual</button>}
       {nuevoBoton && hsl && <p className="text-[12px] text-muted-foreground">Se conserva el fondo {valor}. Texto {colorDelBoton(null, app)?.accentForeground} para que se lea.</p>}
     </>
   );
@@ -66,6 +72,7 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onT
 const PANTALLAS = [
   { id: 'inicio', texto: 'Inicio', ruta: '' },
   { id: 'entrada', texto: 'Entrada', ruta: '/acceso' },
+  { id: 'datos', texto: 'Tus datos', ruta: '/acceso/registro?vista=tus-datos' },
 ] as const;
 export type PantallaId = (typeof PANTALLAS)[number]['id'];
 
@@ -96,10 +103,12 @@ function AvisoPaginaOculta() {
   );
 }
 
-export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner }: {
+export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner, fondo = '#F1F1F3' }: {
   slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
   /** El banner sin guardar; sin esta prop la app enseña el publicado. */
   banner?: BannerApp | null;
+  /** El color que se ve mientras carga el marco: el del estilo elegido, no un pantallazo blanco. */
+  fondo?: string;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [cargando, setCargando] = useState(true);
@@ -135,6 +144,8 @@ export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOc
         />
       </div>
       <MarcoIphone escala={escala} tinta="auto" indicador="auto">
+        <div className="relative" style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, background: fondo }}>
+        {cargando && <span role="status" aria-label="Cargando la vista previa" className="absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-4 border-black/10 border-t-black/40 motion-reduce:animate-none" />}
         <iframe
           key={`${recarga}-${pantalla}`}
           ref={ref}
@@ -142,9 +153,10 @@ export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOc
           name={NOMBRE_MARCO_SOLO_MIRAR}
           src={`/portal/${encodeURIComponent(slug)}${ruta}`}
           onLoad={() => { pintarBorrador(ref.current, css); setCargando(false); }}
-          className="bg-white transition-opacity duration-300"
-          style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, border: 0, opacity: cargando ? 0.35 : 1 }}
+          className="relative transition-opacity duration-300"
+          style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, border: 0, opacity: cargando ? 0 : 1 }}
         />
+        </div>
       </MarcoIphone>
       <a
         href={`/portal/${encodeURIComponent(slug)}${ruta}`}

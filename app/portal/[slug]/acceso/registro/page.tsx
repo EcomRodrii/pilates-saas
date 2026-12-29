@@ -20,6 +20,8 @@ import { CargandoEntrada, EntradaEstudio } from '@/components/student/acceso/Ent
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { AVISO_SOLO_MIRAR, enMarcoSoloMirar } from '@/lib/student/solo-mirar';
+import { useEnMarcoSoloMirar } from '@/lib/student/vista-previa-panel';
 
 /**
  * Darse de alta en el estudio (P08, 5-oct-2026). Dos cosas que de verdad son
@@ -67,11 +69,16 @@ export default function RegistroPage() {
     if (refDelEnlace) guardarReferidor(slug, refDelEnlace);
   }, [slug, refDelEnlace]);
 
+  // El editor de la app enseña ESTA pantalla (la de verdad, no un dibujo) a quien no tiene sesión. Solo dentro de su
+  // marco de «solo mirar», donde nada se escribe; fuera de él el parámetro no hace nada.
+  const soloMirar = useEnMarcoSoloMirar();
+  const muestraDelEditor = soloMirar && sp.get('vista') === 'tus-datos';
+
   // Ya es alumna de este estudio (abrió un enlace de invitación con la sesión
   // puesta): no hay datos que pedirle. `/acceso/verificar` sabe a dónde va.
   useEffect(() => {
-    if (!isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
-  }, [isLoading, autenticado, socia, r, href]);
+    if (!muestraDelEditor && !isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
+  }, [muestraDelEditor, isLoading, autenticado, socia, r, href]);
 
   // La puerta de esta pantalla avisa cuando es ELLA quien abre la sesión: ya navega
   // a su destino, y cambiarla por «Tus datos» haría parpadear un formulario. Una
@@ -87,6 +94,9 @@ export default function RegistroPage() {
   // que había sesión. Solo la primera: un corte posterior no desmonta lo que ya se está rellenando.
   const [resuelta, setResuelta] = useState(!isLoading);
   if (!isLoading && !resuelta) setResuelta(true);
+  if (muestraDelEditor) {
+    return <TusDatos viaCodigo autenticado online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => {}} email="cliente@ejemplo.com" usarOtro={() => {}} />;
+  }
   if (!resuelta || (autenticado && socia)) return <CargandoEntrada />;
 
   if (!tusDatos) {
@@ -178,6 +188,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     if (!f.acepto) e.acepto = 'Necesitamos tu consentimiento';
     if (exigeMayorDeEdad && !f.mayorDeEdad) e.mayorDeEdad = 'Este estudio es solo para mayores de 18 años';
     setErr(e); setGlobal('');
+    if (enMarcoSoloMirar()) { setGlobal(AVISO_SOLO_MIRAR); return; }
     if (Object.keys(e).length) return;
     if (!textoLegal) { setGlobal('Estamos cargando las condiciones. Inténtalo en un segundo.'); return; }
 
