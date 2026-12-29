@@ -46,7 +46,7 @@ test('un Retry-After alarga la espera, nunca la acorta', () => {
 test('el resumen dice qué tiene, sin inventar sesiones a una cuota', () => {
   assert.equal(resumenDeCompra(compra), 'Bono 8 sesiones activo · te quedan 8 clases');
   assert.equal(resumenDeCompra({ ...compra, sesionesRestantes: 1 }), 'Bono 8 sesiones activo · te queda 1 clase');
-  assert.equal(resumenDeCompra({ ...compra, plan: 'Mensual', sesionesRestantes: null, fechaFin: null }), 'Mensual activo · clases ilimitadas');
+  assert.equal(resumenDeCompra({ ...compra, plan: 'Mensual', sesionesRestantes: null, fechaFin: null, ilimitada: true }), 'Mensual activo · clases ilimitadas');
   assert.equal(resumenDeCompra(compra, () => '31 dic'), 'Bono 8 sesiones activo · te quedan 8 clases hasta el 31 dic');
 });
 
