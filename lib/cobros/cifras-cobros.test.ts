@@ -57,10 +57,11 @@ test('lo que se renueva: la baja programada no suma, y se cuentan las que hay qu
     { importe: 70, como: 'TARJETA_CADUCA' },
     { importe: 80, como: 'NO_SE_SABE' },
     { importe: 90, como: 'REMESA' },
-    { importe: 10, como: 'STRIPE_NO_DEJA' },
+    { importe: 5, como: 'STRIPE_NO_DEJA' },
+    { importe: 5, como: 'STRIPE_SIN_ACCESO' },
     { importe: 10, como: 'EN_PRUEBA' },
     { importe: 999, como: 'NO_SE_RENUEVA' },
   ]);
-  assert.deepEqual(res, { n: 8, importe: 430.5, aMano: 1, tarjetaCaduca: 1, estudioNoCobra: 2, sinDatos: 1 });
+  assert.deepEqual(res, { n: 9, importe: 430.5, aMano: 1, tarjetaCaduca: 1, estudioNoCobra: 3, sinDatos: 1 });
   assert.deepEqual(resumenProximasCuotas([]), { n: 0, importe: 0, aMano: 0, tarjetaCaduca: 0, estudioNoCobra: 0, sinDatos: 0 });
 });

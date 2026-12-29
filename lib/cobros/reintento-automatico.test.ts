@@ -94,6 +94,7 @@ test('con la cuenta parada en Stripe no se promete el reintento: se dice por qu�
     const recibo = { ...RECIBO, proximoReintento };
     const ahora = new Date('2026-10-02T12:00:00Z');
     assert.equal(motivo('NO_PUEDE', { recibo, ahora }), `No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará ${cuando}.`);
+    assert.equal(motivo('SIN_ACCESO', { recibo, ahora }), `No se cobrará solo mientras no podamos acceder a la cuenta de Stripe del estudio. Al recuperar el acceso, volverá a intentarse ${cuando}.`);
     assert.equal(motivo('EN_PRUEBA', { recibo, ahora }), `No se cobrará solo mientras los cobros estén en modo de prueba. Al quitarlo, se cobrará ${cuando}.`);
   }
   // Que Stripe no conteste, o no haberlo preguntado aún, NO es un «no»: sigue programado. Decir que no se cobrará lo

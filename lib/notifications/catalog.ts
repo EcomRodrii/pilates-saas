@@ -1098,7 +1098,8 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // Sin decir por qué: Stripe puede pedir un dato, estar revisando o haberla restringido. Se ve entrando.
   [`${EVENTOS.SISTEMA_STRIPE_NO_COBRA}#PROPIETARIO`]: {
     title: 'Stripe no deja cobrar a tu estudio',
-    body: 'Cobros automáticos sin hacer hoy: {cobros}. Entra a ver qué le pasa a tu cuenta de Stripe. Cuando esté resuelto, se cobrará solo a la mañana siguiente.',
+    // Con su fecha, no «hoy»: se lee en la campana días después, y su correo puede salir otro día si el primero se rechazó.
+    body: 'Cobros automáticos sin hacer el {fecha}: {cobros}. Entra a ver qué le pasa a tu cuenta de Stripe. Cuando esté resuelto, se cobrará solo a la mañana siguiente.',
     // Ahí se le pregunta a Stripe y se dice cuál de las tres es.
     deepLink: () => `/configuracion/payments`,
   },

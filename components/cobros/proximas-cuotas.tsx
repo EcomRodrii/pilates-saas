@@ -10,7 +10,7 @@ import { AlertTriangle, Banknote, Building2, CalendarClock, CalendarOff, CreditC
 import { useStudio } from '@/lib/studio-context';
 import { cn, formatEuro } from '@/lib/utils';
 import { diasEntre, fechaCorta } from '@/lib/clientas/textos';
-import { proximasCuotas, textoComoSeCobrara, type ComoSeCobraraLaCuota } from '@/lib/cobros/proximas-cuotas';
+import { esDelEstudio, proximasCuotas, textoComoSeCobrara, type ComoSeCobraraLaCuota } from '@/lib/cobros/proximas-cuotas';
 import { resumenProximasCuotas } from '@/lib/cobros/cifras-cobros';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { CabeceraTarjeta, Pildoras } from '@/components/dashboard/vivo';
@@ -23,6 +23,7 @@ const ICONO: Record<ComoSeCobraraLaCuota, LucideIcon> = {
   REMESA: Building2,
   A_MANO: Banknote,
   STRIPE_NO_DEJA: AlertTriangle,
+  STRIPE_SIN_ACCESO: AlertTriangle,
   EN_PRUEBA: AlertTriangle,
   NO_SE_RENUEVA: CalendarOff,
   NO_SE_SABE: HelpCircle,
@@ -67,7 +68,7 @@ export function ProximasCuotas({ datos }: { datos: DatosCobros }) {
         <ul className="divide-y divide-border">
           {cuotas.map(c => {
             const Icono = ICONO[c.como];
-            const malo = c.como === 'TARJETA_CADUCA' || c.como === 'STRIPE_NO_DEJA' || c.como === 'EN_PRUEBA';
+            const malo = c.como === 'TARJETA_CADUCA' || esDelEstudio(c.como);
             return (
               <li key={c.suscripcionId} className="grid grid-cols-1 gap-1 px-4 py-2.5 text-[13px] md:grid-cols-[minmax(0,1fr)_150px_70px_minmax(0,260px)] md:items-center md:gap-3">
                 <Link href={`/clientas/${c.socioId}`} className="truncate font-medium text-foreground hover:underline">{datos.nombreDe(c.socioId)}</Link>
@@ -128,7 +129,7 @@ export function ProximasCuotasNueva({ datos, diasIniciales = 30 }: { datos: Dato
         <ul className="mt-3 divide-y divide-border">
           {cuotas.map(c => {
             const Icono = ICONO[c.como];
-            const malo = c.como === 'TARJETA_CADUCA' || c.como === 'STRIPE_NO_DEJA' || c.como === 'EN_PRUEBA';
+            const malo = c.como === 'TARJETA_CADUCA' || esDelEstudio(c.como);
             const nombre = datos.nombreDe(c.socioId);
             const dentroDe = diasEntre(datos.hoy, c.dia);
             return (

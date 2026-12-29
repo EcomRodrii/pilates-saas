@@ -202,6 +202,18 @@ export default function Cobros() {
           </p>
         </div>
       )}
+      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago. */}
+      {datos.cobroDelEstudio === 'SIN_ACCESO' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer; lo que te paguen en mano sí puedes apuntarlo.{' '}
+            {rol === 'PROPIETARIO'
+              ? <><Link href="/configuracion?tab=conexiones#integracion-stripe" className="font-medium underline underline-offset-2">Revisa la conexión</Link>. Si ahí todo está bien, escríbenos.</>
+              : 'La conexión la revisa el propietario.'}
+          </p>
+        </div>
+      )}
 
       <DecisionesPendientes en="/cobros" />
 

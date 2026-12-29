@@ -55,15 +55,18 @@ export interface PagoGuardadoDeLaClienta {
   tarjetaExpAnio?: number | null;
 }
 
-/** Lo que contesta `/api/cobros/cobro-automatico`: lo mismo que mira la pasada antes de cobrar. */
-export type CobroDelEstudio = 'PUEDE' | 'NO_PUEDE' | 'EN_PRUEBA' | 'SIN_RESPUESTA';
+/**
+ * Lo que contesta `/api/cobros/cobro-automatico`: lo mismo que mira la pasada antes de cobrar. `SIN_ACCESO` es que
+ * Stripe contesta y nos niega esa cuenta; `SIN_RESPUESTA`, que no contesta o no se ha podido mirar (suele ser pasajero).
+ */
+export type CobroDelEstudio = 'PUEDE' | 'NO_PUEDE' | 'SIN_ACCESO' | 'EN_PRUEBA' | 'SIN_RESPUESTA';
 
 /**
  * El estudio no puede cobrar ahora con lo guardado, sea quien sea el cliente. Sin respuesta (o sin haber preguntado
  * todavía) NO es un «no»: lo programado sigue programado, y decir que no se cobrará llevaría a cobrarlo dos veces.
  */
-export function estudioNoPuedeCobrar(c: CobroDelEstudio | null | undefined): c is 'NO_PUEDE' | 'EN_PRUEBA' {
-  return c === 'NO_PUEDE' || c === 'EN_PRUEBA';
+export function estudioNoPuedeCobrar(c: CobroDelEstudio | null | undefined): c is 'NO_PUEDE' | 'SIN_ACCESO' | 'EN_PRUEBA' {
+  return c === 'NO_PUEDE' || c === 'SIN_ACCESO' || c === 'EN_PRUEBA';
 }
 
 export type ReintentoAutomatico =
@@ -127,12 +130,13 @@ export function reintentoAutomatico(p: {
   if (estudioNoPuedeCobrar(p.cobroDelEstudio)) {
     // Se dice también que se cobrará al arreglarlo: quien lo cobre a mano tiene que marcarlo.
     const despues = new Date(recibo.proximoReintento).getTime() <= ahora.getTime() ? 'a la mañana siguiente' : 'cuando le toque';
-    return {
-      tipo: 'NO_SE_COBRA_SOLO',
-      motivo: p.cobroDelEstudio === 'EN_PRUEBA'
-        ? `No se cobrará solo mientras los cobros estén en modo de prueba. Al quitarlo, se cobrará ${despues}.`
-        : `No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará ${despues}.`,
-    };
+    const motivo = {
+      EN_PRUEBA: `No se cobrará solo mientras los cobros estén en modo de prueba. Al quitarlo, se cobrará ${despues}.`,
+      NO_PUEDE: `No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará ${despues}.`,
+      // «Volverá a intentarse» y no «se cobrará»: si se conecta otra cuenta, las tarjetas guardadas en esta no sirven.
+      SIN_ACCESO: `No se cobrará solo mientras no podamos acceder a la cuenta de Stripe del estudio. Al recuperar el acceso, volverá a intentarse ${despues}.`,
+    }[p.cobroDelEstudio];
+    return { tipo: 'NO_SE_COBRA_SOLO', motivo };
   }
   return { tipo: 'SE_COBRA_SOLO', cuando, metodo: metodo.metodo };
 }

@@ -2,6 +2,12 @@ import type Stripe from 'stripe';
 
 export type EstadoCobroCuenta = 'PUEDE' | 'NO_PUEDE' | 'SIN_RESPUESTA';
 
+/**
+ * Stripe contesta, y dice que no tenemos acceso a esa cuenta (403): el estudio lo retiró y no nos enteramos, o nuestra
+ * clave no es la buena. No es un corte: no se pasa solo. Lo comparten el cobro diario y lo que promete la pantalla.
+ */
+export const stripeNiegaElAcceso = (e: unknown): boolean => (e as { statusCode?: number } | null)?.statusCode === 403;
+
 // Que el estudio tenga `stripe_account_id` no quiere decir que cobre: con el
 // onboarding de Stripe a medias (identidad o banco sin verificar) la cuenta
 // existe y `charges_enabled` sigue en false. Único sitio que lo decide; quien

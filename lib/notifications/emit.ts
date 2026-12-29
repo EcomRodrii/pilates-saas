@@ -1066,7 +1066,7 @@ export async function emitirStripeNoCobra(
   try {
     const creadas = await publish({
       type: EVENTOS.SISTEMA_STRIPE_NO_COBRA, studioId: p.studioId,
-      data: { cobros: p.cobros },
+      data: { cobros: p.cobros, fecha: fechaCortaEstudio(p.ahoraISO) },
       resource: { type: 'studio', id: p.studioId },
       dedupKey: claveStripeNoCobra(p.studioId, p.ahoraISO),
     });

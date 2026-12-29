@@ -18,7 +18,7 @@
 
 import { aCentimos, importeAdeudado, importeEnCurso, type ReciboParaCifras } from '../billing/situacion-recibo.ts';
 import { estadoVisible, type GrupoDeDeuda, type ReciboDeDeuda } from './deudas.ts';
-import type { ComoSeCobraraLaCuota } from './proximas-cuotas.ts';
+import { esDelEstudio, type ComoSeCobraraLaCuota } from './proximas-cuotas.ts';
 
 /** ¿Lo devolvió el banco o se intentó cobrar y no entró? */
 export function reciboRequiereAtencion(r: ReciboDeDeuda): boolean {
@@ -96,7 +96,7 @@ export function resumenProximasCuotas(cuotas: readonly { importe: number; como: 
     r.importe += c.importe;
     if (c.como === 'A_MANO') r.aMano += 1;
     else if (c.como === 'TARJETA_CADUCA') r.tarjetaCaduca += 1;
-    else if (c.como === 'STRIPE_NO_DEJA' || c.como === 'EN_PRUEBA') r.estudioNoCobra += 1;
+    else if (esDelEstudio(c.como)) r.estudioNoCobra += 1;
     else if (c.como === 'NO_SE_SABE') r.sinDatos += 1;
   }
   r.importe = aCentimos(r.importe);

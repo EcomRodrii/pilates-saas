@@ -97,9 +97,10 @@ test('si el estudio no puede cobrar ahora, ninguna «se cobra sola»; la tarjeta
     clienta: id => ({ activa: true, pago: id === 'caduca' ? { ...TARJETA, tarjetaExpMes: 10, tarjetaExpAnio: 2026 } : id === 'tarjeta' ? TARJETA : {} }),
   }).cuotas.map(c => [c.socioId, c.como]));
   assert.deepEqual(como('NO_PUEDE'), { tarjeta: 'STRIPE_NO_DEJA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' });
+  assert.deepEqual(como('SIN_ACCESO'), { tarjeta: 'STRIPE_SIN_ACCESO', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' });
   assert.deepEqual(como('EN_PRUEBA'), { tarjeta: 'EN_PRUEBA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' });
   for (const sinSaber of ['PUEDE', 'SIN_RESPUESTA', null, undefined] as const) {
     assert.deepEqual(como(sinSaber), { tarjeta: 'SOLA_TARJETA', caduca: 'TARJETA_CADUCA', remesa: 'REMESA', nada: 'A_MANO' }, String(sinSaber));
   }
-  for (const c of ['STRIPE_NO_DEJA', 'EN_PRUEBA'] as const) assert.match(textoComoSeCobrara(c, '1 nov'), /^No se cobrará sola mientras /);
+  for (const c of ['STRIPE_NO_DEJA', 'STRIPE_SIN_ACCESO', 'EN_PRUEBA'] as const) assert.match(textoComoSeCobrara(c, '1 nov'), /^No se cobrará sola mientras /);
 });

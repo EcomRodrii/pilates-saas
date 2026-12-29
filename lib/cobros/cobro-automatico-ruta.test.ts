@@ -53,6 +53,15 @@ test('que Stripe falle, o no haber cuenta, no es un «no»', async () => {
   assert.deepEqual(await pedir('PROPIETARIO'), [200, { estado: 'SIN_RESPUESTA' }]);
 });
 
+test('que Stripe nos niegue la cuenta (403) no es un corte: se dice aparte; cualquier otro error, no', async () => {
+  const Stripe = (await import('stripe')).default;
+  const falla = (statusCode: number, code?: string) => { respuesta = async () => { throw Stripe.errors.StripeError.generate({ type: 'invalid_request_error', statusCode, code } as never); }; };
+  falla(403, 'account_invalid');
+  assert.deepEqual(await pedir('PROPIETARIO'), [200, { estado: 'SIN_ACCESO' }]);
+  assert.deepEqual(await pedir('RECEPCION'), [200, { estado: 'SIN_ACCESO' }]);
+  for (const otro of [401, 404, 429, 500, 503]) { falla(otro); assert.deepEqual(await pedir('PROPIETARIO'), [200, { estado: 'SIN_RESPUESTA' }], String(otro)); }
+});
+
 test('en modo de prueba no se cobra nada: se dice, sin preguntar a Stripe', async () => {
   assert.deepEqual(await pedir('PROPIETARIO', 'studio-1'), [200, { estado: 'EN_PRUEBA' }]);
   assert.deepEqual(consultadas, []);
@@ -75,4 +84,14 @@ test('la pantalla de Cobros usa esa respuesta en las etiquetas, en el botón de 
   assert.match(hook, /estudioNoCobra: estudioNoPuedeCobrar\(cobroDelEstudio\)/);
   assert.match(hook, /reintentoAutomatico\(\{[\s\S]*?cobroDelEstudio, clienta/);
   assert.match(readFileSync('components/cobros/proximas-cuotas.tsx', 'utf8'), /cobroDelEstudio: datos\.cobroDelEstudio/);
+});
+
+test('cada estado de la cuenta tiene su aviso arriba; el del 403 lleva a revisar la conexión y no habla de impago ni culpa a nadie', () => {
+  const pagina = readFileSync('app/(dashboard)/cobros/page.tsx', 'utf8');
+  const aviso = (estado: string) => pagina.split(`datos.cobroDelEstudio === '${estado}' && (`)[1]?.split('\n      )}')[0] ?? '';
+  assert.match(aviso('NO_PUEDE'), /Stripe no deja cobrar a la cuenta/);
+  assert.match(aviso('SIN_ACCESO'), /Ahora no podemos acceder a la cuenta de Stripe del estudio/);
+  assert.match(aviso('SIN_ACCESO'), /tab=conexiones#integracion-stripe/);
+  assert.doesNotMatch(aviso('SIN_ACCESO'), /impag|deuda|suspend|bloquea|desconectad|has retirado/i);
+  assert.equal(aviso('SIN_RESPUESTA'), '', 'un corte pasajero no enseña nada');
 });

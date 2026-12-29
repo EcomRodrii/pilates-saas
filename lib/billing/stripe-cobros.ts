@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
-import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
+import { estadoCobroCuenta, stripeNiegaElAcceso } from '@/lib/billing/cuenta-puede-cobrar';
 import { marcarPendienteConfirmar } from '@/lib/billing/confirmacion-pago';
 import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
 import { penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
@@ -206,7 +206,7 @@ export async function cobrarReciboOffSession(params: {
   // se desconectó, el cargo fallaría con un error críptico; mejor avisar claro.
   let sinAcceso = false;
   const cobro = await estadoCobroCuenta(stripe, studio.stripe_account_id, {
-    siFalla: e => { sinAcceso = (e as { statusCode?: number } | null)?.statusCode === 403; },
+    siFalla: e => { sinAcceso = stripeNiegaElAcceso(e); },
   });
   if (cobro === 'NO_PUEDE') {
     return {

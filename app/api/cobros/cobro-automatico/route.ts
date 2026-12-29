@@ -3,7 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
+import { estadoCobroCuenta, stripeNiegaElAcceso } from '@/lib/billing/cuenta-puede-cobrar';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { stripeServidor, TIMEOUT_STRIPE_MS } from '@/lib/opening/servidor';
@@ -36,5 +36,7 @@ export async function GET(req: NextRequest) {
   const cuenta = studio?.stripe_account_id as string | null | undefined;
   const stripe = stripeServidor();
   if (!cuenta || !stripe || !comprobarModoStripe().puedeCobrar) return responder('SIN_RESPUESTA');
-  return responder(await estadoCobroCuenta(stripe, cuenta, { timeoutMs: TIMEOUT_STRIPE_MS }));
+  let sinAcceso = false;
+  const estado = await estadoCobroCuenta(stripe, cuenta, { timeoutMs: TIMEOUT_STRIPE_MS, siFalla: e => { sinAcceso = stripeNiegaElAcceso(e); } });
+  return responder(sinAcceso ? 'SIN_ACCESO' : estado);
 }
