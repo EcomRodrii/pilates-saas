@@ -1757,12 +1757,18 @@ async function procesarEvento(
           });
           return NextResponse.json({ error: 'Cuenta Connect no reconocida' }, { status: 403 });
         }
-        const resultado = await procesarReembolsoVentaPos(admin, {
-          studioId, paymentIntentId: pi.id,
-          charge: { id: charge.id, refunded: charge.refunded === true, amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null },
-          fuente: 'webhook',
-        });
-        if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
+        // `charge.refunded` llega también con el reembolso `pending`, que puede fallar: entonces no se apunta nada y se
+        // hace con `charge.refund.updated` cuando salga (o con la conciliación nocturna).
+        const confirmados = event.account ? await reembolsosDelCargoConfirmados(stripe, charge.id, event.account) : true;
+        if (confirmados === null) return NextResponse.json({ error: 'No se pudo comprobar el reembolso' }, { status: 500 });
+        if (confirmados) {
+          const resultado = await procesarReembolsoVentaPos(admin, {
+            studioId, paymentIntentId: pi.id,
+            charge: { id: charge.id, refunded: charge.refunded === true, amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null },
+            fuente: 'webhook',
+          });
+          if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
+        }
       }
     }
   }
@@ -1878,6 +1884,28 @@ async function procesarEvento(
       const pi = await recuperarPaymentIntent(stripe, piId, event, 'reembolso-perdido');
       if (!pi) return NextResponse.json({ error: 'No se pudo recuperar el PaymentIntent' }, { status: 500 });
       const reciboId = pi.metadata?.reciboId;
+      if (ORIGENES_POS.has(pi.metadata?.origen ?? '')) {
+        const admin = getSupabaseAdmin();
+        if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
+        const studioId = await studioDeCuentaConnect(admin, event.account);
+        if (!studioId) return NextResponse.json({ error: 'Cuenta Connect no reconocida' }, { status: 403 });
+        let charge: Stripe.Charge;
+        try {
+          charge = await stripe.charges.retrieve(chargeId, {}, { stripeAccount: event.account });
+        } catch {
+          return NextResponse.json({ error: 'No se pudo recuperar el cargo' }, { status: 500 });
+        }
+        const confirmados = await reembolsosDelCargoConfirmados(stripe, charge.id, event.account);
+        if (confirmados === null) return NextResponse.json({ error: 'No se pudo comprobar el reembolso' }, { status: 500 });
+        if (confirmados) {
+          const resultado = await procesarReembolsoVentaPos(admin, {
+            studioId, paymentIntentId: piId,
+            charge: { id: charge.id, refunded: charge.refunded === true, amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null },
+            fuente: 'webhook',
+          });
+          if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
+        }
+      }
       if (reciboId && ORIGENES_CON_RECIBO.has(pi.metadata?.origen ?? '') && esReciboDePagoOnline(reciboId)) {
         const admin = getSupabaseAdmin();
         if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
@@ -2148,7 +2176,7 @@ async function procesarEvento(
           }
         }
         const { data: venta } = await admin.from('ventas_pos')
-          .select('id, devuelta_en, recibo_id').eq('studio_id', studioId).eq('stripe_payment_intent_id', piId).maybeSingle();
+          .select('id, devuelta_en, recibo_id, importe_devuelto').eq('studio_id', studioId).eq('stripe_payment_intent_id', piId).maybeSingle();
         if (!venta) {
           Sentry.captureMessage('[stripe webhook] refund fallido de venta POS sin venta asociada', {
             level: 'warning', extra: { paymentIntentId: piId, studioId },
@@ -2160,7 +2188,9 @@ async function procesarEvento(
         const totalCentimosPos = chargePos.amount ?? 0;
         const sigueTotalmenteDevueltoPos = chargePos.refunded === true
           || (totalCentimosPos > 0 && acumuladoCentimosPos >= totalCentimosPos);
-        if (venta.devuelta_en && !sigueTotalmenteDevueltoPos) {
+        // También un parcial: si el acumulado apuntado supera lo que Stripe tiene devuelto, se baja.
+        const sobra = Math.round(Number(venta.importe_devuelto ?? 0) * 100) > acumuladoCentimosPos;
+        if ((venta.devuelta_en || sobra) && !sigueTotalmenteDevueltoPos) {
           const { error } = await admin.from('ventas_pos')
             .update({ devuelta_en: null, importe_devuelto: acumuladoCentimosPos / 100 })
             .eq('id', venta.id).eq('studio_id', studioId);
@@ -2176,6 +2206,40 @@ async function procesarEvento(
           if (venta.recibo_id) {
             await seguirCreditosAlRecibo(admin, { studioId, reciboId: venta.recibo_id as string });
           }
+        }
+      }
+    }
+  }
+
+  // Caja: mientras había un reembolso pendiente no se apuntó nada de la venta. Si ese acaba fallando o anulado, los que
+  // sí salieron se apuntan ahora (va DESPUÉS de deshacer lo que sobrara). Idempotente y solo sube.
+  if (event.type === 'refund.failed' || event.type === 'charge.refund.updated') {
+    const refund = event.data.object as Stripe.Refund;
+    const piId = typeof refund.payment_intent === 'string' ? refund.payment_intent : refund.payment_intent?.id;
+    const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+    if ((refund.status === 'failed' || refund.status === 'canceled') && piId && chargeId && event.account) {
+      const pi = await recuperarPaymentIntent(stripe, piId, event, 'reembolso-perdido');
+      if (!pi) return NextResponse.json({ error: 'No se pudo recuperar el PaymentIntent' }, { status: 500 });
+      if (ORIGENES_POS.has(pi.metadata?.origen ?? '')) {
+        const admin = getSupabaseAdmin();
+        if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
+        const studioId = await studioDeCuentaConnect(admin, event.account);
+        if (!studioId) return NextResponse.json({ error: 'Cuenta Connect no reconocida' }, { status: 403 });
+        let charge: Stripe.Charge;
+        try {
+          charge = await stripe.charges.retrieve(chargeId, {}, { stripeAccount: event.account });
+        } catch {
+          return NextResponse.json({ error: 'No se pudo recuperar el cargo' }, { status: 500 });
+        }
+        const confirmados = await reembolsosDelCargoConfirmados(stripe, charge.id, event.account);
+        if (confirmados === null) return NextResponse.json({ error: 'No se pudo comprobar el reembolso' }, { status: 500 });
+        if (confirmados && (charge.amount_refunded ?? 0) > 0) {
+          const resultado = await procesarReembolsoVentaPos(admin, {
+            studioId, paymentIntentId: piId,
+            charge: { id: charge.id, refunded: charge.refunded === true, amount: charge.amount ?? null, amountRefunded: charge.amount_refunded ?? null },
+            fuente: 'webhook',
+          });
+          if (!resultado.ok) return NextResponse.json({ error: 'Fallo al registrar la devolución de la venta POS' }, { status: 500 });
         }
       }
     }

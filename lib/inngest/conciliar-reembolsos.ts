@@ -287,6 +287,9 @@ async function conciliarRefundsPosEstudio(
 
     if (!ORIGENES_POS.has(pi.metadata?.origen ?? '')) continue;
 
+    // `amount_refunded` cuenta también los pendientes: con alguno sin confirmar, se deja para la siguiente pasada.
+    if (await reembolsosDelCargoConfirmados(stripe, charge.id, studio.stripe_account_id) !== true) continue;
+
     const resultado = await procesarReembolsoVentaPos(admin, {
       studioId: studio.id, paymentIntentId: piId,
       charge: {
