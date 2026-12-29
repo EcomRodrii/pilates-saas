@@ -40,3 +40,20 @@ begin
   end loop;
 end
 $patch$;
+
+-- La fecha la escribe solo el servidor: la política de UPDATE deja al personal tocar la fila, y adelantarla o
+-- borrarla desde el navegador daría acceso antes de lo vendido.
+create or replace function public.suscripciones_derechos_solo_servidor()
+returns trigger language plpgsql set search_path = ''
+as $function$
+begin
+  if current_user in ('authenticated', 'anon') and new.derechos_desde is distinct from old.derechos_desde then
+    raise exception 'SUSCRIPCION_SOLO_SERVIDOR' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.suscripciones_derechos_solo_servidor() from public, anon, authenticated;
+drop trigger if exists trg_suscripciones_derechos_solo_servidor on public.suscripciones;
+create trigger trg_suscripciones_derechos_solo_servidor before update of derechos_desde on public.suscripciones
+  for each row execute function public.suscripciones_derechos_solo_servidor();

@@ -572,7 +572,7 @@ async function entregar(
     sesiones_restantes: plan.sesiones ?? null,
     stripe_subscription_id: null,
   });
-  if (errSus && errSus.code !== YA_EXISTIA && errSus.message.includes('CUOTA_YA_ACTIVA')) {
+  if (errSus && errSus.code !== YA_EXISTIA && /CUOTA_YA_ACTIVA|CUOTA_SIN_EMPEZAR/.test(errSus.message)) {
     // Una sola cuota mensual (migr. 20261220203152): lo cobrado no se pierde ni se reintenta en bucle.
     const { error: errSoltar } = await admin.rpc('tarifa_altas_soltar_entrega_rechazada', { p_ref: compra.sessionId, p_suscripcion_id: ids.suscripcionId });
     if (errSoltar) console.error('[entregarPlanComprado] soltar plaza', errSoltar.message);

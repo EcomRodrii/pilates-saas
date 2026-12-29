@@ -14,12 +14,30 @@ alter table public.planes_tarifa add constraint planes_tarifa_inicio_servicio_ch
 comment on column public.planes_tarifa.inicio_servicio is
   'Venta anticipada: primer día de servicio de quien compre antes. NULL = empieza el día de la compra.';
 
--- Por cualquier canal (panel, Caja, cambio de plan): antes del inicio, una cuota de esta tarifa solo nace con sus
--- derechos aplazados. Hoy solo la compra online la crea así; el resto se rechaza en vez de dar acceso ya.
+-- ALCANCE: solo la PRIMERA contratación anticipada. Renovar por adelantado una cuota en curso es otra cosa, va por su
+-- propio camino y aquí no se cambia.
+-- Por cualquier canal y también al cambiar de plan:
+--   · antes del inicio, una cuota de esta tarifa solo nace con sus derechos aplazados (hoy, solo la compra online);
+--   · una cuota comprada y sin empezar no se cambia por otra que dé acceso antes, ni cambia de plan: eso se saltaría
+--     la fecha vendida y la plaza apartada. Cancelarla sigue como siempre.
 create or replace function public.suscripciones_inicio_servicio_trg()
 returns trigger language plpgsql security definer set search_path to 'public', 'pg_temp'
 as $function$
 begin
+  -- Un reintento del webhook reinserta un id ya entregado: que conteste la clave primaria, no una regla de aquí.
+  if tg_op = 'INSERT' and exists (select 1 from public.suscripciones s where s.id = new.id) then return new; end if;
+  if tg_op = 'UPDATE' then
+    if new.plan_id is not distinct from old.plan_id then return new; end if;
+    if old.derechos_desde > public.hoy_estudio() then raise exception 'CUOTA_SIN_EMPEZAR'; end if;
+  elsif new.estado in ('ACTIVA', 'PAUSADA')
+    and exists (select 1 from public.planes_tarifa p
+                 where p.id = new.plan_id and p.studio_id = new.studio_id and p.tipo = 'MENSUAL')
+    and exists (select 1 from public.suscripciones s
+                 where s.socio_id = new.socio_id and s.studio_id = new.studio_id and s.id <> new.id
+                   and s.estado in ('ACTIVA', 'PAUSADA') and s.derechos_desde > public.hoy_estudio()
+                   and (new.derechos_desde is null or new.derechos_desde < s.derechos_desde)) then
+    raise exception 'CUOTA_SIN_EMPEZAR';
+  end if;
   if new.estado in ('ACTIVA', 'PAUSADA') and new.derechos_desde is null and exists (
        select 1 from public.planes_tarifa p
         where p.id = new.plan_id and p.studio_id = new.studio_id and p.inicio_servicio > public.hoy_estudio()) then
@@ -30,8 +48,27 @@ end;
 $function$;
 revoke all on function public.suscripciones_inicio_servicio_trg() from public, anon, authenticated;
 drop trigger if exists trg_suscripciones_inicio_servicio on public.suscripciones;
-create trigger trg_suscripciones_inicio_servicio before insert on public.suscripciones
+create trigger trg_suscripciones_inicio_servicio before insert or update of plan_id on public.suscripciones
   for each row execute function public.suscripciones_inicio_servicio_trg();
+
+-- `asignar_plan_completo` da de baja la anterior ANTES de crear la nueva, así que el trigger ya no la vería.
+do $cambio$
+declare
+  v_def text := pg_get_functiondef('public.asignar_plan_completo(text,text,jsonb,jsonb,text,text,text[],jsonb)'::regprocedure);
+  c_ancla constant text := E'  if cardinality(v_cancelar) > 0 then\n';
+  c_guarda constant text := E'  if exists (select 1 from public.suscripciones s\n'
+    || E'              where s.id = any(v_cancelar) and s.studio_id = p_studio_id and s.derechos_desde > public.hoy_estudio()) then\n'
+    || E'    raise exception ''CUOTA_SIN_EMPEZAR'' using errcode = ''P0001'';\n  end if;\n';
+  v_veces int;
+begin
+  if position('CUOTA_SIN_EMPEZAR' in v_def) > 0 then return; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_ancla, ''))) / length(c_ancla);
+  if v_veces <> 1 then
+    raise exception 'parche de asignar_plan_completo: se esperaba 1 coincidencia y hay %', v_veces;
+  end if;
+  execute replace(v_def, c_ancla, c_guarda || c_ancla);
+end
+$cambio$;
 
 -- La venta anticipada va en una tarifa SIN historial: en una ya usada, reactivar, restaurar o importar esas cuotas
 -- chocaría con el cerrojo de arriba, y su aforo se contaría desde el inicio futuro aunque den acceso hoy.

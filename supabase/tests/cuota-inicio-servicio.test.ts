@@ -23,7 +23,7 @@ async function conEstudio(cuerpo: (studio: StudioFixture, socio: string) => Prom
     // Ventas y recibos no caen con el estudio (`on delete restrict`): primero las líneas.
     const ventas = ((await admin.from('ventas_pos').select('id').eq('studio_id', studio.studioId)).data ?? []).map((v) => v.id as string);
     if (ventas.length) await admin.from('ventas_pos_lineas').delete().in('venta_id', ventas);
-    for (const t of ['ventas_pos', 'reservas', 'recibos', 'suscripciones', 'planes_tarifa', 'socios']) await admin.from(t).delete().eq('studio_id', studio.studioId);
+    for (const t of ['ventas_pos', 'plazas_fijas', 'reservas', 'recibos', 'suscripciones', 'planes_tarifa', 'socios']) await admin.from(t).delete().eq('studio_id', studio.studioId);
     await limpiarFixtures(admin, [studio]);
   }
 }
@@ -143,4 +143,93 @@ test('cuota sin empezar y bono vigente: la clase se descuenta del bono; sin bono
   const r = await reservar(await clase(4));
   assert.equal(r.error, null, r.error?.message);
   assert.equal((await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono).single()).data?.sesiones_restantes, 1);
+}));
+
+/** Cuota comprada y sin empezar (como la deja la compra online) y otra tarifa a la que intentar cambiar. */
+async function comprada(studio: StudioFixture, socio: string) {
+  const inicio = dia(30);
+  const planId = await cuota(studio.studioId, { inicio_servicio: inicio });
+  const otro = await cuota(studio.studioId, { precio: 59 });
+  const susId = await alta('suscripciones', {
+    id: unico('sus'), studio_id: studio.studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA',
+    fecha_inicio: inicio, fecha_fin: dia(43), derechos_desde: inicio,
+  });
+  const intacta = async () => {
+    const { data } = await admin.from('suscripciones').select('id, plan_id, estado, derechos_desde').eq('socio_id', socio);
+    assert.deepEqual(data, [{ id: susId, plan_id: planId, estado: 'ACTIVA', derechos_desde: inicio }]);
+  };
+  return { planId, otro, susId, inicio, intacta };
+}
+
+test('el navegador no puede adelantar ni borrar la fecha de derechos', () => conEstudio(async (studio, socio) => {
+  const { susId, intacta } = await comprada(studio, socio);
+  for (const derechos_desde of [null, dia(0), dia(60)]) {
+    const r = await studio.comoPropietaria.from('suscripciones').update({ derechos_desde }).eq('id', susId);
+    assert.equal(r.error?.code, '42501', r.error?.message);
+    assert.match(r.error?.message ?? '', /SUSCRIPCION_SOLO_SERVIDOR/);
+  }
+  await intacta();
+}));
+
+test('una cuota sin empezar no se cambia de plan por ningún camino', () => conEstudio(async (studio, socio) => {
+  const { otro, susId, intacta } = await comprada(studio, socio);
+  const cambio = {
+    p_studio_id: studio.studioId, p_socio_id: socio, p_sus_actual_id: susId, p_plan_nuevo_id: otro,
+    p_hoy: dia(0), p_fecha_fin_esperada: dia(43),
+  };
+  const nueva = unico('sus');
+  const intentos = {
+    'al renovar': () => admin.rpc('cambiar_cuota_al_renovar', cambio),
+    'con diferencia': () => admin.rpc('cambiar_cuota_con_diferencia', { ...cambio, p_importe: 10, p_concepto: 'Diferencia' }),
+    'asignar desde la ficha': () => admin.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio,
+      p_suscripcion: { id: nueva, studio_id: studio.studioId, socio_id: socio, plan_id: otro, estado: 'ACTIVA', fecha_inicio: dia(0), es_cortesia: true },
+      p_recibo_cuota: null, p_matricula: 'NO', p_matricula_recibo_id: null, p_cancelar: [susId],
+      p_auditoria: { tabla: 'suscripciones', fila_id: nueva, studio_id: studio.studioId, socio_id: socio, operacion: 'INSERT', contexto: { accion: 'PRUEBA' } },
+    }),
+    'escribiendo el plan': () => admin.from('suscripciones').update({ plan_id: otro }).eq('id', susId),
+  };
+  for (const [camino, intento] of Object.entries(intentos)) {
+    const r = await intento();
+    assert.match(r.error?.message ?? '', /CUOTA_SIN_EMPEZAR/, camino);
+    await intacta();
+  }
+  // Otra mensual no nace delante de la comprada, y reintentar la ya entregada sigue contestando «ya existía».
+  const otra = { studio_id: studio.studioId, socio_id: socio, estado: 'ACTIVA', fecha_inicio: dia(0) };
+  assert.match((await admin.from('suscripciones').insert({ ...otra, id: unico('sus'), plan_id: otro })).error?.message ?? '', /CUOTA_SIN_EMPEZAR/);
+  assert.equal((await admin.from('suscripciones').insert({ ...otra, id: susId, plan_id: otro })).error?.code, '23505');
+  await intacta();
+  // Cancelarla sigue como siempre.
+  assert.equal((await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId)).error, null);
+}));
+
+// La plaza fija sin confirmar retiene la fila de la clienta (clave foránea): el cambio de plan espera y, al entrar, se
+// rechaza igual. La plaza queda dada con la cuota comprada.
+test('cambiar de plan mientras se le da una plaza fija: el cambio no entra', () => conEstudio(async (studio, socio) => {
+  const { otro, susId, inicio, intacta } = await comprada(studio, socio);
+  const studioId = studio.studioId;
+  const tipo = await alta('tipos_clase', { id: unico('tipo'), studio_id: studioId, nombre: 'Reformer' });
+  const sala = await alta('salas', { id: unico('sala'), studio_id: studioId, nombre: 'Sala' });
+  const fila = {
+    id: unico('pf'), studio_id: studioId, socio_id: socio, dia_semana: 1, hora_inicio: '10:00', sala_id: sala,
+    tipo_clase_id: tipo, vigencia_desde: inicio,
+  };
+  const [a, b] = [sqlLocal(), sqlLocal()];
+  try {
+    type Sql = typeof a;
+    const [{ pid }] = await b`select pg_backend_pid() as pid`;
+    let segunda!: Promise<string>;
+    await a.begin(async (t) => {
+      const tx = t as unknown as Sql;
+      await tx`select dar_plaza_fija_con_cupo(${studioId}, ${a.json(fila)}, ${5})`;
+      segunda = b`select cambiar_cuota_al_renovar(${studioId}, ${socio}, ${susId}, ${otro}, ${dia(0)}, ${dia(43)})`
+        .then(() => 'entró', (e: Error) => e.message);
+      await hastaQueEspere(pid);
+    });
+    assert.match(await segunda, /CUOTA_SIN_EMPEZAR/);
+    await intacta();
+    assert.equal((await admin.from('plazas_fijas').select('id').eq('studio_id', studioId)).data?.length, 1);
+  } finally {
+    await Promise.all([a.end(), b.end()]);
+  }
 }));
