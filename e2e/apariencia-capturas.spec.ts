@@ -1,5 +1,8 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Route } from '@playwright/test';
 import { SLUG, sembrarSociaCompleta } from './socia-completa';
+import { montar, ir } from './panel-sembrado';
+import { DEFAULT_THEME } from '../lib/theme-schema';
+import { resolveBloquesPantalla } from '../lib/portal-home-bloques';
 
 // Capturas de la app completa con el tema PUBLICADO que pinta el servidor (el `<style>` del layout, como en
 // producción): Crema de serie y Carbón (slug `tentare-carbon`, lib/studio-seo.ts). En Carbón además se mide el
@@ -76,3 +79,81 @@ for (const tema of TEMAS) {
     });
   }
 }
+
+// El editor de verdad (el panel compilado, con la app real en la vista previa) en sus tres modos, con el panel en claro
+// y en oscuro, sobre un estudio con color y tipografía propios. De paso comprueba que abrirlo no marca cambios y que
+// añadir un banner publica solo el banner.
+const TEMA_PROPIO = {
+  ...DEFAULT_THEME, primary: '#8A3B5E', appAlumnaServidor: 1 as const,
+  appAlumna: { estilo: 'rubor', tipografia: 'serena', marca: 'fiel', boton: 'marca', encuadre: 'arriba' },
+  reservarTitular: 'Reserva tu clase',
+};
+const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(cuerpo) });
+
+test.describe('editor', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const modo of ['claro', 'oscuro'] as const) {
+    test(`editor en tres modos · ${modo}`, async ({ page }) => {
+      const envios: { campos: Record<string, unknown> }[] = [];
+      await montar(page);
+      await page.addInitScript((oscuro) => localStorage.setItem('panel-dark-mode', oscuro), modo === 'oscuro' ? '1' : '0');
+      await page.route('**/rest/v1/studios**', (r) => json(r, {
+        id: 'studio-test', nombre: 'Pilates Centro', slug: 'pilates-centro', owner_auth_user_id: 'auth-e2e-duena',
+        plan: 'ESTUDIO', subscription_status: 'active', moneda: 'EUR', iva_por_defecto: 21,
+      }));
+      await page.route('**/api/estudio/interruptores**', (r) => json(r, { panelNuevo: true, shellNuevo: true, editorWeb: true }));
+      await page.route((u) => u.pathname === '/api/theme', (r) => json(r, TEMA_PROPIO));
+      await page.route((u) => u.pathname === '/api/theme/publish', (r) => {
+        const cuerpo = r.request().postDataJSON() as { campos: Record<string, unknown> };
+        envios.push(cuerpo);
+        return json(r, { ...TEMA_PROPIO, ...cuerpo.campos });
+      });
+      const bloques = resolveBloquesPantalla(null, 'reservar').publicado;
+      await page.route('**/api/portal-bloques**', (r) => json(r, bloques));
+
+      const foto = (nombre: string) => page.screenshot({ path: `${process.env.CAPTURAS}/editor-${modo}-${nombre}.png` });
+      const seccion = (nombre: string) => page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+      const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
+      const guardar = editor.getByRole('button', { name: 'Guardar', exact: true });
+      const marco = page.frameLocator('iframe[title="Vista previa de la app de tus clientes"]');
+
+      await ir(page, 'configuracion/editor-web?pagina=app');
+      await expect(marco.locator('.student-app').first()).toBeVisible({ timeout: 90_000 });
+      await page.waitForTimeout(3_000);
+      // Abrirlo no cambia nada de lo que el estudio ya tenía.
+      await expect(guardar).toBeDisabled();
+      await foto('1-app-estilo');
+      await seccion('Colores');
+      await foto('2-app-colores');
+      await seccion('Tipografía');
+      await foto('3-app-tipografia');
+      await seccion('Banner');
+      await page.getByRole('button', { name: 'Añadir banner' }).click();
+      await page.getByLabel('Título del banner').fill('Semana de puertas abiertas');
+      await page.getByLabel('Texto', { exact: true }).fill('Ven a probar una clase con nosotras.');
+      await expect(marco.getByTestId('banner-inicio')).toContainText('Semana de puertas abiertas');
+      await page.waitForTimeout(1_000);
+      await foto('4-app-banner-borrador');
+      await guardar.click();
+      await expect.poll(() => envios.length).toBe(1);
+      expect(Object.keys(envios[0].campos)).toEqual(['appBanner']);
+      await expect(guardar).toBeDisabled();
+      await foto('5-app-banner-publicado');
+
+      const selector = editor.getByRole('combobox', { name: 'Página que editas' });
+      await selector.selectOption('widgets');
+      await expect(editor.locator('#widgets')).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(3_000);
+      await foto('6-widgets');
+      await selector.selectOption('reservas');
+      await expect(page.locator('iframe[title="Vista previa de la página de reservas"]')).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(5_000);
+      await foto('7-pagina-de-reservas');
+      await selector.selectOption('app');
+      await seccion('Banner');
+      await expect(page.getByLabel('Título del banner')).toHaveValue('Semana de puertas abiertas');
+      expect(envios.length).toBe(1);
+    });
+  }
+});
