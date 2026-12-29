@@ -13,14 +13,15 @@
 // - «Escanear QR» (si el estudio usa el control de acceso): la cámara encima de la lista, contra esta clase.
 //   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CalendarClock, CalendarX, Check, Ellipsis, Minus, QrCode, X } from 'lucide-react';
+import { CalendarClock, CalendarX, Check, Ellipsis, Minus, Pencil, QrCode, X } from 'lucide-react';
 import { useRouter } from './enlace';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { HojaAcciones, type AccionHoja } from './hojas';
-import { Abriendo, Cabecera, cuandoEs, Pantalla, Vacio } from './piezas';
+import { Abriendo, Cabecera, cuandoEs, EtiquetaEstado, Pantalla, Vacio } from './piezas';
+import { estadoClase } from '@/lib/gestion/agenda-reglas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { HojaAforo } from './HojaAforo';
@@ -43,6 +44,7 @@ import {
   type EstadoFila,
 } from '@/lib/asistencia/lista-clase';
 import { horaEnZona, puedePasarLista, ventanaLista, type AlumnaEnLista, type ListaDeClase } from '@/lib/student/agenda-instructora';
+import { fechaCorta } from '@/lib/student/formato';
 
 const TEXTO_ACCION: Record<AccionLista, string> = {
   asistio: 'Ha venido',
@@ -55,7 +57,8 @@ export function ListaClase() {
   const { id: sesionId } = useParams<{ id: string }>();
   const { sesion, alCaducar } = useManager();
   const router = useRouter();
-  const ahora = useAhora();
+  // Cada 5 s: el estado de la clase cambia de tramo sin refrescar.
+  const ahora = useAhora(5_000);
   const enLinea = useEnLinea();
   const equipo = sesion.capacidades.equipo;
   const actor = equipo ? 'equipo' as const : 'instructora' as const;
@@ -64,6 +67,9 @@ export function ListaClase() {
   const [escaner, setEscaner] = useState(false);
   const [mover, setMover] = useState(false);
   const [aforo, setAforo] = useState(false);
+  const [editar, setEditar] = useState(false);
+  const [tipoNoSeCambia, setTipoNoSeCambia] = useState(false);
+  const quienLaDa = useRef<{ abrir: () => void }>(null);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
@@ -110,6 +116,7 @@ export function ListaClase() {
 
   const { clase } = data;
   const terminada = ahora > Date.parse(clase.fin);
+  const tramo = estadoClase(clase, ahora);
   const puedeMarcar = abierta && enLinea;
   const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
@@ -201,6 +208,7 @@ export function ListaClase() {
           </>
         ) : null}
       />
+      <div><EtiquetaEstado estado={tramo} /></div>
       {puedeCompletar && (
         <button type="button" className="gm-boton gm-ancho" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación
@@ -209,10 +217,30 @@ export function ListaClase() {
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
-      {puedeMover && clase.aforo != null && (
-        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setAforo(true)}>
-          Aforo: {clase.aforo} {clase.aforo === 1 ? 'plaza' : 'plazas'} · Cambiar
+      {puedeMover && (
+        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
+          <Pencil aria-hidden size={18} />
+          Editar clase
         </button>
+      )}
+      {equipo && (tramo === 'en-curso' || tramo === 'finalizada') && (
+        <p className="gm-aviso" role="status" data-testid="clase-sin-cambios">
+          {tramo === 'finalizada' ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
+        </p>
+      )}
+      {equipo && data.proximas && (
+        <section aria-label="Próximas de esta serie" className="gm-seccion">
+          <p className="gm-nota">Es de una serie. Puedes cambiar las próximas, una a una:</p>
+          <ul className="gm-lista">
+            {data.proximas.map((c) => (
+              <li key={c.id}>
+                <button type="button" className="gm-fila gm-fila-boton" onClick={() => router.push(`/manager/clase/${c.id}`, { transitionTypes: EMPUJE })}>
+                  <span className="gm-fila-centro"><span className="gm-fila-titulo">{fechaCorta(c.fecha)} · {c.hora}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {puedeEscanear && (
         <button type="button" className="gm-boton gm-ancho" onClick={() => setEscaner(true)}>
@@ -313,6 +341,7 @@ export function ListaClase() {
 
       {puedeMover && (
         <QuienLaDa
+          ref={quienLaDa}
           key={data.instructora?.id}
           sesionId={sesionId}
           clase={`${clase.tipo}, ${sub.toLowerCase()}`}
@@ -355,8 +384,39 @@ export function ListaClase() {
       )}
 
       {equipo && (
+        <HojaAcciones
+          abierta={editar}
+          titulo="Editar clase"
+          sub={clase.serie ? `Solo esta clase (${sub.toLowerCase()}). La serie se edita desde el panel en el ordenador.` : `${clase.tipo} · ${sub}`}
+          alCerrar={() => setEditar(false)}
+          acciones={[
+            { texto: 'Día, hora, duración y sala', alElegir: () => setMover(true) },
+            { texto: 'Tipo de clase', alElegir: () => setTipoNoSeCambia(true) },
+            ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
+            ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
+          ]}
+        />
+      )}
+
+      {/* Desactivado: el tipo decide con qué bono se paga y no hay forma de ver un pago a medias de esta clase. */}
+      {equipo && (
+        <HojaAcciones
+          confirmar
+          abierta={tipoNoSeCambia}
+          titulo="El tipo no se cambia desde el móvil"
+          sub="El tipo decide con qué bono se paga y puede haber un pago a medias. Por ahora, si la clase no tiene reservas, cancélala y crea otra."
+          textoCerrar="Entendido"
+          alCerrar={() => setTipoNoSeCambia(false)}
+          acciones={[]}
+        />
+      )}
+
+      {equipo && (
         <HojaClase
-          modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
+          modo={mover ? {
+            tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora,
+            duracionMin: Math.round((Date.parse(clase.fin) - Date.parse(clase.inicio)) / 60_000), serie: clase.serie,
+          } : null}
           alCerrar={() => setMover(false)}
           alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
         />

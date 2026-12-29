@@ -5,7 +5,7 @@
 // Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
 import { useEffect, useState } from 'react';
-import { CalendarDays, Clock3, DoorOpen, Shapes, UserRound } from 'lucide-react';
+import { CalendarDays, Clock3, DoorOpen, Hourglass, Shapes, UserRound } from 'lucide-react';
 import { useManager } from './contexto';
 import { FilaElegir, FormularioDeHoja, Grupo, textoFalta } from './formulario';
 import { HojaCompleta } from './hojas';
@@ -17,7 +17,9 @@ import { fechaCorta, horaFin, hoyISO } from '@/lib/student/formato';
 
 type Modo =
   | { tipo: 'crear'; fecha: string; nota?: string }
-  | { tipo: 'mover'; sesionId: string; titulo: string; fecha: string; hora: string };
+  | { tipo: 'mover'; sesionId: string; titulo: string; fecha: string; hora: string; duracionMin: number; serie?: true };
+
+const DURACIONES = [30, 45, 50, 55, 60, 75, 90, 120];
 
 export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover: boolean): string {
   if (r.sinCambios) return 'No había nada que cambiar.';
@@ -44,6 +46,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   const [instructorId, setInstructorId] = useState('');
   const [fecha, setFecha] = useState('');
   const [hora, setHora] = useState('');
+  const [duracion, setDuracion] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   /** Ya se ha pulsado el botón: desde entonces se marca lo que falta. */
@@ -64,6 +67,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
       setSalaId('');
       setTipoId('');
       setInstructorId('');
+      setDuracion('');
     }
   }
 
@@ -95,6 +99,10 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   const faltan = [falta.clase && 'la clase', falta.instructora && 'quién la da', falta.sala && 'la sala', falta.dia && 'el día', falta.hora && 'la hora']
     .filter((x): x is string => Boolean(x));
 
+  const duracionActual = modo?.tipo === 'mover' ? modo.duracionMin : null;
+  const duracionNueva = duracion && Number(duracion) !== duracionActual ? Number(duracion) : null;
+  const duraciones = DURACIONES.filter((m) => m !== duracionActual).map((m) => ({ id: String(m), nombre: `${m} min` }));
+
   async function guardar() {
     if (!modo || guardando) return;
     setIntentado(true);
@@ -107,6 +115,8 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
         sesionId: modo.sesionId,
         ...(fecha !== modo.fecha || hora !== modo.hora ? { fecha, hora } : {}),
         ...(salaId ? { salaId } : {}),
+        ...(duracionNueva ? { duracionMin: duracionNueva } : {}),
+        ...(modo.serie ? { soloEsta: true as const } : {}),
       });
     setGuardando(false);
     if (!r.ok) { setError(r.error); return; }
@@ -124,6 +134,7 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
       sub={(
         <>
           {modo?.tipo === 'mover' && <p className="gm-hoja-sub">{modo.titulo}</p>}
+          {modo?.tipo === 'mover' && modo.serie && <p className="gm-hoja-sub">Es de una serie: cambia solo esta clase.</p>}
           {modo?.tipo === 'crear' && modo.nota && <p className="gm-hoja-sub" role="status">{modo.nota}</p>}
         </>
       )}
@@ -163,6 +174,12 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
               Icono={Clock3} nombre="Hora" valor={hora ? (tipo ? `${hora} – ${horaFin(hora, tipo.duracionMin)}` : hora) : null} falta={intentado && falta.hora}
               control={{ tipo: 'time', value: hora, alCambiar: setHora }}
             />
+            {!crear && (
+              <FilaElegir
+                Icono={Hourglass} nombre="Duración" valor={duracionNueva ? `${duracionNueva} min` : null} vacio={`${duracionActual} min`}
+                control={{ tipo: 'lista', opciones: duraciones, ninguna: `${duracionActual} min`, value: duracion, alCambiar: setDuracion }}
+              />
+            )}
           </Grupo>
         </FormularioDeHoja>
       )}
