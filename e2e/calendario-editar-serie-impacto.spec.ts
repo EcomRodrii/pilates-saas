@@ -313,6 +313,20 @@ test.describe('Editar una serie desde el teléfono', () => {
     expect(c.rpc, 'mirar no guarda').toHaveLength(0);
   });
 
+  test('con las clases ya cargadas, el enlace también abre el formulario', async ({ page }) => {
+    await montar(page);
+    const ir = (url: string) => page.evaluate(u => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push(u), url);
+    const ficha = page.getByRole('button', { name: 'Más acciones de la clase' });
+    await page.goto('/calendario?sesion=ses-1&completo=1');
+    await expect(ficha).toBeVisible({ timeout: 60_000 });
+    // Sin recargar: se sale a otra pantalla del panel y se vuelve por el enlace, con las clases ya en memoria.
+    await ir('/clientas?completo=1');
+    await page.waitForURL('**/clientas**', { timeout: 60_000 });
+    await expect(ficha).toBeHidden({ timeout: 60_000 });
+    await ir('/calendario?sesion=ses-2&completo=1&editar=1');
+    await expect(page.getByRole('button', { name: 'Guardar toda la serie' })).toBeVisible({ timeout: 60_000 });
+  });
+
   test('cancelar la serie: desde la ficha de la clase, con recuento antes de confirmar', async ({ page }) => {
     await montar(page);
     await page.goto('/calendario?sesion=ses-2&completo=1');

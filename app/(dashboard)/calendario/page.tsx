@@ -731,8 +731,13 @@ export default function Calendario() {
   // que `sesiones` tenga la clase: el contexto tarda en cargar y sin esa espera
   // el salto se perdía en silencio en la primera visita.
   const saltoPendiente = useRef<string | null>(null);
+  // `&editar=1` se lee AQUÍ, junto a `sesion`: con las clases ya cargadas, el efecto de abajo limpia la URL en el
+  // mismo commit y quien la leyera después no encontraría nada.
+  const editarPendiente = useRef(false);
   useEffect(() => {
-    saltoPendiente.current = new URLSearchParams(window.location.search).get('sesion');
+    const q = new URLSearchParams(window.location.search);
+    saltoPendiente.current = q.get('sesion');
+    editarPendiente.current = q.get('editar') === '1';
   }, []);
   useEffect(() => {
     const id = saltoPendiente.current;
@@ -934,10 +939,6 @@ export default function Calendario() {
 
   // `&editar=1` (desde la clase de Manager, en el teléfono): además de ir a la clase, abre su formulario, con «solo
   // esta», «esta y las siguientes» y «toda la serie». Solo lo abre; guardar sigue pidiendo confirmación.
-  const editarPendiente = useRef(false);
-  useEffect(() => {
-    editarPendiente.current = new URLSearchParams(window.location.search).get('editar') === '1';
-  }, []);
   useEffect(() => {
     if (!editarPendiente.current || !sesionActual || esInstructorTop || sesionYaEmpezada(sesionActual.inicio)) return;
     editarPendiente.current = false;
