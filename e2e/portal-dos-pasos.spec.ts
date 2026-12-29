@@ -155,6 +155,28 @@ test('un código equivocado de la app: lo dice, se queda en la pantalla y deja s
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/login`), { timeout: 30_000 });
 });
 
+test('dispositivo ya recordado: con factor y aal1 pide el código de la app, sin presentar el dispositivo', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page);
+  let usar = 0;
+  await page.route('**/api/auth/dispositivo-confianza/usar', (r) => { usar++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"confiada":true,"nueva":false}' }); });
+
+  await page.goto(`/portal/${SLUG}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/dos-pasos\\?next=`), { timeout: 30_000 });
+  await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible({ timeout: 30_000 });
+  expect(usar).toBe(0);
+});
+
+test('el enlace directo al segundo paso, sin factor de la cuenta, no pide nada', async ({ page }) => {
+  await montarPortal(page, { conSesion: true });
+  await sesionConVerificacion(page, true, { ...FACTOR, friendly_name: 'Tentare Internal' });
+  const n = await contarSegundoPaso(page);
+
+  await page.goto(`/portal/${SLUG}/acceso/dos-pasos?next=/portal/${SLUG}/perfil`);
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/perfil$`), { timeout: 30_000 });
+  expect(n).toEqual({ usar: 0, enviar: 0, verificar: 0 });
+});
+
 test('sin la app a mano: el correo sigue valiendo, avisando de lo que implica', async ({ page }) => {
   await montarPortal(page, { conSesion: true });
   await sesionConVerificacion(page);

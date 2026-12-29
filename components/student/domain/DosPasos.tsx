@@ -14,6 +14,7 @@
 //
 // ⚠️ Verificar un factor nuevo cierra las DEMÁS sesiones de la cuenta (así lo
 // hace Supabase): se avisa antes de activarla.
+import { CONTACTO_TENTARE } from './NormasComunidad';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabasePortal } from '@/lib/db/supabase-portal';
@@ -178,7 +179,8 @@ export function DosPasos({ volverA }: { volverA: string }) {
         <>
           <p className="t-meta" style={{ lineHeight: 1.5 }}>
             Necesitas una app de autenticación en el móvil (Google Authenticator, Authy, 1Password…). Si un día pierdes el
-            móvil y no puedes abrir tu correo, {estudio.nombre} puede quitártela. Al activarla se cerrará tu sesión en tus otros dispositivos.
+            móvil y no puedes abrir tu correo, habla con {estudio.nombre}; si formas parte del equipo de un estudio, escribe a {CONTACTO_TENTARE}.
+            Al activarla, y al escribir su código, se puede cerrar tu sesión en otros dispositivos, también en el panel.
           </p>
           <Button full loading={trabajando} disabled={!online} onClick={() => void empezar()}>Activar</Button>
         </>

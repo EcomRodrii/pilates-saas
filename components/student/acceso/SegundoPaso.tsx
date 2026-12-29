@@ -20,6 +20,9 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import {
   confiarDispositivo, enviarCodigoCorreo, reabrirCorreo, verificarCodigoCorreo,
 } from '@/lib/auth/doble-factor-acciones';
+import { factoresVerificados } from '@/lib/auth/doble-factor-reglas';
+import { CONTACTO_TENTARE } from '@/components/student/domain/NormasComunidad';
+import { recordarEleccionCorreo } from '@/lib/student/doble-factor-portal';
 import { verificarCodigoApp } from '@/lib/auth/codigo-app';
 import { MINUTOS_CODIGO_CORREO } from '@/lib/auth/codigo-correo-reglas';
 
@@ -70,13 +73,24 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
       // Si no se puede leer, NUNCA la copia local: es justo la que puede estar
       // vieja, y entrar a ciegas sería ese bucle. Se pide el código; si en
       // realidad no tiene la verificación, el servidor lo dice al mandarlo.
-      let aal: { currentLevel: string | null; nextLevel: string | null } | null = null;
-      try { aal = (await supabasePortal.auth.mfa.getAuthenticatorAssuranceLevel(session.access_token)).data; } catch { aal = null; }
+      let cuenta: { nivel: string | null; factores: number } | null = null;
+      try {
+        const [{ data: aal }, { data: { user } }] = await Promise.all([
+          supabasePortal.auth.mfa.getAuthenticatorAssuranceLevel(session.access_token),
+          supabasePortal.auth.getUser(session.access_token),
+        ]);
+        if (aal && user) cuenta = { nivel: aal.currentLevel, factores: factoresVerificados(user.factors) };
+      } catch { cuenta = null; }
       if (!vivo) return;
-      // Nada que pedir: no la tiene activada, o esta sesión ya la pasó.
-      if (aal && (aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2')) { irDentroAlArrancar(); return; }
+      // Nada que pedir (también si se llega aquí con el enlace directo): sin factor de la CUENTA —el de la zona
+      // interna de Tentare no cuenta— o esta sesión ya lo pasó.
+      if (cuenta && (cuenta.factores === 0 || cuenta.nivel === 'aal2')) {
+        // Se lo han quitado y este móvil aún lo recuerda: sin renovar, las guardias volverían a mandarla aquí.
+        if (cuenta.factores === 0 && factoresVerificados(session.user.factors) > 0) await supabasePortal.auth.refreshSession().catch(() => undefined);
+        irDentroAlArrancar(); return;
+      }
       // Tiene un factor: se pide su código, aunque el dispositivo estuviera recordado (seguiría en `aal1`).
-      if (aal) setMetodo('app');
+      if (cuenta) setMetodo('app');
       // Sin haber podido leerlo, como hasta ahora: dispositivo recordado o correo.
       else if (!pideLaApp && await confiarDispositivo(session.access_token) !== 'no') { irDentroAlArrancar(); return; }
       if (vivo) setEstado({ tipo: 'listo', email: session.user.email ?? null });
@@ -119,7 +133,7 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
         const token = await tokenActual();
         if (!token) { setError('Tu sesión ha caducado. Vuelve a entrar.'); return; }
         const r = await verificarCodigoCorreo(token, codigo, false);
-        if (r.ok) { irDentro(); return; }
+        if (r.ok) { recordarEleccionCorreo(token); irDentro(); return; }
         setCodigo('');
         if (r.aLaApp) { setCorreo({ tipo: 'no-disponible', mensaje: r.mensaje }); setMetodo('app'); return; }
         setError(r.mensaje);
@@ -214,7 +228,7 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
       </div>
 
       <p className="t-meta" style={{ textAlign: 'center', marginTop: 4 }}>
-        ¿Has perdido el acceso a tu app y a tu correo? Habla con {nombreEstudio ?? 'tu estudio'}: puede quitarte la verificación.
+        ¿Has perdido el acceso a tu app y a tu correo? Habla con {nombreEstudio ?? 'tu estudio'}. Si formas parte del equipo de un estudio, escribe a {CONTACTO_TENTARE}.
       </p>
       <button
         type="button" onClick={() => void salir()}

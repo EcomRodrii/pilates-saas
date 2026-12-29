@@ -47,7 +47,8 @@ test('verificar el segundo factor borra las sesiones aal1; la que lo pasó (aal2
     const movil = await entrar();
     assert.equal(await verificar(movil), null);
     // Verificar desde el móvil ya se lleva a la otra aal1.
-    assert.ok((await movilSinPaso.auth.refreshSession()).error, 'la sesión aal1 debería haberse borrado');
+    const primera = await movilSinPaso.auth.refreshSession();
+    assert.equal(primera.error?.code, 'refresh_token_not_found', primera.error?.message ?? 'la sesión aal1 debería haberse borrado');
 
     const movilConfiado = await entrar();
     // Un código mal o dejar la pantalla a medias no toca a nadie.
@@ -61,7 +62,7 @@ test('verificar el segundo factor borra las sesiones aal1; la que lo pasó (aal2
     const caida = await movilConfiado.auth.refreshSession();
     assert.equal(caida.error?.code, 'refresh_token_not_found', caida.error?.message);
 
-    // Reanudar y rotar dos veces: token nuevo cada vez y sigue en aal2, sin volver a pedir nada.
+    // El otro dispositivo `aal2` (el móvil) no se ha tocado. Reanudar y rotar dos veces: token nuevo cada vez y sigue en aal2, sin volver a pedir nada.
     const antes = (await movil.auth.getSession()).data.session!.refresh_token;
     for (let i = 0; i < 2; i++) {
       const r = await movil.auth.refreshSession();
@@ -73,7 +74,8 @@ test('verificar el segundo factor borra las sesiones aal1; la que lo pasó (aal2
     // Cerrar sesión a mano la termina, y no la resucita nadie.
     const { data: { session } } = await movil.auth.getSession();
     assert.equal((await movil.auth.signOut({ scope: 'local' })).error, null);
-    assert.ok((await movil.auth.refreshSession({ refresh_token: session!.refresh_token })).error);
+    const cerrada = await movil.auth.refreshSession({ refresh_token: session!.refresh_token });
+    assert.equal(cerrada.error?.code, 'refresh_token_not_found', cerrada.error?.message);
     assert.equal((await web.auth.refreshSession()).error, null);
   } finally {
     await admin.auth.admin.deleteUser(creada!.user!.id).catch(() => {});

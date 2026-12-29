@@ -100,7 +100,8 @@ test('con la verificación en dos pasos sin pasar: pide el código, no la manda 
 
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible({ timeout: 60_000 });
-  expect(n.pedidas).toBeGreaterThan(0);
+  // Lo decide antes de pedir sus estudios: una sesión confiada `aal1` los habría recibido sin código.
+  expect(n.pedidas).toBe(0);
   // Con factor activo se pide el código de la app; el dispositivo recordado no se presenta.
   await expect(page.getByText(/Abre tu app de autenticación/)).toBeVisible();
   expect(usar).toBe(0);
