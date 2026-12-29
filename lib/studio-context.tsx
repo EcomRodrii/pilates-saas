@@ -61,7 +61,7 @@ import {
   dbInsertRespuestaSesion, dbUpdateRespuestaSesion,
   dbInsertCampana, dbDeleteCampana, dbUpdateCampana,
   dbInsertAutomatizacion, dbUpdateAutomatizacion, dbDeleteAutomatizacion,
-  dbInsertAutomationLog, dbUpdateAutomationRule, dbInsertAutomationRule,
+  dbInsertAutomationLog, dbUpdateAutomationRule, dbInsertAutomationRule, dbUpdateCondicionReglas,
   dbInsertTipoClase, dbUpdateTipoClase, dbDeleteTipoClase,
   dbUpsertContenidoPortal, dbInsertBannerPortal, dbUpdateBannerPortal, dbDeleteBannerPortal,
   dbInsertNovedadEstudio, dbUpdateNovedadEstudio, dbDeleteNovedadEstudio,
@@ -250,6 +250,7 @@ import { estadosDeClientas } from '@/lib/clientas/estado';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
 import { useAuth } from '@/lib/auth-context';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
+import { idsDeCopiasIdenticas } from '@/lib/engines/reglas-identicas';
 import { reglaActivaPara, validarCanje, aplicarCanjeCreditos } from '@/lib/engines/reward-engine';
 import { tieneFeature } from '@/lib/billing/entitlements';
 import { calcularMetrica } from '@/lib/engines/achievement-engine';
@@ -6045,9 +6046,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (texto && texto.trim()) previos[clave] = texto.trim();
     else delete previos[clave];
     const condicion = { ...rule.condicion, mensajes: previos };
-    const res = await dbUpdateAutomationRule(id, getCurrentStudioId(), { condicion });
+    // Las copias idénticas cambian juntas y en una sola escritura: si una se
+    // separase, no vería lo que ya envió la otra y lo repetiría.
+    const ids = idsDeCopiasIdenticas(automationRules, rule);
+    const res = await dbUpdateCondicionReglas(ids, getCurrentStudioId(), condicion);
     if (!res.ok) return res;
-    setAutomationRules(prev => prev.map(r => (r.id === id ? { ...r, condicion } : r)));
+    setAutomationRules(prev => prev.map(r => (ids.includes(r.id) ? { ...r, condicion } : r)));
     return res;
   }
 

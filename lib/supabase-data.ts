@@ -6784,6 +6784,12 @@ export async function dbUpdateAutomationRule(id: string, studioId: string, chang
   return dbUpdateAutomationRuleCon(supabase, id, studioId, changes);
 }
 
+/** Los mismos ajustes en varias reglas, en una sola sentencia: o cambian todas o ninguna. */
+export async function dbUpdateCondicionReglas(ids: string[], studioId: string, condicion: AutomationRule['condicion']): Promise<ResultadoEscritura> {
+  const { error } = await supabase.from('automation_rules').update({ condicion }).in('id', ids).eq('studio_id', studioId);
+  return error ? falloEscritura('[dbUpdateCondicionReglas]', error) : ESCRITURA_OK;
+}
+
 
 
 // Mismo motivo que dbUpdateAutomationRuleCon, justo arriba.

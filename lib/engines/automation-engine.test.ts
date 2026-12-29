@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import type { AutomationRule, AutomationLog, AutomationLogHistoricoIndice, Socio, Reserva, Sesion, TipoClase, Recibo, Suscripcion, PlanTarifa } from '@/lib/types';
 import { minimizarSocios } from '../socios/minimizar-socio.ts';
 import { computeAutomationCandidatos, loCobraElSistemaSolo, type AutomationEngineInput } from './automation-engine.ts';
+import { idsDeCopiasIdenticas } from './reglas-identicas.ts';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
 const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString();
@@ -678,4 +679,66 @@ test('loCobraElSistemaSolo: un cobro ya en marcha (pago abierto o datáfono) tam
   assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE', checkoutSessionId: 'cs_1' }), s), true);
   assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE', cobroMostradorPi: 'pi_1' }), s), true);
   assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE' }), s), false);
+});
+
+// ── Reglas repetidas ─────────────────────────────────────────────────────────────────────────────────────────
+const renovacion = () => {
+  const s = socio({ id: 'g1' });
+  const r = recibo({ socioId: 'g1', estado: 'COBRADO', suscripcionId: 'sus', esRenovacion: true, fechaCobro: diasAntes(1) });
+  return { s, r };
+};
+const copia = (id: string, p: Partial<AutomationRule> = {}) => rule({ trigger: 'RENOVACION_COBRADA', id, ...p });
+
+test('dos reglas idénticas envían una sola vez, en cualquier orden, sin apagar ni quitar ninguna', () => {
+  const { s, r } = renovacion();
+  const vieja = copia('a', { creadaEn: '2026-01-01', condicion: { hitoMeses: 6 } });
+  // Mismo contenido: el orden de las claves, un `mensajes` vacío o el nombre no la distinguen.
+  const nueva = copia('b', { creadaEn: '2026-01-02', nombre: 'Otra', condicion: { mensajes: {}, hitoMeses: 6 } });
+  for (const reglas of [[vieja, nueva], [nueva, vieja]]) {
+    const c = computeAutomationCandidatos(input({ automationRules: reglas, socios: [s], recibos: [r] }), NOW);
+    assert.deepEqual(c.map(x => x.rule.id), ['a']);
+    assert.ok(reglas.every(x => x.activa));
+  }
+});
+
+test('reglas del mismo disparador con ajustes, textos, pasos o estudio distintos siguen siendo independientes', () => {
+  const { s, r } = renovacion();
+  const distintas: Partial<AutomationRule>[] = [
+    { condicion: { hitoMeses: 12 } },
+    { condicion: { mensajes: { renovacion_confirmada: 'Texto propio' } } },
+    { pasos: [{ orden: 1, diasEspera: 0, accion: 'ENVIAR_WHATSAPP', mensaje: 'x' }] as unknown as AutomationRule['pasos'] },
+    { studioId: 'e2' },
+  ];
+  for (const d of distintas) {
+    const c = computeAutomationCandidatos(input({ automationRules: [copia('a'), copia('b', d)], socios: [s], recibos: [r] }), NOW);
+    assert.deepEqual(c.map(x => x.rule.id).sort(), ['a', 'b'], JSON.stringify(d));
+  }
+});
+
+test('apagar la copia más antigua no repite lo ya enviado ni cambia el id con el que se forma el log', () => {
+  const { s, r } = renovacion();
+  const reglas = [copia('a', { activa: false, creadaEn: '2026-01-01' }), copia('b', { creadaEn: '2026-01-02' })];
+  const sinHistorial = computeAutomationCandidatos(input({ automationRules: reglas, socios: [s], recibos: [r] }), NOW);
+  assert.deepEqual(sinHistorial.map(x => [x.rule.id, x.idRegla]), [['b', 'a']]);
+  const enviado = log({ ruleId: 'a', socioId: 'g1', resultado: 'EJECUTADO', reciboId: r.id });
+  assert.equal(computeAutomationCandidatos(input({ automationRules: reglas, socios: [s], recibos: [r], automationLogs: [enviado] }), NOW).length, 0);
+});
+
+test('cambiar el texto a las copias idénticas a la vez no repite lo ya enviado, y no alcanza a las distintas', () => {
+  const { s, r } = renovacion();
+  const reglas = [copia('a', { creadaEn: '2026-01-01' }), copia('b', { creadaEn: '2026-01-02' }), copia('c', { condicion: { hitoMeses: 12 } })];
+  const ids = idsDeCopiasIdenticas(reglas, reglas[1]);
+  assert.deepEqual(ids, ['a', 'b']);
+  const editadas = reglas.map(x => ids.includes(x.id) ? { ...x, condicion: { mensajes: { renovacion_confirmada: 'Nuevo texto' } } } : x);
+  const enviado = log({ ruleId: 'a', socioId: 'g1', resultado: 'EJECUTADO', reciboId: r.id });
+  const c = computeAutomationCandidatos(input({ automationRules: editadas, socios: [s], recibos: [r], automationLogs: [enviado] }), NOW);
+  assert.deepEqual(c.map(x => x.rule.id), ['c']);
+});
+
+test('el historial de por vida también se hereda entre copias (bienvenida a clienta nueva)', () => {
+  const s = socio({ id: 'n1', fechaAlta: diasAntes(3) });
+  const reglas = [rule({ trigger: 'NUEVA_SOCIA', id: 'a' }), rule({ trigger: 'NUEVA_SOCIA', id: 'b' })];
+  assert.equal(computeAutomationCandidatos(input({ automationRules: reglas, socios: [s] }), NOW).length, 1);
+  const enviado = logHistorico({ ruleId: 'b', socioId: 'n1', resultado: 'EJECUTADO' });
+  assert.equal(computeAutomationCandidatos(input({ automationRules: reglas, socios: [s], automationLogsHistorico: [enviado] }), NOW).length, 0);
 });

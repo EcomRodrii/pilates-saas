@@ -1131,10 +1131,21 @@ export function PantallaAutomatizaciones() {
       });
   }
 
-  function handleCargarSugeridas() {
+  // La lista local no se entera hasta que vuelve la escritura: sin este cerrojo,
+  // un doble clic creaba cada regla dos veces y, encendidas, se enviaba doble.
+  const anadiendoSugeridas = useRef(false);
+  async function handleCargarSugeridas() {
+    if (anadiendoSugeridas.current) return;
+    anadiendoSugeridas.current = true;
     const existentes = new Set(automationRules.map(r => r.trigger));
     const nuevas = REGLAS_SUGERIDAS.filter(r => !existentes.has(r.trigger));
-    nuevas.forEach(addAutomationRule);
+    try {
+      const resultados = await Promise.all(nuevas.map(addAutomationRule));
+      const fallo = resultados.find(r => !r.ok);
+      if (fallo && !fallo.ok) showError(fallo.error);
+    } finally {
+      anadiendoSugeridas.current = false;
+    }
   }
 
   async function handleApproveCharge(log: AutomationLog) {
