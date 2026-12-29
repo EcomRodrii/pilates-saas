@@ -178,7 +178,7 @@ export function PaginaEdicion({ etiqueta, seccion, miga, sucio, guardando, texto
   const Rejilla = enviarConIntro ? 'form' : 'div';
 
   return (
-    <div data-testid={testid} role="dialog" aria-modal="false" aria-label={etiqueta} data-tour="paquetes-vista" className="pb-24">
+    <div data-testid={testid} data-pantalla-formulario="" role="dialog" aria-modal="false" aria-label={etiqueta} data-tour="paquetes-vista" className="pb-24">
       <div className="sticky top-0 z-20 -mx-1 bg-[var(--background)] px-1 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={salir} aria-label={`Volver a ${seccion}`} className={cn(botonSecundario, 'size-11 !px-0 md:size-8')}>
