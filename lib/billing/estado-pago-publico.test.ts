@@ -195,6 +195,9 @@ test('compraDeSuscripcion: con sesiones por actividad, solo la cuota mensual es 
   assert.equal(dice('MENSUAL', 4), 'Mix 4 activo · 4 sesiones al mes hasta el 28 de enero');
   // Sin saber qué tarifa es, no se promete que se repite cada mes.
   assert.doesNotMatch(dice(null, 4), /al mes/);
+  // Y la ruta le pasa la tarifa entera: con solo el reparto, la cuota saldría como «clases ilimitadas».
+  assert.match(fuenteRuta, /return compraDeSuscripcion\([\s\S]*?\n    nombre,\n    tarifa,\n    topes,/);
+  assert.match(fuenteRuta, /\n    tarifa = plan;/);
 });
 
 test('compraDeSuscripcion: sin nombre de plan, uno neutro', () => {
