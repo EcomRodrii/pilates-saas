@@ -14,11 +14,15 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { BookingStatus } from '@/components/student/domain/BookingStatus';
 import { OfertaAvisosTrasReserva } from '@/components/student/domain/OfertaAvisosTrasReserva';
-import { ElegirHueco, type SpotMin } from '@/components/student/domain/ElegirHueco';
+import { PlazaEnLaReserva, type Huecos } from '@/components/student/domain/ElegirHueco';
+import { pideHueco, SIN_MAS_PLAZAS } from '@/lib/student/huecos-sala';
 import { InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
-import { TarjetaClase } from '@/components/student/domain/ReservaKit';
+import { Plegable, TarjetaClase } from '@/components/student/domain/ReservaKit';
+import { AutoReservable } from '@/components/student/domain/AutoReservable';
+import { ClaseFijaEnLaReserva } from '@/components/student/domain/ClaseFijaEnLaReserva';
+import { TEXTOS_PLAZA_FIJA as T } from '@/lib/student/plaza-fija-textos';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { textoDonde } from '@/lib/student/ficha-clase-textos';
 import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
@@ -35,7 +39,7 @@ import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
  */
 export function HojaReserva({
   hoja, clase, desaparecida = false, instructora, disp, bono, bonoNoCubre, politicaHoras, huecos = null, yaEmpezo, contexto,
-  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha, cuotaPendiente = null,
+  sinBono = null, onVerOpciones, pagaRecuperacion = false, onFicha, cuotaPendiente = null, directa = false, onCerrar,
 }: {
   hoja: HojaReservaControl;
   /** La clase que se pinta: la de los datos vivos o, si ha desaparecido, la última conocida. */
@@ -50,7 +54,7 @@ export function HojaReserva({
   /** La ventana de cancelación YA resuelta (tipo ?? estudio). */
   politicaHoras: number;
   /** Los sitios de la sala, si los tiene (solo la ficha deja elegir sitio). */
-  huecos?: { spots: SpotMin[]; ocupados: Set<string> } | null;
+  huecos?: Huecos | null;
   /** La clase ha empezado con la hoja abierta: ya no se puede reservar (el servidor la rechazaría). */
   yaEmpezo: boolean;
   contexto: 'ficha' | 'fila';
@@ -62,22 +66,40 @@ export function HojaReserva({
   /** Sin plan, la paga una de sus recuperaciones (migr 20261020134420): se reserva sin pagar, y lo dice. */
   pagaRecuperacion?: boolean;
   /**
-   * «Ver cómo venir»: a las opciones de pago de ESTA clase. Lleva el sitio elegido (si la sala tiene mapa): desde la
-   * ficha abre la hoja de pagar y reservar (P06), que comprueba la plaza CON ese sitio antes de cobrar.
+   * «Ver cómo venir»: a las opciones de pago de ESTA clase. Abre la hoja de pagar y reservar (P06), donde también se elige
+   * el sitio de la sala.
    */
-  onVerOpciones?: (spotId: string | null) => void;
+  onVerOpciones?: () => void;
   /** Su cuota vencida y sin pagar (`cuotaSinPagar`): donde se ofrecería comprar, se ofrece pagar ESA. */
   cuotaPendiente?: CuotaSinPagar | null;
   /** Se acaba de crear su ficha en el estudio: la pantalla relee sus datos. */
   onFicha?: () => unknown;
+  /** Ha llegado con la navegación, sin ficha debajo (desde el horario): la mueve la página, no ella. */
+  directa?: boolean;
+  /** Cerrar no deja en lo de debajo: devuelve a donde estaba. Sin él, solo se cierra la hoja. */
+  onCerrar?: () => void;
 }) {
   const router = useRouter();
   const href = usePortalHref();
   const { estudio } = useEstudio();
   const { socia: sesion } = useSesionStudent(estudio.slug);
-  // El sitio elegido. `null` = que lo asigne el estudio.
-  const [hueco, setHueco] = useState<string | null>(null);
+  // El sitio elegido en la sala; si alguien se lo queda antes, deja de estar elegido.
+  const [plaza, setPlaza] = useState<string | null>(null);
+  const [eligiendoPlaza, setEligiendoPlaza] = useState(false);
+  const [marcarPlaza, setMarcarPlaza] = useState(false);
+  const [sinMasPlazas, setSinMasPlazas] = useState(false);
+  const hueco = plaza && !huecos?.ocupados.has(plaza) ? plaza : null;
   const { bk, desenlace, modoEnviado } = hoja;
+  // De ESTA reserva: al cerrar la hoja (que se reutiliza entre clases), o si el servidor dice que ese sitio ya no está, se olvida.
+  if (plaza && (bk === 'idle' || desenlace?.acciones?.includes('elegir_otro_sitio'))) setPlaza(null);
+  if (bk === 'idle' && marcarPlaza) setMarcarPlaza(false);
+  if (bk === 'idle' && sinMasPlazas) setSinMasPlazas(false);
+  if (bk === 'idle' && eligiendoPlaza) setEligiendoPlaza(false);
+  // «Clase fija», elegida aquí y activada con la plaza ya confirmada. De esta reserva: al cerrarse la hoja, se olvida.
+  const [quiereFija, setQuiereFija] = useState(false);
+  if (quiereFija && bk === 'idle') setQuiereFija(false);
+  // La salida de la alumna (✕, «Cerrar», «Volver al horario»). Pasar de aquí a otra hoja sigue siendo `hoja.cerrar`.
+  const cerrar = onCerrar ?? hoja.cerrar;
 
   // Mientras envía, el modo con el que se envió: el aforo en vivo puede traer SU propia reserva y llenar la clase.
   const modo: ModoHoja = bk === 'submitting' && modoEnviado ? modoEnviado : disp === 'completa' ? 'espera' : 'reservar';
@@ -105,6 +127,18 @@ export function HojaReserva({
     setPagoCambiado(!sigue);
     setAvisoApuntada(sigue ? avisoDeEspera(cobertura) : null);
     if (sigue) await hoja.confirmar(clase.id, spot, modo);
+  };
+  // La plaza va en esta misma pantalla, como en la de pagar. Con sitios libres hay que elegir uno; en la espera, no hay cuál.
+  const conPlaza = pideHueco(huecos) && !enEspera && !desaparecida && !yaEmpezo;
+  if (eligiendoPlaza && !conPlaza) setEligiendoPlaza(false);
+  /** ¿Falta elegir plaza? Lo marca en rojo y la lleva a la vista. */
+  const pedirPlaza = () => {
+    // Tenía una y se la han quitado, sin otra que elegir: se le dice y decide con el siguiente toque.
+    if (!conPlaza && !enEspera && plaza && !hueco) { setPlaza(null); setSinMasPlazas(true); return true; }
+    if (!conPlaza || hueco) return false;
+    setMarcarPlaza(true);
+    document.querySelector('[data-pide="plaza"]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return true;
   };
   // Solo cuenta si NADA cubre la clase: con bono o cuota, la hoja de siempre.
   const caso = bono ? null : sinBono;
@@ -136,14 +170,14 @@ export function HojaReserva({
       </p>
       {debe.pagaElla && <Button full onClick={() => { hoja.cerrar(); router.push(href('/pagos')); }}>Pagar mi cuota</Button>}
       {otras && <Button full variant="secondary" onClick={otras}>Ver otras formas de venir</Button>}
-      <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+      <Button full variant="secondary" onClick={cerrar}>Cerrar</Button>
     </div>
   );
 
   // «Comprar» tras un «necesitas un plan» del servidor: a la pantalla de pagar ESTA clase (desde la ficha, la de encima;
   // desde el horario, la ficha con `?pagar=1`), no a la tienda.
   const irAPagar = () => {
-    if (onVerOpciones) { hoja.cerrar(); onVerOpciones(null); return; }
+    if (onVerOpciones) { hoja.cerrar(); onVerOpciones(); return; }
     router.push(`${href(`/reservar/${encodeURIComponent(clase.id)}`)}?pagar=1`);
   };
 
@@ -151,7 +185,7 @@ export function HojaReserva({
     if (bk === 'session-expired') { router.push(href('/acceso/login')); return; }
     // Desde la ficha, «Ver mis reservas» lleva a Mis clases; desde la fila, «Seguir en el horario» solo cierra.
     if ((bk === 'confirmed' || bk === 'waitlisted') && contexto === 'ficha') { router.push(href('/mis-reservas')); return; }
-    hoja.cerrar();
+    cerrar();
   };
 
   // ── El diseño nuevo: la MISMA pantalla «Reserva» que la de pagar (`HojaPagarYReservar`), a pantalla completa ──────
@@ -186,23 +220,23 @@ export function HojaReserva({
           <Button full disabled>La clase ya ha empezado</Button>
         ) : debe && (clase.exigePlan === true || exigePlanSinBono || soloConPlan || (rechazo && seArreglaComprandoPorCodigo(rechazo.codigo))) ? (
           // Lo demás (suelta, bonos) solo desde la ficha, donde las opciones ya van sin ninguna cuota.
-          pagarLaDebida(vaAPagar ? () => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco)) : null)
+          pagarLaDebida(vaAPagar ? () => void alta.conFicha(() => onVerOpciones!()) : null)
         ) : rechazo ? (
           // Si se arregla comprando, se ofrece aquí lo mismo que ofrecía el rechazo al confirmar.
           <div className="reserva__pie">
             {seArreglaComprandoPorCodigo(rechazo.codigo) && <Button full data-testid="ver-opciones" onClick={irAPagar}>Ver opciones</Button>}
-            <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+            <Button full variant="secondary" onClick={cerrar}>Cerrar</Button>
           </div>
         ) : vaAPagar && caso?.caso === 'PAGA_AQUI' ? (
-          <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco))} data-testid="ver-como-venir">
-            {enEspera ? 'Ver bonos y apuntarme' : `Ver cómo venir · desde ${euros(caso.desde)}`}
+          <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones!())} data-testid="ver-como-venir">
+            {enEspera ? 'Ver membresías y apuntarme' : `Ver cómo venir · desde ${euros(caso.desde)}`}
           </Button>
         ) : exigePlanSinBono ? (
-          <Button full variant="secondary" onClick={hoja.cerrar}>Cerrar</Button>
+          <Button full variant="secondary" onClick={cerrar}>Cerrar</Button>
         ) : soloConPlan ? (
           <div className="reserva__pie">
             <Button full data-testid="ver-opciones" onClick={irAPagar}>Ver opciones</Button>
-            <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting' || revisando} onClick={() => void alta.conFicha(() => confirmar(hueco))}>
+            <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting' || revisando} onClick={() => { if (!pedirPlaza()) void alta.conFicha(() => confirmar(hueco)); }}>
               {`Confirmar ${clase.hora} igualmente`}
             </Button>
           </div>
@@ -211,7 +245,7 @@ export function HojaReserva({
             {mostrarImporte && !(vista?.tipo === 'como' && !vista.gratis) && <span className="reserva__precio t-num" aria-label={`${rotuloImporte}: ${importe}`}>{importe}</span>}
             <Button
               loading={alta.ocupado || bk === 'submitting' || comprobando || revisando}
-              onClick={() => void alta.conFicha(() => confirmar(enEspera ? null : hueco))}
+              onClick={() => { if (!pedirPlaza()) void alta.conFicha(() => confirmar(enEspera ? null : hueco)); }}
             >
               {enEspera
                 ? 'Unirme a la lista de espera'
@@ -226,13 +260,13 @@ export function HojaReserva({
         );
         return (
           <Sheet
-            open={abierta} onClose={revisando ? () => {} : hoja.cerrar} label="Reservar clase"
-            completa={{ titulo: 'Reserva', sinCerrar: bk === 'submitting' || revisando, pie: bk === 'reviewing' || bk === 'submitting' ? accion : undefined }}
+            open={abierta} onClose={revisando || alta.enCurso ? () => {} : cerrar} label="Reservar clase"
+            completa={{ titulo: 'Reserva', directa, sinCerrar: bk === 'submitting' || revisando || alta.enCurso, pie: bk === 'reviewing' || bk === 'submitting' ? accion : undefined }}
           >
             <div className="reserva">
               <TarjetaClase clase={{
                 id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora, duracionMin: clase.duracionMin,
-                instructora: instructora?.nombre ?? null, lugar: donde.sub ?? donde.linea, foto: clase.fotoUrl ?? null,
+                instructora: instructora?.nombre ?? null, lugar: donde.linea, foto: clase.fotoUrl ?? null, quien: instructora ?? null,
               }} />
               {(bk === 'reviewing' || bk === 'submitting') ? (
                 <div className="reserva__fase a-fade" data-testid="reserva-con-lo-que-tiene">
@@ -244,7 +278,7 @@ export function HojaReserva({
                         : vaAPagar
                         ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
                         : exigePlanSinBono
-                          ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.'
+                          ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas una membresía que la cubra.'
                           : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin)}`}
                     </p>
                   )}
@@ -259,39 +293,46 @@ export function HojaReserva({
                         <span className="reserva__chip" data-elegida="">
                           <span className="reserva__chip-nombre">{comoVisto.nombre}</span>
                           {!(vista?.tipo === 'como' && !vista.gratis) && (
-                            <span className="reserva__chip-precio t-num">{bono || pagaRecuperacion || caso?.caso === 'RESERVA_SIN_PAGAR' ? '0 €' : importe}</span>
+                            <span className="reserva__chip-precio t-num">{bono || pagaRecuperacion || caso?.caso === 'RESERVA_SIN_PAGAR' ? euros(0) : importe}</span>
                           )}
                         </span>
                       </div>
-                      <p className="t-small t-dim reserva__detalle">{comoVisto.detalle}</p>
+                      <p className="reserva__detalle">{comoVisto.detalle}</p>
                     </section>
                   )}
                   {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
                   {soloConPlan && <p role="status" className="note note--warn">{comoSePaga(clase, bono, bonoNoCubre).texto}</p>}
                   {!como && nota && !vaAPagar && !(debe && exigeSinPago) && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
-                  {huecos && !enEspera && (
-                    <section className="reserva__caja">
-                      <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />
-                    </section>
+                  {sinMasPlazas && !conPlaza && !enEspera && <p role="status" className="note note--warn" data-testid="sin-mas-plazas">{SIN_MAS_PLAZAS}</p>}
+                  {conPlaza && !exigeSinPago && !vaAPagar && (
+                    <PlazaEnLaReserva
+                      huecos={huecos!} elegido={hueco} onElegir={setPlaza} abierta={eligiendoPlaza} onAbierta={setEligiendoPlaza}
+                      falta={marcarPlaza && !hueco} ocupado={bk === 'submitting' || revisando}
+                    />
+                  )}
+                  {!enEspera && !rechazo && !!bono && esCuota(bono) && (
+                    <ClaseFijaEnLaReserva
+                      slug={estudio.slug} fecha={clase.fecha} hora={clase.hora} salaId={clase.salaId} cuota="la-suya"
+                      alConfirmar={T.alReservar} quiere={quiereFija} ocupado={bk === 'submitting' || revisando} onQuiere={setQuiereFija}
+                    />
                   )}
                   {!enEspera && mostrarImporte && !bono && !pagaRecuperacion && caso?.caso !== 'RESERVA_SIN_PAGAR' && (
-                    <details className="reserva__caja reserva__desglose" open>
-                      <summary><h3>Desglose del precio</h3></summary>
+                    <Plegable titulo="Desglose del precio" className="reserva__desglose">
                       <div className="reserva__linea"><span>{clase.nombre} <small className="t-dim">x1</small></span><span className="t-num">{importe}</span></div>
                       <div className="reserva__linea reserva__total"><span>{rotuloImporte}</span><span className="t-num">{importe}</span></div>
-                    </details>
+                    </Plegable>
                   )}
-                  <details className="reserva__caja reserva__desglose">
-                    <summary><h3>Condiciones</h3></summary>
-                    <p className="t-small t-dim">Cancelación gratuita hasta {politicaHoras} h antes del comienzo.</p>
-                    <Link href={href('/ayuda')} className="t-small">Dudas y contacto del estudio</Link>
-                  </details>
+                  <div className="reserva__letra-pequena">
+                    <p>Cancelación gratuita hasta {politicaHoras} h antes del comienzo.</p>
+                    <Link href={href('/ayuda')}>Dudas y contacto del estudio</Link>
+                  </div>
                   {!desaparecida && !yaEmpezo && !exigeSinPago && alta.campos}
                   {bk === 'submitting' && (
                     <p role="status" className="t-small t-dim reserva__nota">Confirmando con el estudio… no cierres la app.</p>
                   )}
                 </div>
               ) : esFinal ? (
+                <>
                 <section className="reserva__caja">
                   <BookingStatus
                     state={bk as Exclude<BookingState, 'idle' | 'reviewing' | 'submitting'>}
@@ -312,6 +353,14 @@ export function HojaReserva({
                     onVerReservas={() => router.push(href('/mis-reservas'))}
                   />
                 </section>
+                {/* Con la plaza confirmada: activarla (con sus fechas a la vista) sigue siendo su toque. */}
+                {bk === 'confirmed' && (
+                  <AutoReservable
+                    claseId={clase.id} fecha={clase.fecha} hora={clase.hora} salaId={clase.salaId} tipoClaseId={clase.tipoClaseId}
+                    ventanaCancelacionHoras={clase.ventanaCancelacionHoras ?? politicaHoras} marco="reserva" abrirSola={quiereFija}
+                  />
+                )}
+                </>
               ) : null}
             </div>
           </Sheet>

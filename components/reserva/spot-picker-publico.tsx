@@ -33,7 +33,7 @@ export function SpotPickerPublico({ spots, takenIds, selected, onSelect, primary
           const taken = takenIds.has(spot.id);
           const isSel = selected === spot.id;
           return (
-            <button key={spot.id} type="button" disabled={taken}
+            <button key={spot.id} type="button" disabled={taken} aria-pressed={isSel}
               onClick={() => onSelect(isSel ? null : spot.id)}
               title={taken ? 'Ocupado' : spot.nombre}
               className="border-none bg-transparent pt-0.5 flex flex-col items-center gap-[3px] disabled:cursor-not-allowed"

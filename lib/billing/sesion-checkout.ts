@@ -382,7 +382,7 @@ export function exigirSesionLeidaOEsta<Q extends ConFiltrosSesion<Q>>(
 
 /** Para quien pide pagar y no se ha podido comprobar el pago que ya tenía abierto. */
 export const MENSAJE_SESION_PREVIA_SIN_COMPROBAR =
-  'No hemos podido comprobar el pago que ya tenías abierto. Inténtalo en un momento: no se te ha cobrado nada.';
+  'No hemos podido comprobar el pago que ya tenías abierto, así que no hemos abierto otro. Vuelve a intentarlo en un momento.';
 
 /** Para quien vuelve a pagar una compra (no un recibo) que ya ha pagado. */
 export const MENSAJE_COMPRA_YA_PAGADA =

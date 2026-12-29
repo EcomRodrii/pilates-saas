@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
 import { normalizarOrigen } from '../reservar/origen-llegada.ts';
+import { MARCA_LISTA_DE_ESPERA } from './compra-plan-abierta.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los parámetros con los que `/api/public/checkout-embebido` crea el
@@ -63,6 +64,10 @@ export interface DatosCompraEmbebida {
   cicloFin?: string | null;
   inicioServicio?: string | null;
   cuotaTexto?: string | null;
+  /** El bono es para la lista de espera de esta clase (`MARCA_LISTA_DE_ESPERA`). */
+  esperaDeSesionId?: string | null;
+  /** Una clase sin ficha: el hash del navegador que la paga (`hashDelIntento`). ESTABLE: va también en la clave. */
+  intento?: string | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -104,6 +109,8 @@ export function metadataEstableEmbebida(d: DatosCompraEmbebida): Record<string, 
   if (d.cicloFin) metadata.cicloFin = d.cicloFin;
   if (d.inicioServicio) metadata.inicioServicio = d.inicioServicio;
   if (d.cuotaTexto) metadata.cuotaTexto = d.cuotaTexto;
+  if (d.esperaDeSesionId) metadata[MARCA_LISTA_DE_ESPERA] = d.esperaDeSesionId;
+  if (d.intento) metadata.intento = d.intento;
   return metadata;
 }
 

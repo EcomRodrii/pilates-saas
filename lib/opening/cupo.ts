@@ -173,6 +173,18 @@ export async function liberarPlazaSiEsDe(admin: SupabaseClient, plazaId: string,
 /** La plaza que no tiene ningún cobro ligado (un `idempotency_error`: ESTA petición no creó nada). */
 export const liberarPlazaSinCobro = (admin: SupabaseClient, plazaId: string) => liberarPlazaSiEsDe(admin, plazaId, null);
 
+/**
+ * Las plazas que apartó un pago que se cierra sin haber llegado a tener cobro: sin referencia, nadie puede pagarlas, y si no
+ * se sueltan esperan a caducar. `clave`: el principio de la del intento (puede llevar detrás el navegador que lo empezó).
+ */
+export async function liberarPlazasSinCobroDe(admin: SupabaseClient, studioId: string, clave: string): Promise<void> {
+  const filas = await Promise.all((['launch_stage_plazas', 'tarifa_altas_plazas'] as const).map(tabla =>
+    admin.from(tabla).select('id').eq('studio_id', studioId).eq('estado', 'RESERVADA').is('stripe_ref', null).like('clave', `${clave}%`)));
+  for (const { error } of filas) if (error) console.error('[opening:cupo] buscar sin cobro', error);
+  // La de la etapa y la de la cuota de un mismo cobro comparten id: se sueltan juntas.
+  for (const id of new Set(filas.flatMap(({ data }) => (data ?? []).map(f => f.id as string)))) await liberarPlazaSinCobro(admin, id);
+}
+
 /** Tras `checkout.session.expired`/PaymentIntent cancelado. Solo suelta lo RESERVADO. */
 export async function liberarPlazaPorRef(admin: SupabaseClient, ref: string): Promise<void> {
   const { error } = await admin.rpc('liberar_plaza_etapa_por_ref', { p_ref: ref });

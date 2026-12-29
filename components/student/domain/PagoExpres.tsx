@@ -93,6 +93,8 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
   const confirmar = async (ev: StripeExpressCheckoutElementConfirmEvent) => {
     if (!stripe || !elements) { ev.paymentFailed({ reason: 'fail' }); return; }
     onPagando(true);
+    // El cobro que se está confirmando: si Stripe falla a mitad, se mira cómo quedó antes de decir nada.
+    let secreto: string | null = null;
     try {
       const { error: alRecoger } = await elements.submit();
       if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(textoParaElla(alRecoger, 'No se ha podido usar este método de pago.')); return; }
@@ -104,11 +106,17 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
         onTotalDistinto(cobro);
         return;
       }
-      const { error, paymentIntent } = await stripe.confirmPayment({
-        elements, clientSecret: cobro.clientSecret,
-        confirmParams: { return_url: window.location.href },
-        redirect: 'if_required',
-      });
+      secreto = cobro.clientSecret;
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const { error, paymentIntent } = await Promise.race([
+        stripe.confirmPayment({
+          elements, clientSecret: cobro.clientSecret,
+          confirmParams: { return_url: window.location.href },
+          redirect: 'if_required',
+        }),
+        // El mismo tope que la tarjeta: sin él, si Stripe no contesta la hoja se queda bloqueada.
+        new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error('sin respuesta')), 90_000); }),
+      ]).finally(() => clearTimeout(reloj));
       // Con error también puede estar pagado (la misma compra, desde otra pestaña): se mira cómo quedó el cobro.
       const quedo = error ? await estadoTrasError(stripe, cobro.clientSecret, error) : paymentIntent?.status;
       // Solo «cobrado» o «en proceso» es un pago: con cualquier otra cosa no se le dice que ha pagado.
@@ -121,7 +129,11 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
       if (pi) onPagado(pi, quedo === 'succeeded');
       else onFallo('Tu pago está hecho y la plaza se está confirmando: no vuelvas a pagar.');
     } catch {
-      onFallo('El pago no se ha completado. Si ves el cargo, escribe al estudio: no vuelvas a pagar.');
+      const quedo = secreto ? await estadoTrasError(stripe, secreto, {}).catch(() => undefined) : undefined;
+      const pi = secreto ? piDeClientSecret(secreto) : null;
+      if (pi && (quedo === 'succeeded' || quedo === 'processing')) onPagado(pi, quedo === 'succeeded');
+      // Aunque Stripe diga que aún no está pagado: la confirmación puede seguir en marcha.
+      else onFallo('No sabemos si el pago se ha completado. Antes de volver a pagar, mira tus reservas o escribe al estudio.');
     } finally {
       onPagando(false);
     }

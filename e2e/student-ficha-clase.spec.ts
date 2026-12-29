@@ -61,9 +61,10 @@ test.describe('Student PWA · ficha de una clase', () => {
     // El bono se nombra en su tarjeta, no también en la fila corta de arriba.
     await expect(page.getByTestId('pago-corto')).toHaveCount(0);
 
-    await expect(page.locator('[data-fila="cuando"]')).toHaveText('Hoy · 10:00 – 10:50 · 50 min');
+    await expect(page.locator('[data-fila="cuando"]')).toHaveText('12 de ago de 2026 10:00 — 10:50');
+    await expect(page.locator('[data-fila="duracion"]')).toHaveText('Duración: 50 min');
     await expect(page.locator('[data-fila="donde"]')).toContainText('Sala 1 · Tentare');
-    await expect(page.locator('[data-fila="plazas"]')).toHaveText('10 plazas · 10 libres');
+    await expect(page.locator('[data-fila="plazas"]')).toHaveText('Quedan 10 plazas de 10');
     await expect(page.locator('[data-fila="cancelacion"]')).toBeVisible();
     await expect(page.locator('[data-fila="creditos"]')).toHaveText('+10 créditos al asistir');
 
@@ -143,10 +144,10 @@ test.describe('Student PWA · ficha de una clase', () => {
     await expect(page.getByTestId('pago-corto')).toHaveCount(0);
     // A quien viene con su cuota no se le habla de sesiones devueltas.
     await expect(page.locator('[data-fila="cancelacion"]')).not.toContainText('sesión');
-    await page.getByRole('button', { name: /^Reservar clase$/ }).click();
+    await page.getByRole('button', { name: /^Reservar ahora$/ }).click();
     const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
     await expect(hoja.getByText('Incluida en tu cuota')).toHaveCount(1);
-    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
+    await expect(hoja.getByLabel('A pagar hoy: 0,00 €')).toBeVisible();
     // Sin la hora escrita: la clase se pinta en el huso del dispositivo (en CI, UTC).
     await expect(hoja.getByRole('button', { name: /^Confirmar \d{2}:\d{2} con tu cuota$/ })).toBeVisible();
     await expect(page.getByText(/Te quedan/)).toHaveCount(0);
@@ -178,7 +179,7 @@ test.describe('Student PWA · ficha de una clase', () => {
   test('bono que no cubre: la tarjeta lo dice con sus palabras, y la frase de la hoja sale UNA vez', async ({ page }) => {
     await abrir(page, { bonoQueNoCubre: true });
     await expect(page.getByTestId('como-vienes')).toContainText('Tu Bono Mat no sirve para Reformer');
-    await page.getByRole('button', { name: /^Reservar clase$/ }).click();
+    await page.getByRole('button', { name: /^Reservar ahora$/ }).click();
     await expect(page.getByText(/tu bono no incluye este tipo de clase/i)).toHaveCount(1);
   });
 
@@ -200,7 +201,7 @@ test.describe('Student PWA · ficha de una clase', () => {
     await expect(page.getByTestId('escribe-al-estudio')).toHaveAttribute('href', `${base}/mensajes`);
   });
 
-  test('con la clase empezada: ni compartir, ni «libres», ni ningún «Reservar»', async ({ page }) => {
+  test('con la clase empezada: ni compartir, ni «Quedan», ni ningún «Reservar»', async ({ page }) => {
     await abrir(page, { ajustar: () => {} });
     await page.clock.setFixedTime(new Date('2026-08-12T10:30:00+02:00'));
     await page.reload({ waitUntil: 'domcontentloaded' });

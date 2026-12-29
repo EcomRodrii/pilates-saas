@@ -115,7 +115,7 @@ function logIdCandidato(studioId: string, c: AutomationCandidato, nowISO: string
   const reciboId = c.reciboId ?? 'na';
   const sinIdentidadPropia = socioId === 'na' && reciboId === 'na';
   const discriminador = sinIdentidadPropia ? `-${hashCorto(c.notaInterna ?? c.titulo)}` : '';
-  return `log-${studioId}-${c.rule.id}-${socioId}-${reciboId}-${c.accion}${discriminador}-${dia}`;
+  return `log-${studioId}-${c.idRegla ?? c.rule.id}-${socioId}-${reciboId}-${c.accion}${discriminador}-${dia}`;
 }
 
 interface ProcesarOpts {

@@ -33,10 +33,14 @@ import { PlanClaseFijaVista } from '@/components/student/domain/PlanClaseFija';
 //
 // Sin cuota no hay clase fija (sus reservas no descuentan bono: `res-pf-`). Con bono, la ficha ofrece en su lugar «Reservar
 // las próximas clases», que es RESERVAR (N reservas normales) y por eso no lleva el nombre ni el interruptor de la clase fija.
-export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, ventanaCancelacionHoras, onCambio, embebido = false }: {
+export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, ventanaCancelacionHoras, onCambio, embebido = false, marco = 'tarjeta', abrirSola = false }: {
   claseId: string; fecha: string; hora: string; salaId: string; tipoClaseId: string; ventanaCancelacionHoras: number;
   /** Dentro de la tarjeta del bono de la ficha: «Reservar las próximas» sin tarjeta propia. */
   embebido?: boolean;
+  /** Cómo se enmarca: suelta en su tarjeta, una sección más de la ficha, o una tarjeta más de la «Reserva». */
+  marco?: 'tarjeta' | 'ficha' | 'reserva';
+  /** Viene de elegirla al pagar: la hoja se abre sola, con sus fechas. Activarla sigue siendo su toque. */
+  abrirSola?: boolean;
   /** Tras cualquier cambio que confirma el servidor: la ficha vuelve a leer sus reservas (puede haber reservado o cancelado esta). */
   onCambio?: () => void;
 }) {
@@ -96,6 +100,9 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     const resto = q.toString();
     window.history.replaceState(window.history.state, '', window.location.pathname + (resto ? `?${resto}` : '') + window.location.hash);
   }, [reabierta, sesionPrevia]);
+  // Una sola vez, y solo si se puede pedir: si no, la tarjeta dice en qué punto está.
+  const [abiertaSola, setAbiertaSola] = useState(false);
+  if (abrirSola && !abiertaSola && sesionPrevia) { setAbiertaSola(true); setHoja(true); }
   if (!e) return null;
 
   // Entrar de nuevo y volver A ESTA clase, con la hoja abierta y su duración. `next` solo acepta rutas de este estudio (login).
@@ -108,7 +115,9 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
 
   // Sin cuota: no hay clase fija. Con bono, reservar las próximas clases (otra cosa, con su propio nombre); sin bono, una frase.
   if (e.accion?.tipo === 'SOLO_CON_CUOTA') {
-    return <VariasSemanas claseId={claseId} tipoClaseId={tipoClaseId} ventanaCancelacionHoras={ventanaCancelacionHoras} onReservadas={onCambio} embebido={embebido} />;
+    // En la «Reserva» no se ofrece otra cosa encima de lo que acaba de reservar; si la había elegido, se le dice.
+    if (marco === 'reserva') return abrirSola ? <p role="status" className="note note--warn" data-testid="clase-fija-aun-no">{T.aunNoSePuede}</p> : null;
+    return <VariasSemanas claseId={claseId} tipoClaseId={tipoClaseId} ventanaCancelacionHoras={ventanaCancelacionHoras} onReservadas={onCambio} embebido={embebido} titulo={marco === 'ficha'} />;
   }
 
   const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
@@ -180,23 +189,31 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     if (e.accion?.tipo === 'PEDIR') { setMeses(null); setModo('SEMANAL'); setHoja(true); }
   }
 
+  const enSeccion = !embebido && marco !== 'tarjeta';
+  const fila = (
+    <label
+      data-testid="auto-reservable"
+      className={embebido ? undefined : marco === 'ficha' ? 'ficha__fila ficha__fila--interruptor' : marco === 'reserva' ? 'reserva__fila-gris reserva__fila-gris--interruptor' : 'card'}
+      style={embebido
+        ? { display: 'flex', alignItems: 'center', gap: 14, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', cursor: 'pointer' }
+        : enSeccion ? { cursor: 'pointer' } : { display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', cursor: 'pointer' }}
+    >
+      <span style={{ minWidth: 0, flex: 1 }}>
+        {!enSeccion && <span style={{ display: 'block', fontWeight: 800, fontSize: 'var(--t-body)' }}>{T.autoTitulo}</span>}
+        <span id={idCuerpo} className={enSeccion ? undefined : 't-meta'} style={{ display: 'block', marginTop: enSeccion ? 0 : 1 }}>{cuerpo}</span>
+      </span>
+      <InterruptorAuto
+        testId="auto-reservable-interruptor" estado={e.visual} label={T.autoTitulo} describedBy={idCuerpo}
+        disabled={!online} cargando={buscando} onClick={alTocar}
+      />
+    </label>
+  );
+
   return (
     <>
-      <label
-        data-testid="auto-reservable" className={embebido ? undefined : 'card'}
-        style={embebido
-          ? { display: 'flex', alignItems: 'center', gap: 14, marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)', cursor: 'pointer' }
-          : { display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', cursor: 'pointer' }}
-      >
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <span style={{ display: 'block', fontWeight: 800, fontSize: 'var(--t-body)' }}>{T.autoTitulo}</span>
-          <span id={idCuerpo} className="t-meta" style={{ display: 'block', marginTop: 1 }}>{cuerpo}</span>
-        </span>
-        <InterruptorAuto
-          testId="auto-reservable-interruptor" estado={e.visual} label={T.autoTitulo} describedBy={idCuerpo}
-          disabled={!online} cargando={buscando} onClick={alTocar}
-        />
-      </label>
+      {!enSeccion ? fila : marco === 'ficha'
+        ? <section><h2>{T.autoTitulo}</h2>{fila}</section>
+        : <section className="reserva__caja"><h3>{T.autoTitulo}</h3>{fila}</section>}
 
       {/* Activarla: cuánto tiempo, y qué pasa después. Hasta que el servidor contesta, el interruptor sigue apagado. */}
       <Sheet open={hoja} onClose={() => { if (!enviando) setHoja(false); }} label={T.autoTitulo}>
@@ -258,8 +275,8 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
  * normales, cada una descontando su sesión). Sin eso, solo una frase: qué haría falta para tenerla fija.
  * Con una cuota que la cubre (y sin clase fija que ofrecerle), nada: ni varias con bono ni «con una cuota podrías».
  */
-function VariasSemanas({ claseId, tipoClaseId, ventanaCancelacionHoras, onReservadas, embebido }: {
-  claseId: string; tipoClaseId: string; ventanaCancelacionHoras: number; onReservadas?: () => void; embebido: boolean;
+function VariasSemanas({ claseId, tipoClaseId, ventanaCancelacionHoras, onReservadas, embebido, titulo }: {
+  claseId: string; tipoClaseId: string; ventanaCancelacionHoras: number; onReservadas?: () => void; embebido: boolean; titulo: boolean;
 }) {
   const { estudio } = useEstudio();
   const cargar = useCallback(() => getBonos(estudio.slug), [estudio.slug]);
@@ -270,7 +287,8 @@ function VariasSemanas({ claseId, tipoClaseId, ventanaCancelacionHoras, onReserv
   // El saldo de `saldoBono` (el mismo de Mi plan), no una resta suelta.
   const saldo = bono ? saldoBono(bono).quedan : 0;
   if (!bono || saldo < 2) {
-    return <p data-testid="clase-fija-solo-cuota" className="t-meta" style={{ margin: embebido ? '10px 0 0' : 0 }}>{T.autoSoloConCuota}</p>;
+    const frase = <p data-testid="clase-fija-solo-cuota" className={titulo ? undefined : 't-meta'} style={titulo ? undefined : { margin: embebido ? '10px 0 0' : 0 }}>{T.autoSoloConCuota}</p>;
+    return titulo && !embebido ? <section><h2>{T.autoTitulo}</h2>{frase}</section> : frase;
   }
   return <ReservarProximas sesionId={claseId} saldo={saldo} ventanaCancelacionHoras={ventanaCancelacionHoras} onReservadas={onReservadas} embebido={embebido} />;
 }

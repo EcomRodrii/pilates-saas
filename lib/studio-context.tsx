@@ -61,7 +61,7 @@ import {
   dbInsertRespuestaSesion, dbUpdateRespuestaSesion,
   dbInsertCampana, dbDeleteCampana, dbUpdateCampana,
   dbInsertAutomatizacion, dbUpdateAutomatizacion, dbDeleteAutomatizacion,
-  dbInsertAutomationLog, dbUpdateAutomationRule, dbInsertAutomationRule,
+  dbInsertAutomationLog, dbUpdateAutomationRule, dbInsertAutomationRule, dbUpdateCondicionReglas, dbReglasAutomatizacion,
   dbInsertTipoClase, dbUpdateTipoClase, dbDeleteTipoClase,
   dbUpsertContenidoPortal, dbInsertBannerPortal, dbUpdateBannerPortal, dbDeleteBannerPortal,
   dbInsertNovedadEstudio, dbUpdateNovedadEstudio, dbDeleteNovedadEstudio,
@@ -250,6 +250,7 @@ import { estadosDeClientas } from '@/lib/clientas/estado';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
 import { useAuth } from '@/lib/auth-context';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
+import { idsDeCopiasIdenticas } from '@/lib/engines/reglas-identicas';
 import { reglaActivaPara, validarCanje, aplicarCanjeCreditos } from '@/lib/engines/reward-engine';
 import { tieneFeature } from '@/lib/billing/entitlements';
 import { calcularMetrica } from '@/lib/engines/achievement-engine';
@@ -6039,15 +6040,22 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // de fábrica, en vez de dejar guardada una copia idéntica que dejaría de
   // recibir las mejoras del texto por defecto.
   async function guardarMensajeAutomatizacion(id: string, clave: string, texto: string | null): Promise<ResultadoEscritura> {
-    const rule = automationRules.find(r => r.id === id);
+    // Las copias se buscan en la base, no en lo cargado: otra pestaña puede haber
+    // añadido una, y si quedara con el texto viejo repetiría lo que ya envió esta.
+    const studioId = getCurrentStudioId();
+    const enBase = await dbReglasAutomatizacion(studioId);
+    if (!enBase) return { ok: false, error: 'No se ha podido guardar. Inténtalo otra vez.' };
+    const rule = enBase.find(r => r.id === id);
     if (!rule) return { ok: false, error: 'No se encuentra esa regla.' };
     const previos = { ...(rule.condicion.mensajes as Record<string, string> | undefined ?? {}) };
     if (texto && texto.trim()) previos[clave] = texto.trim();
     else delete previos[clave];
     const condicion = { ...rule.condicion, mensajes: previos };
-    const res = await dbUpdateAutomationRule(id, getCurrentStudioId(), { condicion });
+    // Cambian juntas y en una sola escritura.
+    const ids = idsDeCopiasIdenticas(enBase, rule);
+    const res = await dbUpdateCondicionReglas(ids, studioId, condicion);
     if (!res.ok) return res;
-    setAutomationRules(prev => prev.map(r => (r.id === id ? { ...r, condicion } : r)));
+    setAutomationRules(enBase.map(r => (ids.includes(r.id) ? { ...r, condicion } : r)));
     return res;
   }
 
