@@ -37,7 +37,7 @@ export const SIN_DEMOSTRAR: Titularidad = { socioId: null, correo: null, intento
 /** Un cobro de Stripe, con lo que dice de quién lo empezó y con qué correo. Las marcas las pone el servidor al crearlo. */
 export interface CobroDeClase {
   id: string; client_secret?: string | null;
-  metadata?: { socioId?: string; intento?: string; socioEmail?: string } | null;
+  metadata?: { socioId?: string; intento?: string; socioEmail?: string; esperaDeSesionId?: string } | null;
   /** El de la página de Stripe; el de un cobro con tarjeta va en `metadata.socioEmail`. */
   customer_email?: string | null;
 }

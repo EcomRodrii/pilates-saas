@@ -871,6 +871,98 @@ test('⚠️ P0 · su bono de la lista de espera, en la app, y después paga la 
   }
 });
 
+// ── El bono con el que se apunta a la lista de espera de una clase, en la app, y esa misma clase sin entrar ──
+const bonoDeEspera = (e: Escena, sesion: { userId: string; email: string }) => { comoAlumna(sesion); return pagar('tarjeta', e, { ...espera, planId: 'bono-a' }); };
+const claseSinEntrar = (e: Escena, via: Via, socioEmail = CORREO) => { comoAlumna(null); return pagar(via, e, { socioEmail, intentoDePago: OTRO_NAVEGADOR, sesionId: CLASE }); };
+const deSuCuenta = { userId: 'usr-1', email: CORREO };
+
+test('⚠️ P0 · su bono de la lista de espera sin pagar, a medias o pagado y sin entregar, y paga esa clase sin entrar → no se abre otro, ni se toca, ni se dice cómo va', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    const textos = new Set<unknown>();
+    for (const status of Object.values(COMO_VA.tarjeta)) {
+      const e = escena(true);
+      assert.equal((await bonoDeEspera(e, deSuCuenta)).status, 200);
+      const bono = ultimo(e, 'pi');
+      bono.status = status;
+      const b = await claseSinEntrar(e, via);
+      esNeutro(b);
+      assert.deepEqual([e.stripe.cobros.size, bono.status], [1, status], b.detalle);
+      assert.ok(turnos(e).every(x => x === null), b.detalle);
+      textos.add(b.json.error);
+    }
+    assert.equal(textos.size, 1, 'el mismo texto, esté como esté');
+  }
+});
+
+test('su bono de la lista de espera ya entregado, cancelado o devuelto, el de la espera de otra clase y el de la tienda no le impiden pagar la clase sin entrar', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    for (const caso of ['entregado', 'cancelado', 'devuelto', 'de otra clase', 'de la tienda'] as const) {
+      const e = escena(true);
+      const a = await pagar('tarjeta', e, { ...socia, planId: 'bono-a', ...(caso === 'de la tienda' ? {} : { esperaDeSesionId: caso === 'de otra clase' ? OTRA_CLASE : CLASE }) });
+      assert.equal(a.status, 200, a.detalle);
+      const bono = ultimo(e, 'pi');
+      if (caso === 'cancelado') bono.status = 'canceled';
+      if (caso === 'entregado' || caso === 'devuelto') bono.status = 'succeeded';
+      if (caso === 'devuelto') bono.devuelto = true;
+      if (caso === 'entregado') e.db.tablas.recibos.push({ id: `rec-web-${bono.id.replace(/^pi_(test_)?/, '')}`, studio_id: STUDIO });
+      const b = await claseSinEntrar(e, via);
+      assert.equal(b.status, 200, `${caso}\n${b.detalle}`);
+    }
+  }
+});
+
+test('⚠️ P0 · empezó a pagar la clase sin entrar y, con su sesión, compra el bono para su lista de espera → se cierra si lleva el correo de su sesión; si solo es el de su ficha, no se abre', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    for (const [sesion, socioEmail, demuestra] of [[deSuCuenta, CORREO, true], [entrando, DE_LA_SESION, true], [entrando, CORREO, false]] as const) {
+      const e = escena(true);
+      assert.equal((await claseSinEntrar(e, via, socioEmail)).status, 200);
+      const antes = ultimo(e, RUTAS[via].tipo);
+      const b = await bonoDeEspera(e, sesion);
+      const caso = `${via}, sesión ${sesion.email}, pagó ${socioEmail}\n${b.detalle}`;
+      if (demuestra) assert.deepEqual([b.status, pagables(e)], [200, [ultimo(e, 'pi').id]], caso);
+      else { esNeutro(b); assert.deepEqual(pagables(e), [antes.id], caso); }
+    }
+  }
+});
+
+test('⚠️ P0 · la clase ya pagada sin entrar y sin entregar, y compra el bono para su lista de espera → no hay segundo cobro', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    const e = escena(true);
+    await claseSinEntrar(e, via);
+    ultimo(e, RUTAS[via].tipo).status = via === 'Bizum' ? 'complete' : 'succeeded';
+    const b = await bonoDeEspera(e, deSuCuenta);
+    assert.equal(b.status, 409, b.detalle);
+    assert.deepEqual(pagables(e), [], b.detalle);
+  }
+});
+
+test('⚠️ P0 · los dos a la vez, el bono de la lista de espera con su sesión y la clase sin entrar → nunca dos que se puedan pagar', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    for (const primeroElBono of [true, false]) {
+      for (const [sesion, socioEmail] of [[deSuCuenta, CORREO], [entrando, CORREO], [entrando, DE_LA_SESION]] as const) {
+        for (const punto of CRUCES) {
+          const e = escena(true);
+          const bono = () => bonoDeEspera(e, sesion);
+          const clase = () => claseSinEntrar(e, via, socioEmail);
+          const tipo = primeroElBono ? 'pi' : RUTAS[via].tipo;
+          const crear = tipo === 'pi' ? 'POST /v1/payment_intents' : 'POST /v1/checkout/sessions';
+          let dentro: Awaited<ReturnType<typeof pagar>> | null = null;
+          e.stripe.enMedio = {
+            en: ll => (punto === 'antes de crear su cobro' ? ll === crear : punto === 'creado y sin anotar' ? ll === `creado ${tipo}` : ll === 'GET /v1/checkout/sessions' && !!ultimo(e, tipo)),
+            hacer: async () => { dentro = await (primeroElBono ? clase : bono)(); comoAlumna(primeroElBono ? sesion : null); },
+          };
+          const fuera = await (primeroElBono ? bono : clase)();
+          const otra = dentro as Awaited<ReturnType<typeof pagar>> | null;
+          const caso = `${via}, ${primeroElBono ? 'el bono' : 'la clase'} primero, sesión ${sesion.email}, paga ${socioEmail}, ${punto}\n${fuera.detalle}\n— la otra: ${otra?.detalle}`;
+          assert.ok(otra, caso);
+          assert.ok(pagables(e).length <= 1, caso);
+          for (const x of [fuera, otra]) assert.ok([200, 409].includes(x.status), caso);
+        }
+      }
+    }
+  }
+});
+
 test('⚠️ dos peticiones que reciben de Stripe el MISMO cobro, y la primera pierde el turno: no lo cierra, que es el de la otra', { skip: omitir }, async () => {
   const e = escena(false);
   let dentro: Awaited<ReturnType<typeof pagar>> | null = null;

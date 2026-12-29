@@ -21,7 +21,7 @@ import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-pla
 import { anclarCobroDeCompra, cerrarBonoDeSuEspera, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
 import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, soltarIntencion, type AperturaDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
 import { CODIGO_PAGO_SIN_DEMOSTRAR, loEmpezo, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
-import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseVivo, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
+import { anclarCobroDePago, anotarMatriculaDePago, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
@@ -890,12 +890,17 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   }
   if (esperaDeSesionId) {
     // Iba a pagar la clase y se llenó: ese cobro, rechazado o a medias en su banco, tampoco puede quedar vivo junto al del bono.
-    const deLaClase = await cerrarPagoDeClaseVivo(admin, stripe, stripeAccount, {
-      studioId: body.studioId, sesionId: esperaDeSesionId, socioId, email: null, titular, abandona: body.abandonaPagoAnterior === true,
+    // Lo empezara con su sesión o sin entrar, con tarjeta o en la página de Stripe: el bono ocupa la misma intención, y mientras
+    // se prepara no se abre el de la clase, ni al revés.
+    const r = await abrirIntencion(admin, stripe, stripeAccount, {
+      studioId: body.studioId, sesionId: esperaDeSesionId, socioId, correo: socioEmail, correoDeSesion: emailDeSesion, canal: 'bono', pruebas: body,
     });
-    if (deLaClase) {
-      return conCorsWidget(req, NextResponse.json({ error: deLaClase.error, codigo: deLaClase.codigo, ...(deLaClase.pi ? { pi: deLaClase.pi } : {}) }, { status: deLaClase.status }));
-    }
+    if (r.tipo === 'rechazo') return rechazoDePago(r);
+    abierta = r;
+    titular = r.titular;
+    turno.soltar = () => soltarIntencion(admin, r.intencion);
+    const corte = await r.cerrarAnterior() ?? await r.sigueSiendoSuTurno();
+    if (corte) return rechazoDePago(corte);
   }
   if (!body.sesionId && socioId) {
     const prepCompra = await prepararCompraDePlan(admin, stripe, stripeAccount, {

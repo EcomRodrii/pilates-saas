@@ -12,6 +12,7 @@ import {
   MENSAJE_PAGO_PREPARANDOSE, MENSAJE_PAGO_SIN_PREPARAR,
 } from '@/lib/billing/pago-de-clase';
 import { quienPaga } from '@/lib/billing/clave-checkout-embebido';
+import { MARCA_LISTA_DE_ESPERA } from '@/lib/billing/compra-plan-abierta';
 import { abandonarPagoDeClase, cerrarPagoDeClaseAbierto, cerrarPagoDeClaseVivo } from '@/lib/billing/pago-de-clase-servidor';
 import { cerrarPaginaDeStripeAnterior } from '@/lib/billing/pago-en-pantalla-servidor';
 import { CODIGO_PAGO_EN_CURSO } from '@/lib/billing/pago-en-curso';
@@ -34,6 +35,9 @@ import { escaparLike } from '@/lib/escapar-like';
 //      páginas de Stripe que empezó ella se cierra aquí y no antes: con los mismos datos Stripe devuelve la MISMA.
 //   4. `anclarIntencion`: lo apunta solo si el turno sigue siendo suyo. Si no, quien llama lo cancela.
 //   5. `soltarIntencion` si la petición acaba sin cobro. Si muere, el turno caduca solo.
+//
+// El bono que se compra para la lista de espera de una clase ocupa la misma intención que pagarla: o se apunta con él, o la
+// paga. Entregado deja de contar.
 //
 // ⚠️ Sin la tabla (código desplegado antes que la migración) no hay turno, pero la titularidad se exige igual y los cobros
 // que ya estén abiertos se miran en `pagos_clase` y en Stripe.
@@ -94,8 +98,11 @@ export async function abrirIntencion(admin: SupabaseClient, stripe: Stripe, cuen
   correoDeSesion: string | null;
   /** La petición no trae ficha, pero su sesión tiene una en este estudio: es la misma persona que con ella. */
   fichaDeSesion?: string | null;
-  /** `tarjeta`: el que ya tuviera con tarjeta lo reutiliza o lo cierra después `prepararPagoDeClase`. */
-  canal: 'tarjeta' | 'pagina';
+  /**
+   * `tarjeta`: el que ya tuviera con tarjeta lo reutiliza o lo cierra después `prepararPagoDeClase`. `bono`: el que compra con su
+   * sesión para apuntarse a la lista de espera de esta clase; no reutiliza ninguno de la clase.
+   */
+  canal: 'tarjeta' | 'pagina' | 'bono';
   pruebas: PruebasDePago;
 }): Promise<AperturaDeIntencion> {
   // Quién es: siempre por su correo —el de la ficha si la hay—, así que entrando y sin entrar cae en la misma fila.
@@ -176,7 +183,7 @@ export async function abrirIntencion(admin: SupabaseClient, stripe: Stripe, cuen
         if (ref === nuevo) continue;
         // Pudo pagarse en la otra pantalla entre la primera mirada y el cierre: se vuelve a mirar cómo ha quedado.
         const corte = (esperar ? await cerrar?.() : null)
-          ?? sinCerrar(ref, (await mirarCobro(admin, stripe, cuenta, p.studioId, ref, null)).estado);
+          ?? sinCerrar(ref, (await mirarCobro(admin, stripe, cuenta, p.studioId, ref, null, p.sesionId)).estado);
         if (corte) return corte;
       }
       return null;
@@ -236,10 +243,13 @@ async function tomarFila(admin: SupabaseClient, p: { studioId: string; sesionId:
 /** El cobro que tiene la intención: `null` si ya no cuenta, cómo cerrarlo si es suyo, o por qué no se abre otro. */
 async function resolverReferencia(
   admin: SupabaseClient, stripe: Stripe, cuenta: string,
-  p: { studioId: string; sesionId: string; canal: 'tarjeta' | 'pagina' },
+  p: { studioId: string; sesionId: string; canal: 'tarjeta' | 'pagina' | 'bono' },
   c: { ref: string; entregadoEn: string | null; titular: Titularidad; abandona: boolean; actual: string },
 ): Promise<RechazoDeIntencion | { loEmpezo: boolean; cerrar: () => Promise<RechazoDeIntencion | null> } | null> {
-  const { estado, cobro } = await mirarCobro(admin, stripe, cuenta, p.studioId, c.ref, c.entregadoEn);
+  const { estado, cobro } = await mirarCobro(admin, stripe, cuenta, p.studioId, c.ref, c.entregadoEn, p.sesionId);
+  // El bono de su lista de espera, y viene con su sesión: lo cierra, lo reutiliza o dice cómo está `cerrarBonoDeSuEspera` (o la
+  // compra del bono), que además sabe devolver lo que retenía. A quien no demuestra su ficha le vale lo mismo que cualquier otro.
+  if (cobro.metadata?.[MARCA_LISTA_DE_ESPERA] && c.titular.socioId && cobro.metadata.socioId === c.titular.socioId) return null;
   const suyo = esSuCobro(c.titular, cobro);
   const loHaEmpezado = loEmpezo(c.titular, cobro);
   const abandona = c.abandona || !loHaEmpezado;
@@ -288,9 +298,12 @@ function sinCerrar(ref: string, estado: EstadoDelCobro): RechazoDeIntencion | nu
   return ref.startsWith('pi_') ? rechazo(409, CODIGO_PAGO_EN_CURSO, MENSAJE_PAGO_DE_CLASE_EN_CURSO, ref) : rechazo(409, 'ya-pagado', MENSAJE_PAGO_DE_CLASE_EN_CURSO);
 }
 
-/** Cómo está en Stripe y, si está pagado, qué pasó con su plaza. No cierra ni escribe nada. */
+/**
+ * Cómo está en Stripe y, si está pagado, qué pasó con su plaza. No cierra ni escribe nada. `sesionId`: la clase por la que se
+ * pregunta; solo hace falta si el cobro puede ser el bono de una lista de espera.
+ */
 export async function mirarCobro(
-  admin: SupabaseClient, stripe: Stripe, cuenta: string, studioId: string, ref: string, entregadoEn: string | null,
+  admin: SupabaseClient, stripe: Stripe, cuenta: string, studioId: string, ref: string, entregadoEn: string | null, sesionId?: string,
 ): Promise<{ estado: EstadoDelCobro; cobro: CobroDeClase }> {
   let pi: Stripe.PaymentIntent | null = null;
   let pagina: Stripe.Checkout.Session | null = null;
@@ -303,6 +316,9 @@ export async function mirarCobro(
   }
   const cobro: CobroDeClase = { id: ref, client_secret: pi?.client_secret, metadata: (pi ?? pagina)?.metadata, customer_email: pagina?.customer_email };
   const con = (estado: EstadoDelCobro) => ({ estado, cobro });
+  // El bono de una lista de espera: si ahora es para la de otra clase, aquí ya no cuenta.
+  const esperaDe = cobro.metadata?.[MARCA_LISTA_DE_ESPERA];
+  if (esperaDe && esperaDe !== sesionId) return con('libre');
   if (pi && pi.status !== 'succeeded') return con(estadoDeTarjetaSinPagar(pi.status, entregadoEn, Date.now()));
   if (pagina) {
     if (pagina.status === 'expired') return con('libre');
@@ -320,6 +336,8 @@ export async function mirarCobro(
     admin.from('recibos').select('id').eq('id', ids.reciboId).eq('studio_id', studioId).maybeSingle(),
   ]);
   if (reserva.error || recibo.error) return con('no-se-sabe');
+  // Un bono entregado ya es suyo, y no da plaza por sí solo: pagar la clase aparte es otra compra.
+  if (esperaDe && recibo.data) return con('libre');
   const pagado = pi ?? (typeof pagina?.payment_intent === 'object' ? pagina.payment_intent : null);
   const cargo = typeof pagado?.latest_charge === 'object' ? pagado.latest_charge : null;
   return con(estadoDeCobroPagado({
