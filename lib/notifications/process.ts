@@ -390,3 +390,19 @@ export async function retry(admin: SupabaseClient, notificationId: string): Prom
   }
   return { reintentados, enviados };
 }
+
+/**
+ * Otro intento para lo que el proveedor RECHAZÓ de un aviso ya publicado, buscándolo por la clave con la que se publicó.
+ * Para quien publica «como mucho uno por semana»: sin esto, un correo rechazado el lunes no se repite hasta el
+ * siguiente. No crea avisos ni toca lo que ya salió, y si la persona ya lo leyó en la campana no hace nada.
+ *
+ * El ritmo lo pone quien llama: un `FAILED` sigue sin reintentarse solo (ver `reclamarODejarConstancia`).
+ */
+export async function reintentarRechazados(admin: SupabaseClient, studioId: string, clave: string): Promise<number> {
+  const { data, error } = await admin.from('notification').select('id')
+    .eq('studio_id', studioId).like('dedup_key', `${clave}:%`).is('read_at', null);
+  if (error) throw new Error(error.message);
+  let enviados = 0;
+  for (const n of data ?? []) enviados += (await retry(admin, n.id as string)).enviados;
+  return enviados;
+}

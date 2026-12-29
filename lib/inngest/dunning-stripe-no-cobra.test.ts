@@ -12,12 +12,21 @@ type Fila = Record<string, unknown>;
 type Arnes = typeof import('../billing/stripe-mock-arnes.ts');
 type Resultado = { cobrados: number; omitidos: number; stripeNoDeja: number; stripeSinAcceso: number; stripeNoContesta: number };
 
-const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[] };
+const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[]; __correos: { para: string[]; clave: string }[]; __resend: 'acepta' | 'rechaza' };
 g.__sentry = [];
+g.__correos = [];
+g.__resend = 'acepta';
 const SENTRY = `data:text/javascript,${encodeURIComponent(`
   export const captureMessage = (mensaje, o) => { globalThis.__sentry.push({ mensaje, extra: o?.extra ?? {} }); };
   export const captureException = (e) => { globalThis.__sentry.push({ mensaje: 'excepción: ' + e?.message, extra: {} }); };`)}`;
-registerHooks({ resolve: (e, c, sig) => (e === '@sentry/nextjs' ? { url: SENTRY, shortCircuit: true } : sig(e, c)) });
+// Resend, de mentira: apunta lo que se le pide y contesta lo que toque. Ningún correo sale de aquí.
+const RESEND = `data:text/javascript,${encodeURIComponent(`
+  export class Resend { emails = { send: async (c, o) => {
+    globalThis.__correos.push({ para: c.to, clave: o.idempotencyKey });
+    return globalThis.__resend === 'acepta' ? { data: { id: 'correo-1' }, error: null } : { data: null, error: { name: 'validation_error', message: 'dominio sin verificar' } };
+  } }; }`)}`;
+const FALSOS: Record<string, string> = { '@sentry/nextjs': SENTRY, resend: RESEND };
+registerHooks({ resolve: (e, c, sig) => (FALSOS[e] ? { url: FALSOS[e], shortCircuit: true } : sig(e, c)) });
 
 let cuenta: 'puede' | 'no puede' | 'no contesta' | 'sin acceso' = 'puede';
 const stripe = createServer((q, r) => {
@@ -46,7 +55,7 @@ before(async () => {
   trabajo = (await import('./dunning.ts')).procesarDunningEstudio as never;
 });
 after(() => { mock.timers.reset(); stripe.close(); });
-beforeEach(() => { arnes.reiniciar(); g.__sentry.length = 0; cuenta = 'puede'; });
+beforeEach(() => { arnes.reiniciar(); g.__sentry.length = 0; g.__correos.length = 0; g.__resend = 'acepta'; cuenta = 'puede'; delete process.env.RESEND_API_KEY; });
 
 const ESTUDIO = 'studio-arnes';
 /** Un estudio con `n` cuotas que tocan hoy, todas con tarjeta guardada. */
@@ -186,4 +195,65 @@ test('si el aviso no se puede guardar, el trabajo termina igual', async () => {
   // Y como no quedó guardado, la pasada siguiente sí lo manda.
   await pasada('2027-03-04');
   assert.equal(e.avisos().length, 1);
+});
+
+// ── El correo del aviso se rechazó: hasta el lunes no hay otro aviso, así que se vuelve a intentar ese mismo ──
+/** Primer día con la cuenta parada, y su correo acaba en `estado`. */
+async function avisoConCorreo(estado: 'FAILED' | 'SENT') {
+  process.env.RESEND_API_KEY = 're_de_mentira';
+  cuenta = 'no puede';
+  const e = estudioCon(1);
+  await pasada('2027-03-03');
+  const entregas = () => (e.db.tablas.notification_delivery as Fila[]);
+  const correo = entregas().find(d => d.channel === 'EMAIL')!;
+  assert.deepEqual([correo.status, correo.attempts], ['PENDING', 0], 'lo que no llega a intentarse es cosa del barrido, no de esto');
+  Object.assign(correo, { status: estado, attempts: 1 });
+  assert.equal(g.__correos.length, 0, 'el mismo día no se reintenta');
+  return { ...e, correo, id: e.avisos()[0].id };
+}
+
+test('correo rechazado y la cuenta sigue parada: al día siguiente sale el mismo aviso, una vez, sin crear otro', async () => {
+  const e = await avisoConCorreo('FAILED');
+  await pasada('2027-03-04');
+  assert.deepEqual(g.__correos, [{ para: ['estudio@example.com'], clave: `noti-${e.id}` }]);
+  assert.deepEqual([e.correo.status, e.correo.attempts], ['SENT', 2]);
+  await pasada('2027-03-05');
+  assert.equal(g.__correos.length, 1, 'ya salió: no se repite');
+  assert.deepEqual([e.avisos().length, e.recibos(), cobrosPedidos()], [1, [['PENDIENTE', 0]], 0]);
+});
+
+test('lo rechazan otra vez: queda como rechazado, un intento por día, y el trabajo termina igual', async () => {
+  const e = await avisoConCorreo('FAILED');
+  g.__resend = 'rechaza';
+  assert.equal((await pasada('2027-03-04')).fin.stripeNoDeja, 1);
+  await pasada('2027-03-05');
+  assert.equal(g.__correos.length, 2);
+  assert.deepEqual([e.correo.status, e.correo.attempts, e.correo.error], ['FAILED', 3, 'dominio sin verificar']);
+});
+
+test('no se reenvía si ya salió, si ya lo leyó, si la cuenta ya cobra ni si es otro aviso', async () => {
+  await avisoConCorreo('SENT');
+  await pasada('2027-03-04');
+  const leido = await avisoConCorreo('FAILED');
+  leido.avisos()[0].read_at = '2027-03-03T10:00:00Z';
+  await pasada('2027-03-04');
+  await avisoConCorreo('FAILED');
+  cuenta = 'puede';
+  await pasada('2027-03-04');
+  const otro = await avisoConCorreo('SENT');
+  (otro.db.tablas.notification as Fila[]).push({ ...otro.avisos()[0], id: 'not-otro', event_type: 'sistema.stripe_desconectado', dedup_key: 'stripe-off:studio-arnes:x:u' });
+  (otro.db.tablas.notification_delivery as Fila[]).push({ ...otro.correo, id: 'del-otro', notification_id: 'not-otro', status: 'FAILED' });
+  await pasada('2027-03-04');
+  assert.deepEqual(g.__correos, []);
+});
+
+test('si no se puede mirar qué se rechazó, nos enteramos nosotros y el trabajo termina', async () => {
+  const e = await avisoConCorreo('FAILED');
+  const cliente = e.db.cliente as { from: (t: string) => { select: (...a: unknown[]) => unknown } };
+  arnes.usarBase({ ...e.db, cliente: { ...cliente, from: (t: string) => {
+    const q = cliente.from(t);
+    return t !== 'notification' ? q : new Proxy(q, { get: (o, k) => (k === 'select' ? () => { throw new Error('base caída'); } : Reflect.get(o, k)) });
+  } } } as never);
+  assert.equal((await pasada('2027-03-04')).fin.stripeNoDeja, 1);
+  assert.deepEqual([g.__correos, g.__sentry.map(s => s.mensaje).filter(m => m.startsWith('excepción'))], [[], ['excepción: base caída']]);
 });

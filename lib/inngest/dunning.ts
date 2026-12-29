@@ -17,7 +17,8 @@ import { barrerConfirmacionesPendientes } from '@/lib/billing/confirmacion-pago'
 import { guardarCaducidadTarjeta } from '@/lib/billing/caducidad-tarjeta';
 import { dunningPuedeCobrarPenalizacion, penalizacionDelRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { plazoParadoPorPrueba } from '@/lib/payments/modo-prueba';
-import { emitirStripeNoCobra } from '@/lib/notifications/emit';
+import { claveStripeNoCobra, emitirStripeNoCobra } from '@/lib/notifications/emit';
+import { reintentarRechazados } from '@/lib/notifications/process';
 import {
   desprogramarReciboDePenalizacion, leerPenalizacionDelRecibo, seguirPenalizacionAlRecibo,
 } from '@/lib/billing/penalizacion-recibo-server';
@@ -294,7 +295,15 @@ export const procesarDunningEstudio = inngest.createFunction(
             level: 'error', tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId, cobros: stripeSinAcceso },
           });
         }
-        if (stripeNoDeja > 0) await emitirStripeNoCobra({ studioId, cobros: stripeNoDeja, ahoraISO: nowISO });
+        if (stripeNoDeja > 0 && !(await emitirStripeNoCobra({ studioId, cobros: stripeNoDeja, ahoraISO: nowISO }))) {
+          // El de esta semana ya existe y la cuenta sigue parada: si su correo o su push se rechazó, otro intento.
+          try {
+            const admin = getSupabaseAdmin();
+            if (admin) await reintentarRechazados(admin, studioId, claveStripeNoCobra(studioId, nowISO));
+          } catch (e) {
+            Sentry.captureException(e, { tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId } });
+          }
+        }
         return null;
       });
     }
