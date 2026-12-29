@@ -132,7 +132,7 @@ export function FelicidadesCrecimiento() {
         </div>
 
         {conOferta && <AvisoOferta importe={PLAN_INFO.BASE.precioMes} cada="mes" />}
-        {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onEnviar={(d) => void contratar(d)} />}
+        {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onCerrar={() => setPideDatos(null)} onEnviar={(d) => void contratar(d)} />}
         {error && <p role="alert" className="text-[12.5px] font-semibold text-destructive">{error}</p>}
 
         <div className="mt-1 flex flex-col gap-2">

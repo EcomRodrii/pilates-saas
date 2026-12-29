@@ -91,6 +91,7 @@ export function PagoReactivar({ plan, email, complementosAparte, oferta = false,
   if (preparado.paso === 'preparando') return <Cargando />;
   if (preparado.paso === 'datos') {
     return <DatosFacturaPendientes inicial={preparado} mensaje={preparado.mensaje}
+      onCerrar={() => setPreparado({ paso: 'error', mensaje: preparado.mensaje })}
       onEnviar={(d) => { setPreparado({ paso: 'preparando' }); void preparar(d); }} />;
   }
   if (preparado.paso === 'error') {
@@ -162,7 +163,7 @@ function PagoEnStripe({ plan, url, porque, complementosAparte, oferta, onOfertaA
           : 'Termina el pago en la página segura de Stripe.'}
       </p>
       {error && <p role="alert" className={estilos.error}>{error}</p>}
-      {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onEnviar={(d) => void ir(d)} />}
+      {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onCerrar={() => setPideDatos(null)} onEnviar={(d) => void ir(d)} />}
       <button type="button" className={estilos.pagar} disabled={abriendo} onClick={() => void ir()}>
         {abriendo ? 'Abriendo…' : 'Continuar al pago'}
       </button>

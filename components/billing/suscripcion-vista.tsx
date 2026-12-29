@@ -435,9 +435,8 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
             </div>
           )}
           {pideDatos && (
-            <div className="mb-5">
-              <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onEnviar={(d) => void suscribir(pideDatos.plan, d)} />
-            </div>
+            <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onCerrar={() => setPideDatos(null)}
+              onEnviar={(d) => void suscribir(pideDatos.plan, d)} />
           )}
           {error && !(gratis && planConFallo) && (
             <div role="alert" className="mb-5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">

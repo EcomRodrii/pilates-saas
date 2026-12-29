@@ -143,10 +143,11 @@ export async function POST(req: NextRequest) {
     if (incrustado && (recompensa || oferta)) return NextResponse.json({ alojado: true });
     // Antes de un pago NUEVO de verdad (no en modo de pruebas, ni renovaciones, ni el plan gratis): sin titular y NIF no
     // se abre. Va antes de tocar Stripe y de canjear descuentos.
-    if (!yaPaga && modoDeClave(key) !== 'test') {
+    // Pasar de un plan suelto a Cadena también abre una suscripción nueva.
+    if ((!yaPaga || plan === 'CADENA') && modoDeClave(key) !== 'test') {
       const nuevos = body?.datosFiscales;
       const razonSocial = typeof nuevos?.razonSocial === 'string' ? nuevos.razonSocial.trim().slice(0, 120) : null;
-      const nif = typeof nuevos?.nif === 'string' ? nuevos.nif.trim().toUpperCase().slice(0, 30) : null;
+      const nif = typeof nuevos?.nif === 'string' ? nuevos.nif.toUpperCase().replace(/[\s.\-/]/g, '').slice(0, 30) : null;
       const datos = { nombre: studio.nombre, razon_social: razonSocial ?? studio.razon_social, nif: nif ?? studio.nif };
       if (faltaParaFacturar(datos, nuevos?.noResidente === true)) {
         return NextResponse.json({
