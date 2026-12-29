@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { bundleEditorReal } from './editor-real-aislado';
+
+/** El editor de la app enseña una sección a la vez: se elige en el árbol de la izquierda. */
+const seccion = (page: import('@playwright/test').Page, nombre: string) =>
+  page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
 let bundle: string;
 test.beforeAll(async () => { bundle = await bundleEditorReal(); });
 test.beforeEach(async ({ page }) => {
@@ -19,6 +23,7 @@ async function confirmarWidgets(page: Page) {
 test('rechazo mantiene pendiente App; descarte limpia solo su borrador y no publica', async ({ page }) => {
   await page.goto('http://editor.local/configuracion/editor-web?pagina=app');
   await expect(guardar(page)).toBeDisabled();
+  await seccion(page, 'Colores');
   await page.getByLabel('Color de tu marca en hexadecimal', { exact: true }).fill('#A35774');
   await expect(guardar(page)).toBeEnabled();
   await page.evaluate(() => { (window as any).__rechazarTema = true; });
@@ -29,6 +34,7 @@ test('rechazo mantiene pendiente App; descarte limpia solo su borrador y no publ
   await expect(guardar(page)).toBeDisabled();
   await cambiar(page, 'app');
   await expect(guardar(page)).toBeEnabled();
+  await seccion(page, 'Colores');
   await expect(page.getByLabel('Color de tu marca en hexadecimal', { exact: true })).toHaveValue('#A35774');
   await page.getByRole('button', { name: 'Descartar apariencia' }).click();
   await expect(guardar(page)).toBeDisabled();
@@ -45,7 +51,9 @@ test('publicar App actualiza base heredada de Widgets sin perder dos borradores'
   await page.getByRole('button', { name: 'Portada', exact: true }).click();
   await page.getByLabel('Titular', { exact: true }).fill('Reservas todavía en borrador');
   await cambiar(page, 'app');
+  await seccion(page, 'Colores');
   await page.getByLabel('Color de tu marca en hexadecimal', { exact: true }).fill('#2B6550');
+  await seccion(page, 'Tipografía');
   await page.getByRole('radio', { name: /Editorial/ }).click();
   await guardar(page).click();
   await expect(guardar(page)).toBeDisabled();
@@ -109,6 +117,7 @@ test('retirar permiso con confirmación abierta bloquea publicación y modo Rese
 
 test('cambio de estudio remonta la entrada real sin filtrar ni publicar el borrador anterior', async ({ page }) => {
   await page.goto('http://editor.local/configuracion/editor-web?pagina=app');
+  await seccion(page, 'Colores');
   await page.getByLabel('Color de tu marca en hexadecimal', { exact: true }).fill('#ABCDEF');
   await expect(guardar(page)).toBeEnabled();
   await cambiar(page, 'widgets');
@@ -118,8 +127,10 @@ test('cambio de estudio remonta la entrada real sin filtrar ni publicar el borra
     (window as any).__estudio = { ...(window as any).__estudio, id: 'segundo', slug: 'segundo', nombre: 'Segundo estudio' };
     dispatchEvent(new Event('estudio-cambiado'));
   });
+  await seccion(page, 'Colores');
   await expect(page.getByLabel('Color de tu marca en hexadecimal', { exact: true })).toHaveValue('#245C42');
   await expect(guardar(page)).toBeDisabled();
+  await seccion(page, 'Tipografía');
   await expect(page.getByRole('radio', { name: /Editorial/ })).toHaveAttribute('aria-checked', 'true');
   await cambiar(page, 'widgets');
   await expect(page.getByLabel('Estilo de widgets en borrador')).toHaveText('bosque');

@@ -4,6 +4,10 @@ import { resolve } from 'node:path';
 import { ratioContraste } from '../lib/wcag-contrast';
 import { DEFAULT_THEME } from '../lib/theme-schema';
 
+/** El editor de la app enseña una sección a la vez: se elige en el árbol de la izquierda. */
+const seccion = (page: import('@playwright/test').Page, nombre: string) =>
+  page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+
 // PaginaApp y sus campos, Marco y EditorWeb reales; solo servicios y hojas externas
 // (subida de fotos, instalación y CMS) sustituidos. Sin Next dev, servidor ni estudio real.
 let bundle: string;
@@ -22,6 +26,7 @@ test.beforeAll(async () => {
     '@/lib/pagina-publica-cliente': `export const leerPaginaPublica=async()=>({oculta:false});`,
     '@/components/apariencia/guardado-al-momento': `import React from 'react';export const PortadaApp=()=> <p>Portada del estudio</p>;export const TituloEntrada=()=> <p>Titular de entrada del estudio</p>;`,
     '@/components/apariencia/app-en-el-movil': `import React from 'react';export const AppEnElMovil=()=> <p>Enlace y QR de mi estudio</p>;`,
+    '@/lib/portal-storage': `export const subirImagenBanner=async()=>({error:'sin almacén en esta prueba'});`,
     '@/components/apariencia/mi-app-de-tienda': `export const MiAppDeTienda=()=>null;`,
     '@/components/configuracion/contenido-app/contenido-de-tu-app': `import React from 'react';export const ContenidoDeTuApp=()=> <p>Contenido propio</p>;`,
     '@/components/configuracion/tab-descubre': `export const TabDescubre=()=>null;`,
@@ -56,11 +61,14 @@ for (const marca of ['rosa', 'verde']) test(`App real de marca ${marca}: conserv
   await page.getByLabel('Color de tu marca en hexadecimal', { exact: true }).fill('#245C42');
   await page.getByRole('radiogroup', { name: 'Color del botón principal' }).getByRole('radio', { name: 'Otro' }).click();
   await page.getByLabel('Color de los botones en hexadecimal', { exact: true }).fill('#FFD1DE');
+  await seccion(page, 'Tipografía');
   await page.getByRole('radiogroup', { name: 'Tipografía de la app' }).getByRole('radio', { name: /Serena/ }).click();
   await activo(page).getByLabel('Página que editas').selectOption('widgets');
   await page.getByTestId('editor-web').getByLabel('Página que editas').selectOption('reservas');
   await page.getByTestId('editor-web').getByLabel('Página que editas').selectOption('app');
+  await seccion(page, 'Colores');
   await expect(page.getByLabel('Color de los botones en hexadecimal', { exact: true })).toHaveValue('#FFD1DE');
+  await seccion(page, 'Tipografía');
   await expect(page.getByRole('radio', { name: /Serena/ })).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('iframe')).toHaveAttribute('name', 'tentare-solo-mirar');
   const colores = await page.frameLocator('iframe').locator('.student-app').evaluate(el => {

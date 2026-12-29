@@ -4,7 +4,7 @@ export const PAGINAS = [
   { id: 'app', nombre: 'App de tus clientes' },
 ] as const;
 export type PaginaEditor = (typeof PAGINAS)[number]['id'];
-export const SECCIONES_APP = ['estilo', 'color', 'letra', 'entrada', 'fotos', 'inicio', 'instalar'] as const;
+export const SECCIONES_APP = ['estilo', 'color', 'letra', 'entrada', 'fotos', 'inicio', 'instalar', 'banner'] as const;
 export type SeccionApp = (typeof SECCIONES_APP)[number];
 export type OrigenEditor = 'app' | 'web';
 export function paginaDe(valor: string | null): PaginaEditor {

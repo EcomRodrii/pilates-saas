@@ -459,3 +459,18 @@ export async function eliminarFaviconEstudio(studioId: string): Promise<{ ok: tr
   if (error) return { error: error.message };
   return { ok: true };
 }
+
+/**
+ * La imagen del banner de la app. Cada subida con nombre PROPIO: reutilizar el de antes cambiaría la imagen publicada
+ * antes de pulsar Guardar. Se mira el peso después de reducir, para que valga una foto recién hecha con el móvil.
+ */
+export async function subirImagenBanner(studioId: string, file: File): Promise<{ url: string } | { error: string }> {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return { error: 'Usa una imagen PNG, JPG o WEBP.' };
+  if (file.size > 20 * 1024 * 1024) return { error: 'La imagen pesa demasiado (máximo 20 MB).' };
+  const img = await redimensionarImagen(file, LADO_BANNER);
+  if (img.size > 5 * 1024 * 1024) return { error: 'La imagen pesa demasiado. Prueba con otra o guárdala más pequeña.' };
+  const path = `portal-${studioId}-banner-${Date.now()}`;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, img, { contentType: img.type });
+  if (error) return { error: 'No se ha podido subir la imagen. Vuelve a intentarlo.' };
+  return { url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
+}

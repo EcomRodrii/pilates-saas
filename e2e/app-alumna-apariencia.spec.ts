@@ -3,6 +3,10 @@ import { montar, ir } from './panel-sembrado';
 import { DEFAULT_THEME } from '../lib/theme-schema';
 import { temaAppCssText } from '../lib/student/apariencia';
 
+/** El editor de la app enseña una sección a la vez: se elige en el árbol de la izquierda. */
+const seccion = (page: import('@playwright/test').Page, nombre: string) =>
+  page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+
 // «Apariencia de tu app» (Configuración): elegir estilo, tipografía y color,
 // verlo en la app REAL de la vista previa y publicarlo.
 //
@@ -113,6 +117,7 @@ test.describe('Apariencia de tu app', () => {
     await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
 
     await page.getByRole('radio', { name: /Arena/ }).click();
+    await seccion(page, 'Tipografía');
     await page.getByRole('radio', { name: /Serena/ }).click();
     await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeEnabled();
     await expect(page.locator('[data-modo-editor=app]')).toHaveAttribute('data-cambios-pendientes', 'true');
@@ -129,6 +134,24 @@ test.describe('Apariencia de tu app', () => {
     });
     // Sin este indicador el servidor trataría al editor actual como una pestaña anterior.
     expect(envios[0].conoceBotonContraste).toBe(true);
+  });
+
+  test('el banner se ve en la vista previa mientras se escribe y «Guardar» lo publica', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, appAlumnaServidor: 1, ...c.campos } }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
+    const marco = page.frameLocator(VISTA_PREVIA);
+    await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
+    await seccion(page, 'Banner');
+    await expect(marco.getByTestId('banner-inicio')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Añadir banner' }).click();
+    await page.getByLabel('Título del banner').fill('Semana de puertas abiertas');
+    await expect(marco.getByTestId('banner-inicio')).toContainText('Semana de puertas abiertas');
+
+    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].campos.appBanner).toMatchObject({ titulo: 'Semana de puertas abiertas', destino: 'reservar', imagenUrl: null });
   });
 
   test('elegir Carbón y «Publicar»: la vista previa lee los colores oscuros y el tema viaja', async ({ page }) => {
@@ -158,6 +181,7 @@ test.describe('Apariencia de tu app', () => {
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
 
+    await seccion(page, 'Instalar');
     const bloque = page.getByTestId('app-en-el-movil');
     await expect(bloque).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('nombre-app')).toHaveText('Pilates Centro');
@@ -177,6 +201,7 @@ test.describe('Apariencia de tu app', () => {
     const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', appAlumnaServidor: 1, ...c.campos } }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled({ timeout: 60_000 });
+    await seccion(page, 'Colores');
     const botones = page.getByRole('radiogroup', { name: 'Color del botón principal' }).or(page.getByRole('group', { name: 'Color del botón principal' }));
     await botones.getByText('Otro').click();
     await page.getByRole('textbox', { name: 'Color de los botones en hexadecimal' }).fill('#FDE68A');
@@ -217,6 +242,7 @@ test.describe('Apariencia de tu app', () => {
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
     await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
 
+    await seccion(page, 'Entrada');
     await page.getByLabel('Titular de la entrada').fill('Respira.\nEmpieza.');
     await page.getByRole('button', { name: 'Guardar el titular' }).click();
     await expect(page.getByText('Titular guardado. Ya se lee en tu entrada.')).toBeVisible({ timeout: 30_000 });

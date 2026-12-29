@@ -108,6 +108,7 @@ test('el selector de página lleva a los widgets y a la app, y la app publica so
   await page.screenshot({ path: 'test-results/editor-web-widgets.png' });
 
   await selector.selectOption('app');
+  await editor.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: 'Colores', exact: true }).click();
   await editor.getByRole('radio', { name: 'Tal cual' }).click();
   await page.waitForTimeout(4_000);
   await page.screenshot({ path: 'test-results/editor-web-app.png' });

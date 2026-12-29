@@ -2,6 +2,10 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 import { CATEGORIAS_POR_ROL, CATEGORIA_ETIQUETA } from '../lib/notifications/catalog';
 
+/** El editor de la app enseña una sección a la vez: se elige en el árbol de la izquierda. */
+const seccion = (page: import('@playwright/test').Page, nombre: string) =>
+  page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Avisos, marca, tu panel y tu plan, dentro de Configuración.
 //
@@ -210,6 +214,7 @@ test.describe('Avisos, marca, tu panel y tu plan, dentro de Configuración', () 
     // este cajón (el favicon no deja nada sin guardar, así que no pregunta).
     await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
     await page.goto('/configuracion/apariencia');
+    await seccion(page, 'Colores');
     await page.getByRole('textbox', { name: 'Color de tu marca en hexadecimal' }).fill('#224466', { timeout: 30_000 });
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect.poll(() => publicaciones.length).toBe(2);

@@ -69,7 +69,7 @@ export async function bundleEditorReal({ constructorCompleto = false }: { constr
     '@/components/configuracion/contenido-app/secciones-del-inicio': `export const SeccionesDelInicio=()=>null;`,
   };
   if (constructorCompleto) {
-    virtual['@/lib/portal-storage'] = 'export const subirBannerEstudio=async()=>{throw new Error(\"Subida fuera del fixture\")};export const eliminarBannerEstudio=async()=>{};';
+    virtual['@/lib/portal-storage'] = 'export const subirBannerEstudio=async()=>{throw new Error(\"Subida fuera del fixture\")};export const eliminarBannerEstudio=async()=>{};export const subirImagenBanner=async()=>({error:"sin almacén en esta prueba"});';
     virtual['@/lib/db/supabase-portal'] = 'export const supabasePortal={auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}};export const crearClienteAuxiliarPortal=()=>supabasePortal;';
     virtual['@/components/configuracion/tab-crecimiento-web'] = 'export const TabCrecimientoWeb=()=>null;';
     for (const id of ['@/components/widgets/usar-constructor', '@/components/widgets/v2/tu-web-widgets', '@/components/widgets/constructor-widgets', '@/components/widgets/estilo-web', '@/components/widgets/paso-ponlo', '@/components/widgets/dominios', '@/components/configuracion/tab-api', '@/components/configuracion/contenido-app/contenido-de-tu-app', '@/components/configuracion/contenido-app/secciones-del-inicio']) delete virtual[id];
