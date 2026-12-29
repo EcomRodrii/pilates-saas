@@ -48,7 +48,6 @@ export async function sincronizarReembolsoVentaPos(
   if (lista.has_more) return { ok: false, huboEfecto: false, error: 'Demasiados reembolsos para comprobarlos' };
   const pi = typeof cargo.payment_intent === 'string' ? cargo.payment_intent : cargo.payment_intent?.id;
   if (pi !== p.paymentIntentId || cargo.currency !== 'eur') return SIN_EFECTO;
-  if (lista.data.some((r) => !['succeeded', 'failed', 'canceled'].includes(r.status ?? ''))) return SIN_EFECTO;
 
   const confirmado = lista.data.filter((r) => r.status === 'succeeded' && r.currency === 'eur').reduce((s, r) => s + r.amount, 0);
   const total = confirmado >= cargo.amount;
@@ -67,6 +66,9 @@ export async function sincronizarReembolsoVentaPos(
     bajado = true;
     if (venta.recibo_id) await seguirCreditosAlRecibo(admin, { studioId: p.studioId, reciboId: venta.recibo_id as string });
   }
+  // Con alguno sin resolver no se apunta nada. Va DESPUÉS de bajar: deshacer un fallido no puede esperar a otro
+  // pendiente, porque el evento de ese pendiente ya no vendrá como fallo.
+  if (lista.data.some((r) => !['succeeded', 'failed', 'canceled'].includes(r.status ?? ''))) return { ok: true, huboEfecto: bajado };
   if (confirmado === 0) return { ok: true, huboEfecto: bajado };
 
   const r = await procesarReembolsoVentaPos(admin, {

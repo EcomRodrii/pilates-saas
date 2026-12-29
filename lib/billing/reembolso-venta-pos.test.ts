@@ -134,6 +134,15 @@ test('un total que luego falla se deshace; repetido desde Stripe vuelve a consta
   assert.deepEqual([devuelto(b), b.tablas.devoluciones.length], [[20, true], 1]);
 });
 
+test('un apuntado que falla se deshace aunque otro siga pendiente; el otro consta al salir', async () => {
+  const b = base();
+  await aviso(b, stripe([re('re_a', 2000)]));
+  await aviso(b, stripe([re('re_a', 2000, 'failed'), re('re_b', 500, 'pending')]), true);
+  assert.deepEqual(devuelto(b), [0, false]);
+  await aviso(b, stripe([re('re_a', 2000, 'failed'), re('re_b', 500)]));
+  assert.deepEqual(devuelto(b), [5, false]);
+});
+
 test('sin un fallo, lo apuntado nunca baja (un aviso atrasado o una lectura anterior)', async () => {
   const b = base();
   b.v('v1').importe_devuelto = 10;
