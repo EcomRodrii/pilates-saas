@@ -100,6 +100,9 @@ export async function rechazoCompraPrueba(admin: SupabaseClient, p: {
   socioId: string | null;
   email: string | null | undefined;
   sesionId: string | null | undefined;
+  /** Con su sesión, lo que también es suyo: la ficha que tenga, si no paga con ella, o su correo confirmado, si paga con la ficha. */
+  ficha?: string | null;
+  correoDeSesion?: string | null;
   /**
    * P07: cierra en Stripe un pago de prueba ABIERTO de OTRA clase (`cerrarPagoDeClaseAbierto`). Sin él, cualquier
    * pago vivo bloquea; con él, solo el que Stripe dice que se está pagando o ya se pagó.
@@ -119,7 +122,9 @@ export async function rechazoCompraPrueba(admin: SupabaseClient, p: {
   // P07: una prueba a medio pagar en OTRA clase (pagos_clase vivo). Sin esto, dos pestañas pagaban dos pruebas:
   // la nueva «sigue siendo nueva» hasta que el webhook entrega la primera. En la MISMA clase no se corta aquí: ese
   // reintento lo resuelve el pago vivo (`prepararPagoDeClase`), que reutiliza o cancela el anterior.
-  const enCurso = await pruebaEnCursoEnOtraClase(admin, p.studioId, quienPaga(p.socioId, p.email ?? null), p.sesionId, p.cerrarPagoAbierto);
+  const sinFicha = p.socioId && p.correoDeSesion ? quienPaga(null, p.correoDeSesion) : null;
+  const pagadores = new Set([quienPaga(p.socioId, p.email ?? null), p.ficha, sinFicha].filter((x): x is string => !!x));
+  const enCurso = await pruebaEnCursoEnOtraClase(admin, p.studioId, [...pagadores], p.sesionId, p.cerrarPagoAbierto);
   if (enCurso !== 'no') {
     return enCurso === 'si'
       ? { status: 409, codigo: 'prueba-en-curso', error: 'Ya tienes tu clase de prueba pagada o a medio pagar en otra clase, así que no hemos abierto otro pago.' }
@@ -130,11 +135,11 @@ export async function rechazoCompraPrueba(admin: SupabaseClient, p: {
 
 /** ¿Tiene un pago de prueba vivo (ABIERTO/PAGADO) en otra clase? Fail-closed: un error es «no se sabe». */
 async function pruebaEnCursoEnOtraClase(
-  admin: SupabaseClient, studioId: string, pagador: string, sesionId: string,
+  admin: SupabaseClient, studioId: string, pagadores: string[], sesionId: string,
   cerrar?: (pagoClaseId: string) => Promise<'cerrado' | 'pagado' | 'no-se-sabe'>,
 ): Promise<'si' | 'no' | 'no-se-sabe'> {
   const { data, error } = await admin.from('pagos_clase').select('id, estado, plan_id')
-    .eq('studio_id', studioId).eq('pagador', pagador).in('estado', ['ABIERTO', 'PAGADO']).neq('sesion_id', sesionId);
+    .eq('studio_id', studioId).in('pagador', pagadores).in('estado', ['ABIERTO', 'PAGADO']).neq('sesion_id', sesionId);
   if (error) return esTablaQueFalta(error) ? 'no' : 'no-se-sabe'; // tabla aún sin aplicar: no hay pagos de clase
   const filas = (data ?? []) as { id: string; estado: string; plan_id: string }[];
   const planes = [...new Set(filas.map((f) => f.plan_id))];

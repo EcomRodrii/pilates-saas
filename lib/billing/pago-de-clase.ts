@@ -47,9 +47,12 @@ export interface FilaPagoClase {
 /** Cuánto se espera a otra petición que está creando el cobro de la misma fila. */
 export const SEGUNDOS_PREPARANDOSE = 60;
 
-/** La clave de idempotencia de Stripe: el id de la fila (`-v3`, la generación que estrena esta regla). */
-export function claveDePagoDeClase(filaId: string): string {
-  return `checkout-embebido-v3-${filaId}`;
+/**
+ * La clave de idempotencia de Stripe: el id de la fila (`-v3`, la generación que estrena esta regla). `intento`: sin ficha,
+ * el hash del navegador que paga, que va en el cobro: otro navegador que retome la fila manda otros datos.
+ */
+export function claveDePagoDeClase(filaId: string, intento?: string | null): string {
+  return `checkout-embebido-v3-${filaId}${intento ? `-i${intento.slice(0, 32)}` : ''}`;
 }
 
 export function viaDeReferencia(ref: string | null | undefined): 'pi' | 'cs' | null {

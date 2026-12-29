@@ -155,6 +155,17 @@ test('la vigilancia está registrada en el serve de Inngest', () => {
   assert.ok(route.includes('conciliarCobrosVigilancia'), 'sin registrar, el cron simplemente no existe');
 });
 
+test('las intenciones de pago viejas se borran una vez al día, en su propio paso y sin depender de Stripe', () => {
+  const fuente = leer('lib/inngest/conciliar-cobros.ts');
+  const vigilancia = fuente.slice(fuente.indexOf('\nexport const conciliarCobrosVigilancia'));
+  const ini = vigilancia.indexOf("step.run('borrar-intenciones-de-pago-viejas'");
+  assert.ok(ini > 0, 'el plazo de conservación que documenta la migración no lo cumple nadie');
+  assert.equal(vigilancia.indexOf('step.run('), ini, 'el primero: un paso anterior que agote sus reintentos dejaría ese día sin borrar');
+  const paso = vigilancia.slice(ini, vigilancia.indexOf('\n    });', ini));
+  assert.match(paso, /await borrarIntencionesViejas\(admin\);/);
+  assert.doesNotMatch(paso, /stripe/i);
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ⚠️ La regla que faltaba: FRECUENCIA ALTA × FAN-OUT es la combinación cara.
 //

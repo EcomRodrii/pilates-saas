@@ -22,7 +22,7 @@ import { codigoCaducado, type FalloCodigo } from '@/lib/student/entrada-codigo';
 
 /** `esperaS`: el servidor no manda otro porque a esa dirección salió uno hace menos de un minuto (ver `segundosHastaOtroCorreo`). */
 type Resultado = { ok: true } | { error: string; esperaS?: number };
-type ResultadoCodigo = { ok: true } | { error: string; errorCode?: string; intentosRestantes?: number };
+export type ResultadoCodigo = { ok: true } | { error: string; errorCode?: string; intentosRestantes?: number };
 
 /**
  * El cliente donde se abre la sesión del código: el del portal, salvo que la
@@ -90,6 +90,8 @@ export interface OpcionesCodigo {
   alAbrirSesion?: () => void;
   /** La contraseña escrita en esta pantalla, si la hay (ver `entrarConCodigoDelCorreo`). */
   contrasena?: string;
+  /** Un código que no es para entrar (seguir con un pago ya empezado): se comprueba aquí y no se abre ninguna sesión. Estable entre renders. */
+  comprobar?: (codigo: string) => Promise<ResultadoCodigo>;
 }
 
 /**
@@ -104,7 +106,7 @@ export interface OpcionesCodigo {
  * cuenta atrás del reenvío y deja saber, más tarde, si el código ha caducado.
  */
 export function useCodigoDelCorreo(email: string, reenviar: () => Promise<Resultado>, alEntrar?: () => void, opciones: OpcionesCodigo = {}) {
-  const { alFallar, reenviarSiCaduca = false, cliente, alAbrirSesion, contrasena } = opciones;
+  const { alFallar, reenviarSiCaduca = false, cliente, alAbrirSesion, contrasena, comprobar } = opciones;
   const [codigo, setCodigoCrudo] = useState('');
   const [error, setError] = useState('');
   const [fallo, setFallo] = useState<FalloCodigo | null>(null);
@@ -142,7 +144,7 @@ export function useCodigoDelCorreo(email: string, reenviar: () => Promise<Result
     if (valor.length !== LONGITUD_OTP) { setError(`El código tiene ${LONGITUD_OTP} cifras.`); return false; }
     if (!email.trim()) { setError('Escribe el email al que te ha llegado el código.'); return false; }
     setError(''); setFallo(null); setVerificando(true);
-    const res = await entrarConCodigoDelCorreo(email, valor, cliente, alAbrirSesion, contrasena);
+    const res = comprobar ? await comprobar(valor) : await entrarConCodigoDelCorreo(email, valor, cliente, alAbrirSesion, contrasena);
     if (!('error' in res)) { setVerificando(false); alEntrar?.(); return true; }
 
     setCodigoCrudo('');
@@ -163,7 +165,7 @@ export function useCodigoDelCorreo(email: string, reenviar: () => Promise<Result
     setFallo(f);
     alFallar?.(f);
     return false;
-  }, [email, alEntrar, alFallar, reenviar, reenviarSiCaduca, cliente, alAbrirSesion, contrasena]);
+  }, [email, alEntrar, alFallar, reenviar, reenviarSiCaduca, cliente, alAbrirSesion, contrasena, comprobar]);
 
   /** Al teclear o pegar. Con las seis cifras ya puestas se comprueba solo (el autocompletado del móvil las pone de golpe). */
   const escribir = useCallback((texto: string) => {

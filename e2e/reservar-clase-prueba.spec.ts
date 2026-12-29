@@ -1,4 +1,6 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
+import { STRIPE_STUB } from './stripe-stub';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, MENSAJE_PAGO_SIN_DEMOSTRAR } from '../lib/billing/intencion-pago-clase';
 
 // Horas de los fixtures sin zona: navegador en Madrid y reloj con su offset,
 // como el resto de specs de /reservar (RES-7-f).
@@ -146,6 +148,133 @@ test('prueba GRATIS: pide cuenta (no pasa por Stripe)', async ({ page }) => {
   await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
   await expect(page.getByRole('heading', { name: 'Entra para reservar' })).toBeVisible({ timeout: 30_000 });
   expect(api.intentos()).toBe(0);
+});
+
+// Con cuenta, el servidor solo cierra un pago empezado antes si se demuestra que es suyo: su sesión, y solo si paga con el
+// correo de esa sesión. Se manda al decir el servidor que hace falta, y desde entonces siempre: sin ella sería otra persona.
+const CORREO = 'ana@example.com';
+const PRUEBA_EN_CURSO = 'Ya tienes tu clase de prueba a medio pagar en otra clase.';
+for (const [caso, correo, conSesion, codigo, error] of [
+  ['un pago de esta clase ya empezado, con su correo: se vuelve a pedir con su sesión, y paga', CORREO, [false, true], CODIGO_PAGO_SIN_DEMOSTRAR, MENSAJE_PAGO_SIN_DEMOSTRAR],
+  ['un pago de esta clase ya empezado, con el de otra persona: su sesión no viaja y se dice', 'otra@example.com', [false], CODIGO_PAGO_SIN_DEMOSTRAR, MENSAJE_PAGO_SIN_DEMOSTRAR],
+  ['su prueba a medio pagar en otra clase, con su correo: se vuelve a pedir con su sesión, y paga', CORREO, [false, true], 'prueba-en-curso', PRUEBA_EN_CURSO],
+  ['una prueba a medio pagar en otra clase, con el de otra persona: su sesión no viaja y se dice', 'otra@example.com', [false], 'prueba-en-curso', PRUEBA_EN_CURSO],
+] as const) {
+  test(`⚠️ con cuenta y ${caso}`, async ({ page }) => {
+    await page.addInitScript((email) => {
+      localStorage.setItem('sb-portal-auth', JSON.stringify({
+        access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
+        user: { id: 'u-ana', email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+      }));
+    }, CORREO);
+    const ficha = {
+      id: 'so-ana', studioId: S, nombre: 'Ana', apellidos: 'Ruiz', email: CORREO, telefono: '+34600123456', activo: true,
+      aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null },
+    };
+    await abrir(page, 'tab=clases&prueba=1', { ...fixture(), socia: { socio: ficha, bonos: [], suscripciones: [], recibos: [], misReservas: [] } } as unknown as ReturnType<typeof fixture>);
+    // Los últimos `route` mandan: con sesión de verdad y un servidor que pide demostrarlo.
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: 'so-ana', nombre: 'Ana Ruiz', email: CORREO }) }));
+    const pedidos: { conSesion: boolean; intento: unknown }[] = [];
+    await page.route('**/api/public/checkout-embebido', (r) => {
+      const suya = r.request().headers().authorization === 'Bearer e2e-fake-token';
+      pedidos.push({ conSesion: suya, intento: (r.request().postDataJSON() as Record<string, unknown>).intentoDePago });
+      return r.fulfill(suya
+        ? { status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000', total: 10 }) }
+        : { status: 409, contentType: 'application/json', body: JSON.stringify({ codigo, error }) });
+    });
+    await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    await page.reload();
+    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 30_000 });
+    // Con su sesión, la tarjeta abre antes la ficha de la clase.
+    await page.getByRole('button', { name: 'Reservar por 10 €' }).click();
+    await expect(page.getByPlaceholder('Email')).toHaveValue(CORREO, { timeout: 30_000 });
+    await page.getByPlaceholder('Email').fill(correo);
+    await page.getByRole('checkbox', { name: /política de privacidad/i }).check();
+    await page.getByRole('button', { name: /Continuar al pago/ }).click();
+    const pagar = page.getByRole('button', { name: /Pagar 10 € y reservar/ });
+    if (conSesion.length === 2) await expect(pagar).toBeEnabled({ timeout: 20_000 });
+    else {
+      await expect(page.getByText(error)).toBeVisible({ timeout: 15_000 });
+      await expect(pagar).toHaveCount(0);
+    }
+    expect(pedidos.map((p) => p.conSesion)).toEqual([...conSesion]);
+    if (conSesion.length === 2) {
+      await page.getByRole('button', { name: 'Editar mis datos' }).click();
+      await page.getByRole('button', { name: /Continuar al pago/ }).click();
+      await expect(pagar).toBeEnabled({ timeout: 20_000 });
+      expect(pedidos.map((p) => p.conSesion)).toEqual([...conSesion, true]);
+    }
+    // Y las dos peticiones llevan el mismo número al azar de este navegador.
+    expect(pedidos[0].intento).toMatch(/^[0-9a-f-]{36}$/);
+    expect(new Set(pedidos.map((p) => p.intento)).size).toBe(1);
+  });
+}
+
+for (const bizum of [false, true]) {
+  test(`⚠️ sin cuenta y ${bizum ? 'con Bizum' : 'con tarjeta'}, un pago de esta clase ya empezado: con el código de su correo sigue aquí; antes no se le pide`, async ({ page }) => {
+    const pagos: { bizum: unknown; billete: unknown }[] = [];
+    const codigos: Record<string, unknown>[] = [];
+    let abreLaPagina = false;
+    const conTarjeta = { status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000', total: 10 }) };
+    // Los últimos `route` mandan.
+    await abrir(page, 'tab=clases&prueba=1');
+    const cobro = (r: Route) => {
+      const c = r.request().postDataJSON() as Record<string, unknown>;
+      // Bizum se elige con el formulario de la tarjeta ya delante.
+      if (bizum && c.bizum !== true) return r.fulfill(conTarjeta);
+      pagos.push({ bizum: c.bizum === true, billete: c.billeteDeCorreo });
+      if (c.billeteDeCorreo === 'billete-de-prueba' && !bizum) return r.fulfill(conTarjeta);
+      if (c.billeteDeCorreo !== 'billete-de-prueba') return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: CODIGO_PAGO_SIN_DEMOSTRAR, error: MENSAJE_PAGO_SIN_DEMOSTRAR }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: '/pagina-de-stripe' }) });
+    };
+    await page.route('**/api/public/checkout-embebido', cobro);
+    await page.route('**/api/stripe/checkout', cobro);
+    await page.route('**/pagina-de-stripe', (r) => { abreLaPagina = true; return r.fulfill({ status: 200, contentType: 'text/html', body: 'Stripe' }); });
+    await page.route('**/api/public/pago-clase/codigo', (r) => { codigos.push(r.request().postDataJSON()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, reto: `reto-${codigos.length}` }) }); });
+    await page.route('**/api/public/pago-clase/codigo/verificar', (r) => {
+      const c = r.request().postDataJSON() as Record<string, unknown>;
+      codigos.push(c);
+      return r.fulfill(c.codigo === '048213'
+        ? { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, billete: 'billete-de-prueba' }) }
+        : { status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Ese código no vale o ha caducado.', codigo: 'INVALIDO' }) });
+    });
+    await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 30_000 });
+    await rellenarDatos(page);
+    const pedir = page.getByRole('button', { name: 'Mandarme el código' });
+    if (bizum) {
+      const conBizum = page.getByRole('button', { name: /Bizum/ });
+      await expect(conBizum).toBeEnabled({ timeout: 20_000 });
+      await expect(pedir).toHaveCount(0);
+      await conBizum.click();
+    }
+    await expect(page.getByText(MENSAJE_PAGO_SIN_DEMOSTRAR)).toBeVisible({ timeout: 15_000 });
+    expect(codigos).toEqual([]);
+    await pedir.click();
+    const casilla = page.getByLabel(/código de 6 cifras a nueva@example\.com/);
+    await casilla.fill('111111');
+    await expect(page.getByText('Ese código no vale o ha caducado.')).toBeVisible();
+    expect(pagos.length, 'un código que no vale no vuelve a pedir el pago').toBe(1);
+    await casilla.fill('048213');
+    if (bizum) await expect.poll(() => abreLaPagina, { timeout: 20_000 }).toBe(true);
+    else await expect(page.getByRole('button', { name: /Pagar 10 € y reservar/ })).toBeEnabled({ timeout: 20_000 });
+    expect(pagos).toEqual([{ bizum, billete: undefined }, { bizum, billete: 'billete-de-prueba' }]);
+    const deEste = { studioId: S, sesionId: 'ses-r', correo: 'nueva@example.com' };
+    expect(codigos).toEqual([deEste, { ...deEste, reto: 'reto-1', codigo: '111111' }, { ...deEste, reto: 'reto-1', codigo: '048213' }]);
+  });
+}
+
+test('⚠️ otra petición suya está preparando el pago: se vuelve a pedir sola, y paga', async ({ page }) => {
+  const api = await abrir(page, 'tab=clases&prueba=1');
+  api.responder({ status: 409, body: { codigo: 'pago-preparandose', error: 'Estamos preparando tu pago. Un momento…' } });
+  await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  await rellenarDatos(page);
+  await expect.poll(api.intentos, { timeout: 15_000 }).toBe(1);
+  api.responder({ status: 200, body: { clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000', total: 10 } });
+  await expect(page.getByRole('button', { name: /Pagar 10 € y reservar/ })).toBeEnabled({ timeout: 20_000 });
+  expect(api.intentos()).toBe(2);
 });
 
 test('sin oferta activa: se dice, con salida al horario, y no se intenta ningún pago', async ({ page }) => {

@@ -69,6 +69,25 @@ export function correoCodigoAccesoEstudio(p: { codigo: string; minutos: number; 
 }
 
 /**
+ * El código para seguir con un pago de clase ya empezado, sin entrar en la cuenta
+ * (lib/billing/codigo-pago-clase.ts). Lo puede pedir cualquiera que escriba este
+ * correo, así que ni dice de qué clase es ni cómo va el pago. Tampoco en el preheader.
+ */
+export function correoCodigoPagoDeClase(p: { codigo: string; minutos: number; marca: MarcaCorreo }): string {
+  const legible = `${p.codigo.slice(0, 3)} ${p.codigo.slice(3)}`;
+  return correoEstudio({
+    marca: p.marca,
+    preheader: `Para seguir con tu pago en ${p.marca.estudioNombre}. Caduca en ${p.minutos} minutos.`,
+    titular: 'Tu código para seguir con el pago',
+    parrafos: [`Escríbelo en la página de reservas de ${p.marca.estudioNombre} para seguir con el pago de una clase que empezaste con este correo. Caduca en ${p.minutos} minutos y solo sirve una vez.`],
+    detalle: { filas: [{ label: 'Código', value: legible, destacado: true }] },
+    nota: 'Si no lo has pedido tú, no hagas nada: sin el código nadie puede tocar tu pago. No lo compartas con nadie.',
+    conPortada: false,
+    firma: `El equipo de ${p.marca.estudioNombre}`,
+  });
+}
+
+/**
  * Aviso a la alumna de que su estudio le ha quitado la verificación en dos pasos
  * (lo pidió ella por haber perdido la app y el correo, lib/auth/quitar-doble-factor.ts).
  * Va siempre: si no lo pidió ella, es la única forma de que se entere.

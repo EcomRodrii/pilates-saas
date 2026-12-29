@@ -31,7 +31,7 @@ test('checkout-embebido: plaza y pago vivo antes de matrícula, Customer y cobro
   antes(f, 'prepararPagoDeClase(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'reservarPlazaEtapa('], ruta);
   // La clave de Stripe, la de la fila cuando la hay.
   // Sin clase, la de su fila de `compras_plan_abiertas`; la del minuto solo queda para quien no se identifica.
-  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id\) : compraPlan \? claveDeCompraPlan\(compraPlan\.id\) : claveCheckoutEmbebido\(/);
+  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id, intentoDelCobro\) : compraPlan \? claveDeCompraPlan\(compraPlan\.id\) : claveCheckoutEmbebido\(/);
   // Y el cobro queda anclado a su fila antes de entregarse.
   antes(f, 'anclarCobroDePago(admin, pagoClase.id, paymentIntent.id', ['clientSecret: paymentIntent.client_secret'], ruta);
 });
@@ -77,7 +77,7 @@ test('/api/stripe/checkout (Bizum con clase): plaza antes de matrícula y sesió
 
 test('/reservar manda la casilla de condiciones al cobrar la clase', () => {
   const f = readFileSync(join(raiz, 'app/reservar/[slug]/page.tsx'), 'utf8');
-  const ini = f.indexOf("fetch('/api/public/checkout-embebido'");
+  const ini = f.indexOf("pedirPagoDeClase('/api/public/checkout-embebido'");
   assert.ok(ini > 0);
   assert.match(f.slice(ini, ini + 3000), /aceptaCondiciones: privacidadAceptada/);
 });

@@ -13,6 +13,7 @@ import { abandonarPagoDeClase, cerrarPagoDeClaseVivo, soltarLoDeLaPaginaCaducada
 import { devolucionDelPago, MENSAJE_DEVOLUCION_SIN_CONFIRMAR, queHacerConRepetidoDeApp } from '@/lib/billing/devolucion-del-pago';
 import { cerrarPagoOnlineAntesDeCobrarAMano, sesionNoExisteEnStripe } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 import { idsDe } from '@/lib/billing/ids-compra';
+import type { Titularidad } from '@/lib/billing/intencion-pago-clase';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El cobro de una CLASE que esta pantalla ya había empezado, mirado en Stripe ANTES que nada (29-dic-2026).
@@ -121,26 +122,29 @@ export async function revisarPagoEnPantalla(
 /**
  * Va a abrirse la página de Stripe: antes, el cobro con tarjeta de esta compra. El que tiene en pantalla (por su
  * client_secret, aunque haya cambiado el correo) y, con clase, el que siga vivo en su fila de `pagos_clase` aunque la
- * pantalla ya no lo recuerde, con la misma regla que cuando elige otro plan en la hoja de tarjeta.
+ * pantalla ya no lo recuerde, con la misma regla que cuando elige otro plan en la hoja de tarjeta: si demuestra que es suyo.
  */
 export async function cerrarTarjetaAntesDeOtroCanal(
-  admin: SupabaseClient, stripe: Stripe, cuenta: string, body: CuerpoDePago, quien: { socioId: string | null; email: string | null },
+  admin: SupabaseClient, stripe: Stripe, cuenta: string, body: CuerpoDePago,
+  /** `ficha`: la de su sesión, aunque pague sin ella. Solo la mira el bono que empezó para la lista de espera. */
+  { ficha, ...quien }: { socioId: string | null; email: string | null; titular: Titularidad; ficha?: string | null },
 ): Promise<CortePorPagoEnPantalla> {
   const porPantalla = await revisarPagoEnPantalla(admin, stripe, body, { abreOtroCanal: true });
   if (porPantalla) return porPantalla;
   const [studioId, sesionId] = [texto(body.studioId), texto(body.sesionId)];
   if (!studioId || !sesionId || (!quien.socioId && !quien.email)) return null;
   const abandona = body.abandonaPagoAnterior === true;
-  const vivo = await cerrarPagoDeClaseVivo(admin, stripe, cuenta, { studioId, sesionId, socioId: quien.socioId, email: quien.email, abandona })
-    ?? (quien.socioId ? await cerrarBonoDeSuEspera(admin, stripe, cuenta, { studioId, sesionId, socioId: quien.socioId, abandona }) : null);
+  const suFicha = quien.socioId ?? ficha;
+  const vivo = await cerrarPagoDeClaseVivo(admin, stripe, cuenta, { studioId, sesionId, ...quien, abandona })
+    ?? (suFicha ? await cerrarBonoDeSuEspera(admin, stripe, cuenta, { studioId, sesionId, socioId: suFicha, abandona }) : null);
   return vivo ? corte(vivo.status, vivo.codigo, vivo.error, 'pi' in vivo ? vivo.pi : undefined) : null;
 }
 
 /**
  * La página de Stripe que esta pantalla abrió antes: si se pagó y aún no se ha entregado, no se abre otro cobro; si sigue
  * abierta, se caduca, y con ella el Bizum que esperara en el móvil. Su id solo lo recibió esta pantalla: es lo que la hace
- * SUYA, igual que el client_secret. La que abrió en otro dispositivo se cierra después, ya creado el cobro nuevo
- * (`cerrarCobrosAnterioresDeCuota`).
+ * SUYA, igual que el client_secret. La que abrió en otro dispositivo la conoce la intención de esa clase
+ * (`abrirIntencion`), que solo la cierra a quien demuestra que es suya.
  */
 export async function cerrarPaginaDeStripeAnterior(admin: SupabaseClient, stripe: Stripe, body: CuerpoDePago): Promise<CortePorPagoEnPantalla> {
   const [studioId, sesionId, id, socioId] = [texto(body.studioId), texto(body.sesionId), texto(body.paginaDeStripeAnterior), texto(body.socioId)];

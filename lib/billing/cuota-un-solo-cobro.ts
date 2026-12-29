@@ -17,9 +17,9 @@
 //
 // Sin base de datos propia: las sesiones las da Stripe y los cobros de la app, esas dos tablas. La identidad es la
 // ficha verificada por la sesión o el correo confirmado con su código — nunca un correo escrito sin más, que dejaría
-// caducar el pago de otra persona. La única excepción es `correoEscrito`: quien paga UNA CLASE sin cuenta no tiene más
-// identidad que esa, y es la misma con la que ya se cierra su tarjeta abierta (`pagos_clase.pagador`). Solo casa con
-// páginas de esa misma clase abiertas también sin ficha: ni busca de quién es el correo ni toca lo de quien tiene cuenta.
+// caducar el pago de otra persona. Con `correoEscrito` (quien paga UNA CLASE sin cuenta) solo se MIRA: si hay una página de
+// esa clase abierta o pagada con ese correo que no empezó quien paga, no se abre otra (`ajena`), pero ni se cierra ni se
+// dice cómo está. El turno entre peticiones y lo que demuestra que un pago es suyo son de `abrirIntencion`.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { idsDe } from './entregar-plan-comprado.ts';
@@ -34,7 +34,8 @@ import { MENSAJE_PAGO_SIN_COMPROBAR } from './pago-anterior.ts';
 import { MENSAJE_COMPRA_EN_CURSO } from './compra-plan-abierta.ts';
 import type { Devolucion } from './devolucion-del-pago.ts';
 
-export type CobroPrevio = 'libre' | 'ya-pagada' | 'no-se-sabe';
+/** `ajena`: hay otro cobro de esa clase con ese correo y quien pregunta no ha demostrado que sea suyo. */
+export type CobroPrevio = 'libre' | 'ya-pagada' | 'ajena' | 'no-se-sabe';
 
 export interface SesionDeCuota {
   id: string;
@@ -184,8 +185,10 @@ export async function cerrarCobrosAnterioresDeCuota(
     suelta?: boolean;
     /** La clase que paga (o para cuya lista de espera es): cualquier otro cobro de ESA clase es la misma compra. */
     clase?: string | null;
-    /** Sin ficha ni correo confirmado, y solo con `clase`: el correo con el que se paga. Casa solo con páginas abiertas igual. */
+    /** Sin ficha ni correo confirmado, y solo con `clase`: el correo con el que se paga. Mira si hay otra página; no cierra las que no empezó. */
     correoEscrito?: string | null;
+    /** Con `correoEscrito`: las que sí son de quien paga (`esSuCobro`). Esas se cierran o se dicen como las de quien se identifica. */
+    laEmpezo?: (s: SesionDeCuota) => boolean;
     /** ¿Se devolvió entero? Una compra sin entregar y ya devuelta no corta la siguiente. */
     devolucion?: (s: SesionDeCuota) => Promise<Devolucion>;
     /** Recibe el pago que hace contestar `ya-pagada`. */
@@ -208,10 +211,11 @@ export async function cerrarCobrosAnterioresDeCuota(
   const esSuya = (s: SesionDeCuota) => {
     const m = s.metadata ?? {};
     if (s.id === p.cobroActual || m.studioId !== p.studioId || m.reciboId || !mismaCompra(m.planId, m.sesionId, m.cuota === '1')) return false;
+    // Solo para no abrir otra: vale cualquiera de esa clase con ese correo, la abriera con su cuenta o sin ella.
+    if (correoEscrito) return s.customer_email?.toLowerCase() === correoEscrito;
     // Con ficha en la sesión manda la ficha; sin ella (la abrió sin entrar), su correo.
     if (m.socioId) return m.socioId === ficha;
-    const correo = email ?? correoEscrito;
-    return !!correo && s.customer_email?.toLowerCase() === correo;
+    return !!email && s.customer_email?.toLowerCase() === email;
   };
   const suyas = async (status: 'open' | 'complete') => {
     const out: SesionDeCuota[] = [];
@@ -237,8 +241,10 @@ export async function cerrarCobrosAnterioresDeCuota(
     }
 
     // Primero las abiertas: la que se pague entre medias sale después en la lista de completadas.
+    const abiertas = correoEscrito || p.cobroActual ? await suyas('open') : [];
+    if (correoEscrito && abiertas.some((s) => !p.laEmpezo?.(s))) return 'ajena';
     if (p.cobroActual) {
-      for (const s of await suyas('open')) {
+      for (const s of abiertas) {
         try {
           await sesiones.expire(s.id, undefined, opciones);
         } catch (e) {
@@ -256,6 +262,7 @@ export async function cerrarCobrosAnterioresDeCuota(
       if (!data) {
         const devuelto = await p.devolucion?.(s);
         if (devuelto === 'devuelto') continue;
+        if (correoEscrito && !p.laEmpezo?.(s)) return 'ajena';
         if (devuelto === 'no-se-sabe') return 'no-se-sabe';
         p.alEncontrarPagado?.({ canal: 'web', referencia: s.id, sesionClaseId: s.metadata?.sesionId ?? null, creadoS: s.created ?? null, cobrado: true });
         return 'ya-pagada';
@@ -315,8 +322,7 @@ export async function cerrarCobrosAnterioresDeCuota(
         }
       }
     }
-    // Su tarjeta (la fila de `pagos_clase` de ese correo) la cierra cada ruta con `cerrarPagoDeClaseVivo`, que no cancela un
-    // pago a medias en el banco por un correo escrito.
+    // Los de tarjeta (`pagos_clase`) los mira cada ruta con `cerrarPagoDeClaseVivo`, que exige lo mismo.
     if (correoEscrito) return 'libre';
     const deApp = await cobrosDeAppDe(admin, p.studioId, ficha, email, mismaCompra, !p.soloEstePlan && !p.suelta);
     if (!deApp) return 'no-se-sabe';
