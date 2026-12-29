@@ -5,10 +5,10 @@
 // estudio (`/portal/[slug]/acceso/dos-pasos`, con su marca) y la entrada de la app
 // de iOS (`/app`, sin estudio todavía: el correo sale con la marca de Tentare).
 //
-// Por defecto un código al CORREO de la cuenta; la app de autenticación para «No
-// tengo acceso a mi correo», y siempre si entró sin contraseña (con un enlace, un
-// código o Google el correo sería el mismo factor dos veces: lo decide el
-// servidor). «No volver a pedirlo en este dispositivo», MARCADO por defecto (5-oct-2026: pedir el código en cada sesión del mismo móvil cansaba; quien no lo quiera lo desmarca).
+// Por defecto, el código de la APP DE AUTENTICACIÓN (29-dic-2026). Solo una sesión que la ha pasado (`aal2`)
+// sobrevive cuando esa cuenta verifica su código en otro sitio: Supabase Auth borra entonces todas las demás,
+// también las confiadas por correo o por dispositivo, y la app pedía entrar de nuevo. El correo queda para quien
+// no tiene la app a mano (salvo si entró sin contraseña: lo decide el servidor).
 //
 // La cerradura es el servidor (`pasoDeLaSesion`, lib/auth-server.ts). Al terminar
 // quien la pinta recarga: lo que hubiera en memoria era de una sesión sin datos.
@@ -16,13 +16,11 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import Link from 'next/link';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
-import { Icono } from '@/components/student/ui/Icono';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import {
-  confiarDispositivo, enviarCodigoCorreo, reabrirCorreo, recordarDispositivo, verificarCodigoCorreo,
+  confiarDispositivo, enviarCodigoCorreo, reabrirCorreo, verificarCodigoCorreo,
 } from '@/lib/auth/doble-factor-acciones';
 import { verificarCodigoApp } from '@/lib/auth/codigo-app';
-import { DIAS_DISPOSITIVO_CONFIANZA } from '@/lib/auth/dispositivo-confianza-reglas';
 import { MINUTOS_CODIGO_CORREO } from '@/lib/auth/codigo-correo-reglas';
 
 type Estado = { tipo: 'cargando' } | { tipo: 'sin-sesion' } | { tipo: 'listo'; email: string | null };
@@ -51,7 +49,6 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
   const [metodo, setMetodo] = useState<'correo' | 'app'>(pideLaApp ? 'app' : 'correo');
   const [correo, setCorreo] = useState<Correo>({ tipo: 'enviando' });
   const [codigo, setCodigo] = useState('');
-  const [recordar, setRecordar] = useState(true);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
@@ -78,9 +75,10 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
       if (!vivo) return;
       // Nada que pedir: no la tiene activada, o esta sesión ya la pasó.
       if (aal && (aal.nextLevel !== 'aal2' || aal.currentLevel === 'aal2')) { irDentroAlArrancar(); return; }
-      // Dispositivo recordado (o sesión ya confiada por el correo): dentro sin
-      // escribir nada. Con `?codigo=1` no: se viene a por el código de verdad.
-      if (!pideLaApp && await confiarDispositivo(session.access_token) !== 'no') { irDentroAlArrancar(); return; }
+      // Tiene un factor: se pide su código, aunque el dispositivo estuviera recordado (seguiría en `aal1`).
+      if (aal) setMetodo('app');
+      // Sin haber podido leerlo, como hasta ahora: dispositivo recordado o correo.
+      else if (!pideLaApp && await confiarDispositivo(session.access_token) !== 'no') { irDentroAlArrancar(); return; }
       if (vivo) setEstado({ tipo: 'listo', email: session.user.email ?? null });
     })();
     return () => { vivo = false; };
@@ -120,7 +118,7 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
       if (metodo === 'correo') {
         const token = await tokenActual();
         if (!token) { setError('Tu sesión ha caducado. Vuelve a entrar.'); return; }
-        const r = await verificarCodigoCorreo(token, codigo, recordar);
+        const r = await verificarCodigoCorreo(token, codigo, false);
         if (r.ok) { irDentro(); return; }
         setCodigo('');
         if (r.aLaApp) { setCorreo({ tipo: 'no-disponible', mensaje: r.mensaje }); setMetodo('app'); return; }
@@ -129,11 +127,10 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
       }
       const r = await verificarCodigoApp(supabasePortal.auth, codigo);
       if (!r.ok) { setError(r.mensaje); setCodigo(''); return; }
-      // Con la sesión ya en `aal2`: recordar el dispositivo si lo pidió, y
-      // reabrir el correo si un cambio de contraseña lo había cerrado. Si algo
-      // de esto falla, solo significa que la próxima vez lo volverá a pedir.
+      // Con la sesión ya en `aal2`: reabrir el correo si un cambio de contraseña lo había cerrado. Si falla,
+      // solo significa que el correo seguirá cerrado.
       const token = await tokenActual();
-      if (token) await Promise.all([recordar ? recordarDispositivo(token) : null, reabrirCorreo(token)]);
+      if (token) await reabrirCorreo(token);
       irDentro();
     } finally {
       setTrabajando(false);
@@ -184,22 +181,9 @@ export function SegundoPaso({ slug, nombreEstudio, pideLaApp = false, alTerminar
         style={{ letterSpacing: '.3em', fontVariantNumeric: 'lining-nums tabular-nums' }}
       />
 
-      <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer' }}>
-        <button
-          type="button" role="checkbox" aria-checked={recordar}
-          aria-label="No volver a pedirlo en este dispositivo"
-          onClick={() => setRecordar((v) => !v)}
-          style={{ width: 19, height: 19, flexShrink: 0, marginTop: 1, borderRadius: 6, border: 'none', background: recordar ? 'var(--accent)' : 'var(--card)', boxShadow: recordar ? 'none' : 'inset 0 0 0 1.5px var(--border-strong)', color: 'var(--accent-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, transition: 'all .2s' }}
-        >
-          {recordar && <Icono nombre="hecho" tamano={16} grosor={2} />}
-        </button>
-        <span style={{ fontSize: 'var(--t-small)', color: 'var(--foreground)' }}>
-          No volver a pedirlo en este dispositivo
-          <span className="t-meta" style={{ display: 'block' }}>
-            Durante {DIAS_DISPOSITIVO_CONFIANZA} días desde la última vez que entres. Desmárcalo si este móvil lo usa más gente.
-          </span>
-        </span>
-      </label>
+      {metodo === 'correo' && (
+        <p className="note" data-testid="aviso-correo">Con el código del correo, la app te volverá a pedir entrar cuando uses tu app de autenticación en otro sitio.</p>
+      )}
 
       <Button type="submit" full loading={trabajando} disabled={codigo.length !== 6}>Verificar</Button>
 

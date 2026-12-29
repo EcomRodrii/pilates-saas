@@ -220,7 +220,7 @@ export function DosPasos({ volverA }: { volverA: string }) {
   );
 }
 
-/** Los dispositivos en los que no se vuelve a pedir el código. */
+/** Los dispositivos recordados que quedan de antes, para poder quitarlos: la app ya no recuerda ninguno nuevo. */
 function DispositivosRecordados() {
   const [lista, setLista] = useState<Dispositivo[] | null | 'error'>(null);
   const [quitando, setQuitando] = useState<string | null>(null);
@@ -254,18 +254,15 @@ function DispositivosRecordados() {
     }
   };
 
-  if (lista === null) return null;
+  if (lista === null || (lista !== 'error' && lista.length === 0)) return null;
   if (lista === 'error') return <p className="t-meta">No se han podido cargar tus dispositivos recordados.</p>;
 
   return (
     <div className="stack" style={{ ['--gap' as string]: 'var(--s-2)', marginTop: 'var(--s-2)' }}>
       <h3 className="t-label">Dispositivos recordados</h3>
       <p className="t-meta" style={{ lineHeight: 1.5 }}>
-        En estos no se vuelve a pedir el código durante {DIAS_DISPOSITIVO_CONFIANZA} días desde la última vez que entras. Si no reconoces alguno, quítalo y cambia tu contraseña.
+        Los recordaste antes y caducan a los {DIAS_DISPOSITIVO_CONFIANZA} días sin usarse. Si no reconoces alguno, quítalo y cambia tu contraseña.
       </p>
-      {lista.length === 0 ? (
-        <p className="t-meta">Ninguno. Al escribir el código, marca «No volver a pedirlo en este dispositivo».</p>
-      ) : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }} className="stack">
           {lista.map((d) => (
             <li key={d.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px' }}>
@@ -279,7 +276,6 @@ function DispositivosRecordados() {
             </li>
           ))}
         </ul>
-      )}
     </div>
   );
 }
