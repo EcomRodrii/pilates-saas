@@ -117,10 +117,10 @@ export function CabeceraReservar({
           botones fuera de la pantalla en vez de recortarse (medido en la app de
           la alumna a 320 px, StudioHeader.tsx). */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        {titulo ? (
+        {titulo !== undefined ? (
           <>
             <span className="sr-only">{nombre}</span>
-            {!sobreFoto && (
+            {!sobreFoto && titulo && (
               <span style={{ fontFamily: serif, fontSize: 22, paddingBottom: 4, borderBottom: '2px solid var(--portal-brand)' }}>{titulo}</span>
             )}
           </>

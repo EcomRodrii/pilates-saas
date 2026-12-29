@@ -182,7 +182,6 @@ async function montar(page: Page, opts: {
 
 const barra = (page: Page) => page.getByRole('region', { name: 'Publicar en tu web' });
 const publicar = (page: Page) => page.getByTestId('editor-web').locator('header').getByRole('button', { name: 'Guardar', exact: true });
-const pasos = (page: Page) => page.getByRole('list', { name: 'Pasos' });
 const PUBLICADO = 'Publicado. Tu web lo enseñará en unos minutos.';
 /** El horario copiado por id, y AHORA enseñando solo Mat: «qué clases salen» sin publicar. */
 const SOLO_MAT = { horario: { ...CONFIG_ANTIGUA, tipos: ['tc-m'], copiado: copiaPorId() } };
@@ -206,10 +205,9 @@ async function captura(page: Page, nombre: string, opc: { soloPagina?: boolean }
 const estilos = (page: Page) => page.getByRole('radiogroup', { name: 'Estilo de tus widgets' });
 const niveles = (page: Page) => page.getByRole('radiogroup', { name: 'Cómo se ven tus widgets' });
 
-/** Desde la portada, al paso «Cómo se ve», y otro estilo elegido (un borrador). */
+/** Desde la portada, a «Cómo se ve», y otro estilo elegido (un borrador). */
 async function elegirArena(page: Page) {
   await page.getByRole('button', { name: /^Cambiar el estilo/ }).click();
-  await expect(pasos(page).getByRole('button', { name: 'Cómo se ve' })).toHaveAttribute('aria-current', 'step');
   // Dos niveles (decisión 4): los estilos están dentro de «Un estilo solo para tu web».
   await niveles(page).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   const arena = estilos(page).getByRole('radio', { name: 'Arena', exact: true });
@@ -217,17 +215,12 @@ async function elegirArena(page: Page) {
   await expect(arena).toHaveAttribute('aria-checked', 'true');
 }
 
-/** Desde la portada vacía, al asistente. */
+const TITULO = 'Pon tus reservas en tu web';
+/** Desde la portada vacía, a la pantalla única de widgets. */
 async function empezar(page: Page) {
   await page.getByRole('button', { name: 'Poner mi horario en mi web' }).click({ timeout: 60_000 });
-  await expect(pasos(page).getByRole('button', { name: 'Qué pones' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
 }
-const irA = async (page: Page, nombre: 'Qué pones' | 'Dónde va' | 'Cómo se ve' | 'Ponlo en tu web') => {
-  // Con el teclado: tras cambiar de paso, la línea de pasos queda bajo la barra de arriba (y «Primeros
-  // pasos» flota encima: otra sesión lo pliega a su píldora, decisión 8), y un clic caería en ellas.
-  await pasos(page).getByRole('button', { name: nombre }).press('Enter');
-  await expect(pasos(page).getByRole('button', { name: nombre })).toHaveAttribute('aria-current', 'step');
-};
 /** Abre un pliegue visible por el texto de su título, solo si está cerrado (pulsarlo abierto lo cerraría). */
 async function abrirPliegue(page: Page, titulo: string | RegExp) {
   const pliegue = page.locator('details').filter({ has: page.locator('summary', { hasText: titulo }) }).filter({ visible: true }).first();
@@ -242,7 +235,7 @@ async function fondoDeLaPrevia(page: Page, trozo: string): Promise<string> {
   return frame.evaluate(() => getComputedStyle(document.body).backgroundColor).catch(() => '');
 }
 
-test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y el asistente de cuatro pasos con «Terminar»', async ({ page }) => {
+test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y todo en una sola pantalla', async ({ page }) => {
   const { c } = await montar(page, { plataforma: null });
   await expect(page.getByRole('heading', { name: 'Pon tu horario en tu web' })).toBeVisible({ timeout: 60_000 });
   // Campañas y Autopilot viven en Rendimiento (21-dic-2026).
@@ -254,34 +247,17 @@ test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y el
   expect(c.piezas.length + c.estilos.length).toBe(0);
   await expect(barra(page)).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Poner mi horario en mi web' }).click();
-  await expect(pasos(page).getByRole('button')).toHaveText([/Qué pones/, /Dónde va/, /Cómo se ve/, /Ponlo en tu web/]);
-  await expect(pasos(page).getByRole('button', { name: 'Qué pones' })).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByRole('heading', { name: 'Elige qué pones en tu web' })).toBeVisible();
-  // Los cuatro pasos montados: el código está en el DOM desde el principio.
-  await expect(page.locator('pre')).toHaveCount(1);
-  // Sin su web no se salta «Dónde va»: ni con la línea de pasos.
-  // Con el teclado: tras cambiar de paso, la página sube al TÍTULO del paso y la línea queda bajo la
-  // barra de arriba (y «Primeros pasos» flota encima; otra sesión lo pliega a su píldora, decisión 8).
-  await pasos(page).getByRole('button', { name: 'Ponlo en tu web' }).press('Enter');
-  await expect(pasos(page).getByRole('button', { name: 'Dónde va' })).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByRole('button', { name: /Siguiente: cómo se ve/ })).toBeDisabled();
-  const pregunta = page.getByRole('radiogroup', { name: 'Con qué está hecha tu web' });
-  await pregunta.getByRole('radio', { name: /WordPress/ }).click();
-  await page.getByRole('button', { name: 'Guardar mi web' }).click();
-  // Se guarda UNA vez, fusionando (lo demás de `widget_builder` sigue), y no navega.
-  await expect.poll(() => c.patches.length).toBe(1);
-  expect((c.patches[0].widget_builder as { _web?: { plataforma?: string } })._web?.plataforma).toBe('wordpress');
-  await expect(pasos(page).getByRole('button', { name: 'Dónde va' })).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByText('Tu web está hecha con')).toBeVisible();
+  await empezar(page);
+  // Sin pasos: qué, cómo y copiar, a la vista a la vez y sin contestar nada antes.
+  await expect(page.getByRole('list', { name: 'Pasos' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Qué quieres poner en tu web' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Dónde lo quieres' })).toBeVisible();
-  await page.getByRole('button', { name: /Siguiente: cómo se ve/ }).click();
-  await expect(page.getByRole('heading', { name: 'Cómo se ve', exact: true })).toBeVisible();
-  // Sin la barra de aplicar de siempre: se publica con la barra única.
-  await expect(page.getByRole('group', { name: 'Aplicar el estilo en tu web' })).toHaveCount(0);
-  await page.getByRole('button', { name: /Siguiente: ponlo en tu web/ }).click();
-  await expect(page.getByRole('heading', { name: 'Ponlo en tu web', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByRole('button', { name: 'Copiar código' })).toBeVisible();
+  // El código está en el DOM desde el principio, plegado.
+  await expect(page.locator('pre')).toHaveCount(1);
+  await expect(page.locator('pre')).toBeHidden();
+  await page.getByRole('button', { name: 'Volver a tus widgets' }).click();
   await expect(page.getByRole('heading', { name: 'Pon tu horario en tu web' })).toBeVisible();
 });
 
@@ -393,36 +369,29 @@ test('sin red: nunca «Publicado», lo dice en rojo y lo pendiente se queda', as
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PR 2 · el contenido de los cuatro pasos (decisiones 2, 3, 4 y 7).
+// PR 2 · el contenido de la pantalla (decisiones 2, 3, 4 y 7).
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('Siguiente lleva al título del paso nuevo y le da el foco (#2743)', async ({ page }) => {
+const PLIEGUE = 'Ver el código y cómo pegarlo';
+
+test('al entrar, el título queda a la vista (#2743)', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  await page.getByRole('button', { name: /Siguiente: dónde va/ }).click();
-  const titulo = page.getByRole('heading', { name: 'Elige dónde va', exact: true });
+  const titulo = page.getByRole('heading', { name: TITULO });
   await expect(titulo).toBeInViewport();
-  // El foco, en el contenedor del paso nuevo (lo anuncia el lector de pantalla), no en el botón que ya no está.
-  await expect.poll(() => page.evaluate(() => {
-    const a = document.activeElement as HTMLElement | null;
-    return !!a && a.tabIndex === -1 && !a.hidden && !!a.textContent?.includes('Tu web está hecha con');
-  })).toBe(true);
-  // Y el título queda debajo de la barra de arriba, no tapado por ella. Con `poll`: el desplazamiento es
-  // suave, y medirlo a medio camino (con la previa del móvil la página es más larga) daba falsos rojos.
   await expect.poll(async () => (await titulo.boundingBox())!.y, { timeout: 5_000 }).toBeGreaterThan(40);
 });
 
-test('la web se pregunta en «Dónde va»: monogramas, se guarda en `_web` UNA vez fusionando, y sin contestar no se sigue', async ({ page }) => {
+test('la web se pregunta junto al código: monogramas, se guarda en `_web` UNA vez fusionando, y no hace falta para copiar', async ({ page }) => {
   const { c } = await montar(page, { plataforma: null, widgetBuilder: { horario: { ...CONFIG_POR_DEFECTO, tipos: ['tc-m'] } } });
   await empezar(page);
-  await irA(page, 'Dónde va');
-  await expect(page.getByRole('button', { name: /Siguiente: cómo se ve/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Copiar código' })).toBeEnabled({ timeout: 30_000 });
+  await abrirPliegue(page, PLIEGUE);
   const pregunta = page.getByRole('radiogroup', { name: 'Con qué está hecha tu web' });
-  // Decisión 7: un monograma neutro por plataforma (no el mismo globo para las cuatro); a mano, agencia y sin web, su icono.
+  // Decisión 7: un monograma neutro por plataforma; a mano, agencia y sin web, su icono.
   await expect(pregunta.locator('[data-monograma]')).toHaveText(['W', 'Wix', 'S', 'Wf']);
   await expect(pregunta.getByRole('radio', { name: /Otra o hecha a mano/ }).locator('svg')).toHaveCount(1);
-  await page.waitForTimeout(800);
-  expect(c.patches, 'nunca guardar al montar ni al cambiar de paso').toHaveLength(0);
+  expect(c.patches, 'nunca guardar al montar').toHaveLength(0);
   await pregunta.getByRole('radio', { name: /^Wix/ }).click();
   await page.getByRole('button', { name: 'Guardar mi web' }).click();
   await expect.poll(() => c.patches.length).toBe(1);
@@ -430,39 +399,28 @@ test('la web se pregunta en «Dónde va»: monogramas, se guarda en `_web` UNA v
   expect(wb._web?.plataforma).toBe('wix');
   // Fusionando: lo demás de `widget_builder` sigue en el cuerpo.
   expect(wb.horario?.tipos).toEqual(['tc-m']);
-  await expect(page.getByText('Tu web está hecha con')).toBeVisible();
   await expect(page.locator('[data-monograma="wix"]').filter({ visible: true })).toHaveText('Wix');
-  await expect(page.getByRole('button', { name: /Siguiente: cómo se ve/ })).toBeEnabled();
   await page.waitForTimeout(800);
   expect(c.patches).toHaveLength(1);
 });
 
-test('sin las tres etiquetas ni «Cómo llega cada cambio»: una línea en «Dónde va», la marca en «Ancho» y una frase en «Ponlo»', async ({ page }) => {
+test('sin las tres etiquetas ni «Cómo llega cada cambio»: la marca en «Ancho» y una frase bajo los pasos', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  // Paso 1: «Más cosas» a la vista (sin plegar) y «Próximamente» se lee, no se pulsa.
-  await expect(page.getByRole('radiogroup', { name: 'Más cosas para tu web' }).getByRole('radio', { name: /Una clase concreta/ })).toBeVisible();
-  await expect(page.locator('summary', { hasText: 'Más cosas para tu web' })).toHaveCount(0);
-  const proximamente = page.getByRole('list', { name: 'Próximamente' });
-  await expect(proximamente).toBeVisible();
-  await expect(proximamente.getByRole('button')).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Qué sale en tu horario' })).toBeVisible();
-
+  await expect(page.locator('summary', { hasText: 'Más cosas para tu web' })).toBeVisible();
   for (const prohibido of ['Pegar el código otra vez', 'Siempre al día']) {
     await expect(page.getByText(prohibido, { exact: true })).toHaveCount(0);
   }
   await expect(page.getByText(/Con «(Publicar|Aplicar) en mi web»/)).toHaveCount(0);
   await expect(page.getByRole('list', { name: 'Cómo llega cada cambio a tu web' })).toHaveCount(0);
 
-  await irA(page, 'Dónde va');
-  await expect(page.getByText('Lo de este paso va dentro del código. Si lo cambias cuando ya esté en tu web, tendrás que pegarlo otra vez; te lo diremos.')).toBeVisible();
-  await irA(page, 'Cómo se ve');
+  await abrirPliegue(page, 'Cómo se ve');
   await abrirPliegue(page, 'Más ajustes');
   await expect(page.getByRole('group', { name: 'Ancho del widget' })).toBeVisible();
   await expect(page.getByText('Va en el código', { exact: true }).filter({ visible: true })).toHaveCount(1);
-  // El diseño propio ya no está en «Cómo se ve»: se fue a «Ponlo en tu web».
+  // El diseño propio no está en «Cómo se ve»: va con el código.
   await expect(page.getByRole('switch', { name: /Usar un diseño propio/ }).filter({ visible: true })).toHaveCount(0);
-  await irA(page, 'Ponlo en tu web');
+  await abrirPliegue(page, PLIEGUE);
   await expect(page.getByText(/^Lo pegas una vez\. Tus clases, precios y plazas se actualizan solos; el estilo y lo que enseña llegan cuando pulsas «Guardar»\.$/)).toBeVisible();
   // Los pasos de su plataforma, cada uno con su dibujo.
   await expect(page.getByRole('heading', { name: 'En WordPress, en 3 pasos' })).toBeVisible();
@@ -470,20 +428,13 @@ test('sin las tres etiquetas ni «Cómo llega cada cambio»: una línea en «Dó
   await abrirPliegue(page, 'Para quien te hace la web');
   await expect(page.getByRole('heading', { name: 'Colores y letra propios solo en «Horario y reservas»' })).toBeVisible();
   await expect(page.getByRole('switch', { name: /Usar un diseño propio/ }).filter({ visible: true })).toHaveCount(1);
-  // Y en ninguno de los cuatro pasos (están todos montados) vuelven las etiquetas.
-  for (const prohibido of ['Pegar el código otra vez', 'Siempre al día']) {
-    await expect(page.getByText(prohibido, { exact: true })).toHaveCount(0);
-  }
-  await expect(page.getByText(/Con «(Publicar|Aplicar) en mi web»/)).toHaveCount(0);
 });
 
-test('con un enlace: «Dónde va» dice que lo de qué enseña no se aplica, y «Cómo se ve» no enseña controles que no hacen nada', async ({ page }) => {
+test('con un enlace: dice que lo de qué enseña no se aplica, y «Cómo se ve» no enseña controles que no hacen nada', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com', widgetBuilder: { horario: { ...CONFIG_POR_DEFECTO, metodo: 'enlace' } } });
   await empezar(page);
-  await irA(page, 'Dónde va');
   await expect(page.getByRole('note').filter({ hasText: 'Con un enlace se abre tu página de reservas con todas tus clases' })).toBeVisible();
-  await expect(page.getByText('Lo de este paso va dentro del enlace.', { exact: false })).toBeVisible();
-  await irA(page, 'Cómo se ve');
+  await abrirPliegue(page, 'Cómo se ve');
   await expect(page.getByRole('note', { name: 'Este widget no cambia con el estilo' })).toContainText('Tu página de reservas no cambia con este estilo');
   await expect(niveles(page)).toHaveCount(0);
   await expect(estilos(page)).toHaveCount(0);
@@ -493,7 +444,7 @@ test('con un enlace: «Dónde va» dice que lo de qué enseña no se aplica, y �
 test('«Igual que tu app» vacía estilo, letra y botones: el borrador de la vista previa ya no lleva letra; elegir el nivel no es un cambio', async ({ page }) => {
   const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  await irA(page, 'Cómo se ve');
+  await abrirPliegue(page, 'Cómo se ve');
   await expect(niveles(page).getByRole('radio', { name: /Igual que tu app/ })).toHaveAttribute('aria-checked', 'true');
   await expect(estilos(page)).toHaveCount(0);
   // Elegir «Un estilo solo para tu web» sin estilo abre los estilos y no deja nada sin publicar.
@@ -534,10 +485,10 @@ test('con un diseño propio: «Cómo se ve» lo avisa y «Que siga este estilo»
     widgetBuilder: { horario: { metodo: 'iframe', identidad: 'propia', marca: '#000000' } },
   });
   await empezar(page);
-  await irA(page, 'Cómo se ve');
+  await abrirPliegue(page, 'Cómo se ve');
   const nota = page.getByRole('note', { name: 'Este widget no cambia con el estilo' });
   await expect(nota).toContainText('«Horario y reservas» no cambia con este estilo');
-  await expect(nota).toContainText('se cambian en «Ponlo en tu web», en «Para quien te hace la web»');
+  await expect(nota).toContainText('se cambian en «Ver el código y cómo pegarlo», en «Para quien te hace la web»');
   await niveles(page).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   await estilos(page).getByRole('radio', { name: 'Carbón', exact: true }).click();
   // Con su diseño, la previa no sigue el estilo: lleva su color en la URL.
@@ -547,8 +498,8 @@ test('con un diseño propio: «Cómo se ve» lo avisa y «Que siga este estilo»
   await expect(nota).toHaveCount(0);
   await expect(previa(page)).not.toHaveAttribute('src', /marca=/);
   await expect.poll(() => fondoDeLaPrevia(page, '"estilo":"carbon"'), { timeout: 45_000 }).toBe('rgb(23, 24, 27)');
-  // Y en «Ponlo en tu web», el interruptor del diseño propio está apagado.
-  await irA(page, 'Ponlo en tu web');
+  // Y junto al código, el interruptor del diseño propio está apagado.
+  await abrirPliegue(page, PLIEGUE);
   await abrirPliegue(page, 'Para quien te hace la web');
   await expect(page.getByRole('switch', { name: /Usar un diseño propio/ }).filter({ visible: true })).toHaveAttribute('aria-checked', 'false');
 });
@@ -556,7 +507,6 @@ test('con un diseño propio: «Cómo se ve» lo avisa y «Que siga este estilo»
 test('copiar entrega el texto EXACTO del código y dice «Copiado»', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  await irA(page, 'Ponlo en tu web');
   const copiar = page.getByRole('button', { name: 'Copiar código' });
   await expect(copiar).toBeEnabled({ timeout: 30_000 });
   await copiar.click();
@@ -571,7 +521,6 @@ test('copiar entrega el texto EXACTO del código y dice «Copiado»', async ({ p
 test('si el portapapeles dice que no: nunca «Copiado», ni se guarda la copia (con contador de intentos)', async ({ page }) => {
   const { c } = await montar(page, { direccion: 'pilatescentro.example.com', portapapelesNo: true });
   await empezar(page);
-  await irA(page, 'Ponlo en tu web');
   const copiar = page.getByRole('button', { name: 'Copiar código' });
   await expect(copiar).toBeEnabled({ timeout: 30_000 });
   await copiar.click();
@@ -587,9 +536,9 @@ test('si el portapapeles dice que no: nunca «Copiado», ni se guarda la copia (
 test('«Una clase concreta» no da código hasta elegir la clase, que se pide allí mismo', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
+  await abrirPliegue(page, 'Más cosas para tu web');
   await page.getByRole('radiogroup', { name: 'Más cosas para tu web' }).getByRole('radio', { name: /Una clase concreta/ }).click();
   await expect(page.locator('pre')).toHaveCount(0);
-  await irA(page, 'Ponlo en tu web');
   await expect(page.getByRole('status').filter({ hasText: 'Elige la clase para tener el código.' })).toBeVisible();
   await expect(page.getByText('Te falta un dato')).toBeVisible();
   await page.getByRole('combobox', { name: 'Qué clase' }).filter({ visible: true }).selectOption({ index: 1 });
@@ -602,7 +551,7 @@ test('«Tu clase de prueba»: `prueba=1` en el código y sin la forma sin marco'
   await empezar(page);
   await page.getByRole('radiogroup', { name: 'Qué quieres poner en tu web' }).getByRole('radio', { name: /Tu clase de prueba/ }).click();
   await expect(page.locator('pre')).toContainText('prueba=1');
-  await irA(page, 'Ponlo en tu web');
+  await abrirPliegue(page, PLIEGUE);
   await abrirPliegue(page, 'Para quien te hace la web');
   await expect(page.getByRole('switch', { name: 'Ponerlo sin marco' })).toHaveCount(0);
 });
@@ -619,7 +568,7 @@ test('autorizar su web: con y sin «www» en UNA petición; con un 4xx, en rojo 
       : json(route, { error: 'Solo el propietario puede cambiar las webs autorizadas.' }, 403);
   });
   await empezar(page);
-  await irA(page, 'Ponlo en tu web');
+  await abrirPliegue(page, PLIEGUE);
   await abrirPliegue(page, 'Para quien te hace la web');
   await page.getByRole('switch', { name: 'Ponerlo sin marco' }).click();
   const lista = page.getByRole('list', { name: 'Webs autorizadas' });
@@ -661,19 +610,17 @@ test.describe('a 375 px', () => {
     expect(cajaWeb!.x + cajaWeb!.width).toBeLessThanOrEqual(375 + 1);
   });
 
-  test('los cuatro pasos caben: sin desbordar, con «Más cosas» a la vista y los pasos dibujados uno debajo de otro', async ({ page }) => {
+  test('la pantalla única cabe: sin desbordar y con los pasos dibujados uno debajo de otro', async ({ page }) => {
     await montar(page, { direccion: 'pilatescentro.example.com' });
     await empezar(page);
     const desborda = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-    await expect(page.getByRole('radiogroup', { name: 'Más cosas para tu web' })).toBeVisible();
     expect(await desborda()).toBe(false);
-    for (const p of ['Dónde va', 'Cómo se ve', 'Ponlo en tu web'] as const) {
-      await irA(page, p);
+    for (const p of ['Cómo se ve', PLIEGUE]) {
+      await abrirPliegue(page, p);
       expect(await desborda(), p).toBe(false);
     }
     const dibujos = page.locator('[data-dibujo-paso]').filter({ visible: true });
     await expect(dibujos).toHaveCount(3);
-    // Medidos a la vez: la página puede estar aún desplazándose hasta el título del paso.
     const [a, b] = await dibujos.evaluateAll(els => els.slice(0, 2).map(e => e.getBoundingClientRect().toJSON() as DOMRect));
     expect(b.top).toBeGreaterThan(a.bottom);
   });
@@ -686,30 +633,14 @@ test.describe('capturas para el fundador (solo con CAPTURAS=<carpeta>; ANCHO=375
   const ancho = Number(process.env.ANCHO ?? 1440);
   test.use({ viewport: { width: ancho, height: 900 } });
 
-  test('la portada vacía y los cuatro pasos', async ({ page }) => {
+  test('la portada vacía y la pantalla única', async ({ page }) => {
     await montar(page, { direccion: 'pilatescentro.example.com' });
     await expect(page.getByRole('heading', { name: 'Pon tu horario en tu web' })).toBeVisible({ timeout: 60_000 });
     await captura(page, `v2-portada-vacia-${ancho}`);
-    await page.getByRole('button', { name: 'Poner mi horario en mi web' }).click();
-    await expect(page.getByRole('heading', { name: 'Elige qué pones en tu web' })).toBeVisible();
-    await captura(page, `v2-paso-1-que-${ancho}`);
-    await page.getByRole('button', { name: /Siguiente: dónde va/ }).click();
-    await expect(page.getByText('Tu web está hecha con')).toBeVisible();
-    await captura(page, `v2-paso-2-donde-${ancho}`);
-    await page.getByRole('button', { name: /Siguiente: cómo se ve/ }).click();
-    await expect(page.getByRole('heading', { name: 'Cómo se ve', exact: true })).toBeVisible();
-    await captura(page, `v2-paso-3-como-${ancho}`);
-    await niveles(page).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
-    const arena = estilos(page).getByRole('radio', { name: 'Arena', exact: true });
-    await arena.click();
-    await expect(barra(page)).toContainText('Sin publicar en tu web: el estilo');
-    await captura(page, `v2-paso-3-como-estilo-propio-${ancho}`);
-    await page.getByRole('button', { name: /Siguiente: ponlo en tu web/ }).click();
-    await expect(page.getByRole('heading', { name: 'Ponlo en tu web', exact: true })).toBeVisible();
-    await captura(page, `v2-paso-4-ponlo-${ancho}`);
-    await abrirPliegue(page, 'Para quien te hace la web');
-    await page.getByRole('heading', { name: /Colores y letra propios solo en/ }).scrollIntoViewIfNeeded();
-    await captura(page, `v2-paso-4-para-quien-te-hace-la-web-${ancho}`, { soloPagina: false });
+    await empezar(page);
+    await captura(page, `v2-una-pantalla-${ancho}`);
+    await abrirPliegue(page, PLIEGUE);
+    await captura(page, `v2-una-pantalla-codigo-${ancho}`);
   });
 
   test('la portada con piezas', async ({ page }) => {
@@ -732,7 +663,7 @@ test.describe('capturas para el fundador (solo con CAPTURAS=<carpeta>; ANCHO=375
 // ─────────────────────────────────────────────────────────────────────────────
 // «Tu horario, tus clases»: el horario dentro de una página, sin la página
 // completa debajo (lib/widgets/solo-horario.ts; /reservar lo entiende con `solo=1`).
-// Una opción a la vista en «Qué pones», ENCENDIDA en un código nuevo; y, para
+// Una opción en «Ajustar qué sale», ENCENDIDA en un código nuevo; y, para
 // quien ya tiene pegado un código de antes (que no cambia solo), un aviso que
 // dice cómo recuperarlo, con su control: no sale a quien no le toca.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -750,11 +681,11 @@ function copiaDeAntes(por: 'congelado' | 'id') {
   return { firma, en: '2026-10-01T10:05:00.000Z', metodo: 'iframe', ...(por === 'id' ? { pieza: ID } : {}), config: CONFIG_DE_ANTES };
 }
 
-test('«Tu horario, tus clases» está a la vista en «Qué pones», ENCENDIDA en un código nuevo, y al apagarla el código copiado lo refleja', async ({ page }) => {
+test('«Tu horario, tus clases» está en «Ajustar qué sale», ENCENDIDA en un código nuevo, y al apagarla el código copiado lo refleja', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
+  await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  // A la vista (no escondida en «Más opciones»), con su explicación en positivo.
+  await abrirPliegue(page, 'Ajustar qué sale');
   await expect(interruptorSolo(page)).toBeVisible();
   await expect(interruptorSolo(page)).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Solo se ven tus clases y reservar. Sin tus bonos ni tus cuotas debajo.')).toBeVisible();
@@ -767,17 +698,11 @@ test('«Tu horario, tus clases» está a la vista en «Qué pones», ENCENDIDA e
   await expect(interruptorSolo(page)).toHaveAttribute('aria-checked', 'false');
   await expect(codigoVisible(page)).not.toContainText('solo=1');
   await expect.poll(async () => await previa(page).getAttribute('src') ?? '', { timeout: 30_000 }).not.toContain('solo=1');
-  // Y lo que se publica al pasar a «Ponlo en tu web» (donde nace el código por id) la lleva APAGADA: el código
-  // que se pega es el de siempre (`w=<id>`) y lo que dice su web lo decide lo publicado.
-  await irA(page, 'Ponlo en tu web');
-  await expect.poll(() => c.piezas.length, { timeout: 30_000 }).toBeGreaterThan(0);
-  expect(c.piezas[0]).toMatchObject({ widget: 'horario', config: { soloHorario: false } });
 });
 
 test('en un código nuevo, lo que se publica al crear el código por id lleva la opción ENCENDIDA (es lo que su web leerá)', async ({ page }) => {
   const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
-  await irA(page, 'Ponlo en tu web');
   await expect.poll(() => c.piezas.length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(c.piezas[0]).toMatchObject({ widget: 'horario', config: { soloHorario: true } });
   const copiar = page.getByRole('button', { name: 'Copiar código' });
@@ -810,8 +735,8 @@ test('el aviso de recuperarlo: quien tiene pegado un código de ANTES lo ve en s
   await expect(fila.locator('[data-estado-en-tu-web]')).not.toHaveText('Tu web tiene lo de antes');
   // Y su botón lleva a copiar el código nuevo, que la lleva.
   await aviso.getByRole('button', { name: 'Copiar el código nuevo' }).click();
-  await expect(pasos(page).getByRole('button', { name: 'Ponlo en tu web' })).toHaveAttribute('aria-current', 'step');
-  // En «Ponlo en tu web» también se dice, junto al botón de copiar.
+  await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
+  // En la pantalla de copiar también se dice, junto al botón de copiar.
   await expect(page.locator('[data-aviso-solo-horario="copiar"]')).toContainText(TEXTO_RECOPIAR);
   // El código nuevo nace por id: lo que su web leerá es lo que se publica, y lleva la opción.
   await expect.poll(() => c.piezas.length, { timeout: 30_000 }).toBeGreaterThan(0);
@@ -821,8 +746,7 @@ test('el aviso de recuperarlo: quien tiene pegado un código de ANTES lo ve en s
   await copiar.click();
   expect(await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado)).toContain(`w=${ID}`);
   // Ya copiado el nuevo, el aviso se va (la copia nueva no es «de antes»).
-  await irA(page, 'Qué pones');
-  await page.getByRole('button', { name: 'Salir a tus widgets' }).click();
+  await page.getByRole('button', { name: 'Volver a tus widgets' }).click();
   await expect(filaHorario(page).locator('[data-aviso-fila="solo-horario"]')).toHaveCount(0);
 });
 
@@ -868,7 +792,7 @@ test('por id: el aviso dice «activa y publica» (el código pegado no cambia), 
   expect(c.piezas.length + c.estilos.length).toBe(0);
   await aviso.getByRole('button', { name: 'Activar «Tu horario, tus clases»' }).click();
   // Ahora sí queda sin publicar, con su nombre en la barra.
-  await expect(pasos(page).getByRole('button', { name: 'Qué pones' })).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('heading', { name: TITULO })).toBeVisible();
   await expect(barra(page)).toContainText('la opción «Tu horario, tus clases» de «Horario y reservas»', { timeout: 30_000 });
   await publicar(page).click();
   await expect.poll(() => c.piezas.length, { timeout: 30_000 }).toBe(1);
@@ -999,7 +923,7 @@ test.describe('la vista previa a 1440', () => {
     await empezar(page);
     const antes = await previaCargada(page);
     const srcAntes = await previa(page).getAttribute('src');
-    await irA(page, 'Cómo se ve');
+    await abrirPliegue(page, 'Cómo se ve');
     r.retener = true;
     await niveles(page).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
     await estilos(page).getByRole('radio', { name: 'Arena', exact: true }).click();
@@ -1022,7 +946,7 @@ test.describe('la vista previa a 1440', () => {
   test('«Abrir en una pestaña» lleva la dirección de verdad: sin `vista-previa` ni el borrador', async ({ page }) => {
     await montar(page, { direccion: 'pilatescentro.example.com' });
     await empezar(page);
-    await irA(page, 'Cómo se ve');
+    await abrirPliegue(page, 'Cómo se ve');
     await niveles(page).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
     await estilos(page).getByRole('radio', { name: 'Arena', exact: true }).click();
     // La previa sí lleva el marcador y el borrador…
@@ -1123,7 +1047,7 @@ test.describe('capturas de la vista previa (solo con CAPTURAS_PR3=<carpeta>)', (
     await page.evaluate(() => localStorage.setItem('panel-dark-mode', '1'));
     await page.reload();
     await empezar(page);
-    await irA(page, 'Cómo se ve');
+    await abrirPliegue(page, 'Cómo se ve');
     await previaCargada(page);
     await foto(page, 'previa-movil-oscuro-1440');
     await dispositivos(page).getByRole('button', { name: 'Ordenador' }).click();
@@ -1137,7 +1061,7 @@ test.describe('capturas de la vista previa (solo con CAPTURAS_PR3=<carpeta>)', (
       const r = await retenerArena(page);
       await montar(page, { direccion: 'pilatescentro.example.com' });
       await empezar(page);
-      await irA(page, 'Cómo se ve');
+      await abrirPliegue(page, 'Cómo se ve');
       const estrecho = ancho < 400;
       if (estrecho) await page.getByRole('button', { name: 'Ver cómo queda' }).click();
       await previaCargada(page);
@@ -1227,7 +1151,7 @@ test.describe('capturas de «Tu horario, tus clases» (solo con CAPTURAS_SOLO=<c
     await foto(page, 'leyenda-ejemplo-y-direccion-ordenador-1440');
   });
 
-  test('el aviso de recuperarlo, en la fila y en «Ponlo en tu web»', async ({ page }) => {
+  test('el aviso de recuperarlo, en la fila y en la pantalla de copiar', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await montar(page, {
       dominios: ['https://www.pilatescentro.example.com'], planesPublicos: PLANES_CAPTURA, direccion: 'pilatescentro.example.com',

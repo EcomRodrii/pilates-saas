@@ -79,6 +79,8 @@ const captura = (page: Page, nombre: string) =>
   page.screenshot({ path: `${process.env.E2E_CAPA_DEFECTO === '1' ? 'capturas-kit' : 'test-results'}/presentacion-${nombre}.png` });
 
 export function pruebasDePresentacion() {
+  // La capa nueva (producción) lleva sus propios filtros: desplegables bajo los días, y «Reservar ahora».
+  const NUEVA = process.env.E2E_CAPA_DEFECTO === '1';
   test.describe('Presentación de la página de reservas', () => {
     test.use({ timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
     test.describe.configure({ timeout: 180_000 });
@@ -96,8 +98,8 @@ export function pruebasDePresentacion() {
       const foto = (await fila(page, 'Reformer').locator('img').first().boundingBox())!;
       expect(foto.width).toBeLessThanOrEqual(110);
       await expect(fila(page, 'Reformer')).toContainText('Ana');
-      await expect(page.getByRole('group', { name: 'Filtrar por tipo de clase' })).toBeVisible();
-      await expect(page.getByRole('combobox', { name: 'Filtrar por actividad' })).toHaveCount(0);
+      await expect(page.getByRole('group', { name: 'Filtrar por tipo de clase' })).toHaveCount(NUEVA ? 0 : 1);
+      await expect(page.getByRole('combobox', { name: 'Filtrar por actividad' })).toHaveCount(NUEVA ? 1 : 0);
       await captura(page, 'antes-movil');
     });
 
@@ -145,7 +147,7 @@ export function pruebasDePresentacion() {
         await expect(filas).toContainText(['Reformer', 'Mat', 'Yoga', 'Barre']);
         await expect(fila(page, 'Reformer')).toContainText('Todos los niveles');
         await expect(fila(page, 'Reformer')).toContainText('50 min');
-        await expect(fila(page, 'Reformer').getByText('Reservar', { exact: true })).toBeVisible();
+        await expect(fila(page, 'Reformer').getByText(NUEVA ? 'Reservar ahora' : 'Reservar', { exact: true })).toBeVisible();
         await expect(page.getByText(/\bAna\b/)).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Filtrar por instructor' })).toHaveCount(0);
         await expect(page.getByRole('group', { name: 'Filtrar por tipo de clase' })).toHaveCount(0);
@@ -153,7 +155,7 @@ export function pruebasDePresentacion() {
         const actividad = page.getByRole('combobox', { name: 'Filtrar por actividad' });
         await actividad.selectOption({ label: 'Mat' });
         await expect(filas).toHaveCount(1);
-        await actividad.selectOption({ label: 'Todas las actividades' });
+        await actividad.selectOption({ label: NUEVA ? 'Actividades' : 'Todas las actividades' });
         await expect(filas).toHaveCount(4);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(tamano.width);
         await captura(page, `sobria-${nombre}`);

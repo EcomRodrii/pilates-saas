@@ -168,7 +168,7 @@ export function PasoComo({ w, c, metodo, plataforma, cambiar, colorEstudio, esti
               <>
                 <p className="text-[12.5px] leading-relaxed text-foreground">
                   {v2
-                    ? <>Tiene <strong className="font-semibold">sus propios colores y letra</strong>, guardados en su código: se cambian en «Ponlo en tu web», en «Para quien te hace la web». Mientras los tenga, ni el estilo ni la letra de aquí le llegan: por eso la vista previa no cambia. Sí cambian el resto de tus widgets.</>
+                    ? <>Tiene <strong className="font-semibold">sus propios colores y letra</strong>, guardados en su código: se cambian en {variante === 'v2' ? '«Ver el código y cómo pegarlo»' : '«Ponlo en tu web»'}, en «Para quien te hace la web». Mientras los tenga, ni el estilo ni la letra de aquí le llegan: por eso la vista previa no cambia. Sí cambian el resto de tus widgets.</>
                     : <>Tiene <strong className="font-semibold">su propio diseño</strong> (color, letra…) guardado en su código, en «Un diseño distinto solo para este widget». Mientras lo tenga, ni el estilo ni la letra de aquí le llegan: por eso la vista previa no cambia. Sí cambian el resto de tus widgets.</>}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
