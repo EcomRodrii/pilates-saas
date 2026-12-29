@@ -62,7 +62,11 @@ window.Stripe = function (pk, opcionesStripe) {
   var mkElement = function (tipo, opcionesDelElemento) {
     if (tipo === 'payment') window.__TENTARE_PAYMENT_OPTS = opcionesDelElemento;
     var handlers = {};
+    // Como Stripe de verdad: «overflow: 'never'» solo vale con maxRows 0; con otra cosa no hay botón.
+    var disposicion = (tipo === 'expressCheckout' && opcionesDelElemento && opcionesDelElemento.layout) || {};
+    var rechazada = disposicion.overflow === 'never' && disposicion.maxRows > 0;
     if (tipo === 'expressCheckout') {
+      (window.__TENTARE_EXPRESS_OPCIONES = window.__TENTARE_EXPRESS_OPCIONES || []).push(opcionesDelElemento);
       window.__TENTARE_EXPRESS_PAGAR = function () {
         var fs = handlers['confirm'] || [];
         if (!fs.length) return false;
@@ -73,9 +77,14 @@ window.Stripe = function (pk, opcionesStripe) {
     var el = {
       mount: function (target) {
         var node = typeof target === 'string' ? document.querySelector(target) : target;
+        if (rechazada) {
+          console.error("IntegrationError: \`overflow: 'never'\` is only supported when \`maxRows\` is 0");
+          setTimeout(function () { (handlers['loaderror'] || []).forEach(function (f) { f({ elementType: 'expressCheckout', error: { type: 'invalid_request_error' } }); }); }, 50);
+          return;
+        }
         if (node) node.textContent = 'stripe-stub';
         var listo = tipo === 'expressCheckout'
-          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: false } : undefined }
+          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: !!window.__TENTARE_EXPRESS_GOOGLE } : undefined }
           : el;
         setTimeout(function () {
           // __TENTARE_EXPRESS_QUITADO: Stripe retira Apple Pay por el aviso de cambio, «antes» o «despues» de un ready que aún lo ofrece.

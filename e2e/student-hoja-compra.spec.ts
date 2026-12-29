@@ -166,6 +166,55 @@ test.describe('Student PWA · hoja de compra', () => {
     await expect(page.getByText('Compra realizada')).toHaveCount(0);
   });
 
+  // Bono por actividad con la venta cerrada DESPUÉS de abrir la tienda. La copia que tiene la app sigue diciendo que se vende.
+  const COMBINADO = {
+    id: 'plan-comb', studioId: STUDIO_ID, nombre: 'Combinado de prueba', tipo: 'BONO', sesiones: 4, precio: 50, activo: true, validezDias: 30,
+    tiposClaseIds: ['tc-r', 'tc-y'], repartoSesiones: [{ id: 'g1', sesiones: 2, tipos: ['tc-r'] }, { id: 'g2', sesiones: 2, tipos: ['tc-y'] }],
+  };
+  async function conCombinado(page: Page, venta: { status: number; cuerpo: unknown }) {
+    await montar(page);
+    const f = fixtureSociaLista() as unknown as Record<string, unknown>;
+    (f.studio as Record<string, unknown>).stripeAccountId = 'acct_test_123';
+    f.planesTarifa = [COMBINADO];
+    const cuenta = { tienda: 0, venta: 0, cobros: 0 };
+    const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    await page.route('**/api/public/studio-data', (r) => { cuenta.tienda++; return r.fulfill(json(f)); });
+    await page.route((u) => u.pathname === '/api/public/venta-plan', (r) => { cuenta.venta++; return r.fulfill(json(venta.cuerpo, venta.status)); });
+    await page.route((u) => u.pathname === '/api/public/checkout-embebido', (r) => {
+      cuenta.cobros++;
+      return r.fulfill(json({ error: 'Ese plan ya no está disponible', codigo: 'plan-no-disponible' }, 409));
+    });
+    await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: /^Comprar por / })).toBeVisible({ timeout: 30_000 });
+    return cuenta;
+  }
+
+  test('⚠️ venta cerrada con la tienda abierta: al elegir el bono se dice, no se puede seguir y se quita de la tienda', async ({ page }) => {
+    const cuenta = await conCombinado(page, { status: 200, cuerpo: { aLaVenta: false } });
+    const antes = cuenta.tienda;
+    await page.getByRole('button', { name: /^Comprar por / }).click();
+    const hoja = page.getByRole('dialog', { name: 'Comprar Combinado de prueba' });
+    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible. Si ya lo habías pagado, míralo en Mis membresías.', { timeout: 20_000 });
+    await expect(hoja.getByRole('button', { name: 'Continuar al pago' })).toHaveCount(0);
+    await hoja.getByRole('button', { name: 'Entendido' }).click();
+    await expect(page.getByRole('button', { name: /^Comprar por / })).toHaveCount(0);
+    expect(cuenta.cobros, 'no se ha pedido ningún cobro').toBe(0);
+    expect(cuenta.venta).toBe(1);
+    await expect.poll(() => cuenta.tienda - antes, { message: 'la tienda se vuelve a leer una sola vez' }).toBe(1);
+  });
+
+  test('⚠️ si no se pudo comprobar, decide el cobro: el 409 lo quita de la tienda y no ofrece reintentar', async ({ page }) => {
+    const cuenta = await conCombinado(page, { status: 503, cuerpo: { error: 'No se ha podido comprobar' } });
+    await page.getByRole('button', { name: /^Comprar por / }).click();
+    const hoja = page.getByRole('dialog', { name: 'Comprar Combinado de prueba' });
+    await hoja.getByRole('button', { name: 'Continuar al pago' }).click();
+    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible. En este intento no se te ha cobrado nada. Si ya lo habías pagado, míralo en Mis membresías.', { timeout: 20_000 });
+    await expect(hoja.getByRole('button', { name: 'Intentar de nuevo' })).toHaveCount(0);
+    await hoja.getByRole('button', { name: 'Cerrar' }).last().click();
+    await expect(page.getByRole('button', { name: /^Comprar por / })).toHaveCount(0);
+    expect(cuenta.cobros).toBe(1);
+  });
+
   test('⚠️ el pago no le pide la letra a Google: la de su app, de Tentare', async ({ page }) => {
     // El iframe de Stripe no ve las fuentes de la app: se le dan sus caras.
     // Eran de Google (Instrument Sans), o sea la IP de la alumna a un tercero

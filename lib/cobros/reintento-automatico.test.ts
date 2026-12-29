@@ -83,4 +83,28 @@ test('por confirmar con Stripe desconectado: dice cómo resolverlo y no ofrece c
   const r = reintentoAutomatico({ ...base, recibo, estudioConStripe: false });
   assert.equal(r?.tipo, 'NO_SE_COBRA_SOLO');
   assert.match(r?.tipo === 'NO_SE_COBRA_SOLO' ? r.motivo : '', /misma cuenta de Stripe/);
+  // Conectado pero sin acceso: tampoco se sabe si llegó a cobrarse. Con cualquier otra respuesta, lo de siempre.
+  const motivo = (cobroDelEstudio: 'SIN_ACCESO' | 'NO_PUEDE' | 'SIN_RESPUESTA') => { const x = reintentoAutomatico({ ...base, recibo, cobroDelEstudio }); return x?.tipo === 'NO_SE_COBRA_SOLO' ? x.motivo : ''; };
+  assert.match(motivo('SIN_ACCESO'), /no se puede saber si se cobró/);
+  for (const otra of ['NO_PUEDE', 'SIN_RESPUESTA'] as const) assert.match(motivo(otra), /su banco pide que confirme/);
+});
+
+test('con la cuenta parada en Stripe no se promete el reintento: se dice por qué y que se cobrará al resolverse', () => {
+  const con = (cobroDelEstudio: Parameters<typeof reintentoAutomatico>[0]['cobroDelEstudio'], o: Partial<typeof base> = {}) =>
+    reintentoAutomatico({ ...base, ...o, cobroDelEstudio });
+  const motivo = (...a: Parameters<typeof con>) => { const r = con(...a); return r?.tipo === 'NO_SE_COBRA_SOLO' ? r.motivo : r?.tipo; };
+  // Ya vencido: la primera pasada después de resolverlo lo coge. Programado para más adelante: en su día, no antes.
+  for (const [proximoReintento, cuando] of [['2026-10-01T00:00:00Z', 'a la mañana siguiente'], ['2026-10-09T00:00:00Z', 'cuando le toque']]) {
+    const recibo = { ...RECIBO, proximoReintento };
+    const ahora = new Date('2026-10-02T12:00:00Z');
+    assert.equal(motivo('NO_PUEDE', { recibo, ahora }), `No se cobrará solo mientras Stripe no deje cobrar a la cuenta del estudio. Cuando se resuelva, se cobrará ${cuando}.`);
+    assert.equal(motivo('SIN_ACCESO', { recibo, ahora }), `No se cobrará solo mientras no podamos acceder a la cuenta de Stripe del estudio. Al recuperar el acceso, volverá a intentarse ${cuando}.`);
+    assert.equal(motivo('EN_PRUEBA', { recibo, ahora }), `No se cobrará solo mientras los cobros estén en modo de prueba. Al quitarlo, se cobrará ${cuando}.`);
+  }
+  // Que Stripe no conteste, o no haberlo preguntado aún, NO es un «no»: sigue programado. Decir que no se cobrará lo
+  // metería en «marcar como cobrado» y se podría cobrar dos veces.
+  for (const sinSaber of ['PUEDE', 'SIN_RESPUESTA', null, undefined] as const) assert.deepEqual(con(sinSaber), reintentoAutomatico(base), String(sinSaber));
+  // Lo que ya impide el cobro por la clienta se sigue diciendo: es lo que hay que arreglar con ella.
+  assert.match(motivo('NO_PUEDE', { clienta: { stripeCustomerId: 'cus_1' } as typeof TARJETA }) ?? '', /no tiene tarjeta/);
+  assert.match(motivo('NO_PUEDE', { clienta: { ...TARJETA, tarjetaExpMes: 9, tarjetaExpAnio: 2026 } }) ?? '', /caducada: fallará\. Pídele una nueva/);
 });

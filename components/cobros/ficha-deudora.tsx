@@ -10,6 +10,7 @@ import Link from 'next/link';
 import {
   AlertTriangle, Banknote, Building2, CalendarClock, ChevronRight, CreditCard, Link2, Loader2, MessageCircle, X,
 } from 'lucide-react';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
 import { cn, formatEuro } from '@/lib/utils';
@@ -19,6 +20,7 @@ import { TEXTO_PEDIR_TARJETA } from '@/lib/cobros/medio-de-cobro';
 import { mensajeDeudaWhatsApp } from '@/lib/cobros/mensaje-deuda';
 import { resumenDeLote, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
+import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { DialogoMetodoCobro } from './dialogo-metodo-cobro';
@@ -37,6 +39,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
   const { studio, cobrarRecibosDeUnaClienta } = useStudio();
   const [eligiendo, setEligiendo] = useState(false);
   const [cobrando, setCobrando] = useState(false);
+  const enMovil = useCoincideMedio('(max-width: 767.98px)');
   const socio = datos.socioDe(grupo.socioId);
   const nombre = datos.nombreDe(grupo.socioId);
   const esClienta = grupo.tipo === 'CLIENTA' && !!socio;
@@ -62,6 +65,16 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
 
   const mensaje = esClienta ? mensajeDeudaWhatsApp({ nombre, estudio: studio?.nombre ?? 'el estudio', recibos: grupo.recibos }) : null;
   const whatsapp = esClienta && mensaje ? enlaceWhatsApp(socio.telefono, mensaje) : null;
+
+  const cobroSinElla = medio?.estado === 'LISTO' && medio.online && cobrablesSinElla.length > 0 ? medio.online.boton : null;
+  const pedirTarjeta = medio?.estado === 'LISTO' && medio.pedirTarjeta && socio ? TEXTO_PEDIR_TARJETA[medio.pedirTarjeta] : null;
+  const cobrarSinElla = () => acciones.cobrarSinEllaTodo(cobrablesSinElla, `Cobrar ${formatEuro(totalSinElla)}`);
+  // En el teléfono solo «Cobrar» queda a la vista: lo demás, en una hoja, con las mismas acciones.
+  const secundarias: AccionMenu[] = [
+    ...(cobroSinElla ? [{ texto: cobroSinElla, icono: CreditCard, onClick: cobrarSinElla }] : []),
+    ...(pedirTarjeta && socio ? [{ texto: pedirTarjeta, icono: Link2, onClick: () => acciones.pedirTarjeta(socio.id) }] : []),
+    ...(whatsapp ? [{ texto: 'Escribirle por WhatsApp', icono: MessageCircle, nota: `«${mensaje}»`, onClick: () => { window.open(whatsapp, '_blank', 'noopener,noreferrer'); } }] : []),
+  ];
 
   async function cobrarTodo(metodo: MetodoCobro) {
     if (cobrando) return;
@@ -164,33 +177,43 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
               Si tiene abierto un enlace de pago o un cobro en el datáfono, al cobrarlo aquí se cierra. Si ya lo había pagado, no se cobra otra vez.
             </p>
           )}
-          {medio?.estado === 'LISTO' && medio.online && cobrablesSinElla.length > 0 && (
-            <button
-              type="button"
-              onClick={() => acciones.cobrarSinEllaTodo(cobrablesSinElla, `Cobrar ${formatEuro(totalSinElla)}`)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              <CreditCard size={15} aria-hidden />{medio.online.boton}
-            </button>
-          )}
-          {medio?.estado === 'LISTO' && medio.pedirTarjeta && socio && (
-            <button
-              type="button"
-              onClick={() => acciones.pedirTarjeta(socio.id)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              <Link2 size={15} aria-hidden />{TEXTO_PEDIR_TARJETA[medio.pedirTarjeta]}
-            </button>
-          )}
-          {whatsapp && (
+          {enMovil ? secundarias.length > 0 && (
+            <MenuAcciones
+              acciones={secundarias} titulo={nombre} etiqueta={`Más opciones de cobro de ${nombre}`} ancho="ancho"
+              boton="Más opciones"
+              claseBoton="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground"
+            />
+          ) : (
             <>
-              <a
-                href={whatsapp} target="_blank" rel="noopener noreferrer"
+            {cobroSinElla && (
+              <button
+                type="button"
+                onClick={cobrarSinElla}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
               >
-                <MessageCircle size={15} aria-hidden />Escribirle por WhatsApp
-              </a>
-              <p className="-mt-1 rounded-lg bg-muted px-3 py-2 text-[12px] text-muted-foreground text-pretty">«{mensaje}»</p>
+                <CreditCard size={15} aria-hidden />{cobroSinElla}
+              </button>
+            )}
+            {pedirTarjeta && socio && (
+              <button
+                type="button"
+                onClick={() => acciones.pedirTarjeta(socio.id)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <Link2 size={15} aria-hidden />{pedirTarjeta}
+              </button>
+            )}
+            {whatsapp && (
+              <>
+                <a
+                  href={whatsapp} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <MessageCircle size={15} aria-hidden />Escribirle por WhatsApp
+                </a>
+                <p className="-mt-1 rounded-lg bg-muted px-3 py-2 text-[12px] text-muted-foreground text-pretty">«{mensaje}»</p>
+              </>
+            )}
             </>
           )}
         </div>

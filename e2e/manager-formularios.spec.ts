@@ -164,7 +164,17 @@ for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar
     // Un solo «Atrás» y sin las pestañas de la ficha de escritorio.
     await expect(page.getByRole('button', { name: 'Atrás' })).toHaveCount(1);
     await expect(page.getByRole('tab')).toHaveCount(0);
-    if (accion !== 'Cambiar de tarifa') await bonos.getByText('Más opciones').tap();
+    // Las dos de todos los días están a la vista; el resto, en una hoja por grupos.
+    await bonos.getByRole('button', { name: 'Más opciones' }).tap();
+    const mas = page.getByRole('dialog', { name: 'Más opciones de Mensual ilimitado' });
+    await expect(mas.getByRole('button', { name: 'Dar de baja' })).toBeVisible();
+    for (const ancho of ANCHOS) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await cabeDeLado(page, `más opciones a ${ancho}`);
+      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/bonos-mas-opciones-${ancho}.png` });
+    }
+    await mas.getByRole('button', { name: 'Cerrar' }).tap();
+    await expect(mas).toBeHidden();
     await bonos.getByRole('button', { name: accion, exact: true }).tap();
     await expect(page.getByRole('dialog', { name: ventana })).toBeVisible({ timeout: 60_000 });
     expect(escrituras).toEqual([]);

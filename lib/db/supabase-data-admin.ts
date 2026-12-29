@@ -910,8 +910,8 @@ export async function fetchPublicStudioData(
     // como las de arriba (`estricto`): sin los tipos, un bono de Mat se vende
     // como «Para todas las clases» y se cachea así un minuto.
     const planesConTiposPub = await hidratarTiposDePlanes(admin as never, studioId, (planesRes.data ?? []).map(mapPlanTarifa), { estricto: true });
-    // El bono combinado con la venta cerrada viaja como no comprable: ni la tienda, ni la web, ni el widget lo ofrecen.
-    const planesPublicados = conVentaCerrada(planesConTiposPub.filter((p) => p.activo && !p.archivadoEn), studioRow.bonos_combinados_venta_abierta);
+    // Sin la regla de la venta cerrada: esto se guarda un minuto y cerrarla tiene que notarse ya. Se aplica al montar `base`.
+    const planesPublicados = planesConTiposPub.filter((p) => p.activo && !p.archivadoEn);
 
     // La media por instructora, agregada AQUÍ y no en la pantalla: al kit le
     // llega la nota ya hecha con su número de valoraciones, y quien la pinta
@@ -998,7 +998,7 @@ export async function fetchPublicStudioData(
       // `bloquesReservar` YA NO viven aquí — ver `camposLayout` más abajo,
       // construido con un `getLayout` pedido FUERA de este caché de 60s.
       planMasElegidoId: planMasElegido(
-        planesPublicados.filter((p) => p.activo),
+        conVentaCerrada(planesPublicados, studioRow.bonos_combinados_venta_abierta).filter((p) => p.activo),
         (susPlanesRes.data ?? []).map(r => ({ planId: r.plan_id as string }) as Suscripcion),
       ),
       // P1 auditoría Momence: "Tentare tiene el motor de sustituciones entero
@@ -1181,6 +1181,9 @@ export async function fetchPublicStudioData(
     studio: studioPublico(studioRow as RowStudios),
     sesiones: (sesionesData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null })),
     ...catalogo,
+    // El bono combinado con la venta cerrada viaja como no comprable: ni la tienda, ni la web, ni el widget lo ofrecen.
+    // Aquí y no en el caché: el interruptor se acaba de leer con el estudio.
+    planesTarifa: conVentaCerrada(catalogo.planesTarifa, studioRow.bonos_combinados_venta_abierta),
     ...camposTema,
     ...camposLayout,
     aforoReservas: (reservasAforo ?? []) as { id: string; sesion_id: string; estado: string; spot_id: string | null }[],

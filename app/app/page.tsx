@@ -8,6 +8,7 @@ import { Button } from '@/components/student/ui/Button';
 import { Icono } from '@/components/student/ui/Icono';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { SegundoPaso } from '@/components/student/acceso/SegundoPaso';
+import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
@@ -148,7 +149,14 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const conCapa = !app;
       // Sin red para renovar el token, la petición saldría sin sesión y su 401 la mandaría a entrar otra vez.
-      if ((await supabasePortal.auth.getSession()).error?.name === 'AuthRetryableFetchError') { setFase('error'); return; }
+      const leida = await supabasePortal.auth.getSession();
+      if (leida.error?.name === 'AuthRetryableFetchError') { setFase('error'); return; }
+      // El servidor da por buena una sesión confiada `aal1`; con un factor activo la app pide su código igual.
+      if (leida.data.session && await pasoDelPortal(leida.data.session.access_token) === 'dos-pasos') {
+        // Recién salida de esa pantalla: otra vuelta sería un bucle.
+        if (trasSegundoPaso.current) { trasSegundoPaso.current = false; setFase('error'); return; }
+        setFase('dos-pasos'); return;
+      }
       const res = await fetch(`/api/app/mis-estudios${conCapa ? '?capa=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
       if (res.status === 401) { setFase('puerta'); return; }
       const datos = (await res.json().catch(() => null)) as { estudios?: Estudio[]; nombre?: string | null; error?: string; propias?: unknown[] } | null;

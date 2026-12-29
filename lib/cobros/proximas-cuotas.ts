@@ -9,6 +9,9 @@
 //   · se cobra sola si el estudio tiene Stripe y ella cliente de Stripe con
 //     tarjeta o domiciliación guardadas; una tarjeta que caduca antes fallará
 //     tres veces y la cuota se cancelará sola (`dunning.ts`, fallo definitivo);
+//   · pero no si Stripe no deja cobrar a la cuenta del estudio, no nos da acceso a
+//     ella o está en modo de prueba: el cobro diario se la salta. Tampoco va entonces en la remesa, que
+//     deja fuera lo que está programado para cobrarse solo;
 //   · sin eso, va en la remesa si el estudio la prepara y ella tiene mandato, y
 //     si no, la cobra el estudio (a ella se le avisa ese día).
 //
@@ -17,10 +20,10 @@
 
 import { elegirMetodoCobro } from '../billing/metodo-cobro.ts';
 import { caducaAntesDe } from '../billing/tarjeta-caducidad.ts';
-import type { PagoGuardadoDeLaClienta } from './reintento-automatico.ts';
+import { estudioNoPuedeCobrar, type CobroDelEstudio, type PagoGuardadoDeLaClienta } from './reintento-automatico.ts';
 import { sumarDias } from './lo-cobrado.ts';
 
-export type ComoSeCobraraLaCuota = 'SOLA_TARJETA' | 'SOLA_DOMICILIACION' | 'TARJETA_CADUCA' | 'REMESA' | 'A_MANO' | 'NO_SE_RENUEVA' | 'NO_SE_SABE';
+export type ComoSeCobraraLaCuota = 'SOLA_TARJETA' | 'SOLA_DOMICILIACION' | 'TARJETA_CADUCA' | 'REMESA' | 'A_MANO' | 'STRIPE_NO_DEJA' | 'STRIPE_SIN_ACCESO' | 'EN_PRUEBA' | 'NO_SE_RENUEVA' | 'NO_SE_SABE';
 
 export interface ProximaCuota {
   suscripcionId: string;
@@ -48,6 +51,7 @@ export function proximasCuotas(p: {
   clienta: (socioId: string) => { activa: boolean; pago: PagoGuardadoDeLaClienta | null } | undefined;
   tieneMandatoVigente: (socioId: string) => boolean;
   estudioConStripe: boolean;
+  cobroDelEstudio?: CobroDelEstudio | null;
   estudioHaceRemesas: boolean;
   hoy: string;
   /** Cuántos días por delante. */
@@ -79,7 +83,7 @@ function comoSeCobrara(
   s: CuotaParaProximas,
   pago: PagoGuardadoDeLaClienta | null,
   dia: string,
-  p: { estudioConStripe: boolean; estudioHaceRemesas: boolean; tieneMandatoVigente: (socioId: string) => boolean },
+  p: { estudioConStripe: boolean; cobroDelEstudio?: CobroDelEstudio | null; estudioHaceRemesas: boolean; tieneMandatoVigente: (socioId: string) => boolean },
 ): ComoSeCobraraLaCuota {
   if (s.bajaAlVencer) return 'NO_SE_RENUEVA';
   if (!pago) return 'NO_SE_SABE';
@@ -90,14 +94,21 @@ function comoSeCobrara(
     sepa_mandate_id: pago.sepaMandateId ?? null,
   });
   if (p.estudioConStripe && pago.stripeCustomerId && metodo.ok) {
-    if (metodo.metodo === 'SEPA') return 'SOLA_DOMICILIACION';
     // El cobro es ese día por la mañana: si para entonces ya no vale, fallará.
     const momento = new Date(`${dia}T12:00:00Z`);
-    return caducaAntesDe({ expMes: pago.tarjetaExpMes ?? null, expAnio: pago.tarjetaExpAnio ?? null }, momento) ? 'TARJETA_CADUCA' : 'SOLA_TARJETA';
+    if (metodo.metodo === 'TARJETA'
+        && caducaAntesDe({ expMes: pago.tarjetaExpMes ?? null, expAnio: pago.tarjetaExpAnio ?? null }, momento)) return 'TARJETA_CADUCA';
+    if (estudioNoPuedeCobrar(p.cobroDelEstudio)) {
+      return ({ EN_PRUEBA: 'EN_PRUEBA', NO_PUEDE: 'STRIPE_NO_DEJA', SIN_ACCESO: 'STRIPE_SIN_ACCESO' } as const)[p.cobroDelEstudio];
+    }
+    return metodo.metodo === 'SEPA' ? 'SOLA_DOMICILIACION' : 'SOLA_TARJETA';
   }
   if (p.estudioHaceRemesas && p.tieneMandatoVigente(s.socioId)) return 'REMESA';
   return 'A_MANO';
 }
+
+/** Las que no se cobrarán por la cuenta del estudio, no por la clienta. */
+export const esDelEstudio = (como: ComoSeCobraraLaCuota) => como === 'STRIPE_NO_DEJA' || como === 'STRIPE_SIN_ACCESO' || como === 'EN_PRUEBA';
 
 /** La frase de cada cuota. `fecha` es el día ya escrito para la pantalla («1 nov»). */
 export function textoComoSeCobrara(como: ComoSeCobraraLaCuota, fecha: string): string {
@@ -107,6 +118,9 @@ export function textoComoSeCobrara(como: ComoSeCobraraLaCuota, fecha: string): s
     case 'TARJETA_CADUCA': return 'Su tarjeta caduca antes: pídele otra. Si no, fallará tres veces y su cuota se cancelará sola';
     case 'REMESA': return `Irá en la remesa que prepares a partir del ${fecha}`;
     case 'A_MANO': return 'La cobras tú: no tiene tarjeta ni domiciliación. A ella se le avisa ese día';
+    case 'STRIPE_NO_DEJA': return 'No se cobrará sola mientras Stripe no deje cobrar a la cuenta del estudio';
+    case 'STRIPE_SIN_ACCESO': return 'No se cobrará sola mientras no podamos acceder a la cuenta de Stripe del estudio';
+    case 'EN_PRUEBA': return 'No se cobrará sola mientras los cobros estén en modo de prueba';
     case 'NO_SE_RENUEVA': return 'No se renueva: tiene la baja programada';
     case 'NO_SE_SABE': return 'No hemos podido leer sus datos de pago';
   }

@@ -82,7 +82,7 @@ import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apert
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 import { caducaAntesDeLaClase, cicloInicialDe } from '@/lib/bono-logic';
-import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
+import { CODIGO_PLAN_NO_DISPONIBLE, rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -539,11 +539,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
       return conCorsWidget(req, NextResponse.json({ error: 'Ese plan no pertenece a este estudio' }, { status: 403 }));
     }
     if (!plan.activo) {
-      return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible' }, { status: 409 }));
+      return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible', codigo: CODIGO_PLAN_NO_DISPONIBLE }, { status: 409 }));
     }
     const sinVenta = await rechazoDeVenta(admin, body.studioId, body.planId);
     if (sinVenta) {
-      return conCorsWidget(req, NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status }));
+      return conCorsWidget(req, NextResponse.json({ error: sinVenta.error, codigo: sinVenta.codigo }, { status: sinVenta.status }));
     }
     // La identidad de la socia sale del JWT verificado, nunca del body — mismo
     // criterio que /api/public/checkout-embebido (auditoría 19-ago, c5539af3).

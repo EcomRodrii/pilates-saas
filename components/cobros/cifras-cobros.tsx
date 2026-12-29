@@ -96,6 +96,7 @@ export function CifrasCobros({ datos, onIr }: { datos: DatosCobros; onIr: (d: De
 function ladoProximas(p: ResumenProximas) {
   if (p.n === 0) return 'Ninguna cuota se renueva';
   const aviso = (texto: string) => <span style={{ color: 'var(--warning)' }}>{texto}</span>;
+  if (p.estudioNoCobra > 0) return aviso(p.estudioNoCobra === 1 ? '1 no se cobrará sola' : `${p.estudioNoCobra} no se cobrarán solas`);
   if (p.tarjetaCaduca > 0) return aviso(p.tarjetaCaduca === 1 ? '1 tarjeta caduca antes' : `${p.tarjetaCaduca} tarjetas caducan antes`);
   if (p.aMano > 0) return aviso(p.aMano === 1 ? '1 la cobras tú' : `${p.aMano} las cobras tú`);
   return p.n === 1 ? 'se renueva' : 'se renuevan';

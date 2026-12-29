@@ -7,7 +7,7 @@
 //
 // Lo que está en el banco va aparte («En el banco»): todavía no es deuda.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CalendarClock, CheckCheck, CheckSquare, ChevronDown, Clock, CreditCard, Landmark, RefreshCw, Smartphone, Square, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
@@ -65,6 +65,12 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const [cuantas, setCuantas] = useState(POR_PAGINA);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [verCuotas, setVerCuotas] = useState(false);
+  // `?de=<clave>`: quien llega desde Tentare Manager pide la ficha de una persona.
+  useEffect(() => {
+    const de = new URLSearchParams(window.location.search).get('de');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la URL al entrar
+    if (de) setAbierta(de);
+  }, []);
   // «Seleccionar varias»: se marca la clienta y entran sus recibos que se pueden
   // cobrar en lote (sin lo que el cobro automático ya tiene programado).
   const [seleccionando, setSeleccionando] = useState(false);
@@ -160,7 +166,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           <span className="ml-auto text-[12.5px] text-muted-foreground">
             {marcadas.size > 0
               ? <>{marcadas.size} {marcadas.size === 1 ? 'seleccionada' : 'seleccionadas'} · <CifraPrivada inline>{formatEuro(importeLote)}</CifraPrivada></>
-              : 'Lo que se reintenta solo no entra: ya lo cobra el sistema.'}
+              : 'Lo que tiene un cobro automático programado no entra.'}
           </span>
         </div>
       )}
@@ -173,7 +179,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           >
             {marcadas.size === marcables.length ? 'Desmarcar todas' : `Marcar todas (${marcables.length})`}
           </button>
-          <span className="text-muted-foreground">Lo que se reintenta solo no entra: ya lo cobra el sistema.</span>
+          <span className="text-muted-foreground">Lo que tiene un cobro automático programado no entra.</span>
         </div>
       )}
       <ul className="divide-y divide-border">
@@ -370,7 +376,7 @@ function FilaDeudora({ grupo, datos, activa, seleccionando, marcada, sinLote, co
           disabled={sinLote}
           aria-pressed={marcada}
           aria-label={`${marcada ? 'Desmarcar' : 'Marcar'} a ${datos.nombreDe(grupo.socioId)}`}
-          title={sinLote ? 'Se cobra solo: no entra en marcar como cobrado' : undefined}
+          title={sinLote ? (solo ? 'Se cobra solo: no entra en marcar como cobrado' : 'No entra en marcar como cobrado: míralo en su ficha') : undefined}
           className="zona-tactil -m-1.5 flex size-9 shrink-0 items-center justify-center rounded-md disabled:opacity-40"
         >
           {marcada ? <CheckSquare size={18} aria-hidden style={{ color: 'var(--t-blue-500)' }} /> : <Square size={18} aria-hidden className="text-muted-foreground" />}
@@ -389,7 +395,7 @@ function FilaDeudora({ grupo, datos, activa, seleccionando, marcada, sinLote, co
             {!compacta && textoMedio && <span className={cn(medio?.estado === 'LISTO' && medio.aviso && 'text-destructive')}>· {textoMedio}</span>}
           </span>
           {seleccionando && sinLote
-            ? <span className="mt-0.5 block text-[12px] text-muted-foreground">Se cobra solo: no entra en el cobro de varias</span>
+            ? <span className="mt-0.5 block text-[12px] text-muted-foreground">{solo ? 'Se cobra solo: no entra en el cobro de varias' : 'No entra en el cobro de varias: míralo en su ficha'}</span>
             : solo && <span className="mt-0.5 flex items-center gap-1 text-[12px] text-muted-foreground"><CalendarClock size={12} aria-hidden />Se reintenta sola {solo}</span>}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
