@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { decidirCheckoutPrevio } from './checkout-saas-previo.ts';
 import assert from 'node:assert/strict';
-import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout, faltaParaFacturar, impideAbrirPago } from './datos-facturacion-cliente.ts';
+import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout, faltaParaFacturar, impideAbrirPago, preferenciaFacturaSiCambia } from './datos-facturacion-cliente.ts';
 
 test('el nombre de la factura es la razón social y, sin ella, el nombre comercial', () => {
   assert.equal(nombreFacturacion({ nombre: 'CORE', razon_social: ' Ana Ejemplo Sánchez ' }), 'Ana Ejemplo Sánchez');
@@ -162,4 +162,11 @@ test('fuera de España: la identificación va escrita en la factura y conserva l
     { name: 'Nombre comercial', value: 'CORE' }, { name: 'Identificación fiscal', value: 'CHE-123.456.789' },
   ] } });
   assert.equal(impideAbrirPago(['identificación: boom'], e), true);
+});
+
+test('Datos fiscales: la preferencia sin tocar no viaja (ni true ni false); cambiada, sí', () => {
+  assert.deepEqual(preferenciaFacturaSiCambia(true, true), {});
+  assert.deepEqual(preferenciaFacturaSiCambia(false, false), {});
+  assert.deepEqual(preferenciaFacturaSiCambia(true, false), { facturaMuestraNombreComercial: true });
+  assert.deepEqual(preferenciaFacturaSiCambia(false, true), { facturaMuestraNombreComercial: false });
 });

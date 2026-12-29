@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { nifValido } from '@/lib/nif';
 import { useStudio } from '@/lib/studio-context';
 import { actualizarDatosFacturaTentare } from '@/lib/api-client';
-import { nombreComercialEnFactura, nombreFacturacion } from '@/lib/billing/datos-facturacion-cliente';
+import { nombreComercialEnFactura, nombreFacturacion, preferenciaFacturaSiCambia } from '@/lib/billing/datos-facturacion-cliente';
 import type { Studio } from '@/lib/types';
 import { inputCls } from '@/components/configuracion/estilos';
 import { BarraGuardar } from '@/components/configuracion/shell/barra-guardar';
@@ -67,7 +67,7 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
       nif: form.nif,
       // Lo lee el TPV (app/api/pos/catalogo) y el desglose de cada factura nueva.
       ivaPorDefecto: Number(form.ivaPorDefecto),
-      facturaMuestraNombreComercial: form.facturaMuestraNombreComercial,
+      ...preferenciaFacturaSiCambia(form.facturaMuestraNombreComercial, base.facturaMuestraNombreComercial),
     }, null);
     if (!res) return 'Ya se estaba guardando';
     if (!res.ok) return res.error;

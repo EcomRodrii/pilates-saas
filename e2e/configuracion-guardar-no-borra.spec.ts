@@ -129,6 +129,35 @@ test.describe('Datos del estudio: guardar una cosa no borra ni manda otra', () =
     await expect(page.getByText(/Cambios sin guardar en/)).toHaveCount(0);
   });
 
+  // La preferencia de la factura de Tentare: sin tocarla no viaja, valga lo que valga; no se pisa la de otro.
+  for (const guardada of [true, false]) {
+    test(`Datos fiscales conserva la preferencia de factura en ${guardada}: sin tocarla no viaja`, async ({ page }) => {
+      const { patches } = await montar(page, '/configuracion?tab=cobros#datos-fiscales', {
+        fila: { ...STUDIO_ROW, razon_social: 'Guardada SL', nif: NIF, factura_muestra_nombre_comercial: guardada },
+      });
+      const casilla = page.getByRole('checkbox', { name: 'Mostrar también el nombre comercial' });
+      await expect(casilla).toBeChecked({ checked: guardada, timeout: 30_000 });
+      await page.getByRole('textbox', { name: 'Razón social' }).fill('Nueva SL');
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+
+      await expect.poll(() => patches.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      expect(Object.keys(patches.at(-1)!).sort()).toEqual(FISCALES);
+      await expect(page.getByText('Datos fiscales guardados')).toBeVisible();
+    });
+
+    test(`Datos fiscales: cambiar la preferencia desde ${guardada} sí la manda`, async ({ page }) => {
+      const { patches } = await montar(page, '/configuracion?tab=cobros#datos-fiscales', {
+        fila: { ...STUDIO_ROW, razon_social: 'Guardada SL', nif: NIF, factura_muestra_nombre_comercial: guardada },
+      });
+      await page.getByRole('checkbox', { name: 'Mostrar también el nombre comercial' }).click({ timeout: 30_000 });
+      await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+
+      await expect.poll(() => patches.length, { timeout: 10_000 }).toBeGreaterThan(0);
+      expect(patches.at(-1)).toMatchObject({ factura_muestra_nombre_comercial: !guardada });
+      expect(Object.keys(patches.at(-1)!).sort()).toEqual(['factura_muestra_nombre_comercial', ...FISCALES]);
+    });
+  }
+
   test('guardar el contacto manda solo esos tres campos', async ({ page }) => {
     const { patches } = await montar(page, '/configuracion?tab=estudio#contacto', {
       fila: { ...STUDIO_ROW, nif: NIF, lema: 'Lema guardado', ciudad: 'Almería' },

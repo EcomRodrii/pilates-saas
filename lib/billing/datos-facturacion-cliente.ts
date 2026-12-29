@@ -40,6 +40,14 @@ export function nombreComercialEnFactura(e: DatosFiscalesEstudio): string | null
   return comercial.slice(0, 140);
 }
 
+/**
+ * Lo que «Datos fiscales» manda de la preferencia: solo si la propietaria la ha
+ * cambiado. Mandarla siempre pisaba lo guardado desde otra pestaña o por otra persona.
+ */
+export function preferenciaFacturaSiCambia(actual: boolean, base: boolean): { facturaMuestraNombreComercial?: boolean } {
+  return actual === base ? {} : { facturaMuestraNombreComercial: actual };
+}
+
 /** Nombre que debe llevar la factura: la razón social si existe, si no el nombre comercial. */
 export function nombreFacturacion(e: DatosFiscalesEstudio): string | undefined {
   const razon = e.razon_social?.trim();
