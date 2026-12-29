@@ -9,6 +9,7 @@ import type { PlanTarifa, Suscripcion } from '../types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from '../suscripcion-estado.ts';
 import { estadoClienta } from '../clientas/estado.ts';
 import { estadoDe } from '../membresias/contratadas.ts';
+import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
 
 test('solo un inicio posterior a hoy aplaza', () => {
   assert.equal(inicioFuturo('2027-01-18', '2026-12-28'), '2027-01-18');
@@ -82,4 +83,12 @@ test('en el panel, una cuota sin empezar no sale como activa y dice su fecha', (
   // «Membresías contratadas» y el Manager.
   assert.equal(estadoDe(sus, plan, 0, '2026-12-29'), 'POR_EMPEZAR');
   assert.equal(estadoDe(sus, plan, 0, '2027-01-18'), 'ACTIVA');
+});
+
+test('desde una clase (app y reserva) no se ofrece una cuota que aún no ha empezado', () => {
+  const cuota = { id: 'm', tipo: 'MENSUAL', nombre: 'Mensual', precio: 69, activo: true, tiposClaseIds: [] } as unknown as PlanTarifa;
+  const ofrecidas = (inicioServicio: string | null) => opcionesDeClase({ planes: [{ ...cuota, inicioServicio } as PlanTarifa], tipoClaseId: 'r', conCuotas: true }).opciones.length;
+  assert.equal(ofrecidas(null), 1);
+  assert.equal(ofrecidas('2000-01-01'), 1);
+  assert.equal(ofrecidas('2099-01-01'), 0);
 });
