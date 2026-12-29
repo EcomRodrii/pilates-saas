@@ -198,6 +198,23 @@ test('mover: otra sede 404; serie, cancelada o empezada 409; nada cambia', async
   }
 });
 
+test('«solo esta» de una serie cambia hora, duración y sala de esa clase y deja las demás; queda como excepción', async () => {
+  const serieId = `serie-${randomUUID().slice(0, 8)}`;
+  const { error } = await admin.from('series').insert({ id: serieId, studio_id: A.studioId, semanas_periodo: 4 });
+  assert.equal(error, null, error?.message);
+  const esta = await sesionPropia(A.studioId, { serie_id: serieId });
+  const otra = await sesionPropia(A.studioId, { serie_id: serieId });
+  const antesOtra = (await sesion(otra))!;
+  const r = await llamar(tkRec, { accion: 'mover', sesionId: esta, fecha: diaNuevo(), hora: '16:00', duracionMin: 45, salaId: salaA2, soloEsta: true });
+  assert.equal(r.status, 200);
+  const despues = (await sesion(esta))!;
+  assert.equal(Date.parse(despues.fin) - Date.parse(despues.inicio), 45 * 60_000);
+  assert.equal(despues.sala_id, salaA2);
+  assert.deepEqual(await sesion(otra), antesOtra);
+  const { data: marca } = await admin.from('sesiones').select('es_excepcion').eq('id', esta).single();
+  assert.equal(marca!.es_excepcion, true);
+});
+
 test('mover a una sala más pequeña que las reservas vivas: 409 y la clase se queda como estaba', async () => {
   const id = await sesionPropia(A.studioId);
   for (let i = 0; i < 2; i++) {

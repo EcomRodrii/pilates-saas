@@ -6,7 +6,8 @@ import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
-import { uid } from '@/lib/utils';
+import { hoyEnEstudio, uid } from '@/lib/utils';
+import { AVISO_SOLO_ONLINE, inicioFuturo } from '@/lib/billing/inicio-servicio';
 import { proveedorPara, MAX_CENTIMOS_POS } from '@/lib/pos/terminal';
 import { prepararCobroNuevo } from '@/lib/pos/cobro-del-estudio';
 import { entregarVentaPOS } from '@/lib/pos/venta-servidor';
@@ -184,6 +185,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: MENSAJE_CUOTA_SIN_CLIENTA, codigo: 'CUOTA_SIN_CLIENTA' }, { status: 400 });
   }
 
+  // Venta anticipada: la Caja no la aplaza, así que no se cobra una cuota que todavía no ha empezado.
+  // Sin mirar el interruptor: la base rechaza la entrega mientras la tarifa tenga fecha, y la Caja cobra antes.
+  if (idsDePlan.length > 0) {
+    const { data: conInicio, error: errInicio } = await admin.from('planes_tarifa')
+      .select('*').eq('studio_id', sesion.studioId).in('id', idsDePlan);
+    if (errInicio) return errorInterno('[pos/venta] no se pudo leer el inicio de los planes', errInicio, 'No se ha podido registrar la venta.');
+    if ((conInicio ?? []).some((p) => inicioFuturo(p.inicio_servicio, hoyEnEstudio()))) {
+      return NextResponse.json({ error: AVISO_SOLO_ONLINE, codigo: 'INICIO_FUTURO' }, { status: 409 });
+    }
+  }
+
   // Y Bizum fuera de las cuotas, por el MISMO módulo que usan el checkout
   // online y las tres pantallas de compra (`lib/billing/bizum-permitido.ts`).
   // #1954 lo cerró en los cuatro caminos de internet el mismo día en que
@@ -256,6 +268,8 @@ export async function POST(req: NextRequest) {
     for (const id of plazasPOS) await liberarPlaza(admin, id);
     // Los códigos de negocio de la RPC (`SIN_STOCK:Calcetines:1`) se traducen a
     // una frase; el resto es un fallo de verdad y se reporta.
+    // La tarifa pasó a venta anticipada entre la comprobación y el registro: no hay venta ni cobro.
+    if (error.message.includes('INICIO_FUTURO')) return NextResponse.json({ error: AVISO_SOLO_ONLINE, codigo: 'INICIO_FUTURO' }, { status: 409 });
     const codigo = codigoDeErrorPg(error.message);
     // El total no es el que vio quien cobra: no hay venta ni cobro. Se devuelve el de
     // verdad para que la hoja lo enseñe. Nunca el mensaje genérico de ese código, que

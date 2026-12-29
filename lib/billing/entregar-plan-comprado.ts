@@ -27,6 +27,7 @@ import { hoyEnEstudio } from '../utils.ts';
 import { escaparLike } from '../escapar-like.ts';
 import { cicloInicialDe, mesesDeCiclo } from '../bono-logic.ts';
 import { fechaFinDeEntregaOnline } from './prorrateo.ts';
+import { derechosDeLaEntrega, textoServicio } from './inicio-servicio.ts';
 import type { PlanTarifa } from '../types.ts';
 import { aplicarEfectosCobro, sentrySeguro, type DependenciasEfectos, type FuenteConfirmacion } from './confirmar-cobro.ts';
 import { facturaIdCheckout } from './cobro-confirmado-reglas.ts';
@@ -167,6 +168,8 @@ export interface CompraPlan {
    */
   cicloFinISO?: string | null;
   cuotaTexto?: string | null;
+  /** Venta anticipada (`metadata.inicioServicio`): primer día de servicio vendido. Ausente = compra de siempre. */
+  inicioServicioISO?: string | null;
   /**
    * La sesión del widget público desde el que se pagó (`metadata.widgetSesion`)
    * y la clase, si la había. Con ella se anota la compra en el embudo del
@@ -333,7 +336,7 @@ async function entregar(
 ): Promise<ResultadoEntrega> {
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
-    .select('id, nombre, precio, tipo, sesiones, validez_dias, periodicidad_meses, studio_id, es_prueba')
+    .select('*')
     .eq('id', compra.planId)
     .eq('studio_id', compra.studioId)
     .maybeSingle();
@@ -523,6 +526,8 @@ async function entregar(
   // `periodicidadMeses` viaja también: una cuota trimestral comprada por web
   // nacería con un mes de vigencia —y se le volvería a cobrar a los 30 días—
   // si aquí se leyera solo el tipo. El cron de renovación ya lee su columna.
+  // Venta anticipada: el ciclo cuenta desde el primer día de servicio, no desde el del pago.
+  const { base, derechosDesde } = derechosDeLaEntrega(compra.inicioServicioISO, plan.inicio_servicio, hoy);
   const { fechaFin: fechaFinDeSiempre } = cicloInicialDe(
     {
       tipo: plan.tipo as PlanTarifa['tipo'],
@@ -530,14 +535,14 @@ async function entregar(
       validezDias: plan.validez_dias as number | null,
       periodicidadMeses: plan.periodicidad_meses as number | null,
     },
-    hoy,
+    base,
   );
   // Cobro proporcional online: el ciclo prometido al abrir el cobro, solo en una
   // cuota mensual de un mes (cualquier otra cosa con esa metadata se ignora).
   let fechaFin = fechaFinDeSiempre;
   const esCuotaDeUnMes = plan.tipo === 'MENSUAL' && mesesDeCiclo({ periodicidadMeses: plan.periodicidad_meses as number | null }) === 1;
   if (compra.cicloFinISO && esCuotaDeUnMes) {
-    const r = fechaFinDeEntregaOnline({ cicloFinISO: compra.cicloFinISO, hoyISO: hoy, porDefecto: fechaFinDeSiempre,
+    const r = fechaFinDeEntregaOnline({ cicloFinISO: compra.cicloFinISO, hoyISO: base, porDefecto: fechaFinDeSiempre,
       cuotaCentimos: Math.round(Number(plan.precio) * 100), importeCuotaCentimos: compra.importeCobradoCentimos != null ? Math.round(importeReal * 100) : null });
     fechaFin = r.fechaFin;
     if (r.origen !== 'metadata') {
@@ -561,12 +566,13 @@ async function entregar(
     socio_id: socioId,
     plan_id: plan.id,
     estado: 'ACTIVA',
-    fecha_inicio: hoy,
+    fecha_inicio: base,
+    ...(derechosDesde ? { derechos_desde: derechosDesde } : {}),
     fecha_fin: fechaFin,
     sesiones_restantes: plan.sesiones ?? null,
     stripe_subscription_id: null,
   });
-  if (errSus && errSus.code !== YA_EXISTIA && errSus.message.includes('CUOTA_YA_ACTIVA')) {
+  if (errSus && errSus.code !== YA_EXISTIA && /CUOTA_YA_ACTIVA|CUOTA_SIN_EMPEZAR/.test(errSus.message)) {
     // Una sola cuota mensual (migr. 20261220203152): lo cobrado no se pierde ni se reintenta en bucle.
     const { error: errSoltar } = await admin.rpc('tarifa_altas_soltar_entrega_rechazada', { p_ref: compra.sessionId, p_suscripcion_id: ids.suscripcionId });
     if (errSoltar) console.error('[entregarPlanComprado] soltar plaza', errSoltar.message);
@@ -608,7 +614,8 @@ async function entregar(
     studio_id: compra.studioId,
     socio_id: socioId,
     suscripcion_id: ids.suscripcionId,
-    concepto: compra.cuotaTexto && esCuotaDeUnMes ? `Alta web — ${plan.nombre} · ${compra.cuotaTexto}` : `Alta web — ${plan.nombre}`,
+    concepto: compra.inicioServicioISO && derechosDesde && fechaFin ? `Alta web — ${plan.nombre} · ${textoServicio(derechosDesde, fechaFin)}`
+      : compra.cuotaTexto && esCuotaDeUnMes ? `Alta web — ${plan.nombre} · ${compra.cuotaTexto}` : `Alta web — ${plan.nombre}`,
     // Lo cobrado manda sobre el precio de catálogo: entre que se abre el
     // checkout y llega el webhook, el estudio puede haber cambiado el precio.
     importe: importeReal,

@@ -79,7 +79,7 @@ import { yaApuntada } from '../reservas/ya-apuntada.ts';
 import { bolsaDe, esDePagoUnico, leerBolsas, rechazoDeBonoCombinado } from '@/lib/bolsas';
 import { actividadesDe } from '@/lib/planes/reparto-texto';
 import { conVentaCerrada } from '@/lib/planes/venta-cerrada';
-import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
+import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, avisoCuotaSinEmpezar, mensajeSinPlan, ERROR_BONO_NO_CUBRE, cuotaDeBajaParaEsaClase } from '@/lib/bono-logic';
 import type { CoberturaReserva } from '@/lib/student/cobertura-reserva';
 import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
 import { retirarReservasDePlaza, type Retirada } from '@/lib/db/plazas-fijas-retirada-servidor';
@@ -3371,12 +3371,14 @@ export async function previsualizarReservaPublica(admin: SupabaseClient, p: {
         const { data: deBaja } = await admin.rpc('cuota_de_baja_ese_dia', {
           p_studio_id: p.studioId, p_socio_id: p.socioId, p_tipo_clase_id: tipoClaseId, p_inicio: inicioISO,
         });
+        let sinPlan = ERROR_SIN_PLAN;
         if (deBaja !== true) {
-          const { suscripciones, diaClaseISO } = await carteraParaSesion(admin, p);
+          const { suscripciones, planes, diaClaseISO } = await carteraParaSesion(admin, p);
+          sinPlan = mensajeSinPlan(p.socioId, suscripciones, planes, hoyEnEstudio(), tipoClaseId);
           const combinado = rechazoDeBonoCombinado(p.socioId, suscripciones, { tipoClaseId, hoyISO: hoyEnEstudio(), diaClaseISO });
           if (combinado) return no(combinado.codigo, combinado.error);
         }
-        return no('sin-plan', deBaja === true ? 'Tu cuota termina antes de esta clase: solo cubre hasta su último día.' : ERROR_SIN_PLAN);
+        return no('sin-plan', deBaja === true ? 'Tu cuota termina antes de esta clase: solo cubre hasta su último día.' : sinPlan);
       }
       default: return sinDatos;
     }
@@ -3551,8 +3553,8 @@ export async function crearReservaPublica(params: {
       );
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: tieneAlgunPlan ? 'PLAN_NO_INCLUYE_TIPO' : 'SIN_PLAN' });
       return tieneAlgunPlan
-        ? { error: ERROR_BONO_NO_CUBRE, codigo: 'bono-no-cubre' as const }
-        : { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
+        ? { error: avisoCuotaSinEmpezar(params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(), tipoDeLaClase) ?? ERROR_BONO_NO_CUBRE, codigo: 'bono-no-cubre' as const }
+        : { error: mensajeSinPlan(params.socioId, (susRows ?? []).map(mapSuscripcion), planesGate, hoyEnEstudio(), tipoDeLaClase), codigo: 'sin-plan' as const };
     }
   }
 
@@ -3688,10 +3690,10 @@ export async function crearReservaPublica(params: {
       if (ya) return ya;
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'SIN_ENTITLEMENT' });
       // Otra pestaña acaba de gastar la última de esa actividad, o el bono elegido no paga esta clase: se dice cuál es.
-      const { suscripciones, diaClaseISO } = await carteraParaSesion(admin, params);
+      const { suscripciones, planes, diaClaseISO } = await carteraParaSesion(admin, params);
       const combinado = rechazoDeBonoCombinado(params.socioId, suscripciones, { tipoClaseId, hoyISO: hoyEnEstudio(), diaClaseISO });
       if (combinado) return { error: combinado.error, codigo: combinado.codigo };
-      return { error: ERROR_SIN_PLAN, codigo: 'sin-plan' as const };
+      return { error: mensajeSinPlan(params.socioId, suscripciones, planes, hoyEnEstudio(), tipoClaseId), codigo: 'sin-plan' as const };
     }
     if (error.message.includes('NECESITA_AUTORIZACION')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'NECESITA_AUTORIZACION' });

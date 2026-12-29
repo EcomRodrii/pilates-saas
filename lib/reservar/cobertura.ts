@@ -119,6 +119,7 @@ export function coberturaDeClase(params: {
 
   for (const sus of suscripciones) {
     if (sus.socioId !== socioId || sus.estado !== 'ACTIVA') continue;
+    if (sus.derechosDesde && sus.derechosDesde > hoyISO) continue;
     const plan = planPorId.get(sus.planId);
     if (!plan) continue;
     const vigente = !sus.fechaFin || sus.fechaFin >= hoyISO;

@@ -339,7 +339,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
               <Dato etiqueta="Tipo" valor={fila.tipo ? NOMBRE_TIPO_PLAN[fila.tipo] : '—'} />
               <Dato etiqueta="Saldo" valor={fila.saldo} />
               <Dato etiqueta="Desde" valor={dia(fila.inicio)} />
-              <Dato etiqueta={suscripcion.bajaAlVencer ? 'Se da de baja' : fila.tipo === 'MENSUAL' ? 'Cubierta hasta' : 'Caduca'} valor={fila.fin ? dia(fila.fin) : fila.tipo === 'MENSUAL' ? '—' : 'Sin caducidad'} />
+              <Dato etiqueta={suscripcion.bajaAlVencer ? 'Se da de baja' : fila.estado === 'POR_EMPEZAR' ? 'Cubrirá hasta' : fila.tipo === 'MENSUAL' ? 'Cubierta hasta' : 'Caduca'} valor={fila.fin ? dia(fila.fin) : fila.tipo === 'MENSUAL' ? '—' : 'Sin caducidad'} />
               <Dato etiqueta="Próximo cobro" valor={fila.proximoCobro.fecha ? `${dia(fila.proximoCobro.fecha)} · ${fila.proximoCobro.importe !== null ? formatEuro(fila.proximoCobro.importe) : fila.proximoCobro.texto}` : fila.proximoCobro.texto} />
               <Dato etiqueta="Pendiente de cobro" valor={fila.deuda > 0 ? formatEuro(fila.deuda) : 'Nada'} destacado={fila.deuda > 0} />
             </dl>

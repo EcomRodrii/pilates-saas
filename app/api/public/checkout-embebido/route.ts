@@ -27,6 +27,8 @@ import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { claveCheckoutEmbebido } from '@/lib/billing/clave-checkout-embebido';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
+import { inicioFuturo, fraseServicio, ventaAnticipadaActiva, AVISO_VENTA_ANTICIPADA_APAGADA, AVISO_SIN_PAGAR_Y_RESERVAR } from '@/lib/billing/inicio-servicio';
+import { hoyEnEstudio } from '@/lib/utils';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { queHacerConRepetidoDeApp, vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
@@ -63,7 +65,7 @@ import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
-import { caducaAntesDeLaClase } from '@/lib/bono-logic';
+import { caducaAntesDeLaClase, cicloInicialDe } from '@/lib/bono-logic';
 import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
 // Fase 3 del "Booking Experience Engine" — checkout embebido dentro del widget
@@ -305,7 +307,7 @@ export async function POST(req: NextRequest) {
 
   const { data: plan, error: errPlan } = await admin
     .from('planes_tarifa')
-    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones, validez_dias')
+    .select('nombre, precio, tipo, studio_id, activo, matricula, es_prueba, periodicidad_meses, sesiones, validez_dias, inicio_servicio')
     .eq('id', body.planId)
     .maybeSingle();
   if (errPlan || !plan) {
@@ -451,7 +453,15 @@ export async function POST(req: NextRequest) {
   const entradaCuota = {
     studioId: body.studioId, planId: body.planId, plan: { tipo: plan.tipo as string, precio: Number(plan.precio), periodicidad_meses: plan.periodicidad_meses as number | null },
     socioId, email: socioEmail, conSesion: !!body.sesionId, conRecibo: false,
+    inicioISO: plan.tipo === 'MENSUAL' ? inicioFuturo(plan.inicio_servicio, hoyEnEstudio()) : null,
   };
+  const inicioServicio = entradaCuota.inicioISO;
+  if (inicioServicio && (!ventaAnticipadaActiva() || body.sesionId)) {
+    return conCorsWidget(req, NextResponse.json(
+      { error: ventaAnticipadaActiva() ? AVISO_SIN_PAGAR_Y_RESERVAR : AVISO_VENTA_ANTICIPADA_APAGADA, codigo: 'venta-anticipada' },
+      { status: 409 },
+    ));
+  }
   const cobroCuota = await cobroCuotaOnline(admin, entradaCuota);
   if (cobroCuota.tipo === 'rechazo') {
     return conCorsWidget(req, NextResponse.json(
@@ -463,6 +473,9 @@ export async function POST(req: NextRequest) {
     ? { importeCentimos: Math.round(cobroCuota.importe * 100), cicloFin: cobroCuota.pr.fechaFin, texto: cobroCuota.pr.texto, frase: cobroCuota.pr.frase }
     : null;
   if (cobroCuota.tipo === 'prorrateo') importe = cobroCuota.importe;
+  const fraseInicio = inicioServicio
+    ? fraseServicio(inicioServicio, cuotaProrrateada?.cicloFin ?? cicloInicialDe({ tipo: 'MENSUAL', sesiones: null, validezDias: null, periodicidadMeses: 1 }, inicioServicio).fechaFin as string)
+    : null;
 
   // Auditoría vs Momence: canje de código de descuento. Mismo criterio que
   // app/api/stripe/checkout — el servidor recalcula siempre, un código
@@ -1111,6 +1124,7 @@ export async function POST(req: NextRequest) {
     fee,
     pagoClaseId: pagoClase?.id ?? null,
     cicloFin: cuotaProrrateada?.cicloFin ?? null,
+    inicioServicio,
     cuotaTexto: cuotaProrrateada?.texto ?? null,
   };
   // Solo lo ESTABLE del intento: lo que el formulario puede cambiar va después
@@ -1394,7 +1408,7 @@ export async function POST(req: NextRequest) {
       // El TOTAL del cargo (importe + matrícula): lo que la pantalla tiene que enseñar en el botón de pagar.
       total: paymentIntent.amount / 100,
       ...(pagoClase ? { pagoClaseId: pagoClase.id } : {}),
-      ...(cuotaProrrateada ? { cuotaFrase: cuotaProrrateada.frase } : {}),
+      ...(fraseInicio ? { cuotaFrase: fraseInicio } : cuotaProrrateada ? { cuotaFrase: cuotaProrrateada.frase } : {}),
     }));
   } catch (err) {
     // Stripe ya tiene un cobro con ESTA clave y otros parámetros: el mismo intento

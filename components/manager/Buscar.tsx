@@ -23,7 +23,7 @@ const CHIPS: Array<[Que, string]> = [['todo', 'Todo'], ['clientes', 'Clientes'],
 
 export function Buscar() {
   const { sesion } = useManager();
-  const ahora = useAhora();
+  const ahora = useAhora(5_000);
   const hoy = hoyISO(new Date(ahora));
   const [texto, setTexto] = useRecordado('buscar', '');
   const [q, setQ] = useState(() => texto.trim());

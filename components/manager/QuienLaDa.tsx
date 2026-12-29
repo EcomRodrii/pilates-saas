@@ -3,7 +3,7 @@
 // Quién da la clase y, si aún no ha empezado, cambiarlo. Es la sustitución del panel («¿Ya sabes quién la da?»): queda
 // anotada, se avisa a quien la va a dar y el servidor comprueba que no tenga otra clase a esa hora.
 
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useManager } from './contexto';
 import { HojaAcciones, HojaCompleta } from './hojas';
@@ -13,8 +13,10 @@ import { asignarClase, type Hecho } from '@/lib/gestion/cliente-clase';
 
 interface Quien { id: string; nombre: string }
 
-export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
+export function QuienLaDa({ sesionId, clase, actual, alHacer, ref }: {
   sesionId: string; clase: string; actual: (Quien & { cubierta?: true }) | null; alHacer: (r: Hecho) => void;
+  /** Para abrir la elección desde «Editar clase». */
+  ref?: Ref<{ abrir: () => void }>;
 }) {
   const { sesion } = useManager();
   const [abierta, setAbierta] = useState(false);
@@ -27,6 +29,8 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
     const o = await leerOpcionesClase(sesion, sesionId);
     setEquipo(o && o !== 'no-puede' ? o.instructoras.filter((i) => i.id !== actual?.id) : 'fallo');
   };
+  const abrir = () => { setAbierta(true); void cargar(); };
+  useImperativeHandle(ref, () => ({ abrir }));
   const confirmar = async (quien: Quien) => {
     setGuardando(true);
     alHacer(await asignarClase(sesionId, quien));
@@ -52,7 +56,7 @@ export function QuienLaDa({ sesionId, clase, actual, alHacer }: {
     <>
       <Seccion etiqueta="Quién da la clase">
         <li>
-          <button type="button" className="gm-fila gm-fila-boton" aria-haspopup="dialog" disabled={guardando} aria-busy={guardando || undefined} onClick={() => { setAbierta(true); void cargar(); }}>
+          <button type="button" className="gm-fila gm-fila-boton" aria-haspopup="dialog" disabled={guardando} aria-busy={guardando || undefined} onClick={abrir}>
             {actual ? <Iniciales nombre={actual.nombre} /> : <span className="gm-marca" aria-hidden />}
             <span className="gm-fila-centro">
               <span className="gm-fila-titulo">{actual?.nombre ?? 'Sin instructor'}</span>
