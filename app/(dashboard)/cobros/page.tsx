@@ -202,15 +202,16 @@ export default function Cobros() {
           </p>
         </div>
       )}
-      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago. */}
+      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago.
+          El enlace va a Payments, que le pregunta a Stripe: la tarjeta de Conexiones dice «Conectado» con solo tener cuenta. */}
       {datos.cobroDelEstudio === 'SIN_ACCESO' && (
         <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
           <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
           <p>
-            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer; lo que te paguen en mano sí puedes apuntarlo.{' '}
+            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer. Si te pagan en mano, apúntalo para que no se cobre otra vez después.{' '}
             {rol === 'PROPIETARIO'
-              ? <><Link href="/configuracion?tab=conexiones#integracion-stripe" className="font-medium underline underline-offset-2">Revisa la conexión</Link>. Si ahí todo está bien, escríbenos.</>
-              : 'La conexión la revisa el propietario.'}
+              ? <><Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Revisa la conexión</Link>: si sale conectada, o si algún pago no te deja apuntarlo, escríbenos.</>
+              : 'La conexión la revisa el propietario; si algún pago no te deja apuntarlo, escríbenos.'}
           </p>
         </div>
       )}

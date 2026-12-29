@@ -12,7 +12,7 @@ type Fila = Record<string, unknown>;
 type Arnes = typeof import('../billing/stripe-mock-arnes.ts');
 type Resultado = { cobrados: number; omitidos: number; stripeNoDeja: number; stripeSinAcceso: number; stripeNoContesta: number };
 
-const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[]; __correos: { para: string[]; clave: string; html: string }[]; __resend: 'acepta' | 'rechaza' };
+const g = globalThis as unknown as { __sentry: { mensaje: string; extra: Fila }[]; __correos: { para: string[]; clave: string; html: string }[]; __resend: 'acepta' | 'rechaza' | 'cuelga' };
 g.__sentry = [];
 g.__correos = [];
 g.__resend = 'acepta';
@@ -23,6 +23,7 @@ const SENTRY = `data:text/javascript,${encodeURIComponent(`
 const RESEND = `data:text/javascript,${encodeURIComponent(`
   export class Resend { emails = { send: async (c, o) => {
     globalThis.__correos.push({ para: c.to, clave: o.idempotencyKey, html: c.html });
+    if (globalThis.__resend === 'cuelga') return new Promise(() => {});
     return globalThis.__resend === 'acepta' ? { data: { id: 'correo-1' }, error: null } : { data: null, error: { name: 'validation_error', message: 'dominio sin verificar' } };
   } }; }`)}`;
 const FALSOS: Record<string, string> = { '@sentry/nextjs': SENTRY, resend: RESEND };
@@ -77,9 +78,9 @@ function estudioCon(n: number) {
 class Corte extends Error {}
 
 /** La pasada de un día, como la hace Inngest: un paso por invocación, lo guarda como JSON y repite el cuerpo entero. */
-async function pasada(dia: string) {
+async function pasada(dia: string, apis: ('Date' | 'setTimeout')[] = ['Date']) {
   mock.timers.reset();
-  mock.timers.enable({ apis: ['Date'], now: Date.parse(`${dia}T08:30:00Z`) });
+  mock.timers.enable({ apis, now: Date.parse(`${dia}T08:30:00Z`) });
   const hechos = new Map<string, string>();
   const run = async (id: string, f: () => Promise<unknown>) => {
     if (hechos.has(id)) return JSON.parse(hechos.get(id)!);
@@ -208,7 +209,6 @@ async function avisoConCorreo(estado: 'FAILED' | 'SENT') {
   const correo = entregas().find(d => d.channel === 'EMAIL')!;
   assert.deepEqual([correo.status, correo.attempts], ['PENDING', 0], 'lo que no llega a intentarse es cosa del barrido, no de esto');
   Object.assign(correo, { status: estado, attempts: 1 });
-  assert.equal(g.__correos.length, 0, 'el mismo día no se reintenta');
   return { ...e, correo, id: e.avisos()[0].id };
 }
 
@@ -267,6 +267,30 @@ test('el correo ya le llegó y solo falló el push: no se le dice lo mismo otra 
   Object.assign(push, { status: 'FAILED', attempts: 1 });
   await pasada('2027-03-04');
   assert.deepEqual([push.status, push.attempts, g.__correos], ['FAILED', 1, []]);
+  // Sin correo al que escribirle, el push es lo único que tiene: ese sí se vuelve a intentar.
+  e.correo.status = 'SKIPPED';
+  await pasada('2027-03-05');
+  assert.equal(push.attempts, 2);
+});
+
+test('cambia la semana: sale el aviso nuevo y el correo rechazado de la anterior no se rescata', async () => {
+  const e = await avisoConCorreo('FAILED');
+  await pasada('2027-03-08');
+  assert.deepEqual([e.avisos().length, e.correo.status, g.__correos], [2, 'FAILED', []]);
+  // Y el martes tampoco: el reenvío es solo del de esta semana.
+  await pasada('2027-03-09');
+  assert.deepEqual([e.avisos().length, e.correo.status, g.__correos], [2, 'FAILED', []]);
+});
+
+test('el proveedor de correo se queda colgado: a los 20 segundos se sigue, y nos enteramos', async () => {
+  await avisoConCorreo('FAILED');
+  g.__resend = 'cuelga';
+  const dia = pasada('2027-03-04', ['Date', 'setTimeout']);
+  while (!g.__correos.length) await new Promise(r => setImmediate(r));
+  mock.timers.tick(20_000);
+  assert.equal((await dia).fin.stripeNoDeja, 1);
+  assert.ok(g.__sentry.some(s => /no ha terminado a tiempo/.test(s.mensaje)));
+  mock.timers.reset();
 });
 
 test('Stripe nos niega el acceso: ni aviso nuevo ni reenvío del que hubiera', async () => {

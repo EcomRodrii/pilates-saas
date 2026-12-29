@@ -94,6 +94,9 @@ export function reintentoAutomatico(p: {
     if (!p.estudioConStripe) {
       return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pago con tarjeta sin confirmar y Stripe desconectado. Vuelve a conectar la misma cuenta de Stripe para resolverlo; si no puedes, escríbenos.' };
     }
+    if (p.cobroDelEstudio === 'SIN_ACCESO') {
+      return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pago con tarjeta sin confirmar. Mientras no podamos acceder a la cuenta de Stripe del estudio, no se puede saber si se cobró.' };
+    }
     return { tipo: 'NO_SE_COBRA_SOLO', motivo: 'Pendiente de confirmar: su banco pide que confirme el pago en la app. No se reintenta solo.' };
   }
   if (!recibo.proximoReintento) return null;

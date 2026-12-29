@@ -65,6 +65,9 @@ export const dunningDispatcher = inngest.createFunction(
 );
 
 // Worker: un run por estudio. Cada recibo es un step.run durable e idempotente.
+/** Lo que se espera al reenvío del aviso de «Stripe no deja cobrar». Avisar no puede retrasar lo demás. */
+const TOPE_REENVIO_MS = 20_000;
+
 export const procesarDunningEstudio = inngest.createFunction(
   {
     id: 'dunning-estudio',
@@ -297,11 +300,20 @@ export const procesarDunningEstudio = inngest.createFunction(
         }
         if (stripeNoDeja > 0 && !(await emitirStripeNoCobra({ studioId, cobros: stripeNoDeja, ahoraISO: nowISO }))) {
           // El de esta semana ya existe y la cuenta sigue parada: si su correo o su push se rechazó, otro intento.
+          // Con tope: el proveedor de correo no tiene uno, y colgado se llevaría lo que viene detrás (SEPA, caducidades).
+          let tope: ReturnType<typeof setTimeout> | undefined;
           try {
             const admin = getSupabaseAdmin();
-            if (admin) await reintentarRechazados(admin, studioId, claveStripeNoCobra(studioId, nowISO));
+            if (admin) {
+              await Promise.race([
+                reintentarRechazados(admin, studioId, claveStripeNoCobra(studioId, nowISO)),
+                new Promise((_, no) => { tope = setTimeout(() => no(new Error('el reenvío del aviso no ha terminado a tiempo')), TOPE_REENVIO_MS); }),
+              ]);
+            }
           } catch (e) {
             Sentry.captureException(e, { tags: { area: 'cobros', tipo: 'dunning' }, extra: { studioId } });
+          } finally {
+            clearTimeout(tope);
           }
         }
         return null;

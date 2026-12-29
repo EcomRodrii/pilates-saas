@@ -83,6 +83,10 @@ test('por confirmar con Stripe desconectado: dice cómo resolverlo y no ofrece c
   const r = reintentoAutomatico({ ...base, recibo, estudioConStripe: false });
   assert.equal(r?.tipo, 'NO_SE_COBRA_SOLO');
   assert.match(r?.tipo === 'NO_SE_COBRA_SOLO' ? r.motivo : '', /misma cuenta de Stripe/);
+  // Conectado pero sin acceso: tampoco se sabe si llegó a cobrarse. Con cualquier otra respuesta, lo de siempre.
+  const motivo = (cobroDelEstudio: 'SIN_ACCESO' | 'NO_PUEDE' | 'SIN_RESPUESTA') => { const x = reintentoAutomatico({ ...base, recibo, cobroDelEstudio }); return x?.tipo === 'NO_SE_COBRA_SOLO' ? x.motivo : ''; };
+  assert.match(motivo('SIN_ACCESO'), /no se puede saber si se cobró/);
+  for (const otra of ['NO_PUEDE', 'SIN_RESPUESTA'] as const) assert.match(motivo(otra), /su banco pide que confirme/);
 });
 
 test('con la cuenta parada en Stripe no se promete el reintento: se dice por qué y que se cobrará al resolverse', () => {
