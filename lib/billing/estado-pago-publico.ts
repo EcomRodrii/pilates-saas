@@ -34,6 +34,8 @@ export interface RespuestaEstadoPago {
   clase?: { nombre: string; inicio: string };
   /** Solo con `ya_tenia_plaza`: lo que ya tenía en la clase. */
   previa?: ReservaPrevia;
+  /** Solo con `confirmada`: tiene la clase, pero no el sitio de la sala que eligió (ver `sitioPerdido`). */
+  sitioPerdido?: true;
   /**
    * Solo con la sesión de la socia (Bearer): lo que este pago le ha entregado.
    * Existe en cuanto el servidor ha creado la suscripción `sus-web-…` del pago,
@@ -79,6 +81,16 @@ export function estadoConPagoDeClase(
   if (fila?.estado === 'COMPENSADA') return 'compensada';
   if (fila?.estado === 'REEMBOLSADA') return 'reembolsada';
   return null;
+}
+
+/**
+ * Pagó por un sitio concreto de la sala y otra persona se lo llevó mientras pagaba: el servidor le da la clase sin sitio
+ * (`reintentar-sin-sitio`). Hay que decírselo: si no, se presenta esperando un sitio que es de otra.
+ */
+export function sitioPerdido(
+  estado: EstadoPagoPublico, sitioPagado: string | null | undefined, sitioReservado: string | null | undefined,
+): boolean {
+  return estado === 'confirmada' && !!sitioPagado && !sitioReservado;
 }
 
 /**

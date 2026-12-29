@@ -61,38 +61,38 @@ test('bono que no cubre: lo dice (uno o varios) y lo que costaría, con la tiend
   const v = vista({ bonos: [mat] })!;
   assert.equal(v.caso, 'bono-no-cubre');
   assert.equal(v.titulo, 'Tu Bono Mat no sirve para Reformer');
-  assert.equal(v.detalle, 'Clase suelta · 20 €');
+  assert.equal(v.detalle, 'Clase suelta · 20,00 €');
   assert.equal(v.tono, 'coste');
   assert.deepEqual(v.enlace, { texto: 'Ver opciones', destino: 'tienda' });
   const dos = vista({ bonos: [mat, bono({ id: 'sus-2', nombre: 'Bono Barre', tiposClaseIds: ['tc-barre'] })] })!;
   assert.equal(dos.titulo, 'Ninguno de tus bonos sirve para Reformer');
   // Solo con bono: es un muro, no un coste.
   const muro = vista({ bonos: [mat], clase: { ...clase, sinPrecioSuelto: true } })!;
-  assert.equal(muro.detalle, 'Esta clase solo se reserva con bono o cuota');
+  assert.equal(muro.detalle, 'Esta clase solo se reserva con una membresía');
   assert.equal(muro.tono, 'bloqueo');
 });
 
 test('sin plan exigido y sin nada que cobrar (RESERVA_SIN_PAGAR): ni muro ni precio, el servidor la reserva sin cobrar', () => {
   const sinPagar = { caso: 'RESERVA_SIN_PAGAR' as const };
   const sinPrecio = vista({ clase: { ...clase, sinPrecioSuelto: true }, sinBono: sinPagar })!;
-  assert.deepEqual([sinPrecio.titulo, sinPrecio.tono], ['Esta clase no necesita bono', 'ok']);
+  assert.deepEqual([sinPrecio.titulo, sinPrecio.tono], ['Esta clase no necesita membresía', 'ok']);
   const conPrecioSinCobro = vista({ sinBono: sinPagar })!;
-  assert.deepEqual([conPrecioSinCobro.titulo, conPrecioSinCobro.tono], ['Esta clase no necesita bono', 'ok']);
+  assert.deepEqual([conPrecioSinCobro.titulo, conPrecioSinCobro.tono], ['Esta clase no necesita membresía', 'ok']);
   // Gratis sigue diciéndolo así.
   assert.equal(vista({ clase: { ...clase, precioSuelto: 0 }, sinBono: sinPagar })!.titulo, 'Esta clase es gratis');
   // Con un bono que no cubre, tampoco se le dice lo que costaría.
   const noCubre = vista({ clase: { ...clase, sinPrecioSuelto: true }, bonos: [bono({ tiposClaseIds: ['tc-mat'] })], sinBono: sinPagar })!;
-  assert.equal(noCubre.detalle, 'Esta clase no necesita bono');
+  assert.equal(noCubre.detalle, 'Esta clase no necesita membresía');
 });
 
 test('sin nada: suelta con su precio, gratis o solo con bono o cuota', () => {
-  assert.equal(vista()!.titulo, 'Clase suelta · 20 €');
+  assert.equal(vista()!.titulo, 'Clase suelta · 20,00 €');
   assert.equal(vista()!.tono, 'coste');
   const gratis = vista({ clase: { ...clase, precioSuelto: 0 } })!;
   assert.equal(gratis.titulo, 'Esta clase es gratis');
   assert.equal(gratis.tono, 'ok');
   const muro = vista({ clase: { ...clase, sinPrecioSuelto: true } })!;
-  assert.equal(muro.titulo, 'Esta clase solo se reserva con bono o cuota');
+  assert.equal(muro.titulo, 'Esta clase solo se reserva con una membresía');
   assert.equal(muro.tono, 'bloqueo');
 });
 

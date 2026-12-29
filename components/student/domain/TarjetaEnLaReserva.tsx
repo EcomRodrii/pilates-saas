@@ -16,9 +16,12 @@ import { opcionesDeCobro } from '@/lib/billing/opciones-elements';
 
 export type PuenteDeTarjeta = { stripe: Stripe; elements: StripeElements } | null;
 
+/** Lo que ha dejado puesto en el formulario: la cartera, si es Apple/Google Pay, y si es una tarjeta que ya tenía guardada. */
+export type TarjetaPuesta = { cartera?: string; tipo?: string; guardada?: boolean };
+
 const CARTERAS: Record<string, string> = { apple_pay: 'Apple Pay', google_pay: 'Google Pay' };
 
-export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, sesionTarjetas, guardaParaRenovar, puenteRef, onListo, onPuesta, conCartera }: {
+export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, sesionTarjetas, guardaParaRenovar, puenteRef, onListo, onPuesta, onFallo, conCartera }: {
   publishableKey: string;
   stripeAccountId: string;
   importeCentimos: number;
@@ -29,22 +32,24 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
   puenteRef: MutableRefObject<PuenteDeTarjeta>;
   onListo: (listo: boolean) => void;
   /** La tarjeta está entera (escrita o elegida) o se eligió Apple/Google Pay, o `null`: hasta entonces no se puede pagar. */
-  onPuesta: (puesta: { cartera?: string } | null) => void;
+  onPuesta: (puesta: TarjetaPuesta | null) => void;
+  /** Stripe no ha cargado (red, bloqueador, cuenta sin activar): se cuenta en la pantalla, que es lo que ella tiene delante. */
+  onFallo: (fallo: boolean) => void;
   /** Ya hay pestaña propia de Apple/Google Pay. */
   conCartera: boolean;
 }) {
-  const [fallo, setFallo] = useState(false);
+  const [lista, setLista] = useState(false);
   // Al desmontarse (opción gratis) deja de estar lista: el botón no puede adelantarse a la siguiente.
-  useEffect(() => () => { onListo(false); onPuesta(null); }, [onListo, onPuesta]);
+  useEffect(() => () => { onListo(false); onPuesta(null); onFallo(false); }, [onListo, onPuesta, onFallo]);
   const stripe = useMemo(
     () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => null),
     [publishableKey, stripeAccountId],
   );
   useEffect(() => {
     let vivo = true;
-    void stripe.then((s) => { if (vivo && !s) setFallo(true); });
+    void stripe.then((s) => { if (vivo && !s) onFallo(true); });
     return () => { vivo = false; };
-  }, [stripe]);
+  }, [stripe, onFallo]);
 
   // El iframe de Stripe no ve ni las variables CSS ni las fuentes de la página: se le dan en literal. Se leen una vez
   // (las fuentes solo cuentan al crear Elements).
@@ -60,10 +65,12 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
         labels: 'floating' as const,
         variables: {
           colorPrimary: marca, colorBackground: t.surface, colorText: t.ink, colorTextSecondary: t.muted,
-          colorTextPlaceholder: t.muted, fontFamily: `'${fuente.familia}', system-ui, sans-serif`, borderRadius: '12px',
+          colorTextPlaceholder: t.muted, fontFamily: `'${fuente.familia}', system-ui, sans-serif`,
+          // Los mismos radios que las tarjetas y los campos de la pantalla.
+          borderRadius: estilo.getPropertyValue('--radius-card').trim() || '16px',
         },
         rules: {
-          '.Input': { borderColor: t.line, boxShadow: 'none' },
+          '.Input': { borderColor: t.line, boxShadow: 'none', borderRadius: estilo.getPropertyValue('--r-control').trim() || '8px' },
           '.Input:focus': { borderColor: marca, boxShadow: `0 0 0 1px ${marca}`, outline: 'none' },
         },
       },
@@ -75,14 +82,15 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
     ...aspecto,
   }), [importeCentimos, guardaParaRenovar, sesionTarjetas, aspecto]);
 
-  if (fallo) return <p role="alert" className="note note--warn">El pago con tarjeta no está disponible ahora mismo en este estudio.</p>;
   return (
-    <div data-testid="tarjeta-en-reserva">
+    <div data-testid="tarjeta-en-reserva" className="reserva__tarjeta" data-lista={lista ? '' : undefined}>
+      <div aria-hidden className="reserva__espera"><i className="skel" style={{ height: 56 }} /><i className="skel" style={{ height: 56 }} /></div>
       <Elements stripe={stripe} options={opciones}>
         <Puente puenteRef={puenteRef} />
         <PaymentElement
-          onReady={() => onListo(true)}
-          onChange={(e) => onPuesta(e.complete ? { cartera: CARTERAS[e.value.type] } : null)}
+          onReady={() => { setLista(true); onListo(true); }}
+          onLoadError={() => onFallo(true)}
+          onChange={(e) => onPuesta(e.complete ? { cartera: CARTERAS[e.value.type], tipo: e.value.type, guardada: !!e.value.payment_method } : null)}
           // Apple Pay y Google Pay los ofrece el propio formulario (así salían antes del rediseño). Solo se apagan aquí
           // cuando ya están como pestaña aparte, para no ofrecerlos dos veces.
           options={{

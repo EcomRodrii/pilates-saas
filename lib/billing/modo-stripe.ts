@@ -151,3 +151,8 @@ export function comprobarParDeClaves(env: NodeJS.ProcessEnv = process.env): { ok
   }
   return { ok: true };
 }
+
+/** Un aviso de modo prueba que llega al servidor que cobra de verdad. Sin `livemode` no se descarta nada. */
+export function avisoDePruebaConClaveReal(clave: string | undefined | null, livemode: boolean | undefined): boolean {
+  return livemode === false && modoDeClave(clave) === 'live';
+}

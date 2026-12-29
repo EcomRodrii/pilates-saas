@@ -47,9 +47,12 @@ export interface FilaPagoClase {
 /** Cuánto se espera a otra petición que está creando el cobro de la misma fila. */
 export const SEGUNDOS_PREPARANDOSE = 60;
 
-/** La clave de idempotencia de Stripe: el id de la fila (`-v3`, la generación que estrena esta regla). */
-export function claveDePagoDeClase(filaId: string): string {
-  return `checkout-embebido-v3-${filaId}`;
+/**
+ * La clave de idempotencia de Stripe: el id de la fila (`-v3`, la generación que estrena esta regla). `intento`: sin ficha,
+ * el hash del navegador que paga, que va en el cobro: otro navegador que retome la fila manda otros datos.
+ */
+export function claveDePagoDeClase(filaId: string, intento?: string | null): string {
+  return `checkout-embebido-v3-${filaId}${intento ? `-i${intento.slice(0, 32)}` : ''}`;
 }
 
 export function viaDeReferencia(ref: string | null | undefined): 'pi' | 'cs' | null {
@@ -94,6 +97,9 @@ export type DecisionPagoClase =
 const PAGANDOSE = new Set(['succeeded', 'processing', 'requires_capture']);
 const PAGABLE = new Set(['requires_payment_method', 'requires_confirmation']);
 
+/** Un cobro que no se ha dejado cancelar. A medias en el banco no es «pagado»: no se sabe en qué acabará. */
+export const comoQuedoSinCancelar = (status: string): 'pagado' | 'no-se-sabe' => (PAGANDOSE.has(status) ? 'pagado' : 'no-se-sabe');
+
 /**
  * `estadoStripe`: `undefined` = todavía no se ha mirado; `null` = se intentó y no se pudo.
  * Un 3DS a medias se da por abandonado contando desde la ÚLTIMA entrega del cobro (`actualizado_en`
@@ -130,5 +136,15 @@ export function decidirPagoDeClase(
 
 export const MENSAJE_PAGO_PREPARANDOSE = 'Estamos preparando tu pago. Un momento…';
 export const CODIGO_PAGO_A_MEDIAS = 'pago-a-medias';
-export const MENSAJE_PAGO_DE_CLASE_A_MEDIAS = 'Tienes un pago de esta clase a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. No te hemos cobrado nada.';
+export const MENSAJE_PAGO_DE_CLASE_A_MEDIAS = 'Tienes un pago de esta clase a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. En este intento no te hemos cobrado nada.';
 export const MENSAJE_PAGO_DE_CLASE_EN_CURSO = 'Ya has pagado esta clase (o se está pagando). Estamos confirmando tu plaza: no vuelvas a pagar.';
+// El cobro que la pantalla ya había empezado (`pago-en-pantalla-servidor.ts`). Ninguno dice que no se haya cobrado: o está cobrado, o no se sabe.
+/** Está pagado, pero con otro correo que el de ahora: la pantalla lo dice y no da por buena la plaza de quien paga. */
+export const CODIGO_PAGADO_OTRO_CORREO = 'pagado-con-otro-correo';
+export const MENSAJE_PAGO_DE_PANTALLA_OTRO_CORREO = 'El pago que empezaste en esta pantalla, con otro correo, ya se ha hecho o se está haciendo. No lo repitas: la confirmación llega a ese correo. Si ahora pagas la plaza de otra persona, cierra y vuelve a elegir la clase.';
+export const MENSAJE_PAGO_DE_PANTALLA_SIN_COMPROBAR = 'No hemos podido comprobar cómo ha quedado el pago que ya habías empezado, así que no hemos abierto otro. Mira tu banco y vuelve a intentarlo en un momento.';
+export const MENSAJE_PAGO_DE_PANTALLA_SIN_CERRAR = 'No hemos podido cerrar el pago que dejaste a medias en tu banco, así que no hemos abierto otro. No lo apruebes y vuelve a intentarlo en un momento.';
+/** Un pago anterior de esta persona del que no hay certeza: no se afirma si se ha cobrado, solo que no hay otro. */
+export const MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR = 'No hemos podido comprobar el pago que ya tenías abierto, así que no hemos abierto otro. Vuelve a intentarlo en un momento.';
+export const MENSAJE_PAGO_ANTERIOR_SIN_CERRAR = 'No hemos podido cerrar el pago que ya tenías abierto, así que no hemos abierto otro. Vuelve a intentarlo en un momento.';
+export const MENSAJE_PAGO_SIN_PREPARAR = 'No hemos podido preparar el pago. En este intento no se te ha cobrado nada: vuelve a probar en un momento.';

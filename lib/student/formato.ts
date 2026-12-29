@@ -155,8 +155,13 @@ export function saludo(nombre: string, ahora: Date = new Date()): string {
   return nombre ? `${parte}, ${nombre}` : parte;
 }
 
-/** Importe en euros con el formato español. */
+/** Importe en euros en la app de la alumna: siempre con sus dos decimales («30,00 €»), como en la referencia. */
 export function euros(n: number): string {
+  return n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+}
+
+/** El de la web pública de reservas: sin decimales si no los hay («30 €»). */
+export function eurosCortos(n: number): string {
   return n.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
 }
 
@@ -197,14 +202,14 @@ export function seReservaSinNadaQueCobrar(c: { sinPrecioSuelto?: boolean; exigeP
  * Cuatro casos distintos, y antes se pintaban los tres primeros igual («0 €»):
  *   · hay precio            → el importe, el mismo que cobrará el checkout
  *   · precio 0 deliberado   → «Gratis» (una clase de puertas abiertas)
- *   · el estudio no vende sueltas → «Solo con bono», que es la verdad y además
+ *   · el estudio no vende sueltas → «Solo con membresía», que es la verdad y además
  *     dice qué hacer; «0 €» invitaría a reservar algo que no se puede pagar.
  *   · …pero el estudio no exige plan → «Sin pagar» (6-oct-2026): el servidor la
- *     reserva sin cobrar, y «Solo con bono» le decía que no podía.
+ *     reserva sin cobrar, y «Solo con membresía» le decía que no podía.
  */
 export function precioClaseTexto(c: { precioSuelto: number; sinPrecioSuelto?: boolean; exigePlan?: boolean | null }): string {
   if (seReservaSinNadaQueCobrar(c)) return 'Sin pagar';
-  if (c.sinPrecioSuelto) return 'Solo con bono';
+  if (c.sinPrecioSuelto) return 'Solo con membresía';
   if (c.precioSuelto === 0) return 'Gratis';
   return euros(c.precioSuelto);
 }

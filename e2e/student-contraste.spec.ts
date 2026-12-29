@@ -47,7 +47,8 @@ const PANTALLAS: Array<[string, string, OpcionesSocia]> = [
 
 const MEDIR = `
 (() => {
-  const lum = (c) => { const [r,g,b] = c.match(/[\\d.]+/g).slice(0,3).map(Number).map(v => { v/=255; return v<=0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*r+0.7152*g+0.0722*b; };
+  // «color-mix» se resuelve a color(srgb 0.6 0 0.1), en 0–1: leído como 0–255 cualquier color salía casi negro.
+  const lum = (c) => { const k = c.startsWith('color(srgb') ? 1 : 255; const [r,g,b] = c.match(/[\\d.]+/g).slice(0,3).map(Number).map(v => { v/=k; return v<=0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*r+0.7152*g+0.0722*b; };
   const ratio = (a,b) => { const [x,y] = [lum(a),lum(b)].sort((p,q)=>q-p); return (x+0.05)/(y+0.05); };
   // Fondo efectivo. Devuelve null —«aquí no se puede medir»— en cuanto aparece
   // algo que los estilos no bastan para resolver.

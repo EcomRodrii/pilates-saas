@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDias, etiquetaDia, euros, fechaCorta, fechaLarga, horaFin, hoyISO, metodoPagoTexto, relativo, saludo } from './formato.ts';
+import { addDias, etiquetaDia, euros, eurosCortos, fechaCorta, fechaLarga, horaFin, hoyISO, metodoPagoTexto, relativo, saludo } from './formato.ts';
 
 // El grupo que de verdad importa: la fecha se calcula en Madrid, no en UTC.
 // El paquete de diseño usa `new Date().toISOString().slice(0,10)`, que en
@@ -74,9 +74,12 @@ test('saludo sin nombre no deja una coma colgando', () => {
   assert.equal(saludo('', new Date('2026-09-03T07:00:00Z')), 'Buenos días');
 });
 
-test('euros con el formato español', () => {
-  assert.equal(euros(18), '18 €');
-  assert.equal(euros(18.5), '18,5 €');
+test('euros con el formato español: en la app, siempre con sus dos decimales; en la web pública, solo si los hay', () => {
+  assert.equal(euros(18), '18,00 €');
+  assert.equal(euros(18.5), '18,50 €');
+  assert.equal(euros(0), '0,00 €');
+  assert.equal(eurosCortos(18), '18 €');
+  assert.equal(eurosCortos(18.5), '18,5 €');
 });
 
 test('horaFin suma la duración', () => {

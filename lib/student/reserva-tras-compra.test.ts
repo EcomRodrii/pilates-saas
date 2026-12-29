@@ -88,7 +88,8 @@ const PLAN = { id: 'plan-1', nombre: 'Bono 5', precio: 50, tipo: 'BONO' };
 function escenario() {
   const guardado = new Map<string, string>();
   Object.assign(globalThis, {
-    window: { sessionStorage: { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => { guardado.set(k, v); }, removeItem: (k: string) => { guardado.delete(k); } } },
+    // La ficha limpia su dirección con el historial, sin pasar por el router.
+    window: { history: { replaceState: () => { sesion.consulta = ''; } }, sessionStorage: { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => { guardado.set(k, v); }, removeItem: (k: string) => { guardado.delete(k); } } },
   });
   const reservas: unknown[] = [];
   const idas: string[] = [];

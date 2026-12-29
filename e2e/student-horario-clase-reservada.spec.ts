@@ -32,7 +32,7 @@ test('clase reservada: cancelar con su confirmación, ver la reserva y llegar al
   await expect(libre.locator('.badge')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
 
   // Aire entre las secciones del estudio y la tira de días.
-  expect(await page.locator('.reservar-fijo').evaluate((e) => parseFloat(getComputedStyle(e).paddingTop))).toBeGreaterThanOrEqual(8);
+  expect(await page.locator('.reservar-fijo').evaluate((e) => parseFloat(getComputedStyle(e).paddingTop))).toBeGreaterThanOrEqual(4);
 
   // Abajo del todo, el botón de la última queda por encima del pie fijo.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

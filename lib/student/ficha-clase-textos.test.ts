@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { antetituloClase, consultaMapa, textoCancelacion, textoCreditosAlAsistir, textoCuando, textoDonde, textoPlazas } from './ficha-clase-textos.ts';
+import { antetituloClase, consultaMapa, diaCorto, horaCorta, textoCancelacion, textoCreditosAlAsistir, textoCuando, textoDonde, textoDuracion, textoPlazas } from './ficha-clase-textos.ts';
 
 // Las frases de la ficha de una clase (P10).
 
@@ -12,9 +12,20 @@ test('antetítulo: solo el nivel (el tipo es el mismo campo que el nombre y sal�
   assert.equal(antetituloClase('raro'), 'Todos los niveles');
 });
 
-test('cuándo: día, de qué hora a qué hora y cuánto dura', () => {
-  assert.equal(textoCuando({ fecha: '2026-10-07', hora: '10:00', duracionMin: 50 }, '2026-10-07'), 'Hoy · 10:00 – 10:50 · 50 min');
-  assert.equal(textoCuando({ fecha: '2026-10-08', hora: '18:30', duracionMin: 60 }, '2026-10-07'), 'Mañana · 18:30 – 19:30 · 60 min');
+test('cuándo: día y de qué hora a qué hora (lo que dura va en su fila)', () => {
+  assert.equal(textoCuando({ fecha: '2026-12-29', hora: '08:00', duracionMin: 60 }), '29 de dic de 2026 8:00 — 9:00');
+  assert.equal(textoCuando({ fecha: '2026-10-07', hora: '10:00', duracionMin: 50 }), '7 de oct de 2026 10:00 — 10:50');
+  // Una fecha ilegible no se inventa: quedan las horas.
+  assert.equal(textoCuando({ fecha: '', hora: '10:00', duracionMin: 50 }), '10:00 — 10:50');
+});
+
+test('en las tarjetas: el día corto, la hora sin cero delante y lo que dura en palabras', () => {
+  assert.equal(diaCorto('2026-12-29'), 'mar., 29 dic');
+  assert.equal(diaCorto('no-es-fecha'), '');
+  assert.equal(horaCorta('09:05'), '9:05');
+  assert.equal(horaCorta('00:30'), '0:30');
+  assert.equal(horaCorta('18:00'), '18:00');
+  assert.deepEqual([50, 60, 90, 120].map(textoDuracion), ['50 min', '1 hora', '1 h 30 min', '2 horas']);
 });
 
 test('dónde: la sala delante del estudio; sin sala, el estudio; sin dirección, sin segunda línea', () => {
@@ -31,8 +42,9 @@ test('consultaMapa: dirección y ciudad, sin huecos', () => {
 });
 
 test('plazas: libres solo mientras se puede reservar; singulares', () => {
-  assert.equal(textoPlazas(10, 3, false), '10 plazas · 3 libres');
-  assert.equal(textoPlazas(10, 1, false), '10 plazas · 1 libre');
+  assert.equal(textoPlazas(10, 3, false), 'Quedan 3 plazas de 10');
+  assert.equal(textoPlazas(10, 1, false), 'Queda 1 plaza de 10');
+  assert.equal(textoPlazas(10, 0, false), 'Completa: 10 plazas');
   assert.equal(textoPlazas(10, 3, true), '10 plazas');
   assert.equal(textoPlazas(1, 0, true), '1 plaza');
 });

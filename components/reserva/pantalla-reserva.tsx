@@ -54,14 +54,14 @@ import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
 import { serif, sans, cq, radius as R, shadow as SH, EASE, pesoTitular, textoSemantico } from '@/lib/reservar-publico-tokens';
 import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
-import { euros } from '@/lib/student/formato';
+import { eurosCortos as euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
 import { leerComprobacion } from '@/lib/billing/comprobacion-codigo';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
 import { FichaClaseMomence, CAJA_MOMENCE, type SedeEnElMapa } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
-import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
+import { CheckoutEmbebido, type AntesDeReintentar } from '@/components/checkout-widget/checkout-embebido';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
 
 export interface DatosContacto {
@@ -193,7 +193,9 @@ export function PantallaReserva({
     // Bizum: fuera del Payment Element a propósito (redirect, no cabe en el
     // checkout embebido). Sin esta prop, `<CheckoutEmbebido>` no pinta el
     // botón — mismo criterio que ya usa el widget embebible (Modo B).
-    onBizum?: (aceptaCondiciones: boolean) => void;
+    onBizum?: () => void;
+    /** Antes de volver a cobrar tras un rechazo: ¿la clase sigue teniendo sitio? Ver `CheckoutEmbebido`. */
+    antesDeReintentar?: AntesDeReintentar;
   };
   /** "Bonos y mensualidades del estudio": solo cuando hay más de un plan
    *  PUNTUAL que cubre la clase — con uno solo, se auto-elige sin preguntar. */
@@ -816,6 +818,7 @@ export function PantallaReserva({
                 {datosError && (
                   <p role="alert" style={{ color: colorError, fontSize: 13, margin: 0 }}>{datosError}</p>
                 )}
+                {confirmarCorreo}
                 {/* El código no se ha aplicado: se dice aquí, antes de pagar, y el
                     botón ya enseña el precio sin descuento. */}
                 {pago.avisoCodigo && (
@@ -824,6 +827,8 @@ export function PantallaReserva({
                   </p>
                 )}
                 <CheckoutEmbebido
+                  // Otro cobro es otro formulario: Stripe no deja cambiarle el `clientSecret` a uno ya montado.
+                  key={pago.clientSecret}
                   t={t}
                   plan={pago.plan}
                   clientSecret={pago.clientSecret}
@@ -848,6 +853,7 @@ export function PantallaReserva({
                   onExito={pago.onExito}
                   onProcesando={pago.onProcesando}
                   onBizum={pago.onBizum}
+                  antesDeReintentar={pago.antesDeReintentar}
                   onCerrar={pago.onVolverADatos}
                 />
               </div>

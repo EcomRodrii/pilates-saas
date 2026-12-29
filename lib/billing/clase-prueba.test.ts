@@ -205,7 +205,7 @@ test('⚠️ prueba de pago con otra prueba viva (ABIERTO/PAGADO) en OTRA clase:
   const r = await rechazoCompraPrueba(admin, { studioId: 'st', plan: { es_prueba: true, precio: 12 }, socioId: 'soc-1', email: null, sesionId: 's2' });
   assert.equal(r?.codigo, 'prueba-en-curso');
   const pc = llamadas.find((l) => l.tabla === 'pagos_clase');
-  assert.deepEqual(pc?.filtros, { studio_id: 'st', pagador: 'soc-1', 'estado[]': ['ABIERTO', 'PAGADO'], 'sesion_id!=': 's2' });
+  assert.deepEqual(pc?.filtros, { studio_id: 'st', 'pagador[]': ['soc-1'], 'estado[]': ['ABIERTO', 'PAGADO'], 'sesion_id!=': 's2' });
 });
 
 test('el pago vivo de un plan normal en otra clase no cuenta; sin tabla (42P01), tampoco; otro error, fail-closed', async () => {
@@ -266,6 +266,7 @@ test('⚠️ una prueba ABIERTA y abandonada en otra clase se cierra y no bloque
   const pagandose = await rechazoCompraPrueba(fake().admin, { ...p, cerrarPagoAbierto: async () => 'pagado' });
   assert.equal(pagandose?.codigo, 'prueba-en-curso');
   const nsé = await rechazoCompraPrueba(fake().admin, { ...p, cerrarPagoAbierto: async () => 'no-se-sabe' });
+  assert.doesNotMatch(nsé?.error ?? '', /cobrado/, 'sin saber cómo quedó la otra prueba no se afirma que no se haya cobrado');
   assert.equal(nsé?.status, 409);
   // Una PAGADA no se intenta cerrar: es su prueba.
   const pagada = falso((l) => (l.tabla === 'pagos_clase' ? { data: [{ id: 'pc-b', estado: 'PAGADO', plan_id: 'p-prueba' }] } : l.tabla === 'planes_tarifa' ? { data: [{ id: 'p-prueba' }] } : historial({})(l)));

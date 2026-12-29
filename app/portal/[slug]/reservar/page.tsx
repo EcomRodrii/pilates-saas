@@ -15,6 +15,7 @@ import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { tienePlaza } from '@/lib/student/plaza';
 import { addDias, hoyISO } from '@/lib/student/formato';
+import { diaCorto } from '@/lib/student/ficha-clase-textos';
 import { accionDeFila, cerradaPorAntelacion, estadoTemporalDeFila, topeSemanalLleno } from '@/lib/student/fila-horario';
 import { bonoParaClase, porQueNoCubreSuBono } from '@/lib/student/bono-cubre';
 import { seReservaSinPagar } from '@/lib/student/como-se-paga';
@@ -270,9 +271,9 @@ export default function HorarioPage() {
 
       {consulta && <p className="t-meta px" style={{ margin: '10px 0 0' }}>Buscando «{consulta}» en todo el horario</p>}
       {aviso && <p className="t-meta px" role="status" data-testid="aviso-salto" style={{ margin: '8px 0 0' }}>{aviso}</p>}
-      <div style={{ height: 12 }} />
+      <div style={{ height: 16 }} />
 
-      <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, padding: '0 16px' }}>
         {estado === 'loading' && <ListSkeleton n={4} h={96} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
         {estado === 'offline' && !data && <OfflineState />}
@@ -343,7 +344,7 @@ export default function HorarioPage() {
       {(
         <div className="pie-horario">
           {dia !== hoy && <button type="button" className="pie-horario__hoy" onClick={() => setDia(hoy)}>Hoy</button>}
-          <span className="pie-horario__fecha">{new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+          <span className="pie-horario__fecha">{diaCorto(dia)}</span>
           <span className="pie-horario__n">{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
           <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
             <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}

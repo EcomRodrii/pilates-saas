@@ -13,7 +13,15 @@ import { codigoPorRevalidar, descuentoVisible, puedeConfirmar, type CodigoDicho 
 type Nodo = { type: unknown; props: Record<string, unknown> & { children?: unknown } };
 
 const require = createRequire(import.meta.url);
-const simulados: Record<string, unknown> = { '@/lib/student/como-se-paga': comoSePaga, '@/lib/student/formato': formato };
+// Sus dos estados, en su orden: si se ha tocado «Ver todo» y si ha elegido alguna.
+let verTodo = false;
+let tocada = false;
+let n = 0;
+const simulados: Record<string, unknown> = {
+  react: { useState: () => (n++ % 2 === 0 ? [verTodo, (si: boolean) => { verTodo = si; }] : [tocada, (si: boolean) => { tocada = si; }]) },
+  '@/components/student/ui/Icono': { Icono: 'Icono' },
+  '@/lib/student/como-se-paga': comoSePaga, '@/lib/student/formato': formato,
+};
 const fuente = readFileSync(new URL('../../components/student/domain/SelectorDeOpciones.tsx', import.meta.url), 'utf8');
 const js = ts.transpileModule(fuente, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
@@ -44,12 +52,39 @@ test('todas a la vista, una marcada; elegir avisa con su plan y las demás sigue
   const pedidas: string[] = [];
   for (const elegida of ['s', 'b', 'c']) {
     const n = Selector({ opciones, elegida, onElegir: (p: string) => pedidas.push(p) });
-    assert.deepEqual(radios(n).map((r) => r.props.value), ['s', 'b', 'c']);
+    assert.deepEqual(radios(n).map((r) => r.props.value), ['b', 'c', 's'], 'la clase suelta, la última, como en la referencia');
     assert.deepEqual(radios(n).filter((r) => r.props.checked).map((r) => r.props.value), [elegida]);
   }
   const n = Selector({ opciones, elegida: 's', onElegir: (p: string) => pedidas.push(p) });
-  (radios(n)[2].props.onChange as () => void)();
+  (radios(n)[1].props.onChange as () => void)();
   assert.deepEqual(pedidas, ['c']);
+  tocada = false;
+});
+
+test('de entrada se compra la clase y ninguna membresía sale marcada; al tocar una, sí', () => {
+  const marcadas = (elegida: string) => todos(Selector({ opciones, elegida, onElegir: () => {} }))
+    .filter((x) => x.type === 'label' && x.props['data-elegida'] !== undefined).map((x) => x.props['data-plan']);
+  assert.deepEqual(marcadas('s'), []);
+  // Sin clase suelta (o con la prueba por delante) lo elegido de entrada sí es una membresía: se ve cuál.
+  assert.deepEqual(marcadas('b'), ['b']);
+  (radios(Selector({ opciones, elegida: 's', onElegir: () => {} }))[0].props.onChange as () => void)();
+  assert.deepEqual(marcadas('b'), ['b']);
+  assert.deepEqual(marcadas('s'), ['s'], 'volver a la suelta después de mirar un bono se nota');
+  tocada = false;
+});
+
+test('con muchas, las primeras y la elegida; «Ver todo» enseña el resto', () => {
+  const muchas = ['1', '2', '3', '4', '5', '6', '7'].map((planId) => ({ ...bono, planId }) as OpcionDeClase);
+  const pinta = () => Selector({ opciones: muchas, elegida: '7', onElegir: () => {} });
+  const valores = () => radios(pinta()).map((r) => r.props.value);
+  assert.deepEqual(valores(), ['1', '2', '3', '4', '5', '7'], 'la elegida no se esconde nunca');
+  (todos(pinta()).find((x) => x.type === 'button')!.props.onClick as () => void)();
+  assert.deepEqual(valores(), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.ok(!todos(pinta()).some((x) => x.type === 'button'));
+  verTodo = false;
+  // Con clase suelta: cuatro membresías, la suelta y «Ver todo».
+  const conSuelta = () => Selector({ opciones: [suelta, ...muchas], elegida: 's', onElegir: () => {} });
+  assert.deepEqual(radios(conSuelta()).map((r) => r.props.value), ['1', '2', '3', '4', 's']);
 });
 
 test('con un pago en marcha no se cambia de opción', () => {
@@ -58,7 +93,7 @@ test('con un pago en marcha no se cambia de opción', () => {
 
 test('cada tarjeta dice lo que trae y cómo se cobra', () => {
   const t = texto(Selector({ opciones, elegida: 's', onElegir: () => {} })).replace(/\s+/g, ' ');
-  for (const frase of ['Solo esta clase', '10 clases', '/clase', 'caduca a los 90 días', 'cada 3 meses', 'se cobra cada 3 meses', 'matrícula']) {
+  for (const frase of ['Suelta', '1 clase', '10 clases', '/clase', 'caduca a los 90 días', 'cada 3 meses', 'se cobra cada 3 meses', 'matrícula']) {
     assert.ok(t.includes(frase), frase);
   }
 });

@@ -48,12 +48,15 @@ test('la recuperación solo toca la lectura de lo publicado: ni el borrador ni n
   assert.ok(publicado.includes('conAparienciaRecuperada(') && !/config_draft|upsert|update\(|insert\(/.test(publicado));
 });
 
-test('botón suave de la app: macizo en el color solo si se eligió ese botón; si no, como siempre', () => {
+test('el botón principal del Inicio va macizo en el color elegido para los botones; «Reservar ahora» en una lista, siempre suave', () => {
   const css = (boton: 'marca' | 'tinta') => temaAppCssText('#5a5a3c', { ...app, boton }, '.student-app');
   assert.match(css('marca'), /--studio-cta:#[0-9A-Fa-f]{6};--studio-cta-foreground:#[0-9A-Fa-f]{6}/);
   assert.ok(!css('tinta').includes('--studio-cta'));
   const hoja = readFileSync(new URL('../app/portal/[slug]/student-tokens.css', import.meta.url), 'utf8');
-  assert.match(hoja, /\.boton-suave--fuerte \{ background: var\(--studio-cta, var\(--accent-soft\)\)/);
+  assert.match(hoja, /\.boton-suave--fuerte \{ background: var\(--studio-cta, var\(--suave\)\)/);
+  assert.match(hoja, /\.boton-suave--lista \{ background: var\(--suave\)/);
+  // Suave, pero del color de botón que eligió el estudio.
+  assert.match(hoja, /--suave-tono: var\(--studio-cta-tono, var\(--studio-cta, var\(--accent\)\)\);/);
   const inicio = readFileSync(new URL('../components/student/domain/InicioNuevo.tsx', import.meta.url), 'utf8');
   assert.equal(inicio.match(/principal texto="Ver reserva"/g)?.length, 1);
 });

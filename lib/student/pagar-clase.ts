@@ -8,6 +8,7 @@
 // ⚠️ Ni importes ni identidad desde aquí: se manda `planId` y `sesionId`, y el
 // servidor resuelve el precio, la socia (por el token) y si hay plaza.
 
+import { paginaDeStripeAnterior } from '@/lib/billing/pagina-de-stripe-abierta';
 import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { OfertaPrueba } from '@/lib/billing/clase-prueba';
@@ -46,16 +47,20 @@ export async function pedirOpcionesClase(studioId: string, sesionId: string, spo
     if (l.tipo === 'faltan-preguntas') avisarFaltanPreguntas();
     return l;
   } catch {
-    return { tipo: 'error', mensaje: 'No hemos podido comprobar la clase. Revisa tu conexión: no se te ha cobrado nada.' };
+    return { tipo: 'error', mensaje: 'No hemos podido comprobar la clase. Revisa tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 
 export async function iniciarPagoDeClase(p: {
   /** `null`: la compra del bono sin la clase (para apuntarse a su lista de espera): la de la tienda. */
   studioId: string; planId: string; socioId: string | null; sesionId: string | null; spotId: string | null;
+  /** Sin la clase en el cobro: la clase a cuya lista de espera va a apuntarse con el bono. */
+  esperaDe?: string;
   codigoDescuento: string | null; aceptaCondiciones: boolean;
   /** El cobro anterior de esta hoja que Stripe dio por cerrado: el servidor mira si ya se pagó por otro lado. */
   pagoAnterior?: string;
+  /** Empieza de nuevo: si le quedó este pago en la verificación de su banco, lo deja por el que pide ahora. */
+  abandona?: boolean;
 }): Promise<InicioPagoClase> {
   try {
     const res = await fetchConCondiciones('/api/public/checkout-embebido', {
@@ -63,15 +68,16 @@ export async function iniciarPagoDeClase(p: {
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({
         studioId: p.studioId, planId: p.planId, socioId: p.socioId,
-        ...(p.sesionId ? { sesionId: p.sesionId, spotId: p.spotId } : {}),
+        ...(p.sesionId ? { sesionId: p.sesionId, spotId: p.spotId } : { esperaDeSesionId: p.esperaDe, paginaDeStripeAnterior: paginaDeStripeAnterior(p.planId) }),
         codigoDescuento: p.codigoDescuento || undefined, aceptaCondiciones: p.aceptaCondiciones, pagoAnterior: p.pagoAnterior,
+        ...(p.abandona ? { abandonaPagoAnterior: true } : {}),
       }),
     });
     const l = leerInicioPagoClase(res.status, await res.json().catch(() => null));
     if (l.tipo === 'faltan-preguntas') avisarFaltanPreguntas();
     return l;
   } catch {
-    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 

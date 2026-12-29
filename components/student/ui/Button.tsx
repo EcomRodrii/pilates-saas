@@ -23,7 +23,12 @@ export function Button({
       )}
       {/* «Un momento…» es el copy exacto del handoff §G para el estado
           `submitting`: mientras el servidor decide, el botón no promete nada. */}
-      {loading ? 'Un momento…' : children}
+      {/* Cada texto va en SU elemento (`contents`: se ve igual). Un traductor o una extensión cambian los nodos de
+          texto, y React, al quitarlos o insertar delante, tiraba la pantalla entera (`removeChild`). Con `key` se
+          cambia el elemento completo, que sigue siendo hijo del botón. */}
+      {loading
+        ? <span key="espera" style={{ display: 'contents' }}>Un momento…</span>
+        : <span key="texto" style={{ display: 'contents' }}>{children}</span>}
     </button>
   );
 }

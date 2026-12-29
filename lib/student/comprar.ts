@@ -17,6 +17,8 @@ import { fetchConCondiciones } from '@/lib/student/condiciones-pendientes';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
 import { leerComprobacion, type ComprobacionCodigo } from '@/lib/billing/comprobacion-codigo';
+import { paginaDeStripeAnterior, recordarPaginaDeStripe } from '@/lib/billing/pagina-de-stripe-abierta';
+import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 
 export type InicioCobro =
   | {
@@ -96,6 +98,8 @@ export async function iniciarCompra(
   codigoDescuento?: string | null,
   /** El cobro anterior que Stripe dio por cerrado: con él el servidor mira si ya se pagó por otro lado. */
   pagoAnterior?: string | null,
+  /** Ha marcado que acepta las condiciones y la privacidad del estudio. El servidor lo exige si las ha escrito él. */
+  aceptaCondiciones = false,
 ): Promise<InicioCobro> {
   try {
     const auth = await portalAuthHeader();
@@ -104,7 +108,11 @@ export async function iniciarCompra(
       headers: { 'Content-Type': 'application/json', ...auth },
       // Solo identificadores y el TEXTO del código. Ni el importe ni el
       // descuento viajan desde aquí: los dos los resuelve el servidor.
-      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined }),
+      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined, aceptaCondiciones,
+        // Aquí se llega sin formulario en pantalla: si dejó esta compra a medias en su banco, ya no puede terminarla.
+        abandonaPagoAnterior: true,
+        // Salió a pagarla con Bizum y ha vuelto: esa página se cierra antes de cobrar con tarjeta.
+        paginaDeStripeAnterior: paginaDeStripeAnterior(planId) }),
     });
 
     const cuerpo = (await res.json().catch(() => null)) as {
@@ -115,15 +123,20 @@ export async function iniciarCompra(
 
     if (res.status === 401) {
       if (cuerpo?.codigo === 'doble_factor_requerido') {
-        return { ok: false, segundoPaso: true, error: 'Falta el segundo paso de la verificación. No se te ha cobrado nada.' };
+        return { ok: false, segundoPaso: true, error: 'Falta el segundo paso de la verificación. En este intento no se te ha cobrado nada.' };
       }
-      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar y no se te ha cobrado nada.' };
+      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' };
     }
 
     if (!res.ok) {
       // Le faltan las preguntas del estudio: se le abren encima, y la hoja
       // cuenta por qué no se ha podido seguir.
       if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+      // La casilla no ha llegado a enseñarse (la app se abrió antes de que el estudio escribiera sus condiciones):
+      // «Intentar de nuevo» daría lo mismo; hay que volver a cargarla.
+      if (cuerpo?.codigo === 'acepta-condiciones') {
+        return { ok: false, sinReintento: true, error: 'Tu estudio ha actualizado sus condiciones. Cierra la app y vuelve a abrirla para leerlas y aceptarlas. En este intento no se te ha cobrado nada.' };
+      }
       // El texto del servidor es el bueno: distingue «plan no disponible» de
       // «el estudio no tiene Stripe conectado», y ese matiz importa.
       return {
@@ -136,7 +149,7 @@ export async function iniciarCompra(
       };
     }
     if (!cuerpo?.clientSecret) {
-      return { ok: false, error: 'No hemos podido iniciar el pago. No se te ha cobrado nada.' };
+      return { ok: false, error: 'No hemos podido iniciar el pago. En este intento no se te ha cobrado nada.' };
     }
     const importe = typeof cuerpo.importe === 'number' ? cuerpo.importe : NaN;
     const matricula = typeof cuerpo.matricula === 'number' ? cuerpo.matricula : 0;
@@ -158,7 +171,7 @@ export async function iniciarCompra(
       cuotaFrase: typeof cuerpo.cuotaFrase === 'string' ? cuerpo.cuotaFrase : null,
     };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 
@@ -182,7 +195,9 @@ export async function comprarConBizum(
   aceptaCondiciones?: boolean,
   /** El total que la pantalla está enseñando: si el servidor calcula otro, no abre el pago. */
   totalMostradoCentimos?: number,
-): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number }> {
+  /** El cobro con tarjeta que hay en la hoja: se cierra antes de abrir el de Bizum, que es otro. */
+  pagoAnterior?: string,
+): Promise<{ ok: true } | { ok: false; error: string; totalCentimos?: number; yaPagado?: true }> {
   try {
     const auth = await portalAuthHeader();
     const res = await fetchConCondiciones('/api/stripe/checkout', {
@@ -199,23 +214,28 @@ export async function comprarConBizum(
         codigoDescuento: codigoDescuento || undefined,
         aceptaCondiciones,
         totalMostradoCentimos,
+        ...(pagoAnterior ? { pagoAnterior, abandonaPagoAnterior: true } : {}),
+        paginaDeStripeAnterior: paginaDeStripeAnterior(planId),
       }),
     });
     if (res.status === 401) {
-      return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar y no se te ha cobrado nada.' };
+      return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' };
     }
-    const cuerpo = (await res.json().catch(() => null)) as { url?: string; error?: string; codigo?: string; totalCentimos?: number } | null;
+    const cuerpo = (await res.json().catch(() => null)) as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; pi?: string; totalCentimos?: number } | null;
     if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
     if (!res.ok || !cuerpo?.url) {
+      // El de tarjeta de esta hoja ya está hecho (o haciéndose): a esperar su compra, no a pagar otra vez.
+      const yaPagado = cuerpo?.codigo === 'pago-en-curso' && !!cuerpo.pi && cuerpo.pi === piDeClientSecret(pagoAnterior);
       const totalCentimos = cuerpo?.codigo === 'total-cambiado' && typeof cuerpo.totalCentimos === 'number' ? cuerpo.totalCentimos : undefined;
-      return { ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.', ...(totalCentimos !== undefined ? { totalCentimos } : {}) };
+      return { ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.', ...(totalCentimos !== undefined ? { totalCentimos } : {}), ...(yaPagado ? { yaPagado } : {}) };
     }
+    recordarPaginaDeStripe(planId, cuerpo.paginaDeStripe);
     // Escapa de cualquier contenedor hacia la ventana de nivel superior real
     // — mismo criterio que `handleContratarPlan`/`comprarConBizum` del widget.
     (window.top ?? window).location.href = cuerpo.url;
     return { ok: true };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 
