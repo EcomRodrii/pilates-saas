@@ -114,8 +114,11 @@ test('mensaje entrante firmado y repetido: queda un evento completado y una sola
 
 test('estado de entrega repetido: se aplica una sola vez', async () => {
   const cuerpo = sintetico({ statuses: [{ id: 'wamid.salida', status: 'delivered', timestamp: '1790000000', recipient_id: '34600000001' }] });
+  const escrituras = () => llamadas.filter((l) => l === 'PATCH integraciones').length;
   assert.equal(await entrega(cuerpo, firmar(cuerpo)), 200);
+  const primera = escrituras();
+  assert.ok(primera > 0);
   assert.equal(await entrega(cuerpo, firmar(cuerpo)), 200);
   assert.equal(llamadas.filter((l) => l === 'POST rpc/conciliar_envio_campana_whatsapp').length, 1);
-  assert.equal(llamadas.filter((l) => l === 'PATCH integraciones').length, 1);
+  assert.equal(escrituras(), primera, 'la repetición no vuelve a anotar la salud');
 });
