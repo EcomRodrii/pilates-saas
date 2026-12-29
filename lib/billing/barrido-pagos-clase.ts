@@ -21,7 +21,8 @@
 //     (el `limit` no se queda atascado en las mismas 50 filas).
 //
 // Y borra las intenciones de pago (`intenciones_pago_clase`) que nadie usa hace un mes: a esas alturas su cobro está
-// entregado, cancelado o caducado, y no hace falta seguir guardándolas.
+// entregado, cancelado o caducado, y no hace falta seguir guardándolas. Y los códigos por correo de un pago
+// (`codigos_pago_clase`), al día siguiente: duran diez minutos.
 //
 // La regla es pura (`queHacerEnElBarrido`); aquí, la base y Stripe.
 // Imports relativos: lo importa `lib/inngest/conciliar-cobros.ts`.
@@ -94,6 +95,10 @@ export async function borrarIntencionesViejas(admin: SupabaseClient): Promise<vo
     .or(`turno.is.null,turno_en.lt.${limite}`);
   if (error && !esTablaQueFalta(error)) {
     Sentry.captureMessage('[conciliador] no se pudieron borrar las intenciones de pago viejas', { level: 'warning', tags: { area: 'cobros' }, extra: { detalle: error.message } });
+  }
+  const { error: errCodigos } = await admin.from('codigos_pago_clase').delete().lt('creado_en', new Date(Date.now() - 86_400_000).toISOString());
+  if (errCodigos && !esTablaQueFalta(errCodigos)) {
+    Sentry.captureMessage('[conciliador] no se pudieron borrar los códigos de pago viejos', { level: 'warning', tags: { area: 'cobros' }, extra: { detalle: errCodigos.message } });
   }
 }
 

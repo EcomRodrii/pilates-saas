@@ -1,11 +1,12 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { quienPaga } from './clave-checkout-embebido.ts';
+import { borrarIntencionesViejas } from './barrido-pagos-clase.ts';
 import { plazaDePICancelado } from './cupo-matricula-abandonado.ts';
 import { liberarCupoMatriculaUnaVez } from './matricula-online.ts';
 import { hashToken } from '../whatsapp-chat/enlaces.ts';
 import {
-  arrancarArnes, baseEnMemoria, comoAlumna, fueraDeLocal, rechazadas, reiniciar, resumen, retocar, stripeMockEnMarcha, usarBase,
+  arrancarArnes, baseEnMemoria, comoAlumna, esperarDespues, falsear, falsearDespues, fueraDeLocal, peticiones, rechazadas, reiniciar, resumen, retocar, stripeMockEnMarcha, usarBase,
   type BaseMemoria,
 } from './stripe-mock-arnes.ts';
 
@@ -119,7 +120,7 @@ function escena(conFicha: boolean, { sinTabla = false, rpcs = {} }: { sinTabla?:
   const db = baseEnMemoria({
     studios: [{ id: STUDIO, stripe_account_id: CUENTA, slug: 'estudio-pantallas', nombre: 'Estudio', subscription_status: 'active' }],
     socios: conFicha ? [{ id: SOCIA, studio_id: STUDIO, auth_user_id: 'usr-1', email: CORREO, nombre: 'Persona', borrado_en: null }] : [],
-    planes_tarifa: [plan('suelta', 'PUNTUAL', 15, 1), plan('otra-suelta', 'PUNTUAL', 18, 1), plan('bono-a', 'BONO', 70, 5), plan('bono-b', 'BONO', 120, 10),
+    planes_tarifa: [plan('suelta', 'PUNTUAL', 15, 1), plan('otra-suelta', 'PUNTUAL', 18, 1), plan('bono-a', 'BONO', 70, 5), plan('bono-b', 'BONO', 120, 10), plan('bono-de-una', 'BONO', 15, 1),
       { ...plan('prueba', 'PUNTUAL', 9, 1), es_prueba: true }],
     plan_tipos_clase: [], reservas: [], recibos: [], suscripciones: [], pagos_clase: [], compras_plan_abiertas: [], intenciones_pago_clase: [],
     sesiones: [CLASE, OTRA_CLASE].map((id, i) => ({ id, studio_id: STUDIO, inicio: enDias(3 + i), cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null })),
@@ -961,6 +962,391 @@ test('⚠️ P0 · los dos a la vez, el bono de la lista de espera con su sesió
       }
     }
   }
+});
+
+// ── Sin sesión, desde otro navegador: demuestra con un código por correo que el pago empezado es suyo ──
+const CONTADOR_CAIDO = { data: null, error: { message: 'no contesta' } };
+interface Buzon { to: string; codigo: string; studioId: string }
+/** Con el límite de envíos de verdad (`topeEstricto`) sobre un contador en memoria, y los correos en `buzon`. */
+function escenaConCorreo(conFicha = false, { correo = async () => ({ ok: true }) }: { correo?: () => Promise<{ ok: boolean }> } = {}) {
+  const cuenta = new Map<string, number>();
+  const limites = { caido: false, claves: cuenta };
+  const e = escena(conFicha, { rpcs: {
+    rate_limit_hit: (a) => {
+      if (limites.caido) return CONTADOR_CAIDO;
+      const n = (cuenta.get(String(a.p_key)) ?? 0) + 1;
+      cuenta.set(String(a.p_key), n);
+      return { data: [{ allowed: n <= Number(a.p_max), remaining: Math.max(0, Number(a.p_max) - n), reset_at: new Date(Date.now() + 3_600_000).toISOString() }], error: null };
+    },
+  } });
+  // Lo que la tabla pone sola al insertar.
+  const codigos: Record<string, unknown>[] = [];
+  const push = codigos.push.bind(codigos);
+  codigos.push = (...nuevas) => push(...nuevas.map(f => ({ usado_en: null, creado_en: new Date().toISOString(), ...f })));
+  e.db.tablas.codigos_pago_clase = codigos;
+  process.env.RATE_LIMIT_HMAC_SECRET = 'secreto-de-prueba';
+  comoAlumna(null);
+  const buzon: Buzon[] = [];
+  falsear('lib/emails/codigo-acceso-server.ts', {
+    envioDeCodigosListo: () => true,
+    enviarEmailCodigoAcceso: async (c: Buzon) => { const r = await correo(); if (r.ok) buzon.push(c); return r; },
+  });
+  return { ...e, buzon, limites };
+}
+type EscenaConCorreo = ReturnType<typeof escenaConCorreo>;
+const RUTAS_DE_CODIGO = {
+  codigo: () => import('../../app/api/public/pago-clase/codigo/route.ts'),
+  'codigo/verificar': () => import('../../app/api/public/pago-clase/codigo/verificar/route.ts'),
+};
+/** Lo que contesta, entero: también las cabeceras, que tampoco pueden contar nada ni abrir sesión. */
+async function delCodigo(ruta: keyof typeof RUTAS_DE_CODIGO, cuerpo: Cuerpo, ip = '203.0.113.1') {
+  const { POST } = await RUTAS_DE_CODIGO[ruta]() as unknown as { POST: (r: unknown) => Promise<Response> };
+  const res = await POST(new Peticion(`http://localhost:3001/api/public/pago-clase/${ruta}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ studioId: STUDIO, sesionId: CLASE, correo: CORREO, ...cuerpo }),
+  }));
+  return { status: res.status, json: await res.json() as Record<string, unknown>, cabeceras: Object.fromEntries(res.headers) };
+}
+async function pedirCodigo(e: EscenaConCorreo, cuerpo: Cuerpo = {}, ip?: string) {
+  const r = await delCodigo('codigo', cuerpo, ip);
+  await esperarDespues();
+  assert.deepEqual(fueraDeLocal(), [], 'ningún correo sale de la máquina');
+  return { ...r, reto: r.json.reto as string, codigo: e.buzon.at(-1)?.codigo as string };
+}
+/** Pide el código, lo lee en su buzón y lo escribe. */
+async function billeteDe(e: EscenaConCorreo, cuerpo: Cuerpo = {}): Promise<string> {
+  const { reto, codigo } = await pedirCodigo(e, cuerpo);
+  const r = await delCodigo('codigo/verificar', { ...cuerpo, reto, codigo });
+  assert.equal(r.status, 200, JSON.stringify(r));
+  return r.json.billete as string;
+}
+const enOtroNavegador = { ...invitada, sesionId: CLASE, intentoDePago: OTRO_NAVEGADOR };
+const otroCodigo = (codigo: string) => String((Number(codigo) + 1) % 1_000_000).padStart(6, '0');
+const comoEstan = (e: Escena) => [...e.stripe.cobros.values()].map(c => `${c.id} ${c.status}`);
+
+for (const antes of ['tarjeta', 'Bizum'] as const) for (const ahora of ['tarjeta', 'Bizum'] as const) {
+  test(`⚠️ P0 · código por correo · empezó con ${antes} en otro navegador y sigue aquí con ${ahora} → se cierra aquel y solo queda este; hasta entonces no se toca nada`, { skip: omitir }, async () => {
+    const e = escenaConCorreo();
+    await pagar(antes, e, { ...aqui, sesionId: CLASE });
+    esNeutro(await pagar(ahora, e, enOtroNavegador));
+    const [previo] = comoEstan(e);
+    const llamadas = peticiones().length;
+    const billete = await billeteDe(e);
+    assert.equal(peticiones().length, llamadas, 'pedir el código y ponerlo no hablan con Stripe');
+    assert.deepEqual(comoEstan(e), [previo]);
+    const b = await pagar(ahora, e, { ...enOtroNavegador, billeteDeCorreo: billete });
+    assert.equal(b.status, 200, b.detalle);
+    assert.deepEqual(pagables(e), [ultimo(e, RUTAS[ahora].tipo).id], b.detalle);
+    assert.equal(e.stripe.cobros.size, 2, b.detalle);
+  });
+}
+
+test('código por correo · en una compra normal no se pide ni se manda nada, con el billete o sin él', { skip: omitir }, async () => {
+  for (const via of ['tarjeta', 'Bizum'] as const) {
+    const e = escenaConCorreo();
+    const a = await pagar(via, e, { ...aqui, sesionId: CLASE });
+    assert.equal(a.status, 200, a.detalle);
+    // Y volver a pedirlo desde el mismo navegador, tampoco.
+    assert.equal((await pagar(via, e, { ...aqui, sesionId: CLASE, billeteDeCorreo: 'lo que sea' })).status, 200);
+    assert.deepEqual([e.buzon.length, e.db.tablas.codigos_pago_clase.length], [0, 0]);
+  }
+});
+
+test('⚠️ P0 · código por correo · incorrecto, caducado, ya usado, sin intentos o de una petición que no existe → la misma respuesta y ningún billete', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  const antes = comoEstan(e);
+  const noes: [string, Awaited<ReturnType<typeof delCodigo>>][] = [];
+  const probar = async (caso: string, reto: string, codigo: unknown) => { noes.push([caso, await delCodigo('codigo/verificar', { reto, codigo })]); };
+
+  const uno = await pedirCodigo(e);
+  await probar('incorrecto', uno.reto, otroCodigo(uno.codigo));
+  await probar('sin las seis cifras', uno.reto, uno.codigo.slice(1));
+  await probar('de otra petición', '00000000-0000-4000-8000-000000000000', uno.codigo);
+  await probar('sin la petición', '', uno.codigo);
+  assert.equal((await delCodigo('codigo/verificar', { reto: uno.reto, codigo: uno.codigo })).status, 200, 'el bueno, tras fallar una vez');
+  await probar('repetido', uno.reto, uno.codigo);
+
+  const dos = await pedirCodigo(e);
+  e.db.tablas.codigos_pago_clase.at(-1)!.caduca_en = new Date(Date.now() - 1000).toISOString();
+  await probar('caducado', dos.reto, dos.codigo);
+
+  const tres = await pedirCodigo(e);
+  for (let i = 0; i < 5; i++) await probar(`intento ${i + 1}`, tres.reto, otroCodigo(tres.codigo));
+  await probar('el bueno, sin intentos', tres.reto, tres.codigo);
+
+  const [, primera] = noes[0];
+  assert.equal(primera.status, 400);
+  assert.equal(primera.json.codigo, 'INVALIDO');
+  for (const [caso, r] of noes) assert.deepEqual(r, primera, caso);
+  assert.deepEqual(comoEstan(e), antes);
+});
+
+test('⚠️ P0 · código por correo · ni el código ni su billete valen para otro correo, otra clase u otro estudio', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  const otra = 'otra@example.com';
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  await pagar('Bizum', e, { ...aqui, sesionId: OTRA_CLASE });
+  await pagar('Bizum', e, { ...aqui, socioEmail: otra, sesionId: CLASE });
+  const antes = comoEstan(e);
+  const { reto, codigo } = await pedirCodigo(e);
+  assert.equal(e.buzon[0].to, CORREO, 'va al buzón de ese correo, no a quien lo pide');
+  for (const ajeno of [{ correo: otra }, { sesionId: OTRA_CLASE }, { studioId: 'studio-de-al-lado' }]) {
+    assert.equal((await delCodigo('codigo/verificar', { reto, codigo, ...ajeno })).status, 400, JSON.stringify(ajeno));
+  }
+  const billete = (await delCodigo('codigo/verificar', { reto, codigo })).json.billete as string;
+  const [caduca, firma] = billete.split('.');
+  for (const [caso, cuerpo] of [
+    ['otro correo', { ...enOtroNavegador, socioEmail: otra, billeteDeCorreo: billete }],
+    ['otra clase', { ...enOtroNavegador, sesionId: OTRA_CLASE, billeteDeCorreo: billete }],
+    ['alargado', { ...enOtroNavegador, billeteDeCorreo: `${Number(caduca) + 60_000}.${firma}` }],
+    ['sin firma', { ...enOtroNavegador, billeteDeCorreo: caduca }],
+    ['el código en su lugar', { ...enOtroNavegador, billeteDeCorreo: codigo }],
+  ] as const) for (const via of ['tarjeta', 'Bizum'] as const) {
+    const r = await pagar(via, e, cuerpo);
+    assert.equal(r.json.codigo, 'pago-empezado', `${caso}\n${r.detalle}`);
+  }
+  assert.deepEqual(comoEstan(e), antes);
+  // Caducado, tampoco: diez minutos.
+  const reloj = Date.now;
+  Date.now = () => reloj() + 11 * 60_000;
+  try { esNeutro(await pagar('Bizum', e, { ...enOtroNavegador, billeteDeCorreo: billete })); } finally { Date.now = reloj; }
+  assert.deepEqual(comoEstan(e), antes);
+});
+
+test('⚠️ P0 · código por correo · se contesta lo mismo, y tras las mismas consultas, haya o no un pago con ese correo; solo se manda si lo hay, y no abre sesión', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  const vistas: { status: number; claves: string[]; cabeceras: object; consultas: string[]; enviados: number }[] = [];
+  for (const cuerpo of [{}, { correo: 'nadie@example.com' }, { sesionId: 'ses-que-no-existe' }]) {
+    const desde = e.db.consultas.length;
+    const enviados = e.buzon.length;
+    // Lo de `after` se guarda sin empezarlo: así `consultas` es todo lo que hace antes de contestar, y nada más.
+    const despues: (() => Promise<void>)[] = [];
+    falsear('next/server.js', { after: (f: () => Promise<void>) => { despues.push(f); } });
+    const r = await delCodigo('codigo', cuerpo);
+    const consultas = e.db.consultas.slice(desde);
+    for (const f of despues) await f();
+    assert.match(String(r.json.reto), /^[0-9a-f-]{36}$/);
+    vistas.push({ status: r.status, claves: Object.keys(r.json), cabeceras: r.cabeceras, consultas, enviados: e.buzon.length - enviados });
+  }
+  falsearDespues();
+  assert.deepEqual(vistas.map(v => v.enviados), [1, 0, 0]);
+  assert.deepEqual(vistas[0].consultas, ['rpc rate_limit_hit', 'rpc rate_limit_hit'], 'antes de contestar solo cuenta los topes');
+  for (const v of vistas) assert.deepEqual({ ...v, enviados: 0 }, { ...vistas[0], enviados: 0 });
+  assert.deepEqual(vistas[0].claves, ['ok', 'reto']);
+  // Al comprobarlo, igual: mismas lecturas y escrituras con código guardado y sin él.
+  const { reto } = await pedirCodigo(e);
+  const pasos: string[][] = [];
+  for (const cual of [reto, '00000000-0000-4000-8000-000000000000']) {
+    const desde = e.db.consultas.length;
+    await delCodigo('codigo/verificar', { reto: cual, codigo: '000000' });
+    pasos.push(e.db.consultas.slice(desde).map(c => c.split(' ').slice(0, 2).join(' ')));
+  }
+  assert.deepEqual(pasos[0], pasos[1]);
+  const bueno = await pedirCodigo(e, {}, '203.0.113.2');
+  const r = await delCodigo('codigo/verificar', { reto: bueno.reto, codigo: bueno.codigo });
+  assert.deepEqual(Object.keys(r.json), ['ok', 'billete']);
+  assert.ok(!('set-cookie' in r.cabeceras));
+});
+
+test('⚠️ P0 · código por correo · el mismo código dos veces a la vez da un billete; y a la vez no se pueden probar más de cinco', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  const uno = await pedirCodigo(e);
+  const a = await Promise.all(Array.from({ length: 6 }, () => delCodigo('codigo/verificar', { reto: uno.reto, codigo: uno.codigo })));
+  assert.equal(a.filter(r => r.status === 200).length, 1);
+  // Diez códigos distintos a la vez, el bueno el último: solo se mira uno de los diez, así que no entra.
+  const varios = await pedirCodigo(e);
+  const deGolpe = await Promise.all(Array.from({ length: 10 }, (_, i) => delCodigo('codigo/verificar', {
+    reto: varios.reto, codigo: i < 9 ? String((Number(varios.codigo) + i + 1) % 1_000_000).padStart(6, '0') : varios.codigo,
+  })));
+  assert.deepEqual(deGolpe.map(r => r.status), Array(10).fill(400));
+  const dos = await pedirCodigo(e);
+  for (let tanda = 0; tanda < 6; tanda++) {
+    await Promise.all(Array.from({ length: 10 }, () => delCodigo('codigo/verificar', { reto: dos.reto, codigo: otroCodigo(dos.codigo) })));
+  }
+  assert.equal(e.db.tablas.codigos_pago_clase.at(-1)!.intentos, 5);
+});
+
+test('⚠️ P0 · código por correo · con el billete, tarjeta y Bizum a la vez → nunca dos que se puedan pagar', { skip: omitir }, async () => {
+  for (const [primera, segunda] of [['tarjeta', 'Bizum'], ['Bizum', 'tarjeta']] as const) for (const punto of CRUCES) {
+    const e = escenaConCorreo();
+    await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+    const cuerpo = { ...enOtroNavegador, billeteDeCorreo: await billeteDe(e) };
+    const { tipo } = RUTAS[primera];
+    const yaHabia = e.stripe.cobros.size;
+    let dentro: Awaited<ReturnType<typeof pagar>> | null = null;
+    e.stripe.enMedio = {
+      en: llamada => (punto === 'antes de crear su cobro' ? llamada === (tipo === 'pi' ? 'POST /v1/payment_intents' : 'POST /v1/checkout/sessions')
+        : punto === 'creado y sin anotar' ? llamada === `creado ${tipo}` : llamada === 'GET /v1/checkout/sessions' && e.stripe.cobros.size > yaHabia),
+      hacer: async () => { dentro = await pagar(segunda, e, { ...cuerpo, intentoDePago: undefined }); },
+    };
+    const fuera = await pagar(primera, e, cuerpo);
+    const otra = dentro as Awaited<ReturnType<typeof pagar>> | null;
+    assert.ok(otra, `${primera}, ${punto}: la otra no llegó a entrar`);
+    assert.ok(pagables(e).length <= 1, `${primera}, ${punto}: ${pagables(e).join(' y ')}\n${fuera.detalle}\n${otra.detalle}`);
+    if (pagables(e).length === 0) assert.equal((await pagar(primera, e, cuerpo)).status, 200, `${primera}, ${punto}: al reintentar puede pagar`);
+    assert.equal(pagables(e).length, 1, `${primera}, ${punto}`);
+  }
+});
+
+test('⚠️ código por correo · el proveedor de correo falla o no contesta → se responde igual, el código no queda vivo y el pago sigue como estaba', { skip: omitir }, async () => {
+  for (const correo of [async () => ({ ok: false }), async () => { throw new Error('sin respuesta de persona@example.com'); }]) {
+    const e = escenaConCorreo(false, { correo });
+    await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+    const antes = comoEstan(e);
+    const r = await pedirCodigo(e);
+    assert.deepEqual([r.status, Object.keys(r.json)], [200, ['ok', 'reto']]);
+    assert.equal(e.db.tablas.codigos_pago_clase.length, 0);
+    assert.equal((await delCodigo('codigo/verificar', { reto: r.reto, codigo: '123456' })).status, 400);
+    assert.deepEqual(comoEstan(e), antes);
+  }
+});
+
+test('⚠️ código por correo · límites: por correo e IP, por correo entre todas las IP y clases, y por IP; cuentan igual sin pago; si no se puede contar, no se manda', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  const desde = async (ip: string, veces: number, cuerpo: Cuerpo = {}) => {
+    const r: number[] = [];
+    for (let i = 0; i < veces; i++) r.push((await pedirCodigo(e, cuerpo, ip)).status);
+    return r;
+  };
+  assert.deepEqual(await desde('203.0.113.1', 4), [200, 200, 200, 429], 'desde un sitio, tres');
+  assert.deepEqual(await desde('203.0.113.2', 3), [200, 200, 200], 'desde otro, los que quedan');
+  assert.deepEqual(await desde('203.0.113.3', 1, { sesionId: OTRA_CLASE, correo: ' Persona@Example.com ' }), [429], 'seis por correo, sea cual sea la clase');
+  assert.equal(e.buzon.length, 6);
+  assert.deepEqual(await desde('203.0.113.4', 4, { correo: 'nadie@example.com' }), [200, 200, 200, 429], 'sin pago, igual');
+  assert.deepEqual(await desde('203.0.113.4', 1, { correo: 'na.die+otra@example.com' }), [429], 'el mismo buzón escrito de otra manera gasta el mismo cupo');
+  assert.ok([...e.limites.claves.keys()].every(k => !k.includes('@') && !k.includes('203.0.113')), 'lo que se cuenta no lleva ni el correo ni la IP');
+  // Sin poder contar, ni se manda ni se dice que haya pedido muchos.
+  e.limites.caido = true;
+  assert.deepEqual(await desde('203.0.113.5', 1, { correo: 'otra@example.com' }), [503]);
+  e.limites.caido = false;
+  // Por IP, antes de nada.
+  const nombres: string[] = [];
+  falsear('lib/rate-limit.ts', { enforceRateLimit: async (_: unknown, nombre: string) => { nombres.push(nombre); return Response.json({ error: 'Demasiadas peticiones.' }, { status: 429 }); } });
+  try {
+    assert.deepEqual([(await delCodigo('codigo', {})).status, (await delCodigo('codigo/verificar', {})).status], [429, 429]);
+  } finally { falsear('lib/rate-limit.ts', { enforceRateLimit: async () => null }); }
+  assert.deepEqual(nombres, ['pago-clase-codigo', 'pago-clase-codigo-verificar']);
+  assert.equal(e.buzon.length, 6);
+});
+
+test('⚠️ código por correo · sin una sola dirección o sin pasar el captcha no se manda nada, ni se gasta el cupo de nadie', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  for (const correo of [`Ana<${CORREO}>`, `a@b.com,${CORREO}`, `(x)${CORREO}`, `"x"${CORREO}`, 'persona', '', null, 7]) {
+    assert.equal((await pedirCodigo(e, { correo })).status, 400, String(correo));
+  }
+  const deVerdad = globalThis.fetch;
+  process.env.TURNSTILE_SECRET_KEY = 'clave-de-prueba';
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    if (!String(url).includes('siteverify')) return deVerdad(url as string, init);
+    return Response.json({ success: new URLSearchParams(String(init?.body)).get('response') === 'bueno' });
+  }) as typeof fetch;
+  try {
+    assert.equal((await pedirCodigo(e)).status, 400, 'sin captcha');
+    assert.equal((await pedirCodigo(e, { captcha: 'malo' })).status, 400, 'con uno que no vale');
+    assert.deepEqual([e.buzon.length, e.limites.claves.size], [0, 0]);
+    assert.equal((await pedirCodigo(e, { captcha: 'bueno' })).status, 200);
+    assert.deepEqual([e.buzon.length, e.limites.claves.size], [1, 2]);
+  } finally {
+    globalThis.fetch = deVerdad;
+    delete process.env.TURNSTILE_SECRET_KEY;
+  }
+});
+
+test('⚠️ P0 · código por correo · Stripe no contesta → ni se cierra el que había ni se abre otro; cuando vuelve, el mismo billete sirve', { skip: omitir }, async () => {
+  for (const antes of ['tarjeta', 'Bizum'] as const) for (const ahora of ['tarjeta', 'Bizum'] as const) {
+    const e = escenaConCorreo();
+    await pagar(antes, e, { ...aqui, sesionId: CLASE });
+    const como = comoEstan(e);
+    const cuerpo = { ...enOtroNavegador, billeteDeCorreo: await billeteDe(e) };
+    e.stripe.falla = antes === 'tarjeta' ? /^GET \/v1\/payment_intents\// : /^GET \/v1\/checkout\/sessions\//;
+    const r = await pagar(ahora, e, cuerpo);
+    assert.equal(r.status, 503, r.detalle);
+    assert.deepEqual(comoEstan(e), como, r.detalle);
+    e.stripe.falla = undefined;
+    const b = await pagar(ahora, e, cuerpo);
+    assert.equal(b.status, 200, b.detalle);
+    assert.equal(pagables(e).length, 1, b.detalle);
+  }
+});
+
+test('⚠️ P0 · código por correo · se paga en la otra pantalla mientras pone el código, o justo al cerrarlo → no hay segundo cobro', { skip: omitir }, async () => {
+  for (const antes of ['tarjeta', 'Bizum'] as const) for (const ahora of ['tarjeta', 'Bizum'] as const) for (const cuando of ['mientras', 'al cerrarlo'] as const) {
+    const e = escenaConCorreo();
+    await pagar(antes, e, { ...aqui, sesionId: CLASE });
+    const suyo = ultimo(e, RUTAS[antes].tipo);
+    const seCobra = () => { suyo.status = antes === 'Bizum' ? 'complete' : 'succeeded'; };
+    const cuerpo = { ...enOtroNavegador, billeteDeCorreo: await billeteDe(e) };
+    if (cuando === 'mientras') seCobra();
+    else e.stripe.enMedio = { en: l => /\/(cancel|expire)$/.test(l), hacer: async () => { seCobra(); } };
+    const r = await pagar(ahora, e, cuerpo);
+    assert.equal(r.status, 409, r.detalle);
+    assert.match(String(r.json.codigo), /^(ya-pagado|pago-en-curso)$/, r.detalle);
+    assert.doesNotMatch(String(r.json.error), NO_COBRADO);
+    assert.deepEqual(pagables(e), [], r.detalle);
+  }
+});
+
+test('⚠️ P0 · código por correo · el pago se empezó desde su cuenta → el código no basta: sigue el mismo aviso, y no se toca', { skip: omitir }, async () => {
+  for (const antes of ['tarjeta', 'Bizum'] as const) for (const ahora of ['tarjeta', 'Bizum'] as const) {
+    const e = escenaConCorreo(true);
+    comoAlumna(deSuCuenta);
+    await pagar(antes, e, { ...socia, sesionId: CLASE });
+    comoAlumna(null);
+    const como = comoEstan(e);
+    esNeutro(await pagar(ahora, e, { ...enOtroNavegador, billeteDeCorreo: await billeteDe(e) }));
+    assert.deepEqual(comoEstan(e), como);
+  }
+});
+
+test('⚠️ código por correo · con la sesión de otro correo abierta, paga con este y demuestra que es suyo → sigue aquí; con un tercero, no', { skip: omitir }, async () => {
+  for (const planId of ['suelta', 'bono-de-una']) for (const antes of ['tarjeta', 'Bizum'] as const) {
+    const e = escenaConCorreo();
+    await pagar(antes, e, { ...aqui, sesionId: CLASE });
+    const conOtra = { ...enOtroNavegador, planId };
+    comoAlumna(entrando);
+    const conSuSesion = { authorization: 'Bearer suya' };
+    esNeutro(await pagar('tarjeta', e, conOtra, conSuSesion));
+    const b = await pagar('tarjeta', e, { ...conOtra, billeteDeCorreo: await billeteDe(e) }, conSuSesion);
+    assert.equal(b.status, 200, `${planId}\n${b.detalle}`);
+    assert.deepEqual(pagables(e), [ultimo(e, 'pi').id], b.detalle);
+    // El billete de este correo no sirve para lo que otra persona empezó con el suyo.
+    const otra = escenaConCorreo();
+    await pagar(antes, otra, { ...aqui, sesionId: CLASE });
+    const billete = await billeteDe(otra);
+    await pagar(antes, otra, { ...aqui, socioEmail: 'otra@example.com', sesionId: CLASE, intentoDePago: undefined });
+    comoAlumna(entrando);
+    esNeutro(await pagar('tarjeta', otra, { ...conOtra, socioEmail: 'otra@example.com', billeteDeCorreo: billete }, conSuSesion));
+  }
+});
+
+test('código por correo · la página de Bizum de antes de la tabla, que su fila no conoce → con el código también se cierra', { skip: omitir }, async () => {
+  for (const ahora of ['tarjeta', 'Bizum'] as const) {
+    const e = escenaConCorreo();
+    await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+    for (const f of e.db.tablas.intenciones_pago_clase) f.referencia_stripe = null;
+    esNeutro(await pagar(ahora, e, enOtroNavegador));
+    const b = await pagar(ahora, e, { ...enOtroNavegador, billeteDeCorreo: await billeteDe(e) });
+    assert.equal(b.status, 200, b.detalle);
+    assert.deepEqual(pagables(e), [ultimo(e, RUTAS[ahora].tipo).id], b.detalle);
+  }
+});
+
+test('código por correo · lo que se guarda no lleva ni el correo ni el código, y se borra al día siguiente', { skip: omitir }, async () => {
+  const e = escenaConCorreo();
+  await pagar('Bizum', e, { ...aqui, sesionId: CLASE });
+  const { codigo } = await pedirCodigo(e);
+  const [fila] = e.db.tablas.codigos_pago_clase;
+  assert.doesNotMatch(JSON.stringify(fila), new RegExp(`${CORREO}|"${codigo}"`));
+  const cliente = e.db.cliente as Parameters<typeof borrarIntencionesViejas>[0];
+  await borrarIntencionesViejas(cliente);
+  assert.equal(e.db.tablas.codigos_pago_clase.length, 1);
+  fila.creado_en = new Date(Date.now() - 25 * 3_600_000).toISOString();
+  await borrarIntencionesViejas(cliente);
+  assert.equal(e.db.tablas.codigos_pago_clase.length, 0);
 });
 
 test('⚠️ dos peticiones que reciben de Stripe el MISMO cobro, y la primera pierde el turno: no lo cierra, que es el de la otra', { skip: omitir }, async () => {

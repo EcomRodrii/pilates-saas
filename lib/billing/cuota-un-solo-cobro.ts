@@ -187,7 +187,7 @@ export async function cerrarCobrosAnterioresDeCuota(
     clase?: string | null;
     /** Sin ficha ni correo confirmado, y solo con `clase`: el correo con el que se paga. Mira si hay otra página; no cierra las que no empezó. */
     correoEscrito?: string | null;
-    /** Con `correoEscrito`: las que sí empezó quien paga (`loEmpezo`). Esas se cierran o se dicen como las de quien se identifica. */
+    /** Con `correoEscrito`: las que sí son de quien paga (`esSuCobro`). Esas se cierran o se dicen como las de quien se identifica. */
     laEmpezo?: (s: SesionDeCuota) => boolean;
     /** ¿Se devolvió entero? Una compra sin entregar y ya devuelta no corta la siguiente. */
     devolucion?: (s: SesionDeCuota) => Promise<Devolucion>;

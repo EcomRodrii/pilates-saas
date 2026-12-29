@@ -4,7 +4,7 @@ import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, mirarCobro, soltarIntencion, type AperturaDeIntencion, type RechazoDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
-import { CODIGO_PAGO_SIN_DEMOSTRAR, loEmpezo, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
 import { MENSAJE_PAGO_PREPARANDOSE } from '@/lib/billing/pago-de-clase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
@@ -209,6 +209,8 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     paginaDeStripeAnterior?: string | null;
     /** El valor al azar de este navegador (lib/billing/intento-de-pago.ts): reconoce como suyo el pago que empezó sin cuenta. */
     intentoDePago?: string | null;
+    /** Sin sesión, tras `pago-empezado`: lo que da el código por correo (lib/billing/codigo-pago-clase.ts). */
+    billeteDeCorreo?: string | null;
     /**
      * Pago abierto desde un enlace de WhatsApp (`/whatsapp/pagar/<token>`): el token ata la compra a UNA alumna, UNA clase y UNA
      * tarifa. Sustituye a la sesión de la alumna como prueba de quién es; estudio, clase y plan salen del enlace (si el body trae
@@ -925,7 +927,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   let titular: Titularidad = { ...SIN_DEMOSTRAR, socioId };
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion,
-    soloEstePlan: esCobroDeBono, suelta: !unSoloCobro, clase: body.sesionId ?? null, correoEscrito: socioEmail, laEmpezo: s => loEmpezo(titular, s),
+    soloEstePlan: esCobroDeBono, suelta: !unSoloCobro, clase: body.sesionId ?? null, correoEscrito: socioEmail, laEmpezo: s => esSuCobro(titular, s),
     cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? fichaDeSuSesion,
     emailVerificado: emailConfirmadoDeCuota ?? correoDeSuSesion, cobroActual: sesionActual,
     app: cobrosDeApp(admin, stripe, studio.stripe_account_id!, body.studioId!),

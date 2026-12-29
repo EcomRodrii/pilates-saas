@@ -8,7 +8,7 @@
 // Qué hace, sin tocar el código de producción:
 //   · Carga las rutas de `app/api/**` tal cual (resuelve `@/`, compila TS/TSX con
 //     esbuild) y sustituye SOLO lo que no puede correr fuera de Next: la base de
-//     datos (una en memoria), quién es la alumna, el límite de peticiones y `after()`.
+//     datos (una en memoria), quién es la alumna, el límite de peticiones, el correo con un código y `after()`.
 //   · Todo `new Stripe(...)` del proceso habla con stripe-mock: se fuerza en el
 //     prototipo del SDK (`_getPropsFromConfig`) y, por si acaso, el `fetch` del
 //     cliente reescribe CUALQUIER URL a stripe-mock. Ninguna petición sale a Stripe.
@@ -126,6 +126,7 @@ const SUSTITUIDOS: Record<string, string[]> = {
   'lib/auth-server.ts': ['verificarUsuarioSupabase', 'usuarioSupabaseConPaso', 'verificarSesionStaff'],
   'lib/auth-instructora.ts': ['verificarInstructoraEnEstudio'],
   'lib/rate-limit.ts': ['enforceRateLimit', 'rateLimit'],
+  'lib/emails/codigo-acceso-server.ts': ['enviarEmailCodigoAcceso', 'envioDeCodigosListo'],
   'next/server.js': ['after'],
 };
 
@@ -366,6 +367,13 @@ export async function arrancarArnes(): Promise<void> {
     enforceRateLimit: async () => null,
     rateLimit: async () => ({ allowed: true, remaining: 99, resetAt: Date.now() + 60_000 }),
   });
+  // Lo mismo que contesta el de verdad sin clave de Resend.
+  falsear('lib/emails/codigo-acceso-server.ts', { enviarEmailCodigoAcceso: async () => ({ ok: false, skipped: true }), envioDeCodigosListo: () => false });
+  falsearDespues();
+}
+
+/** `after()`: arranca y se espera con `esperarDespues()`. Aparte, para volver a ponerlo si una prueba lo cambia. */
+export function falsearDespues(): void {
   falsear('next/server.js', {
     after: (tarea: unknown) => {
       const p = typeof tarea === 'function' ? Promise.resolve().then(() => (tarea as () => unknown)()) : Promise.resolve(tarea);

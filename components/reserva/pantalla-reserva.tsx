@@ -818,6 +818,7 @@ export function PantallaReserva({
                 {datosError && (
                   <p role="alert" style={{ color: colorError, fontSize: 13, margin: 0 }}>{datosError}</p>
                 )}
+                {confirmarCorreo}
                 {/* El código no se ha aplicado: se dice aquí, antes de pagar, y el
                     botón ya enseña el precio sin descuento. */}
                 {pago.avisoCodigo && (

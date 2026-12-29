@@ -33,6 +33,11 @@ test('con su correo confirmado puede cerrar lo que se empezó con él, pero no l
   // Con otro correo, o sin saber con cuál (no se ha podido leer): no es suyo.
   assert.equal(esSuCobro({ ...t, correo: 'otra@example.com' }, sinFicha), false);
   for (const correo of [t.correo, '', null]) for (const cobro of [{ id: 'cs_1' }, { id: 'cs_1', customer_email: '', metadata: { socioEmail: '' } }]) assert.equal(esSuCobro({ ...t, correo }, cobro), false);
+  // El que demuestra con un código se suma al de su sesión: valen los dos, y ninguno abre el de una ficha.
+  const conLosDos = { ...SIN_DEMOSTRAR, correo: 'otra@example.com', correoConCodigo: 'persona@example.com' };
+  for (const cobro of [sinFicha, conTarjeta, { id: 'cs_2', customer_email: 'otra@example.com' }]) assert.deepEqual([esSuCobro(conLosDos, cobro), loEmpezo(conLosDos, cobro)], [true, false]);
+  assert.equal(esSuCobro(conLosDos, { id: 'cs_3', customer_email: 'tercera@example.com' }), false);
+  assert.equal(esSuCobro(conLosDos, { ...sinFicha, metadata: { socioId: 's1' } }), false);
   assert.equal(esSuCobro(SIN_DEMOSTRAR, sinFicha), false);
   assert.equal(esSuCobro({ ...SIN_DEMOSTRAR, socioId: 's1' }, sinFicha), false, 'su ficha sola no demuestra un correo');
 });

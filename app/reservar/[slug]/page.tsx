@@ -100,6 +100,7 @@ import { LogoTentare } from '@/components/marca/logo-tentare';
 import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 import { ConfirmarCorreoCuota } from '@/components/reserva/confirmar-correo-cuota';
+import { ConfirmarPagoEmpezado } from '@/components/reserva/confirmar-pago-empezado';
 import { esApple } from '@/lib/student/enlaces-clase';
 import { cuandoCorto } from '@/lib/reservar/ficha-clase';
 import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
@@ -886,6 +887,10 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const [datosError, setDatosError] = useState('');
   // Un bono sin cuenta pide antes el código del correo (lo decide el servidor, `confirma-correo`).
   const [bonoPorConfirmar, setBonoPorConfirmar] = useState(false);
+  // Sin sesión, y ya hay un pago de esta clase con ese correo: puede demostrar con un código que es suyo, y se vuelve a pedir lo
+  // que pidió (tarjeta o Bizum). `billeteDeCorreo` es lo que da ese código: vale para esa clase y ese correo.
+  const [pagoPorConfirmar, setPagoPorConfirmar] = useState<{ sesionId: string; correo: string; bizum: boolean } | null>(null);
+  const billeteDeCorreo = useRef<{ sesionId: string; correo: string; valor: string } | null>(null);
   const [datosCargando, setDatosCargando] = useState(false);
   // "Información adicional" (diseño "Tentare Portal Reservas"): datos de perfil
   // opcionales del checkout sin login — conflicto aprobado ("con migración",
@@ -2222,19 +2227,30 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // sabe que el correo está confirmado— y cuando ya hay un pago empezado con ese correo (o su clase de prueba, en otra clase): si
   // es el de su sesión, demuestra que es suyo y el servidor puede cerrarlo. Si no la hay, lo reconoce este navegador (`intentoDePago`).
   // Desde entonces la lleva siempre: sin ella sería otra persona, con otro cobro y quizá otro total.
+  // Sin sesión de ese correo, lo demuestra el código que se le manda (`ConfirmarPagoEmpezado`), que solo se ofrece entonces.
   async function pedirPagoDeClase(ruta: string, plan: PlanTarifa, correo: string, cuerpo: Record<string, unknown>) {
+    const deEste = { sesionId: String(cuerpo.sesionId), correo: correo.trim().toLowerCase() };
+    const guardado = billeteDeCorreo.current;
+    const billete = guardado?.sesionId === deEste.sesionId && guardado.correo === deEste.correo ? guardado.valor : undefined;
+    setPagoPorConfirmar(null);
     const esSuCorreo = !!usuarioEmail && usuarioEmail.toLowerCase() === correo.trim().toLowerCase();
     let conSesion = (plan.tipo === 'BONO' && !plan.esPrueba) || (esSuCorreo && pagoConSesion.current);
     const pedir = async () => (await fetch(ruta, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(conSesion ? await portalAuthHeader() : {}) },
-      body: JSON.stringify({ ...cuerpo, intentoDePago: intentoDePago() }),
+      body: JSON.stringify({ ...cuerpo, intentoDePago: intentoDePago(), ...(billete ? { billeteDeCorreo: billete } : {}) }),
     })).json();
     for (let espera = 0; ; espera++) {
       let data = await pedir();
       if ((data.codigo === CODIGO_PAGO_SIN_DEMOSTRAR || data.codigo === 'prueba-en-curso') && esSuCorreo && !conSesion) {
         pagoConSesion.current = conSesion = true;
         data = await pedir();
+      }
+      if (data.codigo === CODIGO_PAGO_SIN_DEMOSTRAR && !esSuCorreo) {
+        // Con el código ya puesto y aun así no es suyo (se empezó desde una cuenta), o ha caducado: el texto dice qué hacer, y no se
+        // le pide otro hasta que lo vuelva a intentar.
+        billeteDeCorreo.current = null;
+        if (!billete) setPagoPorConfirmar({ ...deEste, bizum: cuerpo.bizum === true });
       }
       // Otra petición suya lo está preparando ahora mismo (dos toques, otra pestaña): un momento y se vuelve a pedir.
       if (data.codigo !== 'pago-preparandose' || espera >= REINTENTOS_PREPARANDOSE || !vivaRef.current) return data;
@@ -5164,7 +5180,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 matricula={Number(datosPlan.matricula) || 0}
                 fase={loginStep === 'pago' ? 'pago' : 'datos'}
                 loginForm={loginForm}
-                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) { setDatosError(''); setBonoPorConfirmar(false); } }}
+                onChangeLoginForm={patch => { setLoginForm(f => ({ ...f, ...patch })); if (patch.email !== undefined) { setDatosError(''); setBonoPorConfirmar(false); setPagoPorConfirmar(null); } }}
                 datosError={datosError}
                 datosCargando={datosCargando}
                 privacidadAceptada={privacidadAceptada}
@@ -5179,7 +5195,20 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 codigoDescuento={codigoDescuento}
                 onChangeCodigo={setCodigoDescuento}
                 onContinuar={() => { void handleDatosContinuar(); }}
-                confirmarCorreo={bonoPorConfirmar && datosPlan.tipo === 'BONO' && (
+                confirmarCorreo={pagoPorConfirmar?.sesionId === bookingSesionId ? (
+                  <ConfirmarPagoEmpezado
+                    key={`${pagoPorConfirmar.sesionId}:${pagoPorConfirmar.correo}`}
+                    studioId={studio?.id ?? ''}
+                    sesionId={pagoPorConfirmar.sesionId}
+                    correo={pagoPorConfirmar.correo}
+                    radio={R.pillBtnXs}
+                    onConfirmado={valor => {
+                      const { bizum, ...deEste } = pagoPorConfirmar;
+                      billeteDeCorreo.current = { ...deEste, valor };
+                      if (bizum) void handleBizumSinLogin(); else void handleDatosContinuar();
+                    }}
+                  />
+                ) : bonoPorConfirmar && datosPlan.tipo === 'BONO' && (
                   <ConfirmarCorreoCuota
                     planNombre={datosPlan.nombre}
                     correoInicial={loginForm.email}

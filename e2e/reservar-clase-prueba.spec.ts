@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { STRIPE_STUB } from './stripe-stub';
 import { CODIGO_PAGO_SIN_DEMOSTRAR, MENSAJE_PAGO_SIN_DEMOSTRAR } from '../lib/billing/intencion-pago-clase';
 
@@ -207,6 +207,60 @@ for (const [caso, correo, conSesion, codigo, error] of [
     // Y las dos peticiones llevan el mismo número al azar de este navegador.
     expect(pedidos[0].intento).toMatch(/^[0-9a-f-]{36}$/);
     expect(new Set(pedidos.map((p) => p.intento)).size).toBe(1);
+  });
+}
+
+for (const bizum of [false, true]) {
+  test(`⚠️ sin cuenta y ${bizum ? 'con Bizum' : 'con tarjeta'}, un pago de esta clase ya empezado: con el código de su correo sigue aquí; antes no se le pide`, async ({ page }) => {
+    const pagos: { bizum: unknown; billete: unknown }[] = [];
+    const codigos: Record<string, unknown>[] = [];
+    let abreLaPagina = false;
+    const conTarjeta = { status: 200, contentType: 'application/json', body: JSON.stringify({ clientSecret: 'pi_3QeXaMPLe000000000000_secret_ExAmPle0000000000000000', total: 10 }) };
+    // Los últimos `route` mandan.
+    await abrir(page, 'tab=clases&prueba=1');
+    const cobro = (r: Route) => {
+      const c = r.request().postDataJSON() as Record<string, unknown>;
+      // Bizum se elige con el formulario de la tarjeta ya delante.
+      if (bizum && c.bizum !== true) return r.fulfill(conTarjeta);
+      pagos.push({ bizum: c.bizum === true, billete: c.billeteDeCorreo });
+      if (c.billeteDeCorreo === 'billete-de-prueba' && !bizum) return r.fulfill(conTarjeta);
+      if (c.billeteDeCorreo !== 'billete-de-prueba') return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ codigo: CODIGO_PAGO_SIN_DEMOSTRAR, error: MENSAJE_PAGO_SIN_DEMOSTRAR }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: '/pagina-de-stripe' }) });
+    };
+    await page.route('**/api/public/checkout-embebido', cobro);
+    await page.route('**/api/stripe/checkout', cobro);
+    await page.route('**/pagina-de-stripe', (r) => { abreLaPagina = true; return r.fulfill({ status: 200, contentType: 'text/html', body: 'Stripe' }); });
+    await page.route('**/api/public/pago-clase/codigo', (r) => { codigos.push(r.request().postDataJSON()); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, reto: `reto-${codigos.length}` }) }); });
+    await page.route('**/api/public/pago-clase/codigo/verificar', (r) => {
+      const c = r.request().postDataJSON() as Record<string, unknown>;
+      codigos.push(c);
+      return r.fulfill(c.codigo === '048213'
+        ? { status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, billete: 'billete-de-prueba' }) }
+        : { status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Ese código no vale o ha caducado.', codigo: 'INVALIDO' }) });
+    });
+    await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
+    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 30_000 });
+    await rellenarDatos(page);
+    const pedir = page.getByRole('button', { name: 'Mandarme el código' });
+    if (bizum) {
+      const conBizum = page.getByRole('button', { name: /Bizum/ });
+      await expect(conBizum).toBeEnabled({ timeout: 20_000 });
+      await expect(pedir).toHaveCount(0);
+      await conBizum.click();
+    }
+    await expect(page.getByText(MENSAJE_PAGO_SIN_DEMOSTRAR)).toBeVisible({ timeout: 15_000 });
+    expect(codigos).toEqual([]);
+    await pedir.click();
+    const casilla = page.getByLabel(/código de 6 cifras a nueva@example\.com/);
+    await casilla.fill('111111');
+    await expect(page.getByText('Ese código no vale o ha caducado.')).toBeVisible();
+    expect(pagos.length, 'un código que no vale no vuelve a pedir el pago').toBe(1);
+    await casilla.fill('048213');
+    if (bizum) await expect.poll(() => abreLaPagina, { timeout: 20_000 }).toBe(true);
+    else await expect(page.getByRole('button', { name: /Pagar 10 € y reservar/ })).toBeEnabled({ timeout: 20_000 });
+    expect(pagos).toEqual([{ bizum, billete: undefined }, { bizum, billete: 'billete-de-prueba' }]);
+    const deEste = { studioId: S, sesionId: 'ses-r', correo: 'nueva@example.com' };
+    expect(codigos).toEqual([deEste, { ...deEste, reto: 'reto-1', codigo: '111111' }, { ...deEste, reto: 'reto-1', codigo: '048213' }]);
   });
 }
 

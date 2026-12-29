@@ -22,8 +22,10 @@ import { MINUTOS_3DS_ABANDONADO } from './pago-anterior.ts';
 export interface Titularidad {
   /** Su ficha, por su sesión o por un enlace firmado. */
   socioId: string | null;
-  /** El de su sesión, el único confirmado. El que lleve la ficha no cuenta: puede ser una errata del estudio. */
+  /** El de su sesión, confirmado. El que lleve la ficha no cuenta: puede ser una errata del estudio. */
   correo: string | null;
+  /** El que ha demostrado, para esta clase, con el código que le llega. Se suma al de su sesión: puede pagar con otro. */
+  correoConCodigo: string | null;
   /** El hash del valor al azar de este navegador, para esta clase. */
   intento: string | null;
   /** El id de la página de Stripe que tenía abierta: solo se le dio a ella. */
@@ -32,7 +34,7 @@ export interface Titularidad {
   secreto: string | null;
 }
 
-export const SIN_DEMOSTRAR: Titularidad = { socioId: null, correo: null, intento: null, pagina: null, secreto: null };
+export const SIN_DEMOSTRAR: Titularidad = { socioId: null, correo: null, correoConCodigo: null, intento: null, pagina: null, secreto: null };
 
 /** Un cobro de Stripe, con lo que dice de quién lo empezó y con qué correo. Las marcas las pone el servidor al crearlo. */
 export interface CobroDeClase {
@@ -54,8 +56,8 @@ const correoLimpio = (c: string | null | undefined) => c?.trim().toLowerCase() |
 /** Es suyo: se puede cerrar y decirle cómo va. El que se empezó con una ficha es de esa ficha, diga lo que diga el correo. */
 export function esSuCobro(t: Titularidad, cobro: CobroDeClase): boolean {
   if (loEmpezo(t, cobro)) return true;
-  const correo = correoLimpio(t.correo);
-  return !!correo && !cobro.metadata?.socioId && correo === correoLimpio(cobro.metadata?.socioEmail ?? cobro.customer_email);
+  const correo = correoLimpio(cobro.metadata?.socioEmail ?? cobro.customer_email);
+  return !!correo && !cobro.metadata?.socioId && [t.correo, t.correoConCodigo].some(suyo => correoLimpio(suyo) === correo);
 }
 
 /** Cómo está el cobro que tiene la intención. */

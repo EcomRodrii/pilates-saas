@@ -20,7 +20,7 @@ import { claveDePagoDeClase, MENSAJE_PAGO_PREPARANDOSE, type FilaPagoClase } fro
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
 import { anclarCobroDeCompra, cerrarBonoDeSuEspera, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
 import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, soltarIntencion, type AperturaDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
-import { CODIGO_PAGO_SIN_DEMOSTRAR, loEmpezo, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
 import { anclarCobroDePago, anotarMatriculaDePago, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
@@ -244,6 +244,8 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     pagoAnterior?: string | null;
     // El valor al azar de este navegador (lib/billing/intento-de-pago.ts): reconoce como suyo el pago que empezó sin cuenta.
     intentoDePago?: string | null;
+    /** Sin sesión, tras `pago-empezado`: lo que da el código por correo (lib/billing/codigo-pago-clase.ts). */
+    billeteDeCorreo?: string | null;
     /** La página de Stripe que esta pantalla abrió antes para la misma compra (`cs_…`). */
     paginaDeStripeAnterior?: string | null;
     /** Empieza de nuevo: su cobro anterior, a medias en la verificación de su banco, lo deja. El reintento sobre el mismo NO lo manda. */
@@ -718,7 +720,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   const otrosCobrosDeCuota = (cobroActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion: devoluciones.devolucion,
     cuenta: stripeAccount, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: identificada ? emailDeSesion : null, correoEscrito: socioEmail, laEmpezo: s => loEmpezo(titular, s), app: cobros, cobroActual,
+    emailVerificado: identificada ? emailDeSesion : null, correoEscrito: socioEmail, laEmpezo: s => esSuCobro(titular, s), app: cobros, cobroActual,
     soloEstePlan: esCobroDeBono, suelta: !esCobroDeCuota && !esCobroDeBono, clase: body.sesionId ?? esperaDeSesionId,
   });
   // Los bonos que empezó para una lista de espera: con el de esta clase, si la paga; con cualquier otro, si se apunta con este.

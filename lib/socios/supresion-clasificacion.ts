@@ -204,6 +204,11 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261229150000_intenciones_pago_clase.sql',
     detalle: 'Qué cobro de Stripe tiene el derecho a pagar una clase (ids y fechas): evita cobrarla dos veces. `identidad` es un hash de su email o su socio_id, nunca el email. Se borra sola a los 30 días de su último uso (cron `conciliar-cobros-vigilancia`).',
   },
+  codigos_pago_clase: {
+    accion: 'CONSERVAR',
+    documentadaEn: '20261229160000_codigos_pago_clase.sql',
+    detalle: 'Códigos de un solo uso para seguir con un pago de clase ya empezado: ids, fechas y un HMAC con secreto del servidor. Ni el código, ni el correo, ni la ficha. Se borran solos al día siguiente (cron `conciliar-cobros-vigilancia`).',
+  },
   compras_plan_abiertas: {
     accion: 'CONSERVAR',
     documentadaEn: '20261219163000_compras_plan_abiertas.sql',

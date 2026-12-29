@@ -12,6 +12,7 @@ import {
   MENSAJE_PAGO_PREPARANDOSE, MENSAJE_PAGO_SIN_PREPARAR,
 } from '@/lib/billing/pago-de-clase';
 import { quienPaga } from '@/lib/billing/clave-checkout-embebido';
+import { billeteDeCorreoValido } from '@/lib/billing/codigo-pago-clase';
 import { MARCA_LISTA_DE_ESPERA } from '@/lib/billing/compra-plan-abierta';
 import { abandonarPagoDeClase, cerrarPagoDeClaseAbierto, cerrarPagoDeClaseVivo } from '@/lib/billing/pago-de-clase-servidor';
 import { cerrarPaginaDeStripeAnterior } from '@/lib/billing/pago-en-pantalla-servidor';
@@ -21,6 +22,7 @@ import { sesionNoExisteEnStripe } from '@/lib/billing/pago-online-al-cobrar-a-ma
 import { idsDe } from '@/lib/billing/ids-compra';
 import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
 import { escaparLike } from '@/lib/escapar-like';
+import { secretoRateLimit } from '@/lib/rate-limit-core';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La intención de pagar una clase (`intenciones_pago_clase`, migr 20261229150000): la regla está en
@@ -84,7 +86,11 @@ export function hashDelIntento(intento: unknown, studioId: string, sesionId: str
 }
 
 /** Los campos de la petición que demuestran un cobro, sin validar todavía. */
-export interface PruebasDePago { intentoDePago?: unknown; pagoAnterior?: unknown; paginaDeStripeAnterior?: unknown; abandonaPagoAnterior?: unknown }
+export interface PruebasDePago {
+  intentoDePago?: unknown; pagoAnterior?: unknown; paginaDeStripeAnterior?: unknown; abandonaPagoAnterior?: unknown;
+  /** El que da el código por correo (`codigo-pago-clase.ts`): demuestra el correo con el que paga, solo para esta clase. */
+  billeteDeCorreo?: unknown;
+}
 
 const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
@@ -94,7 +100,7 @@ export async function abrirIntencion(admin: SupabaseClient, stripe: Stripe, cuen
   socioId: string | null;
   /** El correo con el que se paga. */
   correo: string | null;
-  /** El de su sesión, si la hay: lo único que demuestra un correo. */
+  /** El de su sesión, si la hay. Cualquier otro solo lo demuestra `pruebas.billeteDeCorreo`. */
   correoDeSesion: string | null;
   /** La petición no trae ficha, pero su sesión tiene una en este estudio: es la misma persona que con ella. */
   fichaDeSesion?: string | null;
@@ -136,6 +142,7 @@ export async function abrirIntencion(admin: SupabaseClient, stripe: Stripe, cuen
   const titular: Titularidad = {
     socioId: suFicha,
     correo: p.correoDeSesion,
+    correoConCodigo: billeteDeCorreoValido(p.pruebas.billeteDeCorreo, p, secretoRateLimit(process.env)) ? p.correo : null,
     intento: hashDelIntento(p.pruebas.intentoDePago, p.studioId, p.sesionId),
     pagina: pagina?.startsWith('cs_') ? pagina : null,
     secreto: texto(p.pruebas.pagoAnterior),
