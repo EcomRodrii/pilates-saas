@@ -9,3 +9,12 @@ const PILOTO_METODO_DE_PAGO = new Set([
 export function esPilotoMetodoDePago(studioId: string | null | undefined): boolean {
   return !!studioId && PILOTO_METODO_DE_PAGO.has(studioId);
 }
+
+const PILOTO_FICHA_MOVIL = new Set([
+  'studio-1', // Pilates Boutique
+]);
+
+/** En el teléfono, la ficha del cliente pone «Reservar» y «WhatsApp» (o «Llamar») bajo el nombre. */
+export function esPilotoFichaMovil(studioId: string | null | undefined): boolean {
+  return !!studioId && PILOTO_FICHA_MOVIL.has(studioId);
+}

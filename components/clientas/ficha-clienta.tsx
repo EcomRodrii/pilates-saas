@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import Link from 'next/link';
@@ -105,6 +105,7 @@ import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-com
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 import { enTelefono } from '@/lib/gestion/direcciones';
+import { esPilotoFichaMovil } from '@/lib/pilotos';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -218,6 +219,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 }) {
   const rol = useRol();
   const panelNuevo = usePanelNuevo();
+  const telefono = useSyncExternalStore(() => () => {}, enTelefono, () => false);
   const [mesesAsistencia, setMesesAsistencia] = useState<6 | 12>(6);
   // Sin esto, una instructora veía «Cobrar» y «Cancelar suscripción»: botones que
   // desde la 0112 la base de datos rechaza. Enseñar un botón que no funciona es
@@ -1224,6 +1226,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   );
   const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
   const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  // Piloto (solo cambio visual): en el teléfono, lo de cada día bajo el nombre. No depende de ni toca permisos o cobros.
+  const accionesArriba = telefono && esPilotoFichaMovil(studio?.id);
+  const reservarArriba = accionesArriba && reservaPermitida && socio.activo !== false;
+  const whatsappArriba = accionesArriba && !!waHref;
+  const llamarArriba = accionesArriba && !waHref && !!telefonoLimpio;
+
   const resumenNuevo = (
     // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
     <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
@@ -1240,6 +1248,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               </span>
             )}
           </div>
+          {(reservarArriba || whatsappArriba || llamarArriba) && (
+            <div data-testid="acciones-ficha-movil" className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+              {reservarArriba && <AccionGrande icono={CalendarPlus} primaria onClick={() => setShowReservar(true)}>Reservar</AccionGrande>}
+              {whatsappArriba && <AccionGrande icono={MessageCircle} href={waHref} externo onClick={() => setContactoEnCurso('WHATSAPP')}>WhatsApp</AccionGrande>}
+              {llamarArriba && <AccionGrande icono={Phone} href={`tel:${telefonoLimpio}`} onClick={() => setContactoEnCurso('LLAMADA')}>Llamar</AccionGrande>}
+            </div>
+          )}
           <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
         </div>
         {alertas.length > 0 && (
@@ -1309,8 +1324,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           contacto={{
             email: socio.email || null,
             telefono: socio.telefono ? telefonoLegible(socio.telefono) : null,
-            waHref,
-            telHref: telefonoLimpio ? `tel:${telefonoLimpio}` : null,
+            waHref: whatsappArriba ? null : waHref,
+            telHref: telefonoLimpio && !llamarArriba ? `tel:${telefonoLimpio}` : null,
             onWhatsApp: () => setContactoEnCurso('WHATSAPP'),
             onLlamar: () => setContactoEnCurso('LLAMADA'),
             lineas: [
