@@ -293,6 +293,18 @@ test.describe('Apariencia de tu app', () => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     // Con una sesión del portal abierta en este navegador: la muestra no la toca.
     await conAlumna(page);
+    // Lo que escribe LA VISTA PREVIA: es del mismo origen que el panel y comparte con él `sessionStorage`,
+    // así que contar sus claves contaría también las del panel.
+    await page.addInitScript(() => {
+      if (!location.search.includes('vista=tus-datos')) return;
+      const escrito: string[] = [];
+      (window as unknown as { escritoEnSesion: string[] }).escritoEnSesion = escrito;
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (clave: string, valor: string) {
+        if (this === window.sessionStorage) escrito.push(clave);
+        original.call(this, clave, valor);
+      };
+    });
     const deLaSesion: string[] = [];
     page.on('request', (req) => {
       if (req.url().includes('/auth/v1/user') && req.frame().url().includes('vista=tus-datos')) deLaSesion.push(req.url());
@@ -312,7 +324,7 @@ test.describe('Apariencia de tu app', () => {
     await expect(marco.getByText('Has entrado como cliente@ejemplo.com.', { exact: false })).toBeVisible();
     expect(deLaSesion).toEqual([]);
     const iframe = page.frames().find((f) => f.url().includes('vista=tus-datos'));
-    expect(await iframe!.evaluate(() => Object.keys(sessionStorage).length)).toBe(0);
+    expect(await iframe!.evaluate(() => (window as unknown as { escritoEnSesion?: string[] }).escritoEnSesion)).toEqual([]);
   });
 
   test('el modo solo mirar no usa la sesión de cliente ni resuelve una ficha', async ({ page }) => {
