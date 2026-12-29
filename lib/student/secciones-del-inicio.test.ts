@@ -57,7 +57,7 @@ test('el editor canónico conserva las dos ramas de contenido y los ajustes solo
   assert.match(app, /seccionDe\(params\.get\('seccion'\)\)/);
   assert.match(app, /const contenidoNuevo = useInterruptor\('miWebNueva', studio\?\.id\)/);
   assert.match(app, /if \(s === 'inicio'\) setInicioVisitado\(true\)/);
-  assert.match(app, /inicioVisitado && \(\s*<div hidden=\{seccion !== 'inicio'\}[^>]*>\s*<SeccionesDelInicio \/>\s*\{contenidoNuevo \? <ContenidoDeTuApp enEditor onPendiente=\{setContenidoPendiente\} \/> : <TabDescubre \/>\}/);
+  assert.match(app, /inicioVisitado && \(\s*<div hidden=\{seccion !== 'inicio'\}[^>]*>\s*<SeccionesDelInicio \/>\s*\{contenidoNuevo \? <ContenidoDeTuApp enEditor onPendiente=\{setContenidoPendiente\} onVista=\{setContenidoVista\} \/> : <TabDescubre \/>\}/);
   const pantalla = leer('components/configuracion/contenido-app/secciones-del-inicio.tsx');
   assert.match(pantalla, /rol !== 'PROPIETARIO'/);
   assert.match(pantalla, /!dataLoaded \|\| !studio\) return null/);
