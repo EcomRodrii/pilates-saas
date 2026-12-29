@@ -37,13 +37,12 @@ export function CompartirClase({ clase, socioId }: { clase: ClaseCompartida; soc
     <button
       type="button"
       // Redondo y suelto sobre la foto, como el corazón de al lado: crece en las dos direcciones.
-      className="tap tap--icono"
+      className="tap tap--icono ficha-barra__boton"
       onClick={() => void alPulsar()}
       aria-label={hayHoja ? 'Compartir esta clase' : 'Copiar el enlace de esta clase'}
       data-testid="compartir-clase"
-      style={{ width: 34, height: 34, border: 'none', borderRadius: 999, background: 'rgba(250,249,245,.92)', color: 'var(--on-dark-tinta)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
     >
-      <Icono nombre="compartir" tamano={18} />
+      <Icono nombre="compartir" tamano={21} grosor={1.8} />
     </button>
   );
 }

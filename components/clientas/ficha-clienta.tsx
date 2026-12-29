@@ -242,6 +242,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const { user } = useAuth();
 
   const {
+    dataLoaded,
     studio,
     socios, suscripciones, planesTarifa, recibos, reservas, sesiones, plazasFijas,
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
@@ -603,6 +604,29 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     const destino = url.pathname + url.search;
     if (destino !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', destino);
   }, [activeTab, modo]);
+
+  // `?accion=` (desde la ficha de Manager): abre la ventana de siempre, con sus permisos; solo abre, no cambia nada.
+  // Se espera a que esté cargado lo que la ventana mira, y se quita de la URL para que recargar no la reabra.
+  const { puede: puedeMembresia, abrirAsignar, abrirPausa, abrirBaja } = membresia;
+  const puedeAccion = {
+    plan: puedeMembresia.cambiar || (puedeMembresia.asignar && !resumen.suscripcion),
+    pausar: puedeMembresia.pausar && !puedeMembresia.pausarApagado,
+    baja: puedeMembresia.darDeBaja,
+  };
+  const listo = modo === 'pagina' && dataLoaded && !!socio;
+  const { plan: puedePlan, pausar: puedePausar, baja: puedeBaja } = puedeAccion;
+  useEffect(() => {
+    if (!listo) return;
+    const url = new URL(window.location.href);
+    const accion = url.searchParams.get('accion');
+    const abrir = accion === 'plan' && puedePlan ? abrirAsignar
+      : accion === 'pausar' && puedePausar ? abrirPausa
+        : accion === 'baja' && puedeBaja ? abrirBaja : null;
+    if (!abrir) return;
+    url.searchParams.delete('accion');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search);
+    abrir();
+  }, [listo, puedePlan, puedePausar, puedeBaja, abrirAsignar, abrirPausa, abrirBaja]);
 
   if (!socio) {
     return (

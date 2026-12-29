@@ -1,4 +1,4 @@
-// `compras_invitada` y `anonimizar_socio_con_pendientes` (migr 20261229140000), contra Postgres de verdad
+// `compras_invitada` y `anonimizar_socio_con_pendientes` (migr 20261229170000), contra Postgres de verdad
 // (job `calidad-rls`): solo el servidor las toca, y una compra solo está entregada si su recibo tiene ficha.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

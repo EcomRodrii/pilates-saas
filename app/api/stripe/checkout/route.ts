@@ -4,7 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
-import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
+import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, mirarCobro, soltarIntencion, type AperturaDeIntencion, type RechazoDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
+import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
+import { MENSAJE_PAGO_PREPARANDOSE } from '@/lib/billing/pago-de-clase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
@@ -76,6 +78,7 @@ import { vidaDelCobroDeLaCajaEnElRecibo } from '@/lib/pos/cobro-del-estudio';
 import { MENSAJE_PAGO_ONLINE_CON_COBRO_DE_LA_CAJA } from '@/lib/pos/referencia-cobro-recibo';
 import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { cerrarPaginaDeStripeAnterior, cerrarTarjetaAntesDeOtroCanal, revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
@@ -124,6 +127,16 @@ async function mensajeDeClasePagadaPorSesion(
 }
 
 export async function POST(req: NextRequest) {
+  // El turno de la clase que se paga se suelta acabe como acabe: la petición tiene muchas salidas.
+  const turno: { soltar: (() => Promise<void>) | null } = { soltar: null };
+  try {
+    return await cobrar(req, turno);
+  } finally {
+    await turno.soltar?.();
+  }
+}
+
+async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) | null }): Promise<Response> {
   const limited = await enforceRateLimit(req, 'stripe-checkout', { max: 10, windowSeconds: 60 });
   if (limited) return limited;
 
@@ -190,6 +203,15 @@ export async function POST(req: NextRequest) {
     // y hay que reservarla al confirmar el pago, igual que ya hace
     // /api/public/checkout-embebido.
     sesionId?: string;
+    /** El cobro con tarjeta que la pantalla ya había empezado para esta clase (client_secret), y si lo deja por este. */
+    pagoAnterior?: string | null;
+    abandonaPagoAnterior?: boolean;
+    /** La página de Stripe que esta pantalla abrió antes para la misma compra (`cs_…`). */
+    paginaDeStripeAnterior?: string | null;
+    /** El valor al azar de este navegador (lib/billing/intento-de-pago.ts): reconoce como suyo el pago que empezó sin cuenta. */
+    intentoDePago?: string | null;
+    /** Sin sesión, tras `pago-empezado`: lo que da el código por correo (lib/billing/codigo-pago-clase.ts). */
+    billeteDeCorreo?: string | null;
     /**
      * Pago abierto desde un enlace de WhatsApp (`/whatsapp/pagar/<token>`): el token ata la compra a UNA alumna, UNA clase y UNA
      * tarifa. Sustituye a la sesión de la alumna como prueba de quién es; estudio, clase y plan salen del enlace (si el body trae
@@ -224,7 +246,7 @@ export async function POST(req: NextRequest) {
     const r = await resolverEnlacePago(admin, body.whatsappPagoToken);
     if (!r.ok) {
       return conCorsWidget(req, NextResponse.json(
-        { error: r.motivo === 'caducado' ? 'Este enlace ha caducado. Pídelo de nuevo en WhatsApp: no se te ha cobrado nada.' : 'Este enlace no es válido. No se te ha cobrado nada.' },
+        { error: r.motivo === 'caducado' ? 'Este enlace ha caducado. Pídelo de nuevo en WhatsApp: en este intento no se te ha cobrado nada.' : 'Este enlace no es válido. En este intento no se te ha cobrado nada.' },
         { status: r.motivo === 'caducado' ? 410 : 404 },
       ));
     }
@@ -232,7 +254,7 @@ export async function POST(req: NextRequest) {
     // Nada del body decide a quién se cobra ni qué: o coincide con el enlace o se rechaza.
     if ((body.studioId && body.studioId !== enlaceWhatsapp.studioId) || (body.planId && body.planId !== enlaceWhatsapp.planId)
       || (body.sesionId && body.sesionId !== enlaceWhatsapp.sesionId) || body.reciboId || body.modo === 'incrustado') {
-      return conCorsWidget(req, NextResponse.json({ error: 'Este enlace no corresponde a ese pago. No se te ha cobrado nada.' }, { status: 403 }));
+      return conCorsWidget(req, NextResponse.json({ error: 'Este enlace no corresponde a ese pago. En este intento no se te ha cobrado nada.' }, { status: 403 }));
     }
     body.studioId = enlaceWhatsapp.studioId;
     body.planId = enlaceWhatsapp.planId;
@@ -244,6 +266,12 @@ export async function POST(req: NextRequest) {
   if (!body?.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Falta el estudio' }, { status: 400 }));
   }
+  // Probó con tarjeta en esta pantalla y ahora paga con Bizum: si aquel cobro se hizo, o no se sabe, no se abre otro.
+  const enPantalla = body.reciboId ? null : await revisarPagoEnPantalla(admin, stripe, body);
+  if (enPantalla) return conCorsWidget(req, NextResponse.json(enPantalla.cuerpo, { status: enPantalla.status }));
+  // Y si ya había abierto esta misma página de Stripe y volvió: aquella se cierra antes de abrir otra.
+  const paginaAnterior = body.reciboId ? null : await cerrarPaginaDeStripeAnterior(admin, stripe, body);
+  if (paginaAnterior) return conCorsWidget(req, NextResponse.json(paginaAnterior.cuerpo, { status: paginaAnterior.status }));
 
   // Con el modo de prueba activado, por aquí no sale dinero real.
   const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
@@ -252,7 +280,7 @@ export async function POST(req: NextRequest) {
   // P16: el checkout incrustado se monta en el navegador con la publicable: las dos claves del mismo modo.
   if (incrustado && !comprobarParDeClaves().ok) {
     console.error('[stripe/checkout]', (comprobarParDeClaves() as { motivo?: string }).motivo);
-    return conCorsWidget(req, NextResponse.json({ error: 'El pago no está disponible ahora mismo. No se te ha cobrado nada.' }, { status: 503 }));
+    return conCorsWidget(req, NextResponse.json({ error: 'El pago no está disponible ahora mismo. En este intento no se te ha cobrado nada.' }, { status: 503 }));
   }
   // El incrustado es solo para pagar un recibo que ya existe: una compra de plan
   // incrustada va por /api/public/checkout-embebido (Payment Element).
@@ -350,6 +378,9 @@ export async function POST(req: NextRequest) {
   const metadata: Record<string, string> = { studioId: body.studioId };
   /** El correo de una invitada que ha confirmado que es suyo, para su cuota. */
   let emailConfirmadoDeCuota: string | null = null;
+  // Lo mismo pagando una clase sin ficha: el correo de su sesión, si es con el que paga, y la ficha que tenga.
+  let correoDeSuSesion: string | null = null;
+  let fichaDeSuSesion: string | null = null;
   let volverAMirarSusCuotas: (() => ReturnType<typeof cobroCuotaOnline>) | null = null;
   // Lo que el formulario puede cambiar sin ser otro intento (teléfono, sitio, la
   // pestaña del widget, el `?ref=`…). NO va al crear la sesión: con la misma clave
@@ -477,7 +508,7 @@ export async function POST(req: NextRequest) {
     if (incrustado && !pagadorVerificado) {
       return conCorsWidget(req, haySesion
         ? NextResponse.json({ error: 'Este recibo no es tuyo.' }, { status: 403 })
-        : NextResponse.json({ error: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.' }, { status: 401 }));
+        : NextResponse.json({ error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' }, { status: 401 }));
     }
     // ¿Es el recibo de una CUOTA? `entrega_tipo` se escribe DESPUÉS de cobrar,
     // así que un pendiente casi nunca lo trae y se mira el plan de su
@@ -583,11 +614,20 @@ export async function POST(req: NextRequest) {
         return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
       }
     }
+    // Sin ficha en la petición, la sesión puede demostrar que el correo con el que paga la clase es suyo: entonces manda en sus
+    // pagos, y con la ficha que tenga, que es con la que el canal de la tarjeta le abre los suyos.
+    if (!socioId && body.sesionId && socioEmail && req.headers.get('authorization')) {
+      const usuario = await verificarUsuarioSupabase(req);
+      if (usuario && usuario.email.toLowerCase() === socioEmail) {
+        correoDeSuSesion = socioEmail;
+        fichaDeSuSesion = await socioAutenticado(usuario.userId, body.studioId);
+      }
+    }
     // Gemelo de checkout-embebido: un bono ya cobrado y sin entregar se dice antes que nada de lo que daría otra
     // respuesta (código, plaza, cupo o matrícula). La web no confirma plazas con un `pi` ajeno: solo recibe el aviso.
     if ((socioId || emailConfirmadoDeCuota) && plan.tipo === 'BONO') {
       const pagado = await bonoYaPagadoSinEntregar(admin, stripe, {
-        studioId: body.studioId, planId: body.planId, socioId, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
+        studioId: body.studioId, planId: body.planId, socioId: socioId ?? fichaDeSuSesion, emailVerificado: emailConfirmadoDeCuota, sesionClaseId: null,
       });
       if (pagado) return conCorsWidget(req, NextResponse.json(pagado.cuerpo, { status: pagado.status }));
     }
@@ -595,11 +635,14 @@ export async function POST(req: NextRequest) {
     const rechazoPrueba = await rechazoCompraPrueba(admin, {
       studioId: body.studioId, plan: { es_prueba: plan.es_prueba, precio: plan.precio },
       socioId, email: socioEmail, sesionId: body.sesionId,
+      ficha: fichaDeSuSesion, correoDeSesion: emailConfirmadoDeCuota ?? correoDeSuSesion,
       // P07: una prueba abandonada en OTRA clase se cierra en Stripe (no bloquea); solo bloquea si se está pagando.
       cerrarPagoAbierto: async (pagoClaseId: string) => {
         const { data: est } = await admin.from('studios').select('stripe_account_id').eq('id', body.studioId!).maybeSingle();
         const cuenta = (est?.stripe_account_id as string | null | undefined) ?? null;
-        return cuenta ? cerrarPagoDeClaseAbierto(admin, stripe, cuenta, body.studioId!, pagoClaseId) : 'no-se-sabe';
+        return cuenta ? cerrarPruebaDeOtraClase(admin, stripe, cuenta, {
+          studioId: body.studioId!, pagoClaseId, socioId: socioId ?? fichaDeSuSesion, correoDeSesion: emailConfirmadoDeCuota ?? correoDeSuSesion, intentoDePago: body.intentoDePago,
+        }) : 'no-se-sabe';
       },
     });
     if (rechazoPrueba) {
@@ -677,7 +720,7 @@ export async function POST(req: NextRequest) {
       if (!resultado.ok || dejaMuyBajo) {
         const motivo = resultado.ok ? 'no se puede aplicar a una primera cuota con parte proporcional tan baja' : resultado.motivo;
         return conCorsWidget(req, NextResponse.json(
-          { error: `${motivo}. Quita el código para pagar sin descuento: no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
+          { error: `${motivo}. Quita el código para pagar sin descuento: en este intento no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
           { status: 409 },
         ));
       }
@@ -744,7 +787,7 @@ export async function POST(req: NextRequest) {
       if (ventana) return conCorsWidget(req, NextResponse.json({ error: ventana.error, codigo: ventana.codigo }, { status: 409 }));
       // I-040: lo que caduca antes del día de la clase no se cobra para ella. Antes de reservar nada (cupo, matrícula).
       if (caducaAntesDeLaClase({ tipo: plan.tipo as string, validezDias: plan.validez_dias as number | null }, sesion.inicio as string)) {
-        return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. No te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
+        return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. En este intento no te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
       }
       // Fase A (P06): una clase con precio propio distinto de su tarifa no se vende online.
       const precioPuntual = sesion.precio_puntual as number | null;
@@ -753,7 +796,7 @@ export async function POST(req: NextRequest) {
         const planesEstudio = await hidratarTiposDePlanes(admin as never, body.studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));
         if (tienePrecioEspecial(precioPuntual, planDeClaseSuelta(planesEstudio, (sesion.tipo_clase_id as string | null) ?? null))) {
           return conCorsWidget(req, NextResponse.json(
-            { error: 'Esta clase tiene un precio especial: resérvala en el estudio. No te hemos cobrado nada.', codigo: 'precio-especial' },
+            { error: 'Esta clase tiene un precio especial: resérvala en el estudio. En este intento no te hemos cobrado nada.', codigo: 'precio-especial' },
             { status: 409 },
           ));
         }
@@ -874,22 +917,49 @@ export async function POST(req: NextRequest) {
   // Sin sesión queda fuera: un correo escrito sin más dejaría caducar el pago de otra persona.
   const esCobroDeBono = !body.reciboId && !!body.planId && !!(socioId || emailConfirmadoDeCuota) && tipoPlanCobrado === 'BONO';
   const unSoloCobro = esCobroDeCuota || esCobroDeBono;
+  // La clase suelta, igual (29-dic-2026), pero solo al final: ya creada la sesión, se cierra lo que abriera en otro
+  // dispositivo u otra pestaña. Sin cuenta, un correo escrito no demuestra que sea suya: solo se mira.
   // Una compra anterior devuelta entera no cuenta como pagada; si no se puede confirmar, no se abre otra ni se afirma nada.
   const devoluciones = vigiaDeDevoluciones(stripe, studio.stripe_account_id!);
   const { devolucion } = devoluciones;
   const sinComprobar = () => (devoluciones.sinConfirmar() ? MENSAJE_DEVOLUCION_SIN_CONFIRMAR : MENSAJE_SESION_PREVIA_SIN_COMPROBAR);
+  // Sin clase no hay intención (más abajo): la compra de un plan se casa solo con quien tiene ficha o correo confirmado.
+  const identificada = !!(socioId || emailConfirmadoDeCuota || correoDeSuSesion);
+  let titular: Titularidad = { ...SIN_DEMOSTRAR, socioId };
   const otrosCobrosDeCuota = (sesionActual: string | null) => cerrarCobrosAnterioresDeCuota(stripe.checkout.sessions, admin, {
     devolucion,
-    soloEstePlan: esCobroDeBono,
-    cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? null,
-    emailVerificado: emailConfirmadoDeCuota, cobroActual: sesionActual,
+    soloEstePlan: esCobroDeBono, suelta: !unSoloCobro, clase: body.sesionId ?? null, correoEscrito: socioEmail, laEmpezo: s => esSuCobro(titular, s),
+    cuenta: studio.stripe_account_id!, studioId: body.studioId!, planId: body.planId!, socioId: socioId ?? fichaDeSuSesion,
+    emailVerificado: emailConfirmadoDeCuota ?? correoDeSuSesion, cobroActual: sesionActual,
     app: cobrosDeApp(admin, stripe, studio.stripe_account_id!, body.studioId!),
   });
-  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'no-se-sabe') => conCorsWidget(req, previo === 'ya-pagada'
+  const respuestaCuotaSinCobro = (previo: 'ya-pagada' | 'ajena' | 'no-se-sabe') => conCorsWidget(req, previo === 'ajena'
+    ? NextResponse.json({ error: MENSAJE_PAGO_SIN_DEMOSTRAR, codigo: CODIGO_PAGO_SIN_DEMOSTRAR }, { status: 409 })
+    : previo === 'ya-pagada'
     ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
     : NextResponse.json({ error: sinComprobar() }, { status: 503 }));
   if (unSoloCobro) {
     const previo = await otrosCobrosDeCuota(null);
+    if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
+  }
+
+  // ── Un solo cobro de esta clase para esta persona, sea cual sea el canal ──
+  // Antes de retener nada: el turno (dos peticiones a la vez no abren uno cada una) y el cobro que ya tuviera, que solo se
+  // cierra —más abajo, justo antes de abrir este— si demuestra que es suyo. Ver lib/billing/intencion-pago-clase-servidor.ts.
+  const rechazoDePago = (r: RechazoDeIntencion) =>
+    conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.pi ? { pi: r.pi } : {}) }, { status: r.status }));
+  let abierta: Extract<AperturaDeIntencion, { tipo: 'abierta' }> | null = null;
+  if (!body.reciboId && body.sesionId) {
+    const r = await abrirIntencion(admin, stripe, studio.stripe_account_id, {
+      studioId: body.studioId, sesionId: body.sesionId, socioId, correo: socioEmail, canal: 'pagina', pruebas: body,
+      correoDeSesion: emailConfirmadoDeCuota ?? correoDeSuSesion, fichaDeSesion: fichaDeSuSesion,
+    });
+    if (r.tipo === 'rechazo') return rechazoDePago(r);
+    abierta = r;
+    titular = r.titular;
+    turno.soltar = () => soltarIntencion(admin, r.intencion);
+    // La página de Stripe que esa fila no conozca (de antes de la tabla).
+    const previo = identificada ? 'libre' : await otrosCobrosDeCuota(null);
     if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
   }
 
@@ -932,7 +1002,7 @@ export async function POST(req: NextRequest) {
       await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
     }
     return conCorsWidget(req, NextResponse.json({
-      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
+      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. En este intento no se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
       codigo: 'total-cambiado', totalCentimos,
     }, { status: 409 }));
   }
@@ -1034,11 +1104,12 @@ export async function POST(req: NextRequest) {
   const peticionCheckout: PeticionCheckout = { modo: incrustado ? 'incrustado' : 'hospedado', pagadorVerificado: !!body.reciboId && pagadorVerificado };
   // Lo que se devuelve de una sesión: el enlace, o lo que monta la app.
   const responderSesion = (sesion: Stripe.Checkout.Session) => {
-    if (!incrustado) return conCorsWidget(req, NextResponse.json({ url: sesion.url }));
+    // `paginaDeStripe`: la pantalla lo guarda y, si vuelve y paga de otra forma, demuestra que esta página es suya.
+    if (!incrustado) return conCorsWidget(req, NextResponse.json({ url: sesion.url, ...(body.reciboId ? {} : { paginaDeStripe: sesion.id }) }));
     const r = respuestaIncrustada(sesion);
     return conCorsWidget(req, r
       ? NextResponse.json(r)
-      : NextResponse.json({ error: 'No se pudo iniciar el cobro. Inténtalo de nuevo: no se te ha cobrado nada.' }, { status: 500 }));
+      : NextResponse.json({ error: 'No se pudo iniciar el cobro. Inténtalo de nuevo: en este intento no se te ha cobrado nada.' }, { status: 500 }));
   };
   // Un solo «ahora» para la clave y el `expires_at` de la incrustada: los dos salen
   // del mismo minuto, y así dos peticiones del mismo intento mandan lo mismo.
@@ -1095,6 +1166,19 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Esta sesión es OTRO cobro para la misma compra. El de tarjeta que tenga abierto (rechazado, o a medias en su banco) se
+  // cierra antes: si no, se podrían completar los dos. No antes de aquí: lo que se rechaza arriba la deja con el suyo intacto.
+  if (!body.reciboId) {
+    const anterior = await abierta?.cerrarAnterior();
+    const tarjeta = anterior ? null : await cerrarTarjetaAntesDeOtroCanal(admin, stripe, studio.stripe_account_id, body, { socioId, email: socioEmail, titular, ficha: fichaDeSuSesion });
+    if (tarjeta || anterior) {
+      if (cupoMatriculaReservado) {
+        await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+      }
+      return anterior ? rechazoDePago(anterior) : conCorsWidget(req, NextResponse.json(tarjeta!.cuerpo, { status: tarjeta!.status }));
+    }
+  }
+
   // Plan con ficha y sin correo en la petición: el de su sesión o, con enlace de WhatsApp (que no tiene), el de la
   // ficha. La sesión nace con ese correo y la búsqueda de sus pagos lo encuentra.
   let correoDelPago = socioEmail;
@@ -1113,6 +1197,9 @@ export async function POST(req: NextRequest) {
   // `lib/billing/clave-checkout-embebido.ts`. Devuelve null sin identidad
   // (endpoint semipúblico, el email no está garantizado): en ese caso se queda
   // el comportamiento de antes en vez de arriesgar una colisión entre personas.
+  // Una clase sin ficha: la sesión lleva la marca de este navegador, y por eso su clave también.
+  const intentoDelCobro = !body.reciboId && body.sesionId && !socioId ? hashDelIntento(body.intentoDePago, body.studioId, body.sesionId) : null;
+  if (intentoDelCobro) metadata.intento = intentoDelCobro;
   const clavePlan = !body.reciboId && body.planId
     ? claveCheckoutPlanModoA({
         studioId: body.studioId,
@@ -1123,6 +1210,7 @@ export async function POST(req: NextRequest) {
         metodos: paymentMethodTypes,
         sesionId: body.sesionId ?? null,
         prorrateo: cuotaProrrateada,
+        intento: intentoDelCobro,
       })
     : null;
 
@@ -1313,6 +1401,8 @@ export async function POST(req: NextRequest) {
       if (repetida === 'pagada' && !body.reciboId && actual) {
         const d = await devolucion(actual);
         if (d !== 'vigente') repetida = d === 'devuelto' ? 'nueva' : 'no-se-sabe';
+        // Entregada y con su plaza ya cancelada: volver a comprar la clase es otra compra, como con tarjeta.
+        else if (body.sesionId && (await mirarCobro(admin, stripe, studio.stripe_account_id!, body.studioId, actual.id, null)).estado === 'libre') repetida = 'nueva';
       }
       if (repetida === 'usar' && actual) { session = actual; break; }
       if (repetida === 'nueva' && vuelta < MAX_VUELTAS - 1) {
@@ -1545,11 +1635,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (unSoloCobro) {
-      const previo = await otrosCobrosDeCuota(session.id);
+    if (!body.reciboId && body.planId) {
+      const turnoAhora = await conservaElTurno(admin, abierta?.intencion ?? null, session.id);
+      const preparandose = () => conCorsWidget(req, NextResponse.json({ error: MENSAJE_PAGO_PREPARANDOSE, codigo: 'pago-preparandose' }, { status: 409 }));
+      if (turnoAhora === 'es-el-suyo') return preparandose();
+      // Perdido el turno no se toca el de nadie: solo se cierra esta.
+      const deAntes = turnoAhora === 'si' ? await abierta?.confirmarAnterior(session.id) ?? null : null;
+      const seguir = turnoAhora === 'si' && !deAntes;
+      // Otra pestaña pudo empezar el suyo con tarjeta mientras se creaba esta: se vuelve a mirar, ya creada la propia.
+      const tarjeta = seguir ? await cerrarTarjetaAntesDeOtroCanal(admin, stripe, studio.stripe_account_id, body, { socioId, email: socioEmail, titular, ficha: fichaDeSuSesion }) : null;
+      const previo = tarjeta || !seguir ? 'libre' : await otrosCobrosDeCuota(session.id);
       // La anterior pudo entregarse entre la primera comprobación y esta: se vuelve a mirar lo que ya tiene.
-      const yaTiene = previo === 'libre' ? await volverAMirarSusCuotas?.() : null;
-      if (previo !== 'libre' || yaTiene?.tipo === 'rechazo') {
+      const yaTiene = unSoloCobro && seguir && !tarjeta && previo === 'libre' ? await volverAMirarSusCuotas?.() : null;
+      const libre = seguir && !tarjeta && previo === 'libre' && yaTiene?.tipo !== 'rechazo';
+      // Lo último antes de entregarla: pasa a ser EL cobro de esta clase, si el turno sigue siendo de esta petición.
+      const anclada = libre && await anclarIntencion(admin, abierta?.intencion ?? null, session.id);
+      if (anclada) turno.soltar = null;
+      else {
         // Su URL no llega a entregarse; se cierra además para devolver ya la plaza y la matrícula.
         try {
           const e = await stripe.checkout.sessions.expire(session.id, undefined, {
@@ -1562,10 +1664,13 @@ export async function POST(req: NextRequest) {
         } catch (errExpirar) {
           console.error('[stripe/checkout] no se pudo cerrar la sesión de cuota descartada', session.id, errExpirar);
         }
+        if (deAntes) return rechazoDePago(deAntes);
+        if (tarjeta) return conCorsWidget(req, NextResponse.json(tarjeta.cuerpo, { status: tarjeta.status }));
         if (previo !== 'libre') return respuestaCuotaSinCobro(previo);
         if (yaTiene?.tipo === 'rechazo') {
           return conCorsWidget(req, NextResponse.json({ error: yaTiene.error, codigo: yaTiene.codigo }, { status: yaTiene.status }));
         }
+        return preparandose();
       }
     }
 

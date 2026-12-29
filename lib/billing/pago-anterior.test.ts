@@ -162,7 +162,7 @@ test('«ya has pagado» se responde con lo que dice su reserva, en las dos rutas
 
 test('/reservar manda el cobro que ya tenía en pantalla al volver a «Tus datos» y continuar', () => {
   const s = readFileSync(join(raiz, 'app/reservar/[slug]/page.tsx'), 'utf8');
-  const llamada = s.indexOf("await fetch('/api/public/checkout-embebido'");
+  const llamada = s.indexOf("pedirPagoDeClase('/api/public/checkout-embebido'");
   assert.ok(llamada > 0);
   assert.match(s.slice(llamada, llamada + 3000), /pagoAnterior: datosClientSecret \?\? undefined,/);
 });

@@ -7,6 +7,7 @@ import {
   RETARDOS_POLL_MS,
   estadoConPagoDeClase,
   estadoParaReservarPublico,
+  sitioPerdido,
 } from './estado-pago-publico.ts';
 
 test('piDeClientSecret extrae el id del PaymentIntent', () => {
@@ -149,7 +150,9 @@ test('la ruta elige el aviso por pago y, si ya tenía reserva, contesta lo que T
   const estado = s.indexOf("const estado = previa ? 'ya_tenia_plaza'", lee);
   assert.ok(ya > 0 && lee > ya && estado > lee, 'aviso del pago → su reserva viva en esa clase → estado');
   // El cuerpo lo arma `estadoDeLaReserva`, compartida por los dos modos de identidad.
-  assert.match(s, /return \{ estado, clase, \.\.\.\(previa \? \{ previa \} : \{\}\) \};/);
+  assert.match(s, /return \{ estado, clase, \.\.\.\(previa \? \{ previa \} : \{\}\), \.\.\.\(sinSuSitio \? \{ sitioPerdido: true as const \} : \{\}\) \};/);
+  // El sitio que pagó sale de la fila del pago; el que tiene, de su reserva.
+  assert.match(s, /sitioPerdido\(estado, filaPago\?\.spot_id[^,]*, reserva\?\.spot_id/);
 });
 
 // ── P01 (6-oct-2026): lo que el pago ha entregado, con la sesión de la socia ──
@@ -245,4 +248,16 @@ test('/reservar sin sesión: compensada en espera es la lista de espera; sin esp
   assert.equal(estadoParaReservarPublico({ estado: 'compensada', compensacion: { motivo: 'LLENA', enEspera: false } }), 'fallida');
   assert.equal(estadoParaReservarPublico({ estado: 'reembolsada' }), 'fallida');
   assert.equal(estadoParaReservarPublico({ estado: 'confirmada' }), 'confirmada');
+});
+
+test('sitioPerdido: solo si tiene la clase, eligió sitio al pagar y la reserva quedó sin él', () => {
+  assert.equal(sitioPerdido('confirmada', 'sp-3', null), true);
+  assert.equal(sitioPerdido('confirmada', 'sp-3', 'sp-3'), false);
+  // El estudio la cambió de sitio después: tiene uno.
+  assert.equal(sitioPerdido('confirmada', 'sp-3', 'sp-5'), false);
+  // Sala sin mapa, o no eligió.
+  assert.equal(sitioPerdido('confirmada', null, null), false);
+  // Sin clase confirmada no se habla del sitio: se cuenta lo que haya pasado con la clase.
+  assert.equal(sitioPerdido('en_proceso', 'sp-3', null), false);
+  assert.equal(sitioPerdido('lista_espera', 'sp-3', null), false);
 });

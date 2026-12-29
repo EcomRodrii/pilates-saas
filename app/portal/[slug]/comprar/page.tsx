@@ -9,7 +9,6 @@ import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { catalogo } from '@/lib/student/catalogo';
 import { precioPorSesion } from '@/lib/student/precio-por-clase';
-import { precioEnEuros } from '@/lib/reservar/tarjeta-plan';
 import {
   AVISO_PRODUCTOS, ahorroFrenteASuelta, catalogoTienda, coberturaDeTipos, paraQueClases, precioDeTienda, renovacionDeCuota,
   resumenProducto, textoBotonCompra, TITULO_FAMILIA, vigenciaDeCompra, type FamiliaProducto, type ProductoTienda,
@@ -396,7 +395,7 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, onComprar, onDet
       <article className="card tarjeta-bono">
         <h3><button type="button" className="tarjeta-bono__ficha" onClick={onDetalle} aria-haspopup="dialog">{p.nombre}</button></h3>
         <div className="tarjeta-bono__datos">
-          <span>{resumen}{porClase !== null && <small data-testid="precio-por-clase">{precioEnEuros(porClase)}/clase{ahorro !== null && <span data-testid="ahorro">{` · ahorras un ${ahorro} %`}</span>}</small>}</span>
+          <span>{resumen}{porClase !== null && <small data-testid="precio-por-clase">{euros(porClase)}/clase{ahorro !== null && <span data-testid="ahorro">{` · ahorras un ${ahorro} %`}</span>}</small>}</span>
           <span className="tarjeta-bono__cuando">
             {vigencia && <span data-testid="vigencia">{vigencia}</span>}
             {renovacion && <span data-testid="renovacion">{renovacion}</span>}

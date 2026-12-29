@@ -11,7 +11,8 @@
   /* Superficies [M] */
   --background: var(--studio-background, #f1f1f3) !important; --card: var(--studio-card, #ffffff) !important; --muted: var(--studio-muted, #e6e5ea) !important;
   --border: var(--studio-border, #e6e6e6) !important; --border-strong: var(--studio-border-strong, #dcdce2) !important; --velo: var(--studio-velo, rgba(255,255,255,.97)) !important;
-  --esqueleto: var(--noche-superficie-2, #cac8d5); --esqueleto-brillo: var(--noche-borde, #dddce5); /* brillo [E] */
+  /* La carga sale de los colores del estudio, no de un gris lila fijo: los bloques son SU tinta muy rebajada sobre SU fondo. */
+  --esqueleto: var(--noche-superficie-2, color-mix(in srgb, color-mix(in srgb, var(--accent) 22%, var(--foreground)) 20%, var(--background))); --esqueleto-brillo: var(--noche-borde, color-mix(in srgb, color-mix(in srgb, var(--accent) 22%, var(--foreground)) 13%, var(--background)));
   /* Texto [M]; contraste sobre blanco ≥ 4,5:1 salvo placeholder y deshabilitado */
   --foreground: var(--studio-foreground, #222226) !important; --muted-foreground: var(--studio-muted-foreground, #4b4a53) !important; --subtle-foreground: var(--studio-subtle-foreground, #6d6c75) !important;
   --placeholder: #83828a;
@@ -44,25 +45,38 @@
   /* Cristal [E: el desenfoque no se puede medir en un vídeo] */
   --cristal: var(--noche-velo, rgba(255,255,255,.72)); --cristal-hoja: var(--noche-velo, rgba(255,255,255,.94));
   --cristal-filtro: blur(20px) saturate(1.7); --cristal-borde: var(--noche-borde, rgba(255,255,255,.8));
+  /* Los botones redondos sobre la foto y el mapa: cristal teñido por lo que pasa detrás, sin sombra. El icono se lee aunque
+     detrás haya negro o blanco puro (contraste-cristal.test.ts). Las barras NO son de cristal: opacas, como la referencia.
+     Si en un iPhone diera tirones al bajar, basta con `--cristal-boton-filtro: none`. */
+  --cristal-boton: color-mix(in srgb, var(--card) 62%, transparent); --cristal-boton-filtro: blur(16px) saturate(2.2); --cristal-boton-borde: color-mix(in srgb, var(--card) 45%, transparent);
+  /* Lo suave de la referencia (el botón de una lista, lo elegido, «Filtrar»): el color del botón del estudio muy rebajado
+     y la letra en su tono oscuro, que se lee con cualquier marca (contraste-cristal.test.ts). */
+  --suave-tono: var(--studio-cta-tono, var(--studio-cta, var(--accent)));
+  --suave: color-mix(in srgb, var(--suave-tono) 17%, var(--card)); --suave-texto: color-mix(in srgb, var(--suave-tono) 30%, var(--foreground));
+  --suave-pulsado: color-mix(in srgb, var(--suave-tono) 26%, var(--card));
   /* Capas: overlay [M]; sombras [E] */
   --overlay: rgba(0,0,0,.23);
-  --sombra-flotante: 0 6px 24px rgba(20,16,50,.10);
+  --sombra-flotante: 0 6px 24px rgba(20,16,50,.10); --sombra-boton: 0 8px 32px rgba(20,16,50,.12), 0 1px 6px rgba(20,16,50,.04);
   --z-cabecera: 30; --z-barra: 40; --z-hoja: 50; --z-aviso: 60;
   /* Movimiento: duración [M 300–400 ms]; curvas [E] */
-  --dur-fast: .15s !important; --dur-card: .25s !important; --dur-sheet: .36s !important;
+  --dur-fast: .15s !important; --dur-card: .25s !important; --dur-sheet: .36s !important; --dur-pantalla: .42s;
   --ease: cubic-bezier(.32,.72,0,1) !important; --ease-salida: cubic-bezier(.4,0,1,1);
 }
+/* La letra de la referencia va un punto más junta. */
+.student-app[data-capa='nueva'], .student-app[data-capa='nueva'] :is(button, input) { letter-spacing: -.015em; }
 
 /* Componentes compartidos: solo tokens. */
 .student-app[data-capa='nueva'] :is(.btn, .input, .boton-suave, .boton-gris) { border-radius: var(--r-control); }
 .student-app[data-capa='nueva'] .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast); }
 .student-app[data-capa='nueva'] .btn--primary:active:not(:disabled) { background: var(--primary-pulsado); }
-.student-app[data-capa='nueva'] .btn--primary:disabled { background: var(--primary-apagado); color: #fff; opacity: 1; }
+/* Deshabilitado = neutro y legible: el blanco sobre el color rebajado se quedaba en 1,9:1 y parecía el botón activo, descolorido. */
+.student-app[data-capa='nueva'] .btn--primary:disabled { background: var(--muted); color: var(--muted-foreground); opacity: 1; }
+.student-app[data-capa='nueva'] .btn--primary[aria-busy]:disabled { background: var(--primary); color: var(--primary-foreground); }
 .student-app[data-capa='nueva'] .input::placeholder { color: var(--placeholder); }
 .student-app[data-capa='nueva'] .skel { background: linear-gradient(90deg, var(--esqueleto) 25%, var(--esqueleto-brillo) 45%, var(--esqueleto) 65%); background-size: 400px 100%; }
 .student-app[data-capa='nueva'] :is(.boton-redondo, .tap--icono) {
   width: var(--h-toque) !important; height: var(--h-toque) !important; border: 1px solid var(--cristal-borde) !important;
-  background: var(--cristal) !important; box-shadow: var(--sombra-flotante);
+  background: var(--cristal) !important; box-shadow: var(--sombra-boton);
   -webkit-backdrop-filter: var(--cristal-filtro); backdrop-filter: var(--cristal-filtro);
 }
 .student-app[data-capa='nueva'] [role='dialog'] {
@@ -73,6 +87,7 @@
 /* Sin desenfoque disponible o si pide menos transparencia: superficie opaca. */
 @media (prefers-reduced-transparency: reduce) {
   .student-app[data-capa='nueva'] :is([role='dialog'], .boton-redondo, .tap--icono) { background: var(--card) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .student-app[data-capa='nueva'] { --cristal-boton: var(--card); --cristal-boton-filtro: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .student-app[data-capa='nueva'] :is(.btn, .skel) { transition: none; animation: none; }
@@ -81,26 +96,33 @@
 /* Ajustes tras comparar pantalla a pantalla con la referencia. */
 .student-app[data-capa='nueva'] :is(.boton-redondo, .tap--icono) { border-radius: var(--r-pill) !important; }
 .student-app[data-capa='nueva'] :is(h1, h2, h3, .t-h1, .t-h2) { font-weight: var(--heading-weight) !important; }
-/* Suave de serie; macizo solo si el estudio eligió botón principal «En tu color» u «Otro» (`--studio-cta-*`). */
-.student-app[data-capa='nueva'] .boton-suave--fuerte { background: var(--studio-cta, var(--accent-soft)); color: var(--studio-cta-foreground, var(--accent-soft-foreground)); }
-.student-app[data-capa='nueva'] .tarjeta-clase__foto { width: var(--miniatura); height: var(--miniatura); border-radius: var(--r-control); }
+/* En una lista, «Reservar ahora» es SIEMPRE suave: el color del botón del estudio muy rebajado, con la letra en su tono oscuro.
+   Macizo va el de la ficha y el de la «Reserva», uno por pantalla. */
+.student-app[data-capa='nueva'] .boton-suave--lista { background: var(--suave); color: var(--suave-texto); }
+.student-app[data-capa='nueva'] .boton-suave--lista:active { background: var(--suave-pulsado); }
+/* El principal de una pantalla (la próxima reserva del Inicio): macizo si el estudio eligió su color de botón. */
+.student-app[data-capa='nueva'] .boton-suave--fuerte { background: var(--studio-cta, var(--suave)); color: var(--studio-cta-foreground, var(--suave-texto)); }
+.student-app[data-capa='nueva'] .tarjeta-clase__arriba { gap: 18px; }
+.student-app[data-capa='nueva'] .tarjeta-clase__foto { width: 54px; height: 54px; border-radius: 10px; }
 .student-app[data-capa='nueva'] .tarjeta-clase__nombre { font-weight: 500; }
 
 /* Clases: tarjeta y semana como en la referencia. */
-.student-app[data-capa='nueva'] .tarjeta-clase__datos { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-4); border-top: 0; color: var(--foreground); }
-.student-app .tarjeta-clase__columna { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-width: 0; }
+.student-app[data-capa='nueva'] .tarjeta-clase__datos { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-4); margin: 10px 0 12px; padding: 0 0 8px; border-top: 0; color: var(--foreground); font-size: calc(14.5px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__quien { gap: 5px; height: 24px; font-size: calc(13px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .tarjeta-clase .boton-suave { min-height: var(--h-control-lg); font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500; line-height: 19px; }
+.student-app[data-capa='nueva'] .tarjeta-clase .boton-suave small { font-size: calc(12px * var(--escala-texto, 1)); font-weight: 500; line-height: 15px; }
+.student-app .tarjeta-clase__columna { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 24px; }
 .student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__cuando { font-weight: 400; }
-.student-app[data-capa='nueva'] .day.day--semana { width: 46px; min-width: 46px; border-radius: var(--r-control); }
 .student-app[data-capa='nueva'] .day--semana .day__semana { text-transform: uppercase; font-size: var(--t-micro); font-weight: 500; }
-.student-app[data-capa='nueva'] .day--semana .day__numero { font-weight: 400; }
-.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] { background: var(--muted); color: var(--accent); }
-.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] .day__semana { color: var(--accent); }
+.student-app[data-capa='nueva'] .day--semana .day__numero { font-weight: 500; }
+.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] { background: var(--background); color: var(--acento-texto); }
+.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] .day__semana { color: var(--acento-texto); }
 /* Inicio */
 .student-app[data-capa='nueva'] .saludo-inicio { font-size: var(--t-h1); letter-spacing: var(--heading-tracking); }
 .student-app .fila-completadas { display: flex; align-items: center; gap: var(--s-3); min-height: 64px; margin-bottom: var(--s-4); padding: 0 var(--s-4); border-radius: var(--radius-card); background: linear-gradient(90deg, var(--accent-soft), var(--primary-apagado, var(--accent-soft))); color: var(--foreground); }
 .student-app .fila-completadas span { flex: 1; }
 .student-app .fila-completadas strong { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-pill, 999px); background: var(--primary); color: var(--primary-foreground); }
-.student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__columna { align-items: flex-start; }
+.student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__columna { align-items: flex-start; gap: 0; }
 .student-app[data-capa='nueva'] .tarjeta-vacia { align-items: center; }
 .student-app[data-capa='nueva'] .tarjeta-vacia .btn { align-self: stretch; }
 .student-app .tarjeta-vacia .tarjeta-vacia__icono { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: 12px; background: var(--card); color: var(--accent); box-shadow: var(--sombra-flotante); }
@@ -143,44 +165,81 @@
 /* Fase 4: hoja de reserva y pago. Tarjetas blancas, opción elegida en lavanda y la acción siempre abajo. */
 .student-app[data-capa='nueva'] [role='dialog'] .tarjeta-clase { border: 1px solid var(--border); }
 .student-app[data-capa='nueva'] [role='dialog'] .tarjeta-clase__datos { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-.student-app[data-capa='nueva'] .opciones-pago label { border: 1px solid var(--border); outline: 0 !important; }
-.student-app[data-capa='nueva'] .opciones-pago label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-foreground); }
-.student-app[data-capa='nueva'] .opciones-pago input, .student-app[data-capa='nueva'] [role='dialog'] input[type='checkbox'] { accent-color: var(--accent); width: 20px; height: 20px; }
+.student-app[data-capa='nueva'] [role='dialog'] input[type='checkbox'] { accent-color: var(--accent); width: 20px; height: 20px; }
 .student-app[data-capa='nueva'] [role='dialog'] .btn--primary.btn--full { position: sticky; bottom: 0; z-index: 1; min-height: var(--h-control-lg); }
 
 /* Comparado con el vídeo: ficha con foto baja y datos en filas; reserva como pantalla con cerrar y título. */
-.student-app[data-capa='nueva'] { --alto-heroe: 166px; }
+.student-app { --alto-heroe: 141px; }
 .student-app[data-capa='nueva'] .cabecera-hoja { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 14px; font-weight: 600; }
 .student-app[data-capa='nueva'] .cabecera-hoja__cerrar { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; color: var(--foreground); cursor: pointer; }
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { height: calc(100dvh - 110px); display: flex; flex-direction: column; }
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) .btn--primary.btn--full { margin-top: auto !important; flex-shrink: 0; }
 
-/* La ficha, como en la referencia: fondo blanco, plana, filas con icono, mapa y secciones. */
-.student-app[data-capa='nueva']:has(.ficha) { background: var(--card); }
-.student-app[data-capa='nueva'] [data-testid='ficha-heroe'] .tap--icono { width: 44px !important; height: 44px !important; }
-.student-app .ficha { display: flex; flex-direction: column; padding: 16px 16px 150px; }
+/* La ficha de una clase, medida sobre la referencia (dic-2026): foto a sangre, controles quietos en una fila, página blanca y
+   plana, datos en filas de 32, secciones de 18/500 con su fila gris de 52 y la acción en una barra abajo. */
+.student-app[data-capa='nueva']:has(.ficha), .student-app[data-capa='nueva']:has(.ficha) .app-pantalla { background: var(--card); }
+.student-app .ficha-heroe { position: relative; display: block; height: calc(var(--alto-heroe) + var(--safe-top)); overflow: hidden; background: #0F0F0C; }
+.student-app .ficha-heroe .pildora-foto { z-index: 1; }
+.student-app .ficha-heroe--espera { background: var(--card); }
+.student-app .ficha-heroe--espera .skel { display: block; height: 100%; border-radius: 0; }
+.student-app .ficha-barra {
+  position: fixed; inset: 0 0 auto; z-index: 38; display: flex; justify-content: space-between; height: calc(var(--safe-top) + 57px);
+  padding: calc(var(--safe-top) + 3px) max(16px, calc((100% - 1008px) / 2)) 0; pointer-events: none;
+}
+/* El velo no se mueve: la foto, el mapa y el texto pasan por debajo, y la hora y la batería se leen siempre. */
+.student-app .ficha-barra::before {
+  content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: calc(var(--safe-top) + 100px);
+  background: linear-gradient(180deg, rgba(12,12,14,.58), rgba(12,12,14,.44) 30%, rgba(12,12,14,.16) 68%, rgba(12,12,14,0));
+}
+.student-app[data-capa='nueva'] .ficha-barra .ficha-barra__boton {
+  border-color: var(--cristal-boton-borde) !important; background: var(--cristal-boton) !important; box-shadow: none;
+  -webkit-backdrop-filter: var(--cristal-boton-filtro); backdrop-filter: var(--cristal-boton-filtro);
+}
+.student-app .ficha-barra__derecha { display: flex; gap: 8px; }
+.student-app .ficha-barra__boton { display: grid; place-items: center; padding: 0; color: var(--foreground); cursor: pointer; pointer-events: auto; }
+.student-app .ficha { display: flex; flex-direction: column; padding: 14px 16px calc(100px + var(--safe-bottom)); }
 .student-app .ficha h1, .student-app .ficha h2, .student-app .ficha p, .student-app .ficha ul { margin: 0; padding: 0; list-style: none; }
-.student-app .ficha__antetitulo { font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
-.student-app .ficha__titulo { margin-top: 10px !important; font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1.35; }
-.student-app .ficha__datos { display: flex; flex-direction: column; gap: 12px; margin: 18px 0 !important; font-size: 14px; }
+.student-app .ficha__antetitulo { font-size: calc(11px * var(--escala-texto, 1)); line-height: 14px; text-transform: uppercase; letter-spacing: .02em; }
+.student-app .ficha__nombre { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.student-app[data-capa='nueva'] .ficha .ficha__titulo { font-family: inherit; font-size: calc(20px * var(--escala-texto, 1)); font-weight: 500 !important; line-height: 28px; letter-spacing: inherit; }
+.student-app .ficha .ficha__datos { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 16px; font-size: calc(14px * var(--escala-texto, 1)); line-height: 20px; }
 .student-app .ficha__datos li { display: flex; align-items: center; gap: 8px; }
+.student-app .ficha__datos li[data-fila='donde'] { align-items: flex-start; }
+.student-app .ficha__direccion { position: relative; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.student-app .ficha__direccion::after { content: ''; position: absolute; inset: -6px -8px; }
 .student-app .ficha__datos svg { color: var(--accent); flex-shrink: 0; }
-.student-app .ficha__mapa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 184px; border: 0; border-radius: 16px; background: var(--background); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
-.student-app .ficha__mapa--vivo { position: relative; overflow: hidden; }
+.student-app .ficha__mapa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 185px; border: 0; border-radius: 16px; background: var(--background); color: var(--acento-texto); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.student-app .ficha__mapa { position: relative; overflow: hidden; }
+.student-app .ficha__plano { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--card); stroke-width: 7; }
+.student-app .ficha__plano-avenida { stroke-width: 13; }
 .student-app .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
-.student-app .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--accent); color: #fff; }
-.student-app .ficha section { margin-top: 24px; }
-.student-app .ficha h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; }
-.student-app .ficha__fila { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--background); color: inherit; font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
-.student-app .ficha__logo { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.student-app .ficha__pin { display: flex; align-items: center; justify-content: center; position: relative; width: 30px; height: 30px; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); }
+.student-app .ficha section { margin-top: 18px; }
+.student-app .ficha section > p { font-size: calc(14px * var(--escala-texto, 1)); line-height: 20px; }
+.student-app[data-capa='nueva'] .ficha h2 { margin-bottom: 12px; font-size: calc(18px * var(--escala-texto, 1)); font-weight: 500 !important; line-height: 24px; letter-spacing: inherit; }
+.student-app .ficha__fila { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-radius: var(--r-control); background: var(--background); color: inherit; font: inherit; font-size: calc(16px * var(--escala-texto, 1)); text-align: left; text-decoration: none; cursor: pointer; }
+.student-app .ficha__fila--interruptor { font-size: calc(15px * var(--escala-texto, 1)); line-height: 20px; }
+.student-app .ficha__fila small { color: var(--muted-foreground); font-size: calc(13px * var(--escala-texto, 1)); }
+.student-app .ficha__logo { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; }
+.student-app .ficha__logo > * { max-width: 32px !important; max-height: 32px !important; border-radius: 999px !important; box-shadow: none !important; }
 .student-app .ficha__cabeza { display: flex; justify-content: space-between; align-items: baseline; }
-.student-app .ficha__cabeza a { color: var(--accent); font-size: 15px; }
-.student-app .ficha__chips { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.student-app [data-testid='etiquetas-clase'].ficha__chips { flex-direction: row; flex-wrap: wrap; }
-.student-app .ficha__chips li { padding: 9px 16px; border-radius: 999px; background: var(--background); font-size: 13px; }
-.student-app .ficha__chips small { color: var(--accent); font-size: 12px; }
+.student-app .ficha__cabeza a { position: relative; color: var(--acento-texto); font-size: calc(16px * var(--escala-texto, 1)); }
+.student-app .ficha__cabeza a::after { content: ''; position: absolute; inset: -12px -8px; }
+.student-app .ficha__chips { display: flex; flex-wrap: wrap; gap: 8px 4px; }
+.student-app .ficha__chips li { display: inline-flex; align-items: baseline; gap: 5px; max-width: 100%; min-height: 36px; padding: 9px 16px; border-radius: 999px; background: var(--background); font-size: calc(13px * var(--escala-texto, 1)); line-height: 18px; }
+.student-app .ficha__chips small { flex-shrink: 0; color: var(--acento-texto); font-size: calc(12px * var(--escala-texto, 1)); }
 .student-app .ficha__extras { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.student-app .ficha__extras .card { background: var(--background); border: 0; box-shadow: none; }
+.student-app .ficha__extras .card { background: var(--background); border: 0; border-radius: var(--r-control); box-shadow: none; }
+.student-app .ficha--espera { gap: 12px; }
+.student-app .ficha--espera > span { display: flex; align-items: center; gap: 8px; }
+.student-app .ficha--espera .skel { display: block; border-radius: 8px; }
+.student-app .ficha--espera > span > .skel:first-child { width: 20px; height: 20px; border-radius: 99px; }
+.student-app .ficha--espera > span > .skel:last-child { height: 14px; }
+.student-app .cta-flotante {
+  position: fixed; inset: auto 0 0; z-index: 39; padding: 16px max(16px, calc((100% - 608px) / 2)) calc(16px + var(--safe-bottom));
+  border-top: 1px solid var(--border); background: var(--card);
+}
+.student-app[data-capa='nueva'] .cta-flotante .btn { height: auto !important; min-height: var(--h-control-lg); font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500; }
 .student-app[data-capa='nueva']:has(.ficha) .cta-flotante .btn svg { display: none; }
 
 /* Reserva: pantalla completa en tarjetas, con el total y la acción en la barra de abajo. */
@@ -200,7 +259,7 @@
 /* Bonos y cuotas: chips de familia y tarjeta nombre · créditos · caducidad · comprar. */
 .student-app .chips-tienda { display: flex; gap: 8px; overflow-x: auto; }
 .student-app .chips-tienda button { flex-shrink: 0; padding: 9px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--foreground); font: inherit; font-size: 14px; cursor: pointer; }
-.student-app .chips-tienda button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.student-app .chips-tienda button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent-soft-foreground); font-weight: 600; }
 .student-app .tarjeta-bono { padding: 16px; }
 .student-app .tarjeta-bono h3 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .student-app .tarjeta-bono__datos { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 14px; font-size: 13px; }
@@ -213,8 +272,8 @@
 .student-app .bloque-reserva--desplegable summary::-webkit-details-marker { display: none; }
 .student-app .bloque-reserva--desplegable summary .bloque-reserva__fila { justify-content: center; margin: 0; }
 .student-app .bloque-reserva--desplegable[open] summary .bloque-reserva__fila { margin-bottom: 12px; }
-.student-app .bloque-reserva--desplegable a { font-size: 13px; color: var(--accent); }
-.student-app .metodo-elegido { margin: 0; padding: 12px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-soft); color: var(--accent); text-align: center; font-size: 14px; }
+.student-app .bloque-reserva--desplegable a { font-size: 13px; color: var(--acento-texto); }
+.student-app .metodo-elegido { margin: 0; padding: 12px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-soft); color: var(--accent-soft-foreground); text-align: center; font-size: 14px; }
 .student-app .bloque-reserva__rotulo { margin: 14px 0 8px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); }
 .student-app .desglose { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: 13px; }
 .student-app .desglose--total { font-weight: 600; margin: 0; }
@@ -235,9 +294,8 @@
 
 .student-app .ficha__datos li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .student-app .ficha__datos small { color: var(--muted-foreground); }
-.student-app .ficha__como { flex-shrink: 0; min-height: 44px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
-.student-app .ficha__mapa { margin-top: 12px; }
-.student-app .ficha [data-testid='como-vienes'] { background: var(--background); border: 0; box-shadow: none; }
+.student-app .ficha [data-testid='como-vienes'] .t-card-title { font-family: inherit; font-size: calc(16px * var(--escala-texto, 1)); font-weight: 500; line-height: 22px; letter-spacing: 0; }
+.student-app .ficha [data-testid='como-vienes'] { border: 0; border-radius: var(--r-control); background: var(--background); box-shadow: none; }
 @media (min-width: 1024px) { .student-app .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; } .student-app .ficha__extras { margin-top: 0; } }
 
 /* Nombres largos (instructora, sala, clase): parten de línea dentro de su columna en vez de salirse de la pantalla. */
@@ -290,7 +348,9 @@
 .student-app[data-capa='nueva'] .cabecera-estudio__arriba { padding-top: 14.5px; }
 .student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { width: 59px !important; height: 59px !important; max-width: 59px !important; }
 .student-app[data-capa='nueva'] .cabecera-estudio__nombre { font-size: calc(16.5px * var(--escala-texto, 1)); font-weight: 500; }
-.student-app[data-capa='nueva'] .pestanas-estudio a { gap: 2.5px; padding: 8.5px 3px 6.5px; min-height: 48.5px; color: var(--noche-texto, #2b2a31); font-size: calc(11px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .pestanas-estudio { justify-content: space-around; }
+/* El subrayado mide lo que su etiqueta y 10 por lado, no toda la columna. */
+.student-app[data-capa='nueva'] .pestanas-estudio a { flex: 0 1 auto; gap: 2.5px; padding: 8.5px 10px 6.5px; min-height: 48.5px; color: var(--noche-texto, #2b2a31); font-size: calc(11px * var(--escala-texto, 1)); }
 .student-app[data-capa='nueva'] .pestanas-estudio a[aria-current='page'] { color: var(--accent); }
 .student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-bottom: 8px; }
 /* Hoja de reserva a pantalla completa: el relleno inferior de la zona segura se sumaba a los 100dvh y la hoja subía 34 pt
@@ -307,11 +367,20 @@
 
 /* Horario (referencia Momence): la tira de días son 7 columnas iguales de ancho/7 (57 pt en 402) y la barra inferior
    lleva la fecha elegida encima del número de clases, con «Filtrar» a la derecha. */
-.student-app[data-capa='nueva'] .day.day--semana { width: calc(100vw / 7); min-width: calc(100vw / 7); }
+/* La celda ocupa su séptimo (se toca entera) y el fondo de la elegida, 8 menos. */
+.student-app[data-capa='nueva'] .day.day--semana {
+  position: relative; flex: none; width: calc(100% / 7); min-width: 0; min-height: 47px; padding: 0 !important; gap: 1px; scroll-snap-align: start;
+  border: solid transparent; border-width: 0 4px; border-radius: 12px; background-clip: padding-box !important;
+}
+.student-app[data-capa='nueva'] .day--semana .day__semana { line-height: 14px; color: inherit; }
+.student-app[data-capa='nueva'] .day--semana .day__numero { font-size: calc(17px * var(--escala-texto, 1)); line-height: 20px; }
+.student-app[data-capa='nueva'] .day--semana .day__pie { position: absolute; bottom: 1px; min-height: 0; }
+.student-app[data-capa='nueva'] .no-scrollbar:has(> [role='tablist'][aria-label='Día'] > .day--semana) { padding: 0 !important; scroll-snap-type: x mandatory; }
 .student-app[data-capa='nueva'] [role='tablist'][aria-label='Día'] { gap: 0 !important; }
+.student-app[data-capa='nueva'] [role='tablist'][aria-label='Día']:has(> .day--semana) { flex: none; width: 100%; }
 .student-app .pie-horario { flex-direction: column; gap: 1px; padding-top: 6px; }
-.student-app .pie-horario__fecha { font-weight: 500; font-size: 14px; }
-.student-app .pie-horario__n { font-size: 12px; color: var(--muted-foreground); }
+.student-app .pie-horario__fecha { font-weight: 400; font-size: 15px; line-height: 20px; }
+.student-app .pie-horario__n { font-size: 11.5px; line-height: 15px; color: var(--foreground); }
 .student-app .pie-horario__filtrar { top: 50%; transform: translateY(-50%); margin-top: -6px; }
 
 /* Tienda: las pestañas de familia van pegadas a la barra de pestañas, como en la referencia (14 pt menos). */
@@ -387,8 +456,8 @@
 .student-app[data-capa='nueva'] [role='dialog'] .info-estudio__lista .fila-toque { border-radius: 0; background: none; min-height: 52px; }
 .student-app .info-estudio__lista .fila-toque + .fila-toque { border-top: 1px solid var(--border); }
 /* Pie de Clases como la referencia: hoja blanca de esquinas redondeadas, con «Hoy» y «Filtrar» a su altura. */
-.student-app[data-capa='nueva'] .pie-horario { border: 0; border-radius: 22px 22px 0 0; min-height: 60px; box-shadow: 0 -4px 20px rgba(20,16,50,.08); }
-.student-app[data-capa='nueva'] .pie-horario__filtrar { top: 12px; transform: none; margin-top: 0; }
+.student-app[data-capa='nueva'] .pie-horario { justify-content: flex-start; padding-top: 11px; border: 0; border-radius: 22px 22px 0 0; min-height: 64px; box-shadow: 0 -4px 20px rgba(20,16,50,.08); }
+.student-app[data-capa='nueva'] .pie-horario__filtrar { top: 10px; right: 18px; padding: 0 15px; transform: none; margin-top: 0; background: var(--suave); color: var(--suave-texto); font-size: 13px; font-weight: 400; }
 .student-app[data-capa='nueva'] .pie-horario__hoy { top: 12px; }
 
 /* Membresías, sobre la captura de referencia (18-dic-2026): filtros dentro de la cabecera blanca, tarjetas alineadas a
@@ -417,17 +486,16 @@
 
 /* Clases, con la captura del fundador (18-dic): aire entre las secciones y la tira de días, la última tarjeta entera
    por encima del pie fijo, y en la clase ya reservada «Ver reserva» arriba y «Cancelar reserva» abajo. */
-.student-app[data-capa='nueva'] .reservar-fijo { padding-top: 8px; }
+.student-app[data-capa='nueva'] .reservar-fijo { padding-top: 4px; }
 .student-app .shell main.page:has(.pie-horario) { padding-bottom: calc(96px + var(--safe-bottom, 0px)); }
 .student-app .tarjeta-clase__suya { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
-.student-app .tarjeta-clase__ver { font-size: var(--t-meta); font-weight: 500; color: var(--accent); }
+.student-app .tarjeta-clase__ver { font-size: var(--t-meta); font-weight: 500; color: var(--acento-texto); }
 .student-app .tarjeta-clase button.boton-suave--cancelar { background: transparent; border: 1px solid var(--border); color: var(--noche-peligro, var(--danger, #b3261e)); cursor: pointer; }
 
-/* Capturas del fundador (18-dic, tarde): cabecera con botones cuadrados de borde fino y sin sombra, «Reservada» en
-   verde suave y «Filtrar» con contorno. */
-.student-app[data-capa='nueva'] .cabecera-estudio__arriba :is(.boton-redondo, .buscador-estudio) { border: 1px solid var(--noche-borde, #ececf0) !important; border-radius: 12px !important; background: var(--noche-superficie, #fcfcfd) !important; box-shadow: none !important; }
+/* «Reservada» en verde suave y el buscador con borde fino (18-dic). Los botones de la cabecera y «Filtrar», redondos y sin
+   borde, como en la grabación del 29-dic. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba .buscador-estudio { border: 1px solid var(--noche-borde, #f3f2f5) !important; border-radius: 9px !important; background: var(--noche-superficie, #fff) !important; box-shadow: 0 2px 10px rgba(20,16,50,.05) !important; }
 .student-app[data-capa='nueva'] .badge--booked { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; background: var(--noche-exito-fondo, #e8f8ea); color: var(--noche-exito, #2a6e2f); font-weight: 500; }
-.student-app[data-capa='nueva'] .pie-horario__filtrar { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--noche-superficie, #fff)); border-radius: 10px; background: var(--noche-superficie, #fbfbff); color: var(--accent); }
 
 /* La «i»: hoja de cristal con tres atajos redondos y las filas lisas. */
 .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio) { background: var(--noche-velo, rgba(240,240,243,.78)) !important; }
@@ -444,7 +512,6 @@
 .student-app .info-estudio__cifras svg { display: none; }
 @media (prefers-reduced-transparency: reduce) { .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio) { background: var(--noche-superficie, #f0f0f3) !important; } }
 
-.student-app[data-capa='nueva'] .reserva__chips.opciones-pago label:not([data-elegida]) { border-color: transparent; background: var(--muted); color: inherit; }
 
 /* Carbón: un día apagado al 40 % sobre fondo oscuro no se lee. */
 .student-app[data-capa='nueva'] .day--semana[aria-disabled='true'] { opacity: var(--noche-apagado, .4); }

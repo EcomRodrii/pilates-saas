@@ -90,7 +90,7 @@ test('referencia · e13-hoja-reserva (la reserva de una clase, sin cobro)', asyn
   await page.goto(`/portal/${SLUG}/reservar`);
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.clock.runFor(1500);
-  await page.getByText('Reservar clase').first().click();
+  await page.getByText('Reservar ahora').first().click();
   // La hoja entra con una animación CSS: corre en tiempo real, no con el reloj falso.
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${process.env.CAPTURAS}/e13-hoja-reserva.png` });

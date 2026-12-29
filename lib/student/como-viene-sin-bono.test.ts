@@ -32,8 +32,8 @@ test('la nota de cada caso: muro, coste o la de siempre', () => {
   assert.equal(notaSinBono({ caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'sin-pagos-online' }, false)?.tono, 'bloqueo');
   assert.match(notaSinBono({ caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'sin-pagos-online' }, true)!.texto, /^Tu bono no incluye este tipo de clase\./);
   assert.match(notaSinBono({ caso: 'PIDE_BONO_EN_ESTUDIO', motivo: 'precio-especial' }, false)!.texto, /precio especial/);
-  assert.equal(notaSinBono({ caso: 'PAGA_EN_ESTUDIO', importe: 15 }, false)?.texto, 'Pagas 15 € en el estudio, el día de la clase.');
-  assert.match(notaSinBono({ caso: 'PAGA_AQUI', desde: 12 }, false)!.texto, /desde 12 €/);
+  assert.equal(notaSinBono({ caso: 'PAGA_EN_ESTUDIO', importe: 15 }, false)?.texto, 'Pagas 15,00 € en el estudio, el día de la clase.');
+  assert.match(notaSinBono({ caso: 'PAGA_AQUI', desde: 12 }, false)!.texto, /desde 12,00 €/);
   // Antes `null`, y la hoja caía en «Esta clase solo se reserva con bono o cuota» sobre «Confirmar 10:00» (6-oct-2026).
   assert.deepEqual(notaSinBono({ caso: 'RESERVA_SIN_PAGAR' }, false), { texto: 'Reservas sin pagar nada ahora.', tono: 'ok' });
   assert.deepEqual(notaSinBono({ caso: 'RESERVA_SIN_PAGAR' }, true), { texto: 'Reservas sin pagar nada ahora.', tono: 'ok' });
@@ -104,10 +104,10 @@ test('si solo se vende cuota, se dice cuota y desde cuánto', () => {
   const [c] = proyectarClases(payload({ exigeEstudio: true, planes: [CUOTA] }));
   const r = sinBonoDeClase(c, [TRIMESTRE, CUOTA], true)!;
   assert.deepEqual(r.caso, { caso: 'PAGA_AQUI', desde: 60, cuotaCadaMeses: 1 });
-  assert.equal(notaSinBono(r.caso, false).texto, 'Para esta clase necesitas una cuota. Puedes contratarla aquí, desde 60 € al mes.');
+  assert.equal(notaSinBono(r.caso, false).texto, 'Para esta clase necesitas una cuota. Puedes contratarla aquí, desde 60,00 € al mes.');
   assert.match(notaSinBono(r.caso, true).texto, /^Tu bono no incluye este tipo de clase\. Puedes contratar una cuota aquí/);
   assert.deepEqual(r.opciones.opciones.map((o) => o.planId), ['mensual', 'trimestre']);
-  assert.match(notaSinBono(sinBonoDeClase(c, [TRIMESTRE], true)!.caso, false).texto, /desde 150 € cada 3 meses\.$/);
+  assert.match(notaSinBono(sinBonoDeClase(c, [TRIMESTRE], true)!.caso, false).texto, /desde 150,00 € cada 3 meses\.$/);
 });
 
 test('habiendo suelta o bono no cambia nada, y sin pago online o con precio especial tampoco', () => {
@@ -148,7 +148,7 @@ test('cuota sin pagar que no cubre la clase: se cuenta solo si la única forma d
   const c = de()!;
   assert.equal(c.noCubre, true);
   assert.equal(textoCuotaSinPagar(c, { conPago: true }).replace(/\s/g, ' '),
-    'Tu Cuota Yoga está sin pagar (42 €) y no cubre esta clase. Con un recibo pendiente no puedes contratar otra cuota. Puedes pagarlo en Pagos. Para venir a esta clase, habla con el estudio.');
+    'Tu Cuota Yoga está sin pagar (42,00 €) y no cubre esta clase. Con un recibo pendiente no puedes contratar otra cuota. Puedes pagarlo en Pagos. Para venir a esta clase, habla con el estudio.');
   assert.doesNotMatch(textoCuotaSinPagar(c), /Pagos/);
   // La que cubre la clase: la de siempre.
   const suya = de({ clase: { tipoClaseId: 'tc-yoga', precioPuntual: null } })!;

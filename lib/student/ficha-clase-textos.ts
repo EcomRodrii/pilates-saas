@@ -1,6 +1,6 @@
 // Las frases de la ficha de una clase (P10). Puras, sin nada nativo (ficha-clase-textos.test.ts).
 
-import { etiquetaDia, horaFin } from './formato.ts';
+import { horaFin } from './formato.ts';
 
 const NIVEL: Record<string, string> = {
   Todos: 'Todos los niveles',
@@ -17,9 +17,32 @@ export function antetituloClase(nivel: string): string {
   return NIVEL[nivel] ?? NIVEL.Todos;
 }
 
-/** «Hoy · 10:00 – 10:50 · 50 min»: cuándo, de un vistazo, en la fila del calendario. */
-export function textoCuando(c: { fecha: string; hora: string; duracionMin: number }, hoy: string): string {
-  return `${etiquetaDia(c.fecha, hoy)} · ${c.hora} – ${horaFin(c.hora, c.duracionMin)} · ${c.duracionMin} min`;
+const SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** «09:05» → «9:05»: la hora como se dice, sin el cero de delante. */
+export const horaCorta = (hora: string): string => hora.replace(/^0(?=\d)/, '');
+
+/** «29 de dic de 2026 8:00 — 9:00»: cuándo, entero. Lo que dura va en su propia fila, justo debajo. */
+export function textoCuando(c: { fecha: string; hora: string; duracionMin: number }): string {
+  const horas = `${horaCorta(c.hora)} — ${horaCorta(horaFin(c.hora, c.duracionMin))}`;
+  const [a, m, d] = c.fecha.split('-').map(Number);
+  // Una fecha que no se puede leer no se inventa: quedan las horas.
+  return MES[m - 1] && d && a ? `${d} de ${MES[m - 1]} de ${a} ${horas}` : horas;
+}
+
+/** «mar., 29 dic»: el día en las tarjetas de la «Reserva». */
+export function diaCorto(fecha: string): string {
+  const dia = new Date(`${fecha}T12:00:00Z`);
+  return Number.isNaN(dia.getTime()) ? '' : `${SEMANA[dia.getUTCDay()]}., ${dia.getUTCDate()} ${MES[dia.getUTCMonth()]}`;
+}
+
+/** «55 min», «1 hora», «1 h 30 min», «2 horas». */
+export function textoDuracion(min: number): string {
+  const h = Math.floor(min / 60);
+  const resto = min % 60;
+  if (h === 0) return `${min} min`;
+  return resto ? `${h} h ${resto} min` : `${h} ${h === 1 ? 'hora' : 'horas'}`;
 }
 
 /**
@@ -40,12 +63,14 @@ export function consultaMapa(direccion: string | null | undefined, ciudad: strin
 }
 
 /**
- * «10 plazas · 3 libres». Con la clase empezada o terminada (`cerrada`), solo el aforo: las libres ya no se pueden coger
+ * «Quedan 3 plazas de 10». Con la clase empezada o terminada (`cerrada`), solo el aforo: las libres ya no se pueden coger
  * (el servidor rechaza una clase empezada), así que anunciarlas sería ofrecer algo que no hay (RES-11).
  */
 export function textoPlazas(capacidad: number, libres: number, cerrada: boolean): string {
   const plazas = `${capacidad} ${capacidad === 1 ? 'plaza' : 'plazas'}`;
-  return cerrada ? plazas : `${plazas} · ${libres} ${libres === 1 ? 'libre' : 'libres'}`;
+  if (cerrada) return plazas;
+  if (libres <= 0) return `Completa: ${plazas}`;
+  return libres === 1 ? `Queda 1 plaza de ${capacidad}` : `Quedan ${libres} plazas de ${capacidad}`;
 }
 
 /**

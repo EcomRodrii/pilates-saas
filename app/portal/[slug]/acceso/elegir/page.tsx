@@ -110,7 +110,7 @@ export default function ElegirComoEntrar() {
         testId="entrar-como-alumna"
         icono="reservar"
         titulo="Como cliente"
-        texto="Reservar clases y ver tus bonos."
+        texto="Reservar clases y ver tus membresías."
         ocupada={enviando === 'alumna'}
         bloqueada={enviando !== null}
         onClick={() => void comoAlumna()}

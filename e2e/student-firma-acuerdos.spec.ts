@@ -29,7 +29,7 @@ async function montar(page: Page, o: { fallaAlFirmar?: boolean } = {}) {
       : json({ activa: true, modo: 'una_vez', texto: null, hash: HASH, necesita: false }));
   });
   await page.goto(`/portal/${SLUG}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
+  await page.getByRole('button', { name: /^Reservar ahora$/ }).first().click();
   await page.getByRole('button', { name: /^Confirmar 10:00/ }).click();
   await expect(page.getByTestId('firma-acuerdos')).toBeVisible();
   return enviadas;

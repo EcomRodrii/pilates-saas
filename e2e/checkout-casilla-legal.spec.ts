@@ -7,13 +7,15 @@ import { STRIPE_STUB } from './stripe-stub';
 //
 // Antes, lo único «legal» que veía la clienta al pagar era el aviso de Stripe,
 // que va sobre el MEDIO DE PAGO. Ahora hay una casilla que tiene que marcar, y
-// hasta que la marca el botón de pagar no funciona.
+// hasta que la marca no se crea ningún cobro: va ANTES de «Continuar al pago»,
+// porque el servidor exige la aceptación y la sella al crear el cobro.
 //
 // Lo que se vigila:
 //
 //  · Nace SIN marcar. Una casilla premarcada no es una aceptación: es un
 //    trámite que alguien atravesó sin mirar.
-//  · El botón está BLOQUEADO hasta marcarla — no basta con enseñar el texto.
+//  · «Continuar al pago» está BLOQUEADO hasta marcarla — no basta con enseñar
+//    el texto — y lo que viaja al servidor dice que la ha aceptado.
 //  · Los documentos se pueden LEER ahí mismo. «Acepto» sobre algo que no se
 //    puede abrir no significa nada.
 //  · Sin textos que enseñar no hay casilla, en vez de una que bloquee el pago
@@ -27,7 +29,7 @@ const LEGAL = {
   terminosServicio: 'Condiciones del servicio. Cancelación gratuita hasta 12 horas antes.',
 };
 
-async function montar(page: Page, opts: { conTextos?: boolean } = {}) {
+async function montar(page: Page, opts: { conTextos?: boolean; rechazo?: { codigo: string; error: string } } = {}) {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, unknown>;
   f.planesTarifa = [{ id: 'p-ref', studioId: STUDIO_ID, nombre: 'Bono Reformer', precio: 70, sesiones: 5, activo: true, tipo: 'BONO' }];
@@ -53,66 +55,88 @@ async function montar(page: Page, opts: { conTextos?: boolean } = {}) {
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ socioId: 'socio-e2e-1', nombre: 'Ana Test', email: 'socia-e2e@test.com' }),
   }));
-  await page.route((u) => u.pathname === '/api/public/checkout-embebido', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ clientSecret: 'pi_x_secret_y', importe: 70 }),
-  }));
+  const cobros: Record<string, unknown>[] = [];
+  await page.route((u) => u.pathname === '/api/public/checkout-embebido', (r) => {
+    cobros.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill({ status: opts.rechazo ? 409 : 200, contentType: 'application/json', body: JSON.stringify(opts.rechazo ?? { clientSecret: 'pi_x_secret_y', importe: 70 }) });
+  });
+  return cobros;
 }
 
-async function abrirPago(page: Page) {
+async function abrirCompra(page: Page) {
   await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByText('Bono Reformer')).toBeVisible({ timeout: 30_000 });
   await page.locator('article').filter({ hasText: 'Bono Reformer' }).getByRole('button', { name: 'Comprar' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('button', { name: 'Continuar al pago' }).click();
 }
 
+const continuar = (page: Page) => page.getByRole('button', { name: 'Continuar al pago' });
+
 test.describe('Casilla de aceptación en el checkout', () => {
-  test('nace sin marcar, y hasta marcarla no se puede pagar', async ({ page }) => {
-    await montar(page);
-    await abrirPago(page);
+  test('nace sin marcar, y hasta marcarla no se crea ningún cobro', async ({ page }) => {
+    const cobros = await montar(page);
+    await abrirCompra(page);
 
     const casilla = page.getByRole('checkbox');
     await expect(casilla).toBeVisible({ timeout: 30_000 });
     // Premarcada no sería una aceptación, sería un trámite atravesado sin mirar.
     await expect(casilla).not.toBeChecked();
+    await expect(continuar(page)).toBeDisabled();
 
-    // Nombre EXACTO, no /^Pagar/: el fallback de Bizum ("Pagar con Bizum")
-    // también empieza por "Pagar" y el regex resolvía a dos botones.
-    //
-    // ⚠️ Y se comprueban LOS DOS. Desambiguar quitando el de Bizum fue lo que
-    // dejó pasar que ese botón no miraba la casilla: se podía pagar sin aceptar
-    // nada, y el servidor sellaba igualmente `terminos_hash` en el recibo. Una
-    // puerta de cobro que este test no mire es una puerta sin guardia.
-    const pagar = page.getByRole('button', { name: 'Pagar 70 €' });
-    const bizum = page.getByRole('button', { name: 'Pagar con Bizum' });
-    // Que EXISTA es parte de lo que se afirma: con un `if (await count())` el
-    // día que alguien quitara el botón —o le cambiara el rótulo— este test
-    // seguiría en verde sin mirar ya ninguna puerta de Bizum.
-    await expect(bizum).toHaveCount(1);
-    await expect(pagar).toBeDisabled();
-    await expect(bizum).toBeDisabled();
+    // Y se puede volver atrás: desmarcarla vuelve a bloquear.
+    await casilla.check();
+    await expect(continuar(page)).toBeEnabled();
+    await casilla.uncheck();
+    await expect(continuar(page)).toBeDisabled();
+    expect(cobros).toHaveLength(0);
 
     await casilla.check();
-    await expect(pagar).toBeEnabled();
-    await expect(bizum).toBeEnabled();
+    await continuar(page).click();
+    // Las DOS puertas de cobro, ya aceptadas las condiciones, y sin volver a preguntarlas.
+    await expect(page.getByRole('button', { name: 'Pagar 70,00 €' })).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Pagar con Bizum' })).toBeEnabled();
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    expect(cobros).toHaveLength(1);
+    expect(cobros[0]).toMatchObject({ planId: 'p-ref', aceptaCondiciones: true });
+  });
 
-    // Y se puede volver atrás: desmarcarla vuelve a bloquear el cobro.
-    await casilla.uncheck();
-    await expect(pagar).toBeDisabled();
-    await expect(bizum).toBeDisabled();
+  test('con Bizum también viaja que las ha aceptado', async ({ page }) => {
+    await montar(page);
+    const bizum: Record<string, unknown>[] = [];
+    await page.route((u) => u.pathname === '/api/stripe/checkout', (r) => {
+      bizum.push(r.request().postDataJSON() as Record<string, unknown>);
+      return r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'Bizum no está disponible ahora.' }) });
+    });
+    await abrirCompra(page);
+    await page.getByRole('checkbox').check();
+    await continuar(page).click();
+    await page.getByRole('button', { name: 'Pagar con Bizum' }).click({ timeout: 30_000 });
+    await expect.poll(() => bizum.length).toBe(1);
+    expect(bizum[0]).toMatchObject({ aceptaCondiciones: true });
+  });
+
+  test('si el servidor dice que falta aceptarlas, se le dice y no hay formulario de pago', async ({ page }) => {
+    // La pantalla abierta de antes no traía los textos: el servidor es quien lo exige.
+    await montar(page, { conTextos: false, rechazo: { codigo: 'acepta-condiciones', error: 'Debes aceptar las condiciones del servicio y la política de privacidad.' } });
+    await abrirCompra(page);
+    await continuar(page).click();
+    await expect(page.getByText(/ha actualizado sus condiciones/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Intentar de nuevo' }), 'daría lo mismo').toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Pagar 70,00 €' })).toHaveCount(0);
   });
 
   test('los documentos se pueden leer ahí mismo', async ({ page }) => {
     // «Acepto» sobre algo que no se puede abrir no significa nada.
     await montar(page);
-    await abrirPago(page);
+    await abrirCompra(page);
 
     await page.getByRole('button', { name: 'condiciones del servicio' }).click();
     await expect(page.getByText(/Cancelación gratuita hasta 12 horas antes/)).toBeVisible();
 
     await page.getByRole('button', { name: 'política de privacidad' }).click();
     await expect(page.getByText(/Responsable: Pilates Centro SL/)).toBeVisible();
+    // Leerlos no los acepta.
+    await expect(page.getByRole('checkbox')).not.toBeChecked();
   });
 
   test('sin textos que enseñar no hay casilla, y el pago no queda bloqueado', async ({ page }) => {
@@ -120,9 +144,11 @@ test.describe('Casilla de aceptación en el checkout', () => {
     // sin poder cobrar. El servidor compone los efectivos, así que este caso es
     // el de un payload que no los trae; el pago sigue su curso.
     await montar(page, { conTextos: false });
-    await abrirPago(page);
+    await abrirCompra(page);
+    await expect(page.getByRole('checkbox')).toHaveCount(0);
+    await continuar(page).click();
 
-    await expect(page.getByRole('button', { name: 'Pagar 70 €' })).toBeEnabled({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Pagar 70,00 €' })).toBeEnabled({ timeout: 30_000 });
     await expect(page.getByRole('checkbox')).toHaveCount(0);
   });
 });

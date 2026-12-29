@@ -108,21 +108,21 @@ export async function abrirPagoDeRecibo(studioId: string, reciboId: string): Pro
       body: JSON.stringify({ studioId, reciboId, origen: 'portal', modo: 'incrustado' }),
     });
     if (res.status === 401) {
-      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.' };
+      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' };
     }
     const cuerpo = (await res.json().catch(() => null)) as { clientSecret?: string; error?: string; codigo?: string } | null;
     // Una avería del servidor no explica nada a la alumna: lo único cierto (aquí aún no hay sesión de pago) es que no
     // se ha cobrado. Si el propio servidor ya lo dice (la sesión previa sin comprobar), su texto.
     if (res.status >= 500) {
       const texto = cuerpo?.error;
-      return { ok: false, error: texto && /cobrad/i.test(texto) ? texto : 'No hemos podido iniciar el pago. No se te ha cobrado nada: inténtalo en un momento.' };
+      return { ok: false, error: texto && /cobrad|no hemos abierto otro/i.test(texto) ? texto : 'No hemos podido iniciar el pago. En este intento no se te ha cobrado nada: inténtalo en un momento.' };
     }
     if (!res.ok || !cuerpo?.clientSecret) {
-      return { ok: false, error: mensajeDe(cuerpo?.codigo, cuerpo?.error ?? 'No se ha podido iniciar el pago. No se te ha cobrado nada.'), codigo: cuerpo?.codigo };
+      return { ok: false, error: mensajeDe(cuerpo?.codigo, cuerpo?.error ?? 'No se ha podido iniciar el pago. En este intento no se te ha cobrado nada.'), codigo: cuerpo?.codigo };
     }
     return { ok: true, clientSecret: cuerpo.clientSecret };
   } catch {
-    return { ok: false, error: 'No hemos podido conectar. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido conectar. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 

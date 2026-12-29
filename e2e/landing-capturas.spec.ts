@@ -120,8 +120,11 @@ test.describe('app del cliente', () => {
     await page.waitForTimeout(1500);
     await nombrar(page);
     await page.screenshot({ path: `${DESTINO}/app-hoja-reserva.png` });
-    await page.getByRole('button', { name: /^Reservar( clase)?$/ }).last().click();
+    await page.getByRole('button', { name: /^Reservar( ahora)?$/ }).last().click();
     await page.waitForTimeout(2000);
+    // La plaza se elige en la «Reserva», en su propia hoja.
+    await page.getByRole('button', { name: /Selecciona una plaza/ }).last().click();
+    await page.waitForTimeout(800);
     await nombrar(page);
     await page.screenshot({ path: `${DESTINO}/app-elegir-reformer.png` });
     await page.getByText('4', { exact: true }).last().click().catch(() => {});

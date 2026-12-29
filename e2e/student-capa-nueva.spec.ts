@@ -87,11 +87,11 @@ test('diseño nuevo · los días del horario con un aparato que formatea en-CA a
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/dias-en-ca.png` });
 });
 
-test('diseño nuevo · la pestaña Bonos es la tienda, y Mi plan está tras la «i»', async ({ page }) => {
+test('diseño nuevo · la pestaña Membresías es la tienda, y Mi plan está tras la «i»', async ({ page }) => {
   await sembrarSociaCompleta(page, { relojMadrid: true });
   await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
   await page.goto(`/portal/${SLUG}/comprar`);
-  const bonos = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Bonos' });
+  const bonos = page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Membresías' });
   await expect(bonos).toHaveAttribute('href', `/portal/${SLUG}/comprar`, { timeout: 90_000 });
   await expect(bonos).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: /^Más opciones/ }).click();
