@@ -108,8 +108,8 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
 test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'MANAGER' });
   await page.goto('/manager/mas');
-  await expect(page.getByRole('link', { name: 'Equipo' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Informes' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Equipo', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Informes', exact: true })).toHaveCount(0);
   await page.goto('/manager/cobros');
   await expect(page).toHaveURL(/\/manager\/hoy$/);
   await expect(page.getByTestId('resumen-dia')).toBeVisible();

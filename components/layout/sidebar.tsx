@@ -28,7 +28,7 @@ import { useMensajesSinLeerStaff } from '@/lib/mensajeria/use-sin-leer-staff';
 import { useEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import { PANTALLA_DE_DECIDIR } from '@/lib/estado-estudio';
 import { fetchLayout } from '@/lib/api-client';
-import { filtrarItemsMenu, ordenarItemsMenu, type MenuPosicion } from '@/lib/layout-runtime';
+import { filtrarItemsMenu, type MenuPosicion } from '@/lib/layout-runtime';
 import { SedeActiva } from '@/components/layout/sede-activa';
 import { LogoTentare, type AnimacionMarca } from '@/components/marca/logo-tentare';
 import { PildoraPrueba } from '@/components/billing/pildora-prueba';
@@ -42,7 +42,7 @@ import { huecosDelMenu, BARRA_ALTO_INICIAL } from '@/lib/panel-huecos';
 import { alPulsarEnlaceAConfiguracion } from '@/components/configuracion/shell/ir-a-configuracion';
 import { ConFlotante } from '@/components/layout/menu-flotante';
 import { EVENTO_MODO_MENU, guardarModoMenu, leerModoMenu, modoDelEvento } from '@/lib/nav-modo';
-import { activoEnModulos } from '@/lib/modulos/menu';
+import { itemsDelMenu } from '@/lib/modulos/items-del-menu';
 import { ocultosDeInicio } from '@/lib/modulos/menu-inicial';
 
 export function useNavMode() {
@@ -840,14 +840,7 @@ export function Sidebar() {
       // ⚠️ Ordenar DESPUÉS de filtrar, no antes: ordenar primero recorre
       // también lo que este rol no puede ver, y eso es trabajo tirado en cada
       // render del panel.
-      items: ordenarItemsMenu(
-        // Con el panel nuevo, lo que dice Módulos y nada más: sin «Esencial / Todo»
-        // (lib/modulos/menu.ts). Mientras el menú no ha llegado, lo de serie.
-        panelNuevo
-          ? s.items.filter(i => puedeVer(i.href) && activoEnModulos(i.href, { ocultos: [...ocultos], activados }))
-          : filtrarItemsMenu(s.items, { puedeVer, ocultos, modo: navMode, esenciales: ESSENTIAL_HREFS }),
-        ordenMenu,
-      ),
+      items: itemsDelMenu(s.items, puedeVer, { panelNuevo, ocultos, activados, modo: navMode, orden: ordenMenu }),
     }))
     .filter(s => s.items.length > 0), [panelNuevo, puedeVer, ocultos, activados, navMode, ordenMenu]);
   // La barra inferior de móvil no distingue esencial/avanzado: son las cuatro

@@ -2,7 +2,7 @@
 
 // «Tu estudio» en la Configuración de Tentare Manager: lo que se toca de pie y de vez en cuando —los datos del estudio, el
 // horario, cerrar unos días y el control de acceso con QR—. Mismas tablas, permisos y textos que la Configuración del panel;
-// todo lo demás se configura en el ordenador.
+// lo demás, en la Configuración del panel, por categorías.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarCheck, CalendarOff, CalendarX, ChevronRight, Clock3, DoorOpen, Store, type LucideIcon } from 'lucide-react';
