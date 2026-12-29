@@ -156,6 +156,11 @@ test('si la clase del enlace no carga, abrir otra serie no pregunta por cancelar
     if (r.request().method() !== 'GET') escrituras.push(r.request().method());
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify([fila('s-hoy', 0), fila('s-9', 9)]) });
   });
+  // La agenda del teléfono lee de `/api/calendario`, no de la tabla: las mismas dos clases por los dos caminos.
+  await page.route((u) => u.pathname === '/api/calendario', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+    sesiones: [fila('s-hoy', 0), fila('s-9', 9)].map((f) => ({ id: f.id, studioId: STUDIO_ID, tipoClaseId: f.tipo_clase_id, salaId: null, instructorId: null, inicio: f.inicio, fin: f.fin, aforoMaximo: 8, cancelada: false, notas: null, serieId: f.serie_id })),
+    reservas: [], sustituciones: [], salas: [], instructores: [], horaApertura: '07:00', horaCierre: '21:00', horarioSemana: [], rol: 'PROPIETARIO',
+  }) }));
   await page.goto('/calendario?sesion=no-existe&completo=1&cancelar=toda');
   await page.locator('[data-agenda-clase="s-hoy"] button').first().tap({ timeout: 60_000 });
   await expect(page.getByRole('dialog').first()).toBeVisible();
