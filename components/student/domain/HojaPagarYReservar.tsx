@@ -801,7 +801,7 @@ export function HojaPagarYReservar({
               <section className="reserva__caja" data-testid="metodo-resumen">
                 <div className="reserva__fila">
                   <span><small className="t-dim">Método de pago</small><br />{enCartera ? cartera : enFormulario}</span>
-                  {volverAlPrimero && <button type="button" className="reserva__enlace" aria-label="Cambiar método de pago" onClick={volverAlPrimero}>Cambiar</button>}
+                  {editable && <button type="button" className="reserva__enlace" aria-label="Cambiar método de pago" onClick={() => { setFallo(null); irAlPaso(1); }}>Cambiar</button>}
                 </div>
               </section>
             )}

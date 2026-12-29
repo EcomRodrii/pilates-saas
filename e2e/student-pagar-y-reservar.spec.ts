@@ -399,13 +399,26 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     const c = await montar(page);
     await abrirPago(page);
     await aApplePay(page);
+    // Evidencia visual en el artefacto de CI (datos inventados; el botón de cartera es el Stripe falso de las pruebas).
+    const foto = async (nombre: string) => {
+      for (const ancho of [390, 320]) {
+        await page.setViewportSize({ width: ancho, height: 844 });
+        await page.screenshot({ path: `test-results/seo-evidencia/reserva/${nombre}-${ancho}.png` });
+      }
+    };
+    await page.getByTestId('cartera-elegida').scrollIntoViewIfNeeded();
+    await foto('1-apple-pay-elegido');
     await alResumen(page);
+    await foto('2-resumen-apple-pay');
     const resumen = page.getByTestId('metodo-resumen');
     await expect(resumen).toContainText('Apple Pay');
     await expect(boton(page)).toHaveCount(0);
     await resumen.getByRole('button', { name: 'Cambiar método de pago' }).click();
     await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+    await page.getByTestId('fila-tarjeta').scrollIntoViewIfNeeded();
+    await foto('3-tarjeta-elegida');
     await alResumen(page);
+    await foto('4-resumen-tarjeta');
     await expect(resumen).toContainText('Tarjeta añadida');
     await expect(boton(page)).toBeEnabled();
     expect(c.checkout).toHaveLength(0);
