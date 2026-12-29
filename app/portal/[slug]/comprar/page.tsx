@@ -135,7 +135,9 @@ function Comprar() {
     };
   }, [estudio.slug, estudio.id, para]);
 
-  const { data, estado, reintentar } = useAsync(cargar);
+  const { data, estado, reintentar, refrescar } = useAsync(cargar);
+  // Una sola lectura, y solo cuando el servidor rechaza la compra: la hoja sigue abierta con su aviso y la tienda se pone al día detrás.
+  const alDia = useCallback(() => { invalidarCatalogo(estudio.slug); void refrescar(); }, [estudio.slug, refrescar]);
 
   const claseDestino = data?.clase ?? null;
   const filtrando = !!claseDestino && !verTodo;
@@ -336,6 +338,7 @@ function Comprar() {
         stripeAccountId={data?.stripeAccountId ?? null}
         textosLegales={data?.textosLegales ?? null}
         onCerrar={() => setComprando(null)}
+        onNoDisponible={alDia}
         onComprado={() => {
           // El servidor ya ha confirmado el bono (la hoja no llega aquí antes):
           // el catálogo cacheado ya no vale. `?compra=ok&plan=` hace que Bonos

@@ -51,7 +51,7 @@ type Estado =
 
 export function HojaCompra({ textosLegales,
   plan, cobertura, studioId, socioId, socioEmail, stripeAccountId, onCerrar, onComprado, onSesionCaducada,
-  onSegundoPaso, enlaceEstudio, paraClase,
+  onSegundoPaso, enlaceEstudio, paraClase, onNoDisponible,
 }: {
   plan: PlanTarifa | null;
   /** Condiciones y privacidad del estudio, para poder leerlas ANTES de pagar. */
@@ -75,6 +75,8 @@ export function HojaCompra({ textosLegales,
   onSesionCaducada: () => void;
   /** Le falta el segundo paso de la verificación (lo dice el servidor al confirmar). */
   onSegundoPaso?: () => void;
+  /** El servidor dice que ya no se vende: la tienda de detrás está atrasada. */
+  onNoDisponible?: () => void;
   /** Dónde escribir al estudio si la entrega tarda (la bandeja de mensajes). */
   enlaceEstudio?: string;
   /**
@@ -197,8 +199,9 @@ export function HojaCompra({ textosLegales,
     }
     if (r.segundoPaso && onSegundoPaso) { onSegundoPaso(); return; }
     if (r.sinReintento) cobroCerrado.current = null;
+    if (r.noDisponible) onNoDisponible?.();
     setEstado({ fase: 'error', mensaje: r.error, sesionCaducada: r.sesionCaducada, cuotaCompleta: r.cuotaCompleta === true, sinReintento: r.sinReintento === true });
-  }, [plan, studioId, socioId, codigo, onSegundoPaso, acepta, faltaAceptar]);
+  }, [plan, studioId, socioId, codigo, onSegundoPaso, onNoDisponible, acepta, faltaAceptar]);
 
   // Cuota completa: apuntarse a la lista. No reserva plaza ni cobra; el servidor saca a la socia del token.
   const [apuntando, setApuntando] = useState(false);

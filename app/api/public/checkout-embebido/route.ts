@@ -345,12 +345,14 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   if (plan.studio_id !== body.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Ese plan no pertenece a este estudio' }, { status: 403 }));
   }
+  // `codigo`: la app lo quita de la tienda y no ofrece reintentar. El 503 no lo lleva: ahí sí tiene sentido probar otra vez.
+  const YA_NO_SE_VENDE = 'plan-no-disponible';
   if (!plan.activo) {
-    return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible' }, { status: 409 }));
+    return conCorsWidget(req, NextResponse.json({ error: 'Ese plan ya no está disponible', codigo: YA_NO_SE_VENDE }, { status: 409 }));
   }
   const sinVenta = await rechazoDeVenta(admin, body.studioId, body.planId);
   if (sinVenta) {
-    return conCorsWidget(req, NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status }));
+    return conCorsWidget(req, NextResponse.json({ error: sinVenta.error, ...(sinVenta.status === 409 ? { codigo: YA_NO_SE_VENDE } : {}) }, { status: sinVenta.status }));
   }
   // ¿Este pago autoriza cargos futuros? Solo MENSUAL (renovación automática).
   // El CHECK de planes_tarifa garantiza que `tipo` es uno de los tres valores.

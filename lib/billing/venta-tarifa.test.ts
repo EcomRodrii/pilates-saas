@@ -26,6 +26,7 @@ const USUARIA = '11111111-1111-4111-8111-111111111111';
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const TOKEN = [b64({ alg: 'HS256', typ: 'JWT' }), b64({ sub: USUARIA, role: 'authenticated', aud: 'authenticated', aal: 'aal1', session_id: 's-1', email: 'alguien@example.test', exp: Math.floor(Date.now() / 1000) + 3600 }), 'firma'].join('.');
 let conSesion = false;
+let codigo: string | undefined;
 const responder = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
@@ -54,7 +55,9 @@ async function comprar(modulo: string, estado: typeof venta) {
     method: 'POST', headers: { 'content-type': 'application/json', ...(conSesion ? { authorization: `Bearer ${TOKEN}` } : {}) },
     body: JSON.stringify({ studioId: 'e1', planId: 'p1', socioEmail: 'alguien@example.test', mayorDeEdad: true }),
   }));
-  return { status: res.status, error: ((await res.json()) as { error?: string }).error ?? '' };
+  const cuerpo = (await res.json()) as { error?: string; codigo?: string };
+  codigo = cuerpo.codigo;
+  return { status: res.status, error: cuerpo.error ?? '' };
 }
 
 for (const ruta of RUTAS) {
@@ -63,12 +66,14 @@ for (const ruta of RUTAS) {
     test(`${nombre} · ${estado}: 409 sin abrir ningún pago`, async () => {
       assert.deepEqual(await comprar(ruta, estado), { status: 409, error: 'Ese plan ya no está disponible' });
       assert.deepEqual([preguntas, pagos, escrituras], [1, [], 0]);
+      if (ruta.includes('embebido')) assert.equal(codigo, 'plan-no-disponible', 'la app sabe que tiene que quitarlo de la tienda');
     });
   }
   test(`${nombre} · no se puede preguntar: 503 sin abrir ningún pago`, async () => {
     const r = await comprar(ruta, 'ERROR');
     assert.equal(r.status, 503);
     assert.match(r.error, /no se te ha cobrado nada/i);
+    assert.equal(codigo, undefined, 'no se sabe si se vende: se puede volver a probar');
     assert.deepEqual([pagos, escrituras], [[], 0]);
   });
   test(`${nombre} · ABIERTA: sigue hasta abrir el pago`, async () => {

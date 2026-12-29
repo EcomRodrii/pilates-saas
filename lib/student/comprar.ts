@@ -54,7 +54,7 @@ export type InicioCobro =
       /** P16: la sesión para enseñar sus tarjetas guardadas (y la casilla para guardar). Solo en la app. */
       customerSessionClientSecret: string | null;
     }
-  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true };
+  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true; sinReintento?: true; noDisponible?: true };
 
 export type { ComprobacionCodigo };
 
@@ -146,6 +146,8 @@ export async function iniciarCompra(
         ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' && cuerpo.espera === true ? { cuotaCompleta: true as const } : {}),
         // Ya pagada o pagándose: «Intentar de nuevo» abriría otra compra en cuanto la primera se entregue.
         ...(res.status === 409 && (cuerpo?.codigo === 'ya-pagado' || cuerpo?.sinReintento === true) ? { sinReintento: true as const } : {}),
+        // Se ha dejado de vender con la tienda ya abierta: repetir daría lo mismo y lo que enseña la tienda está atrasado.
+        ...(res.status === 409 && cuerpo?.codigo === 'plan-no-disponible' ? { sinReintento: true as const, noDisponible: true as const } : {}),
       };
     }
     if (!cuerpo?.clientSecret) {
