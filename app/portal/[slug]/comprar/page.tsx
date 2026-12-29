@@ -248,8 +248,8 @@ function Comprar() {
           // vender nada online y eso no es un error.
           <EmptyState
             ilustracion="tienda"
-            titulo="Todavía no hay nada a la venta"
-            cuerpo={`${estudio.nombre} aún no ha publicado cuotas ni bonos. Escríbeles y te lo cuentan.`}
+            titulo="Ahora mismo no hay nada a la venta"
+            cuerpo={`${estudio.nombre} no tiene cuotas ni bonos en su tienda. Escríbeles y te lo cuentan.`}
             accion="Ver contacto"
             href={href('/ayuda')}
           />
@@ -317,7 +317,9 @@ function Comprar() {
       </div>
 
       <Sheet open={!!pendiente} onClose={() => setPendiente(null)} label={`Antes de comprar en ${estudio.nombre}`}>
-        {pendiente && (
+        {pendiente && (retirados.has(pendiente.id) ? (
+          <p role="alert" className="note note--warn">{YA_NO_SE_VENDE}</p>
+        ) : (
           <ConAlta>
             {(alta) => (
               <>
@@ -331,7 +333,7 @@ function Comprar() {
               </>
             )}
           </ConAlta>
-        )}
+        ))}
       </Sheet>
 
       <HojaCompra

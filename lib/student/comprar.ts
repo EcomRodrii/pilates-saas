@@ -83,9 +83,10 @@ export async function comprobarCodigo(
   }
 }
 
-/** Lo que se enseña cuando el estudio ha dejado de vender lo que ella estaba mirando. */
-export const YA_NO_SE_VENDE = 'Ya no está disponible.';
-const RECHAZADO_YA_NO_SE_VENDE = `${YA_NO_SE_VENDE} En este intento no se te ha cobrado nada.`;
+/** Lo que se enseña cuando el estudio ha dejado de vender lo que ella estaba mirando. Puede tener pagado uno de antes: se le dice dónde verlo. */
+const SI_YA_LO_PAGO = 'Si ya lo habías pagado, míralo en Mis membresías.';
+export const YA_NO_SE_VENDE = `Ya no está disponible. ${SI_YA_LO_PAGO}`;
+const RECHAZADO_YA_NO_SE_VENDE = `Ya no está disponible. En este intento no se te ha cobrado nada. ${SI_YA_LO_PAGO}`;
 
 /** `false` solo si el servidor dice que ya no se vende. Sin red o sin respuesta, `null`: no se afirma nada y decide el cobro. */
 export async function sigueALaVenta(studioId: string, planId: string): Promise<boolean | null> {

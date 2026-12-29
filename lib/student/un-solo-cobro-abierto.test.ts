@@ -81,7 +81,7 @@ test('⚠️ el bono de la lista de espera dice para qué es; el pago de una cla
   assert.deepEqual(pedidos.map(p => [p.cuerpo.esperaDeSesionId ?? null, p.cuerpo.sesionId ?? null, p.cuerpo.abandonaPagoAnterior]), [['ses-llena', null, true], [null, 'ses', true]]);
 });
 
-const CERRADO = 'Ya no está disponible. En este intento no se te ha cobrado nada.';
+const CERRADO = 'Ya no está disponible. En este intento no se te ha cobrado nada. Si ya lo habías pagado, míralo en Mis membresías.';
 test('cerrado con la tienda abierta: la app lo sabe y no ofrece reintentar; si no se ha podido comprobar, sí', async () => {
   respuestas[TARJETA] = { status: 409, cuerpo: { error: 'Ese plan ya no está disponible', codigo: 'plan-no-disponible' } };
   assert.deepEqual(await iniciarCompra('st', 'bono', 'so', null), { ok: false, error: CERRADO, sinReintento: true, noDisponible: true });

@@ -194,13 +194,13 @@ test.describe('Student PWA · hoja de compra', () => {
     const antes = cuenta.tienda;
     await page.getByRole('button', { name: /^Comprar por / }).click();
     const hoja = page.getByRole('dialog', { name: 'Comprar Combinado de prueba' });
-    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible.', { timeout: 20_000 });
+    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible. Si ya lo habías pagado, míralo en Mis membresías.', { timeout: 20_000 });
     await expect(hoja.getByRole('button', { name: 'Continuar al pago' })).toHaveCount(0);
     await hoja.getByRole('button', { name: 'Entendido' }).click();
     await expect(page.getByRole('button', { name: /^Comprar por / })).toHaveCount(0);
     expect(cuenta.cobros, 'no se ha pedido ningún cobro').toBe(0);
     expect(cuenta.venta).toBe(1);
-    expect(cuenta.tienda - antes, 'la tienda se vuelve a leer una sola vez').toBe(1);
+    await expect.poll(() => cuenta.tienda - antes, { message: 'la tienda se vuelve a leer una sola vez' }).toBe(1);
   });
 
   test('⚠️ si no se pudo comprobar, decide el cobro: el 409 lo quita de la tienda y no ofrece reintentar', async ({ page }) => {
@@ -208,7 +208,7 @@ test.describe('Student PWA · hoja de compra', () => {
     await page.getByRole('button', { name: /^Comprar por / }).click();
     const hoja = page.getByRole('dialog', { name: 'Comprar Combinado de prueba' });
     await hoja.getByRole('button', { name: 'Continuar al pago' }).click();
-    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible. En este intento no se te ha cobrado nada.', { timeout: 20_000 });
+    await expect(hoja.getByRole('alert')).toHaveText('Ya no está disponible. En este intento no se te ha cobrado nada. Si ya lo habías pagado, míralo en Mis membresías.', { timeout: 20_000 });
     await expect(hoja.getByRole('button', { name: 'Intentar de nuevo' })).toHaveCount(0);
     await hoja.getByRole('button', { name: 'Cerrar' }).last().click();
     await expect(page.getByRole('button', { name: /^Comprar por / })).toHaveCount(0);

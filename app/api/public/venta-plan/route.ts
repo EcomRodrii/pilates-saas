@@ -3,9 +3,9 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 
-// ¿Se sigue vendiendo este bono? SOLO LECTURA: una pregunta a la base, la misma que hace el cobro. La app la hace al elegir un
-// bono combinado, cuya venta se puede cerrar con la tienda ya abierta. No abre ningún pago ni decide nada: aunque aquí diga
-// que sí, el cobro lo vuelve a preguntar. Sin sesión, porque es lo mismo que enseña la tienda pública.
+// ¿Está abierta la venta de este bono? SOLO LECTURA: una pregunta a la base, con la regla que también mira el cobro. La app la
+// hace al elegir un bono combinado, cuya venta se puede cerrar con la tienda ya abierta. Un «no» basta para quitarlo; un «sí» no
+// promete nada: el cobro lo vuelve a preguntar y además mira que el plan siga activo. Sin sesión, porque es lo mismo que enseña la tienda pública.
 export async function GET(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'venta-plan', { max: 30, windowSeconds: 60 });
   if (limited) return limited;
