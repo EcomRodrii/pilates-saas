@@ -1405,7 +1405,7 @@ export default function Calendario() {
         level: 'warning', tags: { area: 'calendario', tipo: 'conflicto_edicion' },
         extra: { sesionId, esperadas: n, afectadas: guardado.count },
       });
-      showToastError(`Serie actualizada · ${guardado.count} de ${n} clases (alguien más tocó la serie mientras editabas: revisa el calendario)`);
+      showToastError(`Serie actualizada · ${guardado.count} de ${n} clases (la serie cambió mientras la editabas: revisa el calendario)`);
       setShowForm(null);
       void refrescarVista();
       return;
@@ -1485,9 +1485,10 @@ export default function Calendario() {
   const origenCancelacion = sesionesEnriquecidas.find(s => s.id === cancelarSerieDesdeId);
   const aCancelarDeSerie = origenCancelacion ? restantesDesde(origenCancelacion.inicio) : [];
   const idsACancelar = new Set(aCancelarDeSerie.map(s => s.id));
-  const apuntadasACancelar = reservas.filter(
+  const reservasACancelar = reservas.filter(
     r => idsACancelar.has(r.sesionId) && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'),
-  ).length;
+  );
+  const apuntadasACancelar = reservasACancelar.length;
 
   async function cancelarSesion() {
     if (!sesionId) return;
@@ -1543,9 +1544,9 @@ export default function Calendario() {
     // El conteo se captura ANTES de escribir: al cerrar el panel el tramo
     // deja de calcularse y el toast se quedaría sin cifra.
     const n = aCancelarDeSerie.length;
-    const res = await cancelarSerieDesde(desdeId);
+    const res = await cancelarSerieDesde(desdeId, { sesiones: [...idsACancelar], reservas: reservasACancelar.map(r => r.id) });
     setSesionId(null);
-    if (!res.ok) { showToastError(res.error); return; }
+    if (!res.ok) { showToastError(res.error); void refrescarVista(); return; }
     invalidarHorario();
     // El toast cuenta lo que de verdad salió. Antes decía «clientas avisadas»
     // siempre: `cancelarSerieDesde` disparaba los emails sin esperar

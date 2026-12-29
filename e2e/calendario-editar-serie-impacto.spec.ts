@@ -195,13 +195,32 @@ test.describe('Editar una serie: primero se ve qué va a pasar', () => {
     await page.getByRole('textbox', { name: 'Hora fin' }).fill('11:50');
     await page.getByRole('button', { name: 'Guardar esta y las siguientes' }).click();
     // La serie creció después de abrir el panel (renovación, otro dispositivo): 6 en la base, 4 en pantalla.
-    await page.route('**/rest/v1/sesiones**', route => new URL(route.request().url()).searchParams.get('select') === 'id'
-      ? json(route, [1, 2, 3, 4, 5, 6].map(i => ({ id: `ses-${i}` })))
+    await page.route('**/rest/v1/sesiones**', route => new URL(route.request().url()).searchParams.get('select') === 'id,inicio,cancelada'
+      ? json(route, [1, 2, 3, 4, 5, 6].map(i => ({ id: `ses-${i}`, inicio: SESIONES[0].inicio, cancelada: false })))
       : route.fallback());
     await page.getByTestId('dialogo-impacto-serie').getByTestId('confirmar-serie').click();
 
     await expect(page.getByText(/hay 6 clases desde esa fecha y aquí salían 4/)).toBeVisible();
     expect(c.rpc).toHaveLength(0);
+    expect(c.avisos).toHaveLength(0);
+  });
+
+  test('cancelar la serie: si la base tiene más clases, no cancela nada ni avisa', async ({ page }) => {
+    const c = await montar(page);
+    const escrituras: string[] = [];
+    page.on('request', r => {
+      if (r.method() !== 'GET' && /\/rest\/v1\/(sesiones|reservas)|\/api\/(clases|emails)/.test(r.url())) escrituras.push(r.url());
+    });
+    await page.goto('/calendario?sesion=ses-1');
+    await page.getByRole('button', { name: 'Más acciones de la clase' }).click({ timeout: 30_000 });
+    await page.getByRole('menuitem', { name: /Cancelar esta y las siguientes/ }).click();
+    await page.route('**/rest/v1/sesiones**', route => new URL(route.request().url()).searchParams.get('select') === 'id,inicio,cancelada'
+      ? json(route, [1, 2, 3, 4, 5, 6].map(i => ({ id: `ses-${i}`, inicio: SESIONES[0].inicio, cancelada: false })))
+      : route.fallback());
+    await page.getByRole('button', { name: 'Cancelar serie' }).click();
+
+    await expect(page.getByText(/No se ha cancelado nada: en la serie hay 6 clases/)).toBeVisible({ timeout: 30_000 });
+    expect(escrituras).toEqual([]);
     expect(c.avisos).toHaveLength(0);
   });
 
