@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { cabeDeLado, clase, montar, UA_IPHONE } from './manager-sembrado';
+import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 
 // Lo que la pantalla corta de Manager no tiene sigue al alcance desde el teléfono, pedido a propósito, y con vuelta.
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -11,7 +12,9 @@ const PANTALLAS = [
 ] as const;
 
 test('cada pantalla corta abre la completa del panel en el mismo teléfono', async ({ page }) => {
-  await montar(page, { rol: 'PROPIETARIO' });
+  // Las dos siembras: la de Manager para la pantalla corta y la del panel para la completa (si no, no confirma el rol).
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   for (const [ruta, texto] of PANTALLAS) {
     await page.goto(ruta);
     const fila = page.getByRole('link', { name: texto });
