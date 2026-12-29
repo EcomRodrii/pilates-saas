@@ -122,8 +122,8 @@ export default function FichaClasePage() {
     yendose.current = true;
     volver();
   }, [volver]);
-  // «Atrás» cierra la hoja de pago y deja en la ficha. No se ata hasta que la dirección está limpia (el `replace` de
-  // la llegada borraría la marca). La hoja decide cuándo se queda con ese «atrás».
+  // «Atrás» cierra la hoja de pago y deja en la ficha. No se ata hasta que la dirección está limpia (limpiarla
+  // al llegar borraría la marca). La hoja decide cuándo se queda con ese «atrás».
   const atrasDeLaHoja = useRef<(conLaX: boolean) => boolean>(() => false);
   const cerrarPago = useAtrasCierra(!!pagar && !params.get('pagar') && !params.get('reservar'), () => { if (directa) alHorario(); else setPagar(false); }, atrasDeLaHoja);
 
@@ -240,7 +240,10 @@ export default function FichaClasePage() {
     if (llegadaHecha.current || !alLlegar || !data?.clase) return;
     llegadaHecha.current = true;
     const c = data.clase;
-    router.replace(href(`/reservar/${c.id}`), { scroll: false });
+    // Con el historial y no con `router.replace`: ese pide la pantalla otra vez al servidor y, si entretanto se ha publicado
+    // otra versión, Next recarga la página entera (en blanco, y sin la hoja que se acaba de abrir). Con `null` el router se
+    // entera de la dirección nueva sin pedir nada; con su propio estado, no.
+    window.history.replaceState(null, '', href(`/reservar/${c.id}`));
     // «Reserva automática»: el bono recién comprado PARA esta clase la cubre, así que se reserva sin otro toque. Si se ha
     // llenado mientras compraba, a su lista de espera. El servidor decide, como en cualquier reserva.
     // Solo como continuación de una compra hecha aquí por esta cuenta; en cualquier otro caso queda la hoja, con su botón.
@@ -252,7 +255,7 @@ export default function FichaClasePage() {
     const aPagar = alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera';
     // Las dos cosas a la vez: si no hay nada que abrir (ya la tiene, acaba de empezar), se ve la ficha, que dice por qué.
     queueMicrotask(() => { setAtendida(true); if (aPagar) { hoja.cerrar(); setPagar(true); } });
-  }, [alLlegar, data?.clase, data?.socioId, estudio.id, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
+  }, [alLlegar, data?.clase, data?.socioId, estudio.id, bono, disp, yaNoSeReserva, directoAPagar, hoja, href]);
 
   const cogerPlaza = async (reservaId: string) => {
     setCogiendo(true); setAvisoPlaza(null);
