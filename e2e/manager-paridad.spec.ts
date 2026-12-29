@@ -157,7 +157,7 @@ test('si la clase del enlace no carga, abrir otra serie no pregunta por cancelar
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify([fila('s-hoy', 0), fila('s-9', 9)]) });
   });
   await page.goto('/calendario?sesion=no-existe&completo=1&cancelar=toda');
-  await page.locator('[data-sesion-id="s-hoy"]').first().click({ timeout: 60_000 });
+  await page.locator('[data-agenda-clase="s-hoy"] button').first().tap({ timeout: 60_000 });
   await expect(page.getByRole('dialog').first()).toBeVisible();
   await expect(page.getByRole('dialog', { name: /de esta serie\?/ })).toHaveCount(0);
   expect(escrituras).toEqual([]);
