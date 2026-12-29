@@ -4,14 +4,16 @@
 // pantalla nueva de Cobros: el selector de periodo con flechas, el titular de
 // tres hechos y la diferencia frente al mismo tramo del periodo anterior.
 
-import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { textoDelPeriodo, type Periodo } from '@/lib/cobros/lo-cobrado';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { BarChart3, CalendarCheck, Euro, Ticket, UserX, Users } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Baldosa, type Tono } from '@/components/dashboard/vivo';
+import { MenuAcciones } from '@/components/ui/menu-acciones';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 /** Panel nuevo: el color y el icono de cada bloque de Informes. */
 const ICONO_DE_BLOQUE: Record<string, { tono: Tono; Icono: React.ElementType }> = {
@@ -48,6 +50,26 @@ export function SelectorPeriodo({ periodo, referencia, hoy, haySiguiente, onPeri
   onPeriodo: (p: PeriodoInforme) => void;
   onMover: (paso: -1 | 1) => void;
 }) {
+  const formaMovil = usePanelMovil();
+  const elegido = PERIODOS.find(p => p.id === periodo) ?? PERIODOS[1];
+  // En el teléfono, una línea: el tramo con sus flechas y, al lado, de cuánto es (con la semana también, que cabe).
+  if (formaMovil) {
+    return (
+      <div className="flex items-center gap-2" data-pm-periodo>
+        <div className="pm-periodo">
+          <button type="button" onClick={() => onMover(-1)} aria-label="Periodo anterior"><ChevronLeft size={20} aria-hidden /></button>
+          <span aria-live="polite" data-testid="informe-periodo">{textoDelPeriodo(periodo, referencia, hoy)}</span>
+          <button type="button" onClick={() => onMover(1)} disabled={!haySiguiente} aria-label="Periodo siguiente"><ChevronRight size={20} aria-hidden /></button>
+        </div>
+        <MenuAcciones
+          etiqueta={`Periodo: ${elegido.texto}`}
+          claseBoton="pm-pildora inline-flex items-center gap-1"
+          boton={<>{elegido.texto}<ChevronDown size={16} aria-hidden /></>}
+          acciones={PERIODOS.map(p => ({ texto: p.texto, icono: p.id === periodo ? Check : Calendar, onClick: () => onPeriodo(p.id) }))}
+        />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div data-vivo="pildoras" className="inline-flex items-center gap-0.5 rounded-xl bg-muted p-1" role="group" aria-label="Periodo">
@@ -122,7 +144,25 @@ export function Hecho({ titulo, valor, comparacion, nota, testId }: {
 /** Cabecera de cada bloque: un nombre y, debajo, qué cuenta. */
 export function CabeceraBloque({ id, titulo, children, acciones }: { id: string; titulo: string; children?: ReactNode; acciones?: ReactNode }) {
   const nueva = usePanelNuevo();
-  const icono = nueva ? ICONO_DE_BLOQUE[id] : undefined;
+  const formaMovil = usePanelMovil();
+  const [explicado, setExplicado] = useState(false);
+  const idTexto = useId();
+  const icono = nueva && !formaMovil ? ICONO_DE_BLOQUE[id] : undefined;
+  // En el teléfono, qué cuenta cada bloque está a un toque del título y no siempre delante.
+  if (formaMovil) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 id={id} className="min-w-0 text-foreground">{titulo}</h2>
+        {children && (
+          <button type="button" className="pm-info" aria-label={`Qué cuenta «${titulo}»`} aria-expanded={explicado} aria-controls={idTexto} onClick={() => setExplicado(v => !v)}>
+            <Info size={18} aria-hidden />
+          </button>
+        )}
+        {acciones && <div className="ml-auto">{acciones}</div>}
+        {children && <p id={idTexto} hidden={!explicado} className="w-full text-[13px] text-muted-foreground text-pretty">{children}</p>}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex min-w-0 items-start gap-3">

@@ -39,6 +39,7 @@ import { HojaAcciones } from './hojas';
 import { Kiosco } from './Kiosco';
 import { useBloqueo } from './use-bloqueo';
 import { useKiosco } from './use-kiosco';
+import { useCifrasOcultas } from '@/lib/cifras-ocultas';
 import { useAroDeTeclado } from './usos';
 
 type Arranque =
@@ -314,6 +315,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
     setArranque(a => (a.tipo === 'listo' ? { ...a, sesion: { ...a.sesion, ...cambios } } : a));
   }, []);
 
+  const cifrasOcultas = useCifrasOcultas();
+
   const contexto = useMemo<ContextoManager | null>(
     () => (arranque.tipo === 'listo'
       ? { sesion: arranque.sesion, sinRed: arranque.sinRed, porComprobar: porComprobar && !arranque.sinRed, prueba: enApp ? null : prueba, cerrado: cerrado !== null, alCaducar, salir, cambiarSesion }
@@ -367,7 +370,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   return (
     <Contexto.Provider value={contexto}>
-      <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined}>
+      <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined} data-cifras-ocultas={cifrasOcultas || undefined}>
         {/* El kiosco, lo primero: tampoco un estudio cerrado lo saca de la puerta (daría a elegir sede, o iría al panel). */}
         {kiosco ? <Kiosco marca={kiosco} cerrado={cerrado !== null} />
           : cerrado

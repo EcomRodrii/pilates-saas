@@ -4,7 +4,7 @@
 // instructor tiene además lo de su trabajo, su sede y su cuenta (el equipo, la sede y la cuenta las tiene en «Hoy»).
 
 import { useState } from 'react';
-import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, LayoutGrid, LogOut, Settings, type LucideIcon } from 'lucide-react';
+import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, Eye, EyeOff, LayoutGrid, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import Link from './enlace';
 import { useManager } from './contexto';
 import { ConfirmarSalida } from './ConfirmarSalida';
@@ -17,6 +17,8 @@ import { gruposDelPanel } from '@/lib/gestion/menu-panel';
 import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
+import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
+import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
@@ -41,6 +43,7 @@ export function Mas() {
   const { sesion } = useManager();
   const secciones = seccionesDe(sesion);
   const enApp = useAppManager();
+  const ocultas = useCifrasOcultas();
   const { menu, cambiarModo } = useMenuDelEstudio(sesion.studioId);
   // De dónde se viene: al abrir el menú, marcada.
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
@@ -55,6 +58,12 @@ export function Mas() {
         </ul>
       </nav>
       {menu && <MenuDelPanel grupos={gruposDelPanel(sesion, menu, enApp)} />}
+      {/* El ojo del panel en el ordenador: aquí, porque ni el teléfono ni la tableta de pie tienen su menú. Si ya están ocultas, siempre. */}
+      {sesion.capacidades.equipo && (ocultas || esPilotoPanelMovil(sesion.studioId)) && (
+        <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>
+          {ocultas ? <Eye aria-hidden size={20} /> : <EyeOff aria-hidden size={20} />}<span className="gm-menu-texto">{ocultas ? 'Mostrar cifras' : 'Ocultar cifras'}</span>
+        </button>
+      )}
       {/* El mismo «Esencial / Todo» del menú del panel (con el panel nuevo manda Módulos y no existe). */}
       {menu && !menu.panelNuevo && sesion.rol !== 'INSTRUCTOR' && (
         <button type="button" className="gm-menu-fila" aria-pressed={menu.modo === 'avanzado'} onClick={() => cambiarModo(menu.modo === 'avanzado' ? 'esencial' : 'avanzado')}>
