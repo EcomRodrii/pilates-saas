@@ -117,10 +117,10 @@ function Contenido({ datos }: { datos: CobrosNegocio }) {
         sub={deuda ? `Debe ${formatEuro(deuda.total)}` : undefined}
         textoCerrar="Cerrar"
         alCerrar={() => setDeuda(null)}
-        acciones={[
-          { texto: 'Cobrar', icono: <Wallet aria-hidden size={20} />, alElegir: () => router.push('/cobros?tab=deudas', { transitionTypes: EMPUJE }) },
-          ...(deuda?.socioId ? [{ texto: 'Ver su ficha', icono: <UserRound aria-hidden size={20} />, alElegir: () => router.push(`/manager/clientes/${deuda.socioId}`, { transitionTypes: EMPUJE }) }] : []),
-        ]}
+        acciones={deuda ? [
+          { texto: 'Cobrar', icono: <Wallet aria-hidden size={20} />, alElegir: () => router.push(`/cobros?tab=deudas&de=${encodeURIComponent(deuda.clave)}`, { transitionTypes: EMPUJE }) },
+          ...(deuda.socioId ? [{ texto: 'Ver su ficha', icono: <UserRound aria-hidden size={20} />, alElegir: () => router.push(`/manager/clientes/${deuda.socioId}`, { transitionTypes: EMPUJE }) }] : []),
+        ] : []}
       >
         <ul className="gm-hoja-lista">
           {deuda?.recibos.map((r) => (

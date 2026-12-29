@@ -7,7 +7,7 @@
 //
 // Lo que está en el banco va aparte («En el banco»): todavía no es deuda.
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CalendarClock, CheckCheck, CheckSquare, ChevronDown, Clock, CreditCard, Landmark, RefreshCw, Smartphone, Square, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
@@ -65,6 +65,12 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const [cuantas, setCuantas] = useState(POR_PAGINA);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [verCuotas, setVerCuotas] = useState(false);
+  // `?de=<clave>`: quien llega desde Tentare Manager pide la ficha de una persona.
+  useEffect(() => {
+    const de = new URLSearchParams(window.location.search).get('de');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la URL al entrar
+    if (de) setAbierta(de);
+  }, []);
   // «Seleccionar varias»: se marca la clienta y entran sus recibos que se pueden
   // cobrar en lote (sin lo que el cobro automático ya tiene programado).
   const [seleccionando, setSeleccionando] = useState(false);
