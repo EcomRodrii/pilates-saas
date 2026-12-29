@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { inicioFuturo } from '@/lib/billing/inicio-servicio';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
       .order('orden', { ascending: true, nullsFirst: false })
       .order('nombre'),
     admin.from('planes_tarifa')
-      .select('id, nombre, descripcion, precio, tipo, sesiones, validez_dias, activo, reparto_sesiones')
+      .select('id, nombre, descripcion, precio, tipo, sesiones, validez_dias, activo, reparto_sesiones, inicio_servicio')
       .eq('studio_id', sesion.studioId).eq('activo', true)
       .order('tipo').order('precio'),
     admin.from('studios').select('iva_por_defecto, stripe_account_id, stripe_terminal_reader_id, sumup_reader_id, bonos_combinados_venta_abierta')
@@ -119,7 +120,7 @@ export async function GET(req: NextRequest) {
     })),
     // Un bono combinado con la venta cerrada no se enseña: `registrar_venta_pos` lo rechaza al cobrar (PLAN_INACTIVO), y
     // eso sigue mandando. Lo ya vendido va en `hoy` y no pasa por aquí.
-    planes: conVentaCerrada(planRes.data ?? [], studioRes.data?.bonos_combinados_venta_abierta).filter((p) => p.activo).map((p) => ({
+    planes: conVentaCerrada(planRes.data ?? [], studioRes.data?.bonos_combinados_venta_abierta).filter((p) => p.activo && !inicioFuturo(p.inicio_servicio, hoyEnEstudio())).map((p) => ({
       id: p.id,
       nombre: p.nombre,
       descripcion: p.descripcion,

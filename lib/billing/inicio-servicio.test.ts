@@ -9,6 +9,7 @@ import type { PlanTarifa, Suscripcion } from '../types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from '../suscripcion-estado.ts';
 import { estadoClienta } from '../clientas/estado.ts';
 import { estadoDe } from '../membresias/contratadas.ts';
+import { asignableEnPanel } from '../planes/asignable.ts';
 import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
 
 test('solo un inicio posterior a hoy aplaza', () => {
@@ -91,4 +92,10 @@ test('desde una clase (app y reserva) no se ofrece una cuota que aún no ha empe
   assert.equal(ofrecidas(null), 1);
   assert.equal(ofrecidas('2000-01-01'), 1);
   assert.equal(ofrecidas('2099-01-01'), 0);
+});
+
+test('el panel y el mostrador no ofrecen asignar una cuota que aún no ha empezado', () => {
+  assert.equal(asignableEnPanel({ activo: true, inicioServicio: '2099-01-01' }), false);
+  assert.equal(asignableEnPanel({ activo: true, inicioServicio: '2000-01-01' }), true);
+  assert.equal(asignableEnPanel({ activo: true }), true);
 });
