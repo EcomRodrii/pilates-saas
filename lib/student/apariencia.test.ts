@@ -258,3 +258,57 @@ test('un estudio que publicó antes del corte (o nunca) conserva EXACTAMENTE su 
   // Con lo elegido aplicado, sí se emite.
   assert.match(temaAppCssText('#B0306A', { estilo: 'carbon' }), /--studio-background:#.*--noche-texto:#/s);
 });
+
+test('un color de detalles claro va tal cual en los rellenos y sin volverse chillón en los textos', () => {
+  const canales = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const viveza = (h: string) => Math.max(...canales(h)) - Math.min(...canales(h));
+  const rosa = resolverApariencia({ estilo: 'rubor', acento: '#ffdbe5' });
+  // Sale del color GUARDADO: lo ya publicado se corrige sin que el estudio toque nada.
+  const fiel = acentoDe(null, rosa);
+  assert.equal(fiel.accentSoft, '#ffdbe5');
+  assert.ok(r(fiel.accent, '#FFFFFF') >= 4.5, 'texto blanco sobre el acento');
+  assert.ok(r(fiel.accentSoftForeground, fiel.accentSoft) >= 4.5, 'texto sobre el relleno');
+  assert.ok(viveza(fiel.accent) < viveza(colorCorregido('#ffdbe5', rosa).accent) / 2);
+});
+
+test('solo cambian los detalles claros que no se leían: el resto sale exactamente igual que antes', () => {
+  let cambiados = 0;
+  for (const estilo of ESTILOS) {
+    for (const c of ['#000000', '#FFFFFF', '#8A3B5E', '#ff0000', '#666dcc', '#7C3AED', '#5E7A5A', '#FFDBE5', '#ffd1de', '#FFF59D']) {
+      const a = resolverApariencia({ estilo: estilo.id, acento: c });
+      const antes = colorCorregido(c, a);
+      const claro = ['#ffdbe5', '#ffd1de', '#fff59d'].includes(c.toLowerCase());
+      if (!claro || estilo.oscuro) assert.deepEqual(acentoDe(null, a), antes, `${estilo.id} ${c}`);
+      else cambiados++;
+    }
+  }
+  assert.ok(cambiados > 0);
+});
+
+test('matriz de colores claros: el texto se lee sobre cada superficie, y el relleno es el color solo si se puede leer encima', () => {
+  const hex = (h: number, s: number, l: number) => {
+    const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
+  const colores = ['#ffdbe5', '#ffd1de', '#fff59d', '#6666ff', '#F7A6C4'];
+  for (let h = 0; h < 360; h += 20) for (const s of [0.3, 0.7, 1]) for (const l of [0.7, 0.75, 0.82, 0.9, 0.95]) colores.push(hex(h, s, l));
+  let exactos = 0;
+  for (const estilo of ESTILOS.filter((e) => !e.oscuro)) {
+    for (const c of colores) {
+      const a = resolverApariencia({ estilo: estilo.id, acento: c });
+      const t = acentoDe(null, a);
+      if (t.accent === colorCorregido(c, a).accent) continue; // ya se leía o queda como antes
+      const caso = `${estilo.id} ${c} → ${t.accent} sobre ${t.accentSoft}`;
+      for (const fondo of ['#FFFFFF', estilo.background, estilo.card, estilo.muted, '#F1F1F3', '#E6E5EA', t.accentSoft]) assert.ok(r(t.accent, fondo) >= 4.5, `${caso}: acento sobre ${fondo}`);
+      assert.ok(r(t.accentForeground, t.accent) >= 4.5, `${caso}: texto del botón`);
+      assert.ok(r(t.accentSoftForeground, t.accentSoft) >= 4.5, `${caso}: texto del relleno`);
+      if (t.accentSoft === c) {
+        exactos++;
+        for (const texto of [estilo.foreground, estilo.mutedForeground, '#4B4A53']) assert.ok(r(texto, c) >= 4.5, `${caso}: ${texto}`);
+      }
+    }
+  }
+  assert.ok(exactos > 0);
+  assert.equal(acentoDe(null, resolverApariencia({ estilo: 'rubor', acento: '#ffdbe5' })).accentSoft, '#ffdbe5');
+  assert.notEqual(acentoDe(null, resolverApariencia({ estilo: 'rubor', acento: '#6666ff' })).accentSoft, '#6666ff');
+});
