@@ -1,5 +1,6 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
 import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
+import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
@@ -3387,6 +3388,26 @@ export async function dbUpdateSesion(id: string, changes: Partial<Sesion>): Prom
   if ('incidenciaTexto' in changes) db.incidencia_texto = changes.incidenciaTexto;
   const { error } = await supabase.from('sesiones').update(db).eq('id', id);
   return error ? falloEscritura('[dbUpdateSesion]', error) : ESCRITURA_OK;
+}
+
+/** Antes de editar o cancelar «esta y las siguientes»: ¿la base tocaría lo mismo que se confirmó? (lib/series-alcance.ts). */
+export function dbComprobarAlcanceSerie(
+  studioId: string, sesionOrigenId: string, confirmadas: readonly string[], opciones?: Parameters<typeof comprobarAlcanceSerie>[3],
+) {
+  return comprobarAlcanceSerie({
+    origen: async (id) => {
+      const { data, error } = await supabase.from('sesiones').select('id, serie_id, inicio').eq('studio_id', studioId).eq('id', id).limit(1);
+      return { data: data?.[0] ?? null, error };
+    },
+    pagina: (serieId, desdeInicio, desde, hasta) => supabase.from('sesiones').select('id, inicio, cancelada')
+      .eq('studio_id', studioId).eq('serie_id', serieId).gte('inicio', desdeInicio).order('id').range(desde, hasta),
+  }, sesionOrigenId, confirmadas, opciones);
+}
+
+export function dbComprobarReservasDeSerie(studioId: string, sesionIds: readonly string[], confirmadas: readonly string[]) {
+  return comprobarReservas((ids, desde, hasta) => supabase.from('reservas').select('id').eq('studio_id', studioId)
+    .in('sesion_id', ids).in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(desde, hasta),
+  sesionIds, confirmadas, 'cancelado');
 }
 
 // Edita "esta y las siguientes" de una serie en UNA transacción (RPC 0114). Antes

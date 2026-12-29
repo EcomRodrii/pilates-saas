@@ -34,7 +34,7 @@ import {
   dbRegistrarConsentimientoMarketing,
   dbPonerExcepcion, dbQuitarExcepcion,
   dbUpsertMandatoSepa, dbCancelarMandatoSepa,
-  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde,
+  dbInsertSesion, dbUpdateSesion, dbDeleteSesion, dbInsertSesionesBatch, dbMarcarExcepcion, dbUpdateSesionesBatch, dbUpdateSerieDesde, dbComprobarAlcanceSerie, dbComprobarReservasDeSerie,
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
@@ -581,10 +581,10 @@ interface StudioContextValue {
     fields: (Omit<Sesion, 'id' | 'studioId' | 'serieId'> & { grupo?: string })[],
     antes?: (series: { serieId: string; sesiones: Sesion[] }[]) => Promise<ResultadoEscritura>,
   ) => Promise<ResultadoEscritura & { serieId?: string; serieIds?: string[] }>;
-  editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }) => Promise<ResultadoEscritura & { count?: number }>;
+  editarSerieDesde: (sesionId: string, changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string }, confirmadas: readonly string[]) => Promise<ResultadoEscritura & { count?: number }>;
   cancelarSesionesConAviso: (sesiones: Sesion[]) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   asignarInstructoraASesiones: (ids: string[], instructorId: string | null) => Promise<ResultadoEscritura>;
-  cancelarSerieDesde: (sesionId: string) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
+  cancelarSerieDesde: (sesionId: string, confirmadas: { sesiones: readonly string[]; reservas: readonly string[] }) => Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }>;
   /** Pasa las clases de una instructora a otra entre dos fechas. Devuelve los
    *  ids movidos (para poder avisar a esas alumnas) y los que chocaron. */
   reasignarInstructora: (
@@ -3949,7 +3949,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function editarSerieDesde(
     sesionId: string,
     changes: { tipoClaseId: string; salaId: string; instructorId: string; aforoMaximo: number; notas: string | null; horaInicio: string; horaFin: string },
+    confirmadas: readonly string[],
   ): Promise<ResultadoEscritura & { count?: number }> {
+    // La base cambia todas las clases de la serie desde esta, estén o no en memoria: si no son las confirmadas, no se toca.
+    const alcance = await dbComprobarAlcanceSerie(getCurrentStudioId(), sesionId, confirmadas);
+    if (!alcance.ok) {
+      resetDatosPilates(); // para que la próxima vista previa cuente lo que hay
+      return alcance;
+    }
     const objetivo = sesionesDeSerieDesde(sesionId);
     if (objetivo.length === 0) return { ok: true };
     const uniformes = {
@@ -3994,8 +4001,19 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   // Cancela "esta y las siguientes" de una serie (p. ej. "cancelar la serie del
   // verano") y avisa por email a las socias con plaza en cada sesión afectada.
-  async function cancelarSerieDesde(sesionId: string): Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }> {
-    return cancelarSesionesConAviso(sesionesDeSerieDesde(sesionId).filter(s => !s.cancelada));
+  async function cancelarSerieDesde(sesionId: string, confirmadas: { sesiones: readonly string[]; reservas: readonly string[] }): Promise<ResultadoEscritura & { avisoBono?: string; avisadas?: number; sinAvisar?: number; enApp?: boolean }> {
+    // Si en la base hay otras clases u otras reservas que las confirmadas, no se escribe ni se avisa: se recarga.
+    const studioId = getCurrentStudioId();
+    let alcance = await dbComprobarAlcanceSerie(studioId, sesionId, confirmadas.sesiones, {
+      accion: 'cancelado', cuenta: f => !f.cancelada && !sesionYaEmpezada(f.inicio),
+    });
+    if (alcance.ok) alcance = await dbComprobarReservasDeSerie(studioId, confirmadas.sesiones, confirmadas.reservas);
+    if (!alcance.ok) {
+      resetDatosPilates();
+      return alcance;
+    }
+    const ids = new Set(confirmadas.sesiones);
+    return cancelarSesionesConAviso(sesiones.filter(s => ids.has(s.id)));
   }
 
   // Cancela estas sesiones (las que sean, sueltas o de varias series) con el
