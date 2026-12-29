@@ -149,8 +149,6 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
       <ExpressCheckoutElement
         options={{
           buttonType: compra ? { applePay: 'buy', googlePay: 'buy' } : { applePay: 'book', googlePay: 'book' },
-          // El botón negro oficial de cada cartera, también con estudios de color.
-          buttonTheme: { applePay: 'black', googlePay: 'black' },
           buttonHeight: 50,
           paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
           layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },

@@ -394,6 +394,23 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.reservas, 'la reserva la hace el servidor tras cobrar').toBe(0);
   });
 
+  test('el resumen dice con qué se paga y «Cambiar» vuelve a la tarjeta sin cobrar nada', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    const c = await montar(page);
+    await abrirPago(page);
+    await aApplePay(page);
+    await alResumen(page);
+    const resumen = page.getByTestId('metodo-resumen');
+    await expect(resumen).toContainText('Apple Pay');
+    await expect(boton(page)).toHaveCount(0);
+    await resumen.getByRole('button', { name: 'Cambiar método de pago' }).click();
+    await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+    await alResumen(page);
+    await expect(resumen).toContainText('Tarjeta añadida');
+    await expect(boton(page)).toBeEnabled();
+    expect(c.checkout).toHaveLength(0);
+  });
+
   test('Apple Pay que Stripe anuncia DESPUÉS de montarse: sale su pestaña', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS_TARDE: boolean }).__TENTARE_EXPRESS_TARDE = true; });
     await montar(page);

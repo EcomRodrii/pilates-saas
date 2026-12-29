@@ -714,6 +714,8 @@ export function HojaPagarYReservar({
     </div>
   ) : estado.fase === 'comprobando' ? <PieDeEspera /> : undefined;
   const pagoDentro = conApplePay || !!cartera;
+  /** Lo que hay puesto en el formulario de tarjeta. */
+  const enFormulario = tarjetaPuesta && (tarjetaPuesta.cartera ?? (tarjetaPuesta.guardada ? 'Tarjeta guardada' : tarjetaPuesta.tipo && tarjetaPuesta.tipo !== 'card' ? 'Método elegido' : 'Tarjeta añadida'));
 
   const avisosDelPago = (
     <>
@@ -794,6 +796,15 @@ export function HojaPagarYReservar({
           <div data-testid="pagar-clase-resumen" className="reserva__fase">
             {paso === 2 && avisosDelPago}
             {desglose}
+            {/* Con qué se va a cobrar, a la vista junto al botón, y cómo cambiarlo. */}
+            {paso === 2 && conFormulario && (enCartera || enFormulario) && (
+              <section className="reserva__caja" data-testid="metodo-resumen">
+                <div className="reserva__fila">
+                  <span><small className="t-dim">Método de pago</small><br />{enCartera ? cartera : enFormulario}</span>
+                  {volverAlPrimero && <button type="button" className="reserva__enlace" aria-label="Cambiar método de pago" onClick={volverAlPrimero}>Cambiar</button>}
+                </div>
+              </section>
+            )}
             {pidePlaza && !espera && (
               <PlazaEnLaReserva
                 huecos={sala} elegido={spotId} onElegir={(id) => { setPlaza(id); setFallo(null); }}
@@ -891,7 +902,7 @@ export function HojaPagarYReservar({
                           <FilaQueAbre icono="tarjeta" testId="fila-tarjeta" hecho={!!tarjetaPuesta} deshabilitada={ocupada} onClick={() => setPoniendoTarjeta(true)}>
                             {!tarjetaPuesta
                               ? pagoDentro && (esCuota || !cartera) ? `Añadir tarjeta o ${cartera ?? 'Apple Pay'}` : sesionTarjetas ? 'Elegir o añadir tarjeta' : 'Añadir nueva tarjeta'
-                              : tarjetaPuesta.cartera ?? (tarjetaPuesta.guardada ? 'Tarjeta guardada' : tarjetaPuesta.tipo && tarjetaPuesta.tipo !== 'card' ? 'Método elegido' : 'Tarjeta añadida')}
+                              : enFormulario}
                           </FilaQueAbre>
                         )}
                       </div>
