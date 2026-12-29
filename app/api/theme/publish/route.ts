@@ -14,6 +14,7 @@ import {
 } from '@/lib/theme-data';
 import { MENSAJE_PESTANA_ANTIGUA, soloLoEnviado, type CamposPublicables } from '@/lib/theme-publicar-campos';
 import { themeDraftSchema } from '@/lib/theme-schema';
+import { MENSAJE_IMAGEN_AJENA, esImagenDeBanner } from '@/lib/banner-app';
 import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 
 // POST /api/theme/publish → publica la marca. Solo PROPIETARIO y con la marca
@@ -31,7 +32,7 @@ import { featureDeEstudio } from '@/lib/billing/feature-estudio';
 //
 // 409 si otra escritura del tema gana todos los reintentos (lib/theme-data.ts).
 const camposSchema = themeDraftSchema.pick({
-  primary: true, secondary: true, faviconUrl: true, appAlumna: true,
+  primary: true, secondary: true, faviconUrl: true, appAlumna: true, appBanner: true,
   reservarLogoHorizontal: true, reservarFotoAncha: true, reservarSinDescripcion: true,
   reservarSinInstructor: true, reservarFiltroDesplegable: true,
   reservarTitular: true, reservarSubtitulo: true, reservarCta: true, reservarSobreTitulo: true,
@@ -73,6 +74,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Los cambios de marca no son válidos.' }, { status: 400 });
     if (!faviconPermitido(enviados.faviconUrl, sesion.studioId))
       return NextResponse.json({ error: MENSAJE_FAVICON_AJENO }, { status: 400 });
+    const imagen = enviados.appBanner?.imagenUrl;
+    if (imagen && !esImagenDeBanner(imagen, sesion.studioId, process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''))
+      return NextResponse.json({ error: MENSAJE_IMAGEN_AJENA }, { status: 400 });
     campos = enviados;
   }
 

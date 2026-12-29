@@ -21,6 +21,7 @@ import { useAvisosLocales } from '@/components/nativo/useAvisosLocales';
 import { CitaManuscrita } from '@/components/student/domain/CitaManuscrita';
 import { Descubre } from '@/components/student/domain/Descubre';
 import { ActivarAvisos } from '@/components/student/domain/ActivarAvisos';
+import { BannerInicio } from '@/components/student/domain/BannerInicio';
 import { MensajeDestacado } from '@/components/student/domain/MensajeDestacado';
 import { ValoracionCard } from '@/components/student/domain/ValoracionCard';
 import { TuProgreso } from '@/components/student/domain/TuProgreso';
@@ -220,6 +221,8 @@ export default function InicioPage() {
             {pagoArriba ? loTuyo : aviso && <AvisoDeInicio aviso={aviso} href={href} />}
             {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
             <MensajeDestacado slug={estudio.slug} />
+            {/* El banner que el estudio monta en el editor de su app: solo si lo ha puesto. */}
+            <BannerInicio />
               <InicioNuevo
                 completadas={data.reservas.filter((r) => r.estado === 'asistida').length}
                 destacado={!proxima && recienLlegada && primera && (

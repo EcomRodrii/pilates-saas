@@ -4,10 +4,10 @@
 // real, con las mismas piezas que «Apariencia de tu app». Fotos y título de
 // entrada se editan aquí y conservan su guardado inmediato.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useEditorComun } from './contexto-editor';
-import { hrefEditor, seccionDe, origenDe, SECCIONES_APP, estadoSinNext } from '@/lib/editor-web/navegacion';
+import { hrefEditor, seccionDe, origenDe, estadoSinNext, type SeccionApp } from '@/lib/editor-web/navegacion';
 import dynamic from 'next/dynamic';
 import { useRol } from '@/lib/permisos';
 import { Check, ExternalLink } from 'lucide-react';
@@ -33,6 +33,8 @@ import { mensajeSeguro, ERROR_RED } from '@/lib/errores';
 import { cn } from '@/lib/utils';
 import type { ThemeConfig } from '@/lib/theme-schema';
 import { camposApp } from '@/lib/editor-web/apariencia';
+import { mismoBanner } from '@/lib/banner-app';
+import { PanelBanner } from './panel-banner';
 import { Marco, type PropsPagina } from './marco';
 
 const ContenidoDeTuApp = dynamic(() => import('@/components/configuracion/contenido-app/contenido-de-tu-app').then(m => m.ContenidoDeTuApp));
@@ -41,6 +43,11 @@ const TabDescubre = dynamic(() => import('@/components/configuracion/tab-descubr
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const rotulo = 'text-[13px] font-semibold';
+const ARBOL: Array<{ grupo: string; secciones: Array<[SeccionApp, string]> }> = [
+  { grupo: 'Inicio', secciones: [['banner', 'Banner'], ['inicio', 'Contenido del inicio']] },
+  { grupo: 'Diseño', secciones: [['estilo', 'Estilo'], ['color', 'Colores'], ['letra', 'Tipografía']] },
+  { grupo: 'Más', secciones: [['entrada', 'Entrada'], ['fotos', 'Fotos'], ['instalar', 'Instalar']] },
+];
 const OTRAS_FOTOS = [
   { href: '/configuracion?tab=marca#logo-y-favicon', titulo: 'Logo' },
   { href: '/configuracion?tab=clases', titulo: 'Fotos de tus clases' },
@@ -52,7 +59,6 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   const params = useSearchParams();
   const rol = useRol();
   const soloContenido = rol !== 'PROPIETARIO';
-  const controles = useRef<HTMLDivElement>(null);
   const [seccion, setSeccion] = useState(() => soloContenido ? 'inicio' : seccionDe(params.get('seccion')));
   const [inicioVisitado, setInicioVisitado] = useState(seccion === 'inicio');
   const { studio } = useStudio();
@@ -80,7 +86,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   const b = hist?.presente ?? null;
   const hayBorrador = b !== null;
   const inicial = useMemo(() => (publicado ? borradorDe(publicado) : null), [publicado]);
-  const hayCambios = !!b && !!inicial && !!publicado && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app) || activacionPendiente(publicado));
+  const hayCambios = !!b && !!inicial && !!publicado && (b.primary !== inicial.primary || b.secondary !== inicial.secondary || !mismaApp(b.app, inicial.app) || !mismoBanner(b.banner, inicial.banner) || activacionPendiente(publicado));
   const coloresValidos = !!b && [b.primary, b.secondary, b.app.acento, b.app.botonColor].every((c) => c === undefined || HEX.test(c));
   const incluidoEnPlan = !!studio && tieneFeature(studio, 'marca');
   const css = useMemo(
@@ -94,8 +100,6 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
     setSeccion(s);
     if (s === 'inicio') setInicioVisitado(true);
     setPantalla(s === 'entrada' || s === 'fotos' ? 'entrada' : 'inicio');
-    const el = controles.current?.querySelector<HTMLElement>(`[data-seccion-app="${s}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
   }, [editor.activa, params, hayBorrador, soloContenido]);
 
   function cambiar(cambio: (x: Borrador) => Borrador, clave?: string) {
@@ -136,26 +140,44 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
       hayCambios={hayCambios || tituloPendiente || contenidoPendiente}
       aviso={aviso}
       izquierda={soloContenido ? <p className="p-4 text-sm">Contenido del inicio de tu app. La apariencia y la publicación de marca las gestiona la persona propietaria.</p> : !b ? <p className="p-4 text-sm text-muted-foreground">Cargando…</p> : (
-        <div ref={controles} className="space-y-6 p-4">
-          <nav aria-label="Secciones de tu app" className="flex flex-wrap gap-2">
-            {SECCIONES_APP.map((s, i) => <button key={s} type="button" aria-current={seccion === s ? 'page' : undefined}
-              className={cn('rounded-lg border px-3 py-2 text-[13px]', seccion === s && 'bg-muted font-semibold')}
-              onClick={() => window.history.replaceState(estadoSinNext(window.history.state), '', hrefEditor('app', s, origenDe(params.get('volver'), 'app')))}>
-              {['Estilo', 'Colores', 'Tipografía', 'Entrada', 'Fotos', 'Contenido del inicio', 'Instalar'][i]}
-            </button>)}
+        <div className="space-y-4 p-3">
+          <nav aria-label="Secciones de tu app" className="space-y-3">
+            {ARBOL.map((g) => (
+              <div key={g.grupo}>
+                <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g.grupo}</p>
+                <div className="flex flex-wrap gap-1 md:flex-col">
+                  {g.secciones.map(([s, nombre]) => <button key={s} type="button" aria-current={seccion === s ? 'page' : undefined}
+                    className={cn('rounded-lg px-2 py-2 text-left text-[13px] hover:bg-muted', seccion === s && 'bg-muted font-semibold')}
+                    onClick={() => window.history.replaceState(estadoSinNext(window.history.state), '', hrefEditor('app', s, origenDe(params.get('volver'), 'app')))}>
+                    {nombre}
+                  </button>)}
+                </div>
+              </div>
+            ))}
           </nav>
-          <p className="text-[12.5px] text-muted-foreground">Guardar publica la apariencia de tu app. El titular y las fotos se guardan con sus propios controles, al momento.</p>
-          <p className="text-[12.5px] text-muted-foreground">{TEXTO_RESERVAS_Y_WIDGET}</p>
-          <button type="button" className="text-[13px] underline" disabled={!hayCambios || publicando}
-            onClick={() => { if (publicado) { setHist(crearHistorial(borradorDe(publicado))); setAviso(null); } }}>
-            Descartar apariencia
-          </button>
-          {!incluidoEnPlan && (
-            <p className="rounded-lg border border-border bg-muted p-3 text-[12.5px]">
-              Puedes probarlo todo. Para guardarlo necesitas una suscripción activa: la app con tu marca va incluida en todos los planes.
-            </p>
-          )}
-          <section data-seccion-app="estilo" className="space-y-2">
+          <div className="space-y-3 border-t border-border pt-3">
+            <p className="text-[12.5px] text-muted-foreground">Guardar publica la apariencia de tu app. El titular y las fotos se guardan con sus propios controles, al momento.</p>
+            <p className="text-[12.5px] text-muted-foreground">{TEXTO_RESERVAS_Y_WIDGET}</p>
+            <button type="button" className="text-[13px] underline" disabled={!hayCambios || publicando}
+              onClick={() => { if (publicado) { setHist(crearHistorial(borradorDe(publicado))); setAviso(null); } }}>
+              Descartar apariencia
+            </button>
+            {!incluidoEnPlan && (
+              <p className="rounded-lg border border-border bg-muted p-3 text-[12.5px]">
+                Puedes probarlo todo. Para guardarlo necesitas una suscripción activa: la app con tu marca va incluida en todos los planes.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      derecha={soloContenido || !b ? undefined : (
+        <aside aria-label="Ajustes de la sección" hidden={seccion === 'inicio'}
+          className={cn('order-2 max-h-[55%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background p-4 md:order-none md:max-h-none md:w-[340px]', seccion === 'inicio' && 'hidden')}>
+          <section data-seccion-app="banner" hidden={seccion !== 'banner'} className="space-y-3">
+            <h2 className={rotulo}>Banner</h2>
+            <PanelBanner banner={b.banner} studioId={studio?.id} onCambiar={(banner, clave) => cambiar((x) => ({ ...x, banner }), clave)} />
+          </section>
+          <section data-seccion-app="estilo" hidden={seccion !== 'estilo'} className="space-y-2">
             <h2 className={rotulo}>Estilo</h2>
             <div role="radiogroup" aria-label="Estilo de la app" className="grid grid-cols-2 gap-3">
               {ESTILOS.map((e) => (
@@ -163,7 +185,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
           </section>
-          <section data-seccion-app="color" className="space-y-3 border-t border-border pt-4">
+          <section data-seccion-app="color" hidden={seccion !== 'color'} className="space-y-3">
             <h2 className={rotulo}>Colores</h2>
             <div role="radiogroup" aria-label="Paletas" className="flex flex-wrap gap-2">
               {PALETAS.map((p) => (
@@ -203,7 +225,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento }, 'acento')} />
             )}
           </section>
-          <section data-seccion-app="letra" className="space-y-2 border-t border-border pt-4">
+          <section data-seccion-app="letra" hidden={seccion !== 'letra'} className="space-y-2">
             <h2 className={rotulo}>Tipografía</h2>
             <div role="radiogroup" aria-label="Tipografía de la app" className="grid gap-2">
               {TIPOGRAFIAS.map((t) => (
@@ -217,7 +239,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
           </section>
-          <section data-seccion-app="fotos" className="space-y-4 border-t border-border pt-4">
+          <section data-seccion-app="fotos" hidden={seccion !== 'fotos'} className="space-y-4">
             <h2 className={rotulo}>Fotos</h2>
             <PortadaApp
               encuadre={b.app.encuadre}
@@ -235,7 +257,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </ul>
           </section>
-          <section data-seccion-app="entrada" className="space-y-3 border-t border-border pt-4">
+          <section data-seccion-app="entrada" hidden={seccion !== 'entrada'} className="space-y-3">
             <h2 className={rotulo}>Pantalla de entrada</h2>
             <TituloEntrada
               onEditar={() => setAviso(null)}
@@ -247,7 +269,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             />
           </section>
           {studio && publicado && (
-            <section data-seccion-app="instalar" className="space-y-3 border-t border-border pt-4">
+            <section data-seccion-app="instalar" hidden={seccion !== 'instalar'} className="space-y-3 border-t border-border pt-4">
               <h2 className={rotulo}>Instalar en el móvil</h2>
               <AppEnElMovil
                 studioId={studio.id} nombre={studio.nombre} slug={slug}
@@ -262,12 +284,12 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               <MiAppDeTienda studioId={studio.id} />
             </section>
           )}
-        </div>
+        </aside>
       )}
     >
       <div className="w-full overflow-y-auto p-3">
         <div style={{ display: seccion === 'inicio' ? 'none' : 'flex', justifyContent: 'center' }}>
-          {b && <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />}
+          {b && <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} banner={b.banner} />}
         </div>
         {inicioVisitado && <div hidden={seccion !== 'inicio'} className="@container/config space-y-5"><SeccionesDelInicio />
           {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} /> : <TabDescubre />}

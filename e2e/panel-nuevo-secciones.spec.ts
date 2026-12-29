@@ -83,6 +83,7 @@ test('apagado, Apariencia entra también en el editor común con sus controles',
   await expect(page.getByTestId('editor-web')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByLabel('Página que editas')).toHaveValue('app');
   await expect(page.getByRole('radiogroup', { name: 'Estilo de la app' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: 'Tipografía' }).click();
   await expect(page.getByRole('radiogroup', { name: 'Tipografía de la app' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Pasos' })).toHaveCount(0);
 });

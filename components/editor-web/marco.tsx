@@ -107,8 +107,8 @@ export function Marco({ pagina, modos, historia, movil, verHref, guardar, hayCam
     style={{ display: visible ? 'flex' : 'none' }} aria-hidden={!visible} inert={!visible}>
     <p role={aviso?.error ? 'alert' : 'status'} className={cn('shrink-0 px-4 text-[12px]', aviso ? 'py-1.5' : 'sr-only', aviso?.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}>{aviso?.texto ?? ''}</p>
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row">
-      {izquierda != null && <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : 'md:w-[380px]')}>{izquierda}</aside>}
-      <main className="flex min-h-0 min-w-0 flex-1 justify-center">{children}</main>{derecha}
+      {izquierda != null && <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : pagina === 'app' ? 'md:w-[232px]' : 'md:w-[380px]')}>{izquierda}</aside>}
+      <main className={cn('flex min-h-0 min-w-0 flex-1 justify-center', derecha ? 'order-3 md:order-none' : '')}>{children}</main>{derecha}
     </div>
   </section>;
 }

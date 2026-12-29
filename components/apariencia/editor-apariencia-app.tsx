@@ -11,6 +11,7 @@ import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/m
 import { colorCorregido, colorDelBoton, type AparienciaApp } from '@/lib/student/apariencia';
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
 import { pintarBorrador } from '@/lib/apariencia/borrador-en-marco';
+import { MENSAJE_BANNER, MENSAJE_BANNER_LISTO, type BannerApp } from '@/lib/banner-app';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { Segmentado } from './segmentado';
 export { Segmentado };
@@ -95,13 +96,26 @@ function AvisoPaginaOculta() {
   );
 }
 
-export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false }: {
+export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner }: {
   slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
+  /** El banner sin guardar; sin esta prop la app enseña el publicado. */
+  banner?: BannerApp | null;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [cargando, setCargando] = useState(true);
   // El borrador se repinta en cada cambio; al cargar (o recargar) la app, en `onLoad`.
   useEffect(() => { pintarBorrador(ref.current, css); }, [css]);
+  // El banner no es CSS: se manda a la app del marco, y otra vez cuando ella avisa de que ya lo está esperando.
+  useEffect(() => {
+    if (banner === undefined) return;
+    const enviar = () => ref.current?.contentWindow?.postMessage({ tipo: MENSAJE_BANNER, banner }, window.location.origin);
+    const oir = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.source === ref.current?.contentWindow && e.data?.tipo === MENSAJE_BANNER_LISTO) enviar();
+    };
+    window.addEventListener('message', oir);
+    enviar();
+    return () => window.removeEventListener('message', oir);
+  }, [banner]);
   // Cambiar de pantalla o recargar monta un iframe nuevo: se funde para que no
   // dé el salto de blanco → app.
   // eslint-disable-next-line react-hooks/set-state-in-effect

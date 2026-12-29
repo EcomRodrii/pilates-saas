@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { huellaClave } from '@/lib/publico/acceso-pagina';
 import { getThemePublicado } from '@/lib/theme-data';
 import { aparienciaAplicada } from '@/lib/theme-publicar-campos';
+import type { BannerApp } from '@/lib/banner-app';
 import { colorMarcaDelEstudio } from '@/lib/emails/color-marca';
 import { WIDGET_WEB_NEUTRO } from '@/lib/reservar/estilo-web-tipos';
 
@@ -72,6 +73,8 @@ export interface StudioSeo {
   /** Lo que el estudio eligió en «Apariencia de tu app», crudo del tema publicado.
    *  Se valida al leerlo (`resolverApariencia`): aquí puede venir cualquier cosa. */
   aparienciaApp: unknown;
+  /** El banner del Inicio de la app, del tema publicado (ya validado al leer el tema). */
+  bannerApp?: BannerApp | null;
   /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio lo publicó con esta versión (`appAlumnaServidor`).
    *  Ausente = sí (siembras de prueba). */
   aparienciaAplicada?: boolean;
@@ -381,6 +384,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     direccion: data.direccion ?? '',
     colorPrimario: colorMarcaDelEstudio(temaPublicado.primary, null, data.color_primario) ?? '#1A1A1A',
     aparienciaApp: temaPublicado.appAlumna ?? null,
+    bannerApp: temaPublicado.appBanner ?? null,
     aparienciaAplicada: aparienciaAplicada(temaPublicado),
     widgetWeb: temaPublicado.widgetWeb ?? null,
     logoUrl: data.logo_url ?? null,
