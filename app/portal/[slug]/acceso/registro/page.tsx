@@ -95,7 +95,7 @@ export default function RegistroPage() {
   const [resuelta, setResuelta] = useState(!isLoading);
   if (!isLoading && !resuelta) setResuelta(true);
   if (muestraDelEditor) {
-    return <TusDatos viaCodigo autenticado online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => {}} email="cliente@ejemplo.com" usarOtro={() => {}} />;
+    return <TusDatos muestra viaCodigo autenticado online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => {}} email="cliente@ejemplo.com" usarOtro={() => {}} />;
   }
   if (!resuelta || (autenticado && socia)) return <CargandoEntrada />;
 
@@ -118,7 +118,9 @@ export default function RegistroPage() {
 
 const PASOS = ['Correo', 'Código', 'Tus datos'] as const;
 
-function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar, email, usarOtro }: {
+function TusDatos({ muestra = false, viaCodigo, autenticado, online, entrarConGoogle, alTerminar, email, usarOtro }: {
+  /** Vista previa del editor: datos de muestra, sin leer la sesión que haya en este navegador. */
+  muestra?: boolean;
   /** Con qué cuenta ha entrado, y la salida si no es la suya. */
   email: string | null;
   usarOtro: () => void;
@@ -143,12 +145,12 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   /** Su cuenta ya trae el nombre: no se le vuelve a pedir nada, solo aceptar. */
   const [deLaCuenta, setDeLaCuenta] = useState(false);
   /** Hasta saber qué trae la cuenta no se pinta el formulario: se veían un instante los campos que luego sobran. */
-  const [cuentaLeida, setCuentaLeida] = useState(false);
+  const [cuentaLeida, setCuentaLeida] = useState(muestra);
 
   // Si la cuenta ya tiene nombre (Apple lo guarda al entrar, ver BotonApple), no
   // se vuelve a pedir: la revisión de Apple lo rechaza. Solo rellena un campo vacío.
   useEffect(() => {
-    if (!autenticado) return;
+    if (!autenticado || muestra) return;
     let vigente = true;
     void supabasePortal.auth.getUser().then(({ data }) => {
       const guardado = nombreGuardado(data.user?.user_metadata?.nombre);
@@ -157,7 +159,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
     }).finally(() => { if (vigente) setCuentaLeida(true); });
     return () => { vigente = false; };
-  }, [autenticado]);
+  }, [autenticado, muestra]);
 
   // Los dos documentos DEL ESTUDIO, que es lo que se firma. Salen del payload
   // público (`studioPublico` ya los compone con los de por defecto si el estudio

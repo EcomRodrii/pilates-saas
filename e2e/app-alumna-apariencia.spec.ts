@@ -291,6 +291,12 @@ test.describe('Apariencia de tu app', () => {
 
   test('«Entrada» del editor enseña la pantalla «Tus datos» de verdad y no escribe nada', async ({ page }) => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
+    // Con una sesión del portal abierta en este navegador: la muestra no la toca.
+    await conAlumna(page);
+    const deLaSesion: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/auth/v1/user') && req.frame().url().includes('vista=tus-datos')) deLaSesion.push(req.url());
+    });
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
     const marco = page.frameLocator(VISTA_PREVIA);
@@ -302,6 +308,9 @@ test.describe('Apariencia de tu app', () => {
 
     await marco.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(marco.getByText('Es la vista previa de tu app', { exact: false })).toBeVisible();
+    await expect(marco.getByLabel('Nombre', { exact: true })).toHaveValue('');
+    await expect(marco.getByText('Has entrado como cliente@ejemplo.com.', { exact: false })).toBeVisible();
+    expect(deLaSesion).toEqual([]);
     const iframe = page.frames().find((f) => f.url().includes('vista=tus-datos'));
     expect(await iframe!.evaluate(() => Object.keys(sessionStorage).length)).toBe(0);
   });

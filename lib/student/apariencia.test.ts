@@ -284,3 +284,31 @@ test('solo cambian los detalles claros que no se leían: el resto sale exactamen
   }
   assert.ok(cambiados > 0);
 });
+
+test('matriz de colores claros: el texto se lee sobre cada superficie, y el relleno es el color solo si se puede leer encima', () => {
+  const hex = (h: number, s: number, l: number) => {
+    const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
+  const colores = ['#ffdbe5', '#ffd1de', '#fff59d', '#6666ff', '#F7A6C4'];
+  for (let h = 0; h < 360; h += 20) for (const s of [0.3, 0.7, 1]) for (const l of [0.7, 0.75, 0.82, 0.9, 0.95]) colores.push(hex(h, s, l));
+  let exactos = 0;
+  for (const estilo of ESTILOS.filter((e) => !e.oscuro)) {
+    for (const c of colores) {
+      const a = resolverApariencia({ estilo: estilo.id, acento: c });
+      const t = acentoDe(null, a);
+      if (t.accent === colorCorregido(c, a).accent) continue; // ya se leía o queda como antes
+      const caso = `${estilo.id} ${c} → ${t.accent} sobre ${t.accentSoft}`;
+      for (const fondo of ['#FFFFFF', estilo.background, estilo.card, estilo.muted, '#F1F1F3', '#E6E5EA', t.accentSoft]) assert.ok(r(t.accent, fondo) >= 4.5, `${caso}: acento sobre ${fondo}`);
+      assert.ok(r(t.accentForeground, t.accent) >= 4.5, `${caso}: texto del botón`);
+      assert.ok(r(t.accentSoftForeground, t.accentSoft) >= 4.5, `${caso}: texto del relleno`);
+      if (t.accentSoft === c) {
+        exactos++;
+        for (const texto of [estilo.foreground, estilo.mutedForeground, '#4B4A53']) assert.ok(r(texto, c) >= 4.5, `${caso}: ${texto}`);
+      }
+    }
+  }
+  assert.ok(exactos > 0);
+  assert.equal(acentoDe(null, resolverApariencia({ estilo: 'rubor', acento: '#ffdbe5' })).accentSoft, '#ffdbe5');
+  assert.notEqual(acentoDe(null, resolverApariencia({ estilo: 'rubor', acento: '#6666ff' })).accentSoft, '#6666ff');
+});
