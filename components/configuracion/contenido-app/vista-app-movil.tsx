@@ -6,7 +6,7 @@ import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/m
 import { FranjaMensaje } from '@/components/student/domain/MensajeDestacado';
 import { Icono } from '@/components/student/ui/Icono';
 import type { NombreIcono } from '@/components/student/ui/Icono';
-import type { TarjetaDescubre } from '@/lib/student/descubre';
+import type { TarjetaEnVista } from '@/lib/student/borrador-contenido';
 import { ratioContraste } from '@/lib/wcag-contrast';
 import { VARIABLES_APP } from '@/components/student/ui/variables-app';
 
@@ -22,17 +22,6 @@ import { VARIABLES_APP } from '@/components/student/ui/variables-app';
 //
 // Las variables de `student.css` que usan esas piezas van en línea: cargar la hoja
 // de la app en el panel la aplicaría a todo `.student-app`, y no hace falta.
-
-/** Una tarjeta en la vista previa: la de la app y, si se está editando, cómo está. */
-export interface TarjetaEnVista {
-  id: string;
-  /** `null` = sin foto: en la app no sale y aquí se pinta un hueco. */
-  t: TarjetaDescubre | null;
-  titulo: string;
-  editando: boolean;
-  /** ¿Sale hoy en su app? La que no, solo se ve aquí, y solo mientras se edita. */
-  sale: boolean;
-}
 
 // La pantalla de un iPhone 17 (402 × 874) y el tamaño al que se enseña. El marco la reduce.
 const ANCHO = PANTALLA_IPHONE.ancho;

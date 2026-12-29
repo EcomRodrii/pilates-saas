@@ -64,13 +64,14 @@ async function abrir(page: Page, opts: {
 }
 
 const v2 = (page: Page) => page.getByTestId('contenido-de-tu-app-v2');
-const vista = (page: Page) => page.getByTestId('vista-app-movil');
+// La vista es la app de verdad en su marco: lo que se está editando le llega como borrador, sin guardarse.
+const vista = (page: Page) => page.frameLocator('iframe[title="Vista previa de la app de tus clientes"]').locator('.student-app').first();
 
 test('sin tarjetas, un vacío que enseña; la primera nace oculta, sin foto y sin llevar a ningún sitio, y se abre', async ({ page }) => {
   const c = await abrir(page);
   await expect(page.getByTestId('tarjetas-vacio')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Pon tarjetas en el inicio de su app' })).toBeVisible();
-  await expect(vista(page)).toContainText('Aquí saldrán tus tarjetas');
+  await expect(vista(page)).toContainText('Aquí saldrán tus tarjetas', { timeout: 60_000 });
 
   await page.getByRole('button', { name: 'Crear mi primera tarjeta' }).click();
   await expect(page.getByTestId('editor-tarjeta')).toBeVisible({ timeout: 15_000 });
@@ -162,7 +163,7 @@ test('el mensaje se ve en su app mientras se escribe, se guarda con su botón y 
   await page.getByRole('button', { name: 'Mensaje destacado' }).click();
   const texto = page.getByLabel('Mensaje destacado');
   await texto.fill('Cerramos el 1 de noviembre.');
-  await expect(vista(page).getByTestId('vista-franja')).toContainText('Cerramos el 1 de noviembre.');
+  await expect(vista(page).getByTestId('mensaje-destacado')).toContainText('Cerramos el 1 de noviembre.');
   await page.waitForTimeout(1200);
   expect(c.mensajes, 'el mensaje no se guarda solo: lo leen todas sus clientes').toHaveLength(0);
 
@@ -207,8 +208,9 @@ test('en el editor móvil la vista queda inline, sin otra hoja ni botón flotant
   await abrir(page, { banners: [banner('b-1', 'Taller')] });
   await expect(page.getByTestId('fila-tarjeta')).toHaveCount(1, { timeout: 60_000 });
   await expect(page.getByLabel('Página que editas')).toHaveValue('app');
-  await expect(v2(page).getByTestId('vista-app-movil')).toBeVisible();
-  await expect(v2(page).getByTestId('vista-app-movil')).toContainText('Taller');
+  // La vista es la app de verdad, en el centro: no se dibuja otro móvil.
+  await expect(vista(page)).toContainText('Taller', { timeout: 60_000 });
+  await expect(page.getByTestId('vista-app-movil')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ver cómo queda en su app' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Así lo ven tus clientes' })).toHaveCount(0);
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

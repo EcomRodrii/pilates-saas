@@ -20,6 +20,8 @@ import { CargandoEntrada, EntradaEstudio } from '@/components/student/acceso/Ent
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { AVISO_SOLO_MIRAR, enMarcoSoloMirar } from '@/lib/student/solo-mirar';
+import { useEnMarcoSoloMirar } from '@/lib/student/vista-previa-panel';
 
 /**
  * Darse de alta en el estudio (P08, 5-oct-2026). Dos cosas que de verdad son
@@ -67,11 +69,16 @@ export default function RegistroPage() {
     if (refDelEnlace) guardarReferidor(slug, refDelEnlace);
   }, [slug, refDelEnlace]);
 
+  // El editor de la app enseña ESTA pantalla (la de verdad, no un dibujo) a quien no tiene sesión. Solo dentro de su
+  // marco de «solo mirar», donde nada se escribe; fuera de él el parámetro no hace nada.
+  const soloMirar = useEnMarcoSoloMirar();
+  const muestraDelEditor = soloMirar && sp.get('vista') === 'tus-datos';
+
   // Ya es alumna de este estudio (abrió un enlace de invitación con la sesión
   // puesta): no hay datos que pedirle. `/acceso/verificar` sabe a dónde va.
   useEffect(() => {
-    if (!isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
-  }, [isLoading, autenticado, socia, r, href]);
+    if (!muestraDelEditor && !isLoading && autenticado && socia) r.replace(href('/acceso/verificar'));
+  }, [muestraDelEditor, isLoading, autenticado, socia, r, href]);
 
   // La puerta de esta pantalla avisa cuando es ELLA quien abre la sesión: ya navega
   // a su destino, y cambiarla por «Tus datos» haría parpadear un formulario. Una
@@ -87,6 +94,9 @@ export default function RegistroPage() {
   // que había sesión. Solo la primera: un corte posterior no desmonta lo que ya se está rellenando.
   const [resuelta, setResuelta] = useState(!isLoading);
   if (!isLoading && !resuelta) setResuelta(true);
+  if (muestraDelEditor) {
+    return <TusDatos muestra viaCodigo autenticado online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => {}} email="cliente@ejemplo.com" usarOtro={() => {}} />;
+  }
   if (!resuelta || (autenticado && socia)) return <CargandoEntrada />;
 
   if (!tusDatos) {
@@ -108,7 +118,9 @@ export default function RegistroPage() {
 
 const PASOS = ['Correo', 'Código', 'Tus datos'] as const;
 
-function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar, email, usarOtro }: {
+function TusDatos({ muestra = false, viaCodigo, autenticado, online, entrarConGoogle, alTerminar, email, usarOtro }: {
+  /** Vista previa del editor: datos de muestra, sin leer la sesión que haya en este navegador. */
+  muestra?: boolean;
   /** Con qué cuenta ha entrado, y la salida si no es la suya. */
   email: string | null;
   usarOtro: () => void;
@@ -133,12 +145,12 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   /** Su cuenta ya trae el nombre: no se le vuelve a pedir nada, solo aceptar. */
   const [deLaCuenta, setDeLaCuenta] = useState(false);
   /** Hasta saber qué trae la cuenta no se pinta el formulario: se veían un instante los campos que luego sobran. */
-  const [cuentaLeida, setCuentaLeida] = useState(false);
+  const [cuentaLeida, setCuentaLeida] = useState(muestra);
 
   // Si la cuenta ya tiene nombre (Apple lo guarda al entrar, ver BotonApple), no
   // se vuelve a pedir: la revisión de Apple lo rechaza. Solo rellena un campo vacío.
   useEffect(() => {
-    if (!autenticado) return;
+    if (!autenticado || muestra) return;
     let vigente = true;
     void supabasePortal.auth.getUser().then(({ data }) => {
       const guardado = nombreGuardado(data.user?.user_metadata?.nombre);
@@ -147,7 +159,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
     }).finally(() => { if (vigente) setCuentaLeida(true); });
     return () => { vigente = false; };
-  }, [autenticado]);
+  }, [autenticado, muestra]);
 
   // Los dos documentos DEL ESTUDIO, que es lo que se firma. Salen del payload
   // público (`studioPublico` ya los compone con los de por defecto si el estudio
@@ -178,6 +190,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     if (!f.acepto) e.acepto = 'Necesitamos tu consentimiento';
     if (exigeMayorDeEdad && !f.mayorDeEdad) e.mayorDeEdad = 'Este estudio es solo para mayores de 18 años';
     setErr(e); setGlobal('');
+    if (enMarcoSoloMirar()) { setGlobal(AVISO_SOLO_MIRAR); return; }
     if (Object.keys(e).length) return;
     if (!textoLegal) { setGlobal('Estamos cargando las condiciones. Inténtalo en un segundo.'); return; }
 

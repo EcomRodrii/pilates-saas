@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { decidirCheckoutPrevio } from './checkout-saas-previo.ts';
 import assert from 'node:assert/strict';
-import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion } from './datos-facturacion-cliente.ts';
+import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout, faltaParaFacturar, impideAbrirPago, preferenciaFacturaSiCambia } from './datos-facturacion-cliente.ts';
 
 test('el nombre de la factura es la razón social y, sin ella, el nombre comercial', () => {
   assert.equal(nombreFacturacion({ nombre: 'CORE', razon_social: ' Ana Ejemplo Sánchez ' }), 'Ana Ejemplo Sánchez');
@@ -25,6 +26,7 @@ function stripeFalso(existentes: Array<{ type: string; value: string }> = [], fa
     ids,
     stripe: {
       customers: {
+        retrieve: async () => ({}),
         update: async (_id: string, p: { name?: string }) => { llamadas.push(`update:${p.name}`); if (falla) throw new Error('boom'); },
         listTaxIds: async () => ({ data: [...ids] }),
         createTaxId: async (_id: string, p: { value: string }) => { llamadas.push(`tax:${p.value}`); ids.push({ id: `txi_n${ids.length}`, type: 'es_cif', value: p.value }); },
@@ -75,4 +77,96 @@ test('un NIF de otro tipo no se toca', async () => {
   const { stripe, ids } = stripeFalso([{ type: 'eu_vat', value: 'ESB11111111' }]);
   await sincronizarClienteFacturacion(stripe, 'cus_x', { nombre: 'CORE', nif: 'B22222222' });
   assert.deepEqual(ids.map(t => t.value).sort(), ['B22222222', 'ESB11111111']);
+});
+
+test('con razón social, el pago no pide nombre: no puede pisar el fiscal', () => {
+  const p = recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' });
+  assert.equal('tax_id_collection' in p, false);
+  assert.deepEqual(p.customer_update, { address: 'auto' });
+  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: null }), false);
+  // Sin razón social (solo ocurre fuera de real) se pide en la página de pago.
+  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: null, nif: '12345678Z' }), true);
+});
+
+test('el nombre comercial acompaña a la razón social, nunca la sustituye', () => {
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', factura_muestra_nombre_comercial: true };
+  assert.equal(nombreFacturacion(e), 'Ana Ejemplo');
+  assert.equal(nombreComercialEnFactura(e), 'CORE');
+  assert.equal(nombreComercialEnFactura({ ...e, factura_muestra_nombre_comercial: false }), null);
+  assert.equal(nombreComercialEnFactura({ ...e, razon_social: '' }), null);
+  assert.equal(nombreComercialEnFactura({ ...e, razon_social: 'CORE' }), null);
+});
+
+test('la preferencia pone y quita solo nuestro campo y respeta los demás', async () => {
+  let campos: Array<{ name: string; value: string }> = [{ name: 'Pedido', value: '7' }];
+  const { stripe } = stripeFalso();
+  const conCampos = { customers: { ...stripe.customers,
+    retrieve: async () => ({ invoice_settings: { custom_fields: campos } }),
+    update: async (_id: string, p: { invoice_settings?: { custom_fields: typeof campos | '' } }) => {
+      if (p.invoice_settings) campos = p.invoice_settings.custom_fields || [];
+    },
+  } };
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', factura_muestra_nombre_comercial: true };
+  await sincronizarClienteFacturacion(conCampos, 'cus_x', e);
+  assert.deepEqual(campos, [{ name: 'Pedido', value: '7' }, { name: 'Nombre comercial', value: 'CORE' }]);
+  await sincronizarClienteFacturacion(conCampos, 'cus_x', { ...e, factura_muestra_nombre_comercial: false });
+  assert.deepEqual(campos, [{ name: 'Pedido', value: '7' }]);
+});
+
+test('un Checkout abierto que deja cambiar el nombre no se reutiliza si el fiscal ya está puesto', () => {
+  const base = { plan: 'BASE', suscripciones: [], hayDescuentoNuevo: false,
+    sesionesAbiertas: [{ id: 'cs_1', url: 'https://x', plan: 'BASE', recogeNombre: true as const }] };
+  assert.equal(decidirCheckoutPrevio(base).accion, 'reutilizar');
+  assert.deepEqual(decidirCheckoutPrevio({ ...base, protegeNombre: true }), { accion: 'crear', expirar: ['cs_1'] });
+});
+
+test('al caducar una sesión para proteger el nombre, el descuento ya canjeado no se pierde', () => {
+  const sesion = { id: 'cs_1', url: 'https://x', plan: 'BASE', recogeNombre: true as const, cupon: 'boost', conDescuento: true };
+  const base = { plan: 'BASE', suscripciones: [], hayDescuentoNuevo: false, sesionesAbiertas: [sesion], protegeNombre: true };
+  assert.deepEqual(decidirCheckoutPrevio(base), { accion: 'crear', expirar: ['cs_1'], cuponHeredado: 'boost' });
+  // La oferta de temporada no se hereda: la decide cada vez su plazo.
+  assert.deepEqual(decidirCheckoutPrevio({ ...base, oferta: { cupon: 'boost', toca: false } }), { accion: 'crear', expirar: ['cs_1'] });
+});
+
+test('antes de un pago nuevo: razón social y NIF; fuera de España no se aplica el control español', () => {
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' };
+  assert.equal(faltaParaFacturar(e), false);
+  assert.equal(faltaParaFacturar({ ...e, razon_social: ' ' }), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: '' }, true), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: 'FR40303265045' }), true);
+  assert.equal(faltaParaFacturar({ ...e, nif: 'FR40303265045' }, true), false);
+});
+
+test('si el nombre o un NIF español no llegan a Stripe, no se abre el pago', () => {
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' };
+  assert.equal(impideAbrirPago(['nombre: boom'], e), true);
+  assert.equal(impideAbrirPago(['nif: boom'], e), true);
+  assert.equal(impideAbrirPago(['nif: boom'], { ...e, nif: 'FR40303265045' }), false);
+  assert.equal(impideAbrirPago(['nombre comercial: boom'], e), false);
+});
+
+test('fuera de España: la identificación va escrita en la factura y conserva los demás campos', async () => {
+  const escritos: unknown[] = [];
+  const stripe = {
+    customers: {
+      update: async (_id: string, params: unknown) => { escritos.push(params); },
+      retrieve: async () => ({ invoice_settings: { custom_fields: [{ name: 'Nombre comercial', value: 'CORE' }] } }),
+      listTaxIds: async () => ({ data: [] }),
+      deleteTaxId: async () => {},
+      createTaxId: async () => assert.fail('no es un NIF español'),
+    },
+  };
+  const e = { nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: null, identificacion_extranjera: 'CHE-123.456.789' };
+  assert.deepEqual((await sincronizarClienteFacturacion(stripe, 'cus_x', e)).errores, []);
+  assert.deepEqual(escritos.at(-1), { invoice_settings: { custom_fields: [
+    { name: 'Nombre comercial', value: 'CORE' }, { name: 'Identificación fiscal', value: 'CHE-123.456.789' },
+  ] } });
+  assert.equal(impideAbrirPago(['identificación: boom'], e), true);
+});
+
+test('Datos fiscales: la preferencia sin tocar no viaja (ni true ni false); cambiada, sí', () => {
+  assert.deepEqual(preferenciaFacturaSiCambia(true, true), {});
+  assert.deepEqual(preferenciaFacturaSiCambia(false, false), {});
+  assert.deepEqual(preferenciaFacturaSiCambia(true, false), { facturaMuestraNombreComercial: true });
+  assert.deepEqual(preferenciaFacturaSiCambia(false, true), { facturaMuestraNombreComercial: false });
 });

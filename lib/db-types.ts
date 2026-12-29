@@ -1308,6 +1308,8 @@ export interface RowStudios {
   facturar_automatico_historial_desde: string | null;
   // migr 20261229183000.
   facturar_automatico_historial: any | null;
+  // migr 20261229193000.
+  factura_muestra_nombre_comercial: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -7155,6 +7157,7 @@ export type StudiosInsert = {
   bonos_combinados_cobro_abierto?: string | null | null;
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
+  factura_muestra_nombre_comercial?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7367,6 +7370,7 @@ export type StudiosUpdate = {
   bonos_combinados_cobro_abierto?: string | null | null;
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
+  factura_muestra_nombre_comercial?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {

@@ -57,6 +57,8 @@ export interface SesionAbiertaPrevia {
   conDescuento?: boolean;
   /** El cupón que lleva, si lleva uno. */
   cupon?: string;
+  /** La página deja teclear un nombre que sustituye al del cliente (`tax_id_collection`). */
+  recogeNombre?: true;
 }
 
 /** `cupon`: el configurado, siga o no en plazo. `toca`: si este estudio lo tiene ahora. */
@@ -65,7 +67,8 @@ export interface OfertaEnCheckout { cupon: string | null; toca: boolean }
 export type DecisionCheckoutPrevio =
   | { accion: 'bloquear'; motivo: 'suscripcion-viva' | 'pago-pendiente'; expirar: string[] }
   | { accion: 'reutilizar'; url?: string; secreto?: string; expirar: string[] }
-  | { accion: 'crear'; expirar: string[] };
+  /** `cuponHeredado`: el descuento ya canjeado de una sesión que se caduca para proteger el nombre fiscal. */
+  | { accion: 'crear'; expirar: string[]; cuponHeredado?: string };
 
 /** Con el primer pago aún cobrable. */
 export const aMedias = (s: SuscripcionPrevia) => s.status === 'incomplete' || s.primerPagoEnCurso === true;
@@ -83,6 +86,8 @@ export function decidirCheckoutPrevio(p: {
    * plazo o ya no es nuevo), solo uno que NO lo lleve. Cualquier otro cobraría otra cosa de lo que se ha enseñado.
    */
   oferta?: OfertaEnCheckout | null;
+  /** El cliente ya tiene su nombre fiscal: una sesión que deje cambiarlo se caduca. */
+  protegeNombre?: boolean;
 }): DecisionCheckoutPrevio {
   // El primer pago aún se puede cobrar: no se abre otra contratación ni se caduca nada.
   if (p.suscripciones.some(aMedias)) {
@@ -93,7 +98,8 @@ export function decidirCheckoutPrevio(p: {
   }
   const cuponDeOferta = p.oferta?.cupon;
   const delMismoPlan = p.sesionesAbiertas.filter(s => s.plan === p.plan
-    && (!cuponDeOferta || (s.cupon === cuponDeOferta) === p.oferta?.toca));
+    && (!cuponDeOferta || (s.cupon === cuponDeOferta) === p.oferta?.toca)
+    && !(p.protegeNombre && s.recogeNombre));
   // Sirve la que se puede abrir tal como se pide: con `url` (página de Stripe) o con
   // secreto (dentro de la pantalla). Quien pide lo segundo y tiene abierta la página
   // de Stripe CON descuento sigue en ella: caducarla le haría perder el descuento.
@@ -108,13 +114,26 @@ export function decidirCheckoutPrevio(p: {
       ? { accion: 'reutilizar', secreto: elegida.secreto, expirar: otras }
       : { accion: 'reutilizar', url: elegida.url as string, expirar: otras };
   }
-  return { accion: 'crear', expirar: p.sesionesAbiertas.map(s => s.id) };
+  const cuponHeredado = p.protegeNombre
+    ? p.sesionesAbiertas.find(s => s.recogeNombre && s.cupon && s.cupon !== cuponDeOferta)?.cupon
+    : undefined;
+  return { accion: 'crear', expirar: p.sesionesAbiertas.map(s => s.id), ...(cuponHeredado ? { cuponHeredado } : {}) };
 }
 
 const cuponDe = (s: Stripe.Checkout.Session): string | undefined => {
   const cupon = s.discounts?.[0]?.coupon;
   return (typeof cupon === 'string' ? cupon : cupon?.id) ?? undefined;
 };
+
+/**
+ * Las páginas de pago abiertas que dejan cambiar el nombre fiscal y que se pueden
+ * cerrar sin perder nada. Las que llevan un descuento ya aplicado NO: la
+ * recompensa está canjeada y solo vive en esa sesión; la hereda el siguiente
+ * intento con los datos completos.
+ */
+export function sesionesCerrablesSinPerder(sesiones: readonly SesionAbiertaPrevia[]): string[] {
+  return sesiones.filter(s => s.recogeNombre && !s.conDescuento).map(s => s.id);
+}
 
 /** Lo que el cliente ya tiene en Stripe: sus suscripciones y sus Checkout de suscripción abiertos. */
 export async function leerPagosDelCliente(
@@ -143,6 +162,7 @@ export async function leerPagosDelCliente(
         secreto: s.payment_method_types?.join() === 'card' ? s.client_secret ?? null : null,
         conDescuento: Boolean(s.discounts?.length),
         ...(cuponDe(s) ? { cupon: cuponDe(s) } : {}),
+        ...(s.tax_id_collection?.enabled ? { recogeNombre: true as const } : {}),
       })),
   };
 }
@@ -154,6 +174,7 @@ export async function consultarCheckoutPrevio(
   hayDescuentoNuevo: boolean,
   incrustado = false,
   oferta: OfertaEnCheckout | null = null,
+  protegeNombre = false,
 ): Promise<DecisionCheckoutPrevio> {
-  return decidirCheckoutPrevio({ plan, ...(await leerPagosDelCliente(stripe, customerId)), hayDescuentoNuevo, incrustado, oferta });
+  return decidirCheckoutPrevio({ plan, ...(await leerPagosDelCliente(stripe, customerId)), hayDescuentoNuevo, incrustado, oferta, protegeNombre });
 }

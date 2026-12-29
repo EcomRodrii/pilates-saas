@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { Foto } from '@/components/student/ui/Foto';
-import { enVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
+import { useBorradorDelEditor } from './useBorradorDelEditor';
 import { MENSAJE_BANNER, MENSAJE_BANNER_LISTO, bannerVisible, rutaDeDestino, type BannerApp } from '@/lib/banner-app';
 
 const ALTO = { baja: 140, media: 200, alta: 280 } as const;
@@ -15,17 +14,7 @@ const ALTO = { baja: 140, media: 200, alta: 280 } as const;
  */
 export function BannerInicio() {
   const { estudio } = useEstudio();
-  const [borrador, setBorrador] = useState<BannerApp | null | undefined>(undefined);
-  useEffect(() => {
-    if (!enVistaPreviaDelPanel()) return;
-    const oir = (e: MessageEvent) => {
-      if (e.origin !== window.location.origin || e.source !== window.parent) return;
-      if (e.data?.tipo === MENSAJE_BANNER) setBorrador(e.data.banner as BannerApp | null);
-    };
-    window.addEventListener('message', oir);
-    window.parent.postMessage({ tipo: MENSAJE_BANNER_LISTO }, window.location.origin);
-    return () => window.removeEventListener('message', oir);
-  }, []);
+  const borrador = useBorradorDelEditor<BannerApp | null>(MENSAJE_BANNER, MENSAJE_BANNER_LISTO, 'banner');
 
   const banner = borrador === undefined ? estudio.banner : borrador;
   return bannerVisible(banner) ? <Banner banner={banner} /> : null;
