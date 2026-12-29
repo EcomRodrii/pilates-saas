@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { cabeDeLado, json, montar, UA_IPHONE, type Rol } from './manager-sembrado';
-import { ir, montar as montarPanel, STUDIO_ID } from './panel-sembrado';
+import { ir, montar as montarPanel, STUDIO_ID, EQUIPO, STUDIO_ROW, UID } from './panel-sembrado';
 
 // En un teléfono, `admin.tentare.app` ES Tentare Manager, en las direcciones de siempre (`lib/gestion/direcciones.ts`):
 //
@@ -162,10 +162,18 @@ test('recepción cobra: su «Cobros» es quién debe, sin las cifras del negocio
   const { registro } = await montar(page, { rol: 'RECEPCION' });
   await page.goto('/cobros');
   await expect(page).toHaveURL(/\/cobros\?tab=deudas$/, { timeout: 60_000 });
-  // Es una pestaña de su barra: marcada y sin «Atrás» propio.
-  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Cobros' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
   expect(registro.llamadas.filter((l) => l.startsWith('negocio'))).toEqual([]);
+});
+
+test('recepción: en su pantalla de «Cobros» la pestaña está marcada y no hay «Atrás»', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'RECEPCION', sobreElPanel: { studioId: STUDIO_ID } });
+  // El panel sembrado entra como propietaria: hay que decir el papel también a lo que él lee.
+  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, owner_auth_user_id: 'otra-persona' }));
+  await page.route('**/rest/v1/instructores**', (r) => json(r, EQUIPO.map((e) => (e.auth_user_id === UID ? { ...e, rol: 'RECEPCION' } : e))));
+  await page.goto('/cobros?tab=deudas');
+  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Cobros' })).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Atrás', exact: true })).toHaveCount(0);
 });
 
 const FICHA = { id: 's1', nombre: 'Laura Mena', pila: 'Laura', apellidos: 'Mena', telefono: '600000000', email: 'laura@example.com', proximas: [], planes: [], ultimas: [] };
