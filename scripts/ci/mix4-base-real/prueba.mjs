@@ -188,8 +188,47 @@ try {
   console.log('   pantalla de bonos: ' + (await texto(bonos)).slice(0, 500));
   await foto(bonos, 'saldo');
 
+  // Fusión 4 (2 Yoga + 2 Fuerza): contra la API de reserva real, sin repetir el recorrido de pantalla de Mix 4.
+  await ok(db.from('planes_tarifa').insert({
+    id: 'fusion4', studio_id: S, nombre: 'Fusión 4', precio: 55, tipo: 'BONO', activo: true, sesiones: 4, validez_dias: 30,
+    reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2', sesiones: 2, tipos: ['fuerza'] }],
+  }));
+  for (const t of ['yoga', 'fuerza']) await ok(db.from('plan_tipos_clase').insert({ studio_id: S, plan_id: 'fusion4', tipo_clase_id: t }));
+  await ok(db.from('socios').insert({
+    id: 'cris', studio_id: S, nombre: 'Cris', apellidos: 'Ficticia', email: 'cris@prueba.invalid', auth_user_id: await cuenta('cris@prueba.invalid'),
+    aceptacion_fecha: new Date().toISOString(), aceptacion_firma: 'Ficticia', aceptacion_version: 'v1',
+  }));
+  await ok(db.from('suscripciones').insert({ id: 'sus-cris', studio_id: S, socio_id: 'cris', plan_id: 'fusion4', estado: 'ACTIVA', fecha_inicio: dia(0) }));
+  for (const [id, tipo, d] of [['yoga-3', 'yoga', 10], ['fuerza-2', 'fuerza', 11]]) {
+    await ok(db.from('sesiones').insert({ id, studio_id: S, tipo_clase_id: tipo, aforo_maximo: 10, inicio: `${dia(d)}T10:00:00Z`, fin: `${dia(d)}T10:50:00Z` }));
+  }
+  const { session: deCris } = await ok(cliente(ANON).auth.signInWithPassword({ email: 'cris@prueba.invalid', password: CLAVE }));
+  const pide = async (sesionId) => {
+    const r = await fetch(`${WEB}/api/public/reserva`, {
+      method: 'POST',
+      // Dirección propia: el límite de peticiones es por IP y el recorrido de Mix 4 ya ha gastado las suyas.
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${deCris.access_token}`, 'x-forwarded-for': '10.0.0.4' },
+      body: JSON.stringify({ accion: 'crear', studioId: S, sesionId, socioId: 'cris', email: 'cris@prueba.invalid', origen: 'app' }),
+    });
+    const cuerpo = await r.json().catch(() => null);
+    console.log(`   API cris ${sesionId} ${r.status} ${JSON.stringify(cuerpo).slice(0, 220)}`);
+    return { status: r.status, codigo: cuerpo?.codigo ?? '' };
+  };
+  const noReformer = await pide('reformer-3');
+  igual('Fusión 4 no paga Reformer', noReformer.status, 400);
+  igual('y lo dice como algo que el bono no cubre', noReformer.codigo, /^(bono-no-cubre|sin-plan)$/);
+  igual('sin fila ni gasto', [await filas('cris', 'reformer-3'), await saldo('cris')], [[], [2, 2]]);
+  for (const s of ['yoga-1', 'yoga-2']) igual(`Fusión 4 reserva ${s}`, (await pide(s)).status, 200);
+  igual('Yoga gastado, Fuerza intacta', await saldo('cris'), [0, 2]);
+  const otroYoga = await pide('yoga-3');
+  igual('3.er Yoga rechazado aunque quede Fuerza', [otroYoga.status, otroYoga.codigo], [400, 'bolsa-agotada']);
+  igual('el 3.er Yoga no deja fila', await filas('cris', 'yoga-3'), []);
+  for (const s of ['fuerza-1', 'fuerza-2']) igual(`Fusión 4 reserva ${s}`, (await pide(s)).status, 200);
+  igual('saldo final de Fusión 4', await saldo('cris'), [0, 0]);
+  igual('cada reserva sale de su grupo', [await filas('cris', 'yoga-1'), await filas('cris', 'fuerza-1')], [[['CONFIRMADA', 'g1']], [['CONFIRMADA', 'g2']]]);
+
   // Venta cerrada con una tienda abierta de antes: la pantalla sigue enseñando el bono, el servidor no lo vende.
-  // La petición es la de la app (misma sesión, misma ruta); no se pulsa el botón. Se rechaza ANTES de llegar a Stripe.
+  // La petición es la de la app (misma sesión, misma ruta). Se rechaza ANTES de llegar a Stripe.
   const tienda = await ana('comprar');
   await tienda.getByText('Mix 4').first().waitFor();
   await tienda.route('**/api/public/studio-data', (r) => r.abort());
@@ -201,6 +240,18 @@ try {
   await ok(db.from('studios').update({ bonos_combinados_venta_abierta: false }).eq('id', S));
   igual('la pantalla atrasada aún ofrece el bono', /Mix 4/.test(await texto(tienda)), true);
   await foto(tienda, 'venta-cerrada-pantalla-atrasada');
+  // Al elegirlo, la app pregunta si se sigue vendiendo (base real): lo dice, no deja pagar y lo quita de la tienda.
+  // La recarga de la tienda sigue cortada: el bono tiene que desaparecer aunque la copia esté atrasada.
+  const comprarMix = tienda.getByRole('button', { name: /^Comprar por 69/ });
+  await comprarMix.click();
+  const hoja = tienda.getByRole('dialog', { name: 'Comprar Mix 4' });
+  await hoja.getByRole('alert').filter({ hasText: 'Ya no está disponible.' }).waitFor();
+  await foto(tienda, 'venta-cerrada-aviso');
+  igual('venta cerrada: no hay botón de pagar', await hoja.getByRole('button', { name: /Continuar al pago|Intentar de nuevo/ }).count(), 0);
+  await hoja.getByRole('button', { name: 'Entendido' }).click();
+  await hasta('el bono sale de la tienda', () => comprarMix.count(), 0);
+  await foto(tienda, 'venta-cerrada-sin-bono');
+  igual('elegirlo no deja recibo ni bono nuevo', await compradas(), antes);
   const compra = await tienda.evaluate(async (studioId) => {
     const { access_token: token } = JSON.parse(localStorage.getItem('sb-portal-auth'));
     const r = await fetch('/api/public/checkout-embebido', {
