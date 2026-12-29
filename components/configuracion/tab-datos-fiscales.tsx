@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { nifValido } from '@/lib/nif';
 import { useStudio } from '@/lib/studio-context';
@@ -51,6 +52,14 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
     factura_muestra_nombre_comercial: form.facturaMuestraNombreComercial,
   };
   const comercialEnFactura = nombreComercialEnFactura(enFactura);
+  const [actualizando, setActualizando] = useState(false);
+  async function actualizarFactura() {
+    setActualizando(true);
+    const r = await actualizarDatosFacturaTentare();
+    setActualizando(false);
+    showToast(r === 'aplicado' ? 'Tus próximas facturas llevarán estos datos'
+      : r === 'sin-cambio' ? 'No hay una suscripción propia que actualizar' : 'No se ha podido actualizar. Vuelve a intentarlo más tarde.');
+  }
 
   async function alGuardar(): Promise<string | null> {
     const res = await guardar({
@@ -63,7 +72,7 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
     if (!res) return 'Ya se estaba guardando';
     if (!res.ok) return res.error;
     const enTentare = await actualizarDatosFacturaTentare();
-    onGuardado(enTentare ? 'Datos fiscales guardados' : 'Guardado. La factura de tu suscripción aún no se ha actualizado: vuelve a guardar más tarde');
+    onGuardado(enTentare !== 'error' ? 'Datos fiscales guardados' : 'Guardado, pero la factura de tu suscripción no se ha actualizado. Vuelve a intentarlo desde aquí.');
     return null;
   }
 
@@ -118,6 +127,12 @@ export function FormDatosFiscales({ showToast, onGuardado }: PropsFormularioCajo
               ? 'El nombre fiscal sale siempre. Vale para las próximas facturas; las ya emitidas no cambian.'
               : 'Pon tu razón social: sin ella la factura puede salir a tu nombre comercial.'}
           </p>
+          {form.razonSocial.trim() && !hayCambios && (
+            <button type="button" className="mt-2 text-xs font-semibold underline" disabled={actualizando}
+              onClick={() => void actualizarFactura()}>
+              {actualizando ? 'Actualizando…' : 'Actualizar mis próximas facturas'}
+            </button>
+          )}
         </div>
       </div>
       <BarraGuardar

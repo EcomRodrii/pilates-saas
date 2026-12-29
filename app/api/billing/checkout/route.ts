@@ -1,4 +1,4 @@
-import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout } from '@/lib/billing/datos-facturacion-cliente';
+import { nombreFacturacion, sincronizarClienteFacturacion, recogidaDatosFacturaCheckout, protegeNombreFiscal } from '@/lib/billing/datos-facturacion-cliente';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -170,10 +170,14 @@ export async function POST(req: NextRequest) {
     function pagoPendiente(): NextResponse {
       return NextResponse.json({ error: MENSAJE_PAGO_PENDIENTE, codigo: 'pago_pendiente' }, { status: 409 });
     }
+    // Se sabe tras sincronizar el cliente del estudio (la rama de cadena no recoge nombre en la página de pago).
+    let nombreSincronizado = true;
+    let protegeNombre = false;
     async function checkoutPrevio(customerId: string): Promise<NextResponse | null> {
       const previo = await consultarCheckoutPrevio(
         stripe, customerId, clavePlan, Boolean(recompensa), incrustado,
         { cupon: process.env.STRIPE_CUPON_FIN_DE_ANO?.trim() || null, toca: oferta !== null },
+        protegeNombre,
       );
       caducadas = [...caducadas, ...previo.expirar];
       // Si no se deja caducar (se está pagando en otra pestaña) no se abre otra: serían dos suscripciones.
@@ -412,6 +416,8 @@ export async function POST(req: NextRequest) {
     const sync = await sincronizarClienteFacturacion(stripe, customerId, { ...studio, ...preferencia });
     if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
+    nombreSincronizado = !sync.errores.some(e => e.startsWith('nombre:'));
+    protegeNombre = protegeNombreFiscal(studio, nombreSincronizado);
     const yaHay = await checkoutPrevio(customerId);
     if (yaHay) return yaHay;
 
@@ -440,7 +446,7 @@ export async function POST(req: NextRequest) {
         // En la página de Stripe siguen todos los de la cuenta.
         ? { ui_mode: 'elements' as const, payment_method_types: ['card' as const], return_url: `${appUrl}/suscripcion?suscripcion=ok` }
         // En la página de Stripe, quien paga puede indicar empresa y NIF, y se guardan en el cliente.
-        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...recogidaDatosFacturaCheckout(studio) }),
+        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...recogidaDatosFacturaCheckout(studio, nombreSincronizado) }),
       locale: 'es',
       // La pantalla incrustada no tiene casilla de código: se canjea en la página de Stripe.
       ...(discounts ? { discounts } : incrustado ? {} : { allow_promotion_codes: true }),
@@ -461,7 +467,7 @@ export async function POST(req: NextRequest) {
       // Incrustado: otros parámetros, otra clave. Y lleva la sesión que se acaba de
       // caducar: sin ella, volver en el mismo minuto devolvería de la caché de Stripe
       // un Checkout que ya no sirve.
-      idempotencyKey: `billing-checkout-${studio.id}-${clavePlan}-${discounts ? claveDescuento() : 'sin'}-${Math.floor(Date.now() / 60000)}${incrustado ? `-dentro-${caducadas[0] ?? ''}` : ''}`,
+      idempotencyKey: `billing-checkout-${studio.id}-${clavePlan}-${discounts ? claveDescuento() : 'sin'}-${Math.floor(Date.now() / 60000)}${incrustado ? `-dentro-${caducadas[0] ?? ''}` : protegeNombre && caducadas[0] ? `-tras-${caducadas[0]}` : ''}`,
     }));
   } catch (err) {
     return errorInterno('billing/checkout:POST', err, 'No se pudo iniciar la suscripción. Inténtalo de nuevo más tarde.');

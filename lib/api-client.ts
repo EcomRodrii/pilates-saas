@@ -1698,12 +1698,14 @@ export async function gestionarSuscripcion(flujo?: 'metodo_pago'): Promise<{ url
   }
 }
 
-/** Lleva los datos fiscales guardados a las próximas facturas de la suscripción. `false` si no se pudo. */
-export async function actualizarDatosFacturaTentare(): Promise<boolean> {
+/** Lleva los datos fiscales guardados a las próximas facturas de la suscripción. `sin-cambio`: no había factura propia que actualizar. */
+export async function actualizarDatosFacturaTentare(): Promise<'aplicado' | 'sin-cambio' | 'error'> {
   try {
-    return (await fetch('/api/billing/datos-factura', { method: 'POST', headers: { ...(await authHeader()) } })).ok;
+    const res = await fetch('/api/billing/datos-factura', { method: 'POST', headers: { ...(await authHeader()) } });
+    if (!res.ok) return 'error';
+    return (await res.json())?.aplicado ? 'aplicado' : 'sin-cambio';
   } catch {
-    return false;
+    return 'error';
   }
 }
 

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { decidirCheckoutPrevio } from './checkout-saas-previo.ts';
 import assert from 'node:assert/strict';
 import { nombreFacturacion, nifParaStripe, sincronizarClienteFacturacion, nombreComercialEnFactura, recogidaDatosFacturaCheckout } from './datos-facturacion-cliente.ts';
 
@@ -78,13 +79,14 @@ test('un NIF de otro tipo no se toca', async () => {
   assert.deepEqual(ids.map(t => t.value).sort(), ['B22222222', 'ESB11111111']);
 });
 
-test('con razón social y NIF, el pago no pide nombre: no puede pisar el fiscal', () => {
+test('con razón social, el pago no pide nombre: no puede pisar el fiscal', () => {
   const p = recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: '12345678Z' });
   assert.equal('tax_id_collection' in p, false);
   assert.deepEqual(p.customer_update, { address: 'auto' });
-  for (const falta of [{ razon_social: null, nif: '12345678Z' }, { razon_social: 'Ana Ejemplo', nif: null }]) {
-    assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', ...falta }), true);
-  }
+  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo', nif: null }), false);
+  // Sin razón social, o si el nombre no llegó a Stripe, se pide en la página de pago.
+  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: null, nif: '12345678Z' }), true);
+  assert.equal('tax_id_collection' in recogidaDatosFacturaCheckout({ nombre: 'CORE', razon_social: 'Ana Ejemplo' }, false), true);
 });
 
 test('el nombre comercial acompaña a la razón social, nunca la sustituye', () => {
@@ -110,4 +112,11 @@ test('la preferencia pone y quita solo nuestro campo y respeta los demás', asyn
   assert.deepEqual(campos, [{ name: 'Pedido', value: '7' }, { name: 'Nombre comercial', value: 'CORE' }]);
   await sincronizarClienteFacturacion(conCampos, 'cus_x', { ...e, factura_muestra_nombre_comercial: false });
   assert.deepEqual(campos, [{ name: 'Pedido', value: '7' }]);
+});
+
+test('un Checkout abierto que deja cambiar el nombre no se reutiliza si el fiscal ya está puesto', () => {
+  const base = { plan: 'BASE', suscripciones: [], hayDescuentoNuevo: false,
+    sesionesAbiertas: [{ id: 'cs_1', url: 'https://x', plan: 'BASE', recogeNombre: true as const }] };
+  assert.equal(decidirCheckoutPrevio(base).accion, 'reutilizar');
+  assert.deepEqual(decidirCheckoutPrevio({ ...base, protegeNombre: true }), { accion: 'crear', expirar: ['cs_1'] });
 });

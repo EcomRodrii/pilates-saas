@@ -89,10 +89,8 @@ export async function sincronizarClienteFacturacion(
       const antes = cliente.invoice_settings?.custom_fields ?? [];
       const comercial = nombreComercialEnFactura(estudio);
       // Los campos que no son nuestros se conservan; Stripe admite cuatro.
-      const despues = [
-        ...antes.filter(c => c.name !== CAMPO_NOMBRE_COMERCIAL).map(c => ({ name: c.name, value: c.value })),
-        ...(comercial ? [{ name: CAMPO_NOMBRE_COMERCIAL, value: comercial }] : []),
-      ].slice(0, 4);
+      const ajenos = antes.filter(c => c.name !== CAMPO_NOMBRE_COMERCIAL).map(c => ({ name: c.name, value: c.value }));
+      const despues = comercial ? [...ajenos.slice(0, 3), { name: CAMPO_NOMBRE_COMERCIAL, value: comercial }] : ajenos;
       if (JSON.stringify(despues) !== JSON.stringify(antes.map(c => ({ name: c.name, value: c.value })))) {
         await stripe.customers.update(customerId, { invoice_settings: { custom_fields: despues.length ? despues : '' } });
       }
@@ -101,17 +99,22 @@ export async function sincronizarClienteFacturacion(
   return { errores };
 }
 
+/** El nombre del cliente en Stripe ya es el fiscal y la página de pago no debe poder cambiarlo. */
+export function protegeNombreFiscal(e: DatosFiscalesEstudio, nombreSincronizado = true): boolean {
+  return Boolean(e.razon_social?.trim()) && nombreSincronizado;
+}
+
 /**
  * Parámetros extra del Checkout alojado en Stripe. No se usan en el pago
  * incrustado (`ui_mode: 'elements'`), que no los admite aquí.
  *
- * Con razón social y NIF ya en Tentare no se vuelven a pedir: al pedirlos,
- * Stripe exige `customer_update.name: 'auto'` y lo tecleado en la página de pago
- * SUSTITUYE el nombre fiscal (pasó: la factura salió a nombre comercial).
- * Si falta alguno, se piden allí para que la factura no salga sin NIF.
+ * Con razón social en Tentare no se vuelve a pedir nombre ni NIF: Stripe solo
+ * deja pedir el NIF con `customer_update.name: 'auto'`, y lo tecleado en la
+ * página de pago SUSTITUYE el nombre fiscal (pasó: la factura salió a nombre
+ * comercial). El NIF que haya en Tentare ya lo pone la sincronización.
  */
-export function recogidaDatosFacturaCheckout(e: DatosFiscalesEstudio) {
-  if (e.razon_social?.trim() && nifParaStripe(e.nif)) {
+export function recogidaDatosFacturaCheckout(e: DatosFiscalesEstudio, nombreSincronizado = true) {
+  if (protegeNombreFiscal(e, nombreSincronizado)) {
     return { billing_address_collection: 'required', customer_update: { address: 'auto' } } as const;
   }
   return {
