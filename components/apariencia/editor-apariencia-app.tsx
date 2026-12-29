@@ -1,17 +1,18 @@
 'use client';
 
 // Piezas compartidas por el único editor (App, Widgets y Página de reservas).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ExternalLink, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { inputCls } from '@/components/configuracion/estilos';
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
-import { colorCorregido, colorDelBoton, type AparienciaApp } from '@/lib/student/apariencia';
+import { acentoElegidoFiel, colorCorregido, colorDelBoton, type AparienciaApp } from '@/lib/student/apariencia';
 import { hexToHsl, hslToHex } from '@/lib/color-utils';
 import { pintarBorrador } from '@/lib/apariencia/borrador-en-marco';
 import { MENSAJE_BANNER, MENSAJE_BANNER_LISTO, type BannerApp } from '@/lib/banner-app';
+import { MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, type ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
 import { NOMBRE_MARCO_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { Segmentado } from './segmentado';
 export { Segmentado };
@@ -51,12 +52,18 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onT
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
   const nuevoBoton = boton && app.botonContraste === 'texto';
   const corregido = !nuevoBoton && !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
+  const enTextos = corregido ? (boton ? colorCorregido(valor, app) : acentoElegidoFiel(valor, app)).accent : '';
+  const relleno = !boton && corregido && acentoElegidoFiel(valor, app).accentSoft === valor;
   return (
     <>
       <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
       {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
-      {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">Se mostrará como {colorCorregido(valor, app).accent} para mantener el contraste. El valor elegido se conserva al guardar.</p>}
-      {corregido && onTalCual && <button type="button" className="text-[12px] font-medium underline underline-offset-2" onClick={onTalCual}>Usar {valor} tal cual</button>}
+      {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">
+        {relleno
+          ? `Los rellenos van en ${valor}. Como es claro, los textos y enlaces usan ${enTextos} para que se lean.`
+          : `Se mostrará como ${enTextos} para mantener el contraste. El valor elegido se conserva al guardar.`}
+      </p>}
+      {corregido && boton && onTalCual && <button type="button" className="min-h-9 rounded-lg border border-input px-3 text-[12px] font-medium hover:bg-muted" onClick={onTalCual}>Usar {valor} tal cual</button>}
       {nuevoBoton && hsl && <p className="text-[12px] text-muted-foreground">Se conserva el fondo {valor}. Texto {colorDelBoton(null, app)?.accentForeground} para que se lea.</p>}
     </>
   );
@@ -66,6 +73,7 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onT
 const PANTALLAS = [
   { id: 'inicio', texto: 'Inicio', ruta: '' },
   { id: 'entrada', texto: 'Entrada', ruta: '/acceso' },
+  { id: 'datos', texto: 'Tus datos', ruta: '/acceso/registro?vista=tus-datos' },
 ] as const;
 export type PantallaId = (typeof PANTALLAS)[number]['id'];
 
@@ -96,26 +104,36 @@ function AvisoPaginaOculta() {
   );
 }
 
-export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner }: {
+/** Manda un borrador a la app del marco, y otra vez cuando ella avisa de que ya lo está esperando. */
+function useMandarAlMarco(ref: RefObject<HTMLIFrameElement | null>, tipo: string, tipoListo: string, campo: string, valor: unknown) {
+  useEffect(() => {
+    if (valor === undefined) return;
+    const enviar = () => ref.current?.contentWindow?.postMessage({ tipo, [campo]: valor }, window.location.origin);
+    const oir = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.source === ref.current?.contentWindow && e.data?.tipo === tipoListo) enviar();
+    };
+    window.addEventListener('message', oir);
+    enviar();
+    return () => window.removeEventListener('message', oir);
+  }, [ref, tipo, tipoListo, campo, valor]);
+}
+
+export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false, banner, contenido, fondo = '#F1F1F3' }: {
   slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
   /** El banner sin guardar; sin esta prop la app enseña el publicado. */
   banner?: BannerApp | null;
+  /** El mensaje y las tarjetas que se están editando, antes de guardarlos. */
+  contenido?: ContenidoEnBorrador;
+  /** El color que se ve mientras carga el marco: el del estilo elegido, no un pantallazo blanco. */
+  fondo?: string;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [cargando, setCargando] = useState(true);
   // El borrador se repinta en cada cambio; al cargar (o recargar) la app, en `onLoad`.
   useEffect(() => { pintarBorrador(ref.current, css); }, [css]);
-  // El banner no es CSS: se manda a la app del marco, y otra vez cuando ella avisa de que ya lo está esperando.
-  useEffect(() => {
-    if (banner === undefined) return;
-    const enviar = () => ref.current?.contentWindow?.postMessage({ tipo: MENSAJE_BANNER, banner }, window.location.origin);
-    const oir = (e: MessageEvent) => {
-      if (e.origin === window.location.origin && e.source === ref.current?.contentWindow && e.data?.tipo === MENSAJE_BANNER_LISTO) enviar();
-    };
-    window.addEventListener('message', oir);
-    enviar();
-    return () => window.removeEventListener('message', oir);
-  }, [banner]);
+  // El banner y el contenido del Inicio no son CSS: se mandan a la app del marco.
+  useMandarAlMarco(ref, MENSAJE_BANNER, MENSAJE_BANNER_LISTO, 'banner', banner);
+  useMandarAlMarco(ref, MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, 'contenido', contenido);
   // Cambiar de pantalla o recargar monta un iframe nuevo: se funde para que no
   // dé el salto de blanco → app.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -135,6 +153,8 @@ export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOc
         />
       </div>
       <MarcoIphone escala={escala} tinta="auto" indicador="auto">
+        <div className="relative" style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, background: fondo }}>
+        {cargando && <span role="status" aria-label="Cargando la vista previa" className="absolute top-1/2 left-1/2 size-10 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-4 border-black/10 border-t-black/40 motion-reduce:animate-none" />}
         <iframe
           key={`${recarga}-${pantalla}`}
           ref={ref}
@@ -142,9 +162,10 @@ export function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOc
           name={NOMBRE_MARCO_SOLO_MIRAR}
           src={`/portal/${encodeURIComponent(slug)}${ruta}`}
           onLoad={() => { pintarBorrador(ref.current, css); setCargando(false); }}
-          className="bg-white transition-opacity duration-300"
-          style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, border: 0, opacity: cargando ? 0.35 : 1 }}
+          className="relative transition-opacity duration-300"
+          style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, border: 0, opacity: cargando ? 0 : 1 }}
         />
+        </div>
       </MarcoIphone>
       <a
         href={`/portal/${encodeURIComponent(slug)}${ruta}`}

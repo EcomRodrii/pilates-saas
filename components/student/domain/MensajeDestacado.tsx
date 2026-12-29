@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAsync } from '@/lib/student/useAsync';
 import { getMensajeDestacado } from '@/lib/student/datos';
 import { Icono } from '@/components/student/ui/Icono';
+import { MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, type ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
+import { bajarHasta, useBorradorDelEditor } from './useBorradorDelEditor';
 
 // El mensaje destacado del estudio, arriba del inicio (decisión 11A de «Mi app y
 // mi web» v2, 15-oct-2026): un cierre, un cambio de horario, una bienvenida.
@@ -42,11 +44,17 @@ export function FranjaMensaje({ texto }: { texto: string }) {
 export function MensajeDestacado({ slug }: { slug: string }) {
   const cargar = useCallback(() => getMensajeDestacado(slug), [slug]);
   const { data, estado } = useAsync(cargar);
+  // En la vista previa del editor, lo que se está escribiendo (todavía sin guardar).
+  const borrador = useBorradorDelEditor<ContenidoEnBorrador>(MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, 'contenido');
+  const texto = borrador ? borrador.mensaje : estado === 'ready' ? data : null;
+  const caja = useRef<HTMLDivElement>(null);
+  const editandolo = borrador?.foco === 'mensaje' && !!texto;
+  useEffect(() => { if (editandolo) bajarHasta(caja.current); }, [editandolo]);
   // Ni esqueleto: sale del mismo payload que el resto de la home.
-  if (estado !== 'ready' || !data) return null;
+  if (!texto) return null;
   return (
-    <div className="px a-up" style={{ marginTop: 14 }}>
-      <FranjaMensaje texto={data} />
+    <div ref={caja} className="px a-up" style={{ marginTop: 14 }}>
+      <FranjaMensaje texto={texto} />
     </div>
   );
 }

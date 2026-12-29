@@ -244,6 +244,22 @@ export async function contextoPushPanel(studioId: string, getHeaders: Headers): 
 }
 
 /**
+ * Para pintar el interruptor de Manager en el navegador: SOLO pregunta. A diferencia de `contextoPushPanel`, no apunta en
+ * el servidor una suscripción que el navegador ya tenga: darse de alta es cosa de quien pulsa.
+ */
+export async function contextoPushSinAlta(getHeaders: Headers): Promise<ContextoPush> {
+  const permiso = estadoPermiso();
+  let suscrita = false;
+  if (permiso === 'granted') {
+    try {
+      const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+      suscrita = !!sub && (await suscripcionRegistradaEnServidor(sub.endpoint, getHeaders)) === true;
+    } catch { suscrita = false; }
+  }
+  return { permiso, esIOS: esIOS(), esStandalone: esStandalone(), hayClave: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, suscrita };
+}
+
+/**
  * Al cerrar sesión: este dispositivo deja de recibir los avisos de esa cuenta.
  * Se borra la fila del servidor y la suscripción del navegador se conserva, para
  * no volver a pedir permiso. Si el servidor no la borra (sin red, sesión ya

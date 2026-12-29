@@ -129,9 +129,9 @@ test('las pestañas de Cobros y de Informes se ven enteras', async ({ page }) =>
   await enteros(page, informes.getByRole('tab'), 'pestañas de Informes');
 });
 
-// Desde la ficha del teléfono, cada gestión del plan abre la ventana de siempre del panel. No se confirma ninguna.
-for (const [accion, ventana] of [['Cambiar de plan', 'Cambiar plan'], ['Pausar', 'Pausar la membresía']] as const) {
-  test(`la ficha del teléfono: «${accion}» abre su ventana y no escribe nada`, async ({ page }) => {
+// Desde la ficha del teléfono, el bono tiene su pantalla y cada gestión abre la ventana de siempre del panel. No se confirma ninguna.
+for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar', 'Pausar la membresía']] as const) {
+  test(`bonos en el teléfono: «${accion}» abre su ventana y no escribe nada`, async ({ page }) => {
     await abrir(page, '/manager/hoy');
     await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { ficha: {
       id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
@@ -141,17 +141,76 @@ for (const [accion, ventana] of [['Cambiar de plan', 'Cambiar plan'], ['Pausar',
     const escrituras: string[] = [];
     page.on('request', (p) => { if (p.method() !== 'GET' && /\/rest\/v1\/(suscripciones|recibos|pausas)/.test(p.url())) escrituras.push(p.url()); });
     await page.goto('/manager/clientes/soc-2');
-    const gestionar = page.getByRole('button', { name: 'Gestionar bono o cuota' });
+    const gestionar = page.getByRole('link', { name: 'Gestionar bono o cuota' });
     await expect(gestionar).toBeVisible({ timeout: 60_000 });
     for (const ancho of ANCHOS) {
       await page.setViewportSize({ width: ancho, height: 844 });
       await cabeDeLado(page, `ficha a ${ancho}`);
       await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/ficha-cliente-${ancho}.png`, fullPage: true });
     }
+    // La pantalla de antes (sigue siendo la de «Cobros y recibos»), para comparar en el artefacto del CI.
+    await page.goto('/clientas/soc-2?pestana=pagos');
+    await expect(page.getByRole('button', { name: 'Volver a su ficha' })).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-antes-390.png', fullPage: true });
+    await page.goto('/manager/clientes/soc-2');
     await gestionar.tap();
-    await page.getByRole('dialog', { name: 'Bono o cuota' }).getByRole('button', { name: accion, exact: true }).tap();
+    const bonos = page.getByTestId('gestion-bonos');
+    await expect(bonos.getByRole('heading', { name: 'Bono o cuota' })).toBeVisible({ timeout: 60_000 });
+    for (const ancho of ANCHOS) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await cabeDeLado(page, `bonos a ${ancho}`);
+      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/bonos-cliente-${ancho}.png`, fullPage: true });
+    }
+    // Un solo «Atrás» y sin las pestañas de la ficha de escritorio.
+    await expect(page.getByRole('button', { name: 'Atrás' })).toHaveCount(1);
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    if (accion !== 'Cambiar de tarifa') await bonos.getByText('Más opciones').tap();
+    await bonos.getByRole('button', { name: accion, exact: true }).tap();
     await expect(page.getByRole('dialog', { name: ventana })).toBeVisible({ timeout: 60_000 });
-    await expect(page).not.toHaveURL(/accion=/);
     expect(escrituras).toEqual([]);
   });
 }
+
+// Lo que la primera versión de la pantalla perdía: la clase fija tras cambiar de cuota, la pausa abierta y Reactivar.
+const cuotaDe = (id: string, estado: string) => ({ id, studio_id: STUDIO_ID, socio_id: 'soc-2', plan_id: 'pl-mensual', estado, fecha_inicio: '2026-01-01', fecha_fin: '2099-01-01', sesiones_restantes: null, stripe_subscription_id: null });
+const PAUSA = { id: 'pau-1', estado: 'ACTIVA', desde: '2026-01-01', hasta: null, finalizadaEl: null, cuotaMensual: null, cobroAutomatico: false };
+
+async function bonos(page: Page, filas: () => unknown[], pausas: unknown[] = []) {
+  await abrir(page, '/manager/hoy');
+  await page.route('**/rest/v1/suscripciones**', (r) => json(r, filas()));
+  await page.route((u) => u.pathname === '/api/socios/soc-2/pausa', (r) => json(r, { pausas, cuotaPorDefecto: null, conMetodo: false }));
+  await page.goto('/clientas/soc-2?pestana=pagos&vista=bonos');
+  await expect(page.getByTestId('gestion-bonos')).toBeVisible({ timeout: 60_000 });
+}
+
+test('bonos en el teléfono: tras cambiar de cuota sigue saliendo «¿Le das una clase fija?»', async ({ page }) => {
+  let nueva = '';
+  await bonos(page, () => (nueva ? [cuotaDe('sus-2', 'CANCELADA'), cuotaDe(nueva, 'ACTIVA')] : [cuotaDe('sus-2', 'ACTIVA')]));
+  // DESPUÉS de montar: registrado antes, el comodín de `/api/**` del arnés gana y este doble no se usa nunca.
+  await page.route('**/api/suscripciones/asignar', (r) => {
+    const cuerpo = JSON.parse(r.request().postData() || '{}') as { suscripcion: { id: string }; reciboCuota: Record<string, unknown> | null };
+    nueva = cuerpo.suscripcion.id;
+    return json(r, { yaHecho: false, reciboCuota: cuerpo.reciboCuota && { ...cuerpo.reciboCuota, suscripcionId: nueva }, reciboMatricula: null, matriculaEximida: false });
+  });
+  await page.getByRole('button', { name: 'Cambiar de tarifa' }).tap();
+  await page.getByTestId('dialogo-asignar-plan').getByRole('button', { name: /^Mensual ilimitado/ }).tap();
+  await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible({ timeout: 60_000 });
+  // No vale con que asome: la cuota de antes tiene que haber pasado a «Anteriores» y la pregunta seguir ahí.
+  await expect(page.getByText('Anteriores (1)')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '¿Le das una clase fija?' })).toBeVisible();
+});
+
+test('bonos en el teléfono: una pausa abierta se ve una vez y se puede cambiar y terminar', async ({ page }) => {
+  await bonos(page, () => [cuotaDe('sus-2', 'PAUSADA'), { ...cuotaDe('sus-9', 'ACTIVA'), plan_id: 'pl-bono10', sesiones_restantes: 4 }], [PAUSA]);
+  const pausa = page.getByTestId('estado-pausa');
+  await expect(pausa).toHaveCount(1);
+  await expect(pausa.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+  await expect(pausa.getByRole('button', { name: 'Terminar pausa' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-pausa-390.png', fullPage: true });
+});
+
+test('bonos en el teléfono: una cuota cancelada ofrece «Reactivar»', async ({ page }) => {
+  await bonos(page, () => [cuotaDe('sus-2', 'CANCELADA')]);
+  await expect(page.getByTestId('bono-anterior').getByRole('button', { name: 'Reactivar' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-reactivar-390.png', fullPage: true });
+});

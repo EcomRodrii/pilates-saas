@@ -4,9 +4,10 @@
 // real, con las mismas piezas que «Apariencia de tu app». Fotos y título de
 // entrada se editan aquí y conservan su guardado inmediato.
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useEditorComun } from './contexto-editor';
+import type { ContenidoEnBorrador } from '@/lib/student/borrador-contenido';
 import { hrefEditor, seccionDe, origenDe, estadoSinNext, type SeccionApp } from '@/lib/editor-web/navegacion';
 import dynamic from 'next/dynamic';
 import { useRol } from '@/lib/permisos';
@@ -25,7 +26,7 @@ import { tieneFeature } from '@/lib/billing/entitlements';
 import { fetchThemeParaEditar, publicarThemeApi } from '@/lib/api-client';
 import { activacionPendiente } from '@/lib/theme-publicar-campos';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
-import { ESTILOS, TIPOGRAFIAS, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
+import { ESTILOS, TIPOGRAFIAS, estiloPorId, temaAppCssText, type AparienciaApp } from '@/lib/student/apariencia';
 import { TEXTO_RESERVAS_Y_WIDGET, TEXTO_SECUNDARIO } from '@/lib/student/textos-apariencia';
 import { PALETAS } from '@/lib/apariencia/paletas';
 import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/lib/editor-web/borrador';
@@ -61,7 +62,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
   const soloContenido = rol !== 'PROPIETARIO';
   const [seccion, setSeccion] = useState(() => soloContenido ? 'inicio' : seccionDe(params.get('seccion')));
   const [inicioVisitado, setInicioVisitado] = useState(seccion === 'inicio');
-  const { studio } = useStudio();
+  const { studio, bannersPortal, contenidoPortal } = useStudio();
   const pedirApp = useInterruptor('pedirApp', studio?.id);
   const contenidoNuevo = useInterruptor('miWebNueva', studio?.id);
   const [publicado, setPublicado] = useState<ThemeConfig | null>(null);
@@ -93,13 +94,29 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
     () => (b ? temaAppCssText(HEX.test(b.primary) ? b.primary : publicado?.primary, b.app, '.student-app.student-app', { completo: true }) : ''),
     [b, publicado],
   );
+  // Lo de «Contenido del inicio» se guarda al momento: la app del marco se vuelve a pedir para enseñarlo.
+  // Con el editor nuevo, tarjetas y mensaje llegan al marco como borrador y no hace falta recargarlo.
+  const [contenidoVista, setContenidoVista] = useState<ContenidoEnBorrador>();
+  // Fuera de «Contenido del inicio» el borrador se sigue viendo, pero la app no baja hasta él.
+  const contenidoEnApp = useMemo(() => (contenidoVista && seccion !== 'inicio' ? { ...contenidoVista, foco: undefined } : contenidoVista), [contenidoVista, seccion]);
+  const huellaContenido = JSON.stringify([contenidoNuevo ? null : [bannersPortal, contenidoPortal], studio?.appMuestraProgreso, studio?.appPideValoracion]);
+  const huellaVista = useRef<string | null>(null);
+  const [versionContenido, setVersionContenido] = useState(0);
+  useEffect(() => {
+    if (!inicioVisitado) return;
+    if (huellaVista.current === null) { huellaVista.current = huellaContenido; return; }
+    if (huellaVista.current === huellaContenido) return;
+    const t = setTimeout(() => { huellaVista.current = huellaContenido; setVersionContenido((n) => n + 1); }, 1200);
+    return () => clearTimeout(t);
+  }, [huellaContenido, inicioVisitado]);
+
   useEffect(() => {
     if (editor.activa !== 'app') return;
     const s = soloContenido ? 'inicio' : seccionDe(params.get('seccion'));
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSeccion(s);
     if (s === 'inicio') setInicioVisitado(true);
-    setPantalla(s === 'entrada' || s === 'fotos' ? 'entrada' : 'inicio');
+    setPantalla(s === 'entrada' ? 'datos' : s === 'fotos' ? 'entrada' : 'inicio');
   }, [editor.activa, params, hayBorrador, soloContenido]);
 
   function cambiar(cambio: (x: Borrador) => Borrador, clave?: string) {
@@ -170,9 +187,20 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
           </div>
         </div>
       )}
-      derecha={soloContenido || !b ? undefined : (
-        <aside aria-label="Ajustes de la sección" hidden={seccion === 'inicio'}
-          className={cn('order-2 max-h-[55%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background p-4 md:order-none md:max-h-none md:w-[340px]', seccion === 'inicio' && 'hidden')}>
+      derecha={!b && !soloContenido ? undefined : (
+        <aside aria-label="Ajustes de la sección"
+          className="order-2 max-h-[55%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background p-4 md:order-none md:max-h-none md:w-[340px]">
+          {/* Límite propio: estos ajustes se cargan cuando el editor ya se ve. Sin él, la espera sube hasta el de la
+              página, que esconde el editor entero y le quita el foco a «Página que editas». */}
+          <Suspense fallback={seccion === 'inicio' ? <p className="text-sm text-muted-foreground">Cargando…</p> : null}>
+            {inicioVisitado && (
+              <div hidden={seccion !== 'inicio'} className="@container/config space-y-5">
+                <SeccionesDelInicio />
+                {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} onVista={setContenidoVista} /> : <TabDescubre />}
+              </div>
+            )}
+          </Suspense>
+          {!soloContenido && b && <>
           <section data-seccion-app="banner" hidden={seccion !== 'banner'} className="space-y-3">
             <h2 className={rotulo}>Banner</h2>
             <PanelBanner banner={b.banner} studioId={studio?.id} onCambiar={(banner, clave) => cambiar((x) => ({ ...x, banner }), clave)} />
@@ -200,10 +228,14 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
             <CampoColor etiqueta="Color de tu marca" valor={b.primary} onChange={(v) => cambiar((x) => ({ ...x, primary: v }), 'primary')} />
-            <div className="space-y-2">
-              <p className="text-[12.5px] text-muted-foreground">{TEXTO_SECUNDARIO}</p>
-              <CampoColor etiqueta="Color secundario" valor={b.secondary} onChange={(v) => cambiar((x) => ({ ...x, secondary: v }), 'secondary')} />
-            </div>
+            {b.app.acento !== undefined && b.app.boton !== 'marca' && (
+              <div role="note" className="space-y-2 rounded-lg border border-border bg-muted p-3 text-[12.5px]">
+                <p>Ahora mismo este color no se ve en tu app: el botón principal y los detalles van aparte.</p>
+                <button type="button" className="min-h-9 rounded-lg border border-input bg-card px-3 font-medium" onClick={() => setApp({ boton: 'marca', botonColor: undefined, botonContraste: undefined, acento: undefined })}>
+                  Usar este color en toda la app
+                </button>
+              </div>
+            )}
             <p className="text-[12.5px]">Intensidad</p>
             <Segmentado etiqueta="Intensidad del color" valor={b.app.marca} opciones={[{ valor: 'suave', texto: 'Suave' }, { valor: 'fiel', texto: 'Tal cual' }]} onChange={(marca) => setApp({ marca })} />
             <p className="text-[12.5px]">Botón principal</p>
@@ -224,6 +256,10 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             {b.app.acento !== undefined && (
               <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento }, 'acento')} />
             )}
+            <div className="space-y-2 border-t border-border pt-3">
+              <p className="text-[12.5px] text-muted-foreground">{TEXTO_SECUNDARIO}</p>
+              <CampoColor etiqueta="Color secundario" valor={b.secondary} onChange={(v) => cambiar((x) => ({ ...x, secondary: v }), 'secondary')} />
+            </div>
           </section>
           <section data-seccion-app="letra" hidden={seccion !== 'letra'} className="space-y-2">
             <h2 className={rotulo}>Tipografía</h2>
@@ -259,6 +295,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
           </section>
           <section data-seccion-app="entrada" hidden={seccion !== 'entrada'} className="space-y-3">
             <h2 className={rotulo}>Pantalla de entrada</h2>
+            <p className="text-[12.5px] text-muted-foreground">La primera vez en tu estudio ven «Tus datos», con tu portada y tu logo. El titular de abajo sale antes, al pedir el correo («Entrada»).</p>
             <TituloEntrada
               onEditar={() => setAviso(null)}
               onPendiente={setTituloPendiente}
@@ -284,16 +321,15 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
               <MiAppDeTienda studioId={studio.id} />
             </section>
           )}
+          </>}
         </aside>
       )}
     >
       <div className="w-full overflow-y-auto p-3">
-        <div style={{ display: seccion === 'inicio' ? 'none' : 'flex', justifyContent: 'center' }}>
-          {b && <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} banner={b.banner} />}
+        <div className="flex justify-center">
+          {b ? <VistaPrevia slug={slug} css={css} recarga={recarga + editor.version + versionContenido} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} banner={b.banner} contenido={contenidoEnApp} fondo={estiloPorId(b.app.estilo).background} />
+            : soloContenido && <VistaPrevia slug={slug} css="" recarga={versionContenido} pantalla={pantalla} onPantalla={setPantalla} contenido={contenidoEnApp} />}
         </div>
-        {inicioVisitado && <div hidden={seccion !== 'inicio'} className="@container/config space-y-5"><SeccionesDelInicio />
-          {contenidoNuevo ? <ContenidoDeTuApp enEditor onPendiente={setContenidoPendiente} /> : <TabDescubre />}
-        </div>}
       </div>
     </Marco>
   );

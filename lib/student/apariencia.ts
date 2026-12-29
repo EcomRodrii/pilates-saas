@@ -306,7 +306,7 @@ function acentoClaroSobreOscuro(colorPrimario: string | null | undefined, e: Est
 
 /** El acento que se verá, sea cual sea la intensidad. Lo usa también el editor para pintar muestras. */
 export function acentoDe(colorPrimario: string | null | undefined, a: AparienciaApp): AcentoStudent {
-  if (a.acento) return colorCorregido(a.acento, a);
+  if (a.acento) return acentoElegidoFiel(a.acento, a);
   const e = estiloPorId(a.estilo);
   if (e.oscuro) return acentoClaroSobreOscuro(colorPrimario, e, a.marca);
   return a.marca === 'fiel' ? acentoFiel(colorPrimario, e.background) : acentoDeEstudio(colorPrimario);
@@ -321,6 +321,39 @@ export function colorCorregido(color: string, a: AparienciaApp): AcentoStudent {
   if (e.oscuro) return acentoClaroSobreOscuro(color, e, 'fiel');
   return acentoFiel(color, e.id === 'crema' ? '#F4F4F6' : e.background);
 }
+
+/**
+ * El color de detalles sin cambiarlo por otro. Oscurecer un pastel conservando su saturación HSL (100 % en un rosa
+ * claro) daba un carmesí que nadie había elegido: el texto y los enlaces bajan de luz sin ganar color, hasta leerse
+ * (4,5:1) sobre TODAS las superficies donde se pintan. Los rellenos suaves llevan exactamente el color elegido solo si
+ * el texto normal, el secundario y el acento se leen encima; si no, el tinte pálido de antes.
+ */
+export function acentoElegidoFiel(color: string, a: AparienciaApp): AcentoStudent {
+  const base = colorCorregido(color, a);
+  const e = estiloPorId(a.estilo);
+  const hsl = hexToHsl(color);
+  // Solo los claros: un color medio o intenso ya se reconoce al oscurecerlo. Uno casi blanco no sirve de relleno.
+  if (e.oscuro || !hsl || hsl.l < 70 || hsl.l > 95 || base.accent === hslToHex(hsl)) return base;
+  const lee = (texto: string, fondo: string) => (ratioContraste(texto, fondo) ?? 0) >= 4.5;
+  const croma = (1 - Math.abs(hsl.l / 50 - 1)) * hsl.s;
+  // El estilo elegido y la capa nueva de la app (`student-tokens.css`), que pinta su propio fondo y apagado.
+  const superficies = ['#FFFFFF', e.background, e.card, e.muted, '#F1F1F3', '#E6E5EA'];
+  // El color vale de relleno si el texto corriente y el secundario se leen encima, también el del diseño nuevo.
+  const sirveDeRelleno = [e.foreground, e.mutedForeground, '#4B4A53'].every((t) => lee(t, color));
+  const accentSoft = sirveDeRelleno ? color : base.accentSoft;
+  let l = hsl.l;
+  let accent: string;
+  do {
+    l -= 2;
+    const s = clamp(croma / Math.max(0.01, 1 - Math.abs(l / 50 - 1)), Math.min(hsl.s, 35), hsl.s);
+    accent = hslToHex({ h: hsl.h, s, l });
+    // La opción elegida de reservar va sobre un 10 % del acento en la tarjeta.
+  } while (l > 5 && ![...superficies, accentSoft, mezcla(accent, e.card, 0.1)].every((f) => lee(accent, f)));
+  return { ...base, accent, accentSoft, accentSoftForeground: colorLegibleSobre(accent, accentSoft) };
+}
+
+const mezcla = (a: string, b: string, parte: number) =>
+  `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * parte + parseInt(b.slice(i, i + 2), 16) * (1 - parte)).toString(16).padStart(2, '0')).join('')}`;
 
 /** Botones y enlaces tienen necesidades distintas: un relleno puede llevar texto oscuro. */
 export function colorDelBoton(colorPrimario: string | null | undefined, a: AparienciaApp): Pick<AcentoStudent, 'accent' | 'accentForeground'> | null {
