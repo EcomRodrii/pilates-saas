@@ -55,6 +55,8 @@ export async function devolverEnSumup(admin: SupabaseClient, p: {
   pedido: number;
   /** Confirmado en el mostrador: ya estaba devuelto en SumUp, solo apuntarlo. */
   soloApuntar?: boolean;
+  /** Por qué no se puede quitar lo comprado: no sale dinero nuevo, solo se apunta el que ya salió. */
+  noDevolver?: string;
 }): Promise<DevolucionSumup> {
   const ref = leerReferenciaSumup(p.referencia);
   if (!ref) return { ok: false, status: 409, error: 'No encontramos el cobro de SumUp de esta venta. Revísalo en la app de SumUp.' };
@@ -122,6 +124,7 @@ export async function devolverEnSumup(admin: SupabaseClient, p: {
       error: `En SumUp ya constan devueltos ${euros(p.pedido)} de esta venta que aquí no están apuntados (¿se devolvió desde la app de SumUp?). Si es esta misma devolución, apúntala sin devolver nada más.`,
     });
   }
+  if (p.noDevolver) return soltar({ status: 409, error: p.noDevolver });
   if (p.soloApuntar) {
     return soltar({ status: 409, error: 'Lo devuelto en SumUp ya no coincide con esta devolución. Vuelve a abrir la venta.' });
   }

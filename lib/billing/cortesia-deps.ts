@@ -57,11 +57,13 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
         .map(r => ({ id: r.id, suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento }));
       const sinRecibo = subs.map(x => x.id).filter(id => !listaRecibos.some(r => r.suscripcionId === id));
       if (sinRecibo.length > 0) {
-        const lineas = await admin.from('ventas_pos_lineas').select('suscripcion_id, venta_id').in('suscripcion_id', sinRecibo);
+        const lineas = await admin.from('ventas_pos_lineas').select('suscripcion_id, venta_id, cantidad, devuelta_cantidad').in('suscripcion_id', sinRecibo);
         if (lineas.error) { fallo('contexto del prorrateo', lineas.error.message); return null; }
-        const filas = (lineas.data ?? []) as { suscripcion_id: string; venta_id: string }[];
+        // Una venta devuelta ya no es un pago (igual que en la base).
+        const filas = ((lineas.data ?? []) as { suscripcion_id: string; venta_id: string; cantidad: number; devuelta_cantidad: number }[])
+          .filter(l => l.devuelta_cantidad < l.cantidad);
         if (filas.length > 0) {
-          const ventas = await admin.from('ventas_pos').select('id, estado').eq('studio_id', studioId).in('id', filas.map(f => f.venta_id));
+          const ventas = await admin.from('ventas_pos').select('id, estado').eq('studio_id', studioId).is('devuelta_en', null).in('id', filas.map(f => f.venta_id));
           if (ventas.error) { fallo('contexto del prorrateo', ventas.error.message); return null; }
           for (const f of filas) {
             const v = ((ventas.data ?? []) as { id: string; estado: string }[]).find(x => x.id === f.venta_id);

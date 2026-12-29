@@ -141,6 +141,9 @@ export function formatNumeroVenta(numero: number | null | undefined): string {
  */
 export const MENSAJE_CODIGO_YA_USADO = 'Este cliente ya ha usado este código, aquí o en su app: cada código vale una vez por cliente. Cobra sin él o elige otro.';
 
+/** Lo vendido no se puede quitar: usado, o renovado con otro recibo (`devolver_venta_pos`). */
+export const COMPRA_NO_SE_QUITA = /^(BONO_YA_EMPEZADO|COMPRA_RENOVADA):/;
+
 export function mensajeErrorVenta(codigo: string): string {
   const { clave, a, b } = partesDeCodigo(codigo);
   switch (clave) {
@@ -184,6 +187,7 @@ export function mensajeErrorVenta(codigo: string): string {
     case 'NADA_QUE_DEVOLVER':        return 'Ya se ha devuelto todo de esta venta.';
     case 'DEVOLUCION_EXCEDE':        return `De «${a}» solo quedan ${b} sin devolver.`;
     case 'BONO_YA_EMPEZADO':         return `«${a}» ya tiene ${b} ${b === '1' ? 'sesión' : 'sesiones'} usada${b === '1' ? '' : 's'}: no se puede devolver desde aquí.`;
+    case 'COMPRA_RENOVADA':          return `«${a}» tiene otro recibo de renovación: esta venta no se puede devolver desde aquí. Hazlo desde la ficha del cliente.`;
     case 'IMPORTE_NO_COINCIDE':      return `Se cobraron ${a} € pero el ticket son ${b} €. No damos la venta por buena; revísalo.`;
     case 'CAJA_NO_ABIERTA':          return 'No hay ninguna caja abierta.';
     case 'CAJA_CERRADA':             return 'Esa caja ya está cerrada. Los movimientos de hoy van en la caja de hoy.';

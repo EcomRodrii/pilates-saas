@@ -701,8 +701,7 @@ test('desde el panel no se pueden tocar las bolsas, y otro estudio ni las ve', a
       const bolsas = (fila as { bolsas: Bolsa[] }).bolsas;
       await p.from('suscripciones').update({ bolsas: bolsas.map(b => ({ ...b, restantes: b.sesiones })), sesiones_restantes: 4 }).eq('id', sus);
       const tras = await c.queda(sus);
-      // Dejarlo entero ya se podía hacer con cualquier bono; lo que no puede es repartirlo a su manera.
-      assert.ok(tras.total === 4 || tras.total === 3);
+      assert.deepEqual(tras, { total: 3, bolsas: [1, 2] }, 'ni volver a llenarlo');
       const inventadas = await p.from('suscripciones').update({ bolsas: [{ ...bolsas[0], sesiones: 50, restantes: 50 }], sesiones_restantes: 50 }).eq('id', sus);
       assert.ok(inventadas.error);
       await p.from('reservas').update({ bono_grupo_id: 'g2' }).eq('id', reserva);
@@ -758,10 +757,28 @@ test('con una cuota que reparte igual: paga la cuota, y el bono solo cuando a el
     assert.deepEqual((await c.queda(bono)).bolsas, [1, 2]);
     await c.cancelar(segunda);
     assert.deepEqual((await c.queda(bono)).bolsas, [2, 2]);
-    // El bono combinado no cuenta como cuota repartida para el aforo de clases fijas.
-    const { data, error } = await admin.rpc('capacidad_sesiones', { p_studio_id: c.studioId, p_desde: HOY, p_hasta: dia(20) });
-    assert.ok(!error, error?.message);
-    assert.ok(Array.isArray(data));
+    // Aforo de clases fijas: la de quien paga con cuota repartida no ocupa por sí sola (gasta de su cupo); la de quien solo tiene
+    // un bono combinado sí, como con cualquier otro bono.
+    const sala = idUnico('sala');
+    await c.meter('salas', { id: sala, studio_id: c.studioId, nombre: 'Sala', capacidad: 10 });
+    const sesion = await c.clase('reformer', dia(9));
+    assert.ok(!(await admin.from('sesiones').update({ sala_id: sala }).eq('id', sesion)).error);
+    const { data: s } = await admin.from('sesiones').select('inicio').eq('id', sesion).single();
+    const [h, m] = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(s!.inicio)).split(':');
+    const fijas = async () => {
+      const { data, error } = await admin.rpc('capacidad_sesiones', { p_studio_id: c.studioId, p_desde: HOY, p_hasta: dia(20) });
+      assert.ok(!error, error?.message);
+      return (data as { sesion_id: string; fijas: number }[]).find(x => x.sesion_id === sesion)?.fijas;
+    };
+    const fija = (socio_id: string) => c.meter('plazas_fijas', {
+      id: idUnico('pf'), studio_id: c.studioId, socio_id, dia_semana: new Date(`${dia(9)}T12:00:00Z`).getUTCDay(), hora_inicio: `${h}:${m}`, sala_id: sala, vigencia_desde: HOY,
+    });
+    await fija(c.socio);
+    assert.equal(await fijas(), 0);
+    const otra = await crearSocia(admin, c.studioId);
+    await c.comprar(await c.tarifa(MIX), { socio_id: otra });
+    await fija(otra);
+    assert.equal(await fijas(), 1);
   });
 });
 

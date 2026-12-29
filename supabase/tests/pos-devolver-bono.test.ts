@@ -2,6 +2,8 @@
 // contra una base de datos real:
 //  · sin usar: se apunta la devolución entera y la compra queda anulada y a cero, sea bono, bono combinado o cuota;
 //  · empezado: se rechaza en el cálculo previo, que va ANTES de devolver el dinero, y también al apuntarla. Nada cambia;
+//  · renovada con otro recibo: no se devuelve por la venta original, que anularía también lo pagado después;
+//  · una cuota devuelta ya no tiene el periodo pagado: ni se reactiva gratis ni impide venderla otra vez;
 //  · devolver dos veces, o dos a la vez, devuelve una.
 //
 // Se llama con `admin` (service_role), como `/api/pos/devolucion`.
@@ -15,6 +17,8 @@ const admin = clienteAdminLocal();
 let contador = 0;
 const idUnico = (prefijo: string) => `${prefijo}-db-${process.pid}-${Date.now()}-${contador++}`;
 const bien = <T>(r: { data: T; error: { message: string } | null }, que: string) => { assert.ok(!r.error, `${que}: ${r.error?.message}`); return r.data; };
+
+const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 type Clase = 'normal' | 'combinado' | 'cuota';
 
@@ -37,8 +41,8 @@ async function vendido(studio: StudioFixture, clase: Clase, usadas = 0) {
     p_estado_inicial: 'PAGADA', p_notas: null,
   }), 'venta');
   bien(await admin.from('suscripciones').insert({
-    id: susId, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA', fecha_inicio: '2026-12-01',
-    fecha_fin: '2026-12-31', sesiones_restantes: clase === 'cuota' ? null : 4,
+    id: susId, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA', fecha_inicio: dia(-10),
+    fecha_fin: dia(20), sesiones_restantes: clase === 'cuota' ? null : 4,
   }), 'compra');
   bien(await admin.from('ventas_pos_lineas').update({ suscripcion_id: susId }).eq('venta_id', ventaId), 'línea entregada');
   if (usadas) bien(await admin.from('suscripciones').update({ sesiones_restantes: 4 - usadas }).eq('id', susId), 'uso');
@@ -52,7 +56,7 @@ async function vendido(studio: StudioFixture, clase: Clase, usadas = 0) {
     const bolsas = s.bolsas as { restantes: number }[] | null;
     return { estado: s.estado, quedan: s.sesiones_restantes, bolsas: bolsas?.map((b) => b.restantes) ?? null, devuelto: Number(v.importe_devuelto ?? 0), entera: v.devuelta_en !== null };
   };
-  return { devolver, como };
+  return { devolver, como, socioId, planId, susId };
 }
 
 async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
@@ -77,6 +81,7 @@ test('empezado: se dice antes de devolver el dinero, y nada cambia', () => conEs
   const { devolver, como } = await vendido(studio, 'normal', 1);
   const antes = await como();
   for (const simular of [true, false]) assert.match((await devolver(simular)).error?.message ?? '', /BONO_YA_EMPEZADO:Mix 4:1/, `simular=${simular}`);
+  assert.equal(Number((await devolver(true)).error?.details), 69, 'el importe va en el detalle: hace falta para apuntar un dinero que ya se devolvió fuera');
   assert.deepEqual(await como(), antes);
 }));
 
@@ -85,4 +90,33 @@ test('dos a la vez: se devuelve una', () => conEstudio(async (studio) => {
   const r = await Promise.all([devolver(false), devolver(false)]);
   assert.equal(r.filter((x) => !x.error).length, 1);
   assert.equal((await como()).devuelto, 69);
+}));
+
+test('renovada con otro recibo: la venta original no se devuelve, y nada cambia', () => conEstudio(async (studio) => {
+  for (const clase of ['normal', 'cuota'] as const) {
+    const { devolver, como, socioId, susId } = await vendido(studio, clase);
+    bien(await admin.from('recibos').insert({
+      id: idUnico('rec'), studio_id: studio.studioId, socio_id: socioId, suscripcion_id: susId, concepto: 'Renovación', importe: 69,
+      estado: 'COBRADO', fecha_vencimiento: dia(-1), es_renovacion: true,
+    }), 'recibo de la renovación');
+    const antes = await como();
+    for (const simular of [true, false]) assert.match((await devolver(simular)).error?.message ?? '', /COMPRA_RENOVADA:Mix 4/, `${clase}, simular=${simular}`);
+    assert.deepEqual(await como(), antes);
+  }
+}));
+
+test('cuota devuelta: reactivarla es empezar otro periodo, no recuperar el que se devolvió', () => conEstudio(async (studio) => {
+  const caso = async (devuelta: boolean) => {
+    const v = await vendido(studio, 'cuota');
+    if (devuelta) bien(await v.devolver(false), 'devolución');
+    else bien(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', v.susId), 'baja a mano');
+    const anterior = bien(await admin.rpc('periodo_cuota_anterior', { p_studio_id: studio.studioId, p_socio_id: v.socioId, p_plan_id: v.planId, p_hoy: dia(0) }), 'periodo anterior') as { estado: string } | null;
+    const r = bien(await admin.rpc('reactivar_suscripcion', {
+      p_studio_id: studio.studioId, p_suscripcion_id: v.susId, p_hoy: dia(0), p_ciclo: { fecha_fin: dia(30), sesiones_restantes: null, importe: 69, concepto: 'Mensual' },
+      p_recibo_id: `rec-${v.susId}`, p_cortesia_autorizada: false, p_confirmar: false, p_importe_esperado: null, p_auditoria: null,
+    }), 'reactivar') as { caso: string; importe: number };
+    return [anterior?.estado ?? null, r.caso, Number(r.importe)];
+  };
+  assert.deepEqual(await caso(false), ['pagado', 'PERIODO_PAGADO', 0], 'cancelada sin devolver: su periodo sigue pagado');
+  assert.deepEqual(await caso(true), [null, 'NUEVO_CICLO', 69], 'devuelta: se cobra');
 }));
