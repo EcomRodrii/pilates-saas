@@ -81,6 +81,10 @@ async function sesionDe(quien) {
     const p = await ctx.newPage();
     paginas.push(p);
     p.setDefaultTimeout(30_000);
+    // Cada pantalla, con su dirección: el límite de peticiones es por IP y aquí todo saldría de la misma.
+    const ip = `10.1.0.${paginas.length}`;
+    await p.route(`${WEB}/api/**`, (r) => r.fallback({ headers: { ...r.request().headers(), 'x-forwarded-for': ip } }));
+    p.on('response', (r) => { if (r.url().startsWith(`${WEB}/api/`) && r.status() >= 400) console.log(`   ${quien} ← ${r.status()} ${new URL(r.url()).pathname}`); });
     p.on('response', async (r) => {
       if (r.url().includes('/api/public/reserva') && r.request().method() === 'POST') console.log(`   API ${quien} ${r.status()} ${(await r.text().catch(() => '')).slice(0, 220)}`);
     });
