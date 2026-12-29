@@ -78,11 +78,16 @@ test('devolución del POS por Stripe: candado y clave de Stripe salen del estado
   const reembolso = f.indexOf('stripe.refunds.create(');
   assert.ok(modo > 0 && candado > modo && reembolso > candado,
     'primero el guardia de modo, luego el candado, y solo entonces el reembolso');
-  assert.match(f, /const candadoStripe = `pos-devol:\$\{ventaId\}:\$\{devueltoCentimos\}`;/);
-  assert.match(f, /idempotencyKey: `pos-devol-\$\{ventaId\}-\$\{devueltoCentimos\}-\$\{Math\.round\(importe \* 100\)\}`/);
+  // El estado son las LÍNEAS apuntadas, no `importe_devuelto`, que el aviso de Stripe sube solo.
+  assert.match(f, /const candadoStripe = `pos-devol:\$\{ventaId\}:\$\{enLineas\}`;/);
+  assert.match(f, /idempotencyKey: `pos-devol-\$\{ventaId\}-\$\{firma\}-\$\{pedido\}`/);
+  assert.match(f, /const firma = firmaDevolucion\(enLineas, lineas\);/);
+  // Lo que Stripe ya tiene devuelto se mira antes de pedir otro reembolso.
+  const conciliar = f.indexOf('stripe.refunds.list(');
+  assert.ok(conciliar > candado && conciliar < reembolso && f.includes("if (decision.tipo === 'devolver') await ctx.ctx.stripe.refunds.create({"));
   assert.doesNotMatch(f, /idempotencyKey: `pos-devol-\$\{devolucionId\}`/, 'una clave por petición no frena un doble envío');
   // Si Stripe falla, se suelta el candado para poder reintentar; si todo va bien, se completa.
-  assert.ok(f.indexOf('await fallarWebhookEvent(admin, candadoStripe);') > reembolso);
+  assert.ok(f.lastIndexOf('await fallarWebhookEvent(admin, candadoStripe);') > reembolso);
   assert.match(f, /if \(candadoStripeTomado\) await marcarWebhookProcesado\(admin, candadoStripe\);/);
 });
 
