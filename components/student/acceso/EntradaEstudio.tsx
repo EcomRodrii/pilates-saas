@@ -8,11 +8,15 @@ import { LogoTentare } from '@/components/marca/logo-tentare';
 import { urlServida } from '@/lib/student/imagen-servida';
 import { PROPORCION_CON_NOMBRE, esTrazoNegro } from '@/lib/student/logo-entrada';
 
+/** Lo ya medido de cada logo: al pasar de «cargando» a «Tus datos» se vuelve a montar y no puede cambiar de forma. */
+const enBlancoPorLogo = new Map<string, boolean>();
+const conNombrePorLogo = new Map<string, boolean>();
+
 /** El logo que ha subido el estudio, entero. Si no carga, su icono o su inicial con el nombre. */
 function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: string | null; nombre: string }) {
   const src = urlServida(url, 520);
-  const [conNombre, setConNombre] = useState(false);
-  const [enBlanco, setEnBlanco] = useState(false);
+  const [conNombre, setConNombre] = useState(() => conNombrePorLogo.get(src) ?? false);
+  const [enBlanco, setEnBlanco] = useState(() => enBlancoPorLogo.get(src) ?? false);
   const [roto, setRoto] = useState(false);
 
   // Se mira en una copia aparte: si no dejara leer sus píxeles, el logo visible no se entera.
@@ -27,7 +31,9 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
         const ctx = lienzo.getContext('2d');
         if (!ctx) return;
         ctx.drawImage(copia, 0, 0, 32, 32);
-        if (vigente) setEnBlanco(esTrazoNegro(ctx.getImageData(0, 0, 32, 32).data));
+        const negro = esTrazoNegro(ctx.getImageData(0, 0, 32, 32).data);
+        enBlancoPorLogo.set(src, negro);
+        if (vigente) setEnBlanco(negro);
       } catch { /* lienzo sin permiso de lectura: se deja como está */ }
     };
     copia.src = src;
@@ -52,7 +58,9 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
         decoding="async"
         onLoad={(e) => {
           const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          setConNombre(h > 0 && w / h > PROPORCION_CON_NOMBRE);
+          const ancho = h > 0 && w / h > PROPORCION_CON_NOMBRE;
+          conNombrePorLogo.set(src, ancho);
+          setConNombre(ancho);
         }}
         onError={() => setRoto(true)}
       />
@@ -65,6 +73,7 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
  * «Tus datos» de quien ya ha iniciado sesión y entra por primera vez en este estudio: la foto del estudio a pantalla
  * completa, su logo y su nombre, y una tarjeta oscura translúcida con el formulario. Solo esta pantalla: el resto del
  * acceso (correo, código, contraseña) sigue con el marco de `acceso/layout.tsx`, cuyo héroe aquí se esconde.
+ * También es el marco de la espera (`CargandoEntrada`), para que de una a otra solo cambie lo de la tarjeta.
  */
 export function EntradaEstudio({ children }: { children: React.ReactNode }) {
   const { estudio } = useEstudio();
@@ -120,5 +129,21 @@ export function EntradaEstudio({ children }: { children: React.ReactNode }) {
         <p className="st-entrada-firma">Powered by<LogoTentare tinta="blanco" alto={22} /></p>
       </div>
     </div>
+  );
+}
+
+/**
+ * La ÚNICA espera de la entrada al estudio (guardia, `/acceso/verificar` y «Tus datos»): mientras no se sabe quién es
+ * no se monta ni la app del estudio ni el formulario.
+ */
+export function CargandoEntrada({ sinConexion = false }: { sinConexion?: boolean }) {
+  return (
+    <EntradaEstudio>
+      {/* Tan alta como «Tus datos» en su versión corta: si la tarjeta creciera después, empujaría el logo hacia arriba. */}
+      <div role="status" aria-busy="true" style={{ minHeight: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
+        <span aria-hidden style={{ width: 26, height: 26, border: '2.5px solid #fff', borderRightColor: 'transparent', borderRadius: 99, animation: 'apSpin .7s linear infinite' }} />
+        {sinConexion ? <span>Sin conexión. Entrarás en cuanto vuelva.</span> : <span className="sr-only">Cargando…</span>}
+      </div>
+    </EntradaEstudio>
   );
 }

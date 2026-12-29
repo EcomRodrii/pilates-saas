@@ -128,7 +128,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
       // La garantía final (al confirmar): otra cuota apareció entre medias; la ficha está desfasada.
       if (error.message.includes('CUOTA_YA_ACTIVA')) return { ok: false, codigo: 'PLAN_ANTERIOR_CAMBIADO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_EN_CAJA', 'CUOTA_EN_CURSO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_EN_CAJA', 'CUOTA_SIN_EMPEZAR', 'CUOTA_EN_CURSO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);

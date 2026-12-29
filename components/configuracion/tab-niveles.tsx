@@ -117,10 +117,10 @@ export function TabNiveles({ showToast }: { showToast: MostrarToast }) {
                 <p className="text-[12px] text-muted-foreground">Desde {l.umbralCreditos} créditos ganados</p>
                 {!l.activo && <span className="text-xs font-bold uppercase text-muted-foreground">Inactivo</span>}
               </div>
-              <button onClick={() => openEditar(l)} aria-label="Editar nivel" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground shrink-0">
+              <button onClick={() => openEditar(l)} aria-label="Editar nivel" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground shrink-0">
                 <Pencil size={14} />
               </button>
-              <button onClick={() => setBorrarId(l.id)} aria-label="Eliminar nivel" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-destructive shrink-0">
+              <button onClick={() => setBorrarId(l.id)} aria-label="Eliminar nivel" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-destructive shrink-0">
                 <Trash2 size={14} />
               </button>
             </div>

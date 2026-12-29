@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clasesParaEscanear, diasDeSemana, enCurso, lunesDe, partirDia, resumenDia } from './agenda-reglas.ts';
+import { clasesParaEscanear, diasDeSemana, estadoClase, lunesDe, partirDia, resumenDia } from './agenda-reglas.ts';
 
 const clase = (id: string, inicio: string, min = 55, extra: Partial<{ cancelada: boolean; confirmadas: number; aforo: number }> = {}) => ({
   id, inicio, fin: new Date(Date.parse(inicio) + min * 60_000).toISOString(), cancelada: false, confirmadas: 4, aforo: 8, ...extra,
@@ -38,11 +38,14 @@ test('el resumen no cuenta las canceladas', () => {
   ]), { clases: 2, ocupadas: 9, plazas: 18 });
 });
 
-test('en curso: entre el inicio y el fin, nunca cancelada', () => {
-  const c = clase('a', '2026-12-21T09:00:00Z');
-  assert.equal(enCurso(c, Date.parse('2026-12-21T08:59:00Z')), false);
-  assert.equal(enCurso(c, Date.parse('2026-12-21T09:20:00Z')), true);
-  assert.equal(enCurso({ ...c, cancelada: true }, Date.parse('2026-12-21T09:20:00Z')), false);
+test('estado de la clase en sus límites: antes, inicio exacto, fin exacto; cancelada manda', () => {
+  const c = clase('a', '2026-12-21T09:00:00Z', 55);
+  const en = (iso: string, extra = {}) => estadoClase({ ...c, ...extra }, Date.parse(iso));
+  assert.equal(en('2026-12-21T08:59:59Z'), 'proxima');
+  assert.equal(en('2026-12-21T09:00:00Z'), 'en-curso');
+  assert.equal(en('2026-12-21T09:54:59Z'), 'en-curso');
+  assert.equal(en('2026-12-21T09:55:00Z'), 'finalizada');
+  for (const hora of ['2026-12-21T08:00:00Z', '2026-12-21T09:20:00Z', '2026-12-21T12:00:00Z']) assert.equal(en(hora, { cancelada: true }), 'cancelada');
 });
 
 test('escáner del instructor: una sola clase abierta se abre sin preguntar', () => {

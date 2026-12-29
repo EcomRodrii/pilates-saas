@@ -555,8 +555,7 @@ test('a sangre — ventana estrecha: la barra de Tentare Manager, con las direcc
   expect((caja?.y ?? 0) + (caja?.height ?? 0), 'flota sobre el borde de abajo').toBeLessThan(874);
   await expect(page.locator('[data-movil-cabecera]')).toBeVisible();
   await expect(barra.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page');
-  expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/manager/mas']);
-  await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveAttribute('href', '/calendario/pase');
+  expect(await barra.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(['/dashboard', '/calendario', '/clientas', '/cobros', '/manager/mas']);
   await page.screenshot({ path: 'test-results/shell-movil-app-inicio.png' });
 });
 

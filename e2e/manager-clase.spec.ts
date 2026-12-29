@@ -47,6 +47,14 @@ async function sembrarClase(page: import('@playwright/test').Page, contestar: (b
   return peticiones;
 }
 
+// Mover y cancelar viven en «Editar clase»: una sola entrada, sin iconos sueltos en la cabecera.
+async function editarY(page: import('@playwright/test').Page, accion: string) {
+  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
+  await page.getByRole('dialog', { name: 'Editar clase' }).getByRole('button', { name: accion }).tap();
+}
+const abrirMover = (page: import('@playwright/test').Page) => editarY(page, 'Día, hora, duración y sala');
+const abrirCancelar = (page: import('@playwright/test').Page) => editarY(page, 'Cancelar la clase');
+
 test('propietaria: «+» crea una clase puntual con lo elegido y dice lo que contesta el servidor', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-hoy', 30)] });
   const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'ses-nueva', inicio: new Date().toISOString() } }));
@@ -102,7 +110,7 @@ test('mover una clase futura: la hora se manda solo si cambia y se dicen los avi
   await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
   const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 3, enApp: 3, avisoFallido: false } }));
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
+  await abrirMover(page);
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s2');
   await foto(page, 'f3a1-4-mover-clase');
@@ -111,7 +119,7 @@ test('mover una clase futura: la hora se manda solo si cambia y se dicen los avi
   await foto(page, 'f3a1-5-clase-movida-avisadas');
   expect(peticiones[0]).toEqual({ accion: 'mover', sesionId: 'c-futura', salaId: 's2' });
 
-  await page.getByRole('button', { name: 'Mover clase' }).tap();
+  await abrirMover(page);
   const manana = fmtDia.format(new Date(Date.now() + 2 * 86_400_000));
   await hoja.getByLabel('Día').fill(manana);
   await hoja.getByLabel('Hora').fill('18:15');
@@ -120,11 +128,95 @@ test('mover una clase futura: la hora se manda solo si cambia y se dicen los avi
   expect(peticiones[1]).toEqual({ accion: 'mover', sesionId: 'c-futura', fecha: manana, hora: '18:15' });
 });
 
+test('«Editar clase» reúne día, hora, duración, sala, tipo y aforo, y en una serie cambia solo esta', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { serie: true })], alumnas: [] });
+  const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: false } }));
+  await page.goto('/manager/clase/c-futura');
+  await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
+  const menu = page.getByRole('dialog', { name: 'Editar clase' });
+  await expect(menu).toContainText('Solo esta clase');
+  await expect(menu.getByRole('button', { name: 'Aforo (8 plazas)' })).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'Quién la da' })).toBeVisible();
+  await foto(page, 'editar-1-menu');
+  await menu.getByRole('button', { name: 'Día, hora, duración y sala' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Mover clase' });
+  await hoja.getByLabel('Duración').selectOption('45');
+  await foto(page, 'editar-2-duracion');
+  await hoja.getByRole('button', { name: 'Guardar' }).tap();
+  await expect.poll(() => peticiones.length).toBe(1);
+  expect(peticiones[0]).toEqual({ accion: 'mover', sesionId: 'c-futura', duracionMin: 45, soloEsta: true });
+
+  await page.getByRole('button', { name: 'Editar clase' }).tap();
+  await menu.getByRole('button', { name: 'Tipo de clase' }).tap();
+  const aviso = page.getByRole('dialog', { name: 'El tipo no se cambia desde el móvil' });
+  await expect(aviso).toContainText('puede haber un pago a medias');
+  await foto(page, 'editar-3-tipo-desactivado');
+  await aviso.getByRole('button', { name: 'Entendido' }).tap();
+  await expect(aviso).toBeHidden();
+  expect(peticiones).toHaveLength(1);
+});
+
+test('una futura con reservas también se puede editar', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  await sembrarClase(page, () => ({ body: { ok: true } }));
+  await page.goto('/manager/clase/c-futura');
+  await expect(page.getByTestId('alumna-en-lista')).toHaveCount(3, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Editar clase' })).toBeVisible();
+});
+
+for (const [caso, alumnas] of [['vacía', []], ['con historial', [{ reservaId: 'r1', nombre: 'Laura M.', estado: 'asistio' as const }]]] as const) {
+  test(`una clase pasada ${caso} dice que no se puede cambiar y no ofrece editarla`, async ({ page }) => {
+    await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-antes', -840)], alumnas: [...alumnas] });
+    await page.goto('/manager/clase/c-antes');
+    await expect(page.getByTestId('clase-sin-cambios')).toHaveText('Esta clase ya ha terminado; no se puede cambiar.', { timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Editar clase' })).toHaveCount(0);
+    await foto(page, `editar-5-pasada-${alumnas.length}`);
+  });
+}
+
+test('una pasada de una serie lleva a las próximas', async ({ page }) => {
+  await montar(page, { rol: 'RECEPCION', clases: [clase('c-antes', -840, { serie: true })], alumnas: [], proximas: [{ id: 'c-siguiente', fecha: '2027-01-04', hora: '09:00' }] });
+  await page.goto('/manager/clase/c-antes');
+  const proximas = page.getByRole('region', { name: 'Próximas de esta serie' });
+  await expect(proximas.getByRole('button')).toHaveCount(1, { timeout: 60_000 });
+  await foto(page, 'editar-6-pasada-serie');
+  await proximas.getByRole('button').tap();
+  await expect(page).toHaveURL(/\/manager\/clase\/c-siguiente$/);
+});
+
+for (const ancho of [320, 375]) {
+  test(`agenda a ${ancho}px: cada clase dice si está próxima, en curso, finalizada o cancelada`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 700 });
+    // Mediodía fijo: la agenda es la de hoy, y cerca de medianoche «dentro de 45 min» ya es mañana.
+    const ahora = new Date().setUTCHours(11, 0, 0, 0);
+    await page.clock.setFixedTime(ahora);
+    await montar(page, { rol: 'PROPIETARIO', clases: [
+      clase('c-fin', -120, { tipo: 'Mat' }, ahora), clase('c-ahora', -10, { tipo: 'Yoga' }, ahora),
+      clase('c-luego', 30, { tipo: 'Reformer' }, ahora), clase('c-no', 45, { tipo: 'Barre', cancelada: true }, ahora),
+    ] });
+    await page.goto('/manager/agenda');
+    for (const [tipo, estado] of [['Mat', 'Finalizada'], ['Yoga', 'En curso'], ['Reformer', 'Próxima'], ['Barre', 'Cancelada']]) {
+      await expect(page.getByTestId('clase-manager').filter({ hasText: tipo }).getByTestId('estado-clase')).toHaveText(estado, { timeout: 60_000 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    await foto(page, `estado-agenda-${ancho}`);
+  });
+}
+
+test('el estado de la ficha cambia solo de próxima a en curso', async ({ page }) => {
+  await page.clock.install();
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 10)] });
+  await page.goto('/manager/clase/c-futura');
+  await expect(page.getByTestId('estado-clase')).toHaveText('Próxima', { timeout: 60_000 });
+  await page.clock.fastForward(11 * 60_000);
+  await expect(page.getByTestId('estado-clase')).toHaveText('En curso');
+});
+
 test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no lo saben', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: true } }));
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
+  await abrirMover(page);
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s1');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
@@ -160,8 +252,7 @@ for (const caso of CASOS_INSTRUCTORA) {
     await expect(page.getByRole('button', { name: 'Nueva clase' })).toHaveCount(0);
     await page.getByTestId('clase-manager').tap();
     await expect(page.getByTestId('resumen-lista').or(page.getByText('Nadie ha reservado'))).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar clase' })).toHaveCount(0);
   });
 }
 
@@ -169,8 +260,7 @@ test('equipo con la clase ya empezada: no se ofrece mover', async ({ page }) => 
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-ahora', -10)] });
   await page.goto('/manager/clase/c-ahora');
   await expect(page.getByTestId('resumen-lista')).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Editar clase' })).toHaveCount(0);
 });
 
 test('teclado: Enter abre la hoja, se rellena y se envía con Enter; Escape cierra sin mandar nada', async ({ page }) => {
@@ -211,7 +301,7 @@ test('error y reintento: el rechazo deja lo escrito y el reintento avisa UNA sol
     ? { status: 409, body: { error: 'Alguien ha cambiado esta clase a la vez. Ábrela de nuevo y vuelve a intentarlo.' } }
     : { body: { ok: true, sesionId: 'c-futura', porCorreo: 2, enApp: 0, avisoFallido: false } });
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
+  await abrirMover(page);
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s2');
   const guardar = hoja.getByRole('button', { name: 'Guardar' });
@@ -235,7 +325,7 @@ test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya
     ? { body: { ok: true, sesionId: 'c-futura', porCorreo: 3, enApp: 3, avisoFallido: false } }
     : { body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: false, sinCambios: true } }, 900);
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
+  await abrirMover(page);
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s2');
   const guardar = hoja.locator('button[type=submit]');
@@ -248,7 +338,7 @@ test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya
   expect(peticiones, 'un doble toque no manda dos peticiones').toHaveLength(1);
 
   // El mismo cambio otra vez (p. ej. se perdió la respuesta): el servidor dice que no hay nada que cambiar.
-  await page.getByRole('button', { name: 'Mover clase' }).tap();
+  await abrirMover(page);
   await hoja.getByLabel('Sala').selectOption('s2');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
   await expect(page.getByRole('status').filter({ hasText: 'No había nada que cambiar.' })).toBeVisible();
@@ -262,7 +352,7 @@ test('cancelar una clase: la hoja dice qué pasa, «Mantener» no manda nada y c
     body: { ok: true, sesionId: 'c-futura', reservasCanceladas: 3, porCorreo: 2, sinCorreo: 1, correoFallido: 0, bonosSinDevolver: 0 },
   }), 400);
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  await abrirCancelar(page);
   const hoja = page.getByRole('dialog', { name: '¿Cancelar esta clase?' });
   await expect(hoja).toBeVisible();
   await expect(hoja).toContainText('Solo esta clase');
@@ -272,7 +362,7 @@ test('cancelar una clase: la hoja dice qué pasa, «Mantener» no manda nada y c
   await expect(hoja).toBeHidden();
   expect(peticiones, 'mantener la clase no manda nada').toHaveLength(0);
 
-  await page.getByRole('button', { name: 'Cancelar clase' }).tap();
+  await abrirCancelar(page);
   const confirmar = hoja.getByRole('button', { name: 'Cancelar la clase' });
   await confirmar.tap();
   await expect(page.getByRole('status').filter({ hasText: 'Clase cancelada · 3 reservas canceladas · avisos: 2 por correo, 1 sin correo' })).toBeVisible();
@@ -286,7 +376,7 @@ test('cancelar: lo que queda por arreglar (bono sin devolver, correo que no sali
     body: { ok: true, sesionId: 'c-futura', reservasCanceladas: 4, porCorreo: 1, sinCorreo: 0, correoFallido: 2, bonosSinDevolver: 1 },
   }));
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  await abrirCancelar(page);
   await page.getByRole('dialog', { name: '¿Cancelar esta clase?' }).getByRole('button', { name: 'Cancelar la clase' }).tap();
   const alerta = page.getByRole('alert').filter({ hasText: 'La clase sí está cancelada' });
   await expect(alerta).toBeVisible();
@@ -299,7 +389,7 @@ test('cancelar: un rechazo del servidor se enseña tal cual y no se da la clase 
   await montar(page, { rol: 'MANAGER', clases: [clase('c-futura', 180)] });
   await sembrarClase(page, () => ({ status: 409, body: { error: 'Esa clase ya está cancelada.' } }));
   await page.goto('/manager/clase/c-futura');
-  await page.getByRole('button', { name: 'Cancelar clase' }).tap({ timeout: 60_000 });
+  await abrirCancelar(page);
   await page.getByRole('dialog', { name: '¿Cancelar esta clase?' }).getByRole('button', { name: 'Cancelar la clase' }).tap();
   await expect(page.getByRole('alert').filter({ hasText: 'Esa clase ya está cancelada.' })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Clase cancelada' })).toHaveCount(0);

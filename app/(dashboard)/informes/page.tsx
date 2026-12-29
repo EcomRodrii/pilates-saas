@@ -456,12 +456,12 @@ export default function Informes() {
         description="Cuánto has cobrado, cómo se llenan las clases y quién viene, frente al mismo tramo del periodo anterior."
         actions={(
           <div className="flex items-center gap-2 print:hidden">
-            <Link href="/cierre" className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
+            <Link href="/cierre" className="max-md:min-h-11 zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted">
               <FileText size={15} aria-hidden />Cierre para la gestoría
             </Link>
             <MenuAcciones
               etiqueta="Descargar"
-              claseBoton="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
+              claseBoton="max-md:min-h-11 zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-muted"
               boton={(
                 <>
                   {descarga === 'loading' ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Download size={15} aria-hidden />}

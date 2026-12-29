@@ -558,13 +558,13 @@ test('una clase suelta con las sesiones vacías se entrega con UNA clase', async
 
 // I-033: dos pestañas (o un webhook tardío) dejan una segunda cuota pagada que la base no admite.
 type Aviso = { pago: string; importe: number | null; concepto: string; reciboId?: string | null };
-function conCuotaYaActiva() {
+function conCuotaYaActiva(rechazo = 'CUOTA_YA_ACTIVA') {
   const base = fakeAdmin();
   const api = base.admin as unknown as { from(t: string): Record<string, unknown> };
   const from = api.from.bind(api);
   api.from = (tabla: string) => {
     const t = from(tabla);
-    if (tabla === 'suscripciones') t.insert = () => Promise.resolve({ error: { code: 'P0001', message: 'CUOTA_YA_ACTIVA' } });
+    if (tabla === 'suscripciones') t.insert = () => Promise.resolve({ error: { code: 'P0001', message: rechazo } });
     return t;
   };
   (api as unknown as { rpc(): Promise<unknown> }).rpc = () => Promise.resolve({ error: null });
@@ -586,6 +586,13 @@ test('cobrado y sin entregar: queda el recibo «REVISAR» y el estudio recibe el
   assert.equal(cobros[0].pago, COMPRA.sessionId);
   assert.equal(cobros[0].importe, 130);
   assert.equal(cobros[0].reciboId, idsDe(COMPRA.sessionId).reciboId);
+});
+
+test('pagada otra mensual teniendo una sin empezar: mismo recibo «REVISAR», no un reintento sin fin', async () => {
+  const { admin, insertado } = conCuotaYaActiva('CUOTA_SIN_EMPEZAR');
+  const r = await entregarPlanComprado(admin, { ...COMPRA, socioId: 'socia-1' });
+  assert.equal(!r.ok && r.motivo, 'cuota-duplicada');
+  assert.match(String(insertado.recibos[0].concepto), /REVISAR/);
 });
 
 test('sin ficha posible o sin plan también se avisa; un fallo que se reintenta, o una entrega buena, no', async () => {

@@ -504,14 +504,14 @@ export default function SustitucionesPage() {
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 onClick={() => setPidiendo(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-warning text-warning-foreground text-[12px] font-bold hover:brightness-110 transition"
+                className="inline-flex items-center gap-1.5 max-md:min-h-11 px-3 py-1.5 rounded-lg bg-warning text-warning-foreground text-[12px] font-bold hover:brightness-110 transition"
               >
                 <CalendarClock size={14} /> Pedirles su disponibilidad
               </button>
               {/* Sin esperar a que contesten: si sabe cuándo pueden, lo marca ella. */}
               <button
                 onClick={() => setMarcandoPara(equipo.sinDisponibilidad[0]?.id ?? null)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-warning/40 bg-card text-warning text-[12px] font-bold hover:bg-warning/10 transition"
+                className="inline-flex items-center gap-1.5 max-md:min-h-11 px-3 py-1.5 rounded-lg border border-warning/40 bg-card text-warning text-[12px] font-bold hover:bg-warning/10 transition"
               >
                 <Check size={14} /> La marco yo
               </button>
@@ -907,7 +907,7 @@ function SustitucionCard({
             <div className="mt-2 flex flex-wrap gap-2">
               <button
                 onClick={() => onVolverABuscar(s)} disabled={enProceso}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-destructive/30 text-destructive text-[12px] font-bold hover:bg-destructive/10 disabled:opacity-50 transition"
+                className="inline-flex items-center gap-1.5 max-md:min-h-11 px-3 py-1.5 rounded-lg bg-white border border-destructive/30 text-destructive text-[12px] font-bold hover:bg-destructive/10 disabled:opacity-50 transition"
               >
                 {accionEnCurso === 'volver-a-buscar'
               ? <><Loader2 size={14} className="animate-spin" /> Buscando…</>
@@ -915,7 +915,7 @@ function SustitucionCard({
               </button>
               <button
                 onClick={() => onReprogramar(s)} disabled={enProceso}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-destructive/30 text-destructive text-[12px] font-bold hover:bg-destructive/10 disabled:opacity-50 transition"
+                className="inline-flex items-center gap-1.5 max-md:min-h-11 px-3 py-1.5 rounded-lg bg-white border border-destructive/30 text-destructive text-[12px] font-bold hover:bg-destructive/10 disabled:opacity-50 transition"
               >
                 <CalendarClock size={14} /> Reprogramar clase
               </button>
@@ -1107,7 +1107,7 @@ function SustitucionCard({
                     </div>
                     <div className="flex gap-1.5 shrink-0">
                       <button onClick={() => onAvisar(s, c.instructor_id)} disabled={enProceso} title="Avisar por email"
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand/10 text-brand-secondary text-[11px] font-bold hover:bg-brand/20 disabled:opacity-50 transition">
+                        className="flex items-center gap-1 max-md:min-h-11 px-2.5 py-1.5 rounded-lg bg-brand/10 text-brand-secondary text-[11px] font-bold hover:bg-brand/20 disabled:opacity-50 transition">
                         {accionEnCurso === 'avisar'
                           ? <><Loader2 size={12} className="animate-spin" /> Avisando…</>
                           : <><Mail size={12} /> Avisar</>}
@@ -1518,7 +1518,7 @@ function PedirDisponibilidadDialog({
                   <button
                     onClick={() => copiar(i.id)}
                     disabled={generando === i.id}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border text-foreground text-[12px] font-bold hover:bg-muted disabled:opacity-50 transition"
+                    className="flex items-center gap-1.5 max-md:min-h-11 px-2.5 py-1.5 rounded-lg border border-border text-foreground text-[12px] font-bold hover:bg-muted disabled:opacity-50 transition"
                   >
                     {copiado === i.id ? <><Check size={12} /> Copiado</> : generando === i.id ? 'Generando…' : 'Copiar enlace'}
                   </button>

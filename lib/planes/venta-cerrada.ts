@@ -31,3 +31,6 @@ export function estadoDeVenta(t: Tarifa & { precio: number }, abierta: boolean |
 export function conVentaCerrada<T extends Tarifa>(tarifas: readonly T[], abierta: boolean | null | undefined): (T & { ventaCerrada?: boolean })[] {
   return tarifas.map((t) => (t.activo !== false && ventaCerrada(t, abierta) ? { ...t, activo: false, ventaCerrada: true } : t));
 }
+
+/** Lo que se dice al guardar o poner a la venta un combinado con la venta cerrada: nunca «a la venta». */
+export const avisoVentaCerrada = (nombre: string) => `"${nombre}" guardada. La venta de bonos combinados está cerrada: no sale en la Caja ni en la web`;

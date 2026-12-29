@@ -14,6 +14,7 @@ import type { AvisoClienta } from '@/lib/clientas/avisos';
 
 const PUNTO: Record<EstadoClienta, string> = {
   ACTIVA: 'bg-success',
+  POR_EMPEZAR: 'border border-success bg-transparent',
   DE_PRUEBA: 'bg-info',
   SIN_RENOVAR: 'bg-warning',
   PAUSADA: 'bg-muted-foreground',

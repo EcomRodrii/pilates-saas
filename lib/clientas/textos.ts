@@ -66,6 +66,7 @@ export function textoDesde(
     // vez hace 4 meses» parecía un error.
     INACTIVA: () => (desde ? `desde ${MESES[Number(desde.slice(5, 7)) - 1]} ${desde.slice(0, 4)}` : null),
     INTERESADA: () => (desde ? `desde ${fechaCorta(desde, hoyISO)}` : null),
+    POR_EMPEZAR: () => (desde ? `el ${fechaCorta(desde, hoyISO)}` : null),
     PAUSADA: () => null,
     DE_BAJA: () => {
       const b = extra?.baja;

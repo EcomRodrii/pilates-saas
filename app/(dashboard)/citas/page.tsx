@@ -249,14 +249,14 @@ function CitaCard({
           <>
             <button
               onClick={() => onCompletar(cita.id)}
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium bg-success/10 text-success hover:bg-[#A7F3D0] transition-colors"
+              className="inline-flex items-center gap-1 rounded-lg max-md:min-h-11 px-3 py-1.5 text-xs font-medium bg-success/10 text-success hover:bg-[#A7F3D0] transition-colors"
             >
               <CheckCircle2 size={12} />
               Completar
             </button>
             <button
               onClick={() => onCancelar(cita.id)}
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium bg-destructive/10 text-destructive hover:bg-[#FECACA] transition-colors"
+              className="inline-flex items-center gap-1 rounded-lg max-md:min-h-11 px-3 py-1.5 text-xs font-medium bg-destructive/10 text-destructive hover:bg-[#FECACA] transition-colors"
             >
               <XCircle size={12} />
               Cancelar

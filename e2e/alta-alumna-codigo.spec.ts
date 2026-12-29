@@ -116,11 +116,12 @@ test.describe('Alta de cliente con el código del correo', () => {
     });
     // Anota qué llega a pintarse en CUALQUIER momento, no solo al final.
     await page.addInitScript(() => {
-      const w = window as unknown as { __vioElegir?: boolean; __vioEntrando?: boolean };
+      const w = window as unknown as { __vioElegir?: boolean; __vioEspera?: boolean; __vioAntigua?: boolean };
       new MutationObserver(() => {
         const texto = document.body?.innerText ?? '';
         if (texto.includes('Elige tu contraseña')) w.__vioElegir = true;
-        if (texto.includes('Entrando en')) w.__vioEntrando = true;
+        if (texto.includes('Entrando en') || texto.includes('preparando tu cuenta')) w.__vioAntigua = true;
+        if (document.querySelector('.st-entrada [role="status"]')) w.__vioEspera = true;
       }).observe(document, { childList: true, subtree: true, characterData: true });
     });
     const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
@@ -130,12 +131,13 @@ test.describe('Alta de cliente con el código del correo', () => {
     await expect.poll(() => c.fichas.length, { timeout: 30_000 }).toBe(1);
     await expect(page).not.toHaveURL(/\/acceso\//, { timeout: 30_000 });
     const visto = await page.evaluate(() => {
-      const w = window as unknown as { __vioElegir?: boolean; __vioEntrando?: boolean };
-      return { elegir: !!w.__vioElegir, entrando: !!w.__vioEntrando };
+      const w = window as unknown as { __vioElegir?: boolean; __vioEspera?: boolean; __vioAntigua?: boolean };
+      return { elegir: !!w.__vioElegir, espera: !!w.__vioEspera, antigua: !!w.__vioAntigua };
     });
     expect(visto.elegir, 'no puede pedirle una contraseña que nadie le ha pedido').toBe(false);
-    // Y mientras se firmaba el alta, decía lo que estaba pasando.
-    expect(visto.entrando, 'el rato de espera tiene que decir que está entrando').toBe(true);
+    // Y mientras tanto, la espera de la marca del estudio, no la pantalla antigua.
+    expect(visto.espera, 'el rato de espera tiene que verse').toBe(true);
+    expect(visto.antigua, 'no puede volver la pantalla antigua de «Entrando en…»').toBe(false);
   });
 
   test('tras el código no asoma «Tus datos» a quien va a mirar Inicio', async ({ page }) => {

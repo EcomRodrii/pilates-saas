@@ -123,6 +123,7 @@ export async function POST(req: NextRequest) {
     // mover
     const r = await moverClaseGestion({
       studioId: sesion.studioId, sesionId, fecha: texto(body.fecha), hora: texto(body.hora), salaId: texto(body.salaId),
+      duracionMin: typeof body.duracionMin === 'number' ? body.duracionMin : null, soloEsta: body.soloEsta === true,
     });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     if (r.sinCambios) return NextResponse.json({ ok: true, sinCambios: true, porCorreo: 0, enApp: 0 });

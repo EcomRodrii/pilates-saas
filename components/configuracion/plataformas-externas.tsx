@@ -376,11 +376,11 @@ function DialogoRequisitos({ plataforma, enviar, onCerrar }: { plataforma: Plata
         </div>
         <DialogFooter>
           {envio !== 'enviando' && envio !== 'enviado' && envio !== 'ya' && (
-            <button type="button" onClick={() => void mandar()} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground">
+            <button type="button" onClick={() => void mandar()} className="max-md:min-h-11 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground">
               Mandármelo por correo
             </button>
           )}
-          <button type="button" onClick={onCerrar} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground" style={{ background: 'var(--brand)' }}>
+          <button type="button" onClick={onCerrar} className="max-md:min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground" style={{ background: 'var(--brand)' }}>
             Entendido
           </button>
         </DialogFooter>
@@ -568,7 +568,7 @@ function ConexionUsc({ config, ventaCortada, onGuardada, showToast }: {
       <button
         type="submit"
         disabled={guardando}
-        className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground disabled:opacity-50"
+        className="max-md:min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground disabled:opacity-50"
         style={{ background: 'var(--brand)' }}
       >
         {guardando ? 'Guardando…' : 'Guardar conexión'}
@@ -641,7 +641,7 @@ function PedirAcceso({ plataforma, titulo, texto, boton, pasos, showToast }: {
           onClick={() => void pedir()}
           disabled={estado === 'enviando'}
           aria-busy={estado === 'enviando'}
-          className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground disabled:opacity-50"
+          className="max-md:min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground disabled:opacity-50"
           style={{ background: 'var(--brand)' }}
         >
           {estado === 'enviando' ? 'Enviando…' : boton}

@@ -17,7 +17,7 @@ export async function leerCatalogoDeAlumna(admin: SupabaseClient, p: { studioId:
     admin.from('videos_on_demand').select('id, coleccion_id, titulo, descripcion, youtube_id, duracion_minutos, nivel, material, zonas, orden, activo').eq('studio_id', p.studioId).not('youtube_id', 'is', null).not('coleccion_id', 'is', null),
     admin.from('ondemand_progreso').select('video_id, segundos, visto, favorito').eq('studio_id', p.studioId).eq('socio_id', p.socioId).order('actualizado_en', { ascending: false }).limit(300),
     admin.from('ondemand_autorizadas').select('coleccion_id').eq('studio_id', p.studioId).eq('socio_id', p.socioId),
-    admin.from('suscripciones').select('plan_id, estado, fecha_fin, sesiones_restantes').eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA'),
+    admin.from('suscripciones').select('*').eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'ACTIVA'),
     admin.rpc('socio_en_pausa', { p_studio_id: p.studioId, p_socio_id: p.socioId, p_fecha: hoy }),
     admin.from('ondemand_directos').select('sesion_id, url').eq('studio_id', p.studioId),
   ]);
@@ -33,7 +33,7 @@ export async function leerCatalogoDeAlumna(admin: SupabaseClient, p: { studioId:
   const suscripciones: SuscripcionParaAcceso[] = (sus.data ?? []).flatMap((s) => {
     const tipo = tipoDe.get(s.plan_id ?? '');
     if (!s.plan_id || (tipo !== 'MENSUAL' && tipo !== 'BONO' && tipo !== 'PUNTUAL')) return [];
-    return [{ planId: s.plan_id, tipoPlan: tipo, estado: s.estado, fechaFin: s.fecha_fin, sesionesRestantes: s.sesiones_restantes }];
+    return [{ planId: s.plan_id, tipoPlan: tipo, estado: s.estado, fechaFin: s.fecha_fin, sesionesRestantes: s.sesiones_restantes, derechosDesde: s.derechos_desde }];
   });
   const alumna: AlumnaParaAcceso = { hoy, enPausa: pausa.data === true, suscripciones, autorizada: new Set((aut.data ?? []).map((a) => a.coleccion_id)) };
 

@@ -121,10 +121,10 @@ export function TabRetos({ showToast }: { showToast: MostrarToast }) {
                   {!c.activo && <span className="text-xs font-bold uppercase text-muted-foreground">Inactivo</span>}
                 </div>
                 <div className="flex flex-col gap-1 shrink-0">
-                  <button onClick={() => openEditar(c)} aria-label="Editar reto" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground">
+                  <button onClick={() => openEditar(c)} aria-label="Editar reto" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground">
                     <Pencil size={14} />
                   </button>
-                  <button onClick={() => setBorrarId(c.id)} aria-label="Eliminar reto" className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-destructive">
+                  <button onClick={() => setBorrarId(c.id)} aria-label="Eliminar reto" className="max-md:size-11 w-7 h-7 flex items-center justify-center rounded-lg hover:bg-destructive/10 text-destructive">
                     <Trash2 size={14} />
                   </button>
                 </div>

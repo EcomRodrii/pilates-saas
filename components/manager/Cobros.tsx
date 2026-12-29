@@ -35,7 +35,7 @@ function CobrosDelEstudio() {
   const reintentar = () => void refrescar();
   return (
     <Pantalla>
-      <Cabecera atras titulo="Cobros" />
+      <Cabecera titulo="Cobros" />
       {datos ? <><AvisoLectura error={error} leidoEn={leidoEn} alReintentar={reintentar} /><Contenido datos={datos} /></>
         : error ? <Fallo error={error} reintentar={reintentar} /> : <CargandoNegocio />}
     </Pantalla>

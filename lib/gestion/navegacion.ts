@@ -4,7 +4,7 @@
 import { pantallaEnMovil } from './direcciones.ts';
 
 /** Las secciones de la barra. «Buscar» es una más: su círculo se queda marcado en la ficha que se abre desde ahí. */
-export const PESTANAS_MANAGER = ['/manager/hoy', '/manager/agenda', '/manager/clientes', '/manager/mas', '/manager/buscar'] as const;
+export const PESTANAS_MANAGER = ['/manager/hoy', '/manager/agenda', '/manager/clientes', '/manager/cobros', '/manager/mas', '/manager/buscar'] as const;
 
 /** La pila tras pasar a `ruta`: volver a la anterior la desapila; cualquier otra cosa apila. */
 export function apilar(pila: readonly string[], ruta: string): string[] {
@@ -37,5 +37,5 @@ export function pestanaActiva(pila: readonly string[], ruta: string): string {
   if (/^\/(manager\/clientes|clientas)(\/|$)/.test(ruta)) return '/manager/clientes';
   if (/^\/calendario(\/|$)/.test(ruta)) return '/manager/agenda';
   // Lo que cuelga de «Más»: lo del instructor, lo de quien lleva el estudio y las demás pantallas del panel.
-  return !ruta.startsWith('/manager/') || /^\/manager\/(fichar|disponibilidad|ausencias|perfil|ajustes|cobros|informes|equipo|membresias|kiosco)(\/|$)/.test(ruta) ? '/manager/mas' : '/manager/hoy';
+  return !ruta.startsWith('/manager/') || /^\/manager\/(fichar|disponibilidad|ausencias|perfil|ajustes|informes|equipo|membresias|kiosco)(\/|$)/.test(ruta) ? '/manager/mas' : '/manager/hoy';
 }
