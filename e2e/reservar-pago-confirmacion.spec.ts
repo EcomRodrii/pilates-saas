@@ -619,3 +619,21 @@ test('⚠️ se cobró con tarjeta, se perdió la respuesta y prueba con Bizum: 
   expect(pedidos[0]).toMatchObject({ pagoAnterior: CLIENT_SECRET, abandonaPagoAnterior: true });
   expect(page.url()).not.toContain('segundo-cobro');
 });
+
+test('⚠️ salió a pagar con Bizum, volvió sin terminar y paga con tarjeta: dice qué página dejó abierta, y solo la de esa clase', async ({ page }) => {
+  await pulsarPagar(page, 'succeeded', '', true);
+  // Stripe la devuelve a /reservar: la página se ha recargado entera, y lo que tenía en memoria ya no está.
+  await page.route('**/api/stripe/checkout', (r) => r.fulfill(json(200, { url: `/reservar/${SLUG}?tab=clases&vuelta=1`, paginaDeStripe: 'cs_test_e2eBizum' })));
+  await page.getByRole('button', { name: /Bizum/ }).click();
+  await page.waitForURL(/vuelta=1/);
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route('**/api/public/checkout-embebido', (r) => {
+    pedidos.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill(json(200, { clientSecret: 'pi_3OtroCobro000001_secret_y', total: 18 }));
+  });
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 30_000 });
+  await rellenarYContinuar(page);
+  await expect(page.getByRole('button', { name: 'Pagar 18 € y reservar' })).toBeEnabled({ timeout: 20_000 });
+  expect(pedidos).toHaveLength(1);
+  expect(pedidos[0]).toMatchObject({ paginaDeStripeAnterior: 'cs_test_e2eBizum' });
+});

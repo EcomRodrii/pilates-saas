@@ -18,8 +18,8 @@ import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado 
 import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { claveDePagoDeClase, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
 import { claveDeCompraPlan, type FilaCompraPlan } from '@/lib/billing/compra-plan-abierta';
-import { anclarCobroDeCompra, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
-import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseAbierto, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
+import { anclarCobroDeCompra, cerrarBonoDeSuEspera, cerrarCompraSinCobro, pagadaTrasCobroCerrado, prepararCompraDePlan } from '@/lib/billing/compra-plan-abierta-servidor';
+import { anclarCobroDePago, anotarMatriculaDePago, cerrarPagoDeClaseAbierto, cerrarPagoDeClaseVivo, prepararPagoDeClase, renovarEntregaDePago } from '@/lib/billing/pago-de-clase-servidor';
 import { IMPORTE_MINIMO_EUR, tienePrecioEspecial } from '@/lib/reservar/opciones-de-clase';
 import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
@@ -62,7 +62,7 @@ import type { RowPlanesTarifa } from '@/lib/db-types';
 import type { RowCodigosDescuento } from '@/lib/db-types';
 import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
+import { cerrarPaginaDeStripeAnterior, revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
@@ -230,8 +230,12 @@ export async function POST(req: NextRequest) {
     // continuar). Si sigue pagable y es de esta persona, estudio y clase, se
     // cancela antes de crear el nuevo: un cobro por pantalla. Ver lib/billing/pago-anterior.ts.
     pagoAnterior?: string | null;
+    /** La página de Stripe que esta pantalla abrió antes para la misma compra (`cs_…`). */
+    paginaDeStripeAnterior?: string | null;
     /** Empieza de nuevo: su cobro anterior, a medias en la verificación de su banco, lo deja. El reintento sobre el mismo NO lo manda. */
     abandonaPagoAnterior?: boolean;
+    /** La clase a cuya lista de espera va a apuntarse con este bono: le hace falta UNO, así que lo que empezó para ella se cierra antes. */
+    esperaDeSesionId?: string;
     /**
      * Prueba de que marcó la casilla de condiciones ANTES de crear el cobro. Se exige si el estudio reescribió sus
      * condiciones (`exigeAceptacionExplicita`), igual que en su gemela /api/stripe/checkout: aquí se sella la versión
@@ -247,6 +251,9 @@ export async function POST(req: NextRequest) {
   // plaza la ocupa ella, y contestarle «se ha llenado, no te hemos cobrado nada» sería mentira. Ver pago-en-pantalla-servidor.ts.
   const enPantalla = await revisarPagoEnPantalla(admin, stripe, body);
   if (enPantalla) return conCorsWidget(req, NextResponse.json(enPantalla.cuerpo, { status: enPantalla.status }));
+  // Salió a pagar con Bizum en la página de Stripe y ha vuelto: esa página se cierra antes de abrir un cobro con tarjeta.
+  const paginaAnterior = await cerrarPaginaDeStripeAnterior(admin, stripe, body);
+  if (paginaAnterior) return conCorsWidget(req, NextResponse.json(paginaAnterior.cuerpo, { status: paginaAnterior.status }));
   // Con la página oculta no se compra ni se paga una clase desde fuera. Antes
   // de leer el plan y, sobre todo, antes de gastar una plaza de matrícula o
   // crear nada en Stripe.
@@ -757,6 +764,15 @@ export async function POST(req: NextRequest) {
       ...(r.extra ?? {}),
     }));
   };
+  const rechazoDeCompra = (r: { error: string; codigo: string; status: number; yaPagada?: boolean }) =>
+    conCorsWidget(req, NextResponse.json({ error: r.error, codigo: r.codigo, ...(r.yaPagada ? { sinReintento: true } : {}) }, { status: r.status }));
+  if (body.sesionId && socioId) {
+    // Empezó un bono para la lista de espera y se ha liberado una plaza: aquel no puede quedar vivo junto al de la clase.
+    const deLaEspera = await cerrarBonoDeSuEspera(admin, stripe, stripeAccount, {
+      studioId: body.studioId, socioId, sesionId: body.sesionId, abandona: body.abandonaPagoAnterior === true,
+    });
+    if (deLaEspera) return rechazoDeCompra(deLaEspera);
+  }
   if (body.sesionId) {
     const prep = await prepararPagoDeClase(admin, stripe, stripeAccount, {
       studioId: body.studioId, socioId, email: socioEmail, sesionId: body.sesionId,
@@ -805,15 +821,24 @@ export async function POST(req: NextRequest) {
         : NextResponse.json({ error: MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' }, { status: 503 }));
     }
   }
+  const esperaDeSesionId = !body.sesionId && socioId && typeof body.esperaDeSesionId === 'string' && body.esperaDeSesionId.length <= 100
+    ? body.esperaDeSesionId || null : null;
+  if (esperaDeSesionId) {
+    // Iba a pagar la clase y se llenó: ese cobro, rechazado o a medias en su banco, tampoco puede quedar vivo junto al del bono.
+    const deLaClase = await cerrarPagoDeClaseVivo(admin, stripe, stripeAccount, {
+      studioId: body.studioId, sesionId: esperaDeSesionId, socioId, email: null, abandona: body.abandonaPagoAnterior === true,
+    });
+    if (deLaClase) {
+      return conCorsWidget(req, NextResponse.json({ error: deLaClase.error, codigo: deLaClase.codigo, ...(deLaClase.pi ? { pi: deLaClase.pi } : {}) }, { status: deLaClase.status }));
+    }
+  }
   if (!body.sesionId && socioId) {
     const prepCompra = await prepararCompraDePlan(admin, stripe, stripeAccount, {
       studioId: body.studioId, socioId, email: socioEmail,
       contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100), terminosHash: sello?.hash ?? null },
-      abandona: body.abandonaPagoAnterior === true,
+      abandona: body.abandonaPagoAnterior === true, esperaDeSesionId,
     });
-    if (prepCompra.tipo === 'rechazo') {
-      return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo, ...(prepCompra.yaPagada ? { sinReintento: true } : {}) }, { status: prepCompra.status }));
-    }
+    if (prepCompra.tipo === 'rechazo') return rechazoDeCompra(prepCompra);
     if (prepCompra.tipo === 'reutilizar') {
       // La matrícula va en el mismo cargo: lo que el cobro lleva por encima del precio de la compra.
       const matriculaReutilizada = Math.max(0, prepCompra.pi.amount - prepCompra.fila.importe_centimos);
@@ -903,9 +928,8 @@ export async function POST(req: NextRequest) {
     if (decision === 'cancelar' && anterior) {
       let cancelado: Stripe.PaymentIntent | null = null;
       try {
-        cancelado = await stripe.paymentIntents.cancel(anterior.id, { cancellation_reason: 'requested_by_customer' }, {
-          stripeAccount, idempotencyKey: `pago-anterior-cancelar-${anterior.id}`,
-        });
+        // Sin clave fija: cancelar dos veces no hace nada más, y con ella un fallo pasajero de Stripe se repetiría 24 h.
+        cancelado = await stripe.paymentIntents.cancel(anterior.id, { cancellation_reason: 'requested_by_customer' }, { stripeAccount });
       } catch {
         // Lo normal es que lo hayan pagado entre la consulta y aquí: se vuelve a mirar.
       }
@@ -1142,6 +1166,8 @@ export async function POST(req: NextRequest) {
     cicloFin: cuotaProrrateada?.cicloFin ?? null,
     inicioServicio,
     cuotaTexto: cuotaProrrateada?.texto ?? null,
+    // Solo con fila: su id es la clave de Stripe, y sin ella el mismo bono pedido desde la tienda iría con otros parámetros.
+    esperaDeSesionId: compraPlan ? esperaDeSesionId : null,
   };
   // Solo lo ESTABLE del intento: lo que el formulario puede cambiar va después
   // (`metadataVolatilEmbebida`, por `update`). Ver lib/billing/pago-embebido-parametros.ts.

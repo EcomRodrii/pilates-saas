@@ -219,6 +219,8 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     // La compra es la de la tienda: sin la clase (no se retiene una plaza que no hay).
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-bono' });
     expect(c.checkout[0].sesionId).toBeUndefined();
+    // Y dice para qué es: si empezó otro bono para esta espera, el servidor lo cierra antes de abrir este.
+    expect(c.checkout[0]).toMatchObject({ esperaDeSesionId: SESION_ID });
     await expect(page.getByText('Pago hecho. Apuntándote a la lista de espera…')).toBeVisible({ timeout: 15_000 });
     expect(apuntes, 'no se apunta hasta que el servidor da el bono por entregado').toHaveLength(0);
     await adelantar(page, 2);

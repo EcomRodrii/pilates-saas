@@ -40,6 +40,7 @@ import { consultarCoberturaPublica } from '@/lib/reservar/consultar-cobertura';
 import { apuntarPagoEnMarcha, olvidarPagoEnMarcha, pagoAMedias, type Almacenes } from '@/lib/reservar/pago-a-medias';
 import { cuentaPrevista } from '@/lib/student/cuenta-prevista';
 import { CLAVE_DATOS_INVITADA, olvidarDatosInvitada } from '@/lib/reservar/datos-invitada';
+import { olvidarPaginaDeStripe, paginaDeStripeAnterior, recordarPaginaDeStripe } from '@/lib/billing/pagina-de-stripe-abierta';
 import { useCoberturaConsultada } from '@/lib/reservar/use-cobertura-consultada';
 import { avisoDeEspera, vistaCobertura } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
@@ -2249,6 +2250,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         // nunca queden dos pagables de la misma clase. Ver lib/billing/pago-anterior.ts.
         pagoAnterior: datosClientSecret ?? undefined,
         ...(abandona && datosClientSecret ? { abandonaPagoAnterior: true } : {}),
+        // Y la página de Bizum que dejó abierta: igual, antes de cobrar con tarjeta.
+        paginaDeStripeAnterior: bookingSesionId ? paginaDeStripeAnterior(bookingSesionId) : undefined,
         // La casilla de condiciones, que el servidor exige con clase concreta si el estudio
         // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
         // pero quien tiene que exigirlo es el servidor.
@@ -2271,7 +2274,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   /** El pago que ya tenía esta pantalla está hecho: `true` si se ha contado (y no hay que seguir). */
   async function siYaEstabaPagado(data: { codigo?: string; pi?: string }): Promise<boolean> {
     // Con otro correo: se lo dice el texto del servidor. Si cierra y vuelve a elegir la clase, ya es para otra persona.
-    if (data.codigo === CODIGO_PAGADO_OTRO_CORREO && bookingSesionId) cobroDeCadaClase.current.delete(bookingSesionId);
+    if (data.codigo === CODIGO_PAGADO_OTRO_CORREO && bookingSesionId) { cobroDeCadaClase.current.delete(bookingSesionId); olvidarPaginaDeStripe(bookingSesionId); }
     if (!yaPagoAqui(data)) return false;
     marcarPagoEnMarcha(false);
     await handlePagoExitoso({ enProceso: true });
@@ -2387,6 +2390,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           bizum: true,
           // Si ya probó con tarjeta aquí: hecho, o sin poder saberlo, no se abre otro cobro; a medias en su banco, lo deja por este.
           ...(datosClientSecret ? { pagoAnterior: datosClientSecret, abandonaPagoAnterior: true } : {}),
+          paginaDeStripeAnterior: paginaDeStripeAnterior(bookingSesionId),
           // Lo que enseña el botón (o el total nuevo que ya se ha avisado): si el servidor calcula otro, no abre nada.
           totalMostradoCentimos: datosCobro.totalBizum ?? Math.round(Number(datosCobro.total ?? datosPlan.precio) * 100),
           // P-2 (auditoría 58ª): ya se comprueba en el `if` de arriba antes de
@@ -2397,7 +2401,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { url?: string; error?: string; codigo?: string; pi?: string; totalCentimos?: number };
+      const data = await res.json() as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; pi?: string; totalCentimos?: number };
       if (!vivaRef.current) return;
       if (await siYaEstabaPagado(data)) return;
       // Con Bizum el total es otro: el botón de tarjeta sigue diciendo lo suyo y este se confirma pulsando otra vez.
@@ -2412,6 +2416,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         // Escapa del <iframe> del widget embebido, mismo criterio que
         // handleContratarPlan.
         marcarPagoEnMarcha(true);
+        recordarPaginaDeStripe(bookingSesionId, data.paginaDeStripe);
         (window.top ?? window).location.href = data.url;
       } else {
         setDatosError(data.error ?? 'No se ha podido iniciar el pago.');
@@ -2808,9 +2813,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           // siguiente no se cobraría sola (lib/billing/bizum-permitido.ts).
           // `bizumSiHay` y no `bizum`: aquí nadie ha elegido Bizum, y un estudio sin él tiene que poder cobrar.
           bizumSiHay: true,
+          // Ya había abierto la página de Stripe de este plan y ha vuelto: se cierra antes de abrir otra.
+          paginaDeStripeAnterior: paginaDeStripeAnterior(plan.id),
         }),
       });
-      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
+      const data = await res.json() as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; totalCentimos?: number };
       if (!vivaRef.current) return;
       if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
         totalPorConfirmar.current = { clave: claveTotal, centimos: data.totalCentimos };
@@ -2828,6 +2835,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
         trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         marcarPagoEnMarcha(true);
+        recordarPaginaDeStripe(plan.id, data.paginaDeStripe);
         (window.top ?? window).location.href = data.url;
       } else if (data.codigo === 'confirma-correo') {
         setEdadPorDeclarar(null);

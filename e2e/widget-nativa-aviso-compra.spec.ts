@@ -147,6 +147,21 @@ test('con las condiciones del estudio: sin aceptarlas no se pide el cobro y se l
   expect(cobros[0]).toMatchObject({ aceptaCondiciones: true });
 });
 
+test('⚠️ de la tarjeta al Bizum en el widget: manda el cobro que tenía en pantalla y, si no se puede seguir, dice por qué', async ({ page }) => {
+  await enSuWeb(page);
+  await page.route(`${TENTARE}/api/public/checkout-embebido**`, r => responder(r, { clientSecret: 'pi_w_secret_x', importe: 61, total: 61 }));
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route(`${TENTARE}/api/stripe/checkout**`, r => {
+    if (r.request().method() !== 'OPTIONS') pedidos.push(r.request().postDataJSON() as Record<string, unknown>);
+    return responder(r, { codigo: 'pago-en-curso', pi: 'pi_w', error: 'Ya has pagado este plan. No vuelvas a pagar.' }, 409);
+  });
+  await page.getByRole('button', { name: 'Comprar' }).last().click();
+  await page.getByRole('button', { name: 'Pagar con Bizum' }).click({ timeout: 30_000 });
+  await expect(page.getByRole('alert')).toContainText('No vuelvas a pagar', { timeout: 15_000 });
+  expect(pedidos).toHaveLength(1);
+  expect(pedidos[0]).toMatchObject({ pagoAnterior: 'pi_w_secret_x', abandonaPagoAnterior: true, bizum: true });
+});
+
 test('si en el mismo navegador entra otra persona, la hoja de planes de la anterior se cierra', async ({ page }) => {
   await enSuWeb(page);
   await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: 'socio-otra', nombre: 'Otra Persona', email: 'otra@example.com' }));

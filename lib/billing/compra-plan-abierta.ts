@@ -46,6 +46,9 @@ export interface FilaCompraPlan {
 /** Cuánto se espera a otra petición que está creando el cobro de la misma fila. */
 export const SEGUNDOS_PREPARANDOSE_COMPRA = 60;
 
+/** En la metadata del cobro de un bono: la clase a cuya lista de espera iba a apuntarse con él. */
+export const MARCA_LISTA_DE_ESPERA = 'esperaDeSesionId';
+
 /** La clave de idempotencia de Stripe: el id de la fila (prefijo propio: nunca coincide con otra llamada). */
 export function claveDeCompraPlan(filaId: string): string {
   return `checkout-embebido-plan-v1-${filaId}`;
@@ -134,4 +137,6 @@ export function decidirCompraPlan(
 
 export const MENSAJE_COMPRA_PREPARANDOSE = 'Estamos preparando tu pago. Un momento…';
 export const MENSAJE_COMPRA_A_MEDIAS = 'Tienes un pago de este plan a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. En este intento no te hemos cobrado nada.';
+export const MENSAJE_OTRO_BONO_A_MEDIAS = 'Tienes el pago de otro bono a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. En este intento no te hemos cobrado nada.';
+export const MENSAJE_OTRO_BONO_EN_CURSO = 'Ya has pagado otro bono (o se está pagando) y todavía no se ha confirmado. Cuando lo veas en tu cuenta podrás apuntarte con él: no pagues otro. Si tarda, pregunta al estudio.';
 export const MENSAJE_COMPRA_EN_CURSO = 'Ya has pagado este plan (o se está pagando). En cuanto se confirme lo verás en tu cuenta: no vuelvas a pagar.';

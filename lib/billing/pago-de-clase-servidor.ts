@@ -8,7 +8,7 @@ import {
   type ContenidoPagoClase, type FilaPagoClase,
 } from '@/lib/billing/pago-de-clase';
 import { quienPaga } from '@/lib/billing/clave-checkout-embebido';
-import { claveMatriculaDePagoClase, plazaDePICancelado } from '@/lib/billing/cupo-matricula-abandonado';
+import { claveMatriculaDePagoClase, plazaDePICancelado, plazaDeSesionCaducada } from '@/lib/billing/cupo-matricula-abandonado';
 import { liberarCupoMatriculaUnaVez } from '@/lib/billing/matricula-online';
 import { liberarPlazaPorRef } from '@/lib/opening/cupo';
 import { CODIGO_PAGO_EN_CURSO } from '@/lib/billing/pago-en-curso';
@@ -29,8 +29,9 @@ export type PreparacionPagoClase =
   | { tipo: 'crear'; fila: FilaPagoClase }
   | { tipo: 'recrear'; fila: FilaPagoClase }
   | { tipo: 'reutilizar'; fila: FilaPagoClase; pi: Stripe.PaymentIntent }
-  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string; pi?: string }
+  | RechazoPagoClase
   | { tipo: 'sin-tabla' };
+type RechazoPagoClase = { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string; pi?: string };
 
 function sinTabla(e: { code?: string } | null | undefined): boolean {
   return esTablaQueFalta(e);
@@ -49,6 +50,36 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
   abandona?: boolean;
   ahora?: Date;
 }): Promise<PreparacionPagoClase> {
+  return resolverPagoVivo(admin, stripe, stripeAccount, p) as Promise<PreparacionPagoClase>;
+}
+
+/** La página de Stripe que acabamos de caducar: lo que retenía vuelve, con las claves del conciliador (una sola vez). */
+export async function soltarLoDeLaPaginaCaducada(admin: SupabaseClient, studioId: string, pagina: Stripe.Checkout.Session): Promise<void> {
+  await liberarPlazaPorRef(admin, pagina.id);
+  const matricula = plazaDeSesionCaducada({ ...pagina, status: 'expired' });
+  if (matricula) await liberarCupoMatriculaUnaVez(admin, matricula.clave, matricula.planId, studioId).catch(() => { /* la devuelve el conciliador */ });
+}
+
+/**
+ * Va a abrirse el cobro de esta clase por OTRO canal (la página de Stripe, con Bizum): el que tenga vivo aquí se cierra
+ * antes, con la regla de `prepararPagoDeClase` cuando el contenido cambia (ya pagado, a medias o sin poder saberlo: no).
+ * `null`: ya no queda ninguno que se pueda pagar.
+ */
+export async function cerrarPagoDeClaseVivo(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
+  studioId: string; socioId: string | null; email: string | null; sesionId: string; abandona?: boolean;
+}): Promise<RechazoPagoClase | null> {
+  const r = await resolverPagoVivo(admin, stripe, stripeAccount, {
+    ...p, soloCerrar: true, terminosHash: null, plazaComprobadaEn: new Date(),
+    // Otra vía nunca es el mismo contenido que una fila de tarjeta: no hay nada que reutilizar.
+    contenido: { planId: '', codigoDescuentoId: null, spotId: null, importeCentimos: 0, via: 'cs' },
+  });
+  return r.tipo === 'rechazo' ? r : null;
+}
+
+async function resolverPagoVivo(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: Parameters<typeof prepararPagoDeClase>[3] & {
+  /** No se abre otro: basta con que no quede ninguno vivo. */
+  soloCerrar?: boolean;
+}): Promise<PreparacionPagoClase | { tipo: 'libre' }> {
   const pagador = quienPaga(p.socioId, p.email);
   const ahora = p.ahora ?? new Date();
 
@@ -114,6 +145,7 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
         break;
     }
 
+    if (p.soloCerrar) return { tipo: 'libre' };
     // Crear: la fila nueva, sin cobro todavía. El índice único hace que dos peticiones a
     // la vez no puedan crear dos: la segunda choca (23505) y vuelve a leer.
     const id = `pc-${globalThis.crypto.randomUUID()}`;
@@ -197,9 +229,8 @@ async function cerrarPagoAnterior(
       cancelado = conocido;
     } else {
       try {
-        cancelado = await stripe.paymentIntents.cancel(fila.payment_intent_id, { cancellation_reason: 'requested_by_customer' }, {
-          stripeAccount, idempotencyKey: `pago-clase-cancelar-${fila.payment_intent_id}`,
-        });
+        // Sin clave fija, por lo mismo que `abandonarPagoDeClase`: un fallo pasajero de Stripe se repetiría 24 h.
+        cancelado = await stripe.paymentIntents.cancel(fila.payment_intent_id, { cancellation_reason: 'requested_by_customer' }, { stripeAccount });
       } catch {
         try { cancelado = await stripe.paymentIntents.retrieve(fila.payment_intent_id, undefined, { stripeAccount }); } catch { cancelado = null; }
       }

@@ -316,6 +316,8 @@ export function HojaPagarYReservar({
   const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean, pagoAnterior?: string, abandona?: boolean): Promise<InicioPagoClase | null> => {
     const pedir = () => iniciarPagoDeClase({
       studioId, planId: op.planId, socioId, sesionId: espera ? null : clase.id, spotId: espera ? null : spotId,
+      // Para que el servidor cierre antes lo que empezó para esta espera, aunque la hoja ya no lo recuerde.
+      ...(espera ? { esperaDe: clase.id } : {}),
       codigoDescuento: op.tipo !== 'prueba' && codigoDicho ? codigo : null,
       aceptaCondiciones: textosLegales ? acepta : true, pagoAnterior, abandona,
     });

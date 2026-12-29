@@ -75,7 +75,7 @@ import { vidaDelCobroDeLaCajaEnElRecibo } from '@/lib/pos/cobro-del-estudio';
 import { MENSAJE_PAGO_ONLINE_CON_COBRO_DE_LA_CAJA } from '@/lib/pos/referencia-cobro-recibo';
 import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
+import { cerrarPaginaDeStripeAnterior, cerrarTarjetaAntesDeOtroCanal, revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
@@ -193,6 +193,8 @@ export async function POST(req: NextRequest) {
     /** El cobro con tarjeta que la pantalla ya había empezado para esta clase (client_secret), y si lo deja por este. */
     pagoAnterior?: string | null;
     abandonaPagoAnterior?: boolean;
+    /** La página de Stripe que esta pantalla abrió antes para la misma compra (`cs_…`). */
+    paginaDeStripeAnterior?: string | null;
     /**
      * Pago abierto desde un enlace de WhatsApp (`/whatsapp/pagar/<token>`): el token ata la compra a UNA alumna, UNA clase y UNA
      * tarifa. Sustituye a la sesión de la alumna como prueba de quién es; estudio, clase y plan salen del enlace (si el body trae
@@ -250,6 +252,9 @@ export async function POST(req: NextRequest) {
   // Probó con tarjeta en esta pantalla y ahora paga con Bizum: si aquel cobro se hizo, o no se sabe, no se abre otro.
   const enPantalla = body.reciboId ? null : await revisarPagoEnPantalla(admin, stripe, body);
   if (enPantalla) return conCorsWidget(req, NextResponse.json(enPantalla.cuerpo, { status: enPantalla.status }));
+  // Y si ya había abierto esta misma página de Stripe y volvió: aquella se cierra antes de abrir otra.
+  const paginaAnterior = body.reciboId ? null : await cerrarPaginaDeStripeAnterior(admin, stripe, body);
+  if (paginaAnterior) return conCorsWidget(req, NextResponse.json(paginaAnterior.cuerpo, { status: paginaAnterior.status }));
 
   // Con el modo de prueba activado, por aquí no sale dinero real.
   const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
@@ -1040,7 +1045,8 @@ export async function POST(req: NextRequest) {
   const peticionCheckout: PeticionCheckout = { modo: incrustado ? 'incrustado' : 'hospedado', pagadorVerificado: !!body.reciboId && pagadorVerificado };
   // Lo que se devuelve de una sesión: el enlace, o lo que monta la app.
   const responderSesion = (sesion: Stripe.Checkout.Session) => {
-    if (!incrustado) return conCorsWidget(req, NextResponse.json({ url: sesion.url }));
+    // `paginaDeStripe`: la pantalla lo guarda y, si vuelve y paga de otra forma, demuestra que esta página es suya.
+    if (!incrustado) return conCorsWidget(req, NextResponse.json({ url: sesion.url, ...(body.reciboId ? {} : { paginaDeStripe: sesion.id }) }));
     const r = respuestaIncrustada(sesion);
     return conCorsWidget(req, r
       ? NextResponse.json(r)
@@ -1098,6 +1104,18 @@ export async function POST(req: NextRequest) {
         }
         sesionLeidaMuerta = true;
       }
+    }
+  }
+
+  // Esta sesión es OTRO cobro para la misma compra. El de tarjeta que tenga abierto (rechazado, o a medias en su banco) se
+  // cierra antes: si no, se podrían completar los dos. No antes de aquí: lo que se rechaza arriba la deja con el suyo intacto.
+  if (!body.reciboId) {
+    const tarjeta = await cerrarTarjetaAntesDeOtroCanal(admin, stripe, studio.stripe_account_id, body, { socioId, email: socioEmail });
+    if (tarjeta) {
+      if (cupoMatriculaReservado) {
+        await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+      }
+      return conCorsWidget(req, NextResponse.json(tarjeta.cuerpo, { status: tarjeta.status }));
     }
   }
 

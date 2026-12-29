@@ -218,14 +218,15 @@ export function HojaCompra({ textosLegales,
     if (!plan || estado.fase !== 'pagando') return;
     // Si la hoja ya ha dicho que el código no entra, no viaja. Si solo no se pudo comprobar, viaja y decide el servidor.
     const r = await comprarConBizum(studioId, plan.id, socioId, socioEmail, codigoQueViaja(codigo, codigoDicho), acepta,
-      bizumCambiado?.centimos ?? Math.round(estado.total * 100));
+      bizumCambiado?.centimos ?? Math.round(estado.total * 100), estado.clientSecret);
     if (r.ok) return;
+    if (r.yaPagado) { await confirmarEntrega(estado.clientSecret, true); return; }
     if (r.totalCentimos !== undefined) {
       setBizumCambiado({ centimos: r.totalCentimos, texto: avisoTotalBizum(r.totalCentimos) });
       return;
     }
     setEstado({ fase: 'error', mensaje: r.error });
-  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado, acepta]);
+  }, [plan, studioId, socioId, socioEmail, codigo, codigoDicho, estado, bizumCambiado, acepta, confirmarEntrega]);
 
   if (!plan) return null;
 

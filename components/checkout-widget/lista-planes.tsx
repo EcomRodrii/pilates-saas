@@ -42,7 +42,7 @@ export function ListaPlanes({
   /** Lo que hay que aceptar antes de comprar. `null` = el estudio no ha mandado textos. */
   textosLegales: TextosLegales | null;
   onCrearIntento: (plan: PlanTarifa, pagoAnterior: string | undefined, aceptaCondiciones: boolean) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
-  onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
+  onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean, pagoAnterior: string) => Promise<ResultadoEscritura | undefined>;
   /** Apuntarse a la espera de una cuota completa. */
   onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
   onCerrar: () => void;
@@ -104,6 +104,15 @@ export function ListaPlanes({
     setEstado({ fase: 'pagando', plan, clientSecret, total: typeof total === 'number' && Number.isFinite(total) ? total : undefined, cuotaFrase: typeof cuotaFrase === 'string' ? cuotaFrase : null });
   }
 
+  // Si sale bien, la página se va a Stripe. Si no, hay que decir por qué: puede ser que el pago con tarjeta ya esté hecho.
+  async function pagarConBizum(plan: PlanTarifa, clientSecret: string) {
+    const r = await onBizum(plan, acepta, clientSecret);
+    if (!r || r.ok) return;
+    cobroCerrado.current = { planId: plan.id, clientSecret };
+    setError({ planId: plan.id, texto: r.error || 'No se ha podido iniciar el pago.' });
+    setEstado({ fase: 'lista' });
+  }
+
   if (estado.fase === 'exito') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: sans, textAlign: 'center', padding: '12px 0' }}>
@@ -135,7 +144,7 @@ export function ListaPlanes({
           setError({ planId: estado.plan.id, texto: 'El pago anterior se cerró antes de terminar, quizá porque empezaste otro en otra pantalla, y con él no se te ha cobrado nada. Si llegaste a pagar en la otra, no pagues aquí: revisa antes tus bonos y planes.' });
           setEstado({ fase: 'lista' });
         }}
-        onBizum={bizumPermitidoPara(estado.plan.tipo) ? () => onBizum(estado.plan, acepta) : undefined}
+        onBizum={bizumPermitidoPara(estado.plan.tipo) ? () => void pagarConBizum(estado.plan, estado.clientSecret) : undefined}
         onCerrar={() => setEstado({ fase: 'lista' })}
         origenTentare={origenTentare}
       />

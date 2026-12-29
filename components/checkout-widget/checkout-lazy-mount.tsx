@@ -47,7 +47,8 @@ export interface PropsListaPlanesLazy {
   textosLegales: TextosLegales | null;
   /** La aceptación, al final: un `widget.js` anterior aún en caché sigue recibiendo su `pagoAnterior` donde lo espera. */
   onCrearIntento: (plan: PlanTarifa, pagoAnterior: string | undefined, aceptaCondiciones: boolean) => Promise<(ResultadoEscritura & { datos?: unknown; codigo?: string }) | undefined>;
-  onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean) => void;
+  /** `pagoAnterior`: el cobro con tarjeta que hay en pantalla, para cerrarlo antes. Al final, por el mismo motivo. */
+  onBizum: (plan: PlanTarifa, aceptaCondiciones: boolean, pagoAnterior: string) => Promise<ResultadoEscritura | undefined>;
   onCerrar: () => void;
   onAvisar?: (plan: PlanTarifa) => Promise<ResultadoEspera>;
   onComprado?: () => void;
