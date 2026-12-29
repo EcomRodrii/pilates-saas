@@ -205,6 +205,13 @@ export function ListaClase() {
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
+      {/* Arriba, antes de la lista: con muchos apuntados quedaba fuera de la pantalla y parecía que no existía. */}
+      {puedeMover && (
+        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
+          <Pencil aria-hidden size={18} />
+          Editar clase
+        </button>
+      )}
       {equipo && (tramo === 'en-curso' || tramo === 'finalizada') && (
         <p className="gm-aviso" role="status" data-testid="clase-sin-cambios">
           {tramo === 'finalizada' ? 'Esta clase ya ha terminado; no se puede cambiar.' : 'Esta clase ya ha empezado; no se puede cambiar.'}
@@ -336,12 +343,6 @@ export function ListaClase() {
         <AnadirPersona sesionId={sesionId} alApuntar={(texto) => { setHecho({ texto, error: false }); void refrescar(); }} />
       )}
 
-      {puedeMover && (
-        <button type="button" className="gm-boton-secundario gm-ancho" aria-haspopup="dialog" onClick={() => setEditar(true)}>
-          <Pencil aria-hidden size={18} />
-          Editar clase
-        </button>
-      )}
       {puedeAvisarBaja && (
         <div className="gm-accion-clase">
           <button type="button" className="gm-boton-secundario" data-peligro disabled={avisando} aria-haspopup="dialog" onClick={() => setNoPuedo(true)}>
