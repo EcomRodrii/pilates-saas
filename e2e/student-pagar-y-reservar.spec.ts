@@ -780,6 +780,88 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await expect(continuar(page)).toBeEnabled();
   });
 
+  const sinReserva = async (page: Page) => {
+    await expect(page.getByTestId('reserva-pagada-confirmada')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Reservada/ })).toHaveCount(0);
+  };
+  const secretos = (page: Page) => page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_SECRETOS?: string[] }).__TENTARE_CONFIRM_SECRETOS ?? []);
+
+  test('⚠️ 3DS rechazado: sin ✓, y reintentar paga el MISMO cobro', async ({ page }) => {
+    const c = await montar(page, { confirm: '3ds-rechazado' });
+    await abrirPago(page);
+    await pagar(page);
+    await expect(page.getByTestId('fallo-pago')).toBeVisible({ timeout: 15_000 });
+    await sinReserva(page);
+    expect(c.estado, 'no se pregunta por una plaza que no se ha pagado').toHaveLength(0);
+    await boton(page).click();
+    await expect.poll(() => confirmLlamadas(page)).toBe(2);
+    expect(await secretos(page)).toEqual([`${PI}_secret_x`, `${PI}_secret_x`]);
+    await sinReserva(page);
+  });
+
+  test('⚠️ 3DS abandonado: sin ✓, y al volver a pulsar retoma ese cobro aunque el servidor diga «pago a medias»', async ({ page }) => {
+    const c = await montar(page, {
+      confirm: '3ds-abandonado',
+      checkout: (n) => (n === 1
+        ? { body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0 } }
+        : { status: 409, body: { error: 'Tienes un pago a medias.', codigo: 'pago-a-medias' } }),
+    });
+    await abrirPago(page);
+    await pagar(page);
+    await expect(page.getByTestId('fallo-pago')).toContainText('El pago no se ha completado. No te hemos cobrado nada.', { timeout: 15_000 });
+    await sinReserva(page);
+    await page.evaluate(() => { (window as unknown as { __TENTARE_PI_ESTADO: string }).__TENTARE_PI_ESTADO = 'requires_action'; });
+    await boton(page).click();
+    await expect.poll(() => confirmLlamadas(page)).toBe(2);
+    expect(await secretos(page)).toEqual([`${PI}_secret_x`, `${PI}_secret_x`]);
+    expect(c.checkout).toHaveLength(2);
+    expect(c.estado).toHaveLength(0);
+    await sinReserva(page);
+  });
+
+  for (const [tipo, cuerpo] of [
+    ['compensada', { estado: 'compensada', compensacion: { motivo: 'SIN_PLAZA', enEspera: false, posicion: null, bono: null, estudioAvisado: true } }],
+    ['fallida', { estado: 'fallida' }],
+  ] as const) {
+    test(`⚠️ pago hecho pero sin plaza (${tipo}): lo dice, sin ✓ y sin prometer una devolución`, async ({ page }) => {
+      await montar(page, { estado: () => ({ body: cuerpo }) });
+      await abrirPago(page);
+      await pagar(page);
+      await adelantar(page, 1);
+      const aviso = page.getByTestId(`pago-clase-${tipo}`);
+      await expect(aviso).toContainText('Pago hecho, pero sin plaza', { timeout: 20_000 });
+      await sinReserva(page);
+      await expect(page.getByRole('dialog')).not.toContainText(/devolv|devoluci|reembols/i);
+      expect(await confirmLlamadas(page)).toBe(1);
+    });
+  }
+
+  test('Android con solo Google Pay: se ofrece y se nombra, y puede volver a la tarjeta sin cobrar', async ({ browser }) => {
+    const info = test.info().project.use;
+    const contexto = await browser.newContext({
+      baseURL: info.baseURL, viewport: { width: 390, height: 844 }, serviceWorkers: 'block',
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+    });
+    const page = await contexto.newPage();
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_SOLO_GOOGLE: true }); });
+    const c = await montar(page);
+    await abrirPago(page);
+    await page.getByRole('button', { name: 'Google Pay', exact: true }).click({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Apple Pay', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('cartera-elegida')).toHaveText('Pagas con Google Pay en el último paso, sin escribir la tarjeta.');
+    await alResumen(page);
+    const resumen = page.getByTestId('metodo-resumen');
+    await expect(resumen).toContainText('Google Pay');
+    await expect(page.getByTestId('pago-expres')).toBeVisible();
+    await resumen.getByRole('button', { name: 'Cambiar método de pago' }).click();
+    await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+    await alResumen(page);
+    await expect(resumen).toContainText('Tarjeta añadida');
+    await expect(boton(page)).toBeEnabled();
+    expect(c.checkout).toHaveLength(0);
+    await contexto.close();
+  });
+
   test('⚠️ se pierde la respuesta del pago y vuelve a pulsar: se pregunta por el cobro anterior, nunca otro', async ({ page }) => {
     const c = await montar(page, { confirm: 'reject' });
     await abrirPago(page);
