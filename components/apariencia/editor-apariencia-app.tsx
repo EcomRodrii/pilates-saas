@@ -50,19 +50,19 @@ export function ColorPropio({ etiqueta, valor, app, onChange, boton = false, onT
   // Contra el mismo color pasado por HSL: así un redondeo no cuenta como ajuste.
   const hsl = HEX.test(valor) ? hexToHsl(valor) : null;
   const nuevoBoton = boton && app.botonContraste === 'texto';
-  const fiel = !boton && app.acentoContraste === 'texto';
   const corregido = !nuevoBoton && !!hsl && colorCorregido(valor, app).accent !== hslToHex(hsl);
-  const enTextos = corregido ? (fiel ? acentoElegidoFiel(valor, app) : colorCorregido(valor, app)).accent : '';
+  const enTextos = corregido ? (boton ? colorCorregido(valor, app) : acentoElegidoFiel(valor, app)).accent : '';
+  const relleno = !boton && corregido && acentoElegidoFiel(valor, app).accentSoft === valor;
   return (
     <>
       <CampoColor etiqueta={etiqueta} valor={valor} onChange={onChange} />
       {!HEX.test(valor) && <p role="alert" className="text-sm text-destructive">Escríbelo como #RRGGBB: seis cifras, por ejemplo #7C3AED.</p>}
       {corregido && <p className="text-[12px] leading-relaxed text-muted-foreground">
-        {fiel && acentoElegidoFiel(valor, app).accentSoft === valor
+        {relleno
           ? `Los rellenos van en ${valor}. Como es claro, los textos y enlaces usan ${enTextos} para que se lean.`
           : `Se mostrará como ${enTextos} para mantener el contraste. El valor elegido se conserva al guardar.`}
       </p>}
-      {corregido && !fiel && onTalCual && <button type="button" className="min-h-9 rounded-lg border border-input px-3 text-[12px] font-medium hover:bg-muted" onClick={onTalCual}>Usar {valor} tal cual</button>}
+      {corregido && boton && onTalCual && <button type="button" className="min-h-9 rounded-lg border border-input px-3 text-[12px] font-medium hover:bg-muted" onClick={onTalCual}>Usar {valor} tal cual</button>}
       {nuevoBoton && hsl && <p className="text-[12px] text-muted-foreground">Se conserva el fondo {valor}. Texto {colorDelBoton(null, app)?.accentForeground} para que se lea.</p>}
     </>
   );

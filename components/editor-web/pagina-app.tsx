@@ -222,7 +222,7 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             {b.app.acento !== undefined && b.app.boton !== 'marca' && (
               <div role="note" className="space-y-2 rounded-lg border border-border bg-muted p-3 text-[12.5px]">
                 <p>Ahora mismo este color no se ve en tu app: el botón principal y los detalles van aparte.</p>
-                <button type="button" className="min-h-9 rounded-lg border border-input bg-card px-3 font-medium" onClick={() => setApp({ boton: 'marca', botonColor: undefined, botonContraste: undefined, acento: undefined, acentoContraste: undefined })}>
+                <button type="button" className="min-h-9 rounded-lg border border-input bg-card px-3 font-medium" onClick={() => setApp({ boton: 'marca', botonColor: undefined, botonContraste: undefined, acento: undefined })}>
                   Usar este color en toda la app
                 </button>
               </div>
@@ -242,10 +242,10 @@ export function PaginaApp({ slug, onPagina }: PropsPagina) {
             <Segmentado
               etiqueta="Color de los detalles" valor={b.app.acento === undefined ? 'marca' : 'propio'}
               opciones={[{ valor: 'marca', texto: 'En tu color' }, { valor: 'propio', texto: 'Otro' }]}
-              onChange={(v) => setApp(v === 'propio' ? { acento: b.app.acento ?? b.primary, acentoContraste: 'texto' } : { acento: undefined, acentoContraste: undefined })}
+              onChange={(v) => setApp({ acento: v === 'propio' ? b.app.acento ?? b.primary : undefined })}
             />
             {b.app.acento !== undefined && (
-              <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento, acentoContraste: 'texto' }, 'acento')} onTalCual={() => setApp({ acentoContraste: 'texto' })} />
+              <ColorPropio etiqueta="Color de los detalles de tu app" valor={b.app.acento} app={b.app} onChange={(acento) => setApp({ acento }, 'acento')} />
             )}
             <div className="space-y-2 border-t border-border pt-3">
               <p className="text-[12.5px] text-muted-foreground">{TEXTO_SECUNDARIO}</p>

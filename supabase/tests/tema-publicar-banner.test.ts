@@ -55,8 +55,8 @@ test('el banner publicado queda guardado, con la marca intacta y sin tocar otro 
 
     assert.equal((await fila(otro.studioId)).publicado.appBanner, undefined, 'el otro estudio no cambia');
 
-    // El color de detalles elegido se guarda con su señal y solo en su estudio.
-    const appAlumna = { ...MARCA.appAlumna, estilo: 'rubor' as const, tipografia: 'serena' as const, marca: 'fiel' as const, boton: 'marca' as const, encuadre: 'arriba' as const, acento: '#ffdbe5', acentoContraste: 'texto' as const };
+    // El color de detalles se guarda tal cual lo eligió (la app lo calcula al pintar) y solo en su estudio.
+    const appAlumna = { ...MARCA.appAlumna, estilo: 'rubor' as const, tipografia: 'serena' as const, marca: 'fiel' as const, boton: 'marca' as const, encuadre: 'arriba' as const, acento: '#ffdbe5' };
     assert.ok((await publicarCamposTheme(uno.studioId, { appAlumna }, { conoceBotonContraste: true })).ok);
     assert.deepEqual((await getThemePublicado(uno.studioId)).appAlumna, appAlumna);
     assert.deepEqual((await fila(otro.studioId)).publicado.appAlumna, MARCA.appAlumna, 'el otro estudio conserva la suya');

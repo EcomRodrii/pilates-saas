@@ -10,7 +10,7 @@ export function borradorDe(t: ThemeConfig): Borrador {
 }
 
 export const mismaApp = (a: AparienciaApp, b: AparienciaApp) =>
-  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor && a.botonContraste === b.botonContraste && a.acentoContraste === b.acentoContraste;
+  a.estilo === b.estilo && a.tipografia === b.tipografia && a.marca === b.marca && a.boton === b.boton && a.encuadre === b.encuadre && a.acento === b.acento && a.botonColor === b.botonColor && a.botonContraste === b.botonContraste;
 
 /** Únicamente los campos de App que el usuario ha cambiado. */
 export function camposApp(publicado: ThemeConfig, b: Borrador) {

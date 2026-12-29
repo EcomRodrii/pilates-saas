@@ -422,7 +422,6 @@ export const appAlumnaSchema = z.object({
   acento: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   botonColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   botonContraste: z.literal('texto').optional(),
-  acentoContraste: z.literal('texto').optional(),
 }).strict();
 export type AppAlumna = z.infer<typeof appAlumnaSchema>;
 

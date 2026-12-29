@@ -52,12 +52,9 @@ export const MENSAJE_PESTANA_ANTIGUA =
  * guardado nada distingue «quería ese tono exacto» de «aceptó el ajuste» que el editor le anunciaba.
  */
 export function conservarBotonElegido<T extends AppAlumna | undefined>(publicada: AppAlumna | undefined, enviada: T): T | AppAlumna | null {
-  // La misma pestaña antigua tampoco conoce `acentoContraste`: con el mismo color de detalles, se conserva.
-  const conDetalles: T | AppAlumna = publicada?.acentoContraste === 'texto' && enviada && enviada.acento?.toLowerCase() === publicada.acento?.toLowerCase()
-    ? { ...(enviada as AppAlumna), acentoContraste: 'texto' } : enviada;
-  if (publicada?.boton !== 'propio' || publicada.botonContraste !== 'texto' || enviada?.botonContraste === 'texto') return conDetalles;
+  if (publicada?.boton !== 'propio' || publicada.botonContraste !== 'texto' || enviada?.botonContraste === 'texto') return enviada;
   const mismoBoton = enviada?.boton === 'propio' && enviada.botonColor?.toLowerCase() === publicada.botonColor?.toLowerCase();
-  return mismoBoton ? { ...(conDetalles as AppAlumna), botonContraste: 'texto' } : null;
+  return mismoBoton ? { ...enviada, botonContraste: 'texto' } : null;
 }
 
 /**
