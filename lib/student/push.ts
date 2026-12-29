@@ -257,7 +257,7 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId);
     return;
   }
-  if (!pushSoportado() || estadoPermiso() !== 'granted' || avisosApagadosAposta(slug)) return;
+  if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
   const antes = antesDelAlta('alumna');
   try {
@@ -269,14 +269,16 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     // Antes de mirar la marca diaria: al cambiar de cuenta no se espera a mañana.
     // La de este estudio sin dueño apuntado se reasigna abajo; las de otros
     // estudios que no sean suyas se anulan.
-    if (usuario) await soltarLoAjeno(usuario, auth, (await reg?.pushManager.getSubscription())?.endpoint);
-    if (!reg || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
+    // Con los avisos apagados no se va a renovar, pero lo de otra cuenta se suelta igual.
+    const apagados = avisosApagadosAposta(slug);
+    if (usuario) await soltarLoAjeno(usuario, auth, apagados ? undefined : (await reg?.pushManager.getSubscription())?.endpoint);
+    if (!reg || apagados || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
     // Sin suscripción NO se rehace: con el permiso concedido, eso es que ella
     // apagó los avisos de este dispositivo, y volver a suscribirla sería
     // desobedecerla.
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    const teniaAqui = duenoDe(reg) === usuario || soltadaPor(reg) === usuario;
+    const teniaAqui = !!usuario && (duenoDe(reg) === usuario || soltadaPor(reg) === usuario);
     const enServidor = teniaAqui || await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth);
     if (enServidor !== true) {
       // Sin dueño apuntado y el servidor dice que no es suya: puede ser de la cuenta anterior. Sin respuesta, no se toca.

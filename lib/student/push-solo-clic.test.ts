@@ -97,3 +97,20 @@ test('los apagó ella: aunque el navegador siga suscrito, abrir la app no los en
   await renovarSuscripcionPush('e1', 'centro');
   assert.equal(altas(), 0);
 });
+
+test('con los avisos apagados, lo que quedó de otra cuenta se anula igual', async () => {
+  empezar(true);
+  guardado.set('tentare:avisos-apagados:centro', '1');
+  guardado.set(DUENO, 'otra');
+  Object.assign(globalThis, { token: jwt('luz') });
+  await renovarSuscripcionPush('e1', 'centro');
+  assert.equal(anuladas, 1);
+  assert.equal(altas(), 0);
+});
+
+test('sin poder saber quién ha entrado, no se apunta nada', async () => {
+  empezar(false);
+  Object.assign(globalThis, { token: 'ilegible' });
+  await renovarSuscripcionPush('e1', 'centro');
+  assert.equal(altas(), 0);
+});
