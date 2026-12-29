@@ -333,6 +333,7 @@ test.describe('al volver a abrirla', () => {
     contestar((r) => r.fallback());
     await expect(qr).toBeChecked();
     await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain('"qrAcceso":true');
+    await page.goto('/manager/hoy');
     await expect(page.getByRole('link', { name: 'Escanear QR' })).toBeVisible();
   });
 
