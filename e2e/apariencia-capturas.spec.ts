@@ -122,7 +122,13 @@ test.describe('editor', () => {
       await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
 
       const foto = (nombre: string) => page.screenshot({ path: `${process.env.CAPTURAS}/editor-${modo}-${nombre}.png` });
-      const seccion = (nombre: string) => page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true }).click();
+      // La foto se hace con el panel de la sección ya puesto, no en el instante del clic.
+      const seccion = async (nombre: string) => {
+        const boton = page.getByRole('navigation', { name: 'Secciones de tu app' }).getByRole('button', { name: nombre, exact: true });
+        await boton.click();
+        await expect(boton).toHaveAttribute('aria-current', 'page');
+        await page.waitForTimeout(800);
+      };
       const editor = page.locator('[data-testid="editor-web"]:not([aria-hidden="true"])');
       const guardar = editor.getByRole('button', { name: 'Guardar', exact: true });
       const marco = page.frameLocator('iframe[title="Vista previa de la app de tus clientes"]');
