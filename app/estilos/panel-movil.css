@@ -216,6 +216,9 @@
       scrollbar-width: none !important;
     }
     .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) > button {
+      /* También las que hoy solo salen en ancho (la semana de Informes): la fila se desliza, así que caben. */
+      display: inline-flex !important;
+      align-items: center !important;
       flex: 0 0 auto !important;
       height: 2.5rem !important;
       min-height: 2.5rem !important;
