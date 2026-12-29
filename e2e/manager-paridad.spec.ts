@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { cabeDeLado, clase, montar, UA_IPHONE } from './manager-sembrado';
 import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 
@@ -59,10 +59,10 @@ test('la clase de una serie ofrece editar la serie y lleva a su formulario', asy
   await expect(page).toHaveURL(/\/calendario\?sesion=c-futura&completo=1&editar=1/);
 });
 
-for (const [fila, mas, destino] of [
-  ['Horario', 'Todas las opciones del horario', /\/configuracion\?tab=estudio#horario/],
-  ['Salas', 'Todas las opciones de salas', /\/configuracion\?tab=estudio&abrir=salas/],
-  ['Cerrar el centro', 'Todas las opciones de cierres', /\/configuracion\?tab=estudio#cerrar-el-centro/],
+for (const [fila, mas, destino, contenido] of [
+  ['Horario', 'Todas las opciones del horario', /\/configuracion\?tab=estudio#horario/, (p: Page) => p.getByLabel(/^Abre el lunes$/i)],
+  ['Salas', 'Todas las opciones de salas', /\/configuracion\?tab=estudio&abrir=salas/, (p: Page) => p.getByRole('button', { name: 'Editar sala' })],
+  ['Cerrar el centro', 'Todas las opciones de cierres', /\/configuracion\?tab=estudio#cerrar-el-centro/, (p: Page) => p.getByText('Hasta (incluido)')],
 ] as const) {
   test(`Ajustes → ${fila}: desde su hoja se llega a la configuración completa`, async ({ page }) => {
     await montarPanel(page);
@@ -71,6 +71,50 @@ for (const [fila, mas, destino] of [
     await page.getByRole('button', { name: fila, exact: true }).tap({ timeout: 60_000 });
     await page.getByRole('link', { name: mas }).tap({ timeout: 60_000 });
     await expect(page).toHaveURL(destino);
-    await expect(page.locator('[data-panel-contenido]')).toBeVisible({ timeout: 60_000 });
+    // No vale con que cargue el panel: tiene que verse lo de esa tarea.
+    await expect(contenido(page).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   });
 }
+
+test('Ajustes → Horario con cambios sin guardar: salir a la completa pregunta antes', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await page.goto('/configuracion');
+  await page.getByRole('button', { name: 'Horario', exact: true }).tap({ timeout: 60_000 });
+  const domingo = page.getByRole('switch', { name: 'Abierto el domingo' });
+  const antes = await domingo.getAttribute('aria-checked', { timeout: 60_000 });
+  await domingo.tap();
+  const mas = page.getByRole('link', { name: 'Todas las opciones del horario' });
+  await mas.tap();
+  const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
+  // Sigue en la hoja, con lo cambiado.
+  await expect(domingo).not.toHaveAttribute('aria-checked', antes!);
+  await expect(page).not.toHaveURL(/tab=estudio/);
+  await mas.tap();
+  await pregunta.getByRole('button', { name: 'Salir sin guardar' }).tap();
+  await expect(page).toHaveURL(/\/configuracion\?tab=estudio#horario/);
+});
+
+test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha completa', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  // Después de montar: registrado antes, ganaría el comodín del arnés.
+  await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ficha: {
+    id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
+    planes: [{ id: 'sus-2', nombre: 'Mensual ilimitado', saldo: '—', estado: 'ACTIVA', hasta: null }],
+  } }) }));
+  await page.goto('/manager/clientes/soc-2');
+  const bono = page.getByRole('link', { name: 'Gestionar bono o cuota' });
+  const completa = page.getByRole('link', { name: 'Ficha completa' });
+  await expect(completa).toBeVisible({ timeout: 60_000 });
+  await bono.tap();
+  await expect(page.getByTestId('gestion-bonos')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Atrás' }).tap();
+  await expect(completa).toBeVisible({ timeout: 60_000 });
+  await completa.tap();
+  await expect(page).toHaveURL(/\/clientas\/soc-2\?completo=1/);
+  await expect(page.locator('[data-panel-contenido]')).toBeVisible({ timeout: 60_000 });
+  await page.goBack();
+  await expect(bono).toBeVisible({ timeout: 60_000 });
+});

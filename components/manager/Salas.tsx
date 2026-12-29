@@ -12,7 +12,7 @@ import { clasesPorEncima, guardarSala, leerSalas, SIN_PERMISO_SALAS, textoClases
 import { useManager } from './contexto';
 import { FilaTexto, FormularioDeHoja, Grupo } from './formulario';
 
-export function Salas({ alGuardar }: { alGuardar: (texto: string | null) => void }) {
+export function Salas({ alGuardar, alEnsuciar }: { alGuardar: (texto: string | null) => void; alEnsuciar: (sucio: boolean) => void }) {
   const { studioId } = useManager().sesion;
   const { alCaducar } = useManager();
   const [salas, setSalas] = useState<SalaManager[] | null>(null);
@@ -33,7 +33,7 @@ export function Salas({ alGuardar }: { alGuardar: (texto: string | null) => void
     return () => { vivo = false; };
   }, [studioId, alCaducar, intento]);
 
-  if (elegida) return <FormSala sala={elegida} alGuardar={alGuardar} />;
+  if (elegida) return <FormSala sala={elegida} alGuardar={alGuardar} alEnsuciar={alEnsuciar} />;
   if (fallo) {
     return (
       <div className="gm-formulario">
@@ -43,7 +43,7 @@ export function Salas({ alGuardar }: { alGuardar: (texto: string | null) => void
     );
   }
   if (!salas) return <p className="gm-nota" role="status">Cargando…</p>;
-  if (salas.length === 0) return <p className="gm-nota">Aún no hay salas. Se crean desde el ordenador.</p>;
+  if (salas.length === 0) return <p className="gm-nota">Aún no hay salas. Se crean desde «Todas las opciones de salas».</p>;
   return (
     <ul className="gm-grupo" aria-label="Salas">
       {salas.map((s) => (
@@ -61,13 +61,15 @@ export function Salas({ alGuardar }: { alGuardar: (texto: string | null) => void
   );
 }
 
-function FormSala({ sala, alGuardar }: { sala: SalaManager; alGuardar: (texto: string | null) => void }) {
+function FormSala({ sala, alGuardar, alEnsuciar }: { sala: SalaManager; alGuardar: (texto: string | null) => void; alEnsuciar: (sucio: boolean) => void }) {
   const { studioId } = useManager().sesion;
   const inicial = { nombre: sala.nombre, plazas: String(sala.capacidad) };
   const [campos, setCampos] = useState(inicial);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const sucio = campos.nombre !== inicial.nombre || campos.plazas !== inicial.plazas;
+  useEffect(() => { alEnsuciar(sucio); }, [sucio, alEnsuciar]);
 
   const capacidad = Number(campos.plazas);
   const bloqueo = !campos.nombre.trim() ? 'Ponle un nombre a la sala.' : !(capacidad >= 1) ? 'En una sala cabe al menos 1 persona.' : null;
