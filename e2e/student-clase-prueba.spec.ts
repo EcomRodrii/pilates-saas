@@ -160,13 +160,13 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('⚠️ de pago con otra prueba a medio pagar (409 prueba-en-curso): lo dice, sin cobro, y las demás opciones siguen', async ({ page }) => {
     const c = await montar(page, {
       opciones: { body: { pagosOnline: true, plaza: { ok: true }, precioEspecial: false, opciones: [op(16), OP_SUELTA] } },
-      checkout: { status: 409, body: { codigo: 'prueba-en-curso', error: 'Ya tienes tu clase de prueba a medio pagar en otra clase. No te hemos cobrado nada.' } },
+      checkout: { status: 409, body: { codigo: 'prueba-en-curso', error: 'Ya tienes tu clase de prueba pagada o a medio pagar en otra clase, así que no hemos abierto otro pago.' } },
     });
     await abrirPago(page);
     await expect(page.locator('.reserva__precio')).toHaveText('16,00 €');
     await alResumen(page);
     await page.getByRole('dialog').getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
-    await expect(page.getByTestId('aviso-prueba')).toContainText('Ya tienes tu clase de prueba a medio pagar', { timeout: 20_000 });
+    await expect(page.getByTestId('aviso-prueba')).toContainText('Ya tienes tu clase de prueba pagada o a medio pagar', { timeout: 20_000 });
     expect(c.checkout.length).toBeGreaterThan(0);
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-prueba', sesionId: SESION_ID });
     expect(await confirmLlamadas(page)).toBe(0);

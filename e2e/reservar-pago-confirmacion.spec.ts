@@ -502,3 +502,120 @@ for (const sitioPerdido of [true, false]) {
     await expect(page.getByText(/el sitio que elegiste lo cogieron antes/)).toHaveCount(sitioPerdido ? 1 : 0);
   });
 }
+
+// ── Con un intento sin resolver, vuelve a «Tus datos» (o cierra) y continúa: es SU cobro, y el servidor lo mira antes de nada ──
+const PI = 'pi_3QeXaMPLe000000000000';
+const CONFIRMADA = { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T10:00:00' } };
+const json = (status: number, body: unknown) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/** Contesta a cada petición de cobro como el servidor: a quien demuestra tener ese cobro en pantalla, lo que ha pasado con él. */
+async function conElCobroDeAntes(page: Page, ruta: string, suCobro: { status: number; body: unknown }, sinDemostrarlo: { status: number; body: unknown }) {
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route(ruta, (r) => {
+    const b = r.request().postDataJSON() as Record<string, unknown>;
+    pedidos.push(b);
+    const c = b.pagoAnterior === CLIENT_SECRET ? suCobro : sinDemostrarlo;
+    return r.fulfill(json(c.status, c.body));
+  });
+  return pedidos;
+}
+/** Lo que contestaría sin saber que ese cobro es suyo: la clase la ha llenado su propia reserva. */
+const LLENA = { status: 409, body: { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.' } };
+const PAGADO = { status: 409, body: { codigo: 'pago-en-curso', pi: PI, error: 'Ya has pagado esta clase (o se está pagando). Estamos confirmando tu plaza: no vuelvas a pagar.' } };
+
+async function rellenarYContinuar(page: Page) {
+  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('checkbox', { name: /política de privacidad/i }).check();
+  await page.getByRole('button', { name: /Continuar al pago/ }).click();
+}
+
+for (const [caso, volver] of [
+  ['vuelve a «Tus datos»', async (page: Page) => { await page.getByRole('button', { name: 'Editar mis datos' }).click(); }],
+  ['cierra y vuelve a elegir la clase', async (page: Page) => {
+    await page.getByRole('button', { name: 'Editar mis datos' }).click();
+    await page.getByRole('button', { name: 'Volver a la clase' }).click();
+    await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  }],
+] as const) {
+  test(`⚠️ se cobró y se perdió la respuesta, ${caso} y continúa: queda pagada, nunca «no te hemos cobrado»`, async ({ page }) => {
+    await page.route('**/api/public/estado-pago**', (r) => r.fulfill(json(200, CONFIRMADA)));
+    await sinRespuesta(page);
+    const pedidos = await conElCobroDeAntes(page, '**/api/public/checkout-embebido', PAGADO, LLENA);
+    await volver(page);
+    await rellenarYContinuar(page);
+    await expect(page.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/no te hemos cobrado/i)).toHaveCount(0);
+    expect(await llamadasAStripe(page), 'no se cobra otra vez').toBe(1);
+    expect(pedidos).toHaveLength(1);
+  });
+}
+
+test('⚠️ no se sabe cómo quedó el pago anterior: al continuar no se abre otro ni se promete que no se ha cobrado', async ({ page }) => {
+  await sinRespuesta(page);
+  const error = 'No hemos podido comprobar cómo ha quedado el pago que ya habías empezado, así que no hemos abierto otro. Mira tu banco y vuelve a intentarlo en un momento.';
+  await conElCobroDeAntes(page, '**/api/public/checkout-embebido', { status: 503, body: { codigo: 'error', error } }, LLENA);
+  await page.getByRole('button', { name: 'Editar mis datos' }).click();
+  await rellenarYContinuar(page);
+  await expect(page.getByText(error)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/no te hemos cobrado/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Pagar / })).toHaveCount(0);
+  expect(await llamadasAStripe(page)).toBe(1);
+});
+
+test('⚠️ el pago hecho era con otro correo: se le dice, y al volver a elegir la clase paga la de la otra persona', async ({ page }) => {
+  await sinRespuesta(page);
+  const error = 'El pago que empezaste en esta pantalla, con otro correo, ya se ha hecho o se está haciendo.';
+  const pedidos = await conElCobroDeAntes(page, '**/api/public/checkout-embebido',
+    { status: 409, body: { codigo: 'pagado-con-otro-correo', error } }, { status: 200, body: { clientSecret: 'pi_3DeLaAmiga0001_secret_y', total: 18 } });
+  await page.getByRole('button', { name: 'Editar mis datos' }).click();
+  await page.getByPlaceholder('Email').fill('amiga@example.com');
+  // Mientras siga en esta pantalla, insistir tampoco abre otro cobro.
+  for (const n of [1, 2]) {
+    await rellenarYContinuar(page);
+    await expect.poll(() => pedidos.length).toBe(n);
+    await expect(page.getByText(error)).toBeVisible({ timeout: 15_000 });
+  }
+  await page.getByRole('button', { name: 'Volver a la clase' }).click();
+  await page.getByRole('button', { name: /Reformer a las 10:00/ }).click();
+  await rellenarYContinuar(page);
+  await expect(page.getByRole('button', { name: 'Pagar 18 € y reservar' })).toBeEnabled({ timeout: 20_000 });
+  expect(pedidos.map((p) => p.pagoAnterior ?? null)).toEqual([CLIENT_SECRET, CLIENT_SECRET, null]);
+});
+
+test('⚠️ dejó a medias la verificación de su banco y vuelve atrás: al continuar dice que lo deja y paga con otro cobro, sin esperar', async ({ page }) => {
+  const botonPagar = await pulsarPagar(page, 'succeeded', '', true);
+  await elBancoDira(page, 'card_error');
+  await botonPagar.click();
+  await expect(page.getByText(/Tu tarjeta no tiene fondos suficientes/)).toBeVisible({ timeout: 15_000 });
+  const pedidos: Record<string, unknown>[] = [];
+  await page.route('**/api/public/checkout-embebido', (r) => {
+    const b = r.request().postDataJSON() as Record<string, unknown>;
+    pedidos.push(b);
+    return r.fulfill(b.abandonaPagoAnterior === true
+      ? json(200, { clientSecret: 'pi_3OtroCobro000001_secret_y', total: 18 })
+      : json(409, { codigo: 'pago-a-medias', error: 'Tienes un pago de esta clase a medias (la verificación de tu banco).' }));
+  });
+  // Reintentar sin salir sigue siendo el MISMO cobro: ahí no lo deja.
+  await botonPagar.click();
+  await expect.poll(() => pedidos.length, { timeout: 15_000 }).toBe(1);
+  await expect.poll(() => llamadasAStripe(page)).toBe(2);
+  expect(pedidos[0]).toMatchObject({ pagoAnterior: CLIENT_SECRET });
+  expect(pedidos[0]).not.toHaveProperty('abandonaPagoAnterior');
+  await page.getByRole('button', { name: 'Editar mis datos' }).click();
+  await rellenarYContinuar(page);
+  await expect(page.getByRole('button', { name: 'Pagar 18 € y reservar' })).toBeEnabled({ timeout: 20_000 });
+  expect(pedidos).toHaveLength(2);
+  expect(pedidos[1]).toMatchObject({ pagoAnterior: CLIENT_SECRET, abandonaPagoAnterior: true });
+  await expect(page.getByText(/a medias/)).toHaveCount(0);
+});
+
+test('⚠️ se cobró con tarjeta, se perdió la respuesta y prueba con Bizum: no se abre otro cobro, queda pagada', async ({ page }) => {
+  await page.route('**/api/public/estado-pago**', (r) => r.fulfill(json(200, CONFIRMADA)));
+  await sinRespuesta(page);
+  const pedidos = await conElCobroDeAntes(page, '**/api/stripe/checkout', PAGADO, { status: 200, body: { url: '/segundo-cobro' } });
+  await page.getByRole('button', { name: /Bizum/ }).click();
+  await expect(page.getByText('¡Plaza confirmada!')).toBeVisible({ timeout: 30_000 });
+  expect(pedidos).toHaveLength(1);
+  expect(pedidos[0]).toMatchObject({ pagoAnterior: CLIENT_SECRET, abandonaPagoAnterior: true });
+  expect(page.url()).not.toContain('segundo-cobro');
+});

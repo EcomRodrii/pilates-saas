@@ -286,13 +286,13 @@ export function HojaPagarYReservar({
         });
         return;
       case 'faltan-preguntas':
-        setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. No te hemos cobrado nada.' });
+        setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. En este intento no te hemos cobrado nada.' });
         return;
       case 'dos-pasos':
         onSegundoPaso();
         return;
       case 'sesion':
-        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.', sesionCaducada: true });
+        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.', sesionCaducada: true });
         return;
       default:
         setEstado({ fase: 'error', mensaje: l.mensaje });
@@ -313,11 +313,11 @@ export function HojaPagarYReservar({
   }, [comprobar, studioId, clase.id]);
 
   // El cobro en el servidor (vuelve a comprobar la plaza). En la lista de espera, sin la clase: es la compra del bono.
-  const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean, pagoAnterior?: string): Promise<InicioPagoClase | null> => {
+  const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean, pagoAnterior?: string, abandona?: boolean): Promise<InicioPagoClase | null> => {
     const pedir = () => iniciarPagoDeClase({
       studioId, planId: op.planId, socioId, sesionId: espera ? null : clase.id, spotId: espera ? null : spotId,
       codigoDescuento: op.tipo !== 'prueba' && codigoDicho ? codigo : null,
-      aceptaCondiciones: textosLegales ? acepta : true, pagoAnterior,
+      aceptaCondiciones: textosLegales ? acepta : true, pagoAnterior, abandona,
     });
     let r = await pedir();
     // Otro intento suyo está creando el cobro (doble toque, otra pestaña): un segundo y otra vez.
@@ -374,6 +374,22 @@ export function HojaPagarYReservar({
     }
   }, [studioId, clase.id, spotId, plazaPerdida, otraPlaza, onSegundoPaso, onReservada]);
 
+  // El cobro de un toque anterior, mirado en Stripe: si se perdió la respuesta pudo hacerse, así que ningún «no te hemos
+  // cobrado» sale sin pasar por aquí. `corta`: está hecho (se sigue con él) o no se sabe.
+  const mirarElAnterior = async (): Promise<{ status?: string; corta?: Extract<CobroCreado, { ok: false }> }> => {
+    const previo = ultimoCobro.current;
+    if (!previo) return {};
+    const s = tarjeta.current?.stripe;
+    const status = s ? await estadoTrasError(s, previo.cobro.clientSecret, {}).catch(() => undefined) : undefined;
+    if (!status) return { corta: { ok: false, mensaje: 'No podemos comprobar tu pago anterior. Mira tus reservas antes de volver a pagar.' } };
+    if (status !== 'succeeded' && status !== 'processing') return { status };
+    const pi = piDeClientSecret(previo.cobro.clientSecret);
+    return {
+      status,
+      corta: { ok: false, mensaje: '', luego: () => { setCobrado(status === 'succeeded'); if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); } },
+    };
+  };
+
   // El cobro, para tarjeta y para Apple/Google Pay. Lo que no sea un cobro listo se cuenta en la pantalla; lo que la
   // cambia va en `luego`.
   const crearCobro = async (op: OpcionDeClase, opciones: OpcionDeClase[], espera?: Espera): Promise<CobroCreado> => {
@@ -385,16 +401,12 @@ export function HojaPagarYReservar({
     const previo = ultimoCobro.current;
     let cerrado: string | undefined;
     let aMedias: Extract<CobroCreado, { ok: true }> | null = null;
+    let elMismo = false;
     if (previo) {
-      const s = tarjeta.current?.stripe;
-      const visto = s ? await s.retrievePaymentIntent(previo.cobro.clientSecret).catch(() => null) : null;
-      if (!visto?.paymentIntent) return no('No podemos comprobar tu pago anterior. Mira tus reservas antes de volver a pagar.');
-      const { status } = visto.paymentIntent;
-      if (status === 'succeeded' || status === 'processing') {
-        const pi = piDeClientSecret(previo.cobro.clientSecret);
-        return no('', () => { setCobrado(status === 'succeeded'); if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); });
-      }
+      const { status, corta } = await mirarElAnterior();
+      if (corta) return corta;
       if (status !== 'canceled' && previo.clave === clave && !sinPlaza) {
+        elMismo = true;
         // El bono de la lista de espera no lleva clase que se pueda llenar: el mismo cobro.
         if (espera) return previo.cobro;
         // Tarjeta rechazada o sin confirmar: se vuelve a pasar por el servidor, que mira otra vez si la clase tiene sitio
@@ -407,10 +419,12 @@ export function HojaPagarYReservar({
     }
     // Con la hoja de Apple Pay abierta, el botón ya no manda: si le quitan el sitio ahí, no se cobra una plaza sin elegir.
     // Va después de mirar el cobro anterior: quien «le quita» el sitio puede ser su propia reserva, ya pagada.
-    if (sinPlaza) return no('Tu plaza se acaba de ocupar: elige otra. No te hemos cobrado nada.', () => setMarcar(true));
-    if (plazaPerdida && !espera) return no(`${SIN_MAS_PLAZAS} No te hemos cobrado nada.`, () => setPlaza(null));
-    const r = await pedirCobro(op, !!espera, cerrado);
-    if (!r) return no('No se ha completado el pago. No te hemos cobrado nada.');
+    if (sinPlaza) return no('Tu plaza se acaba de ocupar: elige otra. En este intento no te hemos cobrado nada.', () => setMarcar(true));
+    if (plazaPerdida && !espera) return no(`${SIN_MAS_PLAZAS} En este intento no te hemos cobrado nada.`, () => setPlaza(null));
+    // El mismo cobro a medias en su banco se retoma. Con otra plaza u otra opción, o en una hoja recién abierta (el de antes
+    // ya no se puede terminar desde aquí), lo deja: el servidor lo cancela antes de abrir otro, y no la hace esperar.
+    const r = await pedirCobro(op, !!espera, cerrado, !elMismo);
+    if (!r) return no('No se ha completado el pago. En este intento no te hemos cobrado nada.');
     switch (r.tipo) {
       case 'ok':
         if (r.motivoCodigo) {
@@ -444,12 +458,12 @@ export function HojaPagarYReservar({
           mensaje: r.mensaje, impago: r.codigo === 'impago',
         }));
       }
-      case 'preparandose': return no('Estamos preparando tu pago. Inténtalo en un momento: no se te ha cobrado nada.');
+      case 'preparandose': return no('Estamos preparando tu pago. Inténtalo en un momento: en este intento no se te ha cobrado nada.');
       case 'faltan-preguntas':
-        return no('', () => setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. No te hemos cobrado nada.' }));
+        return no('', () => setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. En este intento no te hemos cobrado nada.' }));
       case 'dos-pasos': return no('', onSegundoPaso);
       case 'sesion':
-        return no('', () => setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.', sesionCaducada: true }));
+        return no('', () => setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.', sesionCaducada: true }));
       default: return no(r.mensaje);
     }
   };
@@ -562,16 +576,22 @@ export function HojaPagarYReservar({
     if (!viva.current || seVa.current) { pulsado.current = false; return; }
     setPagandoTarjeta(true);
     setFallo(null);
-    // Hasta aquí no ha salido ningún cargo: si algo falla antes, se puede decir.
+    // En este toque no ha salido ningún cargo hasta confirmar: si algo falla antes se puede decir, mirando el de antes.
     let confirmando = false;
+    const contarElAnterior = async (): Promise<boolean> => {
+      const { corta } = await mirarElAnterior();
+      if (corta && viva.current) { setFallo(corta.mensaje || null); corta.luego?.(); }
+      return !!corta || !viva.current;
+    };
     try {
       t.elements.update({ amount: centimos });
       // Antes de crear nada: si la tarjeta está incompleta, el propio formulario lo marca.
       const { error: alRecoger } = await t.elements.submit();
       if (alRecoger) {
+        if (await contarElAnterior()) return;
         // Con Apple/Google Pay esto es cerrar su hoja sin pagar: el texto de Stripe habla de una tarjeta que no hay.
         setFallo(tarjetaPuesta?.cartera
-          ? `No se ha completado el pago con ${tarjetaPuesta.cartera}. No te hemos cobrado nada.`
+          ? `No se ha completado el pago con ${tarjetaPuesta.cartera}. En este intento no te hemos cobrado nada.`
           : textoParaElla(alRecoger, 'Revisa los datos de la tarjeta.'));
         // El propio formulario marca qué campo falla: se vuelve a abrir para que lo vea. Con otro fallo (red, Stripe) no
         // hay nada marcado dentro, y la hoja taparía el motivo.
@@ -606,11 +626,12 @@ export function HojaPagarYReservar({
       else if (pi) void confirmar(pi);
       else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
     } catch {
+      if (!confirmando && await contarElAnterior()) return;
       // Ni «cobrado» ni «no cobrado»: no lo sabemos.
       if (viva.current) {
         setFallo(confirmando
           ? 'No sabemos si el pago se ha completado. Antes de volver a pagar, mira tus reservas o escribe al estudio.'
-          : 'No se ha podido iniciar el pago. No te hemos cobrado nada.');
+          : 'No se ha podido iniciar el pago. En este intento no te hemos cobrado nada.');
       }
     } finally {
       pulsado.current = false;

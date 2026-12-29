@@ -728,13 +728,13 @@ function cobrosConEstado(estados: Record<string, string>) {
   });
 }
 
-async function comprarBono(desfaseMs = 0) {
+async function comprarBono(desfaseMs = 0, mas: Record<string, unknown> = {}) {
   const ahora = Date.now;
   if (desfaseMs) Date.now = () => ahora() + desfaseMs;
   try {
     const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
     return await llamar(POST as Manejador, '/api/public/checkout-embebido', {
-      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA }, headers: BEARER,
+      method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioId: SOCIA, ...mas }, headers: BEARER,
     });
   } finally {
     Date.now = ahora;
@@ -806,6 +806,73 @@ test('2l · Bono sin clase: con la compra anterior CANCELADA, comprar otra vez s
   assert.equal(peticiones('POST', '/v1/payment_intents').length, 2);
   assert.equal(peticiones('POST', /\/cancel$/).length, 0, 'un cobro ya cancelado no se vuelve a cancelar');
   assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
+});
+
+test('2t · ⚠️ Bono sin clase con el banco a medias: al volver a pagarlo se cancela ESE cobro y se abre otro, sin esperar diez minutos', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+  cobrosConEstado(estados);
+  retocar((p, j) => {
+    if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+    estados.pi_ArnesCompra1 = 'canceled';
+    return { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} };
+  });
+  assert.equal((await comprarBono()).status, 200);
+  // Sin decir que lo deja (una app sin actualizar): como antes, y sin tocarlo.
+  const sinDecirlo = await comprarBono(61_000);
+  assert.deepEqual([sinDecirlo.status, sinDecirlo.json.codigo], [409, 'pago-a-medias'], contexto(sinDecirlo, db));
+  assert.equal(peticiones('POST', /\/cancel$/).length, 0);
+  const b = await comprarBono(61_000, { abandonaPagoAnterior: true });
+  sinRechazos(b, db);
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.deepEqual(peticiones('POST', /\/cancel$/).map(p => p.ruta), ['/v1/payment_intents/pi_ArnesCompra1/cancel']);
+  assert.equal(b.json.clientSecret, 'pi_ArnesCompra2_secret_arnes');
+  assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
+});
+
+for (const [queda, espera] of [['succeeded', [409, 'pago-en-curso']], ['requires_action', [503, 'error']]] as const) {
+  test(`2u · ⚠️ Bono sin clase con el banco a medias que no se deja cancelar y queda «${queda}»: no se abre otro`, { skip: omitir }, async () => {
+    const db = baseEstudio({ planes_tarifa: PLANES });
+    preparar(db);
+    const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+    cobrosConEstado(estados);
+    retocar((p) => {
+      if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+      estados.pi_ArnesCompra1 = queda;
+      return { __estado: 400, error: { type: 'invalid_request_error', code: 'payment_intent_unexpected_state', message: 'You cannot cancel this PaymentIntent.' } };
+    });
+    assert.equal((await comprarBono()).status, 200);
+    const b = await comprarBono(61_000, { abandonaPagoAnterior: true });
+    assert.deepEqual([b.status, b.json.codigo], espera, contexto(b, db));
+    assert.doesNotMatch(String(b.json.error), /no (se )?te (hemos|ha) cobrado/i);
+    assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, 'ni un cobro más');
+    assert.deepEqual(filasCompra(db).map(f => f.estado), ['ABIERTA']);
+  });
+}
+
+test('2v · ⚠️ Bono sin clase con el banco a medias: si Stripe falla una vez al cancelar, el siguiente intento lo consigue', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  preparar(db);
+  const estados: Record<string, string> = { pi_ArnesCompra1: 'requires_action' };
+  cobrosConEstado(estados);
+  // Como Stripe: con la misma clave repite el fallo del primer intento (24 h); con otra, atiende de nuevo.
+  let claveQueFallo: string | null = null;
+  retocar((p, j) => {
+    if (p.metodo !== 'POST' || p.ruta !== '/v1/payment_intents/pi_ArnesCompra1/cancel') return undefined;
+    claveQueFallo ??= p.idempotencia ?? '(sin clave)';
+    const repetida = !!p.idempotencia && p.idempotencia === claveQueFallo;
+    if (repetida || peticiones('POST', /\/cancel$/).length === 1) return { __estado: 500, error: { type: 'api_error', message: 'fallo pasajero' } };
+    estados.pi_ArnesCompra1 = 'canceled';
+    return { ...j, id: 'pi_ArnesCompra1', status: 'canceled', metadata: {} };
+  });
+  assert.equal((await comprarBono()).status, 200);
+  const a = await comprarBono(61_000, { abandonaPagoAnterior: true });
+  assert.deepEqual([a.status, a.json.codigo], [503, 'error'], contexto(a, db));
+  assert.equal(peticiones('POST', '/v1/payment_intents').length, 1, 'sin certeza, ni un cobro más');
+  const b = await comprarBono(62_000, { abandonaPagoAnterior: true });
+  assert.equal(b.status, 200, contexto(b, db));
+  assert.deepEqual([peticiones('POST', '/v1/payment_intents').length, filasCompra(db).map(f => f.estado)], [2, ['CERRADA', 'ABIERTA']]);
 });
 
 test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie recibe su cobro por saber su email', { skip: omitir }, async () => {

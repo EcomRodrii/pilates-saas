@@ -39,7 +39,7 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
   compraSinClase?: boolean;
 }) {
   const { data, error } = await admin.from('studios').select('stripe_account_id').eq('id', p.studioId).maybeSingle();
-  if (error) return { status: 503 as const, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR } };
+  if (error) return { status: 503 as const, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' } };
   const cuenta = (data?.stripe_account_id as string | null | undefined) ?? null;
   if (!cuenta) return null; // Sin Stripe conectado lo dice la ruta, más abajo.
   const encontrados: CobroPagado[] = [];
@@ -64,6 +64,6 @@ export async function bonoYaPagadoSinEntregar(admin: SupabaseClient, stripe: Str
       { studioId: p.studioId, planId: p.planId, sessionId: pagado.referencia, importeCobradoCentimos: pagado.importeCentimos ?? null },
       { ok: false, motivo: 'error' });
   }
-  if (devoluciones.sinConfirmar()) return { status: 503 as const, cuerpo: { error: MENSAJE_DEVOLUCION_SIN_CONFIRMAR } };
+  if (devoluciones.sinConfirmar()) return { status: 503 as const, cuerpo: { error: MENSAJE_DEVOLUCION_SIN_CONFIRMAR, codigo: 'error' } };
   return respuestaBonoYaPagado(previo, pagado, p.sesionClaseId, p.compraSinClase);
 }

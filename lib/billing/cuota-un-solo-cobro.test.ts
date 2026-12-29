@@ -394,7 +394,7 @@ test('bono: si Stripe o la base fallan no se vende ni se afirma que esté pagado
   assert.equal(previo, 'no-se-sabe');
   const r = respuestaBonoYaPagado('no-se-sabe', pagado, null);
   assert.equal(r?.status, 503);
-  assert.equal(r?.cuerpo.codigo, undefined);
+  assert.equal(r?.cuerpo.codigo, 'error');
 });
 
 test('las dos rutas miran el bono pagado antes de la plaza, el cupo y el cobro', () => {

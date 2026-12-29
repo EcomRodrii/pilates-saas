@@ -90,7 +90,7 @@ import { urlServida } from '@/lib/student/imagen-servida';
 import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { PantallaReserva } from '@/components/reserva/pantalla-reserva';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
-import { CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
+import { CODIGO_PAGADO_OTRO_CORREO, CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
 import { estadoParaReservarPublico, piDeClientSecret, RETARDOS_POLL_MS, type ReservaPrevia, type RespuestaEstadoPago } from '@/lib/billing/estado-pago-publico';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
@@ -866,6 +866,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const [datosClientSecret, setDatosClientSecret] = useState<string | null>(null);
   // El correo con el que se creó ese cobro: el reintento tiene que pedir el MISMO.
   const correoDelCobro = useRef('');
+  // El cobro que se empezó en cada clase, para cuando se cierra y se vuelve a abrir: mientras no se sepa cómo quedó, el
+  // servidor tiene que poder mirarlo antes de decir nada. Solo en memoria: el secreto de un cobro no se guarda en el navegador.
+  const cobroDeCadaClase = useRef(new Map<string, string>());
   // Lo que el servidor dice que se cobra (con el código ya resuelto, y la
   // matrícula si la hay) y, si se escribió un código que no entró, por qué.
   // Antes el botón decía `datosPlan.precio`: con un código aplicado, la
@@ -2041,7 +2044,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setSelectedSpot(null);
     setLoginPassword('');
     setDatosPlan(null);
-    setDatosClientSecret(null);
+    setDatosClientSecret(cobroDeCadaClase.current.get(sesionId) ?? null);
     setDatosError('');
     setBonoPorConfirmar(false);
     setDatosInfoAdicional({ genero: '', comoConociste: '', codigoPostal: '', fechaNacimiento: '' });
@@ -2211,7 +2214,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
 
   // El cobro de la clase elegida. Lo piden «Continuar al pago» y el reintento de un pago que no salió: las dos veces el
   // servidor vuelve a mirar si la clase tiene sitio, y con lo mismo elegido devuelve el mismo cobro.
-  async function pedirCobroDeLaClase(plan: PlanTarifa, estudioId: string, correo: string): Promise<{ clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string; pi?: string }> {
+  // `abandona`: ha vuelto atrás y empieza de nuevo. Si el anterior se quedó en la verificación de su banco, lo deja.
+  async function pedirCobroDeLaClase(plan: PlanTarifa, estudioId: string, correo: string, abandona = false): Promise<{ clientSecret?: string; error?: string; codigo?: string; total?: number; motivoCodigo?: string; pi?: string }> {
     // La vista previa del panel no cobra (lib/reservar/vista-previa-sin-escrituras.ts).
     if (enVistaPreviaDelPanel()) return { error: ESCRITURA_EN_VISTA_PREVIA };
     const res = await fetch('/api/public/checkout-embebido', {
@@ -2244,6 +2248,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         // continuar): el servidor lo cancela antes de crear el nuevo, para que
         // nunca queden dos pagables de la misma clase. Ver lib/billing/pago-anterior.ts.
         pagoAnterior: datosClientSecret ?? undefined,
+        ...(abandona && datosClientSecret ? { abandonaPagoAnterior: true } : {}),
         // La casilla de condiciones, que el servidor exige con clase concreta si el estudio
         // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
         // pero quien tiene que exigirlo es el servidor.
@@ -2252,6 +2257,25 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }),
     });
     return await res.json();
+  }
+
+  function apuntarCobroDeLaClase(secreto: string) {
+    setDatosClientSecret(secreto);
+    if (bookingSesionId) cobroDeCadaClase.current.set(bookingSesionId, secreto);
+  }
+
+  // ¿Lo que contesta el servidor es que el cobro de ESTA pantalla ya está hecho (o haciéndose)? A esperar su plaza, no a pagar otra vez.
+  const yaPagoAqui = (data: { codigo?: string; pi?: string }) =>
+    data.codigo === 'pago-en-curso' && !!data.pi && data.pi === piDeClientSecret(datosClientSecret);
+
+  /** El pago que ya tenía esta pantalla está hecho: `true` si se ha contado (y no hay que seguir). */
+  async function siYaEstabaPagado(data: { codigo?: string; pi?: string }): Promise<boolean> {
+    // Con otro correo: se lo dice el texto del servidor. Si cierra y vuelve a elegir la clase, ya es para otra persona.
+    if (data.codigo === CODIGO_PAGADO_OTRO_CORREO && bookingSesionId) cobroDeCadaClase.current.delete(bookingSesionId);
+    if (!yaPagoAqui(data)) return false;
+    marcarPagoEnMarcha(false);
+    await handlePagoExitoso({ enProceso: true });
+    return true;
   }
 
   // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md §4.1):
@@ -2276,12 +2300,13 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     setDatosError('');
     setDatosCargando(true);
     try {
-      const data = await pedirCobroDeLaClase(datosPlan, studio.id, correo);
+      const data = await pedirCobroDeLaClase(datosPlan, studio.id, correo, true);
+      if (await siYaEstabaPagado(data)) return;
       if (data.codigo === 'confirma-correo') { setBonoPorConfirmar(true); return; }
       if (!data.clientSecret) { setDatosError(data.error ?? 'No se ha podido iniciar el pago.'); return; }
       setBonoPorConfirmar(false);
       correoDelCobro.current = correo;
-      setDatosClientSecret(data.clientSecret);
+      apuntarCobroDeLaClase(data.clientSecret);
       setDatosCobro({
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
         motivoCodigo: codigoDescuento.trim() && typeof data.motivoCodigo === 'string' ? data.motivoCodigo : null,
@@ -2307,10 +2332,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
     // la clase. Se sigue con el que está en pantalla.
     if (data.codigo === CODIGO_PAGO_A_MEDIAS) return { ok: true };
     // Se acaba de cobrar (el banco contestó mientras tanto): a esperar su plaza, no a pagar otra vez.
-    const pagado = data.codigo === 'pago-en-curso' && !!data.pi && data.pi === piDeClientSecret(datosClientSecret);
-    if (!data.clientSecret) return { ok: false, error: data.error ?? sinComprobar, pagado };
+    if (!data.clientSecret) return { ok: false, error: data.error ?? sinComprobar, pagado: yaPagoAqui(data) };
     // Otro cobro (el anterior se cerró, o ha cambiado lo que se paga): se enseña su total y lo confirma otra vez.
-    setDatosClientSecret(data.clientSecret);
+    apuntarCobroDeLaClase(data.clientSecret);
     setDatosCobro({
       total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
       motivoCodigo: codigoDescuento.trim() && typeof data.motivoCodigo === 'string' ? data.motivoCodigo : null,
@@ -2361,6 +2385,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           codigoPostal: datosInfoAdicional.codigoPostal.trim() || undefined,
           fechaNacimiento: fechaNacimientoISO(datosInfoAdicional.fechaNacimiento) ?? undefined,
           bizum: true,
+          // Si ya probó con tarjeta aquí: hecho, o sin poder saberlo, no se abre otro cobro; a medias en su banco, lo deja por este.
+          ...(datosClientSecret ? { pagoAnterior: datosClientSecret, abandonaPagoAnterior: true } : {}),
           // Lo que enseña el botón (o el total nuevo que ya se ha avisado): si el servidor calcula otro, no abre nada.
           totalMostradoCentimos: datosCobro.totalBizum ?? Math.round(Number(datosCobro.total ?? datosPlan.precio) * 100),
           // P-2 (auditoría 58ª): ya se comprueba en el `if` de arriba antes de
@@ -2371,8 +2397,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
-      const data = await res.json() as { url?: string; error?: string; codigo?: string; totalCentimos?: number };
+      const data = await res.json() as { url?: string; error?: string; codigo?: string; pi?: string; totalCentimos?: number };
       if (!vivaRef.current) return;
+      if (await siYaEstabaPagado(data)) return;
       // Con Bizum el total es otro: el botón de tarjeta sigue diciendo lo suyo y este se confirma pulsando otra vez.
       if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
         const totalBizum = data.totalCentimos;
@@ -2405,6 +2432,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // email o no (portal-puerta-unica-acceso): nunca se revela cuál de las dos.
   async function handlePagoExitoso({ enProceso }: { enProceso: boolean }) {
     setPagoEnProceso(enProceso);
+    // Resuelto: si vuelve a elegir esta clase (para otra persona), empieza de cero.
+    if (bookingSesionId) cobroDeCadaClase.current.delete(bookingSesionId);
     // `booking_completed` de una compra lo anota el servidor al entregarla
     // (lib/reservar/compra-en-embudo.ts): aquí contaría dos veces.
     // Quien ya confirmó su correo para comprar el bono no necesita otro código.

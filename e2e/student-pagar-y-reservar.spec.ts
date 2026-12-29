@@ -350,7 +350,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     const c = await montar(page, { estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }) });
     await abrirPago(page);
     await pagar(page);
-    await expect(page.getByTestId('fallo-pago')).toHaveText('No se ha completado el pago con Apple Pay. No te hemos cobrado nada.', { timeout: 15_000 });
+    await expect(page.getByTestId('fallo-pago')).toHaveText('No se ha completado el pago con Apple Pay. En este intento no te hemos cobrado nada.', { timeout: 15_000 });
     expect(c.checkout).toHaveLength(0);
     expect(await confirmLlamadas(page)).toBe(0);
     // «‹» vuelve al primer paso: elige Tarjeta y paga, con un solo cobro.
@@ -426,6 +426,24 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       await expect(cuadro).toContainText('Aviso «listo»: Apple Pay no · Google Pay no');
       await expect(cuadro).toContainText('Cuenta de Stripe: acct_…');
       await expect(cuadro).not.toContainText(/acct_[A-Za-z0-9]{5,}/);
+    });
+  }
+
+  for (const cobrado of [true, false]) {
+    test(`Apple Pay: Stripe falla al confirmar y el cobro ${cobrado ? 'SÍ se hizo: sigue con su plaza' : 'no consta: no se afirma nada'}`, async ({ page }) => {
+      await page.addInitScript((si) => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_CONFIRM: 'reject', ...(si ? { __TENTARE_PI_ESTADO: 'succeeded' } : {}) }); }, cobrado);
+      const c = await montar(page, {
+        checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
+        estado: () => ({ body: { estado: 'en_proceso' } }),
+      });
+      await abrirPago(page);
+      await aApplePay(page);
+      await alResumen(page);
+      await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_PAGAR: () => boolean }).__TENTARE_EXPRESS_PAGAR());
+      if (cobrado) await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+      else await expect(page.getByTestId('fallo-pago')).toContainText('No sabemos si el pago se ha completado', { timeout: 15_000 });
+      await expect(page.getByText(/no te hemos cobrado/i)).toHaveCount(0);
+      expect([c.checkout.length, await confirmLlamadas(page)], 'un solo cobro y una sola confirmación').toEqual([1, 1]);
     });
   }
 
@@ -626,10 +644,10 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   test('opciones-clase caído (500) o sin red: «inténtalo en un momento», sin cobro', async ({ page }) => {
     const c = await montar(page, { opciones: (n) => (n === 1 ? { status: 500, body: { error: 'detalle interno' } } : { abortar: true }) });
     await abrirPago(page);
-    await expect(page.getByText(/Inténtalo en un momento: no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Inténtalo en un momento: en este intento no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('detalle interno')).toHaveCount(0);
     await page.getByRole('button', { name: 'Intentar de nuevo' }).click();
-    await expect(page.getByText(/Revisa tu conexión: no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Revisa tu conexión: en este intento no se te ha cobrado nada/)).toBeVisible({ timeout: 30_000 });
     expect(c.opciones.length).toBeGreaterThanOrEqual(2);
     expect(c.checkout).toHaveLength(0);
   });

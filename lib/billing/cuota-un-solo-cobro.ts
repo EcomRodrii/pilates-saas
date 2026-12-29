@@ -88,7 +88,7 @@ export function bonoExigeCorreo(
   return plan.tipo === 'BONO' && plan.es_prueba !== true && !(sesionClaseId && plan.sesiones === 1);
 }
 export const BONO_SIN_CORREO = {
-  error: 'Para comprar un bono, confirma tu correo: entra con él y te mandamos un código de 6 cifras. No te hemos cobrado nada.',
+  error: 'Para comprar un bono, confirma tu correo: entra con él y te mandamos un código de 6 cifras. En este intento no te hemos cobrado nada.',
   codigo: 'confirma-correo',
 };
 
@@ -104,7 +104,7 @@ export function respuestaBonoYaPagado(
   status: 409 | 503; cuerpo: { error: string; codigo?: string; pi?: string; sinReintento?: true };
 } | null {
   if (previo === 'libre') return null;
-  if (previo === 'no-se-sabe') return { status: 503, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR } };
+  if (previo === 'no-se-sabe') return { status: 503, cuerpo: { error: MENSAJE_PAGO_SIN_COMPROBAR, codigo: 'error' } };
   if (pagado?.canal === 'clase' && sesionClaseId && pagado.sesionClaseId === sesionClaseId) {
     return { status: 409, cuerpo: { error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, codigo: CODIGO_PAGO_EN_CURSO, pi: pagado.referencia, sinReintento: true } };
   }

@@ -266,6 +266,7 @@ test('⚠️ una prueba ABIERTA y abandonada en otra clase se cierra y no bloque
   const pagandose = await rechazoCompraPrueba(fake().admin, { ...p, cerrarPagoAbierto: async () => 'pagado' });
   assert.equal(pagandose?.codigo, 'prueba-en-curso');
   const nsé = await rechazoCompraPrueba(fake().admin, { ...p, cerrarPagoAbierto: async () => 'no-se-sabe' });
+  assert.doesNotMatch(nsé?.error ?? '', /cobrado/, 'sin saber cómo quedó la otra prueba no se afirma que no se haya cobrado');
   assert.equal(nsé?.status, 409);
   // Una PAGADA no se intenta cerrar: es su prueba.
   const pagada = falso((l) => (l.tabla === 'pagos_clase' ? { data: [{ id: 'pc-b', estado: 'PAGADO', plan_id: 'p-prueba' }] } : l.tabla === 'planes_tarifa' ? { data: [{ id: 'p-prueba' }] } : historial({})(l)));

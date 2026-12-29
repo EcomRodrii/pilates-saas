@@ -34,7 +34,8 @@ export type LecturaOpcionesClase =
   | { tipo: 'dos-pasos' }
   | { tipo: 'error'; mensaje: string };
 
-const ERROR_GENERICO = 'No hemos podido comprobar la clase. Inténtalo en un momento: no se te ha cobrado nada.';
+// «En este intento»: de un pago suyo de antes (recargó tras perder la respuesta) aquí no se sabe nada, y no se afirma.
+const ERROR_GENERICO = 'No hemos podido comprobar la clase. Inténtalo en un momento: en este intento no se te ha cobrado nada.';
 
 function deSesion(status: number, c: { codigo?: unknown }): { tipo: 'sesion' } | { tipo: 'dos-pasos' } | null {
   if (status !== 401) return null;
@@ -113,7 +114,7 @@ export type InicioPagoClase =
   | { tipo: 'dos-pasos' }
   | { tipo: 'error'; mensaje: string };
 
-const SIN_COBRO = 'No hemos podido iniciar el pago. No se te ha cobrado nada.';
+const SIN_COBRO = 'No hemos podido iniciar el pago. En este intento no se te ha cobrado nada.';
 
 export function leerInicioPagoClase(status: number, cuerpo: unknown): InicioPagoClase {
   const c = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as {
@@ -147,10 +148,13 @@ export function leerInicioPagoClase(status: number, cuerpo: unknown): InicioPago
   if (codigo === 'faltan-preguntas') return { tipo: 'faltan-preguntas' };
   // Demasiadas peticiones (el límite es por conexión: la wifi del estudio la comparten todas). Se espera y se vuelve a
   // pulsar; como «rechazo» le cerraría el paso.
-  if (status === 429) return { tipo: 'error', mensaje: 'Hay muchos intentos seguidos desde esta conexión. Espera un minuto y vuelve a intentarlo. No se te ha cobrado nada.' };
+  if (status === 429) return { tipo: 'error', mensaje: 'Hay muchos intentos seguidos desde esta conexión. Espera un minuto y vuelve a intentarlo. En este intento no se te ha cobrado nada.' };
   // Un 4xx con texto del servidor es un rechazo de negocio (con su «no te hemos cobrado nada»);
   // un 5xx o un cuerpo raro, el genérico: el texto de un 500 no es para la alumna.
   if (status >= 400 && status < 500 && typeof c.error === 'string' && c.error) return { tipo: 'rechazo', codigo, mensaje: c.error };
+  // Un 503 con código sí lo escribe la regla de cobro («no hemos podido comprobar tu pago anterior, así que no hemos
+  // abierto otro»): cambiarlo por el genérico sería decirle que no se le ha cobrado justo cuando no se sabe.
+  if (status === 503 && codigo && typeof c.error === 'string' && c.error) return { tipo: 'error', mensaje: c.error };
   return { tipo: 'error', mensaje: SIN_COBRO };
 }
 

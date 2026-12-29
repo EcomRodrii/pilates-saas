@@ -106,7 +106,9 @@ export async function iniciarCompra(
       headers: { 'Content-Type': 'application/json', ...auth },
       // Solo identificadores y el TEXTO del código. Ni el importe ni el
       // descuento viajan desde aquí: los dos los resuelve el servidor.
-      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined, aceptaCondiciones }),
+      body: JSON.stringify({ studioId, planId, socioId, codigoDescuento: codigoDescuento || undefined, pagoAnterior: pagoAnterior || undefined, aceptaCondiciones,
+        // Aquí se llega sin formulario en pantalla: si dejó esta compra a medias en su banco, ya no puede terminarla.
+        abandonaPagoAnterior: true }),
     });
 
     const cuerpo = (await res.json().catch(() => null)) as {
@@ -117,9 +119,9 @@ export async function iniciarCompra(
 
     if (res.status === 401) {
       if (cuerpo?.codigo === 'doble_factor_requerido') {
-        return { ok: false, segundoPaso: true, error: 'Falta el segundo paso de la verificación. No se te ha cobrado nada.' };
+        return { ok: false, segundoPaso: true, error: 'Falta el segundo paso de la verificación. En este intento no se te ha cobrado nada.' };
       }
-      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar y no se te ha cobrado nada.' };
+      return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' };
     }
 
     if (!res.ok) {
@@ -129,7 +131,7 @@ export async function iniciarCompra(
       // La casilla no ha llegado a enseñarse (la app se abrió antes de que el estudio escribiera sus condiciones):
       // «Intentar de nuevo» daría lo mismo; hay que volver a cargarla.
       if (cuerpo?.codigo === 'acepta-condiciones') {
-        return { ok: false, sinReintento: true, error: 'Tu estudio ha actualizado sus condiciones. Cierra la app y vuelve a abrirla para leerlas y aceptarlas. No se te ha cobrado nada.' };
+        return { ok: false, sinReintento: true, error: 'Tu estudio ha actualizado sus condiciones. Cierra la app y vuelve a abrirla para leerlas y aceptarlas. En este intento no se te ha cobrado nada.' };
       }
       // El texto del servidor es el bueno: distingue «plan no disponible» de
       // «el estudio no tiene Stripe conectado», y ese matiz importa.
@@ -143,7 +145,7 @@ export async function iniciarCompra(
       };
     }
     if (!cuerpo?.clientSecret) {
-      return { ok: false, error: 'No hemos podido iniciar el pago. No se te ha cobrado nada.' };
+      return { ok: false, error: 'No hemos podido iniciar el pago. En este intento no se te ha cobrado nada.' };
     }
     const importe = typeof cuerpo.importe === 'number' ? cuerpo.importe : NaN;
     const matricula = typeof cuerpo.matricula === 'number' ? cuerpo.matricula : 0;
@@ -165,7 +167,7 @@ export async function iniciarCompra(
       cuotaFrase: typeof cuerpo.cuotaFrase === 'string' ? cuerpo.cuotaFrase : null,
     };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 
@@ -209,7 +211,7 @@ export async function comprarConBizum(
       }),
     });
     if (res.status === 401) {
-      return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar y no se te ha cobrado nada.' };
+      return { ok: false, error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' };
     }
     const cuerpo = (await res.json().catch(() => null)) as { url?: string; error?: string; codigo?: string; totalCentimos?: number } | null;
     if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
@@ -222,7 +224,7 @@ export async function comprarConBizum(
     (window.top ?? window).location.href = cuerpo.url;
     return { ok: true };
   } catch {
-    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { ok: false, error: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 

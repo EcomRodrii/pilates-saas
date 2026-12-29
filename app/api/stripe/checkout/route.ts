@@ -75,6 +75,7 @@ import { vidaDelCobroDeLaCajaEnElRecibo } from '@/lib/pos/cobro-del-estudio';
 import { MENSAJE_PAGO_ONLINE_CON_COBRO_DE_LA_CAJA } from '@/lib/pos/referencia-cobro-recibo';
 import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { revisarPagoEnPantalla } from '@/lib/billing/pago-en-pantalla-servidor';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
 import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
@@ -189,6 +190,9 @@ export async function POST(req: NextRequest) {
     // y hay que reservarla al confirmar el pago, igual que ya hace
     // /api/public/checkout-embebido.
     sesionId?: string;
+    /** El cobro con tarjeta que la pantalla ya había empezado para esta clase (client_secret), y si lo deja por este. */
+    pagoAnterior?: string | null;
+    abandonaPagoAnterior?: boolean;
     /**
      * Pago abierto desde un enlace de WhatsApp (`/whatsapp/pagar/<token>`): el token ata la compra a UNA alumna, UNA clase y UNA
      * tarifa. Sustituye a la sesión de la alumna como prueba de quién es; estudio, clase y plan salen del enlace (si el body trae
@@ -223,7 +227,7 @@ export async function POST(req: NextRequest) {
     const r = await resolverEnlacePago(admin, body.whatsappPagoToken);
     if (!r.ok) {
       return conCorsWidget(req, NextResponse.json(
-        { error: r.motivo === 'caducado' ? 'Este enlace ha caducado. Pídelo de nuevo en WhatsApp: no se te ha cobrado nada.' : 'Este enlace no es válido. No se te ha cobrado nada.' },
+        { error: r.motivo === 'caducado' ? 'Este enlace ha caducado. Pídelo de nuevo en WhatsApp: en este intento no se te ha cobrado nada.' : 'Este enlace no es válido. En este intento no se te ha cobrado nada.' },
         { status: r.motivo === 'caducado' ? 410 : 404 },
       ));
     }
@@ -231,7 +235,7 @@ export async function POST(req: NextRequest) {
     // Nada del body decide a quién se cobra ni qué: o coincide con el enlace o se rechaza.
     if ((body.studioId && body.studioId !== enlaceWhatsapp.studioId) || (body.planId && body.planId !== enlaceWhatsapp.planId)
       || (body.sesionId && body.sesionId !== enlaceWhatsapp.sesionId) || body.reciboId || body.modo === 'incrustado') {
-      return conCorsWidget(req, NextResponse.json({ error: 'Este enlace no corresponde a ese pago. No se te ha cobrado nada.' }, { status: 403 }));
+      return conCorsWidget(req, NextResponse.json({ error: 'Este enlace no corresponde a ese pago. En este intento no se te ha cobrado nada.' }, { status: 403 }));
     }
     body.studioId = enlaceWhatsapp.studioId;
     body.planId = enlaceWhatsapp.planId;
@@ -243,6 +247,9 @@ export async function POST(req: NextRequest) {
   if (!body?.studioId) {
     return conCorsWidget(req, NextResponse.json({ error: 'Falta el estudio' }, { status: 400 }));
   }
+  // Probó con tarjeta en esta pantalla y ahora paga con Bizum: si aquel cobro se hizo, o no se sabe, no se abre otro.
+  const enPantalla = body.reciboId ? null : await revisarPagoEnPantalla(admin, stripe, body);
+  if (enPantalla) return conCorsWidget(req, NextResponse.json(enPantalla.cuerpo, { status: enPantalla.status }));
 
   // Con el modo de prueba activado, por aquí no sale dinero real.
   const enPrueba = await bloqueoPorModoPrueba(admin, body.studioId);
@@ -251,7 +258,7 @@ export async function POST(req: NextRequest) {
   // P16: el checkout incrustado se monta en el navegador con la publicable: las dos claves del mismo modo.
   if (incrustado && !comprobarParDeClaves().ok) {
     console.error('[stripe/checkout]', (comprobarParDeClaves() as { motivo?: string }).motivo);
-    return conCorsWidget(req, NextResponse.json({ error: 'El pago no está disponible ahora mismo. No se te ha cobrado nada.' }, { status: 503 }));
+    return conCorsWidget(req, NextResponse.json({ error: 'El pago no está disponible ahora mismo. En este intento no se te ha cobrado nada.' }, { status: 503 }));
   }
   // El incrustado es solo para pagar un recibo que ya existe: una compra de plan
   // incrustada va por /api/public/checkout-embebido (Payment Element).
@@ -476,7 +483,7 @@ export async function POST(req: NextRequest) {
     if (incrustado && !pagadorVerificado) {
       return conCorsWidget(req, haySesion
         ? NextResponse.json({ error: 'Este recibo no es tuyo.' }, { status: 403 })
-        : NextResponse.json({ error: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.' }, { status: 401 }));
+        : NextResponse.json({ error: 'Tu sesión ha caducado. Vuelve a entrar: en este intento no se te ha cobrado nada.' }, { status: 401 }));
     }
     // ¿Es el recibo de una CUOTA? `entrega_tipo` se escribe DESPUÉS de cobrar,
     // así que un pendiente casi nunca lo trae y se mira el plan de su
@@ -676,7 +683,7 @@ export async function POST(req: NextRequest) {
       if (!resultado.ok || dejaMuyBajo) {
         const motivo = resultado.ok ? 'no se puede aplicar a una primera cuota con parte proporcional tan baja' : resultado.motivo;
         return conCorsWidget(req, NextResponse.json(
-          { error: `${motivo}. Quita el código para pagar sin descuento: no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
+          { error: `${motivo}. Quita el código para pagar sin descuento: en este intento no te hemos cobrado nada.`, codigo: 'codigo-no-valido' },
           { status: 409 },
         ));
       }
@@ -743,7 +750,7 @@ export async function POST(req: NextRequest) {
       if (ventana) return conCorsWidget(req, NextResponse.json({ error: ventana.error, codigo: ventana.codigo }, { status: 409 }));
       // I-040: lo que caduca antes del día de la clase no se cobra para ella. Antes de reservar nada (cupo, matrícula).
       if (caducaAntesDeLaClase({ tipo: plan.tipo as string, validezDias: plan.validez_dias as number | null }, sesion.inicio as string)) {
-        return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. No te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
+        return conCorsWidget(req, NextResponse.json({ error: 'Eso caducaría antes del día de esta clase, así que no se puede comprar para ella. En este intento no te hemos cobrado nada.', codigo: 'caduca-antes' }, { status: 409 }));
       }
       // Fase A (P06): una clase con precio propio distinto de su tarifa no se vende online.
       const precioPuntual = sesion.precio_puntual as number | null;
@@ -752,7 +759,7 @@ export async function POST(req: NextRequest) {
         const planesEstudio = await hidratarTiposDePlanes(admin as never, body.studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));
         if (tienePrecioEspecial(precioPuntual, planDeClaseSuelta(planesEstudio, (sesion.tipo_clase_id as string | null) ?? null))) {
           return conCorsWidget(req, NextResponse.json(
-            { error: 'Esta clase tiene un precio especial: resérvala en el estudio. No te hemos cobrado nada.', codigo: 'precio-especial' },
+            { error: 'Esta clase tiene un precio especial: resérvala en el estudio. En este intento no te hemos cobrado nada.', codigo: 'precio-especial' },
             { status: 409 },
           ));
         }
@@ -931,7 +938,7 @@ export async function POST(req: NextRequest) {
       await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
     }
     return conCorsWidget(req, NextResponse.json({
-      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. No se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
+      error: `El total es ahora ${formatEuro(totalCentimos / 100)}. En este intento no se te ha cobrado nada: vuelve a pulsar para confirmarlo.`,
       codigo: 'total-cambiado', totalCentimos,
     }, { status: 409 }));
   }
@@ -1037,7 +1044,7 @@ export async function POST(req: NextRequest) {
     const r = respuestaIncrustada(sesion);
     return conCorsWidget(req, r
       ? NextResponse.json(r)
-      : NextResponse.json({ error: 'No se pudo iniciar el cobro. Inténtalo de nuevo: no se te ha cobrado nada.' }, { status: 500 }));
+      : NextResponse.json({ error: 'No se pudo iniciar el cobro. Inténtalo de nuevo: en este intento no se te ha cobrado nada.' }, { status: 500 }));
   };
   // Un solo «ahora» para la clave y el `expires_at` de la incrustada: los dos salen
   // del mismo minuto, y así dos peticiones del mismo intento mandan lo mismo.

@@ -38,7 +38,7 @@ test('cada motivo de la primera pasada (que no es «no tiene plan») es su 409',
 test('el impago se mira ANTES de cobrar (decisión del fundador)', () => {
   const r = decidirPlazaAntesDeCobrar({ ...base, conDerecho: { puede: false, codigo: 'impago' } });
   assert.equal(r.ok ? null : r.codigo, 'impago');
-  assert.match(r.ok ? '' : r.error, /No te hemos cobrado nada/);
+  assert.match(r.ok ? '' : r.error, /En este intento no te hemos cobrado nada/);
 });
 
 test('llena: no se cobra para ir a la cola (Fase A), y se dice su posición; sin espera, «aforo-lleno»', () => {

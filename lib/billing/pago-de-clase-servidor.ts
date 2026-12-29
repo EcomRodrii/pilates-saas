@@ -3,7 +3,8 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import {
-  decidirPagoDeClase, SEGUNDOS_PREPARANDOSE, MENSAJE_PAGO_DE_CLASE_EN_CURSO, MENSAJE_PAGO_PREPARANDOSE, CODIGO_PAGO_A_MEDIAS, MENSAJE_PAGO_DE_CLASE_A_MEDIAS,
+  comoQuedoSinCancelar, decidirPagoDeClase, SEGUNDOS_PREPARANDOSE, MENSAJE_PAGO_DE_CLASE_EN_CURSO, MENSAJE_PAGO_PREPARANDOSE, CODIGO_PAGO_A_MEDIAS, MENSAJE_PAGO_DE_CLASE_A_MEDIAS,
+  MENSAJE_PAGO_ANTERIOR_SIN_CERRAR, MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR, MENSAJE_PAGO_DE_PANTALLA_SIN_CERRAR, MENSAJE_PAGO_SIN_PREPARAR,
   type ContenidoPagoClase, type FilaPagoClase,
 } from '@/lib/billing/pago-de-clase';
 import { quienPaga } from '@/lib/billing/clave-checkout-embebido';
@@ -44,6 +45,8 @@ function sinTabla(e: { code?: string } | null | undefined): boolean {
 export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
   studioId: string; socioId: string | null; email: string | null; sesionId: string;
   contenido: ContenidoPagoClase; terminosHash: string | null; plazaComprobadaEn: Date;
+  /** Deja su pago a medias en el banco y empieza otro. Solo con su sesión: por el correo a secas no se cancela el de nadie. */
+  abandona?: boolean;
   ahora?: Date;
 }): Promise<PreparacionPagoClase> {
   const pagador = quienPaga(p.socioId, p.email);
@@ -55,7 +58,7 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
       .in('estado', ['ABIERTO', 'PAGADO']).limit(1);
     if (errLeer) {
       if (sinTabla(errLeer)) return { tipo: 'sin-tabla' };
-      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.' };
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_SIN_PREPARAR };
     }
     const fila = ((vivas ?? [])[0] as FilaPagoClase | undefined) ?? null;
 
@@ -76,15 +79,22 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
       case 'en-curso':
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, ...(fila?.payment_intent_id ? { pi: fila.payment_intent_id } : {}) };
       case 'a-medias':
+        if (p.abandona && p.socioId && fila?.payment_intent_id) {
+          const dejado = await abandonarPagoDeClase(admin, stripe, stripeAccount, p.studioId, fila.payment_intent_id);
+          if (dejado === 'cerrado') continue;
+          return dejado === 'pagado'
+            ? { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, pi: fila.payment_intent_id }
+            : { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_DE_PANTALLA_SIN_CERRAR };
+        }
         // Un 3DS a medias NO es «pago hecho»: sin `pi`, la pantalla no se pone a esperar una plaza que nadie ha pagado.
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_A_MEDIAS, error: MENSAJE_PAGO_DE_CLASE_A_MEDIAS };
       case 'preparandose':
         return { tipo: 'rechazo', status: 409, codigo: 'pago-preparandose', error: MENSAJE_PAGO_PREPARANDOSE };
       case 'no-se-sabe':
-        return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
+        return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR };
       case 'reutilizar':
         if (fila && pi) return { tipo: 'reutilizar', fila, pi };
-        return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.' };
+        return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_SIN_PREPARAR };
       case 'recrear':
         if (fila) return { tipo: 'recrear', fila };
         break;
@@ -94,7 +104,7 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
         if (cerrado !== 'cerrado') {
           return cerrado === 'pagado'
             ? { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_PAGO_DE_CLASE_EN_CURSO, ...(fila.payment_intent_id ? { pi: fila.payment_intent_id } : {}) }
-            : { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido cerrar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
+            : { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_CERRAR };
         }
         // Cerrado: la siguiente vuelta ya no lo ve vivo y crea uno nuevo.
         continue;
@@ -116,7 +126,7 @@ export async function prepararPagoDeClase(admin: SupabaseClient, stripe: Stripe,
     if (!errCrear && creada) return { tipo: 'crear', fila: creada as FilaPagoClase };
     if (sinTabla(errCrear)) return { tipo: 'sin-tabla' };
     if (errCrear?.code !== '23505') {
-      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.' };
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_SIN_PREPARAR };
     }
     // Otra petición la ha creado a la vez: se vuelve a leer y se decide sobre ella.
   }
@@ -139,6 +149,36 @@ export async function cerrarPagoDeClaseAbierto(
   if (fila.estado === 'PAGADO') return 'pagado';
   if (!fila.payment_intent_id && Date.now() - new Date(fila.creado_en).getTime() < SEGUNDOS_PREPARANDOSE * 1000) return 'pagado';
   return cerrarPagoAnterior(admin, stripe, stripeAccount, studioId, fila, null);
+}
+
+/**
+ * Deja el pago de una clase que está a medias en la verificación del banco: quien lo tenía en pantalla ha vuelto atrás
+ * (`pago-en-pantalla-servidor.ts` ya ha comprobado que es SUYO). Cancela ESE cobro y, solo si Stripe confirma
+ * `canceled`, cierra su fila y devuelve lo que retenía. Si el banco lo aprueba después, el cobro falla: nunca dos.
+ *
+ * Sin clave de idempotencia: cancelar dos veces el mismo cobro no hace nada más, y con ella un fallo pasajero de Stripe
+ * se repetiría 24 h (guarda también los errores) y no podría volver a pagar en todo el día.
+ */
+export async function abandonarPagoDeClase(
+  admin: SupabaseClient, stripe: Stripe, stripeAccount: string, studioId: string, piId: string,
+): Promise<'cerrado' | 'pagado' | 'no-se-sabe'> {
+  let pi: Stripe.PaymentIntent | null = null;
+  try {
+    pi = await stripe.paymentIntents.cancel(piId, { cancellation_reason: 'requested_by_customer' }, { stripeAccount });
+  } catch {
+    // Lo normal es que se acabe de aprobar: se vuelve a mirar.
+    try { pi = await stripe.paymentIntents.retrieve(piId, undefined, { stripeAccount }); } catch { pi = null; }
+  }
+  if (!pi) return 'no-se-sabe';
+  if (pi.status !== 'canceled') return comoQuedoSinCancelar(pi.status);
+
+  const { data, error } = await admin.from('pagos_clase').select(COLUMNAS).eq('payment_intent_id', piId).eq('studio_id', studioId).maybeSingle();
+  if (error && !sinTabla(error)) return 'no-se-sabe';
+  const fila = data as FilaPagoClase | null;
+  if (fila?.estado === 'ABIERTO') return cerrarPagoAnterior(admin, stripe, stripeAccount, studioId, fila, pi);
+  // Sin fila abierta (la tabla aún no existe, o ya la cerró el conciliador): lo retenido vuelve igual, con sus claves «una vez».
+  await soltarLoRetenido(admin, studioId, pi, null);
+  return 'cerrado';
 }
 
 /**
@@ -165,7 +205,7 @@ async function cerrarPagoAnterior(
       }
       if (!cancelado) return 'no-se-sabe';
       if (cancelado.status !== 'canceled') {
-        return ['succeeded', 'processing', 'requires_action', 'requires_capture'].includes(cancelado.status) ? 'pagado' : 'no-se-sabe';
+        return comoQuedoSinCancelar(cancelado.status);
       }
     }
   }
@@ -182,21 +222,23 @@ async function cerrarPagoAnterior(
       });
     });
   }
-  if (cancelado) {
-    await liberarPlazaPorRef(admin, cancelado.id);
-    const matricula = plazaDePICancelado(cancelado);
-    if (matricula) {
-      try {
-        await liberarCupoMatriculaUnaVez(admin, matricula.clave, matricula.planId, studioId);
-      } catch (e) {
-        // Nada anotado: el conciliador la devuelve al ver el PI cancelado con la marca.
-        Sentry.captureException(e instanceof Error ? e : new Error('liberar matrícula del pago de clase anterior'), {
-          level: 'warning', tags: { modulo: 'pago-de-clase', paso: 'cancelar-anterior' }, extra: { studioId, pagoClaseId: fila.id },
-        });
-      }
-    }
-  }
+  if (cancelado) await soltarLoRetenido(admin, studioId, cancelado, fila.id);
   return 'cerrado';
+}
+
+/** Lo que retenía un cobro YA cancelado (plaza de etapa y matrícula gratis), con las claves del conciliador: una sola vez. */
+async function soltarLoRetenido(admin: SupabaseClient, studioId: string, cancelado: Stripe.PaymentIntent, pagoClaseId: string | null): Promise<void> {
+  await liberarPlazaPorRef(admin, cancelado.id);
+  const matricula = plazaDePICancelado(cancelado);
+  if (!matricula) return;
+  try {
+    await liberarCupoMatriculaUnaVez(admin, matricula.clave, matricula.planId, studioId);
+  } catch (e) {
+    // Nada anotado: el conciliador la devuelve al ver el PI cancelado con la marca.
+    Sentry.captureException(e instanceof Error ? e : new Error('liberar matrícula del pago de clase anterior'), {
+      level: 'warning', tags: { modulo: 'pago-de-clase', paso: 'cancelar-anterior' }, extra: { studioId, pagoClaseId, paymentIntentId: cancelado.id },
+    });
+  }
 }
 
 /**

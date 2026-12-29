@@ -12,7 +12,9 @@ import { plazaDePICancelado } from '@/lib/billing/cupo-matricula-abandonado';
 import { liberarCupoMatriculaUnaVez } from '@/lib/billing/matricula-online';
 import { liberarPlazaPorRef } from '@/lib/opening/cupo';
 import { CODIGO_PAGO_EN_CURSO } from '@/lib/billing/pago-en-curso';
-import { CODIGO_PAGO_A_MEDIAS } from '@/lib/billing/pago-de-clase';
+import {
+  CODIGO_PAGO_A_MEDIAS, comoQuedoSinCancelar, MENSAJE_PAGO_ANTERIOR_SIN_CERRAR, MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR, MENSAJE_PAGO_SIN_PREPARAR,
+} from '@/lib/billing/pago-de-clase';
 import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
 import { decidirPagoAnterior, queHacerConCobroRepetido } from '@/lib/billing/pago-anterior';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -42,7 +44,7 @@ export type PreparacionCompraPlan =
   | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string; yaPagada?: true }
   | { tipo: 'sin-tabla' };
 
-const NO_SE_PUDO = 'No hemos podido preparar el pago. Inténtalo en un momento: no te hemos cobrado nada.';
+const NO_SE_PUDO = MENSAJE_PAGO_SIN_PREPARAR;
 
 /** ¿El webhook ya entregó este cobro? Su recibo, con el id que deriva del cobro (`idsDe`). */
 async function cobroEntregado(admin: SupabaseClient, studioId: string, piId: string): Promise<boolean | null> {
@@ -57,7 +59,10 @@ async function cobroEntregado(admin: SupabaseClient, studioId: string, piId: str
  * `claveDeCompraPlan(fila.id)` y lo ancla con `anclarCobroDeCompra`.
  */
 export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe, stripeAccount: string, p: {
-  studioId: string; socioId: string | null; email: string | null; contenido: ContenidoCompraPlan; ahora?: Date;
+  studioId: string; socioId: string | null; email: string | null; contenido: ContenidoCompraPlan;
+  /** Vuelve a pulsar «Pagar» y deja el que quedó a medias en su banco. Solo con su sesión, como en el pago de una clase. */
+  abandona?: boolean;
+  ahora?: Date;
 }): Promise<PreparacionCompraPlan> {
   const pagador = quienPaga(p.socioId, p.email);
   const ahora = p.ahora ?? new Date();
@@ -93,6 +98,8 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
       decision = decidirCompraPlan(fila, p.contenido, ahora.getTime(), cobro);
     }
 
+    // Lo deja: se cancela ESE cobro y se abre otro solo si Stripe confirma que está cancelado.
+    if (decision === 'a-medias' && p.abandona && p.socioId && pi) decision = 'cancelar-y-crear';
     switch (decision) {
       case 'en-curso':
         // Sin entregar y con el reembolso sin completar: ni «ya has pagado» ni otro cobro.
@@ -111,7 +118,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
       case 'preparandose':
         return { tipo: 'rechazo', status: 409, codigo: 'pago-preparandose', error: MENSAJE_COMPRA_PREPARANDOSE };
       case 'no-se-sabe':
-        return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
+        return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_COMPROBAR };
       case 'reutilizar':
         if (fila && pi) {
           await renovarEntregaDeCompra(admin, fila.id);
@@ -124,7 +131,7 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
         const cerrado = await cerrarCompraAnterior(admin, stripe, stripeAccount, p.studioId, fila, decision === 'cancelar-y-crear' ? pi : null);
         if (cerrado === 'pagado') return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO, yaPagada: true };
         if (cerrado === 'no-se-sabe') {
-          return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido cerrar el pago que ya tenías abierto. Inténtalo en un momento: no te hemos cobrado nada.' };
+          return { tipo: 'rechazo', status: 503, codigo: 'error', error: MENSAJE_PAGO_ANTERIOR_SIN_CERRAR };
         }
         // Cerrada: la siguiente vuelta ya no la ve viva y crea otra.
         continue;
@@ -205,16 +212,14 @@ export async function cerrarCompraAnterior(
   let cancelado: Stripe.PaymentIntent | null = null;
   if (aCancelar) {
     try {
-      cancelado = await stripe.paymentIntents.cancel(aCancelar.id, { cancellation_reason: 'requested_by_customer' }, {
-        stripeAccount, idempotencyKey: `compra-plan-cancelar-${aCancelar.id}`,
-      });
+      // Sin clave fija, como en `abandonarPagoDeClase`: cancelar dos veces el mismo cobro no hace nada más, y con ella un
+      // fallo pasajero de Stripe se repetiría 24 h y no podría volver a comprarlo en todo el día.
+      cancelado = await stripe.paymentIntents.cancel(aCancelar.id, { cancellation_reason: 'requested_by_customer' }, { stripeAccount });
     } catch {
       try { cancelado = await stripe.paymentIntents.retrieve(aCancelar.id, undefined, { stripeAccount }); } catch { cancelado = null; }
     }
     if (!cancelado) return 'no-se-sabe';
-    if (cancelado.status !== 'canceled') {
-      return ['succeeded', 'processing', 'requires_action', 'requires_capture'].includes(cancelado.status) ? 'pagado' : 'no-se-sabe';
-    }
+    if (cancelado.status !== 'canceled') return comoQuedoSinCancelar(cancelado.status);
   }
   // Compare-and-set: solo si sigue ABIERTA con el mismo cobro (otra petición pudo cerrarla o anclar otro).
   let q = admin.from(TABLA).update({ estado: 'CERRADA', actualizado_en: new Date().toISOString() })

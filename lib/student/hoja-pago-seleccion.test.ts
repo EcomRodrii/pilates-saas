@@ -7,6 +7,8 @@ import { createRequire } from 'node:module';
 import * as formato from './formato.ts';
 import * as huecosSala from './huecos-sala.ts';
 import * as seleccion from './seleccion-de-pago.ts';
+import { leerInicioPagoClase } from './pagar-clase-reglas.ts';
+import * as errorDePago from '../billing/error-de-pago.ts';
 import { atarAtras, type Ventana } from './atras-cierra.ts';
 
 const ts = createRequire(import.meta.url)('typescript') as typeof import('typescript');
@@ -48,6 +50,8 @@ type Cobro = Record<string, unknown>;
 function montarHoja({ conCondiciones = false, huecos = null as unknown, cobrar = null as null | ((p: Cobro) => unknown), opciones = [suelta, bono, cuota] as unknown[] } = {}) {
   const gratis: Cobro[] = [];
   const cobros: Cobro[] = [];
+  /** Los pagos por los que se ha preguntado si la plaza está confirmada. */
+  const estados: string[] = [];
   const pedidos: { codigo: string; subtotal: number; responder: (r: unknown) => void }[] = [];
   const atrasRef: { current: (conLaX: boolean) => boolean } = { current: () => false };
   let cierres = 0;
@@ -66,9 +70,12 @@ function montarHoja({ conCondiciones = false, huecos = null as unknown, cobrar =
       pedirOpcionesClase: async () => ({ tipo: 'opciones', opciones }),
       pedirSesionDeTarjetas: async () => null,
       iniciarPagoDeClase: async (p: Cobro) => { cobros.push(p); return cobrar ? cobrar(p) : { tipo: 'error', mensaje: 'sin simular' }; },
+      esperarReservaDePago: async (_s: string, pi: string) => { estados.push(pi); return { tipo: 'cancelado' }; },
       reservarPruebaGratis: async (p: Cobro) => { gratis.push(p); return { tipo: 'confirmada' }; },
     },
     '@/lib/student/huecos-sala': huecosSala,
+    '@/lib/billing/error-de-pago': errorDePago,
+    '@/lib/billing/estado-pago-publico': { piDeClientSecret: (x: string) => x.split('_secret')[0] },
     '@/lib/student/firma-acuerdos': { getEstadoFirma: async () => null },
   };
   const js = ts.transpileModule(readFileSync('components/student/domain/HojaPagarYReservar.tsx', 'utf8'), {
@@ -117,7 +124,7 @@ function montarHoja({ conCondiciones = false, huecos = null as unknown, cobrar =
   const uno = (si: (n: Nodo) => boolean) => { const n = todos(arbol).find(si); assert.ok(n, 'no está en pantalla'); return n; };
 
   return {
-    pedidos, cobros, gratis, atrasRef,
+    pedidos, cobros, gratis, estados, atrasRef,
     /** El aforo en vivo: cambian los sitios cogidos con la pantalla abierta. */
     sala(h: unknown) { props.huecos = h; pintar(); }, cierres: () => cierres,
     async asentar() { for (let i = 0; i < 5; i++) { await new Promise((r) => setImmediate(r)); pintar(); } },
@@ -359,6 +366,8 @@ test('⚠️ con otra plaza no se reutiliza el cobro de la anterior', async (t) 
   await pagar();
   assert.equal(h.cobros.at(-1)!.spotId, 'p3');
   assert.equal(cobrados.at(-1), 'pi_p3_secret_x');
+  // Solo se deja el de antes al abrir la hoja o al cambiar de plaza: reintentar el mismo pago no lo abandona.
+  assert.deepEqual(h.cobros.map((c) => c.abandona), [true, false, true]);
 });
 
 test('⚠️ con la hoja de Apple Pay abierta le quitan la plaza: no se pide ningún cobro y se le dice que elija otra', async () => {
@@ -396,6 +405,7 @@ test('un pago a medias en el banco y otra plaza: se le dice, y volviendo a la su
   await pagarCon('p2');
   assert.deepEqual(cobrados, ['pi_p2_secret_x', 'pi_p2_secret_x']);
   assert.equal(h.cobros.length, 3, 'también al retomarlo se vuelve a mirar la clase');
+  assert.deepEqual(h.cobros.map((c) => c.abandona), [true, true, false], 'con otra plaza lo deja; retomarlo no');
 });
 
 const LLENA = { tipo: 'rechazo', codigo: 'llena-con-espera', mensaje: 'La clase se acaba de llenar. No te hemos cobrado nada.' };
@@ -436,6 +446,50 @@ test('la verificación a medias se retoma con el cobro de antes cuando la clase 
   await h.asentar();
   assert.equal(peticion, 2);
   assert.deepEqual(cobrados, ['pi_1_secret_x', 'pi_1_secret_x']);
+  assert.deepEqual(h.cobros.map((c) => c.abandona), [true, false], 'retomar la verificación no la cancela');
+});
+
+// Se cobró y se perdió la respuesta: el siguiente toque puede acabar antes de llegar al servidor (cierra la hoja de Apple Pay,
+// el formulario falla). Lo que se diga ahí tiene que mirar primero el cobro de antes.
+for (const [caso, recoger] of [
+  ['cierra la hoja de Apple Pay', async () => ({ error: { type: 'card_error', message: 'cancelado' } })],
+  ['el formulario de Stripe falla', async () => { throw new Error('IntegrationError'); }],
+] as const) {
+  for (const [queda, status] of [['cobrado', 'succeeded'], ['sin saberse', undefined]] as const) {
+    test(`⚠️ respuesta perdida, vuelve a pulsar y ${caso}; el cobro de antes, ${queda}: nunca «no te hemos cobrado»`, async (t) => {
+      Object.assign(globalThis, { window: { location: { href: 'https://estudio.test/' } } });
+      t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+      let toques = 0;
+      let confirmaciones = 0;
+      const h = montarHoja({ cobrar: () => COBRO });
+      await h.asentar();
+      h.ponerTarjeta(async () => (++toques === 1 ? {} : recoger()), {
+        confirmPayment: async () => { confirmaciones++; throw new Error('sin respuesta'); },
+        retrievePaymentIntent: async () => { if (!status) throw new Error('sin red'); return { paymentIntent: { status } }; },
+      });
+      h.pulsarBoton();
+      await h.trasElCambio();
+      h.pulsarBoton();
+      await h.asentar();
+      assert.match(h.pantalla(), /No sabemos si el pago se ha completado/);
+      h.pulsarBoton();
+      await h.asentar();
+      assert.doesNotMatch(h.pantalla(), /cobrado nada/);
+      if (!status) assert.match(h.pantalla(), /No podemos comprobar tu pago anterior/);
+      assert.deepEqual([h.estados, confirmaciones, h.cobros.length], [status ? ['pi_1'] : [], 1, 1], 'si se cobró, a esperar su plaza; y en ningún caso otro cobro');
+    });
+  }
+}
+
+test('⚠️ el servidor no sabe cómo quedó el pago de antes: se enseña su texto y no se cobra', async () => {
+  const mensaje = 'No hemos podido comprobar tu pago anterior de esta clase, así que no hemos abierto otro.';
+  const h = await enElResumen({ cobrar: () => leerInicioPagoClase(503, { codigo: 'error', error: mensaje }) }, {
+    confirmPayment: async () => { throw new Error('no se puede cobrar sin saber cómo quedó el de antes'); },
+  });
+  h.pulsarBoton();
+  await h.asentar();
+  assert.ok(h.pantalla().includes(mensaje));
+  assert.equal(h.pantalla().includes('cobrado nada'), false);
 });
 
 test('se cogen todos los sitios con el mapa abierto: el mapa se va, y si se libera uno no se reabre solo', async () => {

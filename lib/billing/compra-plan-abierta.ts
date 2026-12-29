@@ -133,5 +133,5 @@ export function decidirCompraPlan(
 }
 
 export const MENSAJE_COMPRA_PREPARANDOSE = 'Estamos preparando tu pago. Un momento…';
-export const MENSAJE_COMPRA_A_MEDIAS = 'Tienes un pago de este plan a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. No te hemos cobrado nada.';
+export const MENSAJE_COMPRA_A_MEDIAS = 'Tienes un pago de este plan a medias (la verificación de tu banco). Termínalo, o espera unos minutos para empezar otro. En este intento no te hemos cobrado nada.';
 export const MENSAJE_COMPRA_EN_CURSO = 'Ya has pagado este plan (o se está pagando). En cuanto se confirme lo verás en tu cuenta: no vuelvas a pagar.';

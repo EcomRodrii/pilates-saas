@@ -46,7 +46,7 @@ export async function pedirOpcionesClase(studioId: string, sesionId: string, spo
     if (l.tipo === 'faltan-preguntas') avisarFaltanPreguntas();
     return l;
   } catch {
-    return { tipo: 'error', mensaje: 'No hemos podido comprobar la clase. Revisa tu conexión: no se te ha cobrado nada.' };
+    return { tipo: 'error', mensaje: 'No hemos podido comprobar la clase. Revisa tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 
@@ -56,6 +56,8 @@ export async function iniciarPagoDeClase(p: {
   codigoDescuento: string | null; aceptaCondiciones: boolean;
   /** El cobro anterior de esta hoja que Stripe dio por cerrado: el servidor mira si ya se pagó por otro lado. */
   pagoAnterior?: string;
+  /** Empieza de nuevo: si le quedó este pago en la verificación de su banco, lo deja por el que pide ahora. */
+  abandona?: boolean;
 }): Promise<InicioPagoClase> {
   try {
     const res = await fetchConCondiciones('/api/public/checkout-embebido', {
@@ -65,13 +67,14 @@ export async function iniciarPagoDeClase(p: {
         studioId: p.studioId, planId: p.planId, socioId: p.socioId,
         ...(p.sesionId ? { sesionId: p.sesionId, spotId: p.spotId } : {}),
         codigoDescuento: p.codigoDescuento || undefined, aceptaCondiciones: p.aceptaCondiciones, pagoAnterior: p.pagoAnterior,
+        ...(p.abandona ? { abandonaPagoAnterior: true } : {}),
       }),
     });
     const l = leerInicioPagoClase(res.status, await res.json().catch(() => null));
     if (l.tipo === 'faltan-preguntas') avisarFaltanPreguntas();
     return l;
   } catch {
-    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión: no se te ha cobrado nada.' };
+    return { tipo: 'error', mensaje: 'No hemos podido iniciar el pago. Comprueba tu conexión: en este intento no se te ha cobrado nada.' };
   }
 }
 

@@ -74,7 +74,12 @@ test('cobro: pago en curso, preparándose, rechazo con texto del servidor; un 50
   assert.equal(leerInicioPagoClase(429, { error: 'Demasiadas peticiones.' }).tipo, 'error');
   const e = leerInicioPagoClase(500, { error: 'stack' });
   assert.equal(e.tipo, 'error');
-  if (e.tipo === 'error') assert.match(e.mensaje, /No se te ha cobrado nada/);
+  if (e.tipo === 'error') assert.match(e.mensaje, /En este intento no se te ha cobrado nada/);
+  // ⚠️ Un 503 de la regla de cobro («no se sabe») se enseña tal cual: el genérico afirmaría que no se ha cobrado.
+  assert.deepEqual(leerInicioPagoClase(503, { codigo: 'error', error: 'No hemos podido comprobar tu pago anterior.' }),
+    { tipo: 'error', mensaje: 'No hemos podido comprobar tu pago anterior.' });
+  const sinCodigo = leerInicioPagoClase(503, { error: 'upstream' });
+  assert.match(sinCodigo.tipo === 'error' ? sinCodigo.mensaje : '', /En este intento/);
   assert.deepEqual(leerInicioPagoClase(401, { codigo: 'doble_factor_requerido' }), { tipo: 'dos-pasos' });
 });
 
