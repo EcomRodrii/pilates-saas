@@ -276,4 +276,14 @@ test.describe('Editar una serie desde el teléfono', () => {
     await dialogo.getByRole('button', { name: 'Volver' }).tap();
     expect(c.rpc, 'mirar no guarda').toHaveLength(0);
   });
+
+  test('cancelar la serie: desde la ficha de la clase, con recuento antes de confirmar', async ({ page }) => {
+    await montar(page);
+    await page.goto('/calendario?sesion=ses-2&completo=1');
+    await page.getByRole('button', { name: 'Más acciones de la clase' }).tap({ timeout: 60_000 });
+    await expect(page.getByText('Cancelar esta y las siguientes')).toBeVisible();
+    await page.getByText('Cancelar toda la serie').tap();
+    await expect(page.getByRole('heading', { name: '¿Cancelar 4 clases de esta serie?' }).or(page.getByText('¿Cancelar 4 clases de esta serie?'))).toBeVisible();
+    await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/serie-cancelar-390.png' });
+  });
 });
