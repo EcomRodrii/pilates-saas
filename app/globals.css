@@ -1290,8 +1290,12 @@ body:has(.config-tactil) .panel-wa-fab .animate-wa-fab-ring { display: none; }
 
 /* El mapa de la sede bajo la sala (el mismo de la app de la alumna, aquí sin sus estilos). */
 .ficha-mapa-web { display: flex; flex-direction: column; gap: 8px; }
-.ficha-mapa-web a { align-self: flex-start; font-size: 13.5px; font-weight: 700; color: var(--portal-ink); text-decoration: underline; text-underline-offset: 3px; }
-.ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 184px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+.ficha-mapa-web p { margin: 0; display: flex; flex-direction: column; font-size: 13.5px; color: var(--portal-ink); }
+.ficha-mapa-web p span { color: var(--portal-muted); }
+.ficha-mapa-web a { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--portal-ink); border-radius: var(--reservar-radio-boton, 8px); font-size: 14px; font-weight: 600; color: var(--portal-ink); text-decoration: none; }
+.ficha-mapa-web .ficha__mapa { display: flex; align-items: center; justify-content: center; height: 170px; border-radius: 8px; background: color-mix(in oklab, var(--portal-ink) 5%, var(--portal-surface)); cursor: pointer; }
+/* Sin mapa (sin token, sin MapKit o sin situar la dirección): franja baja con el pin, no un recuadro vacío. */
+.ficha-mapa-web .ficha__mapa:not(.ficha__mapa--vivo) { height: 56px; }
 .ficha-mapa-web .ficha__mapa--vivo { position: relative; overflow: hidden; }
 .ficha-mapa-web .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .ficha-mapa-web .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--portal-ink); color: var(--portal-surface); }
@@ -2760,3 +2764,10 @@ html[data-app-manager] :is([data-fuera-manager], a[href^="/suscripcion"], a[href
   .panel-app[data-shell-nuevo] [data-tabla-ancha] > table :is(th, td) { padding-left: 8px; padding-right: 8px; }
   .panel-app[data-shell-nuevo] [data-tabla-ancha] > table tr > :first-child { position: sticky; left: 0; z-index: 1; max-width: 44vw; background: var(--card); }
 }
+
+/* Campos de «Tus datos» con la etiqueta flotante (capa nueva). El placeholder sigue: es la etiqueta en reposo. */
+.campo-flotante { display: block; position: relative; min-width: 0; }
+.pantalla-momence .campo-flotante input { min-height: 56px !important; }
+.pantalla-momence .campo-flotante::after { content: attr(data-etiqueta); position: absolute; left: 17.5px; right: 8px; top: 7px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--portal-muted); pointer-events: none; opacity: 0; transition: opacity .15s ease; }
+.pantalla-momence .campo-flotante:has(input:not(:placeholder-shown))::after { opacity: 1; }
+.pantalla-momence .campo-flotante input:not(:placeholder-shown) { padding-top: 22px !important; padding-bottom: 4px !important; }

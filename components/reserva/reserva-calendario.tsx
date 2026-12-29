@@ -19,7 +19,7 @@
 import { useMemo, useState, useEffect, useId, useRef, memo, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Clock, X,
+  ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Clock, X,
   CheckCircle2, AlertCircle, AlertTriangle, Ticket,
 } from 'lucide-react';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -36,7 +36,7 @@ import { vistaCobertura, avisoDeEspera } from '@/lib/student/cobertura-reserva';
 import { seArreglaComprandoPorCodigo } from '@/lib/student/reserva-acciones';
 import { useBloquearScrollFondo } from '@/components/ui/use-dialog-a11y';
 import { anfitrionPortal } from '@/lib/panel-portal';
-import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico } from '@/lib/reservar-publico-tokens';
+import { serif, sans, mono, cq, radius, shadow, EASE, densidadCss, paletaOscura, textoSemantico, pesoTitular } from '@/lib/reservar-publico-tokens';
 import {
   ALTO_FOTO_FICHA, cuandoCorto, disponibilidadFicha, filasFicha, rolInstructora, type TonoDisponibilidad,
 } from '@/lib/reservar/ficha-clase';
@@ -312,6 +312,8 @@ export interface ReservaCalendarioProps {
    * mismo control dos veces en el mismo viaje confunde. El llamador (que sí
    * sabe si hay sesión) lo apaga aquí para quien no la tiene.
    */
+  /** Lo que la página añade al final de la ficha (el mapa). Llega ya montado: este fichero va también en `widget.js`. */
+  pieFicha?: ReactNode;
   ocultarSelectorSitio?: boolean;
   /**
    * Petición explícita del fundador (2026-08-30, "no quiero que se coma 3
@@ -590,7 +592,7 @@ export function ReservaCalendario({
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
   irADia, estiloDias = 'semana', finalizadasHoy, loading = false, filtrosChips, filtroDesplegable = false,
   ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, saltarFichaSiInvitada = false, vistaInicial = 'todo',
-  enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
+  pieFicha, enIframe = false, franjaVisible = null, alCambiarFicha, origenTentare = '', consultarCobertura, hrefOpciones,
   estiloFicha = 'modal', abrirSlotExterno, onAntesDeAbrir,
   avisoRequisitoCompra = null, direccionEstudio = null,
 }: ReservaCalendarioProps) {
@@ -1246,6 +1248,8 @@ export function ReservaCalendario({
           ocultarNivel={ocultarNivel}
           ocultarSustituta={ocultarSustituta}
           ocultarSelectorSitio={ocultarSelectorSitio}
+          pieFicha={pieFicha}
+          composicionAgenda={enLista}
           enIframe={enIframe}
           franjaVisible={franjaVisible}
           origenTentare={origenTentare}
@@ -1696,7 +1700,7 @@ export { TarjetaClase as TarjetaClaseReservar };
 
 function BookingSheet({
   t, slot, variantePresentacion = 'modal', selectedSpot, onSelectSpot, resultado, errorReserva, enviando, cancelacionVentanaHoras, ventanaPorTipo,
-  fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false,
+  fontFamily, ocultarPrecio = false, ocultarNivel = false, ocultarSustituta = false, ocultarSelectorSitio = false, pieFicha, composicionAgenda = false,
   enIframe = false, franjaVisible = null, origenTentare = '', direccionEstudio = null, radioBoton = radius.pill,
   avisoRequisitoCompra = null,
   cobertura, avisoApuntada = null, onClose, onReservar, onCancelar, onAceptarOferta,
@@ -1725,6 +1729,8 @@ function BookingSheet({
   ocultarNivel?: boolean;
   ocultarSustituta?: boolean;
   /** Ver el docblock en `ReservaCalendarioProps`. */
+  pieFicha?: ReactNode;
+  composicionAgenda?: boolean;
   ocultarSelectorSitio?: boolean;
   enIframe?: boolean;
   franjaVisible?: { top: number; height: number } | null;
@@ -2093,30 +2099,54 @@ function BookingSheet({
             de Tentare por familia de clase si el estudio no ha subido la suya
             (ver FotoClase). El nombre sigue siendo el `h2` de la ficha y el que
             recibe el foco al abrirla; ya no va en versales, como en la app. */}
-        <HeroeClase
-          foto={<FotoClase nombre={slot.claseNombre} color={slot.claseColor} fotoUrl={slot.claseFotoUrl} ancho="100%" alto={sinBackdrop ? ALTO_FOTO_FICHA.amplia : ALTO_FOTO_FICHA.hoja} radio={0} conFotoPorDefecto origenTentare={origenTentare} />}
-          alto={sinBackdrop ? ALTO_FOTO_FICHA.amplia : ALTO_FOTO_FICHA.hoja}
-          radio={radioFoto}
-          antetitulo={ocultarNivel ? null : NIVEL_LABEL[slot.nivel]}
-          titulo={slot.claseNombre}
-          nivelTitulo={2}
-          tituloId={titleId}
-          tituloRef={tituloRef}
-          tamanoTitulo={sinBackdrop ? 28 : 24}
-          chips={chipsFoto}
-          arribaIzquierda={sinBackdrop ? (
-            // Sin texto a la vista, como en la app; el nombre accesible es el
-            // de siempre («Volver a las clases», lo buscan los e2e).
-            <button type="button" onClick={onClose} aria-label="Volver a las clases" title="Volver a las clases" style={estiloBotonSobreFoto}>
-              <ArrowLeft size={20} strokeWidth={2.2} aria-hidden />
-            </button>
-          ) : undefined}
-          arribaDerecha={sinBackdrop ? undefined : (
-            <button type="button" onClick={onClose} aria-label="Cerrar" style={estiloBotonSobreFoto}>
-              <X size={19} strokeWidth={2.2} aria-hidden />
-            </button>
-          )}
-        />
+        {composicionAgenda ? (
+          // Con la capa nueva: la foto limpia y, debajo, el nombre con la fecha y la hora (composición de Momence).
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
+            <div style={{ position: 'relative', aspectRatio: '2 / 1', borderRadius: radioFoto, overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', inset: 0, display: 'flex' }}>
+                <FotoClase nombre={slot.claseNombre} color={slot.claseColor} fotoUrl={slot.claseFotoUrl} ancho="100%" alto="100%" radio={0} conFotoPorDefecto origenTentare={origenTentare} />
+              </div>
+              <div style={{ position: 'absolute', top: 12, [sinBackdrop ? 'left' : 'right']: 12 }}>
+                <button type="button" onClick={onClose} aria-label={sinBackdrop ? 'Volver a las clases' : 'Cerrar'} title={sinBackdrop ? 'Volver a las clases' : undefined} style={estiloBotonSobreFoto}>
+                  {sinBackdrop ? <ArrowLeft size={20} strokeWidth={2.2} aria-hidden /> : <X size={19} strokeWidth={2.2} aria-hidden />}
+                </button>
+              </div>
+            </div>
+            <div>
+              {!ocultarNivel && <p style={{ margin: '0 0 4px', fontSize: 12, letterSpacing: '.08em', textTransform: 'uppercase', fontFamily: serif, color: t.muted }}>{NIVEL_LABEL[slot.nivel]}</p>}
+              <h2 id={titleId} ref={tituloRef} tabIndex={-1} style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(700), fontSize: 28, lineHeight: 1.15, color: t.ink, overflowWrap: 'break-word', outline: 'none' }}>{slot.claseNombre}</h2>
+            </div>
+            <ul style={{ margin: 0, padding: '0 0 12px', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: t.ink, borderBottom: `1px solid ${t.line}` }}>
+              <li style={{ display: 'flex', alignItems: 'center', gap: 10 }}><CalendarDays size={16} aria-hidden />{fechaLargaEstudio(new Date(slot.inicio))}</li>
+              <li style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Clock size={16} aria-hidden /><strong>{horaEstudio(slot.inicio)} · {duracionMin} min</strong></li>
+            </ul>
+          </div>
+        ) : (
+          <HeroeClase
+            foto={<FotoClase nombre={slot.claseNombre} color={slot.claseColor} fotoUrl={slot.claseFotoUrl} ancho="100%" alto={sinBackdrop ? ALTO_FOTO_FICHA.amplia : ALTO_FOTO_FICHA.hoja} radio={0} conFotoPorDefecto origenTentare={origenTentare} />}
+            alto={sinBackdrop ? ALTO_FOTO_FICHA.amplia : ALTO_FOTO_FICHA.hoja}
+            radio={radioFoto}
+            antetitulo={ocultarNivel ? null : NIVEL_LABEL[slot.nivel]}
+            titulo={slot.claseNombre}
+            nivelTitulo={2}
+            tituloId={titleId}
+            tituloRef={tituloRef}
+            tamanoTitulo={sinBackdrop ? 28 : 24}
+            chips={chipsFoto}
+            arribaIzquierda={sinBackdrop ? (
+              // Sin texto a la vista, como en la app; el nombre accesible es el
+              // de siempre («Volver a las clases», lo buscan los e2e).
+              <button type="button" onClick={onClose} aria-label="Volver a las clases" title="Volver a las clases" style={estiloBotonSobreFoto}>
+                <ArrowLeft size={20} strokeWidth={2.2} aria-hidden />
+              </button>
+            ) : undefined}
+            arribaDerecha={sinBackdrop ? undefined : (
+              <button type="button" onClick={onClose} aria-label="Cerrar" style={estiloBotonSobreFoto}>
+                <X size={19} strokeWidth={2.2} aria-hidden />
+              </button>
+            )}
+          />
+        )}
 
         {/* Una plaza liberada con plazo va ARRIBA, justo bajo la foto: es lo
             único de la ficha que caduca, y más abajo podía quedar fuera de la
@@ -2235,6 +2265,8 @@ function BookingSheet({
             )}
           </div>
         </div>
+
+        {pieFicha}
 
         {/* Selector de sitio. Con aforo grande (8+ plazas) la rejilla ocupa
             varias pantallas de scroll antes del botón "Reservar" — el atajo

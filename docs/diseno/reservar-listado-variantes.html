@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reservas · dos variantes de la tarjeta (datos ficticios)</title>
+<style>
+  :root { --bg:#f6f2ec; --sup:#fffdf9; --linea:#e4dccf; --tinta:#2a2520; --apagado:#6f665b; --marca:#7a4f3a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--tinta); font:14px/1.35 system-ui,sans-serif; padding:16px; }
+  h1 { font-size:18px; } h2 { font-size:15px; margin:0 0 4px; } .nota { color:var(--apagado); font-size:12px; margin-bottom:10px; }
+  .dos { display:flex; flex-wrap:wrap; gap:24px; margin-top:16px; }
+  .col { width:343px; max-width:100%; }
+  .card { background:var(--sup); border:1px solid var(--linea); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .foto { border-radius:8px; background:linear-gradient(135deg,#d8c3ae,#9d7a63); flex:none; }
+  .rotulo { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--apagado); }
+  .desc { font-size:13px; color:var(--apagado); overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; }
+  .sep { border-top:1px solid var(--linea); }
+  button { font:inherit; font-weight:600; border-radius:8px; border:1px solid var(--marca); background:var(--marca); color:#fff; min-width:120px; padding:0 16px; }
+  button.suave { background:transparent; color:var(--marca); }
+  /* A: como hoy */
+  .a h3 { font-size:22px; margin-top:4px; }
+  .a ul { list-style:none; color:var(--apagado); font-size:13px; display:grid; gap:8px; }
+  .a button { min-height:40px; }
+  /* B: agenda con foto */
+  .b .cab { display:flex; gap:12px; }
+  .b .info { min-width:0; flex:1; }
+  .b .hora { display:flex; justify-content:space-between; gap:8px; font-size:13px; font-weight:700; }
+  .b .hora span { font-weight:600; color:var(--apagado); white-space:nowrap; }
+  .b h3 { font-size:17px; margin-top:2px; overflow-wrap:anywhere; }
+  .b .quien { font-size:13px; color:var(--apagado); margin-top:2px; }
+  .b .desc { -webkit-line-clamp:1; margin-top:10px; }
+  .b .pie { display:flex; align-items:center; gap:12px; margin-top:8px; }
+  .b .pie .mas { border:0; background:none; color:var(--tinta); min-width:44px; min-height:44px; padding:0; font-size:13px; }
+  .b .pie b { margin-left:auto; }
+  .b button.cta { min-height:44px; }
+  .b .llena .foto { filter:grayscale(1); }
+</style>
+
+<h1>Listado de clases · dos variantes</h1>
+<p class="nota">Maqueta estática con datos inventados. Los colores, la letra y los radios reales salen de la Apariencia de cada estudio. Cabecera del día: «Martes, 29 de diciembre · 3 clases».</p>
+
+<div class="dos">
+<section class="col a">
+  <h2>A · Ficha editorial (la de hoy)</h2>
+  <p class="nota">Todo a la vista; una clase y media por pantalla y la fecha se repite en cada tarjeta.</p>
+  <article class="card">
+    <div style="display:flex;gap:16px"><div class="foto" style="width:80px;height:80px"></div><div><p class="rotulo">Clase</p><h3>Reformer Flow</h3></div></div>
+    <div class="sep" style="margin-top:16px;padding-top:12px;display:grid;gap:8px">
+      <p>Laura Vidal</p>
+      <p class="desc" style="-webkit-line-clamp:2">Secuencia fluida en reformer para trabajar control, respiración y fuerza del centro. Apta si ya has hecho alguna clase.</p>
+      <ul><li>Mar, 29 de diciembre</li><li>09:00 – 09:50 · 50 min</li><li>Sala Norte (4 plazas libres)</li></ul>
+    </div>
+    <div class="sep" style="margin-top:16px;padding-top:16px;display:flex;justify-content:flex-end;gap:12px;align-items:center"><b>18 €</b><button>Reservar</button></div>
+  </article>
+  <article class="card">
+    <div style="display:flex;gap:16px"><div class="foto" style="width:80px;height:80px"></div><div><p class="rotulo">Clase</p><h3>Mat Pilates</h3></div></div>
+    <div class="sep" style="margin-top:16px;padding-top:12px;display:grid;gap:8px">
+      <p>Nora Puig</p>
+      <ul><li>Mar, 29 de diciembre</li><li>13:15 – 14:00 · 45 min</li><li>Sala Sur (Completa)</li></ul>
+    </div>
+    <div class="sep" style="margin-top:16px;padding-top:16px;display:flex;justify-content:flex-end"><button class="suave">Lista de espera</button></div>
+  </article>
+</section>
+
+<section class="col b">
+  <h2>B · Agenda con foto (elegida)</h2>
+  <p class="nota">Misma información sin la fecha repetida; hora y plazas arriba, botón de 44 px.</p>
+  <article class="card">
+    <div class="cab"><div class="foto" style="width:72px;height:72px"></div><div class="info">
+      <p class="hora">09:00 · 50 min <span>4 plazas libres</span></p><h3>Reformer Flow</h3><p class="quien">Laura Vidal · Sala Norte</p></div></div>
+    <p class="desc">Secuencia fluida en reformer para trabajar control, respiración y fuerza del centro.</p>
+    <div class="pie"><button class="mas">Ver más</button><b>18 €</b><button class="cta">Reservar</button></div>
+  </article>
+  <article class="card llena">
+    <div class="cab"><div class="foto" style="width:72px;height:72px"></div><div class="info">
+      <p class="hora">13:15 · 45 min <span>Completa</span></p><h3>Mat Pilates</h3><p class="quien">Nora Puig · Sala Sur</p></div></div>
+    <div class="pie"><b></b><button class="cta suave">Lista de espera</button></div>
+  </article>
+  <article class="card">
+    <div class="cab"><div class="foto" style="width:72px;height:72px"></div><div class="info">
+      <p class="hora">19:30 · 55 min <span>Tu plaza</span></p><h3>Barre &amp; Stretch de movilidad</h3><p class="quien">Aina Serra · Sala Norte</p></div></div>
+    <div class="pie"><b></b><button class="cta suave">Reservada</button></div>
+  </article>
+</section>
+</div>
+</html>

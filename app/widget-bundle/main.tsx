@@ -37,6 +37,9 @@ import { MiCuenta, HojaCuentaWidget } from '@/components/cuenta-widget/mi-cuenta
 import { leerSaldosPorActividad } from '@/lib/reservar/saldo-reparto-publico';
 import type { PropsListaPlanesLazy } from '@/components/checkout-widget/checkout-lazy-mount';
 import widgetCss from './widget.css';
+import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
+// El build del widget carga el CSS como texto: aquí hay que meterlo en el shadow root a mano.
+import tarjetaCss from '@/components/reservar/tarjeta-clase-lista.css';
 import { canonicalizarOrigen } from '@/lib/legal-info';
 import { AVISO_PAGINA_OCULTA } from '@/lib/publico/aviso-pagina-oculta';
 import { leerRetornoDelBanco, MENSAJE_BANCO_RECHAZADO, type RetornoDelBanco } from '@/lib/reservar/retorno-del-banco';
@@ -496,6 +499,9 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
         // cambia a la tira+día de Modo A; sin atributo se queda la rejilla
         // de siempre — un snippet viejo se ve EXACTAMENTE igual que hoy.
         estiloDias={config.diseno === 'completo' ? 'dias' : 'grid'}
+        // La misma tarjeta (y ficha) que en /reservar, solo si el estudio eligió `data-diseno="completo"`:
+        // el modo compacto de serie no cambia.
+        Tarjeta={config.diseno === 'completo' ? TarjetaClaseLista : undefined}
         vistaInicial={config.vistaInicial}
         ocultarPrecio={config.ocultarPrecio}
         ocultarNivel={config.ocultarNivel}
@@ -595,7 +601,7 @@ function montarConDataset(host: HTMLElement, slug: string, dataset: Record<strin
   const color = config.colorPrimario ?? colorDeDataColor(dataset.color, v => CSS.supports('color', v));
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = widgetCss;
+  style.textContent = widgetCss + (tarjetaCss ?? '');
   shadow.appendChild(style);
   const raiz = document.createElement('div');
   // Bug real en producción (2026-08-26): un estudio con data-marca="#ffffff"

@@ -85,8 +85,14 @@ export function pruebasDePresentacion() {
 
     test('sin elegir nada, como siempre: inicial y nombre, miniatura', async ({ page }) => {
       await abrir(page, 'tentare', { tamano: MOVIL });
-      await expect(marca(page)).toHaveAttribute('data-marca-estudio', 'inicial');
-      await expect(page.getByRole('banner').getByText('Estudio Alma', { exact: true })).toBeVisible();
+      if (process.env.E2E_CAPA_DEFECTO === '1') {
+        // Capa nueva: el listado no repite logo y nombre; el nombre queda para el lector de pantalla.
+        await expect(marca(page)).toHaveCount(0);
+        await expect(page.getByRole('banner')).toContainText('Estudio Alma');
+      } else {
+        await expect(marca(page)).toHaveAttribute('data-marca-estudio', 'inicial');
+        await expect(page.getByRole('banner').getByText('Estudio Alma', { exact: true })).toBeVisible();
+      }
       const foto = (await fila(page, 'Reformer').locator('img').first().boundingBox())!;
       expect(foto.width).toBeLessThanOrEqual(110);
       await expect(fila(page, 'Reformer')).toContainText('Ana');

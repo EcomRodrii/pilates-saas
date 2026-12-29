@@ -81,6 +81,7 @@ import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto 
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
 import { RADIOS_KIT } from '@/lib/reservar/tema-app';
 import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
+import { MapaComoLlegar } from '@/components/reserva/ficha-clase-momence';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -106,7 +107,7 @@ import { Segmentado } from '@/components/cuenta-widget/segmentado';
 import {
   UserRound, CheckCircle2, X, Calendar, CalendarPlus, ChevronLeft,
   FileText, Download, ExternalLink, Mail,
-  Loader2, AlertTriangle, Hourglass,
+  Loader2, AlertTriangle, Hourglass, List, CalendarRange,
 } from 'lucide-react';
 import { tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -550,7 +551,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // en la página suelta, porque el enlace y el botón del constructor de
   // widgets llevan ahí. No es un filtro ni apariencia, es cómo se lee el mismo
   // horario; sin el parámetro, la página es exactamente la de siempre.
-  const horarioEnSemana = leerPresentacion(searchParams) === 'semana';
+  // El visitante puede cambiar de Lista a Semana; hasta que toca, manda el enlace.
+  const [vistaElegida, setVistaElegida] = useState<'lista' | 'semana' | null>(null);
+  const horarioEnSemana = (vistaElegida ?? leerPresentacion(searchParams)) === 'semana';
   // La semana a la vista del calendario semanal (`null` = la de siempre). Aquí
   // y no dentro del componente: el componente se desmonta mientras se ve la
   // ficha o el pago, y al volver la visitante tiene que seguir en su semana.
@@ -3508,6 +3511,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       logoUrl={estudioLogo}
       logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
+      // En el listado no se repite logo y nombre (fundador, 29-dic-2026); quien puso su logo a lo ancho lo conserva.
+      titulo={temaApp.kit && !enVistaReserva && tab === 'clases' && !presentacionReservar.logoHorizontal ? 'Clases' : undefined}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
       navegacion={enVistaReserva ? null : {
@@ -3667,6 +3672,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             email si ya hay sesión) a la derecha. */}
         {embedMode && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: `${cq(18, 2, 24)} ${cq(20, 3.8, 48)} 0` }}>
+            {/* En el listado (capa nueva) no se repite logo y nombre, como en la página suelta. */}
+            {temaApp.kit && tab === 'clases' && !enVistaReserva ? <span className="sr-only">{estudioNombre}</span> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
               {estudioLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -3687,6 +3694,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 )}
               </div>
             </div>
+            )}
             {/* El prototipo no lleva esta píldora en la cabecera de "El estudio".
                 Tampoco en el formulario de contacto: ahí no se reserva nada. */}
             {tab !== 'estudio' && tab !== 'contacto' && (
@@ -3976,6 +3984,24 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 oculto (`display: none`, fuera también del árbol accesible) —
                 recibe la orden de abrirla por `abrirSlotExterno`, igual que al
                 volver con Atrás. Sin el parámetro, nada de esto existe. */}
+            {temaApp.kit && bookingSesionId === null && !fichaCalendarioAbierta && !abriendoFichaSemana && (
+              <div role="group" aria-label="Ver el horario como" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                {([['lista', 'Lista', List], ['semana', 'Semana', CalendarRange]] as const).map(([id, label, Icono]) => {
+                  const activa = horarioEnSemana === (id === 'semana');
+                  return (
+                    <button key={id} type="button" aria-pressed={activa} onClick={() => setVistaElegida(id)}
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, padding: '0 14px',
+                        borderRadius: 'var(--reservar-radio-boton, 8px)', cursor: 'pointer', font: 'inherit', fontSize: 13.5, fontWeight: 600,
+                        border: `1px solid ${activa ? 'var(--portal-ink)' : 'var(--portal-line)'}`,
+                        background: activa ? 'var(--portal-surface)' : 'transparent', color: 'var(--portal-ink)',
+                      }}>
+                      <Icono size={16} aria-hidden />{label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {verCalendarioSemanal && bookingSesionId === null && (
               <div style={{ marginTop: 20 }}>
                 <HorarioSemana
@@ -3999,6 +4025,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
                 Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
+                pieFicha={temaApp.kit && studio?.direccion?.trim()
+                  ? <MapaComoLlegar sede={{ slug, nombre: studio.nombre, direccion: studio.direccion, ciudad: studio.ciudad ?? '' }} />
+                  : undefined}
                 fotoAncha={presentacionReservar.fotoAncha}
                 sinDescripcion={presentacionReservar.sinDescripcion}
                 t={tokensCalendario}
