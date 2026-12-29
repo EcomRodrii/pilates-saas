@@ -3672,6 +3672,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             email si ya hay sesión) a la derecha. */}
         {embedMode && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: `${cq(18, 2, 24)} ${cq(20, 3.8, 48)} 0` }}>
+            {/* En el listado (capa nueva) no se repite logo y nombre, como en la página suelta. */}
+            {temaApp.kit && tab === 'clases' && !enVistaReserva ? <span className="sr-only">{estudioNombre}</span> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
               {estudioLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -3692,6 +3694,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 )}
               </div>
             </div>
+            )}
             {/* El prototipo no lleva esta píldora en la cabecera de "El estudio".
                 Tampoco en el formulario de contacto: ahí no se reserva nada. */}
             {tab !== 'estudio' && tab !== 'contacto' && (

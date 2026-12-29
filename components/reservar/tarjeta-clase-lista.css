@@ -7,7 +7,7 @@
 .tarjeta-lista__info { grid-area: info; align-self: center; min-width: 0; }
 .tarjeta-lista__rotulo { font-family: var(--portal-heading-font, var(--font-jakarta)), serif; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
 .tarjeta-lista h3 { font-family: var(--portal-heading-font, var(--font-jakarta)), serif; font-size: 25px; font-weight: var(--reservar-heading-weight, 600); line-height: 28px; margin-top: 2px; overflow-wrap: anywhere; }
-.tarjeta-lista__instructora { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linea); font-size: 14px; }
+.tarjeta-lista .tarjeta-lista__instructora { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linea); font-size: 14px; }
 .tarjeta-lista__instructora img, .tarjeta-lista__instructora span { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .tarjeta-lista__instructora span { display: grid; place-items: center; font-size: 10px; font-weight: 700; border: 1px solid var(--linea); }
 .tarjeta-lista__cuerpo { grid-area: cuerpo; margin-top: 14px; min-width: 0; }
