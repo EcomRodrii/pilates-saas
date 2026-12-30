@@ -27,7 +27,7 @@ const baja = (id: string, estado: string, dias: number) => ({
 async function abrir(page: Page, ruta: string, studioId = 'studio-1', serie?: { id: string; inicio: string; cancelada?: boolean }[]) {
   await montar(page);
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true })));
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO)));

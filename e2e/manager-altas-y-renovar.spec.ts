@@ -22,7 +22,7 @@ async function conClientes(page: Page) {
 }
 
 test('dar de alta: un corte no crea dos fichas, y al guardar se abre la suya', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'RECEPCION' });
+  await montar(page, { rol: 'RECEPCION' });
   const fichas = await conClientes(page);
   const altas: Array<Record<string, unknown>> = [];
   const bienvenidas: unknown[] = [];
@@ -62,7 +62,7 @@ test('dar de alta: un corte no crea dos fichas, y al guardar se abre la suya', a
 });
 
 test('editar: sale con lo suyo, dice de quién es un correo repetido y la ficha se pone al día', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'MANAGER' });
+  await montar(page, { rol: 'MANAGER' });
   const fichas = await conClientes(page);
   let repetido = true;
   const mandado: unknown[] = [];
@@ -88,7 +88,7 @@ test('editar: sale con lo suyo, dice de quién es un correo repetido y la ficha 
 });
 
 test('peticiones de clase fija: se deciden aquí; pasar del límite se vuelve a preguntar y quitarla, se confirma', async ({ page }) => {
-  const { registro } = await montar(page, { marcoApagado: true, rol: 'RECEPCION' });
+  const { registro } = await montar(page, { rol: 'RECEPCION' });
   const base = { superaLimite: false, desde: null, hasta: null, motivoSistema: null, creadaEn: '2026-01-10T10:00:00Z' };
   let pendientes: Array<Record<string, unknown>> = [
     { ...base, id: 'p1', tipo: 'CREAR', socioId: 's1', socia: 'Noa Prieto', franja: 'Reformer · Martes 18:00' },
@@ -130,7 +130,7 @@ test('peticiones de clase fija: se deciden aquí; pasar del límite se vuelve a 
 });
 
 test('si las peticiones no se pueden leer, no se dice «nada por aprobar»', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'RECEPCION' });
+  await montar(page, { rol: 'RECEPCION' });
   await page.route((u) => u.pathname === '/api/plazas-fijas/solicitudes', (r) => json(r, { error: 'x' }, 500));
   await page.goto('/manager/por-aprobar');
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible({ timeout: 60_000 });
@@ -138,7 +138,7 @@ test('si las peticiones no se pueden leer, no se dice «nada por aprobar»', asy
 });
 
 test('renovar: se ve qué se crearía antes de hacerlo, y se renueva lo que se ha visto', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', decidir: [{ id: 'seriesPorRenovar', n: 1, texto: '1 clase que se repite termina pronto', href: null }] });
+  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'seriesPorRenovar', n: 1, texto: '1 clase que se repite termina pronto', href: null }] });
   const pedidas: Array<Record<string, unknown>> = [];
   let series: unknown[] = [{
     serieId: 'serie-1', ultimaFecha: '2026-01-27', diaSemana: 2, hora: '18:00', salaId: 'sa1', tipoClaseId: 't1', instructorId: 'i1', aforo: 8,
@@ -187,7 +187,7 @@ test('renovar: se ve qué se crearía antes de hacerlo, y se renueva lo que se h
 });
 
 test('el control de acceso con QR: solo la propietaria, y se mueve cuando ya está guardado', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', qrAcceso: false });
+  await montar(page, { rol: 'PROPIETARIO', qrAcceso: false });
   const guardado: unknown[] = [];
   await page.route('**/rest/v1/studios**', (r) => {
     if (r.request().method() !== 'PATCH') return r.fallback();
@@ -204,14 +204,14 @@ test('el control de acceso con QR: solo la propietaria, y se mueve cuando ya est
   await expect(qr).toHaveAttribute('aria-checked', 'true');
   expect(guardado).toEqual([{ control_acceso_qr: true }, { control_acceso_qr: true }]);
 
-  await montar(page, { marcoApagado: true, rol: 'MANAGER' });
+  await montar(page, { rol: 'MANAGER' });
   await page.goto('/manager/ajustes');
   await expect(page.getByText('Borrar mi cuenta')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('switch', { name: 'Control de acceso con QR' })).toHaveCount(0);
 });
 
 test('lo que Manager no tiene se abre en su pantalla del panel; nada manda al Inicio de antes', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: null }] });
+  await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: null }] });
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
   await expect(caja.getByRole('link', { name: '1 devolución por revisar' })).toHaveAttribute('href', '/cobros?decidir=1#decidir-devoluciones', { timeout: 60_000 });

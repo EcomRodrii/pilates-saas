@@ -14,7 +14,7 @@ test.use({
 
 async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO') {
   await montar(page);
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true }) }));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true }) }));
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));

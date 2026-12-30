@@ -9,7 +9,7 @@ const cifra = (page: import('@playwright/test').Page, que: string) =>
   page.getByTestId('resumen-dia').locator('div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${que}$`) }) }).locator('dd');
 
 test('la propietaria ve el dinero en Hoy y, al tocarlo, Cobros', async ({ page }) => {
-  const { registro } = await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  const { registro } = await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/);
   await expect(cifra(page, 'Te deben')).toHaveText(/^97\s€$/);
@@ -28,7 +28,7 @@ test('la propietaria ve el dinero en Hoy y, al tocarlo, Cobros', async ({ page }
 });
 
 test('el título deja saltar entre las secciones del estudio, y lo cobrado de Informes abre Cobros', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/informes');
   await page.getByRole('link', { name: 'Cobrado este mes' }).click();
   await expect(page).toHaveURL(/\/manager\/cobros$/);
@@ -48,7 +48,7 @@ test('el título deja saltar entre las secciones del estudio, y lo cobrado de In
 test('cubrir una clase: se elige, se confirma y sale de la lista', async ({ page }) => {
   const manana = clase('c-manana', 24 * 60);
   const { registro } = await montar(page, {
-    marcoApagado: true, rol: 'MANAGER', clases: [manana],
+    rol: 'MANAGER', clases: [manana],
     porCubrir: [{ id: 'su1', estado: 'buscando', sesion_id: 'c-manana', sesiones: { inicio: manana.inicio, cancelada: false }, ranking: [{ instructor_id: 'm2', nombre: 'Noa Prieto', motivos: [] }] }],
   });
   await page.goto('/manager/equipo');
@@ -65,7 +65,7 @@ test('cubrir una clase: se elige, se confirma y sale de la lista', async ({ page
 test('cubrir una clase: quien ha dicho que no no se ofrece, y si se corta no se afirma que no se ha hecho', async ({ page }) => {
   const manana = clase('c-manana', 24 * 60);
   await montar(page, {
-    marcoApagado: true, rol: 'MANAGER', clases: [manana],
+    rol: 'MANAGER', clases: [manana],
     porCubrir: [{
       id: 'su1', estado: 'pendiente_aprobacion', sesion_id: 'c-manana', sesiones: { inicio: manana.inicio, cancelada: false },
       ranking: [{ instructor_id: 'm2', nombre: 'Noa Prieto', motivos: [] }, { instructor_id: 'm1', nombre: 'Ana Ferrer', motivos: [] }],
@@ -86,7 +86,7 @@ test('cubrir una clase: quien ha dicho que no no se ofrece, y si se corta no se 
 });
 
 test('al volver a la app, el dinero se vuelve a leer', async ({ page }) => {
-  const { registro } = await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  const { registro } = await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/cobros');
   await expect(page.getByText('20 % más que el mes pasado a estas alturas')).toBeVisible();
   const antes = registro.llamadas.filter((l) => l === 'negocio:cobros').length;
@@ -95,7 +95,7 @@ test('al volver a la app, el dinero se vuelve a leer', async ({ page }) => {
 });
 
 test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', decidir: [
+  await montar(page, { rol: 'PROPIETARIO', decidir: [
     { id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros?tab=deudas' },
     { id: 'reservasPorAprobar', n: 1, texto: '1 reserva espera tu visto bueno', href: null },
   ] });
@@ -107,7 +107,7 @@ test('«Para decidir»: lo que espera, y lleva a su pantalla', async ({ page }) 
 });
 
 test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page }) => {
-  const { registro } = await montar(page, { marcoApagado: true, rol: 'MANAGER' });
+  const { registro } = await montar(page, { rol: 'MANAGER' });
   await page.goto('/manager/mas');
   await expect(page.getByRole('link', { name: 'Equipo', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Informes', exact: true })).toHaveCount(0);
@@ -120,7 +120,7 @@ test('la gerencia lleva el equipo, pero no ve ni pide el dinero', async ({ page 
 
 for (const rol of ['RECEPCION', 'INSTRUCTOR'] as const) {
   test(`${rol}: ni dinero, ni equipo, ni «Para decidir»`, async ({ page }) => {
-    const { registro } = await montar(page, { marcoApagado: true, rol, decidir: [{ id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros' }] });
+    const { registro } = await montar(page, { rol, decidir: [{ id: 'recibosFallidos', n: 2, texto: '2 cobros que no han salido', href: '/cobros' }] });
     await page.goto('/manager/mas');
     await expect(page.getByRole('navigation', { name: 'Secciones' }).first()).toBeVisible();
     // Recepción cobra: su barra ofrece «Cobros», que es quién debe.
@@ -139,7 +139,7 @@ for (const [rol, destino] of [
   ['PROPIETARIO', '/studio/studio-centro/access_account/reactivate'], ['MANAGER', '/suscripcion'], ['RECEPCION', '/suscripcion'], ['INSTRUCTOR', '/suscripcion'],
 ] as const) {
   test(`estudio sin pagar: Manager se cierra igual que el panel (${rol})`, async ({ page }) => {
-    await montar(page, { marcoApagado: true, rol, bloqueado: true });
+    await montar(page, { rol, bloqueado: true });
     // Lo que hay al otro lado tiene sus pruebas (`suscripcion-reactivar.spec.ts`): aquí, solo a dónde va.
     await page.route((u) => u.pathname === destino, (r) => r.fulfill({ contentType: 'text/html', body: '<title>Fuera</title>' }));
     await page.goto('/manager/agenda');
@@ -155,7 +155,7 @@ const DOS_ESTUDIOS = (rol: string) => [{ id: STUDIO, nombre: 'Pilates Centro', r
 
 for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) {
   test(`un estudio cerrado no impide seguir en el otro (${rol})`, async ({ page }) => {
-    const { registro } = await montar(page, { marcoApagado: true, rol, sedes: DOS_ESTUDIOS(rol) });
+    const { registro } = await montar(page, { rol, sedes: DOS_ESTUDIOS(rol) });
     // El servidor contesta según la sede guardada: Centro está cerrado; Norte, al día.
     const activa = () => (registro.sedeGuardada.length ? 'studio-norte' : STUDIO);
     await page.route((u) => u.pathname === '/api/billing/status', (r) => json(r, { bloqueado: activa() === STUDIO, esPropietaria: rol === 'PROPIETARIO', estudioId: activa() }));
@@ -184,7 +184,7 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
     const ua = `${navigator.userAgent} TentareManager`;
     Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => ua });
   });
-  const opciones = { marcoApagado: true, rol: 'PROPIETARIO' as const, bloqueado: true };
+  const opciones = { rol: 'PROPIETARIO' as const, bloqueado: true };
   await montar(page, opciones);
   await page.goto('/manager/hoy');
   await expect(page.getByRole('heading', { name: 'Pilates Centro está cerrado en Tentare' })).toBeVisible();
@@ -211,7 +211,7 @@ test('en la app de iPhone se dice que está cerrado, sin ofrecer pagar; al estar
 });
 
 test('Configuración: lo legal, y pedir que se borre la cuenta', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   const pedidas: unknown[] = [];
   let estado = 502;
   await page.route((u) => u.pathname === '/api/soporte', (r) => {
@@ -250,7 +250,7 @@ test('Configuración: lo legal, y pedir que se borre la cuenta', async ({ page }
 
 test('cerrado no pide dinero, clases ni personas; quien se queda abierto se cierra al volver', async ({ page }) => {
   await page.clock.install({ time: new Date() });
-  const opciones = { marcoApagado: true, rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };
+  const opciones = { rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };
   const { registro } = await montar(page, opciones);
   await page.goto('/manager/hoy');
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/);
@@ -268,7 +268,7 @@ test('cerrado no pide dinero, clases ni personas; quien se queda abierto se cier
 });
 
 test('si el servidor contesta que está cerrado, se dice ya, sin esperar a la siguiente comprobación', async ({ page }) => {
-  const opciones = { marcoApagado: true, rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };
+  const opciones = { rol: 'PROPIETARIO' as const, bloqueado: false, sedes: DOS_ESTUDIOS('PROPIETARIO') };
   await montar(page, opciones);
   await page.goto('/manager/hoy');
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/);
@@ -279,7 +279,7 @@ test('si el servidor contesta que está cerrado, se dice ya, sin esperar a la si
 });
 
 test('la respuesta de otra sede no cierra la que se ve', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sedes: DOS_ESTUDIOS('PROPIETARIO') });
+  await montar(page, { rol: 'PROPIETARIO', sedes: DOS_ESTUDIOS('PROPIETARIO') });
   let preguntas = 0;
   await page.route((u) => u.pathname === '/api/billing/status', (r) => { preguntas++; return json(r, { bloqueado: true, esPropietaria: true, estudioId: 'studio-norte' }); });
   await page.goto('/manager/hoy');
@@ -290,7 +290,7 @@ test('la respuesta de otra sede no cierra la que se ve', async ({ page }) => {
 });
 
 test('sin poder leer sus estudios, no se le manda fuera: puede tener otro abierto', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', bloqueado: true });
+  await montar(page, { rol: 'PROPIETARIO', bloqueado: true });
   await page.route('**/rest/v1/rpc/mis_estudios**', (r) => json(r, { message: 'x' }, 500));
   await page.goto('/manager/hoy');
   await expect(page.getByRole('heading', { name: 'Pilates Centro está cerrado en Tentare' })).toBeVisible();
@@ -298,7 +298,7 @@ test('sin poder leer sus estudios, no se le manda fuera: puede tener otro abiert
 });
 
 test('si no se puede saber si está al día, no se cierra', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await page.route((u) => u.pathname === '/api/billing/status', (r) => r.fulfill({ status: 500, json: { error: 'x' } }));
   await page.goto('/manager/hoy');
   await expect(cifra(page, 'Cobrado hoy')).toHaveText(/^128\s€$/);

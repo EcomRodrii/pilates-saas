@@ -244,8 +244,6 @@ export default defineConfig({
   // ninguno de esos tests. A 3 le queda un núcleo libre para el servidor.
   workers: process.env.CI ? 3 : undefined,
   reporter: [['list'], ['html', { open: 'never' }]],
-  // Temporal: cortar antes que el tope del job (20 min) para que un bloque con muchos rojos diga cuáles son.
-  globalTimeout: process.env.CI ? 16 * 60_000 : undefined,
   use: {
     baseURL: BASE_URL,
     trace: 'on-first-retry',

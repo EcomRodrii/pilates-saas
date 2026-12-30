@@ -31,7 +31,7 @@ const PANTALLAS: Array<[nombre: string, ruta: string]> = [
 
 async function abrir(page: Page) {
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
 }
 
 for (const ancho of [390, 375, 320]) {

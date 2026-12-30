@@ -46,7 +46,7 @@ async function sesionEnEspera(page: Page) {
 }
 
 test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async ({ page, browserName }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await opcionesDeClase(page);
   await page.goto('/manager/agenda');
   await page.getByRole('button', { name: 'Nueva clase' }).tap({ timeout: 60_000 });
@@ -64,7 +64,7 @@ test('con el dedo, nada se rodea de azul; con el teclado, el foco se ve', async 
 });
 
 test('cada pantalla llena el alto y es opaca', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   // Sin esto «Clientes» se mediría con su aviso de error.
   await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { clientes: [{ id: 's1', nombre: 'Laura Mena' }] }));
   for (const ruta of ['hoy', 'agenda', 'clientes', 'buscar', 'mas', 'membresias', 'equipo', 'equipo/m1', 'informes', 'ajustes', 'clase/c-futura']) {
@@ -88,7 +88,7 @@ const sembrarAlta = (page: Page) =>
 const queLlegue = (hoja: Locator) => hoja.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
 
 test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo escrito no se pierde', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await sembrarAlta(page);
   await page.addInitScript(() => {
     const w = window as unknown as { focos: Array<{ arriba: number; abajo: number; nombre: string | null }> };
@@ -128,7 +128,7 @@ test('«Nuevo cliente»: el campo ya está en su sitio al recibir el foco, y lo 
 });
 
 test('una hoja que no cabe se desliza: no se come filas, y con el teclado abierto se llega a la última', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await sembrarAlta(page);
   await page.setViewportSize({ width: 390, height: 300 });
   await page.goto('/manager/clientes');
@@ -155,7 +155,7 @@ test('una hoja que no cabe se desliza: no se come filas, y con el teclado abiert
 });
 
 test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   const suelta = Promise.withResolvers<void>();
   await page.route((u) => u.pathname === '/api/gestion/clientes', async (r) => {
     const { id } = r.request().postDataJSON() as { id?: string };
@@ -175,7 +175,7 @@ test('la ficha entra con el nombre que ya decía la fila', async ({ page }) => {
 test.describe('al volver a abrirla', () => {
   /** Se entra una vez y se vuelve a abrir con el servidor todavía sin contestar. */
   async function reabrir(page: Page, ruta: string, sembrar?: () => Promise<void>) {
-    const montado = await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+    const montado = await montar(page, { rol: 'PROPIETARIO' });
     await sembrar?.();
     await page.goto(`/manager/${ruta}`);
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
@@ -206,7 +206,7 @@ test.describe('al volver a abrirla', () => {
   });
 
   test('le falta el segundo paso: a verificarlo, aunque una pantalla diga antes que no hay sesión', async ({ page }) => {
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+    await montar(page, { rol: 'PROPIETARIO' });
     await page.goto('/manager/agenda');
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
     const falta = (r: Route) => json(r, { error: 'doble_factor_requerido' }, 403);
@@ -271,7 +271,7 @@ test.describe('al volver a abrirla', () => {
   });
 
   test('las cifras ya son de otra sede y la sesión no contesta: no se queda recargando', async ({ page }) => {
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+    await montar(page, { rol: 'PROPIETARIO' });
     await page.goto('/manager/hoy');
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
     await page.route((u) => u.pathname === '/api/gestion/negocio', (r) => json(r, { studioId: 'studio-norte' }));
@@ -283,7 +283,7 @@ test.describe('al volver a abrirla', () => {
   });
 
   test('el segundo paso caduca con la app abierta: al volver, a verificarlo', async ({ page }) => {
-    const opciones: Parameters<typeof montar>[1] = { marcoApagado: true, rol: 'PROPIETARIO' };
+    const opciones: Parameters<typeof montar>[1] = { rol: 'PROPIETARIO' };
     await montar(page, opciones);
     await page.goto('/manager/hoy');
     await expect(barra(page)).toBeVisible({ timeout: 60_000 });
@@ -293,7 +293,7 @@ test.describe('al volver a abrirla', () => {
   });
 
   test('con mala cobertura no se manda a verificar nada: sin saber si falta, se queda donde estaba', async ({ page }) => {
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+    await montar(page, { rol: 'PROPIETARIO' });
     // Una cuenta con la verificación en dos pasos puesta: sin red no se puede saber si este dispositivo ya la pasó.
     await page.addInitScript((k) => {
       const parte = (d: object) => btoa(JSON.stringify(d)).replace(/=+$/, '');
@@ -342,7 +342,7 @@ test.describe('al volver a abrirla', () => {
   test('cierran el estudio por no pagar: no queda nada guardado, conteste quien conteste antes', async ({ page }) => {
     let bloqueado = false;
     // Con otro estudio no se le manda fuera: se queda en esta página, que es donde la sesión llega después.
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sedes: [{ id: STUDIO, nombre: 'Pilates Centro', rol: 'PROPIETARIO' }, { id: 'studio-norte', nombre: 'Pilates Norte', rol: 'PROPIETARIO' }] });
+    await montar(page, { rol: 'PROPIETARIO', sedes: [{ id: STUDIO, nombre: 'Pilates Centro', rol: 'PROPIETARIO' }, { id: 'studio-norte', nombre: 'Pilates Norte', rol: 'PROPIETARIO' }] });
     await page.route((u) => u.pathname === '/api/billing/status', (r) => (bloqueado
       ? json(r, { bloqueado: true, esPropietaria: true, estudioId: STUDIO, plan: 'BASE', activo: false, configurado: true, subscriptionStatus: null }) : r.fallback()));
     await page.goto('/manager/hoy');

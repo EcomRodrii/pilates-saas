@@ -10,8 +10,6 @@ export function esPilotoMetodoDePago(studioId: string | null | undefined): boole
   return !!studioId && PILOTO_METODO_DE_PAGO.has(studioId);
 }
 
-/** En el teléfono, las pantallas del panel con la forma de la app de Shopify (`app/estilos/panel-movil.css`). Se estrenó en
- *  un estudio y el 30-dic-2026 se abrió a todos; para volver atrás basta con devolver aquí una lista. */
-export function esPilotoPanelMovil(studioId: string | null | undefined): boolean {
-  return !!studioId;
-}
+const PILOTO_PANEL_MOVIL = new Set([
+  'studio-1',
+]);

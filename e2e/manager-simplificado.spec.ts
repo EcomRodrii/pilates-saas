@@ -40,7 +40,7 @@ const foto = async (page: Page, nombre: string) => {
 };
 
 test('clientes: lista, ficha ligera y volver sin salir de Manager', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
+  await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
   await sembrarClientes(page);
   await page.goto('/manager/hoy');
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Clientes' }).tap({ timeout: 60_000 });
@@ -57,7 +57,7 @@ test('clientes: lista, ficha ligera y volver sin salir de Manager', async ({ pag
 });
 
 test('una ficha abierta directamente: «Atrás» se queda en Manager', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await sembrarClientes(page);
   await page.goto('/manager/clientes/s1');
   await page.getByRole('button', { name: 'Atrás' }).tap({ timeout: 60_000 });
@@ -65,7 +65,7 @@ test('una ficha abierta directamente: «Atrás» se queda en Manager', async ({ 
 });
 
 test('instructora: «Clientes» son los de sus clases y no puede «Añadir persona»', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'INSTRUCTOR', clases: [clase('c-futura', 180)] });
+  await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-futura', 180)] });
   const pedido: string[] = [];
   page.on('request', (p) => { pedido.push(new URL(p.url()).pathname); });
   await page.route('**/api/portal/instructora/alumnas', (r) => json(r, { alumnas: [] }));
@@ -82,7 +82,7 @@ test('instructora: «Clientes» son los de sus clases y no puede «Añadir perso
 });
 
 test('añadir persona: solo con bono o cuota, sin vender nada, y un doble toque no duplica', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   const reservas = await sembrarClientes(page);
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Añadir persona' }).tap({ timeout: 60_000 });
@@ -98,7 +98,7 @@ test('añadir persona: solo con bono o cuota, sin vender nada, y un doble toque 
 });
 
 test('agenda: al volver de una clase sigue en su pestaña y en el día que se miraba', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
   await page.goto('/manager/agenda');
   const semana = page.getByRole('group', { name: 'Semana' });
   await page.getByRole('button', { name: 'Semana siguiente' }).tap({ timeout: 60_000 });
@@ -118,7 +118,7 @@ test('agenda: al volver de una clase sigue en su pestaña y en el día que se mi
 for (const ancho of [320, 375, 390, 430, 768]) {
   test(`a ${ancho} px nada se sale de lado`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: ancho === 768 ? 1024 : 667 });
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { tipo: 'Reformer avanzado con suspensión y movilidad', sala: 'Sala grande de la planta de arriba' })] });
+    await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { tipo: 'Reformer avanzado con suspensión y movilidad', sala: 'Sala grande de la planta de arriba' })] });
     await sembrarClientes(page);
     // Las opciones de la hoja «Nueva clase», con nombres largos: sin ellas la hoja solo enseña el aviso de carga.
     await page.route((u) => u.pathname === '/api/gestion/clase', (r) => json(r, {

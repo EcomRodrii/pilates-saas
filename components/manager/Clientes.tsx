@@ -4,6 +4,7 @@
 // próximas clases y las últimas.
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
 import { ChevronRight, Mail, Pencil, Phone, Plus, SlidersHorizontal, Sparkles, Upload, Users } from 'lucide-react';
@@ -20,12 +21,10 @@ import { adelantar, EMPUJE, loSabido } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { puedeAbrir } from '@/lib/gestion/destino-aviso';
-import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
-import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 
 // Lo que la lista corta no trae, en el título: las pantallas del panel, cada una con su nombre (piloto).
 const VISTAS: Pestana[] = [
@@ -44,8 +43,8 @@ export function Clientes() {
 function ClientesDelEquipo() {
   const { sesion } = useManager();
   const enApp = useAppManager();
-  const marcoNuevo = useInterruptorConEspera('shellNuevo', sesion.studioId) === true;
-  const conVistas = marcoNuevo && esPilotoPanelMovil(sesion.studioId) && sesion.capacidades.equipo;
+  const panelMovil = useInterruptor('panelMovil', sesion.studioId);
+  const conVistas = panelMovil && sesion.capacidades.equipo;
   const vistas = conVistas ? VISTAS.filter((v, i) => i === 0 || puedeAbrir(v.href, sesion, enApp)) : undefined;
   const [texto, setTexto] = useRecordado('clientes', '');
   const [q, setQ] = useState(() => texto.trim());

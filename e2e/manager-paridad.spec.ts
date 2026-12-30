@@ -14,7 +14,7 @@ const PANTALLAS = [
 test('cada pantalla corta abre la completa del panel en el mismo teléfono', async ({ page }) => {
   // Las dos siembras: la de Manager para la pantalla corta y la del panel para la completa (si no, no confirma el rol).
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   for (const [ruta, texto] of PANTALLAS) {
     await page.goto(ruta);
     const fila = page.getByRole('link', { name: texto });
@@ -28,17 +28,8 @@ test('cada pantalla corta abre la completa del panel en el mismo teléfono', asy
   }
 });
 
-test('con el marco nuevo, el teléfono abre directamente la pantalla del panel', async ({ page }) => {
-  await montarPanel(page);
-  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
-  for (const [ruta] of PANTALLAS) {
-    await page.goto(ruta);
-    await expect(page.locator('.panel-app[data-panel-movil] [data-panel-contenido]'), ruta).toBeVisible({ timeout: 60_000 });
-  }
-});
-
 test('Ajustes: lo de cada día a la vista, agrupado por tarea', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO' });
+  await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/configuracion');
   for (const nombre of ['Tipos de clase', 'Cómo reservan', 'Cuándo se cobra la cuota']) {
     await expect(page.getByRole('link', { name: nombre, exact: true }), nombre).toBeVisible({ timeout: 60_000 });
@@ -52,14 +43,14 @@ test('Ajustes: lo de cada día a la vista, agrupado por tarea', async ({ page })
 });
 
 test('el instructor no recibe accesos al panel', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'INSTRUCTOR' });
+  await montar(page, { rol: 'INSTRUCTOR' });
   await page.goto('/calendario');
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Calendario completo' })).toHaveCount(0);
 });
 
 test('la clase de una serie ofrece editar la serie y lleva a su formulario', async ({ page }) => {
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { serie: true })], alumnas: [] });
+  await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { serie: true })], alumnas: [] });
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Editar clase' }).tap({ timeout: 60_000 });
   const menu = page.getByRole('dialog', { name: 'Editar clase' });
@@ -75,7 +66,7 @@ for (const [fila, mas, destino, contenido] of [
 ] as const) {
   test(`Ajustes → ${fila}: desde su hoja se llega a la configuración completa`, async ({ page }) => {
     await montarPanel(page);
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
     await page.goto('/configuracion');
     await page.getByRole('button', { name: fila, exact: true }).tap({ timeout: 60_000 });
     await page.getByRole('link', { name: mas }).tap({ timeout: 60_000 });
@@ -87,7 +78,7 @@ for (const [fila, mas, destino, contenido] of [
 
 test('Ajustes → Horario con cambios sin guardar: salir a la completa pregunta antes', async ({ page }) => {
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   await page.goto('/configuracion');
   await page.getByRole('button', { name: 'Horario', exact: true }).tap({ timeout: 60_000 });
   const domingo = page.getByRole('switch', { name: 'Abierto el domingo' });
@@ -107,7 +98,7 @@ test('Ajustes → Horario con cambios sin guardar: salir a la completa pregunta 
 
 test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha completa', async ({ page }) => {
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   // Después de montar: registrado antes, ganaría el comodín del arnés.
   await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ficha: {
     id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
@@ -119,8 +110,7 @@ test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha compl
   await expect(completa).toBeVisible({ timeout: 60_000 });
   await bono.tap();
   await expect(page.getByTestId('gestion-bonos')).toBeVisible({ timeout: 60_000 });
-  // Con el marco nuevo apagado esa pantalla no lleva su «Atrás»: se vuelve con el del navegador.
-  await page.goBack();
+  await page.getByRole('button', { name: 'Atrás' }).tap();
   await expect(completa).toBeVisible({ timeout: 60_000 });
   await completa.tap();
   await expect(page).toHaveURL(/\/clientas\/soc-2\?completo=1/);
@@ -132,7 +122,7 @@ test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha compl
 for (const alcance of ['serie', 'toda']) {
   test(`cancelar la serie desde el móvil (${alcance}): abre su confirmación y no cancela nada solo`, async ({ page }) => {
     await montarPanel(page);
-    await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
     const fila = (id: string, dias: number) => {
       const inicio = new Date(Date.now() + dias * 86_400_000);
       return { id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-reformer', sala_id: null, instructor_id: null, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 3_000_000).toISOString(), aforo_maximo: 8, cancelada: false, notas: null, serie_id: 'serie-1' };
@@ -154,7 +144,7 @@ for (const alcance of ['serie', 'toda']) {
 
 test('si la clase del enlace no carga, abrir otra serie no pregunta por cancelarla', async ({ page }) => {
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   const hoyMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
   const mediodia = new Date(`${hoyMadrid}T12:00:00+01:00`).getTime();
   const fila = (id: string, dias: number) => {

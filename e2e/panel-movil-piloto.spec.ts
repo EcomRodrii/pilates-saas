@@ -3,7 +3,7 @@ import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, UA_MAC } from './manager-sembrado';
 import { COOKIE_PANEL_COMPLETO } from '../lib/gestion/direcciones';
 
-// Las pantallas del panel en el teléfono con la forma de la app de Shopify (piloto, `esPilotoPanelMovil`): el estudio piloto
+// Las pantallas del panel en el teléfono con la forma de la app de Shopify (interruptor `panelMovil`): el estudio piloto
 // ve la nueva y los demás la de siempre (la foto del «antes»). Recorrerlas no escribe nada. Datos inventados.
 
 const CAPTURAS = 'test-results/capturas-rendimiento/manager-movil';
@@ -21,7 +21,7 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, filtrosClientas: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
   page.on('request', (r) => {
     const ruta = new URL(r.url()).pathname;
@@ -134,9 +134,9 @@ test('Hoy: la portada con lo de hoy y nada más, a 390 y 320, sin escribir nada'
 
 test('Más: el menú entero, y Clientes abre la pantalla completa', async ({ page }) => {
   await montar(page);
-  await montarManager(page, { rol: 'PROPIETARIO', qrAcceso: true, sobreElPanel: { studioId: PILOTO } });
+  await montarManager(page, { panelMovil: true, rol: 'PROPIETARIO', qrAcceso: true, sobreElPanel: { studioId: PILOTO } });
   await elMismoEstudio(page);
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true }) }));
   await page.goto('/manager/mas');
   const menu = page.getByRole('navigation', { name: 'Secciones' });
   for (const n of ['Cobros', 'Mensajería', 'Informes', 'Configuración']) await expect(menu.getByRole('link', { name: n, exact: true }).first()).toBeVisible({ timeout: 60_000 });
@@ -165,7 +165,7 @@ test('recepción ve las vistas de su rol, no más', async ({ page }) => {
 test('instructor: Clientes sigue siendo la suya, sin vistas del panel ni escrituras', async ({ page }) => {
   // `sobreElPanel` deja elegir el estudio: aquí, el piloto.
   await montar(page);
-  const { registro } = await montarManager(page, { rol: 'INSTRUCTOR', sobreElPanel: { studioId: PILOTO } });
+  const { registro } = await montarManager(page, { panelMovil: true, rol: 'INSTRUCTOR', sobreElPanel: { studioId: PILOTO } });
   await page.goto('/manager/clientes');
   await expect(page.getByRole('heading', { level: 1, name: 'Clientes' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Los de tus clases')).toBeVisible();
@@ -179,9 +179,9 @@ test('instructor: Clientes sigue siendo la suya, sin vistas del panel ni escritu
 test('primera visita sin la marca: la misma dirección acaba en la pantalla completa', async ({ page }) => {
   test.setTimeout(240_000);
   await montar(page);
-  await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await montarManager(page, { panelMovil: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
   await elMismoEstudio(page);
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true }) }));
   let cargas = 0;
   page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) cargas += 1; });
   await page.goto('/productos');
@@ -206,7 +206,7 @@ test('primera visita sin la marca: la misma dirección acaba en la pantalla comp
 test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bucle', async ({ page, baseURL }) => {
   test.setTimeout(150_000);
   await montar(page);
-  await montarManager(page, { rol: 'RECEPCION', sobreElPanel: { studioId: PILOTO } });
+  await montarManager(page, { panelMovil: true, rol: 'RECEPCION', sobreElPanel: { studioId: PILOTO } });
   await elMismoEstudio(page);
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol: 'RECEPCION' } : e))) }));
   await page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url: baseURL! }]);
