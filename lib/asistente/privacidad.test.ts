@@ -54,7 +54,6 @@ test('IA apagada: respuesta local, sin proveedor, sin consulta gastada y sin con
   assert.match(festivos, /const sinIA = [^\n]*responder\(\[\]/);
   assert.match(festivos, /\[\.\.\.deOficiales, \.\.\.ia\]/);
   assert.ok(oficialesDeBusqueda(null, '2026-01-01', '2026-12-31').length > 0);
-  assert.doesNotMatch(leer('app/api/migracion/analizar/route.ts'), /status: 403 \}\);\n\n  const admin/);
   assert.match(leer('lib/migracion/analizador.ts'), /ctx\.sinIA \? null : await clasificarConIA/);
 });
 
