@@ -31,13 +31,16 @@ export interface DepsReintento {
   /** Suscripciones, pagos, facturas o checkouts de Stripe de ese cliente que aún pueden cobrar. Con más de una página, `true`. */
   clienteConCobrosVivos(id: string, cuenta: string): Promise<boolean>;
   /** Deja constancia del intento. `true` solo si ha quedado guardada; sin eso no se borra. */
-  anotarIntento(id: string, cuenta: string): Promise<boolean>;
+  anotarIntento(caso: number): Promise<boolean>;
+  /** Constancia de que Stripe lo da por borrado. Sin ella el pendiente no se retira. */
+  anotarConfirmacion(caso: number, resultado: 'borrado' | 'ya_borrado'): Promise<boolean>;
   borrar(id: string, cuenta: string): Promise<void>;
   /** Escribe la lista nueva SOLO si la fila sigue como se leyó. */
   guardar(antes: TerceroPendiente[], despues: TerceroPendiente[]): Promise<boolean>;
 }
 
-export interface LineaReintento { ref: string; cuenta: string | null; resultado: ResultadoReintento }
+/** `caso` es la posición del pendiente en el expediente: es lo que va a la auditoría en lugar de los identificadores. */
+export interface LineaReintento { caso: number; ref: string; cuenta: string | null; resultado: ResultadoReintento; registrado?: boolean }
 
 export type Reintento =
   | { valida: false; motivo: 'no_existe' | 'no_ejecutada' | 'ficha_no_borrada' | 'sin_pendientes' }
@@ -52,8 +55,8 @@ const sinAcceso = (e: unknown) => {
   return x?.code === 'account_invalid' || x?.type === 'StripePermissionError';
 };
 
-async function tratar(deps: DepsReintento, p: TerceroPendiente, studioId: string, socioId: string, cuentas: string[], ejecutar: boolean): Promise<LineaReintento> {
-  const linea = (resultado: ResultadoReintento, cuenta: string | null = p.cuenta ?? null): LineaReintento => ({ ref: p.ref, cuenta, resultado });
+async function tratar(deps: DepsReintento, p: TerceroPendiente, caso: number, studioId: string, socioId: string, cuentas: string[], ejecutar: boolean): Promise<LineaReintento> {
+  const linea = (resultado: ResultadoReintento, cuenta: string | null = p.cuenta ?? null): LineaReintento => ({ caso, ref: p.ref, cuenta, resultado });
   if (POR_PERSONA.has(p.motivo)) return linea('revision_manual');
   // Solo cuentas del propio estudio; una anotada que ya no lo es no se usa.
   const donde = p.cuenta ? cuentas.filter((c) => c === p.cuenta) : cuentas;
@@ -73,7 +76,7 @@ async function tratar(deps: DepsReintento, p: TerceroPendiente, studioId: string
       if (c.socioId !== socioId || c.studioId !== studioId) return linea('revision_manual', cuenta);
       if (await deps.clienteConCobrosVivos(p.ref, cuenta)) return linea('cobro_vivo', cuenta);
       if (!ejecutar) return linea('borraria', cuenta);
-      if (!await deps.anotarIntento(p.ref, cuenta).catch(() => false)) return linea('sin_auditoria', cuenta);
+      if (!await deps.anotarIntento(caso).catch(() => false)) return linea('sin_auditoria', cuenta);
       // Justo antes de borrar se vuelve a mirar todo: la ficha, la cuenta, la identidad y los cobros.
       const s = await deps.leer();
       if (!s?.fichaBorrada || !s.cuentas.includes(cuenta)) return linea('revision_manual', cuenta);
@@ -107,10 +110,15 @@ export async function reintentarSupresionStripe(deps: DepsReintento, ejecutar: b
   const clave = (p: TerceroPendiente) => `${p.cuenta ?? ''}|${p.ref}`;
   const hechos = new Set<string>();
   for (const p of candidatos) {
-    const l: LineaReintento = vivos ? { ref: p.ref, cuenta: p.cuenta ?? null, resultado: 'cobro_vivo' }
-      : await tratar(deps, p, s.studioId, s.socioId, s.cuentas, ejecutar);
+    const caso = s.pendientes.indexOf(p) + 1;
+    const l: LineaReintento = vivos ? { caso, ref: p.ref, cuenta: p.cuenta ?? null, resultado: 'cobro_vivo' }
+      : await tratar(deps, p, caso, s.studioId, s.socioId, s.cuentas, ejecutar);
     lineas.push(l);
-    if (l.resultado === 'borrado' || l.resultado === 'ya_borrado') hechos.add(clave(p));
+    if (ejecutar && (l.resultado === 'borrado' || l.resultado === 'ya_borrado')) {
+      // Primero la constancia guardada; el pendiente solo se retira si la tiene.
+      l.registrado = await deps.anotarConfirmacion(caso, l.resultado).catch(() => false);
+      if (l.registrado) hechos.add(clave(p));
+    }
   }
 
   if (!ejecutar || !hechos.size) return { valida: true, ejecutado: ejecutar, guardado: false, lineas };

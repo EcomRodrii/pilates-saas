@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reintentarSupresionStripe, type DepsReintento } from './reintento-stripe.ts';
+import { auditoriaReintento } from './reintento-stripe-auditoria.ts';
 import { MOTIVO_EN_OTRA_FICHA, type TerceroPendiente } from './terceros-supresion.ts';
 
 const p = (ref: string, extra: Partial<TerceroPendiente> = {}): TerceroPendiente =>
@@ -18,6 +19,7 @@ function mundo(cambios: Partial<DepsReintento> = {}, pendientes = [p('cus_1'), p
     cliente: async (id) => (estado.borrados.has(id) ? { borrado: true, socioId: null, studioId: null } : { borrado: false, socioId: 'u', studioId: 's' }),
     clienteConCobrosVivos: async () => false,
     anotarIntento: async () => true,
+    anotarConfirmacion: async () => true,
     borrar: async (id) => { estado.llamadasBorrar++; estado.borrados.add(id); },
     guardar: async (_antes, despues) => { estado.guardados++; estado.pendientes = despues; return true; },
     ...cambios,
@@ -142,4 +144,56 @@ test('sin la constancia guardada no se pide el borrado', async () => {
     assert.deepEqual(await resultados(deps), ['sin_auditoria']);
     assert.equal(estado.llamadasBorrar + estado.guardados, 0);
   }
+});
+
+/** La auditoría real sobre una base de mentira: `falla` decide qué inserción no queda guardada. */
+function auditoria(falla: (accion: string) => 'error' | 'sin_fila' | 'excepcion' | null = () => null) {
+  const filas: Record<string, unknown>[] = [];
+  const db = { from: () => ({ insert: (fila: Record<string, unknown>) => ({ select: () => ({ single: async () => {
+    const f = falla(String(fila.accion));
+    if (f === 'excepcion') throw new Error('red');
+    if (f) return { data: null, error: f === 'error' ? { message: 'x' } : null };
+    filas.push(fila);
+    return { data: { id: 1 }, error: null };
+  } }) }) }) };
+  const autor = { userId: 'a', nombre: 'n', ip: null, userAgent: null };
+  return { filas, deps: auditoriaReintento(db as unknown as Parameters<typeof auditoriaReintento>[0], autor, 'expediente-1') };
+}
+
+test('si la constancia del intento no se inserta, no se pide el borrado', async () => {
+  for (const f of ['error', 'sin_fila', 'excepcion'] as const) {
+    const { deps, estado } = mundo(auditoria(() => f).deps);
+    assert.deepEqual(await resultados(deps), ['sin_auditoria']);
+    assert.equal(estado.llamadasBorrar + estado.guardados, 0, f);
+  }
+});
+
+test('si la confirmación no se inserta, el pendiente no se retira', async () => {
+  for (const yaEstaba of [true, false]) {
+    for (const f of ['error', 'sin_fila', 'excepcion'] as const) {
+      const { deps, estado } = mundo(auditoria((accion) => (accion === 'supresion.stripe.confirmada' ? f : null)).deps);
+      if (yaEstaba) estado.borrados.add('cus_1');
+      const r = await reintentarSupresionStripe(deps, true);
+      assert.ok(r.valida && !r.guardado && r.lineas[0].registrado === false);
+      assert.equal(estado.guardados, 0);
+      assert.equal(estado.pendientes[0].ref, 'cus_1');
+    }
+  }
+});
+
+test('la confirmación se guarda antes de retirar y sin identificadores de Stripe', async () => {
+  const a = auditoria();
+  const orden: string[] = [];
+  const { deps, estado } = mundo({
+    ...a.deps,
+    anotarConfirmacion: async (caso, r) => { orden.push('constancia'); return a.deps.anotarConfirmacion(caso, r); },
+    guardar: async () => { orden.push('retirada'); return true; },
+  });
+  estado.borrados.add('cus_1');
+  assert.deepEqual(await resultados(deps), ['ya_borrado']);
+  assert.deepEqual(orden, ['constancia', 'retirada']);
+  const b = mundo(a.deps);
+  assert.deepEqual(await resultados(b.deps), ['borrado']);
+  assert.deepEqual(a.filas.map((f) => f.accion), ['supresion.stripe.confirmada', 'supresion.stripe.iniciada', 'supresion.stripe.confirmada']);
+  assert.doesNotMatch(JSON.stringify(a.filas), /cus_|acct_/);
 });

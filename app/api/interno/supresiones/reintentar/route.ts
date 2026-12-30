@@ -8,6 +8,7 @@ import { clientIp } from '@/lib/rate-limit-core';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { REINTENTO_SUPRESION_ACTIVO, reintentarSupresionStripe } from '@/lib/socios/reintento-stripe';
 import { depsReintento } from '@/lib/socios/reintento-stripe-deps';
+import { auditoriaReintento } from '@/lib/socios/reintento-stripe-auditoria';
 
 /**
  * Reintenta en Stripe UNA supresión por llamada. Sin `ejecutar: true` es un ensayo que no borra ni escribe.
@@ -31,18 +32,10 @@ export async function POST(req: NextRequest) {
   const db = admin as unknown as SupabaseClient;
   const stripe = new Stripe(clave, { apiVersion: '2026-06-24.dahlia' });
   const rastro = { actor: g.admin, objetivoTipo: 'supresion', objetivoId: id };
-  // `registrar` se traga los fallos, y aquí no vale: sin la fila guardada no hay borrado.
-  const anotarIntento = async (cliente: string, cuenta: string) => {
-    const { data, error } = await db.from('plataforma_auditoria').insert({
-      actor_auth_user_id: g.admin.userId, actor_nombre: g.admin.nombre, accion: 'supresion.stripe.iniciada',
-      objetivo_tipo: 'supresion', objetivo_id: id, resumen: 'Borrado en Stripe pedido', despues: { cliente, cuenta },
-      ip: clientIp(req), user_agent: req.headers.get('user-agent'),
-    }).select('id').single();
-    return !error && !!data;
-  };
+  const autor = { userId: g.admin.userId, nombre: g.admin.nombre, ip: clientIp(req), userAgent: req.headers.get('user-agent') };
   let resultado;
   try {
-    resultado = await reintentarSupresionStripe({ ...depsReintento(db, stripe, id), anotarIntento }, ejecutar);
+    resultado = await reintentarSupresionStripe({ ...depsReintento(db, stripe, id), ...auditoriaReintento(db, autor, id) }, ejecutar);
   } catch {
     const error = ejecutar
       ? 'Resultado incierto: el cliente puede haberse borrado. Repite el ensayo y compruébalo en Stripe antes de cerrar.'
@@ -54,7 +47,10 @@ export async function POST(req: NextRequest) {
     ...rastro, accion: !ejecutar ? 'supresion.stripe.ensayada'
       : resultado.valida && resultado.lineas.some((l) => l.resultado === 'incierto') ? 'supresion.stripe.incierta' : 'supresion.stripe.reintentada',
     resumen: resultado.valida ? resultado.lineas.map((l) => l.resultado).join(', ') : resultado.motivo,
-    despues: resultado,
+    // Sin `ref` ni `cuenta`: la auditoría no se puede borrar.
+    despues: resultado.valida
+      ? { guardado: resultado.guardado, casos: resultado.lineas.map((l) => ({ caso: l.caso, resultado: l.resultado })) }
+      : { motivo: resultado.motivo },
   });
   return NextResponse.json(resultado);
 }
