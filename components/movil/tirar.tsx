@@ -10,6 +10,9 @@ import { vibrar } from '@/lib/nativo/puente';
 /** La rueda se ve al menos este rato: con los datos ya a mano desaparecería sin llegar a verse. */
 const MINIMO_MS = 600;
 
+/** Una recarga a la vez, aunque al cambiar de pantalla se monte otra rueda. */
+let ocupado = false;
+
 /** Dentro de algo que ya está desplazado, tirar es volver arriba en ello y no actualizar. */
 function desplazado(el: Element | null): boolean {
   for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true;
@@ -20,6 +23,7 @@ export function TirarParaActualizar() {
   const { resetDatosPilates } = useStudio();
   const [tiro, setTiro] = useState(0);
   const [refrescando, setRefrescando] = useState(false);
+  const hueco = useRef<HTMLDivElement>(null);
   const refrescar = useRef(resetDatosPilates);
   useEffect(() => { refrescar.current = resetDatosPilates; }, [resetDatosPilates]);
 
@@ -28,11 +32,12 @@ export function TirarParaActualizar() {
     let decidido: boolean | null = null;
     let distancia = 0;
     let avisado = false;
-    let ocupado = false;
 
     const alEmpezar = (e: TouchEvent) => {
       const objetivo = e.target as Element | null;
-      if (ocupado || e.touches.length !== 1 || objetivo?.closest('[role="dialog"], [role="menu"]') || desplazado(objetivo)) { inicio = null; return; }
+      // Con dos cabeceras a la vez solo atiende la primera que se ve.
+      const manda = [...document.querySelectorAll('.mv-tirar')].find((n) => n.getClientRects().length > 0) === hueco.current;
+      if (!manda || ocupado || e.touches.length !== 1 || objetivo?.closest('[role="dialog"], [role="menu"]') || desplazado(objetivo)) { inicio = null; return; }
       inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       decidido = null;
       distancia = 0;
@@ -51,6 +56,12 @@ export function TirarParaActualizar() {
       avisado = pasa;
       setTiro(distancia);
     };
+    // El sistema se ha quedado con el gesto: no es soltar.
+    const alAnular = () => {
+      if (!inicio) return;
+      inicio = null;
+      setTiro(0);
+    };
     const alSoltar = () => {
       if (!inicio) return;
       inicio = null;
@@ -59,24 +70,24 @@ export function TirarParaActualizar() {
       ocupado = true;
       setRefrescando(true);
       setTiro(UMBRAL_PX);
-      void Promise.all([refrescar.current(), new Promise((r) => setTimeout(r, MINIMO_MS))])
+      void Promise.all([refrescar.current({ aMano: true }), new Promise((r) => setTimeout(r, MINIMO_MS))])
         .finally(() => { ocupado = false; setRefrescando(false); setTiro(0); });
     };
 
     document.addEventListener('touchstart', alEmpezar, { passive: true });
     document.addEventListener('touchmove', alMover, { passive: true });
     document.addEventListener('touchend', alSoltar, { passive: true });
-    document.addEventListener('touchcancel', alSoltar, { passive: true });
+    document.addEventListener('touchcancel', alAnular, { passive: true });
     return () => {
       document.removeEventListener('touchstart', alEmpezar);
       document.removeEventListener('touchmove', alMover);
       document.removeEventListener('touchend', alSoltar);
-      document.removeEventListener('touchcancel', alSoltar);
+      document.removeEventListener('touchcancel', alAnular);
     };
   }, []);
 
   return (
-    <div className="mv-tirar" data-testid="tirar-para-actualizar" data-suelto={tiro === 0 || refrescando || undefined} style={{ height: tiro }}>
+    <div ref={hueco} className="mv-tirar" data-testid="tirar-para-actualizar" data-suelto={tiro === 0 || refrescando || undefined} style={{ height: tiro }}>
       {refrescando && <span role="status" className="sr-only">Actualizando…</span>}
       <svg viewBox="-16 -16 32 32" width={28} height={28} aria-hidden data-gira={refrescando || undefined} style={{ opacity: Math.min(1, tiro / UMBRAL_PX) }}>
         {Array.from({ length: 8 }, (_, i) => (

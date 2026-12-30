@@ -6028,8 +6028,21 @@ async function fetchSociosPanel(db: SupabaseClient, sid: string) {
 // compartida a propósito (este fichero no importa los motores de negocio).
 const VENTANA_DEDUP_AUTOMATIZACIONES_DIAS = 330;
 
+/** Anota si alguna lectura no ha llegado (sin red, servidor caído o sesión caducada). Un permiso denegado es siempre
+ *  igual y no cuenta. Solo lo mira la recarga a mano, para no cambiar lo que hay en pantalla por listas vacías. */
+function vigilarLecturas(estado: { fallida: boolean }) {
+  return <T extends readonly unknown[]>(respuestas: T): T => {
+    estado.fallida ||= respuestas.some((r) => {
+      const { error, status } = (r ?? {}) as { error?: unknown; status?: number };
+      return !!error && (!status || status >= 500 || status === 401 || status === 408 || status === 429);
+    });
+    return respuestas;
+  };
+}
+
 export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: string | undefined, opciones: { privadas: 'columnas' | 'rpc' }) {
   const sid = studioId ?? getCurrentStudioId();
+  const estado = { fallida: false };
   const [
     studioRes,
     studioHorarioRes,
@@ -6230,7 +6243,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     opciones.privadas === 'rpc'
       ? db.rpc('integraciones_activas')
       : Promise.resolve({ data: [] as string[], error: null }),
-  ]);
+  ]).then(vigilarLecturas(estado));
 
   // Tipos de clase que cubre cada plan (0111): viven en tabla puente, así que
   // no llegan en el SELECT. Sin esto, el panel creería que todo bono vale para todo.
@@ -6254,6 +6267,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     .map(([tabla]) => tabla);
 
   return {
+    lecturaFallida: estado.fallida,
     datosIncompletos,
     studio: studioRes.data ? mapStudio(studioRes.data, studioHorarioRes.data ?? undefined) : null,
     // Política/términos persistidos (0107); null = el cliente aplica el texto por
@@ -6419,6 +6433,7 @@ export async function fetchTarifasYSuscripciones(studioId?: string) {
 // fetchCriticalStudioDataCon, justo arriba.
 export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: string) {
   const sid = studioId ?? getCurrentStudioId();
+  const estado = { fallida: false };
   const [
     rewardHistoryRes,
     creditTransactionsRes,
@@ -6500,9 +6515,10 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     // tras una baja con recuperación, así que en una sesión nueva la ficha,
     // /libreta y la primera fuente de la bandeja arrancaban vacías.
     db.from('recuperaciones').select('*').eq('studio_id', sid),
-  ]);
+  ]).then(vigilarLecturas(estado));
 
   return {
+    lecturaFallida: estado.fallida,
     rewardHistory: (rewardHistoryRes.data ?? []).map(mapRewardHistory),
     creditTransactions: (creditTransactionsRes.data ?? []).map(mapCreditTransaction),
     achievementHistory: (achievementHistoryRes.data ?? []).map(mapAchievementHistory),
@@ -6718,7 +6734,7 @@ export async function fetchAllStudioData(studioId?: string) {
     fetchCriticalStudioData(studioId),
     fetchDeferredStudioData(studioId),
   ]);
-  return { ...critical, ...deferred };
+  return { ...critical, ...deferred, lecturaFallida: critical.lecturaFallida || deferred.lecturaFallida };
 }
 
 // ─── Acceso público scopeado (proxy de servidor, service-role) ───────────────

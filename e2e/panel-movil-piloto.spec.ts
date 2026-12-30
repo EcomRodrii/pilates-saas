@@ -282,3 +282,27 @@ test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer
   await expect(hueco).toHaveCSS('height', '0px');
   expect(escrituras).toEqual([]);
 });
+
+test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pantalla', async ({ page }) => {
+  await abrir(page, PILOTO);
+  await page.goto('/clientas');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  const filas = page.locator('main');
+  await expect(hueco).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const antes = await filas.innerText();
+  let lecturas = 0;
+  await page.route((u) => u.pathname.startsWith('/rest/v1/'), (r) => { lecturas += 1; return r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"caido"}' }); });
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' || t === 'touchcancel' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  const tirar = async (fin: string) => { await tocar('touchstart', 200); await tocar('touchmove', 300); await tocar('touchmove', 520); await tocar(fin, 520); };
+  await tirar('touchcancel');
+  await expect(hueco).toHaveCSS('height', '0px');
+  expect(lecturas).toBe(0);
+  await tirar('touchend');
+  await expect.poll(() => lecturas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px', { timeout: 60_000 });
+  await expect(filas).toHaveText(antes, { useInnerText: true });
+});
