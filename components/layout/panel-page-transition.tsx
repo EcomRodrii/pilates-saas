@@ -3,6 +3,8 @@
 import { ViewTransition } from 'react';
 import { TIPO_SECCION } from '@/lib/panel/transiciones';
 import { useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { FUNDIDO } from '@/components/manager/recorrido';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El contenido del panel al cambiar de sección: lo de antes se va hacia arriba
@@ -27,8 +29,15 @@ export function PanelPageTransition({ children }: { children: React.ReactNode })
   // `document.getAnimations()` en su admin: solo se funde el resaltado del menú, 150 ms, y se despliegan los submenús).
   // Aquí el deslizamiento + fundido de la sección se sentía como una carga lenta, así que con el marco nuevo se cambia en seco.
   const shell = useShellNuevo();
+  // En el teléfono, en cambio, cambiar de módulo desde la barra de abajo (`FUNDIDO`) en seco se veía brusco.
+  const movil = usePanelMovil();
+  const cambio = movil ? { [FUNDIDO[0]]: 'mv-cambio' } : {};
   return (
-    <ViewTransition update={{ [TIPO_SECCION]: shell ? 'none' : 'panel-seccion', default: 'none' }} default="none">
+    <ViewTransition
+      enter={{ ...cambio, default: 'none' }}
+      update={{ [TIPO_SECCION]: shell ? 'none' : 'panel-seccion', ...cambio, default: 'none' }}
+      default="none"
+    >
       <div data-panel-pagina>{children}</div>
     </ViewTransition>
   );
