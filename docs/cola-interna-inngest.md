@@ -1,0 +1,128 @@
+# Inngest sin datos personales: cola interna (prototipo, apagado)
+
+Primer flujo: pedir valoración tras la clase (no mueve dinero). El resto de funciones
+de Inngest **no cambia** y sigue como estaba.
+
+## Reparto
+
+| | Quién |
+|---|---|
+| Despertar (`cola/tick`, `data: {}`), esperar entre reintentos | Inngest |
+| Carga (estudio, hora), resultado de cada paso, intentos, plazo, clave de idempotencia | Supabase (`cola_tareas`) |
+| Lo que vuelve a Inngest | contadores, segundos hasta el siguiente y `cola_no_disponible` |
+
+Interruptor `COLA_VALORACIONES` (se lee al arrancar; cambiarlo exige redesplegar):
+sin definir o cualquier otro valor = como hoy; `on` = se encola; `drenar` = como hoy
+y además se vacía lo encolado.
+
+## Equivalencia
+
+| Comportamiento | Hoy | Con la cola | ¿Igual? |
+|---|---|---|---|
+| Disparo | pg_cron cada 10 min + red cada 12 h | los mismos; el cron despierta además las tareas listas (`cola-tareas-cron.sql`) | Sí |
+| Flujo, pasos y textos | función `valoraciones-estudio` | la misma función (`valorarClasesDeEstudio`) | Sí (test) |
+| Un paso hecho no se repite | memoria de Inngest | `cola_tareas.pasos` | Sí |
+| Reintentos | 3 por paso | 3 por paso (se reinician al avanzar) | Sí |
+| Espera entre reintentos | la de Inngest | 30 s, 2 min, 10 min | **Distinta** |
+| Concurrencia | 3 estudios | 3 tareas en curso | Sí |
+| Evento repetido del mismo estudio | dos ejecuciones; frena la base | una sola tarea viva; frena la base | Mejor |
+| Proceso caído | Inngest reintenta | vence el plazo (10 min) y se retoma | **Más lento** |
+| Fallo definitivo | `inngest/function.failed` → Sentry | tarea `muerta` + Sentry | Sí; no se ve en Inngest |
+| Duración | una invocación por paso | varios pasos por invocación; a los 200 s se aplaza | **Distinta** |
+| Clase marcada y caída antes de avisar | se retoma (ver abajo) | igual | Sí |
+| Correo y aviso repetidos | reclamación por petición, clave de Resend y `dedup` | los mismos | Sí |
+
+## Cambios que valen en los dos caminos, también apagada
+
+- **Corte, envíos inciertos y oposición** van aparte y valen en los dos caminos:
+  [valoraciones-envio.md](valoraciones-envio.md). Aquí, una tarea con algo por conciliar
+  queda `muerta` con código `por_conciliar`; la constancia es la de `webhook_events`.
+
+## Qué deja de recibir Inngest (solo con `on`, solo este flujo)
+
+`studioId` en el evento; ids de clases, alumnas y reservas en los resultados **y en
+los nombres de los pasos** (`valorar-<clase>-<alumna>`); nombre del estudio y de la
+clase; textos de error.
+
+## Confirmación de reservas
+
+Mismo transporte, interruptor propio `COLA_CONFIRMACION`: mismos pasos por las dos vías, una tarea
+por estudio, y fuera de plazo (aviso 6 h, corte 2 h) no actúa. El aviso de plaza liberada lleva
+clave de idempotencia también con la cola apagada. `cola_recuento` solo sirve para valoraciones.
+
+## Antes de encender
+
+1. Convertir `cola-tareas.sql`, `cola-tareas-supresion.sql` y `cola-tareas-cron.sql` en
+   migraciones y regenerar tipos. Paso propuesto para CI, tras `supabase start`:
+   `DB_URL=<base local> docs/sql-propuesto/cola-tareas-pruebas.sh` (antes de las
+   migraciones; si la tabla ya existe, no la toca).
+2. Aprobar el plazo y activar entonces la purga (abajo).
+
+## Supresión, caducidad y salud (propuesto, sin aplicar)
+
+**Supresión.** Dos disparadores en `socios` (al marcar `borrado_en` y al borrar la
+fila) borran sus constancias de envío y llaman a `cola_olvidar_socias` en la misma transacción: quita a la clienta de los
+resultados guardados, también en las tareas muertas, y deja `minimizada_en`. A quien
+estuviera ejecutando una tarea de ese estudio se le retira la ficha; se retoma al vencer
+su plazo (10 min), sin reenviar lo ya enviado. No depende de la aplicación.
+
+Un tercer disparador impide crear después una constancia de quien ya no tiene ficha viva,
+aunque el proceso muera antes de purgarla. Al convertirlo en migración hay que ajustar
+`supabase/tests/valoraciones-constancia-envio.test.ts`, que usa claves de clientas que no
+existen.
+
+**Caducidad (sin purga activa).** `cola_caducar` existe, pero nada la programa. Finalidad: pedir la valoración de
+una clase reciente. Con **7 días**, valor de prueba y no política (argumento de la función; en salud,
+`COLA_CADUCIDAD_DIAS`; mínimo 2), la tarea
+pendiente, a medias o muerta pierde carga y resultados, queda `muerta` con
+`caducada_en` y la base impide reactivarla. Las hechas ya no guardan datos.
+Excepción: `retener_hasta` + `retener_motivo` (`incidencia` o `reclamacion`); frena la
+caducidad, nunca la supresión. Al caducar solo quedan `recuento` (números), tipo, estado, código y fechas; la purga de
+esa fila está por decidir.
+
+**Salud.** Cuatro recuentos sin ids: caducadas que no terminaron, muertas sin resolver, paradas más de 24 h y con datos
+fuera de plazo. Con los interruptores apagados no consultan.
+
+Cómo conciliar ejecuciones antiguas y trabajos muertos: [cola-interna-conciliar.md](cola-interna-conciliar.md).
+
+Apagada no es invisible: Inngest registra `cola-tick`, que nadie invoca.
+
+## Retirada del SQL, en este orden
+
+El cron y los disparadores dependen de las funciones sin que la base lo registre: borrar
+las funciones antes haría fallar el cron de 10 min y **abortaría las supresiones de
+fichas**.
+
+1. Devolver `valoraciones-pedir` a su definición de la migración `20261122133456`.
+2. Quitar `cola_olvidar_al_suprimir` y `cola_olvidar_al_borrar` de `socios`, y
+   `cola_constancia_solo_de_vivas` de `webhook_events`.
+3. Solo entonces, las funciones. La tabla se conserva.
+
+## Corte
+
+`on` + redesplegar. Lo que ya está en Inngest **sigue ejecutándose en la función
+vieja, que no se quita**; no se copia a la cola (copiarlo sí duplicaría). Si los dos
+caminos tocan el mismo estudio, `valoracion_pedida_en`, la reclamación por petición
+y la del correo dejan pasar a uno solo.
+
+Retirar la función vieja: solo cuando Inngest muestre **cero** ejecuciones
+`valoraciones-estudio` en cola o en curso, comprobado, no por fecha. Hasta entonces
+esas ejecuciones conservan los identificadores que ya tenían.
+
+## Vuelta atrás
+
+1. `drenar` + redesplegar: lo nuevo va otra vez por eventos y la cola se vacía.
+2. Comprobar `select count(*) from cola_tareas where estado in ('pendiente','en_curso')` = 0
+   y revisar las `muerta` (una clase marcada a medias no vuelve sola).
+3. Quitar la variable. La tabla se conserva.
+
+No pasar de `on` a sin definir: lo encolado quedaría parado.
+
+## Lo que no se ha comprobado
+
+`cola-tareas.sql` y sus pruebas pasan en un PostgreSQL 16 local y desechable; el cron
+propuesto no se ha ejecutado (necesita `pg_cron` y Vault).
+Los disparadores se han probado sobre una tabla `socios` mínima, y la respuesta de PostgREST
+ante la tabla ausente (`PGRST205`) solo se ha simulado. El almacén de Supabase sin llamadas reales; `cola-tick` sin ejecutar
+en Inngest; `tsc` pasado en los ficheros tocados, no en el proyecto completo. Las simulaciones usan un almacén
+en memoria con las mismas reglas.

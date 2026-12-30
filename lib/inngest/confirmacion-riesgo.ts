@@ -30,6 +30,8 @@ import {
 } from '@/lib/confirmacion-riesgo/email';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { modoColaConfirmacion, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { almacenSupabase } from '@/lib/cola/supabase';
 import { fechaLargaEstudio, horaEstudio } from '@/lib/utils';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -70,60 +72,80 @@ async function datosParaEmail(admin: SupabaseClient, studioId: string, socioId: 
   };
 }
 
+export const COLA_CONFIRMACION_ASK = 'confirmacion-ask';
+export const COLA_CONFIRMACION_CORTE = 'confirmacion-corte';
+const CONCURRENCIA_ASK = 3;
+
 // ═══ ASK — pedir confirmación (víspera de clase) ════════════════════════════
+
+// Estudios con alguna reserva que el aviso vaya a mirar.
+async function estudiosConAvisoPendiente(nowISO: string): Promise<{ nowISO: string; studios: { id: string }[] }> {
+  const now = new Date(nowISO);
+  // `suspendido_en`: un estudio suspendido no debe seguir pidiendo
+  // confirmación de riesgo de plantón a sus socias.
+  // Paginado: PostgREST corta a 1.000 filas en silencio.
+  const { data, error } = await fetchAllRows<{ id: string }>(
+    '(global)', 'studios',
+    (from, to) => requireSupabaseAdmin().from('studios').select('id')
+      .eq('pedir_confirmacion_riesgo', true).is('suspendido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error(error.message);
+  if (data.length === 0) return { nowISO, studios: data };
+
+  // Solo abre evento para los estudios con alguna reserva que el worker vaya
+  // a mirar: la misma consulta que su step `candidatas`, y el mismo
+  // `enVentanaDeAviso`, para todos los estudios a la vez. Un estudio sin
+  // candidatas gastaba un run y un step dos veces al día para no hacer nada.
+  const admin = requireSupabaseAdmin();
+  const desde = new Date(now.getTime() + (VENTANA_ASK_HORAS_MIN - 2) * 3600_000).toISOString();
+  const hasta = new Date(now.getTime() + (VENTANA_ASK_HORAS_MAX + 2) * 3600_000).toISOString();
+  const { data: sesiones, error: errSes } = await fetchAllRows<{ id: string; inicio: string }>(
+    '(global)', 'sesiones',
+    (from, to) => admin.from('sesiones').select('id, inicio')
+      .in('studio_id', data.map(s => s.id)).eq('cancelada', false)
+      .gte('inicio', desde).lte('inicio', hasta).order('id').range(from, to),
+  );
+  if (errSes) throw new Error(errSes.message);
+  const inicioPorSesion = new Map(sesiones.map(s => [s.id, s.inicio]));
+  if (inicioPorSesion.size === 0) return { nowISO, studios: [] as { id: string }[] };
+
+  const { data: reservas, error: errRes } = await fetchAllRows<{ studio_id: string; socio_id: string | null; sesion_id: string }>(
+    '(global)', 'reservas',
+    (from, to) => admin.from('reservas').select('studio_id, socio_id, sesion_id')
+      .eq('estado', 'CONFIRMADA')
+      .is('confirmacion_pedida_en', null)
+      .in('sesion_id', Array.from(inicioPorSesion.keys())).order('id').range(from, to),
+  );
+  if (errRes) throw new Error(errRes.message);
+  const conCandidatas = new Set(reservas
+    .filter(r => r.socio_id && inicioPorSesion.has(r.sesion_id)
+      && enVentanaDeAviso(horasHasta(inicioPorSesion.get(r.sesion_id)!, now)))
+    .map(r => r.studio_id));
+  return { nowISO, studios: data.filter(s => conCandidatas.has(s.id)) };
+}
 
 // Cron a las 06:45 y 18:45 — desplazado de decision (06:30/14:30), dunning
 // (08:30) y valoraciones (:15 cada 6h) para no competir por el mismo minuto.
 export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
   { id: 'confirmacion-riesgo-ask-dispatcher', triggers: [{ cron: '45 6,18 * * *' }] },
   async ({ step }) => {
+    const modo = modoColaConfirmacion();
+    if (modo === 'on') {
+      // Ni la lista de estudios sale del paso: solo el número.
+      const r = await step.run('encolar-avisos', async () => {
+        const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
+        return { estudios: await encolar(COLA_CONFIRMACION_ASK, studios, nowISO) };
+      });
+      // También sin nada nuevo: despierta lo que quedara a la espera.
+      await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
+      return r;
+    }
+    if (modo === 'drenar') await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
     // La hora va dentro del step de la lista (un step menos por tic). Id nuevo a
     // propósito: devuelve otra forma, y con el id viejo una ejecución a medias
     // durante un despliegue recuperaría el array guardado y el fan-out fallaría.
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
-      const nowISO = new Date().toISOString();
-      const now = new Date(nowISO);
-      // `suspendido_en`: un estudio suspendido no debe seguir pidiendo
-      // confirmación de riesgo de plantón a sus socias.
-      // Paginado: PostgREST corta a 1.000 filas en silencio.
-      const { data, error } = await fetchAllRows<{ id: string }>(
-        '(global)', 'studios',
-        (from, to) => requireSupabaseAdmin().from('studios').select('id')
-          .eq('pedir_confirmacion_riesgo', true).is('suspendido_en', null).order('id').range(from, to),
-      );
-      if (error) throw new Error(error.message);
-      if (data.length === 0) return { nowISO, studios: data };
-
-      // Solo abre evento para los estudios con alguna reserva que el worker vaya
-      // a mirar: la misma consulta que su step `candidatas`, y el mismo
-      // `enVentanaDeAviso`, para todos los estudios a la vez. Un estudio sin
-      // candidatas gastaba un run y un step dos veces al día para no hacer nada.
-      const admin = requireSupabaseAdmin();
-      const desde = new Date(now.getTime() + (VENTANA_ASK_HORAS_MIN - 2) * 3600_000).toISOString();
-      const hasta = new Date(now.getTime() + (VENTANA_ASK_HORAS_MAX + 2) * 3600_000).toISOString();
-      const { data: sesiones, error: errSes } = await fetchAllRows<{ id: string; inicio: string }>(
-        '(global)', 'sesiones',
-        (from, to) => admin.from('sesiones').select('id, inicio')
-          .in('studio_id', data.map(s => s.id)).eq('cancelada', false)
-          .gte('inicio', desde).lte('inicio', hasta).order('id').range(from, to),
-      );
-      if (errSes) throw new Error(errSes.message);
-      const inicioPorSesion = new Map(sesiones.map(s => [s.id, s.inicio]));
-      if (inicioPorSesion.size === 0) return { nowISO, studios: [] as { id: string }[] };
-
-      const { data: reservas, error: errRes } = await fetchAllRows<{ studio_id: string; socio_id: string | null; sesion_id: string }>(
-        '(global)', 'reservas',
-        (from, to) => admin.from('reservas').select('studio_id, socio_id, sesion_id')
-          .eq('estado', 'CONFIRMADA')
-          .is('confirmacion_pedida_en', null)
-          .in('sesion_id', Array.from(inicioPorSesion.keys())).order('id').range(from, to),
-      );
-      if (errRes) throw new Error(errRes.message);
-      const conCandidatas = new Set(reservas
-        .filter(r => r.socio_id && inicioPorSesion.has(r.sesion_id)
-          && enVentanaDeAviso(horasHasta(inicioPorSesion.get(r.sesion_id)!, now)))
-        .map(r => r.studio_id));
-      return { nowISO, studios: data.filter(s => conCandidatas.has(s.id)) };
+      return estudiosConAvisoPendiente(new Date().toISOString());
     });
     await enviarFanOutEnLotes(step, 'fan-out-confirmacion-ask', EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
     return { estudios: studios.length, ejecutadoEn: nowISO };
@@ -131,9 +153,15 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
 );
 
 export const procesarConfirmacionAskEstudio = inngest.createFunction(
-  { id: 'confirmacion-riesgo-ask-estudio', triggers: [{ event: EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO }], concurrency: { limit: 3 }, retries: 3 },
+  { id: 'confirmacion-riesgo-ask-estudio', triggers: [{ event: EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO }], concurrency: { limit: CONCURRENCIA_ASK }, retries: 3 },
   async ({ event, step }) => {
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+    return pedirConfirmacionesDeEstudio(step as unknown as Paso, studioId, nowISO);
+  },
+);
+
+// El aviso, igual para los dos transportes: solo cambia quién guarda cada paso.
+async function pedirConfirmacionesDeEstudio(step: Paso, studioId: string, nowISO: string) {
     const now = new Date(nowISO);
 
     // Reservas CONFIRMADA de clases cerca de la ventana de aviso, sin pedir aún.
@@ -210,8 +238,7 @@ export const procesarConfirmacionAskEstudio = inngest.createFunction(
       if (r.emailEnviado) emailsEnviados++;
     }
     return { studioId, candidatas: candidatas.length, pedidas, emailsEnviados };
-  },
-);
+}
 
 // ═══ RECORDATORIO + CORTE — mismo worker de cadencia rápida (cada 30 min) ═══
 
@@ -318,6 +345,43 @@ async function leerPendientesDelCorte(studioIds: string[], nowISO: string, now: 
 export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
   { id: 'confirmacion-riesgo-corte-dispatcher', triggers: [{ cron: '0 */4 * * *' }] },
   async ({ step }) => {
+    const modo = modoColaConfirmacion();
+    if (modo === 'on') {
+      const r = await step.run('encolar-cortes', async () => {
+        const nowISO = new Date().toISOString();
+        const now = new Date(nowISO);
+        const ids = await estudiosQuePidenConfirmacion();
+        if (ids.length === 0) return { estudios: 0 };
+        const filas = [...await leerParaRecordar(ids, now), ...await leerPendientesDelCorte(ids, nowISO, now)];
+        // Una tarea por estudio: así la supresión de una ficha alcanza también a esta.
+        const conTrabajo = [...new Set(filas.map(f => f.studio_id))].map(id => ({ id }));
+        return { estudios: await encolar(COLA_CONFIRMACION_CORTE, conTrabajo, nowISO) };
+      });
+      await step.sendEvent('despertar-cola', ticks(1));
+      return r;
+    }
+    if (modo === 'drenar') await step.sendEvent('despertar-cola', ticks(1));
+    return recordarYCortar(step as unknown as Paso);
+  },
+);
+
+async function estudiosQuePidenConfirmacion(soloEstudio?: string): Promise<string[]> {
+  // `suspendido_en`: un estudio suspendido no debe seguir cortando reservas de riesgo.
+  // Paginado: PostgREST corta a 1.000 filas en silencio.
+  const { data, error } = await fetchAllRows<{ id: string }>(
+    '(global)', 'studios',
+    (from, to) => {
+      const q = requireSupabaseAdmin().from('studios').select('id')
+        .eq('pedir_confirmacion_riesgo', true).is('suspendido_en', null);
+      return (soloEstudio ? q.eq('id', soloEstudio) : q).order('id').range(from, to);
+    },
+  );
+  if (error) throw new Error(error.message);
+  return data.map(s => s.id);
+}
+
+// Igual para los dos transportes. Con la cola va un estudio por tarea.
+async function recordarYCortar(step: Paso, soloEstudio?: string) {
     // Todas las lecturas del tic van en UN step (antes cuatro: hora, estudios,
     // recordatorios y pendientes). Solo leen, así que repetirlas en un reintento no
     // tiene efectos. Las dos ventanas no se solapan (recordatorio a 10-14 h, corte
@@ -326,16 +390,7 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
     const { nowISO, studioIds, paraRecordar, pendientes } = await step.run('lecturas', async () => {
       const nowISO = new Date().toISOString();
       const now = new Date(nowISO);
-      // `suspendido_en`: un estudio suspendido no debe seguir cortando
-      // reservas de riesgo (esa gestión ya no le corresponde).
-      // Paginado: PostgREST corta a 1.000 filas en silencio.
-      const { data, error } = await fetchAllRows<{ id: string }>(
-        '(global)', 'studios',
-        (from, to) => requireSupabaseAdmin().from('studios').select('id')
-          .eq('pedir_confirmacion_riesgo', true).is('suspendido_en', null).order('id').range(from, to),
-      );
-      if (error) throw new Error(error.message);
-      const studioIds = data.map(s => s.id);
+      const studioIds = await estudiosQuePidenConfirmacion(soloEstudio);
       if (studioIds.length === 0) return { nowISO, studioIds, paraRecordar: [] as FilaCorte[], pendientes: [] as FilaCorte[] };
       return {
         nowISO, studioIds,
@@ -416,6 +471,7 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
             to: datos.socioEmail, toName: datos.socioNombre,
             marca: datos.marca, replyTo: datos.replyTo,
             claseNombre: datos.claseNombre, cuando: datos.cuando,
+            idempotencyKey: `confirmacion-liberada/${p.id}`,
           });
           // `skipped` (Resend sin configurar) no es un fallo transitorio -- no
           // tiene sentido reintentarlo. Un `error` real sí: se lanza para que
@@ -429,5 +485,30 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
       paraRecordar: paraRecordar.length, recordadas, emailsRecordatorio,
       revisadas: pendientes.length, liberadas,
     };
-  },
-);
+}
+
+// ═══ Transporte por la cola interna (apagado) ═══════════════════════════════
+
+async function encolar(tipo: string, estudios: { id: string }[], nowISO: string): Promise<number> {
+  const almacen = almacenSupabase(requireSupabaseAdmin());
+  for (const s of estudios) await almacen.encolar(tipo, s.id, { studioId: s.id, nowISO });
+  return estudios.length;
+}
+
+// Una tarea atascada o reactivada tarde no avisa ni libera plazas con la foto de hace horas.
+function manejador(concurrencia: number, intentos: number, maxHoras: number, flujo: (paso: Paso, studioId: string, nowISO: string) => Promise<unknown>): Manejador {
+  return {
+    concurrencia, intentos,
+    async ejecutar(carga, paso) {
+      const { studioId, nowISO } = carga as { studioId: string; nowISO: string };
+      if (!(Date.now() - Date.parse(nowISO) <= maxHoras * 3600_000)) return { fueraDePlazo: 1 };
+      return flujo(paso, studioId, nowISO);
+    },
+  };
+}
+
+export const manejadoresConfirmacion: Record<string, Manejador> = {
+  [COLA_CONFIRMACION_ASK]: manejador(CONCURRENCIA_ASK, 4, 6, pedirConfirmacionesDeEstudio),
+  // Cinco intentos: los que da Inngest por defecto al corte.
+  [COLA_CONFIRMACION_CORTE]: manejador(1, 5, 2, (paso, studioId) => recordarYCortar(paso, studioId)),
+};

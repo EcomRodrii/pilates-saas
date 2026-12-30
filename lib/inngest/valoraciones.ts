@@ -25,6 +25,37 @@ import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { EVENTOS } from '@/lib/notifications/eventos';
 import { reintentarPurgasConstancia } from '@/lib/socios/purga-constancia-supresion';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
+import { modoColaValoraciones, type Manejador, type Paso, ticks } from '@/lib/cola/cola';
+import { almacenSupabase } from '@/lib/cola/supabase';
+
+export const COLA_VALORACIONES_ESTUDIO = 'valoraciones-estudio';
+const CONCURRENCIA = 3;
+const REINTENTOS = 3;
+// Forma de lo que devuelve `pedir-…`. Sin ella, la clase la preparó el código anterior (sin clave de idempotencia).
+const VERSION_PEDIDA = 2;
+
+// Cola interna: encola un trabajo por estudio y devuelve cuántos «despierta» mandar
+// (tantos como puedan ir a la vez). Uno vivo por estudio: el repetido no se apila.
+export async function encolarValoraciones(admin: unknown, estudios: { id: string }[], nowISO: string): Promise<number> {
+  const almacen = almacenSupabase(admin);
+  for (const s of estudios) {
+    await almacen.encolar(COLA_VALORACIONES_ESTUDIO, s.id, { studioId: s.id, nowISO });
+  }
+  return Math.min(estudios.length, CONCURRENCIA);
+}
+
+export { ticks };
+
+// Mientras queden trabajos encolados tras apagar (`drenar`), se sigue despertando la cola.
+// No lanza: el camino de Inngest no puede caerse porque la cola no conteste.
+export async function ticksPendientes(admin: unknown): Promise<number> {
+  try {
+    return (await almacenSupabase(admin).proximoEnS()) === null ? 0 : CONCURRENCIA;
+  } catch (err) {
+    Sentry.captureException(err, { tags: { area: 'cola' } });
+    return 0;
+  }
+}
 
 // Dispatcher: cada 12 h, ahora solo RED DE SEGURIDAD. La petición normal sale unos
 // 20-30 min tras la clase por `/api/cron/valoraciones` (pg_cron cada 10 min, migración
@@ -35,6 +66,30 @@ import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-p
 export const valoracionesDispatcher = inngest.createFunction(
   { id: 'valoraciones-dispatcher', triggers: [{ cron: '15 */12 * * *' }] },
   async ({ step }) => {
+    const modo = modoColaValoraciones();
+    if (modo === 'on') {
+      // La lista de estudios no sale del paso: solo el número.
+      const r = await step.run('encolar-estudios', async () => {
+        const nowISO = new Date().toISOString();
+        const admin = getSupabaseAdmin();
+        if (!admin) throw new Error('Service role no configurada');
+        try {
+          const studios = await estudiosConValoracionesPendientes(admin, nowISO);
+          await encolarValoraciones(admin, studios, nowISO);
+          return { nowISO, estudios: studios.length };
+        } catch (err) {
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          throw new Error('cola_no_disponible');
+        }
+      });
+      // Siempre: es la red de seguridad de reintentos cuya cadena se hubiera perdido.
+      await step.sendEvent('despertar-cola', ticks(CONCURRENCIA));
+      return { estudios: r.estudios, ejecutadoEn: r.nowISO };
+    }
+    if (modo === 'drenar') {
+      const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
+      if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
+    }
     // La hora va dentro del step de la lista (un step menos por tic). Id nuevo a
     // propósito: devuelve otra forma, y con el id viejo una ejecución a medias
     // durante un despliegue recuperaría el array guardado y el fan-out fallaría.
@@ -56,20 +111,29 @@ export const valoracionesDispatcher = inngest.createFunction(
   },
 );
 
-// Forma de lo que devuelve `pedir-…`. Sin ella, la clase la preparó el código anterior (sin clave de idempotencia).
-const VERSION_PEDIDA = 2;
-
 // Worker: un run por estudio. Clases terminadas en las últimas 48 h sin petición
 // enviada → una petición por alumna apuntada. Cada clase es idempotente.
 export const procesarValoracionesEstudio = inngest.createFunction(
   {
     id: 'valoraciones-estudio',
     triggers: [{ event: EVENTS.VALORACIONES_ESTUDIO }],
-    concurrency: { limit: 3 },
-    retries: 3,
+    concurrency: { limit: CONCURRENCIA },
+    retries: REINTENTOS,
   },
   async ({ event, step }) => {
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+    return valorarClasesDeEstudio(step as unknown as Paso, studioId, nowISO);
+  },
+);
+
+export const manejadorValoraciones: Manejador = {
+  concurrencia: CONCURRENCIA,
+  intentos: REINTENTOS + 1,
+  ejecutar: (carga, paso) => valorarClasesDeEstudio(paso, carga.studioId as string, carga.nowISO as string),
+};
+
+// El flujo, igual para los dos transportes: solo cambia quién guarda cada paso.
+async function valorarClasesDeEstudio(step: Paso, studioId: string, nowISO: string) {
     // Las clases que ya toca pedir: terminadas hace más de 20 min y menos de 48 h.
     const { desdeISO, hastaISO } = limitesDeBarrido(Date.parse(nowISO));
 
@@ -112,9 +176,9 @@ export const procesarValoracionesEstudio = inngest.createFunction(
     });
 
     let clasesPedidas = 0, emailsEnviados = 0, porConciliar = 0;
-    // De una ejecución empezada con la versión anterior solo PUDO intentarse el primer envío que no está guardado (van
-    // en serie): ese se concilia y los siguientes salen con normalidad. El `2` guardado lo recuerda al reanudar.
-    let dudaResuelta = false;
+  // De una ejecución empezada con la versión anterior solo PUDO intentarse el primer envío que no está guardado (van en
+  // serie): ese se concilia y los siguientes salen con normalidad. El `2` guardado lo recuerda al reanudar.
+  let dudaResuelta = false;
 
     for (const c of clases as { id: string; inicio: string; tipo_clase_id: string | null; instructor_id: string }[]) {
       // I-2 (auditoría 2026-07-29): antes, marcar la clase como "pedida" y
@@ -320,5 +384,4 @@ export const procesarValoracionesEstudio = inngest.createFunction(
     }
 
     return { studioId, clases: clases.length, clasesPedidas, emailsEnviados, porConciliar };
-  },
-);
+}
