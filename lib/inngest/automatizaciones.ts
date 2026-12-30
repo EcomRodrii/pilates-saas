@@ -258,12 +258,12 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
     // NOTIFICAR_ADMIN no tiene camino de envío a la clienta (mensajeCliente
     // siempre null, sin botón de enviar en la UI), así que su notaInterna basta:
     // la IA sólo aporta redacción cuando hay contexto para ella.
-    const detalle = c.contextoIA
+    // Lleva nombres que configura el estudio: con alguien que se opuso o limitó, o sin saberlo, no sale a la IA.
+    const detalle = c.contextoIA && opts.sinOposicion === true
       ? await redactarConIA(
           { tipo: 'CLASE_LLENA', tipoClase: String(c.contextoIA.tipoClase), diaSemana: String(c.contextoIA.diaSemana), hora: String(c.contextoIA.hora), semanas: Number(c.contextoIA.semanas) },
           c.notaInterna ?? c.titulo,
-          // Lleva nombres que configura el estudio: con alguien que se opuso o limitó, o sin saberlo, no sale.
-          opts.conIA && opts.sinOposicion === true,
+          opts.conIA,
         )
       : (c.notaInterna ?? c.titulo);
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle, mensajeCliente: null };
