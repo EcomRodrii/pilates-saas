@@ -4775,11 +4775,12 @@ export async function dbToggleLikePost(
 }
 
 // Post_ids que el usuario actual ha likeado (para pintar el estado "me gusta").
-export async function dbMisLikesComunidad(): Promise<string[]> {
+/** `null`: no se han podido leer (no es lo mismo que no tener ninguno). */
+export async function dbMisLikesComunidad(): Promise<string[] | null> {
   const { data, error } = await supabase.rpc('mis_likes_comunidad');
   if (error) {
     reportDbError('[dbMisLikesComunidad]', error);
-    return [];
+    return null;
   }
   return (data as string[] | null) ?? [];
 }
@@ -6030,7 +6031,7 @@ async function fetchSociosPanel(db: SupabaseClient, sid: string) {
 const VENTANA_DEDUP_AUTOMATIZACIONES_DIAS = 330;
 
 /** Anota si alguna lectura no ha llegado (sin red, servidor caído o sesión caducada). Un permiso denegado es siempre
- *  igual y no cuenta. Solo lo mira la recarga a mano, para no cambiar lo que hay en pantalla por listas vacías. */
+ *  igual y no cuenta. Lo mira la recarga, para no cambiar lo que hay en pantalla por listas vacías. */
 function vigilarLecturas(estado: { fallida: boolean }) {
   return <T extends readonly unknown[]>(respuestas: T): T => {
     estado.fallida ||= respuestas.some((r) => {

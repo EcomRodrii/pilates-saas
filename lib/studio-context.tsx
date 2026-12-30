@@ -875,8 +875,8 @@ interface StudioContextValue {
   actualizarLog: (id: string, changes: Partial<Pick<AutomationLog, 'resultado' | 'detalle'>>) => void;
 
   // Studio management
-  /** `aMano`: la que pide la persona. Si algo no llega, no toca nada; y nunca vacía lo que se carga aparte. */
-  resetDatosPilates: (opciones?: { aMano?: boolean }) => Promise<void>;
+  /** Relee el estudio. Si algo no llega, no toca nada; y nunca vacía lo que se carga aparte. */
+  resetDatosPilates: () => Promise<void>;
   /**
    * Carga las tablas de gamificación, que NO vienen en el arranque.
    *
@@ -1751,7 +1751,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         if (snapshots.status === 'fulfilled') setDependencySnapshots(snapshots.value);
         if (plantillasSalud.status === 'fulfilled') { setPlantillasCuestionarioSalud(plantillasSalud.value); setCuestionarioSaludCargado(true); }
         if (respuestasSalud.status === 'fulfilled') setRespuestasCuestionarioSalud(respuestasSalud.value);
-        if (likes.status === 'fulfilled') content.setLikedPostIds(new Set(likes.value));
+        if (likes.status === 'fulfilled' && likes.value) content.setLikedPostIds(new Set(likes.value));
       });
 
       // 2ª ola (Fase C): historial/logs. No bloquea el primer pintado; estas
@@ -6596,14 +6596,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     authUserId, publicSlug, studioIdOverride,
   ]);
 
-  function resetDatosPilates({ aMano = false }: { aMano?: boolean } = {}): Promise<void> {
+  function resetDatosPilates(): Promise<void> {
     return fetchAllStudioData().then(async data => {
-      if (aMano) {
-        if (data.lecturaFallida || !data.studio) return;
-        // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
-        const ahora = await resolverEstudioDeLaSesion();
-        if (ahora.fallo || ahora.studioId !== data.studio.id) return;
-      }
+      // Una lectura que no llega viene como lista vacía: antes de vaciar la pantalla, se deja lo que había.
+      if (data.lecturaFallida || !data.studio) return;
+      // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
+      const ahora = await resolverEstudioDeLaSesion();
+      if (ahora.fallo || ahora.studioId !== data.studio.id) return;
+      // Lo que se pide aparte, al abrir su pantalla (`cargarUnaVez`: notas, respuestas, citas, gamificación, gráficos),
+      // no viene en esta lectura: ponerlo aquí lo vaciaba y ya no se volvía a pedir.
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
@@ -6621,38 +6622,22 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       setReservas(data.reservas);
       setRecibos(data.recibos);
       setFacturas(data.facturas);
-      if (!aMano) setNotasInternas(data.notasInternas);
       setCondicionesSalud(data.condicionesSalud);
-      if (!aMano) setRespuestasSesion(data.respuestasSesion);
       setCitas(data.citas);
-      if (!aMano) setCitasServicios(data.citasServicios ?? []);
-      if (!aMano) setCitasDisponibilidad(data.citasDisponibilidad ?? []);
       setProductosPOS(data.productosPOS);
       setVentasPOS(data.ventasPOS);
       setCampanas(data.campanas);
       setAutomatizaciones(data.automatizaciones);
       discountCodes.setCodigosDescuento(data.codigosDescuento);
       setActividadReciente(data.actividadReciente);
-      if (!aMano) content.setVideosOnDemand(data.videosOnDemand);
       content.setPostsComunidad(data.postsComunidad);
-      dbMisLikesComunidad().then(ids => content.setLikedPostIds(new Set(ids)));
+      dbMisLikesComunidad().then(ids => { if (ids) content.setLikedPostIds(new Set(ids)); });
       integrationsStore.setIntegraciones(data.integraciones ?? []);
       integrationsStore.setActivasDelServidor(data.integracionesActivas ?? []);
-      if (!aMano) setRewardRules(data.rewardRules ?? []);
-      if (!aMano) setRewardActions(data.rewardActions ?? []);
       setRewardHistory(data.rewardHistory ?? []);
       setCreditTransactions(data.creditTransactions ?? []);
-      if (!aMano) setMemberCredits(data.memberCredits ?? []);
-      if (!aMano) setRewardCatalog(data.rewardCatalog ?? []);
-      if (!aMano) setRewardRedemptions(data.rewardRedemptions ?? []);
-      if (!aMano) setAchievementDefinitions(data.achievementDefinitions ?? []);
-      if (!aMano) setAchievementProgress(data.achievementProgress ?? []);
       setAchievementHistory(data.achievementHistory ?? []);
-      if (!aMano) setLevelDefinitions(data.levelDefinitions ?? []);
-      if (!aMano) setChallengeDefinitions(data.challengeDefinitions ?? []);
-      if (!aMano) setChallengeProgress(data.challengeProgress ?? []);
       setChallengeHistory(data.challengeHistory ?? []);
-      if (!aMano) dashboardChartsStore.setDashboardCharts(data.dashboardCharts ?? []);
       setBackups(data.backups ?? []);
       setAutomationRules(data.automationRules);
       setAutomationLogs(data.automationLogs);
