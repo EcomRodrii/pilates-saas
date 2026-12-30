@@ -150,7 +150,7 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
             <QueEnsena key={w.id} w={w} c={configEfectiva} metodo={metodo} cambiar={s.cambiar} datos={datos} porId={s.porId} tituloHorario="Qué sale en tu horario" />
           </Plegable>
 
-          <DondeLoQuieres w={w} c={configEfectiva} metodo={metodo} plataforma={plataforma ?? 'otra'} receta={s.receta} cambiar={s.cambiar} onMetodo={s.elegirMetodo} />
+          <DondeLoQuieres w={w} c={configEfectiva} metodo={metodo} plataforma={plataforma ?? 'otra'} receta={s.receta} cambiar={s.cambiar} onMetodo={s.elegirMetodo} conPie />
 
           <div ref={copiarRef} tabIndex={-1} className="outline-none">
             <PasoPonlo

@@ -444,8 +444,8 @@ test('sin las tres etiquetas ni «Cómo llega cada cambio»: la marca en «Ancho
 test('con un enlace: dice que lo de qué enseña no se aplica, y «Cómo se ve» no enseña controles que no hacen nada', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com', widgetBuilder: { horario: { ...CONFIG_POR_DEFECTO, metodo: 'enlace' } } });
   await empezar(page);
-  await abrirPliegue(page, 'Ajustar qué sale');
   await expect(page.getByRole('note').filter({ hasText: 'Con un enlace se abre tu página de reservas con todas tus clases' })).toBeVisible();
+  await expect(page.getByText('Lo de este paso va dentro del enlace.', { exact: false })).toBeVisible();
   await abrirPliegue(page, 'Cómo se ve');
   await expect(page.getByRole('note', { name: 'Este widget no cambia con el estilo' })).toContainText('Tu página de reservas no cambia con este estilo');
   await expect(niveles(page)).toHaveCount(0);
@@ -644,6 +644,9 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
   test(`la pantalla única a ${ancho}: sin desbordes ni escrituras (captura)`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto });
     const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
+    // La captura, con los interruptores de producción (el panel nuevo entero). Después de `montar`: gana la suya.
+    await page.route(u => u.pathname === '/api/estudio/interruptores', route => json(route, { panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true }));
+    await page.reload();
     await empezar(page);
     await expect(page.getByRole('button', { name: 'Crear mi código' })).toBeVisible({ timeout: 30_000 });
     // En el móvil la vista previa va en una hoja; en escritorio, al lado.
