@@ -53,7 +53,7 @@ export async function seleccionarDestinatariasCampana<S extends SocioCampana>(
   return { destinatariasIds: destinatarias.map(x => x.id) };
 }
 
-export interface FichaDestinataria { nombre: string | null; email: string | null; telefono: string | null; consentimientoTexto?: string | null }
+export interface FichaDestinataria { nombre: string | null; email: string | null; telefono: string | null; consentimientoTexto?: string | null; /** Se opuso al perfilado y esta campaña elige por comportamiento. */ opuesta?: boolean }
 export interface ResultadoProveedor { ok: boolean; error?: string; providerId?: string; meta?: boolean; clase?: ClaseFallo }
 
 export interface DepsEnvio {
@@ -108,6 +108,7 @@ export async function enviarUnaDestinataria(
     return { ok: false, omitida: true };
   };
   if (!fila) return omitir('La ficha de la socia ya no existe o está borrada');
+  if (fila.opuesta) return omitir('Se ha opuesto al perfilado y esta campaña elige por comportamiento');
   // El consentimiento puede haberse retirado (baja) o cambiado entre la selección y este envío: se vuelve a comprobar
   // con el valor de AHORA, no con el de la selección.
   if (!d.consentimientoVigente(fila.consentimientoTexto)) {

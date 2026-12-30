@@ -3,11 +3,20 @@ import Anthropic from '@anthropic-ai/sdk';
 import { RECOMENDACION_SYSTEM_PROMPT, buildRecomendacionUserPrompt, type RecomendacionInput } from '@/lib/ai/recomendacion-prompt';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 
 const client = new Anthropic();
+
+/** `false` sin id, sin ficha en este estudio, con oposición o si no se puede leer. */
+async function puedePerfilarse(studioId: string, socioId: unknown): Promise<boolean> {
+  const admin = getSupabaseAdmin();
+  if (!admin || typeof socioId !== 'string' || !socioId) return false;
+  const { data, error } = await admin.from('socios').select('excluir_de_perfilado').eq('id', socioId).eq('studio_id', studioId).maybeSingle();
+  return !error && !!data && data.excluir_de_perfilado !== true;
+}
 
 export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
@@ -27,6 +36,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as RecomendacionInput;
     if (body.tipo !== 'REACTIVACION' && body.tipo !== 'CLASE_LLENA' && body.tipo !== 'CROSS_SELL') {
       return NextResponse.json({ error: 'tipo inválido' }, { status: 400 });
+    }
+    // Estos dos llevan el nombre de una persona: sin saber QUIÉN es (por id) no se puede mirar su oposición.
+    if (body.tipo !== 'CLASE_LLENA' && !(await puedePerfilarse(sesion.studioId, (body as { socioId?: unknown }).socioId))) {
+      return NextResponse.json({ error: 'No se puede redactar con los datos de esta persona.', codigo: 'OPOSICION' }, { status: 403 });
     }
 
     const message = await client.messages.create({

@@ -18,7 +18,8 @@ import { whatsappDelEstudio, type WhatsAppDelEstudio } from '@/lib/whatsapp-estu
 import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
-import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
+import { sinOpuestas } from '@/lib/privacidad/oposicion';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import {
@@ -709,10 +710,13 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
     now,
   );
 
+  // Se lee ahora, justo antes de enviar. Si falla, lanza y no sale nada.
+  const opuestas = new Set(await dbListSociasExcluidasDePerfilado(studioId));
+
   // Intercalados (no clásicos y luego marketing): ver MAX_LOTES (inanición).
   const items: ItemLote[] = intercalar(
-    clasicos.map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
-    mkt.map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
+    sinOpuestas(clasicos, c => c.rule.trigger, opuestas).map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
+    sinOpuestas(mkt, c => c.automatizacion.trigger, opuestas).map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
   );
   const { lote, quedan } = seleccionarLote(items, a.yaTratadas, TAM_LOTE);
 
