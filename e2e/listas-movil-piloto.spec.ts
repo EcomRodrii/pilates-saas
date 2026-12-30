@@ -121,7 +121,9 @@ test('mes a mes a 320: la cifra y «Marcar pagado» enteros, con un importe gran
   const boton = seccion.getByRole('button', { name: /^Marcar pagado a María/ });
   await expect(boton).toBeVisible();
   // Ni la cifra, ni el nombre, ni el botón se salen de su sitio, se parten o quedan recortados.
-  const medidas = await seccion.locator('.mv-cuota').filter({ has: importe }).evaluate((fila) => {
+  const fila = seccion.locator('.mv-cuota').filter({ has: page.locator('.mv-cuota-importe').filter({ hasText: '12.345,67' }) });
+  await expect(fila).toHaveCount(1);
+  const medidas = await fila.evaluate((fila) => {
     const caja = (e: Element) => e.getBoundingClientRect();
     const cifra = fila.querySelector('.mv-cuota-importe')!;
     const texto = fila.querySelector<HTMLElement>('.mv-texto')!;
