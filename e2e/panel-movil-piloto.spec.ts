@@ -260,3 +260,75 @@ test.describe('otro estudio, en el ordenador', () => {
     await expect(page.locator('[data-panel-movil]')).toHaveCount(0);
   });
 });
+
+/** Las pantallas del panel solo salen enteras con la marca del teléfono: sin ella el servidor pinta la de Manager. */
+const conMarca = (page: Page, url: string) => page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url }]);
+
+test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer los datos sin escribir nada', async ({ page, baseURL }) => {
+  const escrituras = await abrir(page, PILOTO);
+  await conMarca(page, baseURL!);
+  await ir(page, 'dashboard');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  await expect(page.locator('.mv-cima')).toBeVisible({ timeout: 60_000 });
+  await expect(hueco).toHaveCSS('height', '0px');
+  let lecturas = 0;
+  page.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname.startsWith('/rest/v1/')) lecturas += 1; });
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  await tocar('touchstart', 200);
+  await tocar('touchmove', 300);
+  await tocar('touchmove', 520);
+  await expect(hueco).not.toHaveCSS('height', '0px');
+  await tocar('touchend', 520);
+  await expect.poll(() => lecturas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px');
+  expect(escrituras).toEqual([]);
+});
+
+test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pantalla', async ({ page, baseURL }) => {
+  await abrir(page, PILOTO);
+  await conMarca(page, baseURL!);
+  await ir(page, 'clientas');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  const filas = page.locator('main');
+  await expect(hueco).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const antes = await filas.innerText();
+  let lecturas = 0;
+  await page.route((u) => u.pathname.startsWith('/rest/v1/'), (r) => { lecturas += 1; return r.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"caido"}' }); });
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' || t === 'touchcancel' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  const tirar = async (fin: string) => { await tocar('touchstart', 200); await tocar('touchmove', 300); await tocar('touchmove', 520); await tocar(fin, 520); };
+  await tirar('touchcancel');
+  await expect(hueco).toHaveCSS('height', '0px');
+  expect(lecturas).toBe(0);
+  await tirar('touchend');
+  await expect.poll(() => lecturas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px', { timeout: 60_000 });
+  await expect(filas).toHaveText(antes, { useInnerText: true });
+});
+
+test('tirar: si la sede activa ya es otra al acabar de leer, la pantalla no cambia', async ({ page, baseURL }) => {
+  await abrir(page, PILOTO);
+  await conMarca(page, baseURL!);
+  await ir(page, 'clientas');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  await expect(hueco).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const antes = await page.locator('main').innerText();
+  let preguntas = 0;
+  await page.route((u) => u.pathname === '/rest/v1/rpc/current_studio_id', (r) => { preguntas += 1; return r.fulfill({ contentType: 'application/json', body: '"otra-sede"' }); });
+  await page.route((u) => u.pathname === '/rest/v1/socios', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  await tocar('touchstart', 200); await tocar('touchmove', 300); await tocar('touchmove', 520); await tocar('touchend', 520);
+  await expect.poll(() => preguntas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px', { timeout: 60_000 });
+  await expect(page.locator('main')).toHaveText(antes, { useInnerText: true });
+});

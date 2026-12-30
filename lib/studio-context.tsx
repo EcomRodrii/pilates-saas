@@ -875,7 +875,8 @@ interface StudioContextValue {
   actualizarLog: (id: string, changes: Partial<Pick<AutomationLog, 'resultado' | 'detalle'>>) => void;
 
   // Studio management
-  resetDatosPilates: () => void;
+  /** `aMano`: la que pide la persona. Si algo no llega, no toca nada; y nunca vacía lo que se carga aparte. */
+  resetDatosPilates: (opciones?: { aMano?: boolean }) => Promise<void>;
   /**
    * Carga las tablas de gamificación, que NO vienen en el arranque.
    *
@@ -6594,8 +6595,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     authUserId, publicSlug, studioIdOverride,
   ]);
 
-  function resetDatosPilates() {
-    fetchAllStudioData().then(data => {
+  function resetDatosPilates({ aMano = false }: { aMano?: boolean } = {}): Promise<void> {
+    return fetchAllStudioData().then(async data => {
+      if (aMano) {
+        if (data.lecturaFallida || !data.studio) return;
+        // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
+        const ahora = await resolverEstudioDeLaSesion();
+        if (ahora.fallo || ahora.studioId !== data.studio.id) return;
+      }
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
@@ -6613,38 +6620,38 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       setReservas(data.reservas);
       setRecibos(data.recibos);
       setFacturas(data.facturas);
-      setNotasInternas(data.notasInternas);
+      if (!aMano) setNotasInternas(data.notasInternas);
       setCondicionesSalud(data.condicionesSalud);
-      setRespuestasSesion(data.respuestasSesion);
+      if (!aMano) setRespuestasSesion(data.respuestasSesion);
       setCitas(data.citas);
-      setCitasServicios(data.citasServicios ?? []);
-      setCitasDisponibilidad(data.citasDisponibilidad ?? []);
+      if (!aMano) setCitasServicios(data.citasServicios ?? []);
+      if (!aMano) setCitasDisponibilidad(data.citasDisponibilidad ?? []);
       setProductosPOS(data.productosPOS);
       setVentasPOS(data.ventasPOS);
       setCampanas(data.campanas);
       setAutomatizaciones(data.automatizaciones);
       discountCodes.setCodigosDescuento(data.codigosDescuento);
       setActividadReciente(data.actividadReciente);
-      content.setVideosOnDemand(data.videosOnDemand);
+      if (!aMano) content.setVideosOnDemand(data.videosOnDemand);
       content.setPostsComunidad(data.postsComunidad);
       dbMisLikesComunidad().then(ids => content.setLikedPostIds(new Set(ids)));
       integrationsStore.setIntegraciones(data.integraciones ?? []);
       integrationsStore.setActivasDelServidor(data.integracionesActivas ?? []);
-      setRewardRules(data.rewardRules ?? []);
-      setRewardActions(data.rewardActions ?? []);
+      if (!aMano) setRewardRules(data.rewardRules ?? []);
+      if (!aMano) setRewardActions(data.rewardActions ?? []);
       setRewardHistory(data.rewardHistory ?? []);
       setCreditTransactions(data.creditTransactions ?? []);
-      setMemberCredits(data.memberCredits ?? []);
-      setRewardCatalog(data.rewardCatalog ?? []);
-      setRewardRedemptions(data.rewardRedemptions ?? []);
-      setAchievementDefinitions(data.achievementDefinitions ?? []);
-      setAchievementProgress(data.achievementProgress ?? []);
+      if (!aMano) setMemberCredits(data.memberCredits ?? []);
+      if (!aMano) setRewardCatalog(data.rewardCatalog ?? []);
+      if (!aMano) setRewardRedemptions(data.rewardRedemptions ?? []);
+      if (!aMano) setAchievementDefinitions(data.achievementDefinitions ?? []);
+      if (!aMano) setAchievementProgress(data.achievementProgress ?? []);
       setAchievementHistory(data.achievementHistory ?? []);
-      setLevelDefinitions(data.levelDefinitions ?? []);
-      setChallengeDefinitions(data.challengeDefinitions ?? []);
-      setChallengeProgress(data.challengeProgress ?? []);
+      if (!aMano) setLevelDefinitions(data.levelDefinitions ?? []);
+      if (!aMano) setChallengeDefinitions(data.challengeDefinitions ?? []);
+      if (!aMano) setChallengeProgress(data.challengeProgress ?? []);
       setChallengeHistory(data.challengeHistory ?? []);
-      dashboardChartsStore.setDashboardCharts(data.dashboardCharts ?? []);
+      if (!aMano) dashboardChartsStore.setDashboardCharts(data.dashboardCharts ?? []);
       setBackups(data.backups ?? []);
       setAutomationRules(data.automationRules);
       setAutomationLogs(data.automationLogs);
