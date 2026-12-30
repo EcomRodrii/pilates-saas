@@ -22,7 +22,7 @@ import { acreditarPack, retirarPackPorPago } from '@/lib/asistente/packs-libro';
 import { apuntarEnElLibro, type ResultadoLibro } from '@/lib/billing/libro/servidor';
 import { atenderFalloDePago, avisarRecuperacion, leerIncidente } from '@/lib/billing/impagos/servidor';
 import { avisarRespaldoUnaVez } from '@/lib/billing/impagos/respaldo';
-import { avisarSepaDevuelto, esDisputa } from '@/lib/billing/sepa-devuelto';
+import { avisarSepaDevuelto, esDisputa, fijarMarcador, marcadorCompletado } from '@/lib/billing/sepa-devuelto';
 
 // Webhook de Stripe Billing (suscripción del estudio al SaaS). Distinto del
 // webhook de Connect (pagos de socias). Fuente de verdad del estado de la
@@ -105,6 +105,10 @@ export async function POST(req: NextRequest) {
   // nombre del de Connect (ver comentario en lib/webhook-idempotencia.ts).
   const claveEvento = claveWebhook('billing', event.id);
   if (!await reclamarWebhookEvent(admin, claveEvento, event.type)) {
+    // En una disputa, «ocupado» no es «hecho»: con un 200 Stripe dejaría de reintentar un aviso sin mandar.
+    if (esDisputa(event.type) && !await marcadorCompletado(admin, claveEvento).catch(() => false)) {
+      return NextResponse.json({ error: 'El evento se está procesando' }, { status: 500 });
+    }
     return NextResponse.json({ received: true, duplicate: true });
   }
 
@@ -250,7 +254,17 @@ export async function POST(req: NextRequest) {
   }
 
   // M10: marcar procesado solo si llegó aquí sin error (el catch devuelve 500 antes).
-  await marcarWebhookProcesado(admin, claveEvento);
+  // En una disputa tampoco se contesta OK si no queda escrito.
+  if (esDisputa(event.type)) {
+    try {
+      await fijarMarcador(admin, claveEvento, { estado: 'completado' });
+    } catch (err) {
+      Sentry.captureException(err, { tags: { area: 'billing', tipo: 'disputa-sin-marcar' }, extra: { eventId: event.id } });
+      return NextResponse.json({ error: 'Error al procesar el webhook' }, { status: 500 });
+    }
+  } else {
+    await marcarWebhookProcesado(admin, claveEvento);
+  }
   return NextResponse.json({ received: true });
 }
 
