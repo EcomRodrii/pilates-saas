@@ -18,6 +18,8 @@ import { escucharAncla, useEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import { EVENTO_SALTAR_A_CLASE } from '@/lib/calendario/ventana-flotante';
 import { PANTALLA_DE_DECIDIR, pantallaDeAncla, type LineaEstado, type PantallaDecidir } from '@/lib/estado-estudio';
 import { Button } from '@/components/ui/button';
+import { Hoja, Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { DenunciasPorRevisar } from './denuncias-por-revisar';
@@ -74,6 +76,7 @@ function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
     return escucharAncla(abrirSi);
   }, [en]);
 
+  const movil = usePanelMovil();
   const calendario = puedeGestionarCalendario(rol);
   const dinero = puedeMoverDinero(rol);
   const clientas = puedeGestionarClientas(rol);
@@ -95,6 +98,16 @@ function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
     {puedeGestionarEquipo(rol) && <BajasPorRevisar onToast={onToast} />}
   </> : ambitosQueRevisa(rol).length > 0 ? <DenunciasPorRevisar onToast={onToast} /> : null;
 
+  if (movil) return (
+    <>
+      {(n > 0 || abierto) && <div data-decisiones={en}><Tarjeta><Renglon Icono={ListChecks} texto="Por decidir" valor={n} fuerte alPulsar={() => setAbierto(true)} /></Tarjeta></div>}
+      <Hoja grande abierta={abierto} titulo="Por decidir" alCerrar={() => setAbierto(false)}>
+        <div data-decisiones-lista className="peer flex flex-col gap-5">{tarjetas}</div>
+        <p className="mv-vacio hidden peer-empty:block">No queda nada por decidir aquí.</p>
+      </Hoja>
+      {message && <Toast message={message} variant={variant} onDismiss={dismiss} />}
+    </>
+  );
   return (
     <>
       {(n > 0 || abierto) && (

@@ -2,6 +2,8 @@
 
 import type { Historial } from '@/lib/valoracion-inicial';
 import { queHaCambiado } from '@/lib/valoracion-inicial';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Renglon, Sello, Tarjeta } from '@/components/movil/piezas';
 import {
   OBJETIVO_CHIP, EXPERIENCIA_TEXTO, NIVEL_TEXTO, CUERPO_TEXTO, ZONA_TEXTO, FRECUENCIA_TEXTO,
 } from '@/lib/student/valoracion-copy';
@@ -46,10 +48,12 @@ function fecha(iso: string): string {
 
 /** La mitad NO clínica. Recepción incluida. */
 export function FichaValoracion({ historial }: { historial: Historial }) {
+  const movil = usePanelMovil();
   const { inicial, actual, vueltas } = historial;
   // Sin ninguna completada no se pinta un bloque vacío: se dice que está
   // pendiente, que es información distinta de «no hay nada».
   if (!actual || !inicial) {
+    if (movil) return <p className="mv mv-texto-largo">Todavía no ha rellenado su valoración inicial.</p>;
     return (
       <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
         Todavía no ha rellenado su valoración inicial.
@@ -59,6 +63,23 @@ export function FichaValoracion({ historial }: { historial: Historial }) {
 
   const v = actual.valoracion;
   const cambios = queHaCambiado(historial);
+
+  if (movil) {
+    const actividad = [v.actividadHabitual, v.frecuencia ? FRECUENCIA_TEXTO[v.frecuencia] : ''].filter(Boolean).join(' · ');
+    const antes = inicial && cambios.filter((c) => c.campo === 'nivel' || c.campo === 'experiencia').map((c) => `${c.campo} ${c.antes}`).join(', ');
+    return (
+      <Apartado titulo="Valoración inicial" nota={vueltas > 1 ? `Actualizada el ${fecha(actual.creadoEn)}` : `Completada el ${fecha(actual.creadoEn)}`}>
+        <Tarjeta rayas>
+          <Renglon texto="Objetivos" nota={v.objetivos.length === 0 ? '—' : <span className="mv-junto mv-hueco-poco">{v.objetivos.map((o) => <Sello key={o} tono={o === v.objetivoPrincipal ? 'azul' : undefined}>{OBJETIVO_CHIP[o]}</Sello>)}</span>} />
+          <Renglon texto="Nivel" valor={v.nivel ? NIVEL_TEXTO[v.nivel] : '—'} />
+          <Renglon texto="Experiencia" valor={v.experiencia ? EXPERIENCIA_TEXTO[v.experiencia] : '—'} />
+          {actividad && <Renglon texto="Actividad" nota={actividad} />}
+          {v.expectativas && <Renglon texto="Lo que espera" nota={`«${v.expectativas}»`} />}
+          {cambios.length > 0 && inicial && <Renglon texto="Ha cambiado desde que empezó" nota={`El ${fecha(inicial.creadoEn)} decía: ${antes || '—'}`} />}
+        </Tarjeta>
+      </Apartado>
+    );
+  }
 
   return (
     <section className="rounded-xl border bg-card p-4" aria-label="Valoración inicial">
@@ -125,6 +146,7 @@ export function FichaValoracion({ historial }: { historial: Historial }) {
  * molestia que se fue no es lo mismo que una molestia que nunca existió.
  */
 export function FichaValoracionSalud({ historial }: { historial: Historial }) {
+  const movil = usePanelMovil();
   const { inicial, actual } = historial;
   if (!actual || !inicial) return null;
 
@@ -157,6 +179,29 @@ export function FichaValoracionSalud({ historial }: { historial: Historial }) {
       </>
     );
   };
+
+  if (movil) {
+    const cuenta = (v: typeof hoy) => (
+      <>
+        {v.estadoCuerpo && <>{CUERPO_TEXTO[v.estadoCuerpo]}<br /></>}
+        {v.tieneMolestias === null ? 'No lo ha indicado' : !v.tieneMolestias ? 'Nada que destacar' : (
+          <>
+            <span className="mv-junto mv-hueco-poco">{v.zonas.map((z) => <Sello key={z} tono="amarillo">{ZONA_TEXTO[z]}</Sello>)}</span>
+            {v.detalle && `«${v.detalle}»`}
+          </>
+        )}
+      </>
+    );
+    return (
+      <Apartado titulo="A tener en cuenta">
+        <Tarjeta rayas>
+          <Renglon texto={cambioSalud ? 'Ahora' : 'Lo que nos contó'} nota={cuenta(hoy)} />
+          {cambioSalud && <Renglon texto={`Cuando empezó · ${fecha(inicial.creadoEn)}`} nota={cuenta(antes)} />}
+        </Tarjeta>
+        <p className="mv-texto-largo">Lo declaró el propio cliente. No es un diagnóstico ni sustituye a uno.</p>
+      </Apartado>
+    );
+  }
 
   return (
     <section className="rounded-xl border bg-card p-4" aria-label="A tener en cuenta">

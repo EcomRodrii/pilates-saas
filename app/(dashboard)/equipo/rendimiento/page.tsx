@@ -7,6 +7,9 @@
 
 import { useEffect, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { MarcoEquipoMovil } from '@/components/equipo/meses-movil';
+import { Boton, Renglon, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { useRol } from '@/lib/permisos';
 import { puedeGestionarEquipo } from '@/lib/permisos-reglas';
 import { PageHeader } from '@/components/ui/page-header';
@@ -38,6 +41,8 @@ export default function RendimientoInstructorasPage() {
   const [items, setItems] = useState<RendimientoInstructoraApi[] | null>([]);
   const [cargando, setCargando] = useState(true);
   const [intento, setIntento] = useState(0);
+  const movil = usePanelMovil();
+  const reintentar = () => { setCargando(true); setIntento(n => n + 1); };
 
   useEffect(() => {
     let vivo = true;
@@ -54,6 +59,29 @@ export default function RendimientoInstructorasPage() {
     );
   }
 
+  if (movil) return (
+    <MarcoEquipoMovil titulo="Rendimiento del equipo">
+      <p className="mv-texto-largo">Últimos 90 días. No cambia nada de la liquidación, solo mide.</p>
+      {cargando ? <p className="mv-nota" role="status">Cargando…</p>
+        : items === null ? <Vacio titulo="No hemos podido cargar el rendimiento" accion={<Boton onClick={reintentar}>Reintentar</Boton>}>Es un problema nuestro, no que te falten instructores. Vuelve a intentarlo.</Vacio>
+        : items.length === 0 ? <Vacio titulo="Todavía no hay instructores de alta." />
+        : items.map(i => (
+          <div key={i.instructorId}>
+            <Seccion titulo={i.nombre} />
+            {i.datosInsuficientes ? (
+              <p className="mv-nota">Todavía no hay datos suficientes (necesita al menos 5 clientes propios y 60 días dando clases en el estudio).</p>
+            ) : (
+              <Tarjeta>
+                {([['Retención', i.retencionPct, i.nParaRetencion], ['Conversión de primerizas', i.conversionPct, i.nParaConversion], ['Red social', i.redSocialPct, i.nAlumnasAtribuidas]] as const).map(([que, pct, n]) => (
+                  <Renglon key={que} texto={que} fuerte={pct !== null} nota={pct === null ? undefined : `de ${n}`} valor={pct === null ? 'Sin dato' : `${PORCENTAJE.format(pct)}%`} />
+                ))}
+              </Tarjeta>
+            )}
+          </div>
+        ))}
+    </MarcoEquipoMovil>
+  );
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -69,7 +97,7 @@ export default function RendimientoInstructorasPage() {
           icono={TrendingUp}
           titulo="No hemos podido cargar el rendimiento"
           descripcion="Es un problema nuestro, no que te falten instructores. Vuelve a intentarlo."
-          cta={{ label: 'Reintentar', onClick: () => { setCargando(true); setIntento(n => n + 1); } }}
+          cta={{ label: 'Reintentar', onClick: reintentar }}
         />
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">Todavía no hay instructores de alta.</p>

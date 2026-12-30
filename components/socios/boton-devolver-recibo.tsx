@@ -65,6 +65,7 @@ export function BotonDevolverRecibo({
       <button
         type="button"
         disabled
+        data-porque={veredicto.mensaje}
         title={veredicto.mensaje}
         className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg text-muted-foreground opacity-60 cursor-not-allowed"
       >
@@ -105,6 +106,7 @@ export function BotonDevolverRecibo({
       <button
         type="button"
         onClick={() => setAbierto(true)}
+        data-peligro=""
         className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
         style={{ backgroundColor: 'color-mix(in srgb, var(--destructive) 12%, var(--card))', color: 'var(--destructive)' }}
       >

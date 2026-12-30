@@ -5,7 +5,7 @@
 // las escrituras son los de siempre (`comunidad-feed.tsx`); aquí solo se pinta.
 
 import { useEffect, useId, useState } from 'react';
-import { CalendarDays, Heart, ImagePlus, Pencil, Pin, PinOff, Trash2, X, EyeOff, Plus } from 'lucide-react';
+import { CalendarDays, Ellipsis, Heart, ImagePlus, Pencil, Pin, PinOff, Trash2, X, Eye, EyeOff, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
@@ -17,6 +17,12 @@ import { authHeader } from '@/lib/api-client';
 import { SEGMENTOS_AUDIENCIA, etiquetaSegmento } from '@/lib/marketing/segmentos';
 import type { DestinatariosCampana, PostComunidad } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import type { PonerCabecera } from '@/components/mensajeria/mensajeria-movil';
+import {
+  Boton, BotonCabecera, Buscador, Cabecera, Campo, Chips, Cifra, Cifras, FilaConBoton, Hoja, HojaAcciones, Mosaico, Pantalla, Renglon,
+  RenglonInterruptor, RenglonSelector, Sello, Tarjeta, Vacio, type Accion,
+} from '@/components/movil/piezas';
 import {
   eventoDraftAOpts, eventoDraftVacio, isoADatetimeLocal, timeAgo,
   type BorradorEvento, type OpcionesPublicar,
@@ -42,6 +48,7 @@ const seVeFuera = (p: PostComunidad) => Boolean(p.visibleFuera) && p.audiencia =
 export interface PropsComunidadNueva {
   /** Con su título (la página de Comunidad); dentro de Mensajería no lo lleva. */
   cabecera: boolean;
+  cabeceraMovil?: PonerCabecera;
   posts: PostComunidad[];
   cargado: boolean;
   nombreEstudio: string;
@@ -74,6 +81,8 @@ export function ComunidadNueva(p: PropsComunidadNueva) {
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
   const [editor, setEditor] = useState<'nueva' | PostComunidad | null>(null);
   const [seguidores, setSeguidores] = useState<number | null>(null);
+  const movil = usePanelMovil();
+  const [masDe, setMasDe] = useState<string | null>(null);
   // La fecha de corte se fija al montar: pintar no puede depender del reloj de cada render.
   const [hace30] = useState(() => Date.now() - 30 * 86_400_000);
 
@@ -109,6 +118,74 @@ export function ComunidadNueva(p: PropsComunidadNueva) {
     ...(seVeFuera(x) ? [{ texto: 'Dejar de enseñar fuera', icono: EyeOff, onClick: () => p.onDejarFuera(x.id) }] : []),
     { texto: 'Borrar', icono: Trash2, peligro: true, separar: true, onClick: () => { setAbiertaId(null); p.onBorrar(x.id); } },
   ];
+
+  if (movil) {
+    const conMas = p.posts.find((x) => x.id === masDe) ?? null;
+    const enHoja = (x: PostComunidad): Accion[] => acciones(x).map((a) => ({ texto: a.texto, icono: a.icono, peligro: a.peligro, alElegir: a.onClick }));
+    const comoCliente: Accion[] = p.slug ? [{ texto: 'Ver como cliente', icono: Eye, href: `/portal/${p.slug}/comunidad`, externo: true }] : [];
+    const crear = { etiqueta: 'Crear publicación', alPulsar: () => setEditor('nueva') };
+    const FILTROS = [{ id: 'todas', texto: 'Todas' }, { id: 'fijadas', texto: 'Fijadas' }, { id: 'eventos', texto: 'Eventos' }, ...(CAPA_GLOBAL ? [{ id: 'fuera', texto: 'Fuera' }] : [])];
+    const dentro = (
+      <div data-testid="comunidad-nueva">
+        {p.cabeceraMovil
+          ? p.cabeceraMovil({ crear, acciones: comoCliente })
+          : (
+            <Cabecera titulo="Comunidad">
+              {comoCliente.length > 0 && <BotonCabecera etiqueta="Más acciones" Icono={Ellipsis} onClick={() => setMasDe('pagina')} />}
+              <BotonCabecera etiqueta={crear.etiqueta} Icono={Plus} onClick={crear.alPulsar} />
+            </Cabecera>
+          )}
+        <HojaAcciones abierta={masDe === 'pagina'} titulo="Comunidad" alCerrar={() => setMasDe(null)} acciones={comoCliente} />
+
+        {!p.cargado && <div className="mv-tarjeta h-64 animate-pulse" />}
+        {p.cargado && p.posts.length === 0 && p.vacio(() => setEditor('nueva'))}
+        {p.cargado && p.posts.length > 0 && (
+          <>
+            <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar publicaciones" />
+            <Chips etiqueta="Qué publicaciones ver" chips={FILTROS} activo={filtro} alElegir={(id) => { setFiltro(id as Filtro); setVisibles(PAGINA); }} />
+            <Cifras>{cifras.map(([que, cuanto]) => <Cifra key={que} que={que} cuanto={cuanto} />)}</Cifras>
+            {lista.slice(0, visibles).map((x) => (
+              <FilaConBoton
+                key={x.id} data-post={x.id} mosaico={<MiniaturaMovil post={x} />} titulo={<span className="mv-dos-lineas">{x.texto}</span>} alPulsar={() => setAbiertaId(x.id)}
+                sello={x.fijado ? <Sello tono="amarillo">Fijada</Sello> : undefined}
+                datos={[
+                  x.tipo === 'EVENTO' ? textoEvento(x) : timeAgo(x.creadoEn), publico(x, p.recuento), CAPA_GLOBAL && seVeFuera(x) && 'También fuera',
+                  `${x.likes} me gusta`, `${p.comentariosDe(x)} comentario${p.comentariosDe(x) === 1 ? '' : 's'}`,
+                ]}
+                derecha={p.puedeTocar(x) ? <button type="button" className="mv-mas mv-encima" aria-label="Acciones de la publicación" onClick={() => setMasDe(x.id)}><Ellipsis size={22} aria-hidden /></button> : undefined}
+              />
+            ))}
+            {lista.length === 0 && <Vacio titulo="Ninguna publicación coincide" />}
+            {lista.length > visibles && <Boton onClick={() => setVisibles((v) => v + PAGINA)}>Ver más</Boton>}
+          </>
+        )}
+        <HojaAcciones abierta={conMas !== null} titulo="Publicación" alCerrar={() => setMasDe(null)} acciones={conMas ? enHoja(conMas) : []} />
+
+        <Hoja abierta={abierta !== null} grande titulo="Publicación" alCerrar={() => setAbiertaId(null)}>
+          {abierta && (
+            <>
+              <p className="mv-gris">{abierta.autorNombre} · {timeAgo(abierta.creadoEn)} · {publico(abierta, p.recuento)}{CAPA_GLOBAL && seVeFuera(abierta) && ' · También fuera'}</p>
+              {/* eslint-disable-next-line @next/next/no-img-element -- foto del bucket público del estudio. */}
+              {abierta.imagenUrl && <img src={abierta.imagenUrl} alt="" className="mv-foto" />}
+              {abierta.tipo === 'EVENTO' && <p className="mv-fuerte mv-hueco">{textoEvento(abierta)}</p>}
+              <p className="mv-hueco whitespace-pre-line break-words">{abierta.texto}</p>
+              <div className="mv-hueco">
+                <Boton aria-pressed={p.liked.has(abierta.id)} aria-label={`Me gusta (${abierta.likes})`} onClick={() => p.onLike(abierta.id)}>
+                  <Heart size={20} aria-hidden className={cn(p.liked.has(abierta.id) && 'fill-current')} /> {abierta.likes}
+                </Boton>
+              </div>
+              {p.puedeTocar(abierta) && (
+                <div className="mv-hueco"><Tarjeta rayas>{enHoja(abierta).map((a) => <Renglon key={a.texto} Icono={a.icono} texto={a.peligro ? <span className="mv-mal">{a.texto}</span> : a.texto} alPulsar={a.alElegir} flecha={false} />)}</Tarjeta></div>
+              )}
+              {p.hilo(abierta)}
+            </>
+          )}
+        </Hoja>
+        {editor !== null && <Editor {...p} post={editor === 'nueva' ? null : editor} onCerrar={() => { setEditor(null); p.onQuitarImagen(); }} />}
+      </div>
+    );
+    return p.cabeceraMovil ? dentro : <Pantalla>{dentro}</Pantalla>;
+  }
 
   // Sueltos, sin caja alrededor: así la cabecera del móvil les aplica sus medidas y «Crear» es el «+».
   const botones = (
@@ -268,9 +345,18 @@ function Miniatura({ post }: { post: PostComunidad }) {
   return <span aria-hidden className={clase}>Aa</span>;
 }
 
+function MiniaturaMovil({ post }: { post: PostComunidad }) {
+  // eslint-disable-next-line @next/next/no-img-element -- foto del bucket público del estudio.
+  if (post.imagenUrl) return <Mosaico><img src={post.imagenUrl} alt="" /></Mosaico>;
+  if (post.tipo !== 'EVENTO' || !post.eventoFecha) return <Mosaico>Aa</Mosaico>;
+  const d = new Date(post.eventoFecha);
+  return <Mosaico><span><small>{d.toLocaleDateString('es-ES', { weekday: 'short' })}</small><b>{d.getDate()}</b></span></Mosaico>;
+}
+
 /** Crear o editar. Al editar no se cambia la foto ni si sale fuera: lo primero no se puede y lo segundo solo se apaga. */
 function Editor({ post, onCerrar, ...p }: PropsComunidadNueva & { post: PostComunidad | null; onCerrar: () => void }) {
   const id = useId();
+  const movil = usePanelMovil();
   const [texto, setTexto] = useState(post?.texto ?? '');
   const [audiencia, setAudiencia] = useState<DestinatariosCampana>(post?.audiencia ?? 'TODAS');
   const [fuera, setFuera] = useState(false);
@@ -291,6 +377,53 @@ function Editor({ post, onCerrar, ...p }: PropsComunidadNueva & { post: PostComu
       p.onPublicar(texto.trim(), { ...datos, audiencia, imagenUrl: p.imagenUrl, visibleFuera: saleFuera });
     }
     onCerrar();
+  }
+
+  if (movil) {
+    return (
+      <Hoja
+        abierta grande titulo={post ? 'Editar publicación' : 'Crear publicación'} alCerrar={onCerrar}
+        accion={<Boton tono="negro" disabled={!puede} onClick={guardar}>{post ? 'Guardar' : 'Publicar'}</Boton>}
+      >
+        <Campo etiqueta="Texto"><textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} aria-label="Texto de la publicación" placeholder="Comparte algo con tu comunidad…" /></Campo>
+        {/* eslint-disable-next-line @next/next/no-img-element -- foto del bucket público del estudio. */}
+        {imagen && <img src={imagen} alt="" className="mv-foto" />}
+        {!post && (
+          <div className="mv-botones mv-hueco-abajo" data-par>
+            <label className="mv-boton mv-archivo">
+              <ImagePlus size={20} aria-hidden /> {p.subiendoImagen ? 'Subiendo…' : p.imagenUrl ? 'Cambiar foto' : 'Foto'}
+              <input type="file" accept="image/*" className="sr-only" aria-label="Añadir una imagen a la publicación" onChange={(e) => { const f = e.target.files?.[0]; if (f) p.onElegirImagen(f); e.target.value = ''; }} />
+            </label>
+            {p.imagenUrl && <Boton onClick={p.onQuitarImagen}>Quitar foto</Boton>}
+            <Boton aria-pressed={evento.activo} onClick={() => setEvento((v) => ({ ...v, activo: !v.activo }))}><CalendarDays size={20} aria-hidden /> {evento.activo ? 'Quitar evento' : 'Evento'}</Boton>
+          </div>
+        )}
+        {p.errorImagen && <p role="alert" className="mv-texto-largo mv-mal">{p.errorImagen}</p>}
+        {evento.activo && (
+          <>
+            <Campo etiqueta="Fecha y hora"><input type="datetime-local" value={evento.fecha} onChange={(e) => setEvento((v) => ({ ...v, fecha: e.target.value }))} /></Campo>
+            <Campo etiqueta="Lugar"><input value={evento.lugar} onChange={(e) => setEvento((v) => ({ ...v, lugar: e.target.value }))} /></Campo>
+            <Campo etiqueta="Aforo"><input type="number" inputMode="numeric" min={1} value={evento.aforo} onChange={(e) => setEvento((v) => ({ ...v, aforo: e.target.value }))} /></Campo>
+          </>
+        )}
+        <Tarjeta rayas>
+          <RenglonSelector
+            texto="Quién lo ve" valor={audiencia} alCambiar={(v) => setAudiencia(v as DestinatariosCampana)}
+            opciones={[
+              ...(SEGMENTOS_AUDIENCIA.some((s) => s.id === audiencia) ? [] : [{ valor: audiencia, texto: etiquetaSegmento(audiencia) }]),
+              ...SEGMENTOS_AUDIENCIA.map((s) => ({ valor: s.id, texto: `${s.etiqueta}${p.recuento[s.id] === undefined ? '' : ` · ${p.recuento[s.id]}`}` })),
+            ]}
+          />
+          {CAPA_GLOBAL && !post && audiencia === 'TODAS' && (
+            <RenglonInterruptor texto="También en la app Tentare" nota="En tu ficha y para quien te siga, aunque no sea cliente. No pongas nombres ni caras sin permiso." valor={fuera} alCambiar={setFuera} />
+          )}
+        </Tarjeta>
+        <p className="mv-nota">
+          {post ? 'Guardar no vuelve a avisar a nadie.'
+            : `Para ${p.recuento[audiencia] ?? '…'} clientes${saleFuera ? ' y quien te siga' : ''}. El aviso llega a quien los tenga activados.`}
+        </p>
+      </Hoja>
+    );
   }
 
   return (

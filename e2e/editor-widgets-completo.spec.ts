@@ -11,13 +11,18 @@ test.beforeEach(async ({ page }) => {
     return r.fulfill({ contentType: 'text/html; charset=utf-8', body: '<style>'+css+'</style><div class="panel-app"><div id="root"></div></div><script>'+bundle+'</script>' });
   });
 });
+const abrirPliegue = async (page: import('@playwright/test').Page, titulo: string) => {
+  const pliegue = page.locator('details').filter({ has: page.locator('summary').getByText(titulo, { exact: true }) }).first();
+  if (!(await pliegue.evaluate(d => (d as HTMLDetailsElement).open))) await pliegue.locator('summary').first().click();
+};
 for (const variante of ['anterior', 'nueva']) test(`constructor ${variante} real conserva controles y copia dentro del editor`, async ({ page }) => {
   await page.goto(`http://editor.local/configuracion/editor-web?pagina=widgets&volver=web&variante=${variante}`);
   await expect(page.getByLabel('Página que editas')).toHaveValue('widgets');
   await expect(page.locator('#widgets')).toBeVisible();
   if (variante === 'nueva') {
     await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
-    await page.getByRole('list', { name: 'Pasos' }).getByRole('button', { name: 'Ponlo en tu web', exact: true }).click();
+    // Una sola pantalla: el código se crea con un clic y después se copia.
+    await page.getByRole('button', { name: 'Crear mi código', exact: true }).click();
   } else {
     await page.getByRole('navigation', { name: 'Pasos' }).or(page.getByRole('list', { name: 'Pasos' })).getByRole('button', { name: 'Ponlo en tu web', exact: true }).click();
   }
@@ -28,6 +33,7 @@ for (const variante of ['anterior', 'nueva']) test(`constructor ${variante} real
   await expect(page.getByTestId('editor-web')).toHaveCount(1);
   await page.getByLabel('Página que editas').selectOption('app');
   await page.getByLabel('Página que editas').selectOption('widgets');
+  if (variante === 'nueva') await abrirPliegue(page, 'Ver el código y cómo pegarlo');
   await expect(page.locator('pre').filter({ hasText: 'Ab3dE5gH9k' }).first()).toBeVisible();
 });
 
@@ -35,7 +41,7 @@ test('la publicación real confirma encima del editor y solo cambia el estilo de
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('http://editor.local/configuracion/editor-web?pagina=widgets&variante=nueva');
   await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
-  await page.getByRole('list', { name: 'Pasos' }).getByRole('button', { name: 'Cómo se ve', exact: true }).click();
+  await abrirPliegue(page, 'Cómo se ve');
   await page.getByRole('radiogroup', { name: 'Cómo se ven tus widgets' }).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   await page.getByRole('radiogroup', { name: 'Estilo de tus widgets' }).getByRole('radio', { name: 'Arena', exact: true }).click();
   const guardar = page.getByTestId('editor-web').locator('header').getByRole('button', { name: 'Guardar', exact: true });
@@ -141,7 +147,7 @@ test('entrar y salir del editor conserva el destino web y devuelve el foco a su 
 test('la UI completa retira la confirmación y bloquea publicar al perder el rol', async ({ page }) => {
   await page.goto('http://editor.local/configuracion/editor-web?pagina=widgets&variante=nueva');
   await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
-  await page.getByRole('list', { name: 'Pasos' }).getByRole('button', { name: 'Cómo se ve', exact: true }).click();
+  await abrirPliegue(page, 'Cómo se ve');
   await page.getByRole('radiogroup', { name: 'Cómo se ven tus widgets' }).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   await page.getByRole('radiogroup', { name: 'Estilo de tus widgets' }).getByRole('radio', { name: 'Arena', exact: true }).click();
   const guardar = page.getByTestId('editor-web').locator('header').getByRole('button', { name: 'Guardar', exact: true });

@@ -17,6 +17,9 @@ import {
   ArrowUpRight, ChevronDown, CircleHelp, Euro, Plus, Search, UserRound, Users, X,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { CabeceraMembresias } from '@/components/membresias/membresias-movil';
+import { Aviso, Boton, Buscador, Chips, Fila, Hoja, HojaElegir, Mosaico, Sello, type Vista } from '@/components/movil/piezas';
 import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
 import type { Recibo, TipoPlan } from '@/lib/types';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
@@ -35,6 +38,7 @@ import { LibroDeSaldo, ReservasDeMembresia } from '@/components/membresias/detal
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const POR_PAGINA = 50;
+const TONO_SELLO = { exito: 'verde', aviso: 'amarillo', peligro: 'rosa', info: 'azul', neutro: undefined } as const;
 
 // Fechas 'YYYY-MM-DD' en palabras, sin pasar por la zona del navegador.
 const FORMATO_DIA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -73,7 +77,9 @@ function ProximoCobro({ fila, alineado = 'izq' }: { fila: FilaContratada; alinea
 
 // ─── Lista ────────────────────────────────────────────────────────────────────
 
-export function MembresiasContratadas({ avisos, planId, onPlanId }: {
+export function MembresiasContratadas({ avisos, planId, onPlanId, vistas = [] }: {
+  /** En el teléfono la cabecera va aquí: su «+» asigna. */
+  vistas?: readonly Vista[];
   avisos: AvisosMembresia;
   /** Filtro por tarifa (llega desde «La tienen» del catálogo). */
   planId: string | null;
@@ -81,6 +87,8 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
 }) {
   const { suscripciones, planesTarifa, socios, recibos } = useStudio();
   const mueveDinero = puedeMoverDinero(useRol());
+  const movil = usePanelMovil();
+  const [verFiltros, setVerFiltros] = useState(false);
   const [hoy] = useState(() => hoyEnEstudio());
   const [filtro, setFiltro] = useState<FiltroContratadas>('vigentes');
   const [tipo, setTipo] = useState<TipoPlan | 'TODOS'>('TODOS');
@@ -110,33 +118,108 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
 
   const cambiarFiltro = (f: FiltroContratadas) => { setFiltro(f); setVisibles(POR_PAGINA); };
 
+  const ayuda = (
+    <div className={cn(tarjetaPn, 'px-4 py-2')}>
+      <button type="button" onClick={() => setVerAyuda(v => !v)} aria-expanded={verAyuda} className="zona-tactil flex w-full items-center gap-2 text-left text-[13px] font-semibold text-foreground">
+        <CircleHelp size={15} aria-hidden className="text-muted-foreground" />
+        Cómo funciona esta lista
+        <ChevronDown size={15} aria-hidden className={cn('ml-auto text-muted-foreground transition-transform', verAyuda && 'rotate-180')} />
+      </button>
+      {verAyuda && (
+        <div data-testid="ayuda-contratadas" className="mt-3 grid gap-3 text-[13px] text-muted-foreground md:grid-cols-3">
+          <p><b className="font-semibold text-foreground">Catálogo y contratadas.</b> En Catálogo defines lo que vendes. Aquí ves lo que tiene cada cliente: cambiar una tarifa del catálogo no cambia lo que ya contrataron.</p>
+          <p><b className="font-semibold text-foreground">Próximo cobro.</b> Una cuota se renueva el día siguiente al último cubierto, al precio de su tarifa. Las de Stripe las cobra Stripe. Bonos, clases sueltas, cortesías y bajas programadas no tienen cobro siguiente.</p>
+          <p><b className="font-semibold text-foreground">Acciones.</b> Abre una fila para asignar, cambiar, pausar, reactivar o dar de baja. Son las mismas acciones que en la ficha del cliente, y antes de confirmar se explica lo que se cobra y lo que pierde.</p>
+        </div>
+      )}
+    </div>
+  );
+
+  const vacio = filtradas.length === 0 ? (
+    <Vacio
+      Icono={filas.length === 0 ? Users : Search}
+      titulo={filas.length === 0 ? 'Todavía nadie tiene una membresía' : 'Ninguna membresía con estos filtros'}
+      texto={filas.length === 0
+        ? 'Cuando asignes una cuota, un bono o una clase suelta (aquí, en la ficha del cliente, en la Caja o con una compra online), aparecerá en esta lista.'
+        : 'Prueba con otro filtro o quita la búsqueda.'}
+    />
+  ) : null;
+
+  // Cada una filtra la lista.
+  const cifras = (
+    <TiraMetricas metricas={[
+        { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
+        { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
+        { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
+        { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
+      ]} />
+  );
+
+  const alAbrirse = (
+    <>
+      {abierta && <DetalleMembresia suscripcionId={abierta} onCerrar={() => setAbierta(null)} avisos={avisos} />}
+      <SelectorCliente
+        abierto={eligiendoCliente}
+        onCerrar={() => setEligiendoCliente(false)}
+        onElegir={socioId => { setEligiendoCliente(false); setAsignandoA(a => ({ socioId, clave: (a?.clave ?? 0) + 1 })); }}
+      />
+      {asignandoA && <AsignarMembresia key={asignandoA.clave} socioId={asignandoA.socioId} avisos={avisos} />}
+    </>
+  );
+
+  if (movil) return (
+    <section data-testid="membresias-contratadas">
+      <CabeceraMembresias titulo="Clientas con plan" vistas={vistas} vista="contratadas" crear={mueveDinero ? { texto: 'Asignar membresía', testid: 'asignar-membresia', alPulsar: () => setEligiendoCliente(true) } : undefined} />
+      <Buscador valor={texto} alCambiar={v => { setTexto(v); setVisibles(POR_PAGINA); }} etiqueta="Buscar por cliente o tarifa" testidCampo="buscar-contratadas" alFiltrar={() => setVerFiltros(true)} puestos={tipo === 'TODOS' ? 0 : 1} />
+      <Chips
+        etiqueta="Filtrar membresías" activo={filtro} alElegir={f => cambiarFiltro(f as FiltroContratadas)}
+        chips={FILTROS_CONTRATADAS.map(f => ({ id: f.id, texto: f.etiqueta, n: cuentas[f.id], testid: `filtro-${f.id}` }))}
+      />
+      {cifras}
+      {planFiltrado && <Aviso accion={{ texto: 'Quitar el filtro de tarifa', alPulsar: () => onPlanId(null) }}>Solo la tarifa <b>{planFiltrado.nombre}</b></Aviso>}
+      {vacio ?? (
+        <ul>
+          {pagina.map(f => {
+            const Icono = f.tipo ? ICONO_TIPO[f.tipo] : UserRound;
+            const e = ESTADO_CONTRATADA[f.estado];
+            const p = f.proximoCobro;
+            return (
+              <li key={f.id}>
+                <Fila
+                  data-testid="fila-contratada-movil" alPulsar={() => setAbierta(f.id)} mosaico={<Mosaico><Icono size={24} /></Mosaico>} titulo={f.cliente}
+                  datos={[
+                    f.plan, f.saldo,
+                    p.fecha ? `Cobro el ${dia(p.fecha)}${p.importe !== null ? ` · ${formatEuro(p.importe)}` : ''}` : p.texto !== '—' && p.texto,
+                    f.mixta && 'Mixta', f.cortesia && 'Cortesía', f.stripe && 'Stripe',
+                  ]}
+                  derecha={(
+                    <span className="mv-lado">
+                      <span data-testid="estado-membresia"><Sello tono={TONO_SELLO[e.tono]}>{e.etiqueta}</Sello></span>
+                      {f.deuda > 0 && <span className="mv-importe mv-debe">{formatEuro(f.deuda)}</span>}
+                    </span>
+                  )}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {filtradas.length > visibles && <div className="mv-hueco"><Boton onClick={() => setVisibles(v => v + POR_PAGINA)}>Ver más ({filtradas.length - visibles} más)</Boton></div>}
+      <div className="mv-hueco">{ayuda}</div>
+      <HojaElegir
+        abierta={verFiltros} titulo="Tipo de membresía" valor={tipo} alCerrar={() => setVerFiltros(false)} alElegir={v => { setTipo(v); setVisibles(POR_PAGINA); }}
+        opciones={[{ id: 'TODOS', texto: 'Todos los tipos' }, { id: 'MENSUAL', texto: 'Cuotas' }, { id: 'BONO', texto: 'Bonos' }, { id: 'PUNTUAL', texto: 'Clases sueltas' }]}
+      />
+      {alAbrirse}
+    </section>
+  );
+
   return (
     <section data-testid="membresias-contratadas" className="space-y-4">
-      {/* Cifras: cada una filtra la lista. */}
-      <div className={cn(tarjetaPn, 'p-2')}>
-        <TiraMetricas metricas={[
-          { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
-          { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
-          { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
-          { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
-        ]} />
-      </div>
+      <div className={cn(tarjetaPn, 'p-2')}>{cifras}</div>
 
       {/* Ayuda contextual: qué significa cada cosa y qué pasa al tocarla. */}
-      <div className={cn(tarjetaPn, 'px-4 py-2')}>
-        <button type="button" onClick={() => setVerAyuda(v => !v)} aria-expanded={verAyuda} className="zona-tactil flex w-full items-center gap-2 text-left text-[13px] font-semibold text-foreground">
-          <CircleHelp size={15} aria-hidden className="text-muted-foreground" />
-          Cómo funciona esta lista
-          <ChevronDown size={15} aria-hidden className={cn('ml-auto text-muted-foreground transition-transform', verAyuda && 'rotate-180')} />
-        </button>
-        {verAyuda && (
-          <div data-testid="ayuda-contratadas" className="mt-3 grid gap-3 text-[13px] text-muted-foreground md:grid-cols-3">
-            <p><b className="font-semibold text-foreground">Catálogo y contratadas.</b> En Catálogo defines lo que vendes. Aquí ves lo que tiene cada cliente: cambiar una tarifa del catálogo no cambia lo que ya contrataron.</p>
-            <p><b className="font-semibold text-foreground">Próximo cobro.</b> Una cuota se renueva el día siguiente al último cubierto, al precio de su tarifa. Las de Stripe las cobra Stripe. Bonos, clases sueltas, cortesías y bajas programadas no tienen cobro siguiente.</p>
-            <p><b className="font-semibold text-foreground">Acciones.</b> Abre una fila para asignar, cambiar, pausar, reactivar o dar de baja. Son las mismas acciones que en la ficha del cliente, y antes de confirmar se explica lo que se cobra y lo que pierde.</p>
-          </div>
-        )}
-      </div>
+      {ayuda}
 
       {/* Filtros */}
       <div className={cn(tarjetaPn, 'flex flex-col gap-2 p-2 xl:flex-row xl:items-center')}>
@@ -199,15 +282,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
         </p>
       )}
 
-      {filtradas.length === 0 ? (
-        <Vacio
-          Icono={filas.length === 0 ? Users : Search}
-          titulo={filas.length === 0 ? 'Todavía nadie tiene una membresía' : 'Ninguna membresía con estos filtros'}
-          texto={filas.length === 0
-            ? 'Cuando asignes una cuota, un bono o una clase suelta (aquí, en la ficha del cliente, en la Caja o con una compra online), aparecerá en esta lista.'
-            : 'Prueba con otro filtro o quita la búsqueda.'}
-        />
-      ) : (
+      {vacio ?? (
         <div className={cn(tarjetaPn, 'overflow-hidden')}>
           {/* Escritorio */}
           <table className="hidden w-full text-left md:table">
@@ -283,14 +358,7 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
         </div>
       )}
 
-      {abierta && <DetalleMembresia suscripcionId={abierta} onCerrar={() => setAbierta(null)} avisos={avisos} />}
-
-      <SelectorCliente
-        abierto={eligiendoCliente}
-        onCerrar={() => setEligiendoCliente(false)}
-        onElegir={socioId => { setEligiendoCliente(false); setAsignandoA(a => ({ socioId, clave: (a?.clave ?? 0) + 1 })); }}
-      />
-      {asignandoA && <AsignarMembresia key={asignandoA.clave} socioId={asignandoA.socioId} avisos={avisos} />}
+      {alAbrirse}
     </section>
   );
 }
@@ -309,8 +377,90 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
   }, [suscripcion, planesTarifa, socios, recibos, hoy]);
   const susRecibos = useMemo(() => recibosDeMembresia(recibos, suscripcionId), [recibos, suscripcionId]);
   const { puede } = gestion;
+  const movil = usePanelMovil();
   const rol = useRol();
   const verSaldo = puedeVerFinanzas(rol);
+
+  const cuerpo = !fila || !suscripcion ? (
+    <p className="px-5 py-6 text-[14px] text-muted-foreground">Esta membresía ya no está en la lista.</p>
+  ) : (
+    <div className={movil ? 'space-y-5' : 'flex-1 space-y-5 overflow-y-auto px-5 py-4'}>
+      <div className="flex flex-wrap items-center gap-1.5"><PastillaEstadoMembresia fila={fila} /><Etiquetas fila={fila} /></div>
+
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
+        <Dato etiqueta="Tipo" valor={fila.tipo ? NOMBRE_TIPO_PLAN[fila.tipo] : '—'} />
+        <Dato etiqueta="Saldo" valor={fila.saldo} />
+        <Dato etiqueta="Desde" valor={dia(fila.inicio)} />
+        <Dato etiqueta={suscripcion.bajaAlVencer ? 'Se da de baja' : fila.estado === 'POR_EMPEZAR' ? 'Cubrirá hasta' : fila.tipo === 'MENSUAL' ? 'Cubierta hasta' : 'Caduca'} valor={fila.fin ? dia(fila.fin) : fila.tipo === 'MENSUAL' ? '—' : 'Sin caducidad'} />
+        <Dato etiqueta="Próximo cobro" valor={fila.proximoCobro.fecha ? `${dia(fila.proximoCobro.fecha)} · ${fila.proximoCobro.importe !== null ? formatEuro(fila.proximoCobro.importe) : fila.proximoCobro.texto}` : fila.proximoCobro.texto} />
+        <Dato etiqueta="Pendiente de cobro" valor={fila.deuda > 0 ? formatEuro(fila.deuda) : 'Nada'} destacado={fila.deuda > 0} />
+      </dl>
+      {fila.stripe && (
+        <p className="rounded-xl bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
+          Esta cuota la cobra Stripe. Cambiarla por otra cuota exige cancelarla antes en Stripe; un bono o una clase suelta conviven con ella.
+        </p>
+      )}
+
+      <EstadoPausa socioId={socioId} pausas={gestion.pausas} puedeEditar={puedeMoverDinero(rol)} onEditar={gestion.abrirPausa} onCambio={() => refrescarTrasPausa(socioId)} onAviso={avisos.ok} />
+
+      {/* Acciones: las mismas que la ficha, con sus avisos de lo que pasa. */}
+      <div className="flex flex-wrap gap-2" data-testid="acciones-membresia">
+        {/* En una cuota es cambiarla; en un bono o una clase suelta es añadir otra (conviven con la cuota). */}
+        {puede.cambiar && suscripcion.estado !== 'CANCELADA' && suscripcion.estado !== 'EXPIRADA' && <Accion onClick={gestion.abrirAsignar}>{fila.tipo === 'MENSUAL' ? 'Cambiar de tarifa' : 'Asignar otra'}</Accion>}
+        {puede.asignar && (suscripcion.estado === 'CANCELADA' || suscripcion.estado === 'EXPIRADA') && <Accion onClick={gestion.abrirAsignar}>Asignar otra</Accion>}
+        {puede.pausar && <Accion onClick={gestion.abrirPausa} disabled={puede.pausarApagado} title={puede.pausarAyuda}>Pausar</Accion>}
+        {puede.reanudar && <Accion onClick={() => void gestion.reanudar()}>Reanudar</Accion>}
+        {puede.reactivar && <Accion onClick={() => void gestion.reactivar()} disabled={gestion.reactivando}>{gestion.reactivando ? 'Calculando…' : 'Reactivar'}</Accion>}
+        {puede.cambiarFecha && <Accion onClick={gestion.abrirFechaRenovacion}>Cambiar fecha de renovación</Accion>}
+        {puede.deshacerBaja && <Accion onClick={() => void gestion.quitarBajaProgramada()} disabled={gestion.ocupado}>Quitar la baja programada</Accion>}
+        {puede.darDeBaja && <Accion onClick={gestion.abrirBaja} disabled={gestion.ocupado} peligro>Dar de baja</Accion>}
+      </div>
+
+      <ReservasDeMembresia suscripcion={suscripcion} />
+
+      {/* El libro solo existe para lo que tiene saldo de sesiones (un bono o una clase suelta). */}
+      {verSaldo && fila.tipo !== 'MENSUAL' && <LibroDeSaldo suscripcionId={suscripcion.id} saldoVigente={suscripcion.sesionesRestantes} />}
+
+      <div>
+        <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><Euro size={14} aria-hidden /> Recibos</h3>
+        {susRecibos.length === 0 ? (
+          <p className="text-[13px] text-muted-foreground">
+            {fila.cortesia ? 'Cortesía: sin recibos.' : fila.stripe ? 'Los cobros de esta cuota están en Stripe y se apuntan al llegar.' : 'Sin recibos de esta membresía.'}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border" data-testid="recibos-membresia">
+            {susRecibos.slice(0, 12).map(r => <FilaRecibo key={r.id} r={r} />)}
+          </ul>
+        )}
+        <Link href={`/clientas/${fila.socioId}?pestana=pagos`} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
+          Cobrar o ver todos sus pagos en su ficha <ArrowUpRight size={12} aria-hidden />
+        </Link>
+      </div>
+
+      <div>
+        <h3 className="mb-2 text-[13px] font-semibold text-foreground">Historial</h3>
+        <ol className="space-y-2 border-l border-border pl-4 text-[13px]" data-testid="historial-membresia">
+          {historiaDe(fila, suscripcion.estado, susRecibos).map((h, i) => (
+            <li key={i} className="relative">
+              <span aria-hidden className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-border" />
+              <span className="block text-foreground">{h.texto}</span>
+              {h.fecha && <span className="block text-[12px] text-muted-foreground">{dia(h.fecha)}</span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+
+  if (movil) return (
+    <Hoja
+      abierta grande titulo={fila?.plan ?? 'Membresía'} etiqueta={fila ? `Membresía de ${fila.cliente}` : 'Membresía'} alCerrar={onCerrar}
+      sub={fila && <Link href={`/clientas/${fila.socioId}`} className="mv-enlace">{fila.cliente}</Link>}
+    >
+      <div data-testid="detalle-membresia" className="mv-adapta">{cuerpo}</div>
+      {gestion.dialogos}
+    </Hoja>
+  );
 
   return (
     <DashboardDrawer open onClose={onCerrar} label={fila ? `Membresía de ${fila.cliente}` : 'Membresía'}>
@@ -330,76 +480,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
           </button>
         </div>
 
-        {!fila || !suscripcion ? (
-          <p className="px-5 py-6 text-[14px] text-muted-foreground">Esta membresía ya no está en la lista.</p>
-        ) : (
-          <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-            <div className="flex flex-wrap items-center gap-1.5"><PastillaEstadoMembresia fila={fila} /><Etiquetas fila={fila} /></div>
-
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
-              <Dato etiqueta="Tipo" valor={fila.tipo ? NOMBRE_TIPO_PLAN[fila.tipo] : '—'} />
-              <Dato etiqueta="Saldo" valor={fila.saldo} />
-              <Dato etiqueta="Desde" valor={dia(fila.inicio)} />
-              <Dato etiqueta={suscripcion.bajaAlVencer ? 'Se da de baja' : fila.estado === 'POR_EMPEZAR' ? 'Cubrirá hasta' : fila.tipo === 'MENSUAL' ? 'Cubierta hasta' : 'Caduca'} valor={fila.fin ? dia(fila.fin) : fila.tipo === 'MENSUAL' ? '—' : 'Sin caducidad'} />
-              <Dato etiqueta="Próximo cobro" valor={fila.proximoCobro.fecha ? `${dia(fila.proximoCobro.fecha)} · ${fila.proximoCobro.importe !== null ? formatEuro(fila.proximoCobro.importe) : fila.proximoCobro.texto}` : fila.proximoCobro.texto} />
-              <Dato etiqueta="Pendiente de cobro" valor={fila.deuda > 0 ? formatEuro(fila.deuda) : 'Nada'} destacado={fila.deuda > 0} />
-            </dl>
-            {fila.stripe && (
-              <p className="rounded-xl bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
-                Esta cuota la cobra Stripe. Cambiarla por otra cuota exige cancelarla antes en Stripe; un bono o una clase suelta conviven con ella.
-              </p>
-            )}
-
-            <EstadoPausa socioId={socioId} pausas={gestion.pausas} puedeEditar={puedeMoverDinero(rol)} onEditar={gestion.abrirPausa} onCambio={() => refrescarTrasPausa(socioId)} onAviso={avisos.ok} />
-
-            {/* Acciones: las mismas que la ficha, con sus avisos de lo que pasa. */}
-            <div className="flex flex-wrap gap-2" data-testid="acciones-membresia">
-              {/* En una cuota es cambiarla; en un bono o una clase suelta es añadir otra (conviven con la cuota). */}
-              {puede.cambiar && suscripcion.estado !== 'CANCELADA' && suscripcion.estado !== 'EXPIRADA' && <Accion onClick={gestion.abrirAsignar}>{fila.tipo === 'MENSUAL' ? 'Cambiar de tarifa' : 'Asignar otra'}</Accion>}
-              {puede.asignar && (suscripcion.estado === 'CANCELADA' || suscripcion.estado === 'EXPIRADA') && <Accion onClick={gestion.abrirAsignar}>Asignar otra</Accion>}
-              {puede.pausar && <Accion onClick={gestion.abrirPausa} disabled={puede.pausarApagado} title={puede.pausarAyuda}>Pausar</Accion>}
-              {puede.reanudar && <Accion onClick={() => void gestion.reanudar()}>Reanudar</Accion>}
-              {puede.reactivar && <Accion onClick={() => void gestion.reactivar()} disabled={gestion.reactivando}>{gestion.reactivando ? 'Calculando…' : 'Reactivar'}</Accion>}
-              {puede.cambiarFecha && <Accion onClick={gestion.abrirFechaRenovacion}>Cambiar fecha de renovación</Accion>}
-              {puede.deshacerBaja && <Accion onClick={() => void gestion.quitarBajaProgramada()} disabled={gestion.ocupado}>Quitar la baja programada</Accion>}
-              {puede.darDeBaja && <Accion onClick={gestion.abrirBaja} disabled={gestion.ocupado} peligro>Dar de baja</Accion>}
-            </div>
-
-            <ReservasDeMembresia suscripcion={suscripcion} />
-
-            {/* El libro solo existe para lo que tiene saldo de sesiones (un bono o una clase suelta). */}
-            {verSaldo && fila.tipo !== 'MENSUAL' && <LibroDeSaldo suscripcionId={suscripcion.id} saldoVigente={suscripcion.sesionesRestantes} />}
-
-            <div>
-              <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><Euro size={14} aria-hidden /> Recibos</h3>
-              {susRecibos.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">
-                  {fila.cortesia ? 'Cortesía: sin recibos.' : fila.stripe ? 'Los cobros de esta cuota están en Stripe y se apuntan al llegar.' : 'Sin recibos de esta membresía.'}
-                </p>
-              ) : (
-                <ul className="divide-y divide-border rounded-xl border border-border" data-testid="recibos-membresia">
-                  {susRecibos.slice(0, 12).map(r => <FilaRecibo key={r.id} r={r} />)}
-                </ul>
-              )}
-              <Link href={`/clientas/${fila.socioId}?pestana=pagos`} className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
-                Cobrar o ver todos sus pagos en su ficha <ArrowUpRight size={12} aria-hidden />
-              </Link>
-            </div>
-
-            <div>
-              <h3 className="mb-2 text-[13px] font-semibold text-foreground">Historial</h3>
-              <ol className="space-y-2 border-l border-border pl-4 text-[13px]" data-testid="historial-membresia">
-                {historiaDe(fila, suscripcion.estado, susRecibos).map((h, i) => (
-                  <li key={i} className="relative">
-                    <span aria-hidden className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-border" />
-                    <span className="block text-foreground">{h.texto}</span>
-                    {h.fecha && <span className="block text-[12px] text-muted-foreground">{dia(h.fecha)}</span>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-        )}
+        {cuerpo}
         {gestion.dialogos}
       </div>
     </DashboardDrawer>

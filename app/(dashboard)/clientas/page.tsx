@@ -24,16 +24,13 @@ import { Tarjeta, botonPrincipal, botonSecundario, campoCls } from '@/components
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
 import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
+import { etiquetaFija } from '@/lib/genero';
 import { EtiquetaFija } from '@/components/clientas/etiqueta-fija';
 import { clasesFijasPorClienta, compararPorClaseFija } from '@/lib/clientas/orden-clase-fija';
 import { ETIQUETA_GENERO, GENEROS, generoDe, trato, type Genero } from '@/lib/genero';
 import { EmptyState } from '@/components/ui/empty-state';
 import {
-  ListChecks, Search, Plus, Users,
-  ChevronUp, ChevronDown, ChevronsUpDown, Mail, Pencil,
-  AlertTriangle, CheckCircle2, Upload, X,
-  Tag, FileText, PenLine, ShieldCheck, Loader2,
-  CalendarPlus, CreditCard, Download, ArrowUpRight, SlidersHorizontal, MoreHorizontal,
+  ListChecks, Search, Plus, Users, ChevronUp, ChevronDown, ChevronsUpDown, Mail, Pencil, AlertTriangle, CheckCircle2, Upload, X, Tag, FileText, PenLine, ShieldCheck, Loader2, CalendarPlus, CreditCard, Download, ArrowUpRight, SlidersHorizontal, MoreHorizontal, CirclePlus, Ellipsis, Rows3, type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn, hoyEnEstudio } from '@/lib/utils';
@@ -57,6 +54,8 @@ import { colorDeAvatar as avatarColor, cuandoClase, fechaCorta, haceCuanto, mesY
 import { PastillaAviso, PastillaEstado, PastillaSeguimiento, PuntoEstado } from '@/components/clientas/piezas';
 import dynamic from 'next/dynamic';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Aviso, BarraSeleccion, Boton, BotonCabecera, Buscador, Cabecera, Chips, Hoja, HojaAcciones, HojaElegir, Mosaico, Pantalla, FilaConBoton, Renglon, RenglonInterruptor, RenglonSelector, Sello, Tarjeta as TarjetaMovil, Vacio } from '@/components/movil/piezas';
 import { InteresadasYPruebas } from '@/components/clientas/interesadas-y-pruebas';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
@@ -694,6 +693,11 @@ export default function Socios() {
   // Los que viven detrás del botón «Filtros» del móvil (el estado y la búsqueda se ven siempre).
   const nFiltrosPuestos = [filtroPlan, filtroEtiqueta, filtroMasEfectivo, segmentoAplicado, fFrecuencia, fConstancia, fSaldo].filter(Boolean).length;
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const [ordenAbierto, setOrdenAbierto] = useState(false);
+  const [masAbierto, setMasAbierto] = useState(false);
+  const [columnasAbiertas, setColumnasAbiertas] = useState(false);
+  const [bloqueAbierto, setBloqueAbierto] = useState(false);
+  const formaMovil = usePanelMovil() && panelNuevo;
 
   // Una acción en bloque solo puede caer sobre clientas que se están viendo.
   // Antes la selección sobrevivía a un segmento o a un filtro: se marcaban 20,
@@ -1365,6 +1369,125 @@ export default function Socios() {
     </>
   );
 
+  // Las mismas piezas en la barra del ordenador y en la del teléfono (`usePanelMovil`), que solo las coloca de otra forma.
+  const pildorasEstado = (
+    <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <div data-tour="clientas-estados" className="inline-flex gap-1 rounded-full bg-muted p-1" role="radiogroup" aria-label="Estado">
+        {(['TODAS', ...ESTADOS_CLIENTA] as const)
+          .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
+          .map((e) => {
+            const activo = filtroEstado === e;
+            const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
+            return (
+              <button
+                key={e}
+                role="radio"
+                aria-checked={activo}
+                data-estado-filtro={e}
+                onClick={() => setFiltroEstado(e)}
+                className={cn(
+                  'zona-tactil inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
+                  activo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {e !== 'TODAS' && <PuntoEstado estado={e} />}
+                {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
+                <span className="tabular-nums text-muted-foreground">{n ?? '—'}</span>
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+  const campoBuscar = (
+    <div data-clientas-buscar className="relative min-w-0 flex-1 sm:w-72 sm:flex-none lg:w-80">
+      <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <input
+        ref={buscadorRef}
+        type="search"
+        placeholder="Buscar por nombre, email o teléfono"
+        aria-label="Buscar clientes"
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        className="w-full min-h-11 rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-10 [@media(pointer:fine)]:text-[13.5px]"
+      />
+      {busqueda ? (
+        <button
+          onClick={() => setBusqueda('')}
+          aria-label="Borrar búsqueda"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+        >
+          <X size={15} />
+        </button>
+      ) : (
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground [@media(pointer:fine)]:inline">/</kbd>
+      )}
+    </div>
+  );
+  const selectores = (
+    <>
+      <SelectFiltro
+        etiqueta="Plan"
+        valor={filtroPlan}
+        onCambiar={setFiltroPlan}
+        opciones={planesFiltrables.map((p) => ({ valor: p.id, texto: p.nombre }))}
+        todos="Todos los planes"
+      />
+      {etiquetasDisponibles.length > 0 && (
+        <SelectFiltro
+          etiqueta="Etiqueta"
+          valor={filtroEtiqueta}
+          onCambiar={setFiltroEtiqueta}
+          opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: t }))}
+          todos="Todas las etiquetas"
+        />
+      )}
+      {/* P2.8: solo si el servidor dice que este estudio lo tiene encendido. */}
+      {filtrosNuevos && (
+        <>
+          <SelectFiltro
+            etiqueta="Frecuencia"
+            valor={filtroFrecuencia}
+            onCambiar={(v) => setFiltroFrecuencia(v as Frecuencia | '')}
+            opciones={OPCIONES_FRECUENCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+          <SelectFiltro
+            etiqueta="Constancia"
+            valor={filtroConstancia}
+            onCambiar={(v) => setFiltroConstancia(v as Constancia | '')}
+            opciones={OPCIONES_CONSTANCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+          <SelectFiltro
+            etiqueta="Le quedan"
+            valor={filtroSaldo}
+            onCambiar={(v) => setFiltroSaldo(v as TramoSaldo | '')}
+            opciones={OPCIONES_SALDO.map((o) => ({ valor: o.id, texto: o.texto }))}
+            todos="Cualquiera"
+          />
+        </>
+      )}
+      <SelectFiltro
+        etiqueta="Más filtros"
+        valor={filtroMasEfectivo}
+        onCambiar={(v) => setFiltroMas(v as FiltroMas)}
+        opciones={[...FILTROS_MAS, ...(filtrosNuevos ? FILTROS_MAS_NUEVOS : [])].map((f) => ({ valor: f.id, texto: f.label }))}
+        todos="Sin más filtros"
+      />
+    </>
+  );
+  const segmentos = gestionaClientas && (
+    <ConstructorSegmentos
+      segmentos={segmentosClientes}
+      camposPersonalizados={camposPersonalizados}
+      onCrear={addSegmentoCliente}
+      onActualizar={(id, changes) => updateSegmentoCliente(id, changes)}
+      onEliminar={deleteSegmentoCliente}
+      onAplicar={(seg) => { setSegmentoAplicado(seg); setSelected(new Set()); }}
+    />
+  );
+
   function abrirClienta(id: string, e?: MouseEvent) {
     if (seleccionando) { e?.preventDefault(); toggleSelect(id); return; }
     // ⌘/Ctrl/Mayús-clic: lo hace el propio enlace (pestaña o ventana nueva).
@@ -1451,783 +1574,28 @@ export default function Socios() {
     );
   }
 
-  return (
-    <div data-tour="clientas-lista" className="space-y-4 min-h-screen pb-24" style={{ backgroundColor: 'var(--background)' }}>
-      <Suspense fallback={null}><VistaDeLaUrl nombre="vista" onValor={v => { setVista(v === 'interesadas' ? 'interesadas' : 'clientas'); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }} /></Suspense>
-      {errorFila && (
-        <p role="alert" className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/10 text-[12.5px] text-destructive">
-          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-          <span>{errorFila}</span>
-        </p>
-      )}
-      {avisoPlazaFija && (
-        <p role="status" className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-muted text-[12px] text-foreground">
-          <span>{avisoPlazaFija}</span>
-          <button onClick={() => setAvisoPlazaFija(null)} className="shrink-0 font-semibold text-muted-foreground hover:text-foreground">
-            Cerrar
-          </button>
-        </p>
-      )}
-
-      {/* En el móvil, el «+» va en la fila del título (no una fila entera para el botón). */}
-      <PageHeader
-        className="max-sm:flex-row max-sm:items-start max-sm:justify-between"
-        title="Clientes"
-        description={conteos
-          ? [
-              `${conteos.ACTIVA} ${conteos.ACTIVA === 1 ? 'activa' : 'activas'}`,
-              conteos.DE_PRUEBA > 0 && `${conteos.DE_PRUEBA} de prueba`,
-              conteos.SIN_RENOVAR > 0 && `${conteos.SIN_RENOVAR} sin renovar`,
-            ].filter(Boolean).join(' · ')
-          : 'Gestiona y haz seguimiento de todas tus clientes'}
-        actions={
-          panelNuevo ? (gestionaClientas ? accionesNuevas : null) :
-          gestionaClientas ? (
-          <>
-            {/* Las respuestas de todas a las preguntas del estudio, juntas. Solo si hay preguntas. */}
-            {camposPersonalizados.some(c => c.activo) && (
-              <button
-                onClick={() => router.push('/clientas/respuestas')}
-                className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-10 rounded-xl text-[13px] font-semibold text-foreground bg-card border border-border hover:bg-muted transition-colors"
-              >
-                <ListChecks size={15} />
-                Respuestas
-              </button>
-            )}
-            <button
-              data-tour="clientas-importar"
-              onClick={() => router.push('/clientas/importar')}
-              className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-10 rounded-xl text-[13px] font-semibold text-foreground bg-card border border-border hover:bg-muted transition-colors"
-            >
-              <Upload size={15} />
-              Importar
-            </button>
-            <button
-              onClick={() => { setForm(emptyForm()); setShowForm('nueva'); }}
-              aria-label="Nuevo cliente"
-              data-tour="clientas-nueva"
-              className="flex size-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold text-primary-foreground bg-primary hover:brightness-95 transition-colors shadow-sm sm:size-auto sm:min-h-10 sm:rounded-xl sm:px-3.5"
-            >
-              <Plus size={18} className="sm:size-[15px]" aria-hidden />
-              <span className="hidden sm:inline">Nuevo cliente</span>
-            </button>
-          </>
-          ) : null
-        }
-      />
-
-      {/* Panel nuevo: cuatro cifras como las de la home; las de la lista la filtran. */}
-      {panelNuevo && !sinNingunaNueva && (
-        <CifrasClientas
-          estados={estados}
-          verFinanzas={puedeVerFinanzas(rol)}
-          irACobros={puedeVer(rol, '/cobros')}
-          activa={vista === 'clientas' ? cifraActiva : null}
-          onCifra={alPulsarCifra}
-        />
-      )}
-
-      {/* Entraron con una ficha nueva y vacía porque la suya no tenía correo: aquí se unen. */}
-      {vista === 'clientas' && gestionaClientas && dataLoaded && <FichasPorUnir puede />}
-
-      {/* Las que no tienen correo no pueden entrar a la app: se dice, con salida (ver quiénes / el enlace). */}
-      {vista === 'clientas' && gestionaClientas && studio?.id && dataLoaded && estados.listo && sinCorreo.avisar && !sinNingunaNueva && (
-        <AvisoSinCorreo studioId={studio.id} n={sinCorreo.ids.size} onVer={() => { setFiltroEstado('TODAS'); setFiltroMas('sin_correo'); }} />
-      )}
-
-      {/* Dos vistas: las clientas y quienes todavía están entrando (preguntaron,
-          tienen su prueba o vinieron a ella). Con la URL, para volver a la misma. */}
-      {panelNuevo ? (
-        <PestanasVivas
-          etiqueta="Vista"
-          dataTour="clientas-interesadas"
-          valor={vista}
-          onCambio={(id) => { setVista(id); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }}
-          pestanas={[{ id: 'clientas', label: 'Clientes', n: conteos?.TOTAL }, { id: 'interesadas', label: 'Interesadas y pruebas', n: nInteresadas }]}
-        />
-      ) : (
-      <div data-tour="clientas-interesadas" data-vistas-en-menu role="tablist" aria-label="Vista" className="flex gap-1 border-b border-border">
-        {([['clientas', 'Clientes', conteos?.TOTAL], ['interesadas', 'Interesadas y pruebas', nInteresadas]] as const).map(([id, nombre, n]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={vista === id}
-            onClick={() => { setVista(id); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }}
-            className={cn(
-              '-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-[14px] font-medium transition-colors',
-              vista === id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {nombre}
-            {n != null && (
-              <span className={cn('rounded-full px-1.5 text-[11.5px] tabular-nums', vista === id ? 'bg-foreground text-background' : 'bg-muted text-foreground')}>{n}</span>
-            )}
-          </button>
-        ))}
-      </div>
-      )}
-
-      {/* RGPD: solicitudes de las clientas desde su app, por plazo. Se atienden en la ficha. */}
-      {gestionaClientas && <SolicitudesDerechosPendientes />}
-
-      {vista === 'interesadas' ? (
-        <InteresadasYPruebas
-          consultas={consultasNuevas}
-          cargandoConsultas={consultasNuevasCargando}
-          errorConsultas={consultasConError}
-          consultasSinCargar={consultasSinCargar}
-          estados={estados.porSocio}
-          hoyISO={hoyISO}
-          puedeGestionar={gestionaClientas}
-          onAbrirClienta={(id) => router.push(`/clientas/${id}`)}
-          onDarDeAlta={(c: ConsultaContacto) => {
-            const [nombre = '', ...apellidos] = c.nombre.trim().split(/\s+/);
-            setForm({ ...emptyForm(), nombre, apellidos: apellidos.join(' '), email: c.email ?? '', telefono: c.telefono ?? '' });
-            setConsultaEnAlta(c.id);
-            setShowForm('nueva');
-          }}
-          onRecargar={() => setRecargaConsultas((n) => n + 1)}
-        />
-      ) : sinNingunaNueva ? (
-        // Panel nuevo, sin ninguna clienta todavía: lo que tendrá aquí y cómo empezar.
-        <PantallaVacia
-          imagen="clientes"
-          tono="magenta"
-          Icono={Users}
-          // Con el alta nueva (PR-5, maqueta «08 · El panel después»), las tres
-          // maneras de que lleguen. La primera es verdad sin hacer nada: quien
-          // reserva desde su página se da de alta sola (`registrarSociaPublica`).
-          titulo={altaNuevaPropia ? 'Aún no tienes clientes' : 'Da de alta a tu primer cliente'}
-          texto="Aquí tendrás a cada cliente con su plan, lo que le queda y cuándo vino por última vez."
-          etiquetaEjemplos={altaNuevaPropia ? 'Tres maneras' : undefined}
-          ejemplos={altaNuevaPropia ? [
-            { accion: 'Comparte tu enlace', cuando: 'y se dan de alta solas al reservar.' },
-            { accion: 'Impórtalas', cuando: 'de tu Excel o de tu programa anterior.' },
-            { accion: 'Añádelas', cuando: 'una a una desde Clientes.' },
-          ] : [
-            { accion: 'Mira quién lleva un mes sin venir', cuando: 'antes de que se te vaya.' },
-            { accion: 'Ve cuántas sesiones le quedan a cada una', cuando: 'sin abrir su ficha.' },
-            { accion: 'Encuentra a quien se le acabó el plan', cuando: 'cuando aún estás a tiempo de recuperarla.' },
-          ]}
-          accion={gestionaClientas ? { label: 'Añadir mi primer cliente', Icono: Plus, onClick: abrirAlta } : undefined}
-          secundaria={gestionaClientas && puedeVer(rol, '/migracion') ? { label: 'Tráelas de tu programa anterior', href: '/migracion' } : undefined}
-        />
-      ) : (
-      <>
-      {/* ── Estado: un chip por estado con su recuento ──────────────────────── */}
-      {panelNuevo ? (
-        // Panel nuevo: los estados en píldora segmentada, como el periodo de las
-        // gráficas de la home; el punto de color de cada estado se queda.
-        <div className="space-y-2">
-          <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-            <div data-tour="clientas-estados" className="inline-flex gap-1 rounded-full bg-muted p-1" role="radiogroup" aria-label="Estado">
-              {(['TODAS', ...ESTADOS_CLIENTA] as const)
-                .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
-                .map((e) => {
-                  const activo = filtroEstado === e;
-                  const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
-                  return (
-                    <button
-                      key={e}
-                      role="radio"
-                      aria-checked={activo}
-                      data-estado-filtro={e}
-                      onClick={() => setFiltroEstado(e)}
-                      className={cn(
-                        'zona-tactil inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
-                        activo ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {e !== 'TODAS' && <PuntoEstado estado={e} />}
-                      {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
-                      <span className="tabular-nums text-muted-foreground">{n ?? '—'}</span>
-                    </button>
-                  );
-                })}
-            </div>
-          </div>
-          {filtroEstado !== 'TODAS' && (
-            <p className="text-[12.5px] text-muted-foreground text-pretty">
-              <strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}
-            </p>
-          )}
-        </div>
-      ) : (
-      <div className="space-y-2">
-        <div data-tour="clientas-estados" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="radiogroup" aria-label="Estado">
-          {(['TODAS', ...ESTADOS_CLIENTA] as const)
-            .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
-            .map((e) => {
-              const activo = filtroEstado === e;
-              const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
-              return (
-                <button
-                  key={e}
-                  role="radio"
-                  aria-checked={activo}
-                  data-estado-filtro={e}
-                  onClick={() => setFiltroEstado(e)}
-                  className={cn(
-                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9',
-                    activo ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-muted-foreground',
-                  )}
-                >
-                  {e !== 'TODAS' && <PuntoEstado estado={e} />}
-                  {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
-                  <span className={cn('tabular-nums', activo ? 'text-background/70' : 'text-muted-foreground')}>{n ?? '—'}</span>
-                </button>
-              );
-            })}
-        </div>
-        {filtroEstado !== 'TODAS' && (
-          <p className="text-[12.5px] text-muted-foreground text-pretty">
-            <strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}
-          </p>
-        )}
-      </div>
-      )}
-
-      {/* ── Buscar y filtrar ─────────────────────────────────────────────────── */}
-      {/* En el móvil, lo primero es buscar: los filtros van plegados detrás de un
-          botón que dice cuántos hay puestos. En pantallas grandes, en la misma
-          fila; ordenar ahí es pinchar en la cabecera de la columna. */}
-      <div data-barra-filtros className="flex flex-wrap items-center gap-2">
-        <div data-clientas-buscar className="relative min-w-0 flex-1 sm:w-72 sm:flex-none lg:w-80">
-          <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            ref={buscadorRef}
-            type="search"
-            placeholder="Buscar por nombre, email o teléfono"
-            aria-label="Buscar clientes"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            className="w-full min-h-11 rounded-xl border border-input bg-card pl-10 pr-10 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:fine)]:min-h-10 [@media(pointer:fine)]:text-[13.5px]"
-          />
-          {busqueda ? (
-            <button
-              onClick={() => setBusqueda('')}
-              aria-label="Borrar búsqueda"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
-            >
-              <X size={15} />
-            </button>
-          ) : (
-            <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border px-1.5 text-[11px] text-muted-foreground [@media(pointer:fine)]:inline">/</kbd>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setFiltrosAbiertos((v) => !v)}
-          aria-expanded={filtrosAbiertos}
-          className={cn(
-            'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-[13.5px] font-medium sm:hidden',
-            nFiltrosPuestos > 0 ? 'border-foreground bg-card text-foreground' : 'border-border bg-card text-foreground',
-          )}
-        >
-          <SlidersHorizontal size={16} aria-hidden />
-          Filtros
-          {nFiltrosPuestos > 0 && (
-            <span className="rounded-full bg-foreground px-1.5 text-[11.5px] tabular-nums text-background">{nFiltrosPuestos}</span>
-          )}
-        </button>
-
-        {/* Con los filtros nuevos (P2.8) el grupo se «disuelve» en la fila del
-            buscador en pantallas anchas: si no, la barra pasaba a tres filas. */}
-        <div className={cn('basis-full flex-wrap items-center gap-2', filtrosNuevos ? 'sm:contents' : 'sm:flex sm:basis-auto', filtrosAbiertos ? 'flex' : 'hidden')}>
-          <SelectFiltro
-            etiqueta="Plan"
-            valor={filtroPlan}
-            onCambiar={setFiltroPlan}
-            opciones={planesFiltrables.map((p) => ({ valor: p.id, texto: p.nombre }))}
-            todos="Todos los planes"
-          />
-          {etiquetasDisponibles.length > 0 && (
-            <SelectFiltro
-              etiqueta="Etiqueta"
-              valor={filtroEtiqueta}
-              onCambiar={setFiltroEtiqueta}
-              opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: t }))}
-              todos="Todas las etiquetas"
-            />
-          )}
-          {/* P2.8: solo si el servidor dice que este estudio lo tiene encendido. */}
-          {filtrosNuevos && (
-            <>
-              <SelectFiltro
-                etiqueta="Frecuencia"
-                valor={filtroFrecuencia}
-                onCambiar={(v) => setFiltroFrecuencia(v as Frecuencia | '')}
-                opciones={OPCIONES_FRECUENCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-              <SelectFiltro
-                etiqueta="Constancia"
-                valor={filtroConstancia}
-                onCambiar={(v) => setFiltroConstancia(v as Constancia | '')}
-                opciones={OPCIONES_CONSTANCIA.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-              <SelectFiltro
-                etiqueta="Le quedan"
-                valor={filtroSaldo}
-                onCambiar={(v) => setFiltroSaldo(v as TramoSaldo | '')}
-                opciones={OPCIONES_SALDO.map((o) => ({ valor: o.id, texto: o.texto }))}
-                todos="Cualquiera"
-              />
-            </>
-          )}
-          <SelectFiltro
-            etiqueta="Más filtros"
-            valor={filtroMasEfectivo}
-            onCambiar={(v) => setFiltroMas(v as FiltroMas)}
-            opciones={[...FILTROS_MAS, ...(filtrosNuevos ? FILTROS_MAS_NUEVOS : [])].map((f) => ({ valor: f.id, texto: f.label }))}
-            todos="Sin más filtros"
-          />
-          {/* Ordenar: en la tabla, también desde la cabecera de cada columna; «Clase fija»
-              no tiene columna propia, así que este selector se ve en todas las pantallas. */}
-          <div className="flex shrink-0 items-center gap-1">
-            <SelectFiltro
-              etiqueta="Orden"
-              valor={sortKey}
-              onCambiar={(v) => setSortKey(v as SortKey)}
-              opciones={SORT_OPTIONS.map((o) => ({ valor: o.key, texto: o.label }))}
-            />
-            <button
-              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted [@media(pointer:fine)]:size-9"
-              aria-label={sortDir === 'asc' ? 'Orden ascendente: cambiar a descendente' : 'Orden descendente: cambiar a ascendente'}
-            >
-              {sortDir === 'asc' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </button>
-          </div>
-
-          {/* Seguridad (auditoría PR #1276): crear/editar/borrar un segmento es
-              escritura sobre una audiencia compartida del estudio, mismo
-              criterio de rol que el resto de esta pantalla — gestionaClientas,
-              no solo "puede ver /clientas" (INSTRUCTOR llega aquí pero no
-              gestiona). La RLS de segmentos_clientes también exige rol
-              explícito (migr 20260820130000), este gate es defensa en
-              profundidad, no la cerradura real. */}
-          {gestionaClientas && (
-            <ConstructorSegmentos
-              segmentos={segmentosClientes}
-              camposPersonalizados={camposPersonalizados}
-              onCrear={addSegmentoCliente}
-              onActualizar={(id, changes) => updateSegmentoCliente(id, changes)}
-              onEliminar={deleteSegmentoCliente}
-              onAplicar={(seg) => { setSegmentoAplicado(seg); setSelected(new Set()); }}
-            />
-          )}
-          {segmentoAplicado && (
-            <button
-              type="button"
-              onClick={() => { setSegmentoAplicado(null); setSelected(new Set()); }}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-transparent bg-foreground px-3 text-[12.5px] font-medium text-background [@media(pointer:fine)]:min-h-9"
-            >
-              {segmentoAplicado.nombre} <X size={13} aria-label="Quitar vista" />
-            </button>
-          )}
-          {hayFiltrosActivos && (
-            <button
-              type="button"
-              onClick={limpiarFiltros}
-              className="min-h-10 shrink-0 rounded-xl px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground [@media(pointer:fine)]:min-h-9"
-            >
-              Quitar filtros
-            </button>
-          )}
-          {/* Cambia la vista, no filtra: al final y a la derecha. Con una clienta
-              abierta al lado la lista es la compacta, sin columnas. */}
-          {filtrosNuevos && !panelAbierto && (
-            <div className="hidden md:ml-auto md:block">
-              <SelectorColumnas elegidas={columnasElegidas} onCambiar={cambiarColumnas} />
-            </div>
-          )}
-        </div>
-      </div>
-      {/* Qué significa cada filtro nuevo elegido, como la línea de los chips de
-          estado. En el móvil, dentro de «Filtros»: abierta encima de la lista no
-          dejaba ver ninguna clienta. */}
-      {definicionesNuevas.length > 0 && (
-        <ul className={cn('-mt-1 max-w-[75ch] space-y-0.5 text-[12.5px] text-muted-foreground text-pretty', !filtrosAbiertos && 'hidden sm:block')} data-testid="definiciones-filtros">
-          {definicionesNuevas.map((d) => (
-            <li key={d.titulo}><strong className="font-semibold text-foreground">{d.titulo}:</strong> {d.texto}</li>
-          ))}
-        </ul>
-      )}
-
-      {/* Cuántas salen y, en el móvil, el modo de elegir varias. */}
-      {lista.length > 0 && (
-        <div className="-mt-1 flex items-center justify-between gap-2 md:hidden">
-          <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
-            {lista.length === 1 ? '1 cliente' : `${lista.length} clientes`}
-          </p>
-          {gestionaClientas && (
-            <button
-              onClick={() => { setSeleccionando((v) => !v); if (seleccionando) setSelected(new Set()); }}
-              className="min-h-10 rounded-lg px-2 text-[13.5px] font-semibold text-foreground"
-            >
-              {seleccionando ? 'Listo' : 'Seleccionar'}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* ── La lista, y al lado la clienta abierta (pantallas anchas) ────────── */}
-      <div className={cn(panelAbierto && 'grid grid-cols-[minmax(320px,380px)_minmax(0,1fr)] items-start gap-4')}>
-      <div className={cn(panelNuevo ? 'rounded-t-card border border-border bg-card shadow-t-card' : 'rounded-2xl border border-border bg-card shadow-xs', columnasExtra.length > 0 && !panelAbierto ? 'overflow-x-auto' : 'overflow-hidden', panelAbierto && 'sticky top-4')}>
-        {lista.length === 0 ? (
-          // P2 (auditoría de producto): migrado a `EmptyState`, la primitiva
-          // extraída en la auditoría del 20-ago (~90 estados vacíos con 6
-          // implementaciones distintas).
-          <EmptyState
-            icono={Users}
-            titulo={faltanDatosParaFiltrar ? 'Faltan datos para este filtro' : hayFiltrosActivos ? 'Nadie cumple estos filtros' : 'Aún no hay clientes'}
-            descripcion={faltanDatosParaFiltrar
-              ? 'No se han podido cargar todas sus clases o sus planes, y sin ellos este filtro no puede decir quién lo cumple. Recarga la página o quita el filtro.'
-              : hayFiltrosActivos
-              ? 'Prueba con otros filtros, o quítalos para ver a todas.'
-              : 'Añade tu primer cliente o tráelas de tu programa anterior.'}
-            cta={hayFiltrosActivos
-              ? { label: 'Quitar filtros', onClick: limpiarFiltros }
-              : { label: 'Añadir primer cliente', icono: Plus, onClick: () => { setForm(emptyForm()); setShowForm('nueva'); } }}
-          />
-        ) : panelAbierto ? (
-          // Lista compacta junto a la ficha: nombre, plan y su aviso.
-          <ul aria-label="Clientes" className="max-h-[calc(100dvh-14rem)] divide-y divide-border overflow-y-auto">
-            {listaVisible.map((s, i) => {
-              const f = fila(s, i);
-              const activa = abierta === s.id;
-              return (
-                <li key={s.id}>
-                  <Link
-                    href={`/clientas/${s.id}`}
-                    onClick={(e) => abrirClienta(s.id, e)}
-                    aria-current={activa ? 'true' : undefined}
-                    data-fila-clienta={s.id}
-                    className={cn(
-                      'flex gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:bg-muted',
-                      activa && 'bg-accent shadow-[inset_3px_0_0_var(--brand)]',
-                    )}
-                  >
-                    <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-semibold text-foreground">{s.nombre} {s.apellidos}</span>
-                        <span className="shrink-0 text-[11.5px] text-muted-foreground">{ultimaTexto(s.id)}</span>
-                      </span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">
-                        {f.ps.plan ? `${f.ps.plan}${f.ps.detalle ? ` · ${f.ps.detalle}` : ''}` : `Sin plan${f.ps.detalle ? ` · ${f.ps.detalle.charAt(0).toLowerCase()}${f.ps.detalle.slice(1)}` : ''}`}
-                      </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
-                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-            {visibles < lista.length && (
-              <li className="p-2">
-                <button onClick={() => setVisibles((v) => v + PAGE)} className="w-full rounded-lg py-2 text-[12.5px] font-semibold text-foreground hover:bg-muted">
-                  Ver {Math.min(PAGE, lista.length - visibles)} más
-                </button>
-              </li>
-            )}
-          </ul>
-        ) : (
-          <>
-          {/* Con columnas extra la tabla no aprieta las de siempre (el plan se partía
-              en cinco líneas): pide su ancho y el contenedor hace scroll lateral. */}
-          <div className="relative hidden max-w-full min-w-0 overflow-x-auto md:block">
-          <table className="w-full min-w-[640px]" style={columnasExtra.length > 0 ? { minWidth: ANCHO_TABLA_BASE + ANCHO_COLUMNA_EXTRA * columnasExtra.length } : undefined}>
-            <thead>
-              <tr className="border-b border-border text-left text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {gestionaClientas && (
-                  <th className={cn('w-11 py-3 pl-4', fijaIzq && 'sticky left-0 z-[1] bg-card')}>
-                    <CasillaTactil panelNuevo={panelNuevo}>
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        onChange={toggleSelectAll}
-                        aria-label={allSelected ? 'Quitar la selección de todas' : `Seleccionar los ${lista.length} clientes de la lista`}
-                        className="size-4 cursor-pointer rounded accent-[var(--foreground)]"
-                      />
-                    </CasillaTactil>
-                  </th>
-                )}
-                <th className={cn('py-3 pl-4 pr-3', fijaIzq && cn('sticky z-[1] bg-card', gestionaClientas ? 'left-11' : 'left-0'))}>
-                  <button onClick={() => toggleSort('nombre')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
-                    Cliente <SortIcon active={sortKey === 'nombre'} dir={sortDir} />
-                  </button>
-                </th>
-                <th className="py-3 pr-3">Estado</th>
-                <th className="py-3 pr-3">
-                  <button onClick={() => toggleSort('sesiones_restantes')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
-                    Plan y saldo <SortIcon active={sortKey === 'sesiones_restantes'} dir={sortDir} />
-                  </button>
-                </th>
-                <th className="hidden py-3 pr-3 lg:table-cell">
-                  <button onClick={() => toggleSort('ultima_visita')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
-                    Última clase <SortIcon active={sortKey === 'ultima_visita'} dir={sortDir} />
-                  </button>
-                </th>
-                <th className="py-3 pr-3">Aviso</th>
-                {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
-                  <th key={c.id} className={cn('whitespace-nowrap py-3 pr-3', c.id === 'frecuencia' && 'text-right')} data-columna-extra={c.id}>
-                    {c.id === 'desde' ? (
-                      <button onClick={() => toggleSort('fecha_registro')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
-                        {c.titulo} <SortIcon active={sortKey === 'fecha_registro'} dir={sortDir} />
-                      </button>
-                    ) : c.titulo}
-                  </th>
-                ))}
-                <th className="w-12 py-3 pr-3"><span className="sr-only">Editar</span></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {listaVisible.map((s, i) => {
-                const f = fila(s, i);
-                const isSelected = selected.has(s.id);
-                const proxima = proximaTexto(s.id);
-                return (
-                  <tr
-                    key={s.id}
-                    onClick={(e) => abrirClienta(s.id, e)}
-                    data-fila-clienta={s.id}
-                    className={cn('group cursor-pointer transition-colors', fijaIzq ? 'hover:bg-muted' : 'hover:bg-muted/60', isSelected && 'bg-accent')}
-                  >
-                    {gestionaClientas && (
-                      <td className={cn('py-3 pl-4', fijaIzq && cn('sticky left-0 z-[1]', fondoFija(isSelected)))} onClick={(e) => e.stopPropagation()}>
-                        <CasillaTactil panelNuevo={panelNuevo}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleSelect(s.id)}
-                            aria-label={`Seleccionar a ${s.nombre} ${s.apellidos}`}
-                            className="size-4 cursor-pointer rounded accent-[var(--foreground)]"
-                          />
-                        </CasillaTactil>
-                      </td>
-                    )}
-                    <td className={cn('py-3 pl-4 pr-3', fijaIzq && cn('sticky z-[1]', gestionaClientas ? 'left-11' : 'left-0', fondoFija(isSelected)))}>
-                      <div className="flex items-center gap-3">
-                        <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
-                            {semaforoParaMostrar.has(s.id) && (
-                              <span className="size-2 shrink-0 rounded-full" title={SEMAFORO_META[semaforoParaMostrar.get(s.id)!].label}
-                                style={{ backgroundColor: SEMAFORO_META[semaforoParaMostrar.get(s.id)!].color }} />
-                            )}
-                            {/* Enlace de verdad: ⌘-clic la abre en otra pestaña. */}
-                            <Link href={`/clientas/${s.id}`} onClick={(e) => { e.stopPropagation(); abrirClienta(s.id, e); }} className="truncate hover:underline underline-offset-2">
-                              {s.nombre} {s.apellidos}
-                            </Link>
-                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
-                            {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
-                              <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
-                            )}
-                          </p>
-                          <p className="truncate text-[12.5px] text-muted-foreground">{contactoBajoElNombre(s)}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 pr-3">
-                      {f.estado ? (
-                        <>
-                          <PastillaEstado estado={f.estado.estado} />
-                          {hoyISO && textoDesde(f.estado, hoyTxt, { baja: bajasAbiertas.get(s.id) }) && (
-                            <span className="mt-0.5 block text-[12px] text-muted-foreground">{textoDesde(f.estado, hoyTxt, { baja: bajasAbiertas.get(s.id) })}</span>
-                          )}
-                        </>
-                      ) : <span className="text-[12px] text-muted-foreground">—</span>}
-                    </td>
-                    <td className="py-3 pr-3">
-                      {f.ps.plan ? (
-                        <>
-                          <span className="block text-[13.5px] text-foreground">{f.ps.plan}</span>
-                          {f.ps.detalle && <span className="block text-[12.5px]" style={{ color: f.ps.color }}>{f.ps.detalle}</span>}
-                        </>
-                      ) : (
-                        <>
-                          <span className="block text-[13px] text-muted-foreground">Sin plan</span>
-                          {f.ps.detalle && <span className="block text-[12.5px] text-muted-foreground">{f.ps.detalle}</span>}
-                        </>
-                      )}
-                    </td>
-                    <td className="hidden py-3 pr-3 lg:table-cell">
-                      <span className="block text-[13px] text-foreground">{ultimaTexto(s.id)}</span>
-                      {proxima && <span className="block text-[12.5px] text-muted-foreground">Próxima: {proxima}</span>}
-                    </td>
-                    <td className="py-3 pr-3">
-                      <span className="flex flex-wrap gap-1">
-                        {f.aviso && <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} />}
-                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} />}
-                        {mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} />}
-                      </span>
-                    </td>
-                    {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
-                      <td key={c.id} className={cn('whitespace-nowrap py-3 pr-3 text-[13px] text-foreground', c.id === 'frecuencia' && 'text-right')}>
-                        {celdaExtra(c.id, s)}
-                      </td>
-                    ))}
-                    <td className="py-3 pr-3" onClick={(e) => e.stopPropagation()}>
-                      {gestionaClientas && (
-                        <button
-                          onClick={(e) => openEdit(s, e)}
-                          className="zona-tactil rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100"
-                          aria-label={`Editar a ${s.nombre} ${s.apellidos}`}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          </div>
-
-          {/* Móvil: una fila por clienta, con su plan y su estado o su aviso. */}
-          <ul aria-label="Clientes" className="divide-y divide-border md:hidden">
-            {listaVisible.map((s, i) => {
-              const f = fila(s, i);
-              const isSelected = selected.has(s.id);
-              return (
-                <li key={s.id}>
-                  <Link
-                    href={`/clientas/${s.id}`}
-                    onClick={(e) => abrirClienta(s.id, e)}
-                    aria-pressed={seleccionando ? isSelected : undefined}
-                    className={cn('flex min-h-16 items-center gap-3 px-4 py-3 active:bg-muted', isSelected && 'bg-accent')}
-                  >
-                    {seleccionando && (
-                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px]', isSelected ? 'border-foreground bg-foreground text-background' : 'border-input')} aria-hidden>
-                        {isSelected && <CheckCircle2 size={14} />}
-                      </span>
-                    )}
-                    <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          {semaforoParaMostrar.has(s.id) && (
-                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: SEMAFORO_META[semaforoParaMostrar.get(s.id)!].color }} aria-hidden />
-                          )}
-                          <span className="truncate text-[15px] font-semibold text-foreground">{s.nombre} {s.apellidos}</span>
-                        </span>
-                        <span className="shrink-0 text-[12px] text-muted-foreground">{ultimaTexto(s.id)}</span>
-                      </span>
-                      <span className="block truncate text-[12.5px] text-muted-foreground">
-                        {f.ps.plan ? `${f.ps.plan}${f.ps.detalle ? ` · ${f.ps.detalle}` : ''}` : `Sin plan${f.ps.detalle ? ` · ${f.ps.detalle.charAt(0).toLowerCase()}${f.ps.detalle.slice(1)}` : ''}`}
-                      </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
-                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
-                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
-                            {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
-                              <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
-                            )}
-                      </span>
-                    </span>
-                  </Link>
-                  {/* Fuera del enlace: un botón no puede ir dentro de él. */}
-                  {!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} className="mb-2.5 ml-[60px]" />}
-                </li>
-              );
-            })}
-          </ul>
-          </>
-        )}
-
-        {/* Pie: cuántas se ven y «ver más» (P0-34: no montar miles de filas). */}
-        {lista.length > 0 && !panelAbierto && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5">
-            <p className="text-[12.5px] text-muted-foreground">
-              Mostrando {listaVisible.length} de {lista.length}
-              {lista.length !== socios.length ? ` (de ${socios.length})` : ''} clientes
-            </p>
-            {visibles < lista.length && (
-              <button
-                onClick={() => setVisibles((v) => v + PAGE)}
-                className="min-h-9 rounded-lg px-3 text-[13px] font-semibold text-foreground hover:bg-muted"
-              >
-                Ver {Math.min(PAGE, lista.length - visibles)} más
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {panelAbierto && abierta && (
-        <section aria-label="Ficha del cliente" className="min-w-0">
-          <div className="mb-2 flex items-center justify-end gap-3 text-[13px] font-medium text-foreground">
-            <span className="hidden text-[12px] text-muted-foreground xl:inline">↑ ↓ para moverte · Esc cierra</span>
-            <Link href={`/clientas/${abierta}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-muted">
-              Abrir en página completa <ArrowUpRight size={14} aria-hidden />
-            </Link>
-            <button onClick={() => setAbierta(null)} aria-label="Cerrar la ficha" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-              <X size={17} />
-            </button>
-          </div>
-          <FichaClienta key={abierta} id={abierta} modo="panel" />
-        </section>
-      )}
-      </div>
-
-      {/* Panel nuevo: cómo crece el estudio, la misma gráfica que la home. Debajo
-          de la lista, que es a lo que se viene aquí; con una clienta abierta al
-          lado, no (esa vista es para ir de una en una). */}
-      {panelNuevo && hoyISO && !panelAbierto && (
-        <GraficaAltas socios={socios} hoy={hoyISO} href={null} />
-      )}
-      </>
-      )}
-
-      {/* ── Barra de lo seleccionado: flota abajo, sin tapar la última fila ─── */}
-      {/* Lo de todos los días a la vista (etiqueta, acceso, exportar); lo que
-          toca planes o consentimientos, en «Más». */}
-      {vista === 'clientas' && selected.size > 0 && (
-        // En el móvil, por encima de la barra de navegación de abajo (56 px + zona segura).
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom,0px)+64px)] lg:pb-[calc(env(safe-area-inset-bottom,0px)+12px)] lg:pl-[var(--sidebar-w)]">
-          <div role="toolbar" data-barra-seleccion aria-label="Acciones con las seleccionadas" className="pointer-events-auto flex w-full max-w-xl items-center gap-1 rounded-2xl bg-sidebar px-2 py-2 text-sidebar-foreground shadow-xl md:w-auto md:max-w-none md:px-3">
-            <strong className="shrink-0 px-2 text-[13px] font-semibold tabular-nums">
-              {selected.size}<span className="hidden md:inline"> seleccionada{selected.size !== 1 ? 's' : ''}</span>
-            </strong>
-            <span className="mx-1 hidden h-5 w-px bg-sidebar-foreground/25 md:block" aria-hidden />
-            <div className="flex flex-1 items-center justify-around gap-1 md:flex-none md:justify-start">
-              {gestionaClientas && (
-                <AccionBloque icono={Tag} onClick={() => { setResultadoEtiqueta(null); setEtiquetaBloque(''); setShowEtiqueta(true); }}>Etiqueta</AccionBloque>
-              )}
-              {gestionaClientas && (
-                <AccionBloque icono={Mail} onClick={() => { setResultadoAcceso(null); setShowAcceso(true); }}><span className="md:hidden">Acceso</span><span className="hidden md:inline">Acceso a la app</span></AccionBloque>
-              )}
-              {gestionaClientas && (
-                <AccionBloque icono={Download} onClick={exportarSeleccionadas}>Exportar</AccionBloque>
-              )}
-              {accionesBloqueMas.length > 0 && (
-                <MenuAcciones
-                  arriba
-                  etiqueta="Más acciones con las seleccionadas"
-                  acciones={accionesBloqueMas}
-                  claseBoton="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 text-[11.5px] font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground md:min-h-9 md:flex-row md:gap-1.5 md:text-[13px]"
-                  boton={<><MoreHorizontal size={16} aria-hidden />Más</>}
-                />
-              )}
-            </div>
-            <button
-              onClick={() => { setSelected(new Set()); setSeleccionando(false); }}
-              aria-label="Quitar la selección"
-              className="ml-auto shrink-0 rounded-lg p-2 text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </div>
-      )}
-
+  const interesadasYPruebas = (
+    <InteresadasYPruebas
+      consultas={consultasNuevas}
+      cargandoConsultas={consultasNuevasCargando}
+      errorConsultas={consultasConError}
+      consultasSinCargar={consultasSinCargar}
+      estados={estados.porSocio}
+      hoyISO={hoyISO}
+      puedeGestionar={gestionaClientas}
+      onAbrirClienta={(id) => router.push(`/clientas/${id}`)}
+      onDarDeAlta={(c: ConsultaContacto) => {
+        const [nombre = '', ...apellidos] = c.nombre.trim().split(/\s+/);
+        setForm({ ...emptyForm(), nombre, apellidos: apellidos.join(' '), email: c.email ?? '', telefono: c.telefono ?? '' });
+        setConsultaEnAlta(c.id);
+        setShowForm('nueva');
+      }}
+      onRecargar={() => setRecargaConsultas((n) => n + 1)}
+    />
+  );
+  // Las ventanas son las mismas en el ordenador y en el teléfono.
+  const ventanas = (
+    <>
       {/* ── Modal: Nueva / Editar clienta ─────────────────────────────────────── */}
       <MarcoFormulario
         open={showForm !== null}
@@ -2912,7 +2280,848 @@ export default function Socios() {
           )}
         </DialogContent>
       </Dialog>
+    </>
+  );
+  const vigilaUrl = <Suspense fallback={null}><VistaDeLaUrl nombre="vista" onValor={v => { setVista(v === 'interesadas' ? 'interesadas' : 'clientas'); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }} /></Suspense>;
 
+  if (formaMovil) {
+    const irAVista = (id: 'clientas' | 'interesadas') => () => { setVista(id); setSelected(new Set()); setSeleccionando(false); };
+    const opcion = (o: { id: string; texto: string }) => ({ valor: o.id, texto: o.texto });
+    const datosDeFila = (s: Socio, f: ReturnType<typeof fila>): ReactNode[] => [
+      f.ps.plan ?? (f.ps.detalle || 'Sin plan'),
+      f.ps.plan && f.ps.detalle,
+      sortKey === 'clase_fija' ? clasesFijas.get(s.id) && <span data-testid="clase-fija-horario">{clasesFijas.get(s.id)!.texto}</span> : null,
+      getLastVisit(s.id) ? `Vino ${ultimaTexto(s.id).toLowerCase()}` : 'Nunca ha venido',
+      proximaTexto(s.id) && `Próxima: ${proximaTexto(s.id)}`,
+      idsFijas.has(s.id) && <span data-testid="etiqueta-fija">{etiquetaFija(s.genero)}</span>,
+      f.seguimiento && hoyISO && <span data-mal={(f.seguimiento.venceEl ?? hoyISO) < hoyISO || undefined}>{f.seguimiento.titulo}</span>,
+      ...columnasExtra.map((c) => celdaExtra(c, s)).filter((t) => t !== '—'),
+    ];
+    return (
+      <Pantalla data-tour="clientas-lista">
+        {vigilaUrl}
+        <Cabecera
+          titulo={vista === 'clientas' ? 'Clientes' : 'Interesadas'} vista={vista}
+          vistas={[{ id: 'clientas', texto: 'Clientes', n: conteos?.TOTAL, alElegir: irAVista('clientas') }, { id: 'interesadas', texto: 'Interesados y pruebas', n: nInteresadas, alElegir: irAVista('interesadas') }]}
+        >
+          {gestionaClientas && (
+            <>
+              <BotonCabecera etiqueta="Nuevo cliente" Icono={CirclePlus} data-tour="clientas-nueva" onClick={abrirAlta} />
+              <BotonCabecera etiqueta="Más acciones" Icono={Ellipsis} aria-haspopup="dialog" onClick={() => setMasAbierto(true)} />
+            </>
+          )}
+        </Cabecera>
+        <HojaAcciones
+          abierta={masAbierto} titulo="Clientes" alCerrar={() => setMasAbierto(false)}
+          acciones={[
+            { texto: 'Nuevo cliente', icono: CirclePlus, alElegir: abrirAlta },
+            { texto: 'Importar clientes', nota: 'Desde un Excel o un CSV', icono: Upload, href: '/clientas/importar' },
+            ...(accionRespuestas.length > 0 ? [{ texto: 'Respuestas', nota: 'Lo que ha contestado cada cliente a tus preguntas', icono: ListChecks, href: '/clientas/respuestas' }] : []),
+            ...(vista === 'clientas' && lista.length > 0 ? [{ texto: 'Seleccionar varios', icono: CheckCircle2, alElegir: () => setSeleccionando(true) }] : []),
+            ...(filtrosNuevos && vista === 'clientas' ? [{ texto: 'Qué se ve en cada fila', nota: 'Teléfono, correo, constancia…', icono: Rows3, alElegir: () => setColumnasAbiertas(true) }] : []),
+          ]}
+        />
+        {errorFila && <Aviso tono="amarillo" alCerrar={() => setErrorFila(null)}><b>{errorFila}</b></Aviso>}
+        {avisoPlazaFija && <Aviso alCerrar={() => setAvisoPlazaFija(null)}>{avisoPlazaFija}</Aviso>}
+        {!sinNingunaNueva && vista === 'clientas' && <CifrasClientas movil estados={estados} verFinanzas={puedeVerFinanzas(rol)} irACobros={puedeVer(rol, '/cobros')} activa={cifraActiva} onCifra={alPulsarCifra} />}
+        {vista === 'clientas' && gestionaClientas && dataLoaded && <FichasPorUnir puede />}
+        {vista === 'clientas' && gestionaClientas && studio?.id && dataLoaded && estados.listo && sinCorreo.avisar && !sinNingunaNueva && (
+          <AvisoSinCorreo studioId={studio.id} n={sinCorreo.ids.size} onVer={() => { setFiltroEstado('TODAS'); setFiltroMas('sin_correo'); }} />
+        )}
+        {gestionaClientas && <SolicitudesDerechosPendientes />}
+
+        {vista === 'interesadas' ? interesadasYPruebas : sinNingunaNueva ? (
+          <Vacio
+            titulo={altaNuevaPropia ? 'Aún no tienes clientes' : 'Da de alta a tu primer cliente'}
+            accion={gestionaClientas && (
+              <div className="mv-botones">
+                <Boton tono="negro" onClick={abrirAlta}>Añadir mi primer cliente</Boton>
+                {puedeVer(rol, '/migracion') && <Boton onClick={() => router.push('/migracion')}>Tráelas de tu programa anterior</Boton>}
+              </div>
+            )}
+          >
+            Aquí tendrás a cada cliente con su plan, lo que le queda y cuándo vino por última vez.{altaNuevaPropia && ' Comparte tu enlace y se dan de alta solas al reservar.'}
+          </Vacio>
+        ) : (
+          <>
+            <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar clientes" alOrdenar={() => setOrdenAbierto(true)} alFiltrar={() => setFiltrosAbiertos(true)} puestos={nFiltrosPuestos} />
+            <Chips
+              etiqueta="Estado" data-tour="clientas-estados" activo={filtroEstado} alElegir={(e) => setFiltroEstado(e as FiltroEstado)}
+              chips={(['TODAS', ...ESTADOS_CLIENTA] as const).filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA').map((e) => ({ id: e, texto: e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e], n: e === 'TODAS' ? undefined : conteos?.[e] }))}
+            />
+            {(segmentoAplicado || nFiltrosPuestos > 0) && (
+              <p className="mv-texto-largo">{segmentoAplicado ? `Segmento «${segmentoAplicado.nombre}»` : nFiltrosPuestos === 1 ? '1 filtro puesto' : `${nFiltrosPuestos} filtros puestos`} · <button type="button" className="mv-enlace" onClick={limpiarFiltros}>Quitar filtros</button></p>
+            )}
+            {lista.length === 0 ? (
+              <Vacio
+                titulo={faltanDatosParaFiltrar ? 'Faltan datos para este filtro' : hayFiltrosActivos ? 'Nadie cumple estos filtros' : 'Aún no hay clientes'}
+                accion={hayFiltrosActivos ? <Boton onClick={limpiarFiltros}>Quitar filtros</Boton> : gestionaClientas && <Boton tono="negro" onClick={abrirAlta}>Añadir primer cliente</Boton>}
+              >
+                {faltanDatosParaFiltrar
+                  ? 'No se han podido cargar todas sus clases o sus planes, y sin ellos este filtro no puede decir quién lo cumple. Recarga la página o quita el filtro.'
+                  : hayFiltrosActivos ? 'Prueba con otros filtros, o quítalos para ver a todas.' : 'Añade tu primer cliente o tráelas de tu programa anterior.'}
+              </Vacio>
+            ) : (
+              <>
+                {seleccionando && (
+                  <div className="mv-pie-lista"><span aria-live="polite">{lista.length === 1 ? '1 cliente' : `${lista.length} clientes`}</span><button type="button" className="mv-enlace" onClick={toggleSelectAll}>{allSelected ? 'Quitar todos' : 'Seleccionar todos'}</button></div>
+                )}
+                <div role="list" aria-label="Clientes">
+                  {listaVisible.map((s, i) => {
+                    const f = fila(s, i);
+                    const nombre = `${s.nombre} ${s.apellidos}`.trim();
+                    const marcada = selected.has(s.id);
+                    const salud = semaforoParaMostrar.get(s.id);
+                    return (
+                      <div key={s.id} role="listitem">
+                        <FilaConBoton
+                          data-fila-clienta={s.id} href={`/clientas/${s.id}`} alPulsar={(e) => abrirClienta(s.id, e)} marcada={seleccionando ? marcada : undefined}
+                          mosaico={<Mosaico nombre={nombre} marcado={seleccionando && marcada} />}
+                          titulo={<>{salud && <i className="mv-punto" style={{ background: SEMAFORO_META[salud].color }} aria-hidden />}{nombre}</>}
+                          datos={datosDeFila(s, f)}
+                          abajo={!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={nombre} hoyISO={hoyISO} onError={setErrorFila} />}
+                          sello={f.aviso
+                            ? <Sello tono={f.atendido ? undefined : f.aviso.dinero ? 'rosa' : 'amarillo'}>{f.aviso.etiqueta}{f.atendido && ' · hablado'}</Sello>
+                            : f.estado && f.estado.estado !== 'ACTIVA' && <Sello tono={f.estado.estado === 'SIN_RENOVAR' ? 'amarillo' : f.estado.estado === 'DE_PRUEBA' ? 'azul' : undefined}>{ETIQUETA_ESTADO[f.estado.estado]}</Sello>}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mv-pie-lista"><span>Mostrando {listaVisible.length} de {lista.length}{lista.length !== socios.length ? ` (de ${socios.length})` : ''} clientes</span></div>
+                {visibles < lista.length && <Boton onClick={() => setVisibles((v) => v + PAGE)}>Ver {Math.min(PAGE, lista.length - visibles)} más</Boton>}
+              </>
+            )}
+            {hoyISO && <div className="mv-hueco"><GraficaAltas socios={socios} hoy={hoyISO} href={null} /></div>}
+
+            <HojaElegir abierta={ordenAbierto} titulo="Ordenar" opciones={SORT_OPTIONS.map((o) => ({ id: o.key, texto: o.label }))} valor={sortKey} alElegir={setSortKey} alCerrar={() => setOrdenAbierto(false)}>
+              <p className="mv-grupo">Sentido</p>
+              <Chips etiqueta="Sentido" chips={[{ id: 'asc', texto: 'De menor a mayor' }, { id: 'desc', texto: 'De mayor a menor' }]} activo={sortDir} alElegir={(d) => setSortDir(d as SortDir)} />
+            </HojaElegir>
+            <Hoja grande abierta={filtrosAbiertos} titulo="Filtrar" alCerrar={() => setFiltrosAbiertos(false)}>
+              <TarjetaMovil rayas>
+                <RenglonSelector texto="Plan" vacio="Todos" valor={filtroPlan} alCambiar={setFiltroPlan} opciones={planesFiltrables.map((p) => ({ valor: p.id, texto: p.nombre }))} />
+                {etiquetasDisponibles.length > 0 && <RenglonSelector texto="Etiqueta" vacio="Todas" valor={filtroEtiqueta} alCambiar={setFiltroEtiqueta} opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: t }))} />}
+                {filtrosNuevos && (
+                  <>
+                    <RenglonSelector texto="Frecuencia" vacio="Cualquiera" valor={filtroFrecuencia} alCambiar={(v) => setFiltroFrecuencia(v as Frecuencia | '')} opciones={OPCIONES_FRECUENCIA.map(opcion)} />
+                    <RenglonSelector texto="Constancia" vacio="Cualquiera" valor={filtroConstancia} alCambiar={(v) => setFiltroConstancia(v as Constancia | '')} opciones={OPCIONES_CONSTANCIA.map(opcion)} />
+                    <RenglonSelector texto="Le quedan" vacio="Cualquiera" valor={filtroSaldo} alCambiar={(v) => setFiltroSaldo(v as TramoSaldo | '')} opciones={OPCIONES_SALDO.map(opcion)} />
+                  </>
+                )}
+                <RenglonSelector texto="Más filtros" vacio="Ninguno" valor={filtroMasEfectivo} alCambiar={(v) => setFiltroMas(v as FiltroMas)} opciones={[...FILTROS_MAS, ...(filtrosNuevos ? FILTROS_MAS_NUEVOS : [])].map((f) => ({ valor: f.id, texto: f.label }))} />
+              </TarjetaMovil>
+              {gestionaClientas && (
+                <TarjetaMovil rayas>
+                  <ConstructorSegmentos
+                    movil segmentos={segmentosClientes} camposPersonalizados={camposPersonalizados} onCrear={addSegmentoCliente} onEliminar={deleteSegmentoCliente}
+                    onActualizar={(id, changes) => updateSegmentoCliente(id, changes)}
+                    onAplicar={(seg) => { setSegmentoAplicado(seg); setSelected(new Set()); setFiltrosAbiertos(false); }}
+                  />
+                  {segmentoAplicado && <Renglon texto={`Quitar «${segmentoAplicado.nombre}»`} flecha={false} derecha={<X size={18} aria-hidden />} alPulsar={() => { setSegmentoAplicado(null); setSelected(new Set()); }} />}
+                </TarjetaMovil>
+              )}
+              {(filtroEstado !== 'TODAS' || definicionesNuevas.length > 0) && (
+                <div data-testid="definiciones-filtros">
+                  {filtroEstado !== 'TODAS' && <p className="mv-texto-largo"><b>{ETIQUETA_ESTADO[filtroEstado]}:</b> {DEFINICION_ESTADO[filtroEstado]}</p>}
+                  {definicionesNuevas.map((d) => <p key={d.titulo} className="mv-texto-largo"><b>{d.titulo}:</b> {d.texto}</p>)}
+                </div>
+              )}
+              <div className="mv-botones">
+                {hayFiltrosActivos && <Boton onClick={limpiarFiltros}>Quitar filtros</Boton>}
+                <Boton tono="negro" onClick={() => setFiltrosAbiertos(false)}>{lista.length === 1 ? 'Ver 1 cliente' : `Ver ${lista.length} clientes`}</Boton>
+              </div>
+            </Hoja>
+            <Hoja abierta={columnasAbiertas} titulo="Qué se ve en cada fila" alCerrar={() => setColumnasAbiertas(false)}>
+              <TarjetaMovil>
+                {COLUMNAS_EXTRA.map((c) => (
+                  <RenglonInterruptor key={c.id} texto={c.titulo} valor={columnasElegidas.includes(c.id)} alCambiar={(si) => cambiarColumnas(COLUMNAS_EXTRA.map((x) => x.id).filter((x) => (x === c.id ? si : columnasElegidas.includes(x))))} />
+                ))}
+              </TarjetaMovil>
+            </Hoja>
+          </>
+        )}
+
+        {vista === 'clientas' && (seleccionando || selected.size > 0) && (
+          <BarraSeleccion etiqueta="Acciones con las seleccionadas" texto={selected.size === 0 ? 'Elige clientes' : selected.size === 1 ? '1 cliente' : `${selected.size} clientes`}>
+            <button type="button" onClick={() => { setSelected(new Set()); setSeleccionando(false); }} aria-label="Quitar la selección"><X size={21} aria-hidden /></button>
+            <button type="button" disabled={selected.size === 0} aria-haspopup="dialog" aria-label="Acciones" onClick={() => setBloqueAbierto(true)}><Ellipsis size={22} aria-hidden /></button>
+          </BarraSeleccion>
+        )}
+        <HojaAcciones
+          abierta={bloqueAbierto} titulo={selected.size === 1 ? '1 cliente' : `${selected.size} clientes`} alCerrar={() => setBloqueAbierto(false)}
+          acciones={[
+            ...(gestionaClientas ? [
+              { texto: 'Poner una etiqueta', icono: Tag, alElegir: () => { setResultadoEtiqueta(null); setEtiquetaBloque(''); setShowEtiqueta(true); } },
+              { texto: 'Enviar acceso a la app', icono: Mail, alElegir: () => { setResultadoAcceso(null); setShowAcceso(true); } },
+              { texto: 'Exportar en CSV', icono: Download, alElegir: exportarSeleccionadas },
+            ] : []),
+            ...accionesBloqueMas.map((a) => ({ texto: a.texto, icono: a.icono as LucideIcon, alElegir: a.onClick })),
+          ]}
+        />
+        {ventanas}
+      </Pantalla>
+    );
+  }
+
+  return (
+    <div data-tour="clientas-lista" className="space-y-4 min-h-screen pb-24" style={{ backgroundColor: 'var(--background)' }}>
+      {vigilaUrl}
+      {errorFila && (
+        <p role="alert" className="flex items-start gap-2 p-2.5 rounded-lg bg-destructive/10 text-[12.5px] text-destructive">
+          <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+          <span>{errorFila}</span>
+        </p>
+      )}
+      {avisoPlazaFija && (
+        <p role="status" className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-muted text-[12px] text-foreground">
+          <span>{avisoPlazaFija}</span>
+          <button onClick={() => setAvisoPlazaFija(null)} className="shrink-0 font-semibold text-muted-foreground hover:text-foreground">
+            Cerrar
+          </button>
+        </p>
+      )}
+
+      {/* En el móvil, el «+» va en la fila del título (no una fila entera para el botón). */}
+      <PageHeader
+        className="max-sm:flex-row max-sm:items-start max-sm:justify-between"
+        title="Clientes"
+        cuentas={{ '/clientas?vista=interesadas': nInteresadas }}
+        description={conteos
+          ? [
+              `${conteos.ACTIVA} ${conteos.ACTIVA === 1 ? 'activa' : 'activas'}`,
+              conteos.DE_PRUEBA > 0 && `${conteos.DE_PRUEBA} de prueba`,
+              conteos.SIN_RENOVAR > 0 && `${conteos.SIN_RENOVAR} sin renovar`,
+            ].filter(Boolean).join(' · ')
+          : 'Gestiona y haz seguimiento de todas tus clientes'}
+        actions={
+          panelNuevo ? (gestionaClientas ? accionesNuevas : null) :
+          gestionaClientas ? (
+          <>
+            {/* Las respuestas de todas a las preguntas del estudio, juntas. Solo si hay preguntas. */}
+            {camposPersonalizados.some(c => c.activo) && (
+              <button
+                onClick={() => router.push('/clientas/respuestas')}
+                className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-10 rounded-xl text-[13px] font-semibold text-foreground bg-card border border-border hover:bg-muted transition-colors"
+              >
+                <ListChecks size={15} />
+                Respuestas
+              </button>
+            )}
+            <button
+              data-tour="clientas-importar"
+              onClick={() => router.push('/clientas/importar')}
+              className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-10 rounded-xl text-[13px] font-semibold text-foreground bg-card border border-border hover:bg-muted transition-colors"
+            >
+              <Upload size={15} />
+              Importar
+            </button>
+            <button
+              onClick={() => { setForm(emptyForm()); setShowForm('nueva'); }}
+              aria-label="Nuevo cliente"
+              data-tour="clientas-nueva"
+              className="flex size-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold text-primary-foreground bg-primary hover:brightness-95 transition-colors shadow-sm sm:size-auto sm:min-h-10 sm:rounded-xl sm:px-3.5"
+            >
+              <Plus size={18} className="sm:size-[15px]" aria-hidden />
+              <span className="hidden sm:inline">Nuevo cliente</span>
+            </button>
+          </>
+          ) : null
+        }
+      />
+
+      {/* Panel nuevo: cuatro cifras como las de la home; las de la lista la filtran. */}
+      {panelNuevo && !sinNingunaNueva && (
+        <CifrasClientas
+          estados={estados}
+          verFinanzas={puedeVerFinanzas(rol)}
+          irACobros={puedeVer(rol, '/cobros')}
+          activa={vista === 'clientas' ? cifraActiva : null}
+          onCifra={alPulsarCifra}
+        />
+      )}
+
+      {/* Entraron con una ficha nueva y vacía porque la suya no tenía correo: aquí se unen. */}
+      {vista === 'clientas' && gestionaClientas && dataLoaded && <FichasPorUnir puede />}
+
+      {/* Las que no tienen correo no pueden entrar a la app: se dice, con salida (ver quiénes / el enlace). */}
+      {vista === 'clientas' && gestionaClientas && studio?.id && dataLoaded && estados.listo && sinCorreo.avisar && !sinNingunaNueva && (
+        <AvisoSinCorreo studioId={studio.id} n={sinCorreo.ids.size} onVer={() => { setFiltroEstado('TODAS'); setFiltroMas('sin_correo'); }} />
+      )}
+
+      {/* Dos vistas: las clientas y quienes todavía están entrando (preguntaron,
+          tienen su prueba o vinieron a ella). Con la URL, para volver a la misma. */}
+      {panelNuevo ? (
+        <PestanasVivas
+          etiqueta="Vista"
+          dataTour="clientas-interesadas"
+          valor={vista}
+          onCambio={(id) => { setVista(id); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }}
+          pestanas={[{ id: 'clientas', label: 'Clientes', n: conteos?.TOTAL }, { id: 'interesadas', label: 'Interesadas y pruebas', n: nInteresadas }]}
+        />
+      ) : (
+      <div data-tour="clientas-interesadas" data-vistas-en-menu role="tablist" aria-label="Vista" className="flex gap-1 border-b border-border">
+        {([['clientas', 'Clientes', conteos?.TOTAL], ['interesadas', 'Interesadas y pruebas', nInteresadas]] as const).map(([id, nombre, n]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={vista === id}
+            onClick={() => { setVista(id); setAbierta(null); setSelected(new Set()); setSeleccionando(false); }}
+            className={cn(
+              '-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 text-[14px] font-medium transition-colors',
+              vista === id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {nombre}
+            {n != null && (
+              <span className={cn('rounded-full px-1.5 text-[11.5px] tabular-nums', vista === id ? 'bg-foreground text-background' : 'bg-muted text-foreground')}>{n}</span>
+            )}
+          </button>
+        ))}
+      </div>
+      )}
+
+      {/* RGPD: solicitudes de las clientas desde su app, por plazo. Se atienden en la ficha. */}
+      {gestionaClientas && <SolicitudesDerechosPendientes />}
+
+      {vista === 'interesadas' ? (
+        interesadasYPruebas
+      ) : sinNingunaNueva ? (
+        // Panel nuevo, sin ninguna clienta todavía: lo que tendrá aquí y cómo empezar.
+        <PantallaVacia
+          imagen="clientes"
+          tono="magenta"
+          Icono={Users}
+          // Con el alta nueva (PR-5, maqueta «08 · El panel después»), las tres
+          // maneras de que lleguen. La primera es verdad sin hacer nada: quien
+          // reserva desde su página se da de alta sola (`registrarSociaPublica`).
+          titulo={altaNuevaPropia ? 'Aún no tienes clientes' : 'Da de alta a tu primer cliente'}
+          texto="Aquí tendrás a cada cliente con su plan, lo que le queda y cuándo vino por última vez."
+          etiquetaEjemplos={altaNuevaPropia ? 'Tres maneras' : undefined}
+          ejemplos={altaNuevaPropia ? [
+            { accion: 'Comparte tu enlace', cuando: 'y se dan de alta solas al reservar.' },
+            { accion: 'Impórtalas', cuando: 'de tu Excel o de tu programa anterior.' },
+            { accion: 'Añádelas', cuando: 'una a una desde Clientes.' },
+          ] : [
+            { accion: 'Mira quién lleva un mes sin venir', cuando: 'antes de que se te vaya.' },
+            { accion: 'Ve cuántas sesiones le quedan a cada una', cuando: 'sin abrir su ficha.' },
+            { accion: 'Encuentra a quien se le acabó el plan', cuando: 'cuando aún estás a tiempo de recuperarla.' },
+          ]}
+          accion={gestionaClientas ? { label: 'Añadir mi primer cliente', Icono: Plus, onClick: abrirAlta } : undefined}
+          secundaria={gestionaClientas && puedeVer(rol, '/migracion') ? { label: 'Tráelas de tu programa anterior', href: '/migracion' } : undefined}
+        />
+      ) : (
+      <>
+      {/* ── Estado: un chip por estado con su recuento ──────────────────────── */}
+      {panelNuevo ? (
+        // Panel nuevo: los estados en píldora segmentada, como el periodo de las
+        // gráficas de la home; el punto de color de cada estado se queda.
+        <div className="space-y-2">
+          {pildorasEstado}
+          {filtroEstado !== 'TODAS' && (
+            <p className="text-[12.5px] text-muted-foreground text-pretty">
+              <strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}
+            </p>
+          )}
+        </div>
+      ) : (
+      <div className="space-y-2">
+        <div data-tour="clientas-estados" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0" role="radiogroup" aria-label="Estado">
+          {(['TODAS', ...ESTADOS_CLIENTA] as const)
+            .filter((e) => e === 'TODAS' || e === filtroEstado || (conteos?.[e] ?? 0) > 0 || e === 'ACTIVA')
+            .map((e) => {
+              const activo = filtroEstado === e;
+              const n = e === 'TODAS' ? conteos?.TOTAL : conteos?.[e];
+              return (
+                <button
+                  key={e}
+                  role="radio"
+                  aria-checked={activo}
+                  data-estado-filtro={e}
+                  onClick={() => setFiltroEstado(e)}
+                  className={cn(
+                    'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors [@media(pointer:fine)]:min-h-9',
+                    activo ? 'border-transparent bg-foreground text-background' : 'border-border bg-card text-foreground hover:border-muted-foreground',
+                  )}
+                >
+                  {e !== 'TODAS' && <PuntoEstado estado={e} />}
+                  {e === 'TODAS' ? 'Todas' : ETIQUETA_ESTADO[e]}
+                  <span className={cn('tabular-nums', activo ? 'text-background/70' : 'text-muted-foreground')}>{n ?? '—'}</span>
+                </button>
+              );
+            })}
+        </div>
+        {filtroEstado !== 'TODAS' && (
+          <p className="text-[12.5px] text-muted-foreground text-pretty">
+            <strong className="font-semibold text-foreground">{ETIQUETA_ESTADO[filtroEstado]}:</strong> {DEFINICION_ESTADO[filtroEstado]}
+          </p>
+        )}
+      </div>
+      )}
+
+      {/* ── Buscar y filtrar ─────────────────────────────────────────────────── */}
+      {/* En el móvil, lo primero es buscar: los filtros van plegados detrás de un
+          botón que dice cuántos hay puestos. En pantallas grandes, en la misma
+          fila; ordenar ahí es pinchar en la cabecera de la columna. */}
+      <div data-barra-filtros className="flex flex-wrap items-center gap-2">
+        {campoBuscar}
+
+        <button
+          type="button"
+          onClick={() => setFiltrosAbiertos((v) => !v)}
+          aria-expanded={filtrosAbiertos}
+          className={cn(
+            'inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-[13.5px] font-medium sm:hidden',
+            nFiltrosPuestos > 0 ? 'border-foreground bg-card text-foreground' : 'border-border bg-card text-foreground',
+          )}
+        >
+          <SlidersHorizontal size={16} aria-hidden />
+          Filtros
+          {nFiltrosPuestos > 0 && (
+            <span className="rounded-full bg-foreground px-1.5 text-[11.5px] tabular-nums text-background">{nFiltrosPuestos}</span>
+          )}
+        </button>
+
+        {/* Con los filtros nuevos (P2.8) el grupo se «disuelve» en la fila del
+            buscador en pantallas anchas: si no, la barra pasaba a tres filas. */}
+        <div className={cn('basis-full flex-wrap items-center gap-2', filtrosNuevos ? 'sm:contents' : 'sm:flex sm:basis-auto', filtrosAbiertos ? 'flex' : 'hidden')}>
+          {selectores}
+          {/* Ordenar: en la tabla, también desde la cabecera de cada columna; «Clase fija»
+              no tiene columna propia, así que este selector se ve en todas las pantallas. */}
+          <div className="flex shrink-0 items-center gap-1">
+            <SelectFiltro
+              etiqueta="Orden"
+              valor={sortKey}
+              onCambiar={(v) => setSortKey(v as SortKey)}
+              opciones={SORT_OPTIONS.map((o) => ({ valor: o.key, texto: o.label }))}
+            />
+            <button
+              onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+              className="flex size-10 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted [@media(pointer:fine)]:size-9"
+              aria-label={sortDir === 'asc' ? 'Orden ascendente: cambiar a descendente' : 'Orden descendente: cambiar a ascendente'}
+            >
+              {sortDir === 'asc' ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+          </div>
+
+          {/* Seguridad (auditoría PR #1276): crear/editar/borrar un segmento es
+              escritura sobre una audiencia compartida del estudio, mismo
+              criterio de rol que el resto de esta pantalla — gestionaClientas,
+              no solo "puede ver /clientas" (INSTRUCTOR llega aquí pero no
+              gestiona). La RLS de segmentos_clientes también exige rol
+              explícito (migr 20260820130000), este gate es defensa en
+              profundidad, no la cerradura real. */}
+          {segmentos}
+          {segmentoAplicado && (
+            <button
+              type="button"
+              onClick={() => { setSegmentoAplicado(null); setSelected(new Set()); }}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl border border-transparent bg-foreground px-3 text-[12.5px] font-medium text-background [@media(pointer:fine)]:min-h-9"
+            >
+              {segmentoAplicado.nombre} <X size={13} aria-label="Quitar vista" />
+            </button>
+          )}
+          {hayFiltrosActivos && (
+            <button
+              type="button"
+              onClick={limpiarFiltros}
+              className="min-h-10 shrink-0 rounded-xl px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground [@media(pointer:fine)]:min-h-9"
+            >
+              Quitar filtros
+            </button>
+          )}
+          {/* Cambia la vista, no filtra: al final y a la derecha. Con una clienta
+              abierta al lado la lista es la compacta, sin columnas. */}
+          {filtrosNuevos && !panelAbierto && (
+            <div className="hidden md:ml-auto md:block">
+              <SelectorColumnas elegidas={columnasElegidas} onCambiar={cambiarColumnas} />
+            </div>
+          )}
+        </div>
+      </div>
+      {/* Qué significa cada filtro nuevo elegido, como la línea de los chips de
+          estado. En el móvil, dentro de «Filtros»: abierta encima de la lista no
+          dejaba ver ninguna clienta. */}
+      {definicionesNuevas.length > 0 && (
+        <ul className={cn('-mt-1 max-w-[75ch] space-y-0.5 text-[12.5px] text-muted-foreground text-pretty', !filtrosAbiertos && 'hidden sm:block')} data-testid="definiciones-filtros">
+          {definicionesNuevas.map((d) => (
+            <li key={d.titulo}><strong className="font-semibold text-foreground">{d.titulo}:</strong> {d.texto}</li>
+          ))}
+        </ul>
+      )}
+
+      {/* Cuántas salen y, en el móvil, el modo de elegir varias. */}
+      {lista.length > 0 && (
+        <div className="-mt-1 flex items-center justify-between gap-2 md:hidden">
+          <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
+            {lista.length === 1 ? '1 cliente' : `${lista.length} clientes`}
+          </p>
+          {gestionaClientas && (
+            <button
+              onClick={() => { setSeleccionando((v) => !v); if (seleccionando) setSelected(new Set()); }}
+              className="min-h-10 rounded-lg px-2 text-[13.5px] font-semibold text-foreground"
+            >
+              {seleccionando ? 'Listo' : 'Seleccionar'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ── La lista, y al lado la clienta abierta (pantallas anchas) ────────── */}
+      <div className={cn(panelAbierto && 'grid grid-cols-[minmax(320px,380px)_minmax(0,1fr)] items-start gap-4')}>
+      <div className={cn(panelNuevo ? 'rounded-t-card border border-border bg-card shadow-t-card' : 'rounded-2xl border border-border bg-card shadow-xs', columnasExtra.length > 0 && !panelAbierto ? 'overflow-x-auto' : 'overflow-hidden', panelAbierto && 'sticky top-4')}>
+        {lista.length === 0 ? (
+          // P2 (auditoría de producto): migrado a `EmptyState`, la primitiva
+          // extraída en la auditoría del 20-ago (~90 estados vacíos con 6
+          // implementaciones distintas).
+          <EmptyState
+            icono={Users}
+            titulo={faltanDatosParaFiltrar ? 'Faltan datos para este filtro' : hayFiltrosActivos ? 'Nadie cumple estos filtros' : 'Aún no hay clientes'}
+            descripcion={faltanDatosParaFiltrar
+              ? 'No se han podido cargar todas sus clases o sus planes, y sin ellos este filtro no puede decir quién lo cumple. Recarga la página o quita el filtro.'
+              : hayFiltrosActivos
+              ? 'Prueba con otros filtros, o quítalos para ver a todas.'
+              : 'Añade tu primer cliente o tráelas de tu programa anterior.'}
+            cta={hayFiltrosActivos
+              ? { label: 'Quitar filtros', onClick: limpiarFiltros }
+              : { label: 'Añadir primer cliente', icono: Plus, onClick: () => { setForm(emptyForm()); setShowForm('nueva'); } }}
+          />
+        ) : panelAbierto ? (
+          // Lista compacta junto a la ficha: nombre, plan y su aviso.
+          <ul aria-label="Clientes" className="max-h-[calc(100dvh-14rem)] divide-y divide-border overflow-y-auto">
+            {listaVisible.map((s, i) => {
+              const f = fila(s, i);
+              const activa = abierta === s.id;
+              return (
+                <li key={s.id}>
+                  <Link
+                    href={`/clientas/${s.id}`}
+                    onClick={(e) => abrirClienta(s.id, e)}
+                    aria-current={activa ? 'true' : undefined}
+                    data-fila-clienta={s.id}
+                    className={cn(
+                      'flex gap-3 px-3.5 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:bg-muted',
+                      activa && 'bg-accent shadow-[inset_3px_0_0_var(--brand)]',
+                    )}
+                  >
+                    <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13.5px] font-semibold text-foreground">{s.nombre} {s.apellidos}</span>
+                        <span className="shrink-0 text-[11.5px] text-muted-foreground">{ultimaTexto(s.id)}</span>
+                      </span>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">
+                        {f.ps.plan ? `${f.ps.plan}${f.ps.detalle ? ` · ${f.ps.detalle}` : ''}` : `Sin plan${f.ps.detalle ? ` · ${f.ps.detalle.charAt(0).toLowerCase()}${f.ps.detalle.slice(1)}` : ''}`}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
+                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            {visibles < lista.length && (
+              <li className="p-2">
+                <button onClick={() => setVisibles((v) => v + PAGE)} className="w-full rounded-lg py-2 text-[12.5px] font-semibold text-foreground hover:bg-muted">
+                  Ver {Math.min(PAGE, lista.length - visibles)} más
+                </button>
+              </li>
+            )}
+          </ul>
+        ) : (
+          <>
+          {/* Con columnas extra la tabla no aprieta las de siempre (el plan se partía
+              en cinco líneas): pide su ancho y el contenedor hace scroll lateral. */}
+          <div className="relative hidden max-w-full min-w-0 overflow-x-auto md:block">
+          <table className="w-full min-w-[640px]" style={columnasExtra.length > 0 ? { minWidth: ANCHO_TABLA_BASE + ANCHO_COLUMNA_EXTRA * columnasExtra.length } : undefined}>
+            <thead>
+              <tr className="border-b border-border text-left text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {gestionaClientas && (
+                  <th className={cn('w-11 py-3 pl-4', fijaIzq && 'sticky left-0 z-[1] bg-card')}>
+                    <CasillaTactil panelNuevo={panelNuevo}>
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={toggleSelectAll}
+                        aria-label={allSelected ? 'Quitar la selección de todas' : `Seleccionar los ${lista.length} clientes de la lista`}
+                        className="size-4 cursor-pointer rounded accent-[var(--foreground)]"
+                      />
+                    </CasillaTactil>
+                  </th>
+                )}
+                <th className={cn('py-3 pl-4 pr-3', fijaIzq && cn('sticky z-[1] bg-card', gestionaClientas ? 'left-11' : 'left-0'))}>
+                  <button onClick={() => toggleSort('nombre')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
+                    Cliente <SortIcon active={sortKey === 'nombre'} dir={sortDir} />
+                  </button>
+                </th>
+                <th className="py-3 pr-3">Estado</th>
+                <th className="py-3 pr-3">
+                  <button onClick={() => toggleSort('sesiones_restantes')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
+                    Plan y saldo <SortIcon active={sortKey === 'sesiones_restantes'} dir={sortDir} />
+                  </button>
+                </th>
+                <th className="hidden py-3 pr-3 lg:table-cell">
+                  <button onClick={() => toggleSort('ultima_visita')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
+                    Última clase <SortIcon active={sortKey === 'ultima_visita'} dir={sortDir} />
+                  </button>
+                </th>
+                <th className="py-3 pr-3">Aviso</th>
+                {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
+                  <th key={c.id} className={cn('whitespace-nowrap py-3 pr-3', c.id === 'frecuencia' && 'text-right')} data-columna-extra={c.id}>
+                    {c.id === 'desde' ? (
+                      <button onClick={() => toggleSort('fecha_registro')} className="zona-tactil inline-flex items-center uppercase hover:text-foreground">
+                        {c.titulo} <SortIcon active={sortKey === 'fecha_registro'} dir={sortDir} />
+                      </button>
+                    ) : c.titulo}
+                  </th>
+                ))}
+                <th className="w-12 py-3 pr-3"><span className="sr-only">Editar</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {listaVisible.map((s, i) => {
+                const f = fila(s, i);
+                const isSelected = selected.has(s.id);
+                const proxima = proximaTexto(s.id);
+                return (
+                  <tr
+                    key={s.id}
+                    onClick={(e) => abrirClienta(s.id, e)}
+                    data-fila-clienta={s.id}
+                    className={cn('group cursor-pointer transition-colors', fijaIzq ? 'hover:bg-muted' : 'hover:bg-muted/60', isSelected && 'bg-accent')}
+                  >
+                    {gestionaClientas && (
+                      <td className={cn('py-3 pl-4', fijaIzq && cn('sticky left-0 z-[1]', fondoFija(isSelected)))} onClick={(e) => e.stopPropagation()}>
+                        <CasillaTactil panelNuevo={panelNuevo}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelect(s.id)}
+                            aria-label={`Seleccionar a ${s.nombre} ${s.apellidos}`}
+                            className="size-4 cursor-pointer rounded accent-[var(--foreground)]"
+                          />
+                        </CasillaTactil>
+                      </td>
+                    )}
+                    <td className={cn('py-3 pl-4 pr-3', fijaIzq && cn('sticky z-[1]', gestionaClientas ? 'left-11' : 'left-0', fondoFija(isSelected)))}>
+                      <div className="flex items-center gap-3">
+                        <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
+                            {semaforoParaMostrar.has(s.id) && (
+                              <span className="size-2 shrink-0 rounded-full" title={SEMAFORO_META[semaforoParaMostrar.get(s.id)!].label}
+                                style={{ backgroundColor: SEMAFORO_META[semaforoParaMostrar.get(s.id)!].color }} />
+                            )}
+                            {/* Enlace de verdad: ⌘-clic la abre en otra pestaña. */}
+                            <Link href={`/clientas/${s.id}`} onClick={(e) => { e.stopPropagation(); abrirClienta(s.id, e); }} className="truncate hover:underline underline-offset-2">
+                              {s.nombre} {s.apellidos}
+                            </Link>
+                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                            {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
+                              <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
+                            )}
+                          </p>
+                          <p className="truncate text-[12.5px] text-muted-foreground">{contactoBajoElNombre(s)}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 pr-3">
+                      {f.estado ? (
+                        <>
+                          <PastillaEstado estado={f.estado.estado} />
+                          {hoyISO && textoDesde(f.estado, hoyTxt, { baja: bajasAbiertas.get(s.id) }) && (
+                            <span className="mt-0.5 block text-[12px] text-muted-foreground">{textoDesde(f.estado, hoyTxt, { baja: bajasAbiertas.get(s.id) })}</span>
+                          )}
+                        </>
+                      ) : <span className="text-[12px] text-muted-foreground">—</span>}
+                    </td>
+                    <td className="py-3 pr-3">
+                      {f.ps.plan ? (
+                        <>
+                          <span className="block text-[13.5px] text-foreground">{f.ps.plan}</span>
+                          {f.ps.detalle && <span className="block text-[12.5px]" style={{ color: f.ps.color }}>{f.ps.detalle}</span>}
+                        </>
+                      ) : (
+                        <>
+                          <span className="block text-[13px] text-muted-foreground">Sin plan</span>
+                          {f.ps.detalle && <span className="block text-[12.5px] text-muted-foreground">{f.ps.detalle}</span>}
+                        </>
+                      )}
+                    </td>
+                    <td className="hidden py-3 pr-3 lg:table-cell">
+                      <span className="block text-[13px] text-foreground">{ultimaTexto(s.id)}</span>
+                      {proxima && <span className="block text-[12.5px] text-muted-foreground">Próxima: {proxima}</span>}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span className="flex flex-wrap gap-1">
+                        {f.aviso && <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} />}
+                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} />}
+                        {mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} />}
+                      </span>
+                    </td>
+                    {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
+                      <td key={c.id} className={cn('whitespace-nowrap py-3 pr-3 text-[13px] text-foreground', c.id === 'frecuencia' && 'text-right')}>
+                        {celdaExtra(c.id, s)}
+                      </td>
+                    ))}
+                    <td className="py-3 pr-3" onClick={(e) => e.stopPropagation()}>
+                      {gestionaClientas && (
+                        <button
+                          onClick={(e) => openEdit(s, e)}
+                          className="zona-tactil rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100"
+                          aria-label={`Editar a ${s.nombre} ${s.apellidos}`}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          </div>
+
+          {/* Móvil: una fila por clienta, con su plan y su estado o su aviso. */}
+          <ul aria-label="Clientes" className="divide-y divide-border md:hidden">
+            {listaVisible.map((s, i) => {
+              const f = fila(s, i);
+              const isSelected = selected.has(s.id);
+              return (
+                <li key={s.id}>
+                  <Link
+                    href={`/clientas/${s.id}`}
+                    onClick={(e) => abrirClienta(s.id, e)}
+                    aria-pressed={seleccionando ? isSelected : undefined}
+                    className={cn('flex min-h-16 items-center gap-3 px-4 py-3 active:bg-muted', isSelected && 'bg-accent')}
+                  >
+                    {seleccionando && (
+                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full border text-[12px]', isSelected ? 'border-foreground bg-foreground text-background' : 'border-input')} aria-hidden>
+                        {isSelected && <CheckCircle2 size={14} />}
+                      </span>
+                    )}
+                    <ProfileAvatar avatarId={s.avatar} nombre={s.nombre} apellidos={s.apellidos} color={avatarColor(`${s.nombre}${s.apellidos}`)} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {semaforoParaMostrar.has(s.id) && (
+                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: SEMAFORO_META[semaforoParaMostrar.get(s.id)!].color }} aria-hidden />
+                          )}
+                          <span className="truncate text-[15px] font-semibold text-foreground">{s.nombre} {s.apellidos}</span>
+                        </span>
+                        <span className="shrink-0 text-[12px] text-muted-foreground">{ultimaTexto(s.id)}</span>
+                      </span>
+                      <span className="block truncate text-[12.5px] text-muted-foreground">
+                        {f.ps.plan ? `${f.ps.plan}${f.ps.detalle ? ` · ${f.ps.detalle}` : ''}` : `Sin plan${f.ps.detalle ? ` · ${f.ps.detalle.charAt(0).toLowerCase()}${f.ps.detalle.slice(1)}` : ''}`}
+                      </span>
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
+                        {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
+                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                            {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
+                              <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
+                            )}
+                      </span>
+                    </span>
+                  </Link>
+                  {/* Fuera del enlace: un botón no puede ir dentro de él. */}
+                  {!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} className="mb-2.5 ml-[60px]" />}
+                </li>
+              );
+            })}
+          </ul>
+          </>
+        )}
+
+        {/* Pie: cuántas se ven y «ver más» (P0-34: no montar miles de filas). */}
+        {lista.length > 0 && !panelAbierto && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+            <p className="text-[12.5px] text-muted-foreground">
+              Mostrando {listaVisible.length} de {lista.length}
+              {lista.length !== socios.length ? ` (de ${socios.length})` : ''} clientes
+            </p>
+            {visibles < lista.length && (
+              <button
+                onClick={() => setVisibles((v) => v + PAGE)}
+                className="min-h-9 rounded-lg px-3 text-[13px] font-semibold text-foreground hover:bg-muted"
+              >
+                Ver {Math.min(PAGE, lista.length - visibles)} más
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {panelAbierto && abierta && (
+        <section aria-label="Ficha del cliente" className="min-w-0">
+          <div className="mb-2 flex items-center justify-end gap-3 text-[13px] font-medium text-foreground">
+            <span className="hidden text-[12px] text-muted-foreground xl:inline">↑ ↓ para moverte · Esc cierra</span>
+            <Link href={`/clientas/${abierta}`} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 hover:bg-muted">
+              Abrir en página completa <ArrowUpRight size={14} aria-hidden />
+            </Link>
+            <button onClick={() => setAbierta(null)} aria-label="Cerrar la ficha" className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
+              <X size={17} />
+            </button>
+          </div>
+          <FichaClienta key={abierta} id={abierta} modo="panel" />
+        </section>
+      )}
+      </div>
+
+      {/* Panel nuevo: cómo crece el estudio, la misma gráfica que la home. Debajo
+          de la lista, que es a lo que se viene aquí; con una clienta abierta al
+          lado, no (esa vista es para ir de una en una). */}
+      {panelNuevo && hoyISO && !panelAbierto && (
+        <GraficaAltas socios={socios} hoy={hoyISO} href={null} />
+      )}
+      </>
+      )}
+
+      {/* ── Barra de lo seleccionado: flota abajo, sin tapar la última fila ─── */}
+      {/* Lo de todos los días a la vista (etiqueta, acceso, exportar); lo que
+          toca planes o consentimientos, en «Más». */}
+      {vista === 'clientas' && selected.size > 0 && (
+        // En el móvil, por encima de la barra de navegación de abajo (56 px + zona segura).
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(env(safe-area-inset-bottom,0px)+64px)] lg:pb-[calc(env(safe-area-inset-bottom,0px)+12px)] lg:pl-[var(--sidebar-w)]">
+          <div role="toolbar" data-barra-seleccion aria-label="Acciones con las seleccionadas" className="pointer-events-auto flex w-full max-w-xl items-center gap-1 rounded-2xl bg-sidebar px-2 py-2 text-sidebar-foreground shadow-xl md:w-auto md:max-w-none md:px-3">
+            <strong className="shrink-0 px-2 text-[13px] font-semibold tabular-nums">
+              {selected.size}<span className="hidden md:inline"> seleccionada{selected.size !== 1 ? 's' : ''}</span>
+            </strong>
+            <span className="mx-1 hidden h-5 w-px bg-sidebar-foreground/25 md:block" aria-hidden />
+            <div className="flex flex-1 items-center justify-around gap-1 md:flex-none md:justify-start">
+              {gestionaClientas && (
+                <AccionBloque icono={Tag} onClick={() => { setResultadoEtiqueta(null); setEtiquetaBloque(''); setShowEtiqueta(true); }}>Etiqueta</AccionBloque>
+              )}
+              {gestionaClientas && (
+                <AccionBloque icono={Mail} onClick={() => { setResultadoAcceso(null); setShowAcceso(true); }}><span className="md:hidden">Acceso</span><span className="hidden md:inline">Acceso a la app</span></AccionBloque>
+              )}
+              {gestionaClientas && (
+                <AccionBloque icono={Download} onClick={exportarSeleccionadas}>Exportar</AccionBloque>
+              )}
+              {accionesBloqueMas.length > 0 && (
+                <MenuAcciones
+                  arriba
+                  etiqueta="Más acciones con las seleccionadas"
+                  acciones={accionesBloqueMas}
+                  claseBoton="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 text-[11.5px] font-medium text-sidebar-foreground/90 transition-colors hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground md:min-h-9 md:flex-row md:gap-1.5 md:text-[13px]"
+                  boton={<><MoreHorizontal size={16} aria-hidden />Más</>}
+                />
+              )}
+            </div>
+            <button
+              onClick={() => { setSelected(new Set()); setSeleccionando(false); }}
+              aria-label="Quitar la selección"
+              className="ml-auto shrink-0 rounded-lg p-2 text-sidebar-foreground/80 hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {ventanas}
     </div>
   );
 }

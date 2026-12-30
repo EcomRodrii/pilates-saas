@@ -25,6 +25,9 @@ import { SEGMENTOS_AUDIENCIA, resolverDestinatariasCampana } from '@/lib/marketi
 import { fetchNotificaciones, accionNotificacion, type NotifItem, type AmbitoNotif } from '@/lib/notifications/client';
 import { ConversacionesTab } from '@/components/mensajeria/conversaciones-tab';
 import { ComunidadFeed } from '@/components/comunidad/comunidad-feed';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Boton, Campo, Chips, Pantalla, RenglonSelector, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { AvisosMovil, CabeceraMensajeria, type PonerCabecera } from '@/components/mensajeria/mensajeria-movil';
 
 // Misma fuente que la campana del topbar (components/notifications/notification-bell.tsx):
 // tabla `notification` vía /api/notifications, ámbito `staff`. Antes esta
@@ -79,6 +82,7 @@ const PRIORIDAD_ICON = {
 
 function Compositor({ socios }: { socios: SocioParaBroadcast[] }) {
   const uid = useId();
+  const movil = usePanelMovil();
   // ⚠️ Esta pantalla mandaba los emails UNO A UNO desde el navegador
   // (`mapLimit(8)` sobre `/api/emails/send`) — sin filtro de consentimiento de
   // marketing, sin enlace de baja y sin quedar registrado en ninguna parte.
@@ -216,6 +220,62 @@ function Compositor({ socios }: { socios: SocioParaBroadcast[] }) {
     setEtapaSel('');
     setEtiquetaSel('');
     setPersonaSel('');
+  }
+
+  if (movil) {
+    if (resultado) {
+      return (
+        <Vacio
+          titulo={resultado.enCola ? `Saliendo hacia ${resultado.ok} cliente${resultado.ok !== 1 ? 's' : ''}` : resultado.ok > 0 ? 'Enviado' : 'No se pudo enviar'}
+          accion={<Boton onClick={reset}>Escribir otro mensaje</Boton>}
+        >
+          {resultado.enCola
+            ? 'Se está enviando desde el servidor: puedes cerrar esta pantalla. Quien no haya dado su consentimiento de marketing queda fuera, así que el número final puede ser menor.'
+            : resultado.fallidos > 0 && 'No hemos podido enviarlo. Inténtalo de nuevo en unos minutos; si sigue fallando, escríbenos a soporte@tentare.app.'}
+        </Vacio>
+      );
+    }
+    const deQue = {
+      todos: 'Un grupo de clientes', etapa: 'Por estado',
+      ...(etiquetasDisponibles.length > 0 ? { etiqueta: 'Por etiqueta' } : {}), ...(canal === 'EMAIL' ? { persona: 'Una persona' } : {}),
+    };
+    return (
+      <>
+        <Chips
+          etiqueta="Cómo se lo mandas" activo={canal} chips={[{ id: 'EMAIL', texto: 'Email' }, { id: 'WHATSAPP', texto: 'WhatsApp' }]}
+          alElegir={(c) => { setCanal(c as TipoCampana); if (c === 'WHATSAPP') setModo((m) => (m === 'persona' ? 'todos' : m)); }}
+        />
+        {canal === 'WHATSAPP' && (
+          <p className="mv-texto-largo">
+            Solo llega a quien tenga teléfono guardado. Necesitas tu número de WhatsApp conectado en{' '}
+            <Link href="/configuracion?tab=conexiones#integracion-whatsapp" className="underline underline-offset-2">Configuración</Link>.
+          </p>
+        )}
+        <Tarjeta rayas etiqueta="A quién">
+          <RenglonSelector texto="A quién" valor={modo} alCambiar={(v) => setModo(v as ModoDestinatario)} opciones={Object.entries(deQue).map(([valor, texto]) => ({ valor, texto }))} />
+          {modo === 'todos' && <RenglonSelector texto="Grupo" valor={segmentoSel} alCambiar={(v) => setSegmentoSel(v as DestinatariosCampana)} opciones={SEGMENTOS_AUDIENCIA.map((x) => ({ valor: x.id, texto: x.etiqueta }))} />}
+          {modo === 'etapa' && <RenglonSelector texto="Estado" vacio="Elige un estado" valor={etapaSel} alCambiar={(v) => setEtapaSel(v as EstadoClienta | '')} opciones={ESTADOS_CLIENTA.map((e) => ({ valor: e, texto: `${ETIQUETA_ESTADO[e]}${conteos ? ` (${conteos[e]})` : ''}` }))} />}
+          {modo === 'etiqueta' && <RenglonSelector texto="Etiqueta" vacio="Elige una etiqueta" valor={etiquetaSel} alCambiar={setEtiquetaSel} opciones={etiquetasDisponibles.map((t) => ({ valor: t, texto: `${t} (${socios.filter((s) => (s.tags ?? []).includes(t)).length})` }))} />}
+          {modo === 'persona' && <RenglonSelector texto="Cliente" vacio="Elige un cliente" valor={personaSel} alCambiar={setPersonaSel} opciones={socios.map((s) => ({ valor: s.id, texto: `${s.nombre} ${s.apellidos}` }))} />}
+        </Tarjeta>
+        <p className="mv-texto-largo">
+          {modo === 'todos' && <>{SEGMENTOS_AUDIENCIA.find((s) => s.id === segmentoSel)?.descripcion}. </>}
+          {destinatarias.length === 0
+            ? 'Nadie coincide con este filtro todavía.'
+            : esUnaPersona
+              ? `Se lo mandas solo a ${destinatarias[0].nombre}.`
+              : `Llega a ${destinatarias.length} cliente${destinatarias.length === 1 ? '' : 's'}${canal === 'WHATSAPP' ? ' con teléfono' : ''}, menos las que no hayan dado su consentimiento de marketing.`}
+        </p>
+        {canal === 'EMAIL' && <Campo etiqueta="Asunto"><input value={asunto} onChange={(e) => setAsunto(e.target.value)} placeholder="Ej. Nuevo horario de verano" /></Campo>}
+        <Campo etiqueta="Mensaje" ayuda={esUnaPersona ? 'Aviso directo a un cliente, por email.' : 'Sale como campaña: lleva enlace de baja y no se manda a quien no haya dado su consentimiento.'}>
+          <textarea value={mensaje} onChange={(e) => setMensaje(e.target.value)} rows={6} placeholder="Escribe el mensaje que recibirán tus clientes..." />
+        </Campo>
+        {error && <p role="alert" className="mv-texto-largo mv-mal">{error}</p>}
+        <Boton tono="negro" onClick={enviar} disabled={enviando || faltaAsunto || !mensaje.trim() || destinatarias.length === 0}>
+          {enviando ? 'Enviando…' : esUnaPersona ? 'Enviar mensaje' : `Enviar a ${destinatarias.length}`}
+        </Boton>
+      </>
+    );
   }
 
   if (resultado) {
@@ -500,12 +560,45 @@ export default function Mensajeria() {
     enviar: { tono: 'verde', texto: 'Un mensaje a un cliente o a un grupo, por email o WhatsApp' },
   } as Record<Tab, { tono: Tono; texto: string }>;
 
-  return (
-    <div data-tour="mensajeria-vista" className="space-y-6">
+  const deLaUrl = (
+    <>
       <Suspense fallback={null}><ConversacionDeLaUrl onPedida={abrirPedida} /></Suspense>
       <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = (v ?? 'notificaciones') as Tab; if ((t !== 'enviar' || escribeAClientas) && ['notificaciones', 'comunidad', 'conversaciones', 'enviar'].includes(t)) { setTab(t); setBusqueda(''); setPedida(null); } }} /></Suspense>
+    </>
+  );
+  const movil = usePanelMovil();
+  if (movil) {
+    const irA = (t: Tab) => { setTab(t); setBusqueda(''); setPedida(null); };
+    const cabecera: PonerCabecera = (botones) => (
+      <CabeceraMensajeria
+        titulo={TABS.find((t) => t.id === tab)?.label ?? 'Mensajería'} vista={tab}
+        vistas={TABS.map((t) => ({ id: t.id, texto: t.label, n: t.count, alElegir: () => irA(t.id) }))}
+        {...botones}
+        acciones={[...(botones.acciones ?? []), ...(escribeAClientas && tab !== 'enviar' ? [{ texto: 'Enviar un mensaje', icono: Send, alElegir: () => irA('enviar') }] : [])]}
+      />
+    );
+    return (
+      <Pantalla data-tour="mensajeria-vista">
+        {deLaUrl}
+        {tab === 'notificaciones' && (
+          <>
+            {cabecera({})}
+            <AvisosMovil avisos={notifFiltradas} sinLeer={noLeidas} busqueda={busqueda} onBuscar={setBusqueda} onLeer={(n) => void marcarLeida(n)} onLeerTodas={() => void marcarTodasLeidas()} cuando={timeAgo} />
+          </>
+        )}
+        {tab === 'comunidad' && <ComunidadFeed cabeceraMovil={cabecera} />}
+        {tab === 'conversaciones' && <ConversacionesTab conversacionPedida={pedida} cabeceraMovil={cabecera} />}
+        {tab === 'enviar' && escribeAClientas && <>{cabecera({})}<Compositor socios={socios} /></>}
+      </Pantalla>
+    );
+  }
+
+  return (
+    <div data-tour="mensajeria-vista" className="space-y-6">
+      {deLaUrl}
       <PageHeader
         title="Mensajería"
+        cuentas={{ '/mensajeria?tab=notificaciones': noLeidas }}
         description="Notificaciones, comunidad y conversaciones con tus clientes"
         actions={
           <>

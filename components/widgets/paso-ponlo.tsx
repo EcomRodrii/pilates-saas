@@ -39,7 +39,7 @@ import type { MostrarToast } from '@/components/ui/toast';
 export function PasoPonlo({
   entrada, metodo, plataforma, receta, estudio, origen, copiado, desfase, estiloSinAplicar, estiloAplicado, onCopiado, onMetodo, cambiar,
   proximasClases, dominiosAutorizados, dominios, verDominios, showToast, preparando = false,
-  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo,
+  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo, soloCopiar = false, antesDeLosPasos, onCrear,
 }: {
   entrada: EntradaIntegracion;
   metodo: MetodoIntegracion;
@@ -98,6 +98,12 @@ export function PasoPonlo({
   colores?: ReactNode;
   /** v2: «¿No es WordPress? Cambiar», que lleva a donde se pregunta su web. */
   onCambiarWeb?: () => void;
+  /** Una sola pantalla: a la vista, el botón de copiar; el código y los pasos, plegados. */
+  soloCopiar?: boolean;
+  /** Con `soloCopiar`: la pregunta de con qué está hecha su web, dentro del pliegue. */
+  antesDeLosPasos?: ReactNode;
+  /** Aún no tiene código por id: el botón lo crea (escribe) antes de ofrecer copiarlo. */
+  onCrear?: () => void;
 }) {
   const v2 = variante === 'v2';
   const w = entrada.widget;
@@ -131,8 +137,10 @@ export function PasoPonlo({
     if (!(await copiarAlPortapapeles(copiable))) {
       // Decir «copiado» y que no lo esté es peor que decir que no: se iría a
       // su web a pegar nada y daría por roto el widget.
+      const pliegue = bloqueCodigo.current?.closest('details');
+      if (pliegue) pliegue.open = true;
       bloqueCodigo.current?.scrollIntoView({ block: 'nearest' });
-      showToast(`No se ha podido copiar. Selecciona ${esEnlace ? 'el enlace' : 'el código'} de arriba y cópialo a mano.`, { variant: 'error' });
+      showToast(`No se ha podido copiar. Selecciona ${esEnlace ? 'el enlace' : 'el código'} ${soloCopiar ? 'que se ve' : 'de arriba'} y cópialo a mano.`, { variant: 'error' });
       return;
     }
     onCopiado(firma);
@@ -219,79 +227,20 @@ export function PasoPonlo({
     </div>
   );
 
-  return (
-    <div className="space-y-4">
-      <Tarjeta
-        titulo={falta ? 'Te falta un dato' : yaPegado ? 'Ya lo tienes en tu web' : plataforma === 'sinweb' ? 'Ya está. Ahora compártelo' : 'Ya está. Ahora ponlo en tu web'}
-        subtitulo={`${w.respuesta} · ${forma.toLowerCase()}${plataforma ? ` · ${nombrePlataforma(plataforma)}` : ''}`}
-      >
-        {estiloSinAplicar && (
-          <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
-            <AlertCircle size={15} aria-hidden className="mt-0.5 shrink-0 text-warning" />
-            <span className="min-w-0">{textosPublicar.estiloSinAplicar}</span>
-          </p>
-        )}
-        {falta ? (
-          <div className="space-y-3 rounded-xl bg-muted/60 px-3.5 py-3">
-            <p role="status" className="text-[13px] font-medium text-foreground">{falta}</p>
-            {w.contenido.includes('sesion') && !c.sesion && <SelectorClase c={c} cambiar={cambiar} proximas={proximasClases} />}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {avisoSolo && (
-              <div role="note" data-aviso-solo-horario={avisoSolo.modo} className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
-                <AlertCircle size={15} aria-hidden className="mt-0.5 shrink-0 text-warning" />
-                <div className="min-w-0">
-                  <p>{avisoSolo.texto}</p>
-                  {avisoSolo.accion?.hace === 'activar-solo-horario' && onActivarSolo && (
-                    <button type="button" onClick={onActivarSolo} className="min-h-11 font-semibold underline underline-offset-2 hover:no-underline [@media(pointer:fine)]:min-h-8">
-                      {avisoSolo.accion.texto}
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-            {codigoAntiguo && (
-              <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
-                <Info size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
-                <span className="min-w-0">
-                  Tu web tiene {esEnlace ? 'un enlace' : 'un código'} de antes: si cambias qué enseña, tendrás que pegarlo otra vez. Cópialo aquí y pégalo en lugar del anterior una sola vez; desde entonces, esos cambios llegarán con «{textosPublicar.boton}».
-                  {botonDeAntes && ' Con este, el botón que abre la ventana también seguirá el estilo de tus widgets.'}
-                </span>
-              </p>
-            )}
-            {/* A la vista y encima del botón: se copiaba sin saber qué. */}
-            <div ref={bloqueCodigo} onCopy={alCopiarAMano} className="overflow-hidden rounded-xl border border-border">
-              <p className="flex items-center gap-2 border-b border-border px-3.5 py-2.5 text-[13px] font-medium text-foreground">
-                <Code2 size={15} aria-hidden className="text-muted-foreground" />
-                {esEnlace ? 'El enlace que vas a copiar' : 'El código que vas a copiar'}
-              </p>
-              <div className="bg-[#1B1D19] text-[#E9E6DD]">
-                <CodigoResaltado codigo={copiable} lenguaje={esEnlace ? 'url' : generado.lenguaje} />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void copiar()}
-              disabled={preparando}
-              className={cn(yaPegado ? btnSecondary : btnPrimary, 'min-h-12 w-full justify-center text-[14.5px] font-semibold [@media(pointer:fine)]:min-h-12')}
-            >
-              {preparando ? <Loader2 size={17} className="animate-spin" aria-hidden /> : recienCopiado === 'codigo' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
-              {preparando ? 'Preparando tu código…' : etiquetaCopiar}
-            </button>
-            <p className="text-center text-[12px] text-muted-foreground">
-              {copiado && !desfase ? `Lo copiaste aquí el ${fechaCorta(copiado.en)}.` : !copiado ? 'Aún no lo has copiado desde aquí.' : 'Lo que copiaste antes ya no es lo de ahora.'}
-              {yaPegado && ` No hace falta pegarlo otra vez: lo que enseña llega con «${textosPublicar.boton}».`}
-            </p>
-            {botonDeAntes && !codigoAntiguo && (
-              <p className="text-center text-[12px] leading-relaxed text-muted-foreground">
-                El botón que ya tienes pegado es de un código anterior y no cambia con el estilo de tus widgets. Si copias este y lo pegas en lugar del de antes, cambiará solo.
-              </p>
-            )}
-            <span className="sr-only" role="status" aria-live="polite">{recienCopiado === 'codigo' ? 'Copiado al portapapeles' : ''}</span>
-          </div>
-        )}
+  const bloque = (
+    <div ref={bloqueCodigo} onCopy={alCopiarAMano} className="overflow-hidden rounded-xl border border-border">
+      <p className="flex items-center gap-2 border-b border-border px-3.5 py-2.5 text-[13px] font-medium text-foreground">
+        <Code2 size={15} aria-hidden className="text-muted-foreground" />
+        {esEnlace ? 'El enlace que vas a copiar' : 'El código que vas a copiar'}
+      </p>
+      <div className="bg-[#1B1D19] text-[#E9E6DD]">
+        <CodigoResaltado codigo={copiable} lenguaje={esEnlace ? 'url' : generado.lenguaje} />
+      </div>
+    </div>
+  );
 
+  const comoPegarlo = (
+    <>
         {!falta && (agencia ? (
           <div className="rounded-xl border border-border p-3.5">
             <h4 className="mb-2 text-[13.5px] font-semibold text-foreground">Mándaselo a quien te lleva la web</h4>
@@ -339,22 +288,103 @@ export function PasoPonlo({
             pegar={alPegarOtraVez(metodo, porId)}
           />
         )}
+    </>
+  );
+
+  const paraQuienHaceLaWeb = (
+    <ParaQuienHaceLaWeb
+      entrada={entrada}
+      metodo={metodo}
+      receta={receta}
+      falta={falta}
+      cambiar={cambiar}
+      onMetodo={onMetodo}
+      dominios={dominios}
+      verDominios={!!verDominios}
+      botonPropio={botonPropio}
+      onCopiarReact={() => void copiarReact()}
+      reactCopiado={recienCopiado === 'react'}
+      colores={colores}
+    />
+  );
+
+  return (
+    <div className="space-y-4">
+      <Tarjeta
+        titulo={falta ? 'Te falta un dato' : yaPegado ? 'Ya lo tienes en tu web' : soloCopiar ? 'Cópialo' : plataforma === 'sinweb' ? 'Ya está. Ahora compártelo' : 'Ya está. Ahora ponlo en tu web'}
+        subtitulo={`${w.respuesta} · ${forma.toLowerCase()}${plataforma ? ` · ${nombrePlataforma(plataforma)}` : ''}`}
+      >
+        {estiloSinAplicar && (
+          <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
+            <AlertCircle size={15} aria-hidden className="mt-0.5 shrink-0 text-warning" />
+            <span className="min-w-0">{textosPublicar.estiloSinAplicar}</span>
+          </p>
+        )}
+        {falta ? (
+          <div className="space-y-3 rounded-xl bg-muted/60 px-3.5 py-3">
+            <p role="status" className="text-[13px] font-medium text-foreground">{falta}</p>
+            {w.contenido.includes('sesion') && !c.sesion && <SelectorClase c={c} cambiar={cambiar} proximas={proximasClases} />}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {avisoSolo && (
+              <div role="note" data-aviso-solo-horario={avisoSolo.modo} className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
+                <AlertCircle size={15} aria-hidden className="mt-0.5 shrink-0 text-warning" />
+                <div className="min-w-0">
+                  <p>{avisoSolo.texto}</p>
+                  {avisoSolo.accion?.hace === 'activar-solo-horario' && onActivarSolo && (
+                    <button type="button" onClick={onActivarSolo} className="min-h-11 font-semibold underline underline-offset-2 hover:no-underline [@media(pointer:fine)]:min-h-8">
+                      {avisoSolo.accion.texto}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {codigoAntiguo && (
+              <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[12.5px] leading-relaxed text-foreground">
+                <Info size={15} aria-hidden className="mt-0.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0">
+                  Tu web tiene {esEnlace ? 'un enlace' : 'un código'} de antes: si cambias qué enseña, tendrás que pegarlo otra vez. Cópialo aquí y pégalo en lugar del anterior una sola vez; desde entonces, esos cambios llegarán con «{textosPublicar.boton}».
+                  {botonDeAntes && ' Con este, el botón que abre la ventana también seguirá el estilo de tus widgets.'}
+                </span>
+              </p>
+            )}
+            {!soloCopiar && bloque}
+            <button
+              type="button"
+              onClick={() => (onCrear ? onCrear() : void copiar())}
+              disabled={preparando}
+              className={cn(yaPegado ? btnSecondary : btnPrimary, 'min-h-12 w-full justify-center text-[14.5px] font-semibold [@media(pointer:fine)]:min-h-12')}
+            >
+              {preparando ? <Loader2 size={17} className="animate-spin" aria-hidden /> : recienCopiado === 'codigo' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+              {preparando ? 'Preparando tu código…' : onCrear ? (esEnlace ? 'Crear mi enlace' : 'Crear mi código') : etiquetaCopiar}
+            </button>
+            <p className="text-center text-[12px] text-muted-foreground">
+              {copiado && !desfase ? `Lo copiaste aquí el ${fechaCorta(copiado.en)}.` : !copiado ? 'Aún no lo has copiado desde aquí.' : 'Lo que copiaste antes ya no es lo de ahora.'}
+              {yaPegado && ` No hace falta pegarlo otra vez: lo que enseña llega con «${textosPublicar.boton}».`}
+            </p>
+            {botonDeAntes && !codigoAntiguo && (
+              <p className="text-center text-[12px] leading-relaxed text-muted-foreground">
+                El botón que ya tienes pegado es de un código anterior y no cambia con el estilo de tus widgets. Si copias este y lo pegas en lugar del de antes, cambiará solo.
+              </p>
+            )}
+            <span className="sr-only" role="status" aria-live="polite">{recienCopiado === 'codigo' ? 'Copiado al portapapeles' : ''}</span>
+          </div>
+        )}
+
+        {!soloCopiar && comoPegarlo}
       </Tarjeta>
 
-      <ParaQuienHaceLaWeb
-        entrada={entrada}
-        metodo={metodo}
-        receta={receta}
-        falta={falta}
-        cambiar={cambiar}
-        onMetodo={onMetodo}
-        dominios={dominios}
-        verDominios={!!verDominios}
-        botonPropio={botonPropio}
-        onCopiarReact={() => void copiarReact()}
-        reactCopiado={recienCopiado === 'react'}
-        colores={colores}
-      />
+      {soloCopiar ? (
+        <Plegable titulo="Ver el código y cómo pegarlo" abierto={!!verDominios}>
+          <div className="space-y-4">
+            {antesDeLosPasos}
+            {!falta && bloque}
+            {comoPegarlo}
+            {paraQuienHaceLaWeb}
+          </div>
+        </Plegable>
+      ) : paraQuienHaceLaWeb}
     </div>
   );
 }

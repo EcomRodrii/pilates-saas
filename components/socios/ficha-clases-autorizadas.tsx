@@ -14,6 +14,8 @@
 import type { MostrarToast } from '@/components/ui/toast';
 import { useEffect, useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Tarjeta } from '@/components/movil/piezas';
 import { dbListAutorizadosDeSocia, dbAutorizarTipoClase, dbDesautorizarTipoClase } from '@/lib/supabase-data';
 import { useRol, puedeGestionarClientas } from '@/lib/permisos';
 import { ShieldCheck, Loader2 } from 'lucide-react';
@@ -23,6 +25,7 @@ export function FichaClasesAutorizadas({ socioId, studioId, onToast }: {
   studioId: string;
   onToast: MostrarToast;
 }) {
+  const movil = usePanelMovil();
   const { tiposClase } = useStudio();
   // Misma cerradura que conceder una recuperación: es una decisión de
   // mostrador. La RLS lo rechaza igual (migr 20260905011213); esto solo evita
@@ -62,6 +65,24 @@ export function FichaClasesAutorizadas({ socioId, studioId, onToast }: {
       return s;
     });
   }
+
+  if (movil) return (
+    <Apartado titulo="Clases con requisito" nota="Solo las reserva quien tú autorices. El resto, con normalidad.">
+      {autorizados === null ? <p role="status" className="mv-texto-largo">Cargando…</p> : (
+        <Tarjeta rayas>
+          {conRequisito.map(t => {
+            const ok = autorizados.has(t.id);
+            return (
+              <label key={t.id} className="mv-renglon">
+                <span data-centro><b>{t.nombre}</b><small>{ok ? 'Puede reservarla' : 'No puede reservarla'}</small></span>
+                <input type="checkbox" className="mv-inter" checked={ok} disabled={!puedeTocar || guardando === t.id} onChange={() => void alternar(t.id, ok)} aria-label={`Autorizar ${t.nombre}`} />
+              </label>
+            );
+          })}
+        </Tarjeta>
+      )}
+    </Apartado>
+  );
 
   return (
     <div className="border border-border rounded-xl p-5">

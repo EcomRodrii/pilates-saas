@@ -4,10 +4,12 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { cuotasDelMes, mesDeLaCuota } from '@/lib/cobros/cuotas-del-mes';
+import { Chips, HojaElegir, Mosaico, Sello, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn, formatEuro } from '@/lib/utils';
 
 const nombreDelMes = (mes: string) => {
@@ -21,6 +23,8 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
   const alineadoDia1 = studio?.cobroDia1Activo === true;
   const [mes, setMes] = useState(mesActual);
   const [soloPendientes, setSoloPendientes] = useState(false);
+  const formaMovil = usePanelMovil();
+  const [eligiendo, setEligiendo] = useState(false);
 
   const meses = useMemo(() => {
     const todos = new Set([mesActual]);
@@ -41,6 +45,33 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
   const pagadas = filas.filter((f) => f.estado === 'PAGADA').length;
   const pendientes = filas.filter((f) => f.estado === 'PENDIENTE').length;
   const visibles = soloPendientes ? filas.filter((f) => f.estado === 'PENDIENTE') : filas;
+
+  if (formaMovil) {
+    const donde = meses.indexOf(mes);
+    return (
+      <section aria-label="Cuotas mes a mes">
+        <button type="button" className="mv-titulo mv-hueco" onClick={() => setEligiendo(true)} aria-haspopup="dialog" aria-label={`Mes: ${nombreDelMes(mes)}`}><b>{nombreDelMes(mes)}</b><ChevronDown size={18} aria-hidden /></button>
+        <Chips etiqueta="Filtrar" chips={[{ id: 'TODAS', texto: 'Todas' }, { id: 'PENDIENTES', texto: 'Sin pagar', n: pendientes }]} activo={soloPendientes ? 'PENDIENTES' : 'TODAS'} alElegir={(id) => setSoloPendientes(id === 'PENDIENTES')} />
+        {visibles.length === 0 ? <Vacio titulo={soloPendientes ? 'Todas pagadas' : 'Sin cuotas'}>{soloPendientes ? 'Nadie tiene la cuota de este mes sin pagar.' : 'Ninguna cuota mensual en este mes.'}</Vacio> : visibles.map((f) => (
+          <div key={f.socioId} className="mv-fila">
+            <Mosaico nombre={f.nombre} />
+            <span className="mv-texto">
+              <b><Link href={`/clientas/${f.socioId}`} className="mv-cubre">{f.nombre}</Link></b>
+              <span className="mv-datos"><span>{f.estado === 'SIN_RECIBO' ? 'Sin recibo este mes' : formatEuro(f.importe)}</span></span>
+            </span>
+            {f.estado === 'PAGADA' && <Sello tono="verde">Pagada</Sello>}
+            {f.estado === 'PENDIENTE' && (
+              <span className="mv-encima">
+                <BotonMarcarPagado socioId={f.socioId} nombre={f.nombre} hoyISO={hoy} onError={onError} reciboIds={f.recibos.map((r) => r.id)} sinNada={<Sello tono="amarillo">Sin pagar</Sello>} />
+              </span>
+            )}
+          </div>
+        ))}
+        <div className="mv-pie-lista"><span>{pagadas} pagadas · {pendientes} sin pagar</span></div>
+        <HojaElegir abierta={eligiendo} titulo="Mes" opciones={meses.map((m) => ({ id: m, texto: nombreDelMes(m) }))} valor={meses[donde] ?? mes} alElegir={setMes} alCerrar={() => setEligiendo(false)} />
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Cuotas mes a mes" className="rounded-2xl border border-border bg-card">

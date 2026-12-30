@@ -49,6 +49,7 @@ import {
 import { SpotPicker } from './spot-picker';
 import { FiltroActividad } from '../reservar/filtro-actividad';
 import { TiraDias } from './tira-dias';
+import { CabeceraLista, type ModoLista } from './cabecera-lista';
 import { imagenDeClase, alFallarImagen, alFallarImagenServida, fotoPropia, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 import { franjaLocalDe, horaEstudio, fechaLargaEstudio, hoyEnEstudio } from '@/lib/utils';
@@ -605,6 +606,9 @@ export function ReservaCalendario({
 
   const [weekAnchor, setWeekAnchor] = useState<Date>(hoy);
   const [selectedDayKey, setSelectedDayKey] = useState<string>(hoyKey);
+  // Solo la lista de la página: «Semana/Mes» y «Mostrar todo».
+  const [modoLista, setModoLista] = useState<ModoLista>('semana');
+  const [verTodo, setVerTodo] = useState(false);
   // Salto a un día pedido desde fuera. Se mueve TAMBIÉN el ancla de semana: si
   // solo se cambiara el día seleccionado, la tira seguiría enseñando otra
   // semana y el día elegido no se vería marcado en ningún sitio.
@@ -805,7 +809,18 @@ export function ReservaCalendario({
 
   // Con tarjeta propia (la lista de la página de reservas) el día se rotula en gris, sin partirlo en mañana/tarde.
   const enLista = Tarjeta !== TarjetaClase;
+  // «Solo hoy» (widget) se queda con su tira de un día: sin semana ni mes que recorrer.
+  const conCabecera = enLista && vistaInicial !== 'hoy';
 
+  // Lo que se lista: el día marcado o, con «Mostrar todo», lo que queda de la semana (o del mes) a la vista.
+  const todoVisible = enLista && verTodo;
+  const enVista = !todoVisible ? slotsDia : slots
+    .filter(s => {
+      const k = diaEnEstudio(s.inicio);
+      if (k < hoyKey) return false;
+      return modoLista === 'mes' ? k.slice(0, 7) === localDayKey(weekAnchor).slice(0, 7) : semana.some(d => localDayKey(d) === k);
+    })
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
   const microLabel: CSSProperties = {
     fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: t.muted,
   };
@@ -850,7 +865,13 @@ export function ReservaCalendario({
         <SkeletonDias t={t} />
       )}
 
-      {variant === 'calendario' && estiloDias === 'dias' && !loading && (
+      {variant === 'calendario' && estiloDias === 'dias' && !loading && conCabecera && (
+        <CabeceraLista modo={modoLista} onModo={setModoLista} todo={verTodo} onTodo={setVerTodo}
+          ancla={weekAnchor} onAncla={setWeekAnchor} seleccionado={selectedDayKey} onSeleccionar={setSelectedDayKey}
+          hoy={hoy} conteos={conteoPorDia} chips={filtrosChips ?? []} />
+      )}
+
+      {variant === 'calendario' && estiloDias === 'dias' && !loading && !conCabecera && (
         // Bloque sticky único — eyebrow (rango de meses + "N clases") encima
         // de la tira de días, y los chips de filtro DEBAJO, todo pegado al
         // borde superior al hacer scroll. Diseño "Tentare Portal Reservas":
@@ -1097,10 +1118,10 @@ export function ReservaCalendario({
       {variant === 'calendario' && estiloDias === 'dias' && !loading && (() => {
         const diaSel = new Date(`${selectedDayKey}T12:00:00`);
         const esHoy = selectedDayKey === hoyKey;
-        const finalizadas = esHoy ? (finalizadasHoy ?? []) : [];
+        const finalizadas = esHoy && !todoVisible ? (finalizadasHoy ?? []) : [];
         // Misma cuenta que el eyebrow sticky de arriba — una sola fuente de
         // verdad (`totalDiaSel`), no dos cálculos que puedan desincronizarse.
-        const totalDia = totalDiaSel;
+        const totalDia = todoVisible ? enVista.length : totalDiaSel;
         const dayLabel = `${capitaliza(diaSel.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}${esHoy ? ': hoy' : ''}`;
         const countLabel = error ? '—' : (totalDia ? `${totalDia} ${totalDia === 1 ? 'clase' : 'clases'}` : 'Sin clases');
         return (
@@ -1116,12 +1137,13 @@ export function ReservaCalendario({
           // para el aviso de pago, misma curva `EASE`) no volvería a disparar
           // en cada cambio. Antes solo el chip de día seleccionado animaba;
           // la lista de abajo se sustituía de golpe.
-          <div key={selectedDayKey} className="reserva-banner-in">
+          <div key={todoVisible ? 'todo' : selectedDayKey} className="reserva-banner-in">
             {/* Fila plana, sin caja — el diseño pinta `diaCabecera`/
                 `diaEtiqueta` como texto suelto dentro del feed, no como
                 tarjeta con borde (esa caja era una lectura mía anterior,
                 no lo que trae el .dc.html). */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 9 }}>
+            {/* En la lista el día ya va en cada tarjeta: el rótulo queda para quien usa lector de pantalla. */}
+            <div className={enLista ? 'sr-only' : undefined} style={enLista ? undefined : { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 9 }}>
               <span style={enLista ? { ...microLabel, fontWeight: 700, letterSpacing: '.06em' } : { fontSize: 13.5, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{dayLabel}</span>
               <span style={{ fontFamily: mono, fontSize: 9.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MARCA_TEXTO }}>{countLabel}</span>
             </div>
@@ -1131,7 +1153,7 @@ export function ReservaCalendario({
               </div>
             ) : totalDia === 0 ? (
               <div style={{ borderRadius: radius.card, background: t.surface, border: `1px solid ${t.line}` }}>
-                <EstadoVacio t={t} titulo="Sin clases este día" cuerpo="Prueba otro día de la semana" />
+                <EstadoVacio t={t} titulo={todoVisible ? 'Sin clases' : 'Sin clases este día'} cuerpo="Prueba otro día de la semana" />
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1144,7 +1166,7 @@ export function ReservaCalendario({
                     ))}
                   </div>
                 )}
-                {gruposFranja.map(g => (
+                {(enLista ? [{ label: 'todas', items: enVista }] : gruposFranja).map(g => (
                   <div key={g.label}>
                     {!enLista && <p style={{ margin: `${densidadCss(10)} 0 8px`, fontSize: 13, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{g.label}</p>}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: densidadCss(enLista ? 16 : 10), marginTop: enLista ? densidadCss(6) : 0 }}>

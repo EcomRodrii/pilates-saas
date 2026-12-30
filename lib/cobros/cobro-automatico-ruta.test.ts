@@ -88,12 +88,17 @@ test('la pantalla de Cobros usa esa respuesta en las etiquetas, en el botón de 
 
 test('cada estado de la cuenta tiene su aviso arriba; el del 403 lleva a donde se comprueba y no habla de impago ni culpa a nadie', () => {
   const pagina = readFileSync('app/(dashboard)/cobros/page.tsx', 'utf8');
-  const aviso = (estado: string) => pagina.split(`datos.cobroDelEstudio === '${estado}' && (`)[1]?.split('\n      )}')[0] ?? '';
-  assert.match(aviso('NO_PUEDE'), /Stripe no deja cobrar a la cuenta/);
-  assert.match(aviso('SIN_ACCESO'), /Ahora no podemos acceder a la cuenta de Stripe del estudio/);
-  // Payments le pregunta a Stripe; Conexiones dice «Conectado» con solo tener cuenta guardada.
-  assert.match(aviso('SIN_ACCESO'), /href="\/configuracion\/payments"/);
-  assert.match(aviso('SIN_ACCESO'), /apúntalo para que no se cobre otra vez/);
-  assert.doesNotMatch(aviso('SIN_ACCESO'), /impag|deuda|suspend|bloquea|desconectad|has retirado/i);
-  assert.equal(aviso('SIN_RESPUESTA'), '', 'un corte pasajero no enseña nada');
+  // La página tiene dos formas, la del teléfono y la del ordenador: las dos tienen que decir lo mismo.
+  const avisos = (estado: string) => [...pagina.matchAll(new RegExp(`^( *)\\{datos\\.cobroDelEstudio === '${estado}' && \\(\\n([\\s\\S]*?)\\n\\1\\)\\}`, 'gm'))].map((m) => m[2]);
+  assert.equal(avisos('NO_PUEDE').length, 2);
+  for (const aviso of avisos('NO_PUEDE')) assert.match(aviso, /Stripe no deja cobrar a la cuenta/);
+  assert.equal(avisos('SIN_ACCESO').length, 2);
+  for (const aviso of avisos('SIN_ACCESO')) {
+    assert.match(aviso, /Ahora no podemos acceder a la cuenta de Stripe del estudio/);
+    // Payments le pregunta a Stripe; Conexiones dice «Conectado» con solo tener cuenta guardada.
+    assert.match(aviso, /href(="|: ')\/configuracion\/payments["']/);
+    assert.match(aviso, /apúntalo para que no se cobre otra vez/);
+    assert.doesNotMatch(aviso, /impag|deuda|suspend|bloquea|desconectad|has retirado/i);
+  }
+  assert.doesNotMatch(pagina, /cobroDelEstudio === 'SIN_RESPUESTA'/, 'un corte pasajero no enseña nada');
 });

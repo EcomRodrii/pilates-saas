@@ -22,6 +22,7 @@ import { esCuotaMixta } from '@/lib/membresias/contratadas';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
 import { Insignia, TiraMetricas, Vacio, botonPrimario, botonSecundario, tarjetaPn, type TonoInsignia } from '@/components/membresias/polaris';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useStudio } from '@/lib/studio-context';
 
 export const ICONO_TIPO: Record<TipoPlan, ElementType> = { MENSUAL: Repeat, BONO: Zap, PUNTUAL: Tag };
@@ -53,10 +54,11 @@ export function CifrasPaquetes({ planes, suscripciones, verFinanzas, onTipo }: {
   const pendientes = c.sinVender + c.borradores;
   const algunaCerrada = planes.some(p => estadoDeVenta(p, abierta) === 'VENTA_CERRADA');
   const dif = c.bonosMes - c.bonosMesAnteriorAlDia;
+  const movil = usePanelMovil();
   const mesPasado = c.mesAnterior.slice(0, 3);
 
   return (
-    <div data-cifras-movil className={cn(tarjetaPn, 'p-2')}>
+    <div data-cifras-movil className={movil ? undefined : cn(tarjetaPn, 'p-2')}>
       <TiraMetricas metricas={[
         {
           etiqueta: 'Cuotas activas', valor: c.cuotasActivas, onClick: () => onTipo('MENSUAL'),
@@ -232,12 +234,12 @@ interface FilaPlan {
   cobertura: string;
 }
 
-function nombreDeTipo(plan: PlanTarifa) {
+export function nombreDeTipo(plan: PlanTarifa) {
   return `${NOMBRE_TIPO_PLAN[plan.tipo]}${esCuotaMixta(plan) ? ' · mixta' : ''}${plan.esPrueba ? ' · clase de prueba' : ''}`;
 }
 
 /** Con la venta de bonos combinados cerrada, «Ponerla a la venta» no la vende: ni se dice que sí ni se ofrece. */
-const VENTA_CERRADA = 'La venta de bonos combinados está cerrada: no sale en la Caja ni en la web. Quien ya lo tiene lo conserva.';
+export const VENTA_CERRADA = 'La venta de bonos combinados está cerrada: no sale en la Caja ni en la web. Quien ya lo tiene lo conserva.';
 const ESTADO: Record<EstadoDeVenta, [TonoInsignia, string]> = {
   A_LA_VENTA: ['exito', 'A la venta'], VENTA_CERRADA: ['neutro', 'Venta cerrada'], RETIRADA: ['neutro', 'No a la venta'], BORRADOR: ['info', 'Borrador'],
 };
