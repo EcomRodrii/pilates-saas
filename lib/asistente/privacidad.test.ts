@@ -107,6 +107,12 @@ test('un seguimiento sin nombre no sobrevive al turno que sí lo llevaba', () =>
   // Sin referencia guardada, se corta desde el turno que señala a alguien.
   const sinRefs = historialPermitido(historial, tablaReferencias({}), PERSONAS, { conClientes: true, opuestas: new Set(['x']) });
   assert.equal(sinRefs.length, 2);
+  // Un nombre al principio de una línea también cuenta.
+  const multilinea = historialPermitido(
+    [{ role: 'user', content: [{ type: 'text', text: 'hola\nLucía' }] }, { role: 'assistant', content: 'Dime.' }],
+    tablaReferencias({}), PERSONAS, { conClientes: true, opuestas: new Set(['s-opuesta']) },
+  );
+  assert.deepEqual(multilinea, []);
 });
 
 test('nombres que son palabras comunes, correos y teléfonos también vetan', () => {

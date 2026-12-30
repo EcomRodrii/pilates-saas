@@ -79,6 +79,10 @@ export function filtrarParaModelo(valor: unknown, vetado: Vetado): unknown {
   return quitado ? { ...limpio, notaDePrivacidad: NOTA } : limpio;
 }
 
+// El texto tal cual: serializado, un salto de línea se pegaría a la palabra siguiente.
+const textoDe = (m: Anthropic.MessageParam): string =>
+  typeof m.content === 'string' ? m.content : m.content.map(b => (b.type === 'text' ? b.text : '')).join('\n');
+
 /**
  * Los turnos pasados (pares pregunta / respuesta) que pueden volver a salir. Un
  * seguimiento sin nombre («¿y cuánto debe?») sigue hablando de la misma persona:
@@ -94,7 +98,7 @@ export function historialPermitido(
   const vetado = vetador(p, refs);
   for (let i = 0; i < historial.length; i += 2) {
     const turno = JSON.stringify(historial.slice(i, i + 2));
-    if (vetado(turno) || preguntaVetada(JSON.stringify(historial[i].content), personas, p)) return historial.slice(0, i);
+    if (vetado(turno) || preguntaVetada(textoDe(historial[i]), personas, p)) return historial.slice(0, i);
   }
   return [...historial];
 }
