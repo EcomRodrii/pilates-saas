@@ -63,6 +63,8 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino, alAbrirSesion }: {
   const { widget: captcha, pedirToken } = useCaptcha();
   // Dentro de la app de iOS: Apple, y Google por el navegador seguro de iOS.
   const enApp = useAppNativa();
+  // Antes de hidratar, un submit nativo recargaría la ruta y perdería `?next=`.
+  const hidratada = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const [fase, setFase] = useState<Fase>('correo');
   const [email, setEmail] = useState('');
@@ -229,9 +231,10 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino, alAbrirSesion }: {
           <Input
             label="Tu correo" type="email" autoComplete="username email" inputMode="email" autoCapitalize="none"
             value={email} onChange={(e) => setEmail(e.target.value)} error={errEmail}
+            disabled={!hidratada}
           />
           {casillaRecordar}
-          <Button type="submit" full loading={cargando} disabled={!online}>{online ? 'Seguir' : 'Sin conexión'}</Button>
+          <Button type="submit" full loading={cargando} disabled={!hidratada || !online}>{online ? 'Seguir' : 'Sin conexión'}</Button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 0' }}>
             <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
