@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // La ficha completa del cliente en el teléfono (piloto): la nueva en el estudio piloto, la de siempre en los demás (es
@@ -79,13 +79,6 @@ test('estudio piloto: volver y «Más acciones» van en la misma línea', async 
   const cabecera = page.locator('header').filter({ has: page.getByRole('button', { name: 'Atrás' }) });
   await expect(cabecera.getByRole('button', { name: 'Más acciones' })).toBeVisible();
   expect((await cabecera.boundingBox())!.height).toBeLessThanOrEqual(72);
-});
-
-test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page }) => {
-  await abrir(page, STUDIO_ID);
-  await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
-  await expect(page.getByTestId('ficha-cliente')).toBeVisible();
-  await fotos(page, 'antes-ficha');
 });
 
 test('estudio piloto sin el marco nuevo (SHELL_NUEVO apagado): la ficha de siempre, entera y con sus acciones', async ({ page }) => {

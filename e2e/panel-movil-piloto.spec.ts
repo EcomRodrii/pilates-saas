@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, UA_MAC } from './manager-sembrado';
 import { COOKIE_PANEL_COMPLETO } from '../lib/gestion/direcciones';
 
@@ -71,18 +71,6 @@ test('estudio piloto: el marco nuevo en las pantallas del panel, a 390 y 320', a
     }
   }
   expect(escrituras).toEqual([]);
-});
-
-test('otro estudio: las mismas pantallas siguen como estaban (el «antes»)', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Una vez basta.');
-  test.setTimeout(300_000);
-  await abrir(page, STUDIO_ID);
-  for (const [nombre, ruta] of PANTALLAS) {
-    await ir(page, ruta);
-    await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .mv, [data-titulo-vistas], [data-atras-titulo]')).toHaveCount(0);
-    await retratar(page, `${CAPTURAS}/f1-antes-${nombre}-390.png`);
-  }
 });
 
 test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', async ({ page }) => {

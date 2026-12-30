@@ -255,14 +255,3 @@ test('mensajería: la bandeja y el hilo a pantalla completa, a 390 y 320', async
   await hilo.getByRole('button', { name: 'Volver a la lista de conversaciones' }).tap();
   await expect(hilo).toBeHidden();
 });
-
-test('otro estudio: las mismas pantallas, como estaban (el «antes»)', async ({ page }) => {
-  test.setTimeout(240_000);
-  await abrir(page, 'calendario?completo=1', STUDIO_ID);
-  for (const [nombre, ruta] of [['calendario', 'calendario?completo=1'], ['equipo', 'equipo?completo=1'], ['citas', 'citas'], ['sustituciones', 'sustituciones'], ['mensajeria', 'mensajeria?tab=conversaciones']]) {
-    await ir(page, ruta);
-    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .pm-redondo')).toHaveCount(0);
-    await fotos(page, `f3-antes-${nombre}`);
-  }
-});

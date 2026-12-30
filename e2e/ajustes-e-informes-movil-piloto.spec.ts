@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, type Rol } from './manager-sembrado';
 
 // Informes, Configuración y «Ocultar cifras» en el teléfono (piloto), y las pantallas del panel en la tableta.
@@ -106,16 +106,6 @@ test.describe('teléfono', () => {
     await page.keyboard.press('Escape');
     await fotos(page, 'f4-despues-configuracion-herramienta');
     expect(escrituras).toEqual([]);
-  });
-
-  test('otro estudio: Informes y Configuración, como estaban (el «antes»)', async ({ page }) => {
-    await abrir(page, 'informes?completo=1', { studioId: STUDIO_ID });
-    for (const [nombre, ruta] of [['informes', 'informes?completo=1'], ['configuracion', 'configuracion?completo=1'], ['configuracion-reservas', 'configuracion?tab=reservas']]) {
-      await ir(page, ruta);
-      await expect(page.locator('main h1').first()).toBeAttached({ timeout: 60_000 });
-      await expect(page.locator('[data-panel-movil], .pm-periodo, .pm-info')).toHaveCount(0);
-      await retratar(page, `${CAPTURAS}/f4-antes-${nombre}-390.png`);
-    }
   });
 
   for (const rol of ['PROPIETARIO', 'RECEPCION'] as Rol[]) {

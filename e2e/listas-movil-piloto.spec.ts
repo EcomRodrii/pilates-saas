@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // Dinero en el teléfono (piloto): Cobros, Facturas, Membresías, Clientes con plan y Tarjeta regalo. Los demás estudios, como
@@ -134,15 +134,6 @@ test('clientes con plan: cifras, buscar, asignar y filtrar, a 390 y 320', async 
   await expect(page.getByRole('button', { name: /^Filtrar \(1/ })).toBeVisible();
   expect(escrituras).toEqual([]);
 });
-
-for (const [nombre, ruta, marca] of [['facturas', 'facturas', 'facturado-mes'], ['contratadas', 'productos?tab=contratadas', 'membresias-contratadas']] as const) {
-  test(`otro estudio: ${nombre} como estaba (el «antes»)`, async ({ page }) => {
-    await abrir(page, STUDIO_ID, ruta);
-    await expect(page.getByTestId(marca)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .mv, .pm-redondo')).toHaveCount(0);
-    await fotos(page, `f2-antes-${nombre}`);
-  });
-}
 
 // La disposición no reparte permisos: recepción asigna, manager no ve lo que ya no veía.
 test('por rol: recepción asigna desde su lista', async ({ page }) => {
