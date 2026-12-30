@@ -129,11 +129,17 @@ async function leer(key: string): Promise<{ bytes: Uint8Array; tipo: string; deU
   return enViejo ? { ...enViejo, deUe: false } : null;
 }
 
-async function borrarEn(b: Bucket, key: string): Promise<void> {
+/**
+ * `true` solo si consta que el objeto ya no está: borrado ahora o ausente de antes (R2 contesta 204 en ambos casos).
+ * Un 404 vale salvo que sea del BUCKET: con el nombre mal puesto el objeto puede seguir en otro sitio. No lanza.
+ */
+async function borrarEn(b: Bucket, key: string): Promise<boolean> {
   try {
-    await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
+    const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
+    if (res.status === 404) return !(await res.text()).includes('NoSuchBucket');
+    return res.ok;
   } catch {
-    // best-effort
+    return false;
   }
 }
 
@@ -240,11 +246,13 @@ export async function descargarSnapshot(key: string): Promise<BackupSnapshot> {
   return JSON.parse(new TextDecoder().decode(bytes)) as BackupSnapshot;
 }
 
-// Borra objetos por clave. Best-effort: un fallo al borrar en R2 no debe tumbar
-// la poda (la fila de metadata ya se fue); se ignora individualmente.
-export async function borrarSnapshots(keys: string[]): Promise<void> {
+// Borra objetos por clave y devuelve las que NO consta que se hayan borrado (en alguno de los buckets). No lanza:
+// quien llama decide, y no puede dar por borrada ninguna de las devueltas. Repetirlo es seguro.
+export async function borrarSnapshots(keys: string[]): Promise<string[]> {
   const buckets = bucketsDondeBorrar();
-  await Promise.all(keys.flatMap(key => buckets.map(b => borrarEn(b, key))));
+  const borradas = await Promise.all(keys.map(async key =>
+    (await Promise.all(buckets.map(b => borrarEn(b, key)))).every(Boolean)));
+  return keys.filter((_, i) => !borradas[i]);
 }
 
 // ── Objetos binarios genéricos (importador de temas ZIP) ────────────────────
