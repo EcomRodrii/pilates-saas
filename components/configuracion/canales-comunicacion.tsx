@@ -247,7 +247,8 @@ export interface CanalWhatsapp {
   /** Se conecta entrando con Meta; sin ella, pegando los datos a mano en el cajón. */
   conMeta: boolean;
   conectando: boolean;
-  conectarConMeta: () => void;
+  /** `enApp`: el número ya se usa en la app WhatsApp Business del móvil. */
+  conectarConMeta: (enApp: boolean) => void;
   salud: ReturnType<typeof saludIntegracion>;
   script: ReactNode;
 }
@@ -273,8 +274,8 @@ export function useWhatsapp(showToast: MostrarToast): CanalWhatsapp {
 
   useAvisoDeVuelta('integracion-whatsapp', { whatsapp_connected: () => 'WhatsApp conectado' }, showToast);
 
-  async function conectarConMeta() {
-    const r = await signup.conectar();
+  async function conectarConMeta(enApp: boolean) {
+    const r = await signup.conectar(enApp);
     if (!r.ok) {
       if (r.error) showToast(r.error, { variant: 'error' });
       return;
@@ -297,12 +298,42 @@ export function useWhatsapp(showToast: MostrarToast): CanalWhatsapp {
     conectado: salud.estado !== 'APAGADA',
     conMeta: signup.disponible && altaWhatsappAutorizada(studio?.id ?? ''),
     conectando: signup.conectando,
-    conectarConMeta: () => { void conectarConMeta(); },
+    conectarConMeta: (enApp) => { void conectarConMeta(enApp); },
     script: signup.script,
   };
 }
 
-export function FilaWhatsapp({ w, onAbrir }: { w: CanalWhatsapp; onAbrir: () => void }) {
+/** Hay algo que hacer en su cajón: gestionarla, pegar los datos o elegir qué número se conecta. */
+export function whatsappTieneCajon(w: CanalWhatsapp): boolean {
+  return w.conectado || !w.conMeta || COEXISTENCIA;
+}
+
+/** Con coexistencia hay dos altas distintas y hay que preguntar cuál antes de abrir Meta. */
+function BotonesAlta({ w, texto }: { w: CanalWhatsapp; texto: string }) {
+  if (!COEXISTENCIA) {
+    return (
+      <button type="button" onClick={() => w.conectarConMeta(false)} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
+        {w.conectando ? 'Conectando…' : texto}
+      </button>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-muted-foreground text-pretty">
+        Si tu número nunca ha estado en WhatsApp (un fijo, por ejemplo), no tienes que descargar nada. Después se usa desde Tentare.
+      </p>
+      <button type="button" onClick={() => w.conectarConMeta(false)} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
+        {w.conectando ? 'Conectando…' : 'Es un número nuevo'}
+      </button>
+      <AvisoCoexistencia />
+      <button type="button" onClick={() => w.conectarConMeta(true)} disabled={w.conectando} className={cn(btnSecondary, 'self-start')}>
+        Ya lo uso en WhatsApp Business
+      </button>
+    </>
+  );
+}
+
+export function FilaWhatsapp({ w, onAbrir, sinBoton }: { w: CanalWhatsapp; onAbrir: () => void; sinBoton?: boolean }) {
   const logo = <WhatsAppAppIcon size={36} />;
   if (w.conectado) return <FilaCanal id="integracion-whatsapp" logo={logo} resumen={w.resumen} onAbrir={onAbrir} />;
   return (
@@ -310,12 +341,12 @@ export function FilaWhatsapp({ w, onAbrir }: { w: CanalWhatsapp; onAbrir: () => 
       id="integracion-whatsapp"
       logo={logo}
       resumen={w.resumen}
-      accion={w.resumen && (
+      accion={w.resumen && !sinBoton && (
         <button
           type="button"
-          onClick={w.conMeta && !COEXISTENCIA ? w.conectarConMeta : onAbrir}
+          onClick={whatsappTieneCajon(w) ? onAbrir : () => w.conectarConMeta(false)}
           disabled={w.conectando}
-          aria-haspopup={w.conMeta && !COEXISTENCIA ? undefined : 'dialog'}
+          aria-haspopup={whatsappTieneCajon(w) ? 'dialog' : undefined}
           className={cn(btnPrimary, 'shrink-0')}
         >
           {w.conectando ? 'Conectando…' : 'Conectar'}
@@ -574,10 +605,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             )}
             {problema?.reconectar && w.conMeta && (
               <>
-                {COEXISTENCIA && <AvisoCoexistencia />}
-                <button type="button" onClick={w.conectarConMeta} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
-                  {w.conectando ? 'Conectando…' : 'Volver a conectar'}
-                </button>
+                <BotonesAlta w={w} texto="Volver a conectar" />
               </>
             )}
             {!problema && !fallo && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
@@ -591,12 +619,9 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
             {w.conMeta ? (
               <>
                 <p className="text-sm text-muted-foreground text-pretty">
-                  Entra con tu cuenta de Facebook, elige tu número y ya está. Los mensajes y todo lo demás se preparan solos.
+                  Entra con tu cuenta de Facebook, pon tu número y ya está. Los mensajes y todo lo demás se preparan solos.
                 </p>
-                {COEXISTENCIA && <AvisoCoexistencia />}
-                <button type="button" onClick={w.conectarConMeta} disabled={w.conectando} className={cn(btnPrimary, 'self-start')}>
-                  {w.conectando ? 'Conectando…' : 'Conectar WhatsApp'}
-                </button>
+                <BotonesAlta w={w} texto="Conectar WhatsApp" />
               </>
             ) : !w.conectado && (
               <p className="text-sm text-muted-foreground text-pretty">La conexión de WhatsApp todavía no está disponible para tu estudio.</p>
