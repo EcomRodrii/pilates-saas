@@ -625,7 +625,7 @@ export function FormListaEspera({ excepciones, ...props }: PropsCajonRegla) {
           />
         )}
         {lista.ok && <Consecuencia texto={consecuenciaRegla('lista-de-espera', r.enPantalla)} />}
-        <NotaDeSerie>la plaza que se libera va a la primera de la lista, por orden de llegada.</NotaDeSerie>
+        <NotaDeSerie>la plaza que se libera va a la primera de la lista.</NotaDeSerie>
         <TiposDeClaseQueLaCambian tipos={excepciones} />
       </div>
       <Barra tarjeta="lista-de-espera" r={r} />

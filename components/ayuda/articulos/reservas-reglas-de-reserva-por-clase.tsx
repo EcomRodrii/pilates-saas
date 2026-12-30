@@ -25,7 +25,7 @@ export default function Contenido() {
         Además de esas cuatro, puedes exigir que una reserva de un tipo de clase concreto quede pendiente de tu
         aprobación en vez de confirmarse sola. Mientras está pendiente, no ocupa aforo ni consume bono: solo se
         descuenta cuando la apruebas, y ahí se vuelve a comprobar el aforo por si ya se ha llenado mientras
-        esperaba (si no queda sitio, pasa a la lista de espera).
+        esperaba (si no queda sitio, pasa a la lista de espera; si ya pagó esa clase, por delante de quien no ha pagado).
       </p>
       <p>
         Las apruebas o las rechazas desde Resumen, en &ldquo;Lo que espera tu visto bueno&rdquo;, sin tener que

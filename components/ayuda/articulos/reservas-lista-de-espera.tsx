@@ -50,8 +50,9 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        El orden de la lista es de llegada: quien pidió antes la clase, sube antes cuando se libera un hueco. Si un
-        cliente dice que no le ha llegado su plaza, comprueba primero{' '}
+        El orden de la lista es de llegada: quien pidió antes la clase, sube antes cuando se libera un hueco. Quien ya
+        pagó esa clase va delante, por orden de pago; si entró en la lista al pagar, siempre que no tardara más de 20
+        minutos en hacerlo. Si un cliente dice que no le ha llegado su plaza, comprueba primero{' '}
         <Link href="/ayuda/problemas/una-reserva-no-aparece" style={{ color: 'inherit', textDecoration: 'underline' }}>una reserva no aparece</Link>.
       </AyudaResultado>
     </>

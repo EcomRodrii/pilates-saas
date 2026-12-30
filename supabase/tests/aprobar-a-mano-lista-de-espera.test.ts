@@ -1,6 +1,7 @@
 // Donde el estudio aprueba cada reserva a mano, nadie sube solo de la lista de espera (migr 20261230093000): la plaza la da el
-// estudio con «Ofrecer plaza», y una plaza ofrecida no está libre para nadie más (migr 20261230093200). Con el ajuste apagado,
-// todo sigue igual; y lo que ya estaba en marcha —una oferta hecha, un pago recibido, una reserva pendiente— no se toca. Contra una base de datos real, con datos inventados.
+// estudio con «Ofrecer plaza». Una plaza ofrecida no se da a otra persona (20261230093200) y quien ya pagó espera delante de
+// quien no (20261230093300). Con el ajuste apagado sigue subiendo sola, y lo que ya estaba en marcha —una oferta hecha, un pago
+// recibido, una reserva pendiente— no se toca. Contra una base de datos real, con datos inventados.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
@@ -166,9 +167,20 @@ for (const guardar of [false, true]) {
     await con({ estudio: false, plazo: 30 }, async (e) => {
       await e.ajustar({ lista_espera_reserva_plaza_ofrecida: guardar });
       assert.equal((await e.liberar()).oferta_socio_id, e.socias.una);
-      const nueva = await rpc<{ estado: string }>('reservar_plaza', { p_studio_id: e.studioId, p_sesion_id: e.sesion,
-        p_socio_id: await crearSocia(admin, e.studioId), p_reserva_id: id('res') });
-      assert.equal(nueva.estado, guardar ? 'LISTA_ESPERA' : 'CONFIRMADA');
+      // Reservar exige derecho: sin plan ni bono se rechaza; con un bono de 2, entra y gasta una solo si tiene la plaza.
+      const socia = await crearSocia(admin, e.studioId);
+      const reservar = (conBono: string | null = null) => admin.rpc('reservar_plaza', { p_studio_id: e.studioId, p_sesion_id: e.sesion,
+        p_socio_id: socia, p_reserva_id: id('res'), p_suscripcion_id: conBono });
+      assert.match((await reservar()).error?.message ?? '', /SIN_ENTITLEMENT/);
+      const plan = id('plan'), bono = id('sus');
+      await meter('planes_tarifa', { id: plan, studio_id: e.studioId, nombre: 'Bono', precio: 20, tipo: 'BONO', sesiones: 2 });
+      await meter('suscripciones', { id: bono, studio_id: e.studioId, socio_id: socia, plan_id: plan, estado: 'ACTIVA',
+        fecha_inicio: haceMin(1440).slice(0, 10), sesiones_restantes: 2 });
+      const { data, error } = await reservar(bono);
+      assert.ok(!error, error?.message);
+      assert.equal((data as { estado: string }[])[0].estado, guardar ? 'LISTA_ESPERA' : 'CONFIRMADA');
+      const { data: saldo } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono).single();
+      assert.equal(saldo!.sesiones_restantes, guardar ? 2 : 1);
       // «Ofrecer plaza» no la ofrece a otra persona en ninguno de los dos casos.
       const o = await e.ofrecer(30);
       assert.deepEqual([o.promovida_socio_id, o.oferta_socio_id], [null, null]);
@@ -327,6 +339,96 @@ test('un pago empezado antes de encenderlo sigue su curso: se cobra, espera el v
     assert.deepEqual({ pago: await fotoPago(), reserva: await e.foto([reserva]) }, antes);
     assert.equal((await rpc<{ estado: string }>('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: reserva, p_aprobar: true })).estado, 'CONFIRMADA');
     assert.deepEqual(await fotoPago(), antes.pago);
+  });
+});
+
+/** Una reserva pagada desde la web que se quedó pendiente de aprobar, como la deja el servidor. */
+async function pagadaPendiente(e: Awaited<ReturnType<typeof montar>>, o: { pagadaHace: number; reservadaHace: number }) {
+  const socia = await crearSocia(admin, e.studioId), reserva = id('res-web'), pago = id('pc');
+  await meter('reservas', { id: reserva, studio_id: e.studioId, sesion_id: e.sesion, socio_id: socia, estado: 'PENDIENTE_APROBACION', creado_en: haceMin(o.reservadaHace) });
+  await meter('pagos_clase', { id: pago, studio_id: e.studioId, pagador: `socio:${socia}`, socio_id: socia, sesion_id: e.sesion,
+    plan_id: 'plan-x', importe_centimos: 1500, plaza_comprobada_en: haceMin(o.pagadaHace + 1), estado: 'PAGADO', pagado_en: haceMin(o.pagadaHace) });
+  await rpc('registrar_resultado_pago_clase', { p_id: pago, p_studio_id: e.studioId, p_estado: 'COMPENSADA', p_motivo: 'PENDIENTE_APROBACION', p_reserva_id: reserva });
+  return {
+    socia, reserva, pago,
+    aprobar: () => rpc<{ estado: string; posicion_espera: number | null }>('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: reserva, p_aprobar: true }),
+  };
+}
+/** Quién espera, por orden de puesto. */
+const cola = async (e: Awaited<ReturnType<typeof montar>>) =>
+  (await db`select socio_id, posicion_espera as n from public.reservas where sesion_id = ${e.sesion} and estado = 'LISTA_ESPERA' order by posicion_espera, id`)
+    .map((f) => [f.n, f.socio_id]);
+const pagosDe = async (e: Awaited<ReturnType<typeof montar>>) =>
+  (await db`select to_jsonb(p) as fila from public.pagos_clase p where p.studio_id = ${e.studioId} order by p.id`).map((f) => f.fila);
+
+for (const sinVenta of [false, true]) test(`una reserva ya pagada que se aprueba con la clase llena espera delante de quien no ha pagado; entre pagadas, por orden de pago${sinVenta ? ' (venta apagada)' : ''}`, async () => {
+  await con({ estudio: true, sinVenta }, async (e) => {
+    // Reservaron después que `una` y `otra`, que no han pagado. La que pagó antes se aprueba la última.
+    const primera = await pagadaPendiente(e, { pagadaHace: 30, reservadaHace: 2 });
+    const segunda = await pagadaPendiente(e, { pagadaHace: 20, reservadaHace: 4 });
+    const pagos = await pagosDe(e);
+    const a = await segunda.aprobar();
+    assert.deepEqual([a.estado, a.posicion_espera], ['LISTA_ESPERA', 1], 'el puesto que se dice es el de verdad');
+    const b = await primera.aprobar();
+    assert.deepEqual([b.estado, b.posicion_espera], ['LISTA_ESPERA', 1]);
+    assert.deepEqual(await cola(e), [[1, primera.socia], [2, segunda.socia], [3, e.socias.una], [4, e.socias.otra]]);
+
+    // Se libera la plaza: no sube nadie solo, y el estudio la da por ese mismo orden, sin cobrar ni tocar ningún pago.
+    await e.liberar();
+    assert.deepEqual((await cola(e)).map(([, s]) => s), [primera.socia, segunda.socia, e.socias.una, e.socias.otra]);
+    assert.equal((await e.ofrecer()).promovida_socio_id, primera.socia);
+    assert.equal((await e.ofrecer()).promovida_socio_id, null, 'una plaza, una persona');
+    assert.deepEqual(await pagosDe(e), pagos, 'ni un pago nuevo ni uno cambiado');
+    // Lo que hace el servidor al darle la plaza: su pago queda resuelto con esa reserva.
+    const r = await rpc<{ estado: string; cambiado: boolean }>('registrar_resultado_pago_clase', { p_id: primera.pago, p_studio_id: e.studioId, p_estado: 'RESERVADA', p_reserva_id: primera.reserva });
+    assert.deepEqual([r.estado, r.cambiado], ['RESERVADA', true]);
+  });
+});
+
+test('quien pagó y entró directamente en la espera y quien pagó y se aprobó sin plaza comparten orden: el de su pago', async () => {
+  await con({ estudio: true }, async (e) => {
+    // `otra` pagó hace 25 minutos y ya esperaba con prioridad.
+    const suyo = id('pc');
+    await meter('pagos_clase', { id: suyo, studio_id: e.studioId, pagador: `socio:${e.socias.otra}`, socio_id: e.socias.otra, sesion_id: e.sesion,
+      plan_id: 'plan-x', importe_centimos: 1500, plaza_comprobada_en: haceMin(26), estado: 'PAGADO', pagado_en: haceMin(25) });
+    await rpc('registrar_resultado_pago_clase', { p_id: suyo, p_studio_id: e.studioId, p_estado: 'COMPENSADA', p_motivo: 'EN_ESPERA', p_reserva_id: e.r.otra, p_prioridad: true });
+    const antes = await pagadaPendiente(e, { pagadaHace: 40, reservadaHace: 1 }), despues = await pagadaPendiente(e, { pagadaHace: 10, reservadaHace: 90 });
+    await despues.aprobar(); await antes.aprobar();
+    assert.deepEqual((await cola(e)).map(([, s]) => s), [antes.socia, e.socias.otra, despues.socia, e.socias.una]);
+    // Un pago que ya no está vivo no da puesto: vuelve a contar solo cuándo reservó.
+    const { error } = await admin.from('pagos_clase').update({ estado: 'REEMBOLSADA' }).eq('id', antes.pago);
+    assert.ok(!error, error?.message);
+    await db`select public.renumerar_lista_espera(${e.sesion})`;
+    assert.deepEqual((await cola(e)).map(([, s]) => s), [e.socias.otra, despues.socia, e.socias.una, antes.socia]);
+  });
+});
+
+test('ir delante no quita una plaza ya ofrecida a quien no ha pagado', async () => {
+  await con({ estudio: true, plazo: 30 }, async (e) => {
+    await e.liberar();
+    assert.equal((await e.ofrecer(30)).oferta_socio_id, e.socias.una);
+    const pagada = await pagadaPendiente(e, { pagadaHace: 30, reservadaHace: 2 });
+    // Con la plaza ofrecida no se aprueba; cuando `una` la acepta, la clase está llena y la pagada espera la primera.
+    const { error } = await admin.rpc('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: pagada.reserva, p_aprobar: true });
+    assert.match(error?.message ?? '', /PLAZA_OFRECIDA/);
+    assert.equal((await e.aceptar(e.r.una, e.socias.una)).estado, 'CONFIRMADA');
+    assert.deepEqual([(await pagada.aprobar()).posicion_espera, (await e.estados()).una], [1, 'CONFIRMADA:-']);
+    assert.deepEqual(await cola(e), [[1, pagada.socia], [2, e.socias.otra]]);
+  });
+  // Con la oferta viva y otra plaza libre: esa es para la pagada, y la ofrecida sigue siendo de quien la tenía.
+  await con({ estudio: true, plazo: 30 }, async (e) => {
+    const pagada = await pagadaPendiente(e, { pagadaHace: 30, reservadaHace: 2 });
+    const aforo = async (n: number) => { const { error } = await admin.from('sesiones').update({ aforo_maximo: n }).eq('id', e.sesion); assert.ok(!error, error?.message); };
+    await aforo(3);
+    await meter('reservas', { id: id('res'), studio_id: e.studioId, sesion_id: e.sesion, socio_id: await crearSocia(admin, e.studioId), estado: 'CONFIRMADA', creado_en: haceMin(70) });
+    assert.equal((await e.ofrecer(30)).oferta_socio_id, e.socias.una);
+    await aforo(2); // la clase se queda llena con la oferta todavía viva
+    assert.equal((await pagada.aprobar()).posicion_espera, 1);
+    const oferta = (await e.foto([e.r.una]))[0].oferta_expira_en;
+    await aforo(4);
+    assert.equal((await e.ofrecer(30)).oferta_socio_id, pagada.socia);
+    assert.equal((await e.foto([e.r.una]))[0].oferta_expira_en, oferta);
+    assert.equal((await e.aceptar(e.r.una, e.socias.una)).estado, 'CONFIRMADA');
   });
 });
 

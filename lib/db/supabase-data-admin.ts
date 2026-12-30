@@ -4672,9 +4672,11 @@ export async function resolverReservaPendiente(params: {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
 
-  const { data, error } = await admin.rpc('resolver_reserva_pendiente', {
+  // Si queda en la espera renumera la cola (migr 20261230093300) y puede cruzarse con una cancelación: Postgres corta una,
+  // sin nada escrito, y se repite una vez.
+  const { data, error } = await conReintentoPorInterbloqueo(() => admin.rpc('resolver_reserva_pendiente', {
     p_studio_id: params.studioId, p_reserva_id: params.reservaId, p_aprobar: params.aprobar,
-  });
+  }));
   if (error) {
     if (error.message.includes('NO_ENCONTRADA_O_YA_RESUELTA')) {
       // Puede ser el reintento de una aprobación que sí entró: se completa lo que

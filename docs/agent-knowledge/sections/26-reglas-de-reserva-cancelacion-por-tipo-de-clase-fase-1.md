@@ -305,3 +305,7 @@ otro sitio) y el tercero en `contarReservasActivasFuturas`; ninguno por tipo de 
 - 2026-12-30 · Vigente al aplicar `20261230093200` · `lista_espera_reserva_plaza_ofrecida` decide solo sobre quien reserva DIRECTAMENTE.
   «Ofrecer plaza» y aprobar una reserva pendiente respetan siempre la oferta viva, con el ajuste o sin él; aprobar encima
   devuelve `PLAZA_OFRECIDA` y la reserva sigue pendiente. Evidencia: `supabase/tests/aprobar-a-mano-lista-de-espera.test.ts`.
+- 2026-12-30 · Decisión del fundador · Vigente al aplicar `20261230093300` · Una reserva ya pagada que se aprueba con la clase llena
+  espera delante de quien no ha pagado; entre pagadas, por hora de pago. Lo lee el orden de la cola (no se escribe en
+  `pagos_clase`), sin el tope de 20 minutos de quien entra directamente en la espera (`MINUTOS_PRIORIDAD`). `resolver_reserva_pendiente` renumera al
+  dejarla en la espera: su aviso de «la última» en «Orden de la cola» ya no aplica. Misma evidencia.
