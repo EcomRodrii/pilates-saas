@@ -50,7 +50,8 @@ export async function alumnasSinVenir(input: EntradaSinVenir, ctx: ContextoHerra
       const da = a.dias ?? Number.MAX_SAFE_INTEGER, db = b.dias ?? Number.MAX_SAFE_INTEGER;
       return (input.orden === 'mas_recientes' ? da - db : db - da) || a.id.localeCompare(b.id);
     });
-  const primeras = filas.slice(0, MAX_FILAS).map(f => ({ ...f, ref: ctx.refs.socia(f.id) }));
+  // Es una lista para recuperar clientes: quien se opuso no sale en ella. El total sí la cuenta.
+  const primeras = filas.filter(f => !ctx.opuestas?.has(f.id)).slice(0, MAX_FILAS).map(f => ({ ...f, ref: ctx.refs.socia(f.id) }));
   const detalle = (f: (typeof primeras)[number]) =>
     f.dias === null ? 'Sin fecha' : `${f.dias} días ${f.vino ? 'sin venir' : 'desde el alta, sin venir nunca'}`;
   return {

@@ -1,3 +1,4 @@
+import { bloqueoIaDelEstudio } from '@/lib/ai/bloqueo-ia-estudio';
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { RECOMENDACION_SYSTEM_PROMPT, buildRecomendacionUserPrompt, type RecomendacionInput } from '@/lib/ai/recomendacion-prompt';
@@ -34,6 +35,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const bloqueoIA = await bloqueoPorFeature(sesion.studioId, 'ia');
   if (bloqueoIA) return bloqueoIA;
+  const iaApagada = await bloqueoIaDelEstudio(sesion.studioId);
+  if (iaApagada) return iaApagada;
   try {
     const body = await req.json() as RecomendacionInput;
     if (body.tipo !== 'REACTIVACION' && body.tipo !== 'CLASE_LLENA' && body.tipo !== 'CROSS_SELL') {

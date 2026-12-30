@@ -84,7 +84,7 @@ export async function analizarArchivos(archivos: ArchivoEntrada[], ctx: Contexto
 
     // El determinista no llegó: probar IA (clasifica + mapea; se aplica en código).
     const { headers, rows, mejor, motivoSinClasificar } = det;
-    const ia = await clasificarConIA(archivo.nombre, headers, rows.slice(0, 10));
+    const ia = ctx.sinIA ? null : await clasificarConIA(archivo.nombre, headers, rows.slice(0, 10));
     if (ia) {
       const def = ENTIDADES[ia.entidad];
       const ev = evaluarMapeo(def, headers, rows, ia.mapeo);

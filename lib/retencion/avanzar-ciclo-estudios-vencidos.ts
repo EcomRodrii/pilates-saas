@@ -23,7 +23,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { emailDeLaPropietaria } from '@/lib/notifications/recipients';
 import { enviarAvisoEstudioVencido, enviarConfirmacionBorrado } from '@/lib/emails/estudio-vencido-server';
-import { borrarPrefijoR2, r2Configurado } from '@/lib/r2';
+import { borrarCopiasDelEstudio } from '@/lib/backups/purga-r2';
 import { BUCKET_COMUNIDAD } from '@/lib/comunidad/foto';
 import { encendidaPara } from '@/lib/interruptor-por-estudio';
 import { convertirAGratisSiToca } from '@/lib/billing/convertir-a-gratis';
@@ -252,10 +252,9 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
         continue;
       }
       const ficheros = await borrarFicherosDelEstudio(admin, s.id);
-      // Copias en R2 antes que sus filas: al revés quedarían objetos sin
-      // metadata desde la que volver a encontrarlos.
-      const r2 = r2Configurado();
-      if (r2) await borrarPrefijoR2(`backups/${s.id}/`);
+      // Copias en R2 antes que sus filas. Si no consta que no queda nada, lanza:
+      // no se borran filas ni se anota la purga, y la pasada siguiente reintenta.
+      const r2 = await borrarCopiasDelEstudio(admin, s.id);
       const hecho = await purgaEnBd(admin, s.id, true);
       // La confirmación por correo (contrato de encargo): best-effort y a la
       // vista en `resumen`; el borrado ya está hecho y no se deshace si falla.
