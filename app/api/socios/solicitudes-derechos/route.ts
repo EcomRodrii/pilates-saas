@@ -97,7 +97,7 @@ export async function PATCH(req: NextRequest) {
   let nota = cierre.nota;
   // Una supresión con terceros sin borrar no está atendida: no se puede dar por resuelta.
   if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
-    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en, terceros_verificados_en')
+    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes, ejecutada_en, terceros_verificados_en, terceros_revisados_en')
       .eq('studio_id', sesion.studioId).eq('socio_id', solicitud.socioId).maybeSingle();
     if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
     // Sin constancia de la supresión no se resuelve; para retención legal está «rechazar», con su nota.

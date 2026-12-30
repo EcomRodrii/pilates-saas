@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hoyEnEstudio } from '@/lib/utils';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { serializeCsv } from '@/lib/csv';
 import { catalogo } from '@/lib/migracion/catalogo';
@@ -202,14 +203,19 @@ async function exportarSaludYNotas(
     csv = tablaNotasInternas({ socias, notas });
   } else {
     const [salud, contrato, marketing] = await Promise.all([
-      todas<Parameters<typeof tablaConsentimientos>[0]['salud'][number]>(admin, 'consentimientos_salud_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['salud'][number] & { id: string }>(admin, 'consentimientos_salud_eventos',
         'id, socio_id, tipo, en, origen, texto', studioId),
-      todas<Parameters<typeof tablaConsentimientos>[0]['contrato'][number]>(admin, 'aceptaciones_contrato_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['contrato'][number] & { id: string }>(admin, 'aceptaciones_contrato_eventos',
         'id, socio_id, en, origen, texto_hash', studioId),
-      todas<Parameters<typeof tablaConsentimientos>[0]['marketing'][number]>(admin, 'consentimientos_marketing_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['marketing'][number] & { id: string }>(admin, 'consentimientos_marketing_eventos',
         'id, socio_id, accion, en, origen, texto', studioId),
     ]);
-    csv = tablaConsentimientos({ socias, salud, contrato, marketing });
+    csv = tablaConsentimientos({
+      socias,
+      salud: await filtrarConservacion(admin, studioId, 'consentimientos_salud_eventos', salud, sesion.rol),
+      contrato: await filtrarConservacion(admin, studioId, 'aceptaciones_contrato_eventos', contrato, sesion.rol),
+      marketing: await filtrarConservacion(admin, studioId, 'consentimientos_marketing_eventos', marketing, sesion.rol),
+    });
   }
 
   // Datos de salud fuera del panel: una lectura de la ficha por cada clienta

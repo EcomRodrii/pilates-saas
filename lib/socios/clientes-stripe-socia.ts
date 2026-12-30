@@ -86,9 +86,11 @@ const DEFINITIVOS = new Set([MOTIVO_NO_CONSTA_SUYO, MOTIVO_EN_OTRA_FICHA, MOTIVO
  * fichas de Stripe que se revisan a mano). No la da por verificada: lo pendiente sigue anotado.
  */
 export function cierreConConstancia(
-  fila: { ejecutada_en?: unknown; terceros_pendientes?: unknown } | null | undefined,
+  fila: { ejecutada_en?: unknown; terceros_revisados_en?: unknown; terceros_pendientes?: unknown } | null | undefined,
 ): boolean {
-  if (!fila?.ejecutada_en || !Array.isArray(fila.terceros_pendientes)) return false;
+  // Sin una pasada completa, o sin nada anotado, lo que toca es repetir la eliminación, no dejar constancia.
+  if (!fila?.ejecutada_en || !fila.terceros_revisados_en) return false;
+  if (!Array.isArray(fila.terceros_pendientes) || fila.terceros_pendientes.length === 0) return false;
   return (fila.terceros_pendientes as TerceroPendiente[]).every((p) => p.tercero === 'stripe_customer'
     && (/^(compra|sin-verificar):/.test(p.ref) || DEFINITIVOS.has(p.motivo) || ES_MOTIVO_PAGOS_SIN_CUENTA.test(p.motivo)));
 }

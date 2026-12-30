@@ -7,7 +7,7 @@
 // Puro, sin I/O (el reloj y la espera se inyectan para poder testearlo).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// `foto_avatar`: la foto de una persona del EQUIPO en el bucket público `avatars` (`app/api/equipo/eliminar`).
+// `foto_avatar`: una foto que no se ha podido borrar del almacenamiento (equipo y clientas).
 export type TerceroSupresion = 'stripe_customer' | 'cuenta_acceso' | 'foto_avatar';
 
 export interface TerceroPendiente {
@@ -127,7 +127,7 @@ export function avisoPendientes(
       + 'No cuenta como supresión verificada.';
   }
   const partes = new Set(porBorrar.map(p =>
-    p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe' : 'su cuenta de acceso'));
+    p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe' : p.tercero === 'foto_avatar' ? 'su foto' : 'su cuenta de acceso'));
   return `Los datos del cliente se han borrado del estudio, pero ${[...partes].join(' y ')} `
     + 'no se ha podido borrar todavía. Queda registrado para completarlo; si persiste, escríbenos a soporte.';
 }

@@ -64,8 +64,11 @@ export function SolicitudesDerechosPendientes() {
     setCerrando(null);
     if (!r.ok) { setErrorCierre(r.error); return; }
     if (!r.aviso) { setRevision(null); await marcarResuelta(s); return; }
+    // Tras la pasada nueva puede que ya admita constancia: lo dice el servidor al intentar cerrarla.
+    const c = await cerrarSolicitudDerechos(s.id, 'resolver');
+    if (c.ok) { setRevision(null); await cargar(); return; }
     setErrorCierre(r.aviso);
-    setRevision({ ...revision, porRevisar: r.porRevisar ?? [] });
+    setRevision({ ...revision, porRevisar: r.porRevisar ?? [], admite: !!c.admiteConstancia });
   }
 
   async function cerrarConConstancia() {

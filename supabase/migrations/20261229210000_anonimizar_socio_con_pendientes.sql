@@ -10,6 +10,9 @@
 -- Una lista vacía no prueba nada (las filas anteriores nunca miraron Stripe): la ruta pone esta fecha solo cuando ha
 -- terminado de comprobar y no queda nada. Sin ella la solicitud de supresión no se puede dar por resuelta.
 alter table public.supresiones add column if not exists terceros_verificados_en timestamptz;
+-- Última pasada completa de la ruta, haya quedado algo o no. NULL = nadie ha mirado sus pagos (supresiones anteriores,
+-- restauraciones o una pasada a medias).
+alter table public.supresiones add column if not exists terceros_revisados_en timestamptz;
 -- El correo solo se puede cotejar con las compras sin ficha ANTES de borrarlo. Sin esta fecha (bajas anteriores, o
 -- ficha sin correo) no se pudo, y la supresión queda indeterminada si el estudio tiene compras sin ficha.
 alter table public.supresiones add column if not exists correo_comprobado_en timestamptz;
@@ -116,6 +119,7 @@ begin
 
   update public.supresiones sp
      set terceros_verificados_en = null,
+         terceros_revisados_en = null,
          terceros_pendientes = sp.terceros_pendientes || coalesce((
            select jsonb_agg(n.v)
              from jsonb_array_elements(v_nuevos) as n(v)
@@ -182,3 +186,7 @@ comment on function public.anonimizar_socio_con_pendientes(text, text, uuid, tex
 revoke all on function public.anonimizar_socio_con_pendientes(text, text, uuid, text) from public;
 revoke all on function public.anonimizar_socio_con_pendientes(text, text, uuid, text) from anon, authenticated;
 grant execute on function public.anonimizar_socio_con_pendientes(text, text, uuid, text) to service_role;
+
+-- Cerrar una solicitud pasa solo por el servidor, que comprueba la supresión. El UPDATE directo se la saltaba.
+drop policy if exists solicitudes_derechos_resolver on public.solicitudes_derechos;
+revoke update (estado, resuelta_en, resuelta_por, nota) on table public.solicitudes_derechos from authenticated;

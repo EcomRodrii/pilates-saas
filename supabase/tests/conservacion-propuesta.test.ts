@@ -1,0 +1,184 @@
+// `docs/sql-propuesto/conservacion.sql` contra Postgres de verdad (job `calidad-rls`), SIN ser una migración: se
+// aplica dentro de una transacción que siempre se deshace. Cuando se apruebe como migración, se quita la carga.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures, limpiarInstructora, sqlLocal, type InstructoraFixture } from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+const sql = sqlLocal();
+test.after(async () => { await sql.end(); });
+
+const PROPUESTA = readFileSync(new URL('../../docs/sql-propuesto/conservacion.sql', import.meta.url), 'utf8')
+  .replace(/^begin;$/m, '').replace(/^commit;$/m, '');
+const DESHACER = new Error('deshacer');
+
+test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre exige evidencia', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  const b = await crearStudioConPropietaria(admin);
+  const equipo: InstructoraFixture[] = [];
+  const sello = Date.now();
+  const [cobrado, pendiente, factura, solicitud] = ['rec-c', 'rec-p', 'fac', 'sol'].map((x) => `${x}-cons-${sello}`);
+  try {
+    const socio = await crearSocia(admin, a.studioId);
+    const fila = { studio_id: a.studioId, socio_id: socio, concepto: 'Prueba', importe: 15, fecha_vencimiento: '2026-01-10' };
+    assert.ifError((await admin.from('recibos').insert([
+      { ...fila, id: cobrado, estado: 'COBRADO', fecha_cobro: '2026-01-10' },
+      { ...fila, id: pendiente, estado: 'PENDIENTE' },
+    ])).error);
+    assert.ifError((await admin.from('facturas').insert({
+      id: factura, studio_id: a.studioId, recibo_id: cobrado, numero_completo: `A-${sello}`, fecha_emision: '2026-01-10',
+      receptor_nombre: 'RLS Test', base_imponible: 12.4, cuota_iva: 2.6, total: 15,
+    })).error);
+    assert.ifError((await admin.rpc('anonimizar_socio', { p_studio_id: a.studioId, p_socio_id: socio, p_ejecutada_por: null, p_origen: 'panel' })).error);
+    const recepcion = await crearInstructora(admin, a.studioId, 'RECEPCION'); equipo.push(recepcion);
+    const { data: u } = await recepcion.comoInstructora.auth.getUser();
+
+    await sql.begin(async (tx) => {
+      await tx.unsafe(PROPUESTA);
+      // Dos personas del equipo de Tentare, inventadas sobre usuarios de prueba.
+      const t1 = b.authUserId;
+      const t2 = u.user!.id;
+      for (const t of [t1, t2]) {
+        await tx`insert into public.plataforma_admin (auth_user_id, nombre) values (${t}::uuid, 'Prueba') on conflict do nothing`;
+        await tx`insert into public.plataforma_permiso (auth_user_id, permiso) values (${t}::uuid, 'admin.full') on conflict do nothing`;
+      }
+      const [consent] = await tx`insert into public.consentimientos_marketing_eventos (studio_id, socio_id, accion, origen, texto)
+        values (${a.studioId}, ${socio}, 'DAR', 'MOSTRADOR', 'Prueba') returning id::text as id`;
+      await tx`insert into public.solicitudes_derechos (id, studio_id, socio_id, tipo, estado, solicitada_en, plazo_hasta, resuelta_en)
+               values (${solicitud}, ${a.studioId}, ${socio}, 'supresion', 'resuelta', now() - interval '2 days', now() + interval '28 days', now())`;
+
+      // Falla y no deja la transacción rota.
+      const rechaza = async (consulta: (s: typeof tx) => unknown, patron: RegExp) =>
+        assert.rejects(async () => { await tx.savepoint(async (s) => { await consulta(s as unknown as typeof tx); }); }, patron);
+      const segregar = (s: typeof tx) => s`select public.registrar_segregacion_solicitud(${a.studioId}, ${solicitud}, ${a.authUserId}::uuid) as n`;
+      await rechaza(segregar, /SIN_POLITICA/);
+      await rechaza(async (s) => { await s.unsafe('set local role service_role'); await s`update public.solicitudes_derechos set retenciones_segregadas_en = now() where id = ${solicitud}`; }, /registro de cierre/);
+      await tx`insert into public.conservacion_politicas (studio_id, circuito, version, activa, aprobacion_ref, anos_registro_solicitud)
+               values (${a.studioId}, 'B2C_ESTUDIO', 'prueba', true, 'PRUEBA-1', 5)`;
+      const [{ n }] = await segregar(tx);
+      assert.ok(n >= 3, 'el recibo cobrado, su factura y el consentimiento');
+
+      const leidas = async (usuario: string) => {
+        let r: string[] = [];
+        await tx.savepoint(async (s) => {
+          await s`select set_config('request.jwt.claims', ${JSON.stringify({ sub: usuario, role: 'authenticated', aal: 'aal1' })}, true)`;
+          await s.unsafe('set local role authenticated');
+          const filas = await s`select id from public.recibos where id in (${cobrado}, ${pendiente})
+                                union all select id from public.facturas where id = ${factura}
+                                union all select id::text from public.consentimientos_marketing_eventos where studio_id = ${a.studioId}`;
+          r = filas.map((f) => f.id as string).sort();
+          throw DESHACER;
+        }).catch((e) => { if (e !== DESHACER) throw e; });
+        return r;
+      };
+      assert.deepEqual(await leidas(a.authUserId), [factura, cobrado, pendiente].sort(), 'la propietaria: lo fiscal, no lo bloqueado');
+      assert.deepEqual(await leidas(u.user!.id), [pendiente], 'recepción solo ve lo que sigue en uso');
+      assert.deepEqual(await leidas(b.authUserId), [], 'otro estudio no ve nada');
+
+      // Sin aprobación de otra persona no se abre nada, tampoco para la propietaria.
+      const pedir = async (tipo: string, finalidad: string | null, organismo: string | null) => (await tx`
+        select public.solicitar_acceso_bloqueado(${a.studioId}, ${a.authUserId}::uuid, ${tipo}, ${finalidad}, ${organismo},
+          'EXP-1', 'consentimientos_marketing_eventos', ${[consent.id]}) as id`)[0].id as string;
+      const usar = (id: string) => (s: typeof tx) => s`select public.usar_acceso_bloqueado(${a.studioId}, ${id}, ${consent.id}, ${a.authUserId}::uuid) as fila`;
+      await rechaza((s) => s`select public.solicitar_acceso_bloqueado(${a.studioId}, ${a.authUserId}::uuid, 'consulta', 'porque_si', 'x y z',
+        'EXP-1', 'consentimientos_marketing_eventos', ${[consent.id]})`, /check/);
+      const consulta = await pedir('consulta', 'juzgados_tribunales', 'Juzgado de prueba');
+      await rechaza(usar(consulta), /SIN_AUTORIZACION/);
+      await rechaza((s) => s`select public.aprobar_acceso_bloqueado(${consulta}, ${a.authUserId}::uuid)`, /SOLO_EQUIPO/);
+      // Ni siendo del equipo aprueba quien lo pidió.
+      await rechaza(async (x) => {
+        await x`insert into public.plataforma_admin (auth_user_id, nombre) values (${a.authUserId}::uuid, 'Prueba')`;
+        await x`insert into public.plataforma_permiso (auth_user_id, permiso) values (${a.authUserId}::uuid, 'admin.full')`;
+        await x`select public.aprobar_acceso_bloqueado(${consulta}, ${a.authUserId}::uuid)`;
+      }, /NO_ENCONTRADA/);
+      await tx`select public.aprobar_acceso_bloqueado(${consulta}, ${t1}::uuid)`;
+      const [{ fila: vista }] = await usar(consulta)(tx);
+      assert.equal(vista.id, consent.id);
+      await rechaza(async (x) => {
+        await x`update public.conservacion_autorizaciones set caduca_en = now() - interval '1 second' where id = ${consulta}`;
+        await usar(consulta)(x);
+      }, /SIN_AUTORIZACION/);
+      const correccion = await pedir('correccion', null, null);
+      await tx`select public.aprobar_acceso_bloqueado(${correccion}, ${t1}::uuid)`;
+      await usar(correccion)(tx);
+      assert.ok((await leidas(a.authUserId)).includes(consent.id));
+      const rastro = await tx`select accion from public.conservacion_accesos where studio_id = ${a.studioId}`;
+      assert.deepEqual(rastro.map((r) => r.accion).sort(), ['consulta', 'levantamiento']);
+
+      // Cierre B2C por llamada directa: sin justificación o con otro rol, no; con todo, sí.
+      const final = (actor: string, nota: string | null) => (x: typeof tx) => x`select public.registrar_cierre_solicitud(
+        ${a.studioId}, ${solicitud}, ${actor}::uuid, 'msg-1', now() - interval '1 hour', ${nota})`;
+      const NOTA = 'Comprobado el envío y que no queda nada pendiente.';
+      await rechaza(final(t2, NOTA), /SOLO_PROPIETARIA/);
+      await rechaza(final(a.authUserId, null), /SIN_JUSTIFICACION/);
+      await tx`update public.supresiones set terceros_verificados_en = now(), terceros_pendientes = '[]'::jsonb where studio_id = ${a.studioId} and socio_id = ${socio}`;
+      await final(a.authUserId, NOTA)(tx);
+
+      // Resolver una supresión escribiendo la fila directamente.
+      const otra = `${solicitud}-b`;
+      await tx`insert into public.solicitudes_derechos (id, studio_id, socio_id, tipo, estado, solicitada_en, plazo_hasta)
+               values (${otra}, ${a.studioId}, ${socio}, 'supresion', 'pendiente', now(), now() + interval '30 days')`;
+      await tx`update public.supresiones set terceros_verificados_en = null, terceros_revisados_en = now(),
+               terceros_pendientes = '[{"ref":"sin-verificar:historico"}]'::jsonb where studio_id = ${a.studioId} and socio_id = ${socio}`;
+      const resolver = (actor: string | null, nota: string | null) => async (x: typeof tx) => {
+        await x.unsafe('set local role service_role');
+        await x`update public.solicitudes_derechos set estado = 'resuelta', resuelta_en = now(), resuelta_por = ${actor}, nota = ${nota} where id = ${otra}`;
+        await x.unsafe('reset role');
+      };
+      await rechaza(resolver(null, NOTA), /ROL_NO_AUTORIZADO/);
+      await rechaza(resolver(t2, NOTA), /ROL_NO_AUTORIZADO/);
+      await rechaza(resolver(a.authUserId, 'corta'), /SIN_JUSTIFICACION/);
+      await resolver(a.authUserId, NOTA)(tx);
+
+      // Tercero que no se puede verificar (compra histórica): abierta hasta una excepción aprobada por otra persona.
+      await tx`select public.registrar_segregacion_solicitud(${a.studioId}, ${otra}, ${a.authUserId}::uuid)`;
+      const cerrarOtra = (x: typeof tx) => x`select public.registrar_cierre_solicitud(
+        ${a.studioId}, ${otra}, ${a.authUserId}::uuid, 'msg-2', now(), ${NOTA})`;
+      await rechaza(cerrarOtra, /TERCEROS_PENDIENTES/);
+      const proponerExcepcion = (actor: string, detalle: string) => (x: typeof tx) => x`select public.proponer_excepcion_terceros(
+        ${a.studioId}, ${otra}, ${actor}::uuid, 'no_verificable', ${detalle}, current_date + 90) as id`;
+      await rechaza(proponerExcepcion(u.user!.id, NOTA), /SOLO_PROPIETARIA/);
+      await rechaza(proponerExcepcion(a.authUserId, 'corta'), /check/);
+      const [{ id: excepcion }] = await proponerExcepcion(a.authUserId, NOTA)(tx);
+      await rechaza(cerrarOtra, /TERCEROS_PENDIENTES/);
+      await rechaza((x) => x`select public.aprobar_excepcion_terceros(${excepcion}, ${a.authUserId}::uuid)`, /SOLO_EQUIPO/);
+      await tx`select public.aprobar_excepcion_terceros(${excepcion}, ${t1}::uuid)`;
+      // Un pendiente que aparece después no queda cubierto.
+      await rechaza(async (x) => {
+        await x`update public.supresiones set terceros_pendientes = terceros_pendientes || '[{"ref":"sin-verificar:correo"}]'::jsonb
+                where studio_id = ${a.studioId} and socio_id = ${socio}`;
+        await cerrarOtra(x);
+      }, /TERCEROS_PENDIENTES/);
+      await cerrarOtra(tx);
+
+      // Circuito Tentare: dos personas del equipo; nunca con una sola ni desde fuera.
+      const [{ id: saas }] = await tx`select public.registrar_alta_saas(${a.studioId}, ${t1}::uuid, current_date - 2) as id`;
+      await rechaza((x) => x`select public.registrar_alta_saas(${a.studioId}, ${t1}::uuid, current_date - 1)`, /YA_REGISTRADA/);
+      // El estudio de prueba no tiene cliente ni suscripción anotados.
+      const EXCEPCION = 'Cuenta gratuita sin alta en Stripe, cotejada a mano.';
+      const proponer = (actor: string, refTerceros: string | null, nota: string, resultado = 'sin_referencia_justificada', detalle: string | null = EXCEPCION) =>
+        (x: typeof tx) => x`select public.proponer_cierre_saas(${saas}, ${actor}::uuid,
+          current_date - 1, 'r1', current_date - 1, 'r2', current_date - 1, ${refTerceros}, current_date - 1, 'r4', ${nota}, ${resultado}, ${detalle})`;
+      const aprobar = (actor: string) => (x: typeof tx) => x`select public.registrar_cierre_saas(${saas}, ${actor}::uuid)`;
+      await rechaza(aprobar(t2), /SIN_PROPUESTA/);
+      await rechaza(proponer(a.authUserId, 'r3', NOTA), /SOLO_EQUIPO/);
+      await rechaza(proponer(t1, null, NOTA), /SIN_EVIDENCIA/);
+      await rechaza(proponer(t1, 'r3', 'corta'), /SIN_JUSTIFICACION/);
+      await rechaza(proponer(t1, 'r3', NOTA, 'eliminado'), /STRIPE_PENDIENTE/);
+      await rechaza(proponer(t1, 'r3', NOTA, 'retenido_fiscal'), /STRIPE_PENDIENTE/);
+      await rechaza(proponer(t1, 'r3', NOTA, 'sin_referencia_justificada', null), /SIN_JUSTIFICACION/);
+      await proponer(t1, 'r3', NOTA)(tx);
+      await rechaza(aprobar(t1), /MISMA_PERSONA/);
+      await rechaza(aprobar(a.authUserId), /SOLO_EQUIPO/);
+      await rechaza(async (x) => { await x.unsafe('set local role service_role'); await x`update public.conservacion_solicitudes_saas set cierre_efectivo = current_date where id = ${saas}`; }, /permission denied/);
+      await aprobar(t2)(tx);
+      const circuitos = await tx`select circuito from public.conservacion_constancias where studio_id = ${a.studioId}`;
+      assert.deepEqual(circuitos.map((c) => c.circuito).sort(), ['B2C_ESTUDIO', 'B2C_ESTUDIO', 'SAAS_TENTARE']);
+      throw DESHACER;
+    }).catch((e) => { if (e !== DESHACER) throw e; });
+  } finally {
+    for (const e of equipo) await limpiarInstructora(admin, e);
+    await limpiarFixtures(admin, [a, b]);
+  }
+});

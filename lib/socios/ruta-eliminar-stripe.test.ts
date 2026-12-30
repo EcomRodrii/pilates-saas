@@ -95,7 +95,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   }
   const tabla = url.pathname.replace('/rest/v1/', '');
   if (tabla === 'supresiones' && init.method === 'PATCH' && fallaAlGuardar) return new Response(JSON.stringify({ message: 'fallo simulado' }), { status: 500 });
-  if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([]); }
+  if (tabla === 'supresiones' && init.method === 'PATCH') { guardado = JSON.parse(String(init.body)); return responder([{ socio_id: 'socia-1' }]); }
   const r = filas(tabla, url.searchParams);
   // `maybeSingle`/`single` piden un objeto, no una lista.
   return responder(new Headers(init.headers).get('accept')?.includes('pgrst.object') ? r[0] : r);

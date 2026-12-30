@@ -3265,9 +3265,11 @@ export interface RowSupresiones {
   origen: string;
   terceros_pendientes: any;
   reaplicada_en: string | null;
-  // migr 20261229170000.
+  // migr 20261229210000.
   terceros_verificados_en: string | null;
-  // migr 20261229170000.
+  // migr 20261229210000.
+  terceros_revisados_en: string | null;
+  // migr 20261229210000.
   correo_comprobado_en: string | null;
 }
 
@@ -5527,21 +5529,21 @@ export interface RowCodigosPagoClase {
   creado_en: string;
 }
 
-export interface RowComprasInvitada {
-  id: string;
-  studio_id: string;
-  pagador: string;
-  referencia: string | null;
-  recibo_id: string | null;
-  creado_en: string;
-}
-
 export interface RowPosReembolsosApuntados {
   stripe_refund_id: string;
   studio_id: string;
   venta_id: string;
   importe_centimos: number;
   apuntado_por: string;
+  creado_en: string;
+}
+
+export interface RowComprasInvitada {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  referencia: string | null;
+  recibo_id: string | null;
   creado_en: string;
 }
 
@@ -10888,6 +10890,7 @@ export type SupresionesInsert = {
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
   terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
   correo_comprobado_en?: string | null | null;
 }
 
@@ -10903,6 +10906,7 @@ export type SupresionesUpdate = {
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
   terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
   correo_comprobado_en?: string | null | null;
 }
 
@@ -15276,24 +15280,6 @@ export type CodigosPagoClaseUpdate = {
   creado_en?: string | null;
 }
 
-export type ComprasInvitadaInsert = {
-  id?: string | null;
-  studio_id?: string | null;
-  pagador?: string | null;
-  referencia?: string | null | null;
-  recibo_id?: string | null | null;
-  creado_en?: string | null;
-}
-
-export type ComprasInvitadaUpdate = {
-  id?: string | null;
-  studio_id?: string | null;
-  pagador?: string | null;
-  referencia?: string | null | null;
-  recibo_id?: string | null | null;
-  creado_en?: string | null;
-}
-
 export type PosReembolsosApuntadosInsert = {
   stripe_refund_id?: string | null;
   studio_id?: string | null;
@@ -15309,6 +15295,24 @@ export type PosReembolsosApuntadosUpdate = {
   venta_id?: string | null;
   importe_centimos?: number | null;
   apuntado_por?: string | null;
+  creado_en?: string | null;
+}
+
+export type ComprasInvitadaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ComprasInvitadaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
   creado_en?: string | null;
 }
 
@@ -17045,15 +17049,15 @@ export type Database = {
         Insert: CodigosPagoClaseInsert;
         Update: CodigosPagoClaseUpdate;
       };
-      compras_invitada: {
-        Row: RowComprasInvitada;
-        Insert: ComprasInvitadaInsert;
-        Update: ComprasInvitadaUpdate;
-      };
       pos_reembolsos_apuntados: {
         Row: RowPosReembolsosApuntados;
         Insert: PosReembolsosApuntadosInsert;
         Update: PosReembolsosApuntadosUpdate;
+      };
+      compras_invitada: {
+        Row: RowComprasInvitada;
+        Insert: ComprasInvitadaInsert;
+        Update: ComprasInvitadaUpdate;
       };
     };
     Functions: {

@@ -142,12 +142,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 3) La foto, del almacenamiento y no solo de la columna (bucket público).
-  const { error: errFoto } = await admin.storage.from('avatars').remove([socioId]);
-  if (errFoto) console.error('[socios:eliminar] no se pudo borrar el avatar', errFoto);
-  const { error: errFotoPrivada } = await admin.storage.from('avatars-privadas').remove([socioId]);
-  if (errFotoPrivada) console.error('[socios:eliminar] no se pudo borrar la foto privada', errFotoPrivada);
-
   // 4) La supresión, en una transacción que también anota lo que falta por borrar fuera.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio_con_pendientes', {
     p_studio_id: sesion.studioId, p_socio_id: socioId, p_ejecutada_por: sesion.userId, p_origen: 'panel',
@@ -188,6 +182,18 @@ async function pagoSinCobro(stripe: Stripe, ref: string, cuentas: string[]): Pro
     }
   }
   return false;
+}
+
+/** La foto, del almacenamiento y no solo de la columna. Si no se puede borrar, queda pendiente. */
+async function borrarFotos(admin: SupabaseClient, socioId: string): Promise<TerceroPendiente | null> {
+  let fallo: string | null = null;
+  for (const bucket of ['avatars', 'avatars-privadas']) {
+    const { error } = await admin.storage.from(bucket).remove([socioId]);
+    if (error) { console.error('[socios/eliminar] no se pudo borrar la foto', bucket, error); fallo = bucket; }
+  }
+  return fallo
+    ? { tercero: 'foto_avatar', ref: socioId, motivo: 'No se ha podido borrar su foto del almacenamiento', en: new Date().toISOString() }
+    : null;
 }
 
 async function leerPendientes(admin: SupabaseClient, studioId: string, socioId: string): Promise<TerceroPendiente[] | null> {
@@ -279,6 +285,9 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
   const stripeLectura = stripeSiSePuede().cliente;
   const quedan = stripeLectura && cuentas.length
     ? await quitarSinCobro(pendientes, (ref) => pagoSinCobro(stripeLectura, ref, cuentas)) : pendientes;
+  // La foto va por su ruta (el socioId), así que se reintenta en cada pasada aunque la columna ya esté a NULL.
+  const foto = await borrarFotos(admin, socioId);
+  if (foto) quedan.push(foto);
   const anotado = await guardarPendientes(admin, studioId, socioId, quedan);
   return { pendientes: quedan, cuentaConservada, anotado };
 }
@@ -308,15 +317,21 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
 }
 
 async function guardarPendientes(admin: SupabaseClient, studioId: string, socioId: string, pendientes: TerceroPendiente[]) {
-  const { error } = await admin
+  const { data, error } = await admin
     .from('supresiones')
-    .update({ terceros_pendientes: pendientes, terceros_verificados_en: pendientes.length === 0 ? new Date().toISOString() : null })
+    .update({
+      terceros_pendientes: pendientes,
+      terceros_revisados_en: new Date().toISOString(),
+      terceros_verificados_en: pendientes.length === 0 ? new Date().toISOString() : null,
+    })
     .eq('studio_id', studioId)
-    .eq('socio_id', socioId);
+    .eq('socio_id', socioId)
+    .select('socio_id');
   // No se oculta al panel: la respuesta ya lleva los pendientes. Pero sin la
   // fila actualizada nadie los reintentará, así que va a los logs.
   if (error) console.error('[socios/eliminar] no se pudieron registrar los terceros pendientes', socioId, error);
-  return !error;
+  // Sin fila actualizada no ha quedado anotado, aunque no haya error.
+  return !error && !!data?.length;
 }
 
 async function borrarClienteStripe(
