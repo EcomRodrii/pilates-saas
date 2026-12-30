@@ -3,6 +3,7 @@ import { AyudaCaptura } from '@/components/ayuda/AyudaCaptura';
 import { AyudaPaso, AyudaAntesDeEmpezar, AyudaResultado } from '@/components/ayuda/AyudaPasos';
 import { PLAN_INFO } from '@/lib/billing/entitlements';
 import { COMPLEMENTOS_CORTO, LIMITES_GRATIS, PRECIO_FOUNDING_PAGO } from '@/lib/landing/founding-gratis';
+import { TEXTO_BAJAR_DE_PLAN } from '@/lib/billing/texto-bajada-de-plan';
 
 // Capturas reales del alta (27-dic-2026), con un estudio de ejemplo en un servidor local con FOUNDING_GRATIS encendido.
 const ENLACE = { color: 'inherit', textDecoration: 'underline' } as const;
@@ -43,8 +44,7 @@ export default function Contenido() {
         <p style={{ margin: '0 0 12px' }}>
           Empiezas en {PLAN_INFO.BASE.nombre}, gratis {LIMITES_GRATIS}. Si tu estudio pasa de ahí, sigues en el mismo
           plan por {PRECIO_FOUNDING_PAGO} €/mes. Para subir de plan, entra desde la web en Configuración → Plan de Tentare y pulsa
-          «Cambiar plan»: no pierdes nada de lo que hayas configurado. Para bajar de plan,
-          escríbenos a soporte@tentare.app. En ese plan de pago, {COMPLEMENTOS_CORTO} van aparte, como complementos.
+          «Cambiar plan»: no pierdes nada de lo que hayas configurado. {TEXTO_BAJAR_DE_PLAN} En ese plan de pago, {COMPLEMENTOS_CORTO} van aparte, como complementos.
         </p>
         <p style={{ margin: '0 0 12px' }}>
           Después elige en qué te podemos ayudar. Con eso ordenamos lo que ves primero en tu panel. Puedes omitirlo.
