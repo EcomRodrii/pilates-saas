@@ -163,6 +163,7 @@ for (const caso of [
     await expect(boton).toBeVisible({ timeout: 90_000 });
     await page.screenshot({ path: `capturas-kit/reservar-listado-${caso.nombre}.png`, fullPage: true, animations: 'disabled' });
     expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByRole('button', { name: 'Contratar', exact: true }).first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect((await page.getByRole('button', { name: 'Semana', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(caso.ancho);
 
