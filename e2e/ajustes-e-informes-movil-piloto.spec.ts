@@ -151,11 +151,12 @@ test.describe('teléfono', () => {
 });
 
 test.describe('tableta', () => {
-  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, serviceWorkers: 'block' });
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 
   test('de pie y tumbada: las pantallas del panel enteras, sin desbordar', async ({ page }) => {
     test.setTimeout(420_000);
     const escrituras = await abrir(page, 'clientas');
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     for (const [nombre, ruta] of [
       ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['con-plan', 'productos?tab=contratadas'], ['regalo', 'productos?tab=regalo'], ['caja', 'productos?tab=pos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
       ['mensajeria', 'mensajeria'], ['informes', 'informes'], ['configuracion', 'configuracion'], ['configuracion-reservas', 'configuracion?tab=reservas'],

@@ -211,11 +211,13 @@ test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bu
 
 // La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador.
 test.describe('tableta', () => {
-  test.use({ userAgent: UA_MAC, isMobile: false, hasTouch: true });
+  // `isMobile`: sin él, el Chromium de Linux no se anuncia como táctil y aquí se probaba la tabla del ordenador.
+  test.use({ userAgent: UA_MAC, isMobile: true, hasTouch: true });
   test('a 768 y 1024: con su menú lateral y sin desbordar', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Una vez basta.');
     test.setTimeout(300_000);
     const escrituras = await abrir(page, PILOTO);
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     for (const [nombre, ruta] of PANTALLAS) {
       await page.setViewportSize({ width: 768, height: 1024 });
       await ir(page, ruta);
