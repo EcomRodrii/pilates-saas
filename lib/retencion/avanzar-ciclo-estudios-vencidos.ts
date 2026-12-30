@@ -21,6 +21,7 @@ import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
+import { purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import { emailDeLaPropietaria } from '@/lib/notifications/recipients';
 import { enviarAvisoEstudioVencido, enviarConfirmacionBorrado } from '@/lib/emails/estudio-vencido-server';
 import { borrarPrefijoR2, r2Configurado } from '@/lib/r2';
@@ -256,6 +257,12 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
       // metadata desde la que volver a encontrarlos.
       const r2 = r2Configurado();
       if (r2) await borrarPrefijoR2(`backups/${s.id}/`);
+      // La constancia de envíos de valoración no lleva estudio: se borra por sus clientas, antes de que dejen de estar.
+      const socias = await fetchAllRows<{ id: string }>(s.id, 'socios', (desde, hasta) =>
+        admin.from('socios').select('id').eq('studio_id', s.id).order('id').range(desde, hasta));
+      // Sin la lista completa no se purga el estudio: se reintenta en la pasada siguiente.
+      if (socias.error) throw new Error(socias.error.message);
+      await purgarEnviosDeSocias(admin, socias.data.map(f => f.id));
       const hecho = await purgaEnBd(admin, s.id, true);
       // La confirmación por correo (contrato de encargo): best-effort y a la
       // vista en `resumen`; el borrado ya está hecho y no se deshace si falla.

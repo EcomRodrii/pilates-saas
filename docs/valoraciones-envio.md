@@ -10,6 +10,18 @@
 - **Oposición o limitación** no rechazada: no se pide (ni bandeja, ni push, ni correo).
   Solo afecta a esta petición.
 
+## Transiciones
+
+Se exigen en el propio UPDATE. `enviada` y las resueltas a mano no cambian; lo que está
+por conciliar solo lo cierra una confirmación de Resend o una persona. Resend: 4xx
+(incluido 429) es rechazo; 408, 409, 5xx y sin respuesta, incierto.
+
+## Supresión y conservación
+
+La clave lleva el id de la clienta: al suprimirla (panel o purga de un estudio vencido)
+se borran sus filas. Las cerradas caducan con la purga de `webhook_events`; las abiertas
+se quedan hasta resolverlas.
+
 ## Conciliar
 
 Se abre la lista (lectura), se mira en Resend si ese correo salió y se anota:

@@ -21,31 +21,78 @@ export async function leerEnvio(admin: Admin, clave: string): Promise<TipoEnvio 
   return (data?.tipo as TipoEnvio | undefined) ?? null;
 }
 
-/** Deja la fila en `tipo`. Lanza si no queda escrita: sin constancia no se envía ni se da por resuelto. */
-export async function anotarEnvio(admin: Admin, clave: string, tipo: TipoEnvio): Promise<void> {
+/**
+ * Desde qué estados se puede pasar a cada uno. Se exige en el propio UPDATE, así que una ejecución atrasada no pisa
+ * lo que cerró otra: `enviada` y las resueltas a mano no se mueven, y lo que está por conciliar solo lo cierra una
+ * confirmación de Resend o una persona.
+ */
+const DESDE = {
+  'valoracion-sin-confirmar': ['valoracion-sin-confirmar', 'valoracion-no-enviada'],
+  'valoracion-por-conciliar': ['valoracion-sin-confirmar', 'valoracion-no-enviada'],
+  'valoracion-enviada': ['valoracion-sin-confirmar', 'valoracion-por-conciliar', 'valoracion-no-enviada'],
+  'valoracion-no-enviada': ['valoracion-sin-confirmar'],
+} satisfies Partial<Record<TipoEnvio, TipoEnvio[]>>;
+
+/**
+ * Intenta dejar la fila en `tipo` y devuelve en qué estado está DE VERDAD. Lanza si no se puede saber: sin constancia
+ * no se envía. Solo los estados abiertos crean fila: un cierre tardío no resucita lo que purgó una supresión.
+ */
+export async function anotarEnvio(admin: Admin, clave: string, tipo: keyof typeof DESDE): Promise<TipoEnvio> {
   const fila = { tipo, estado: estadoDe(tipo) };
-  const { error } = await admin.from('webhook_events').insert({ id: clave, ...fila });
-  if (!error) return;
-  if (error.code !== '23505') throw new Error(error.message);
-  const cambio = await admin.from('webhook_events').update(fila).eq('id', clave).select('id');
+  if (ABIERTAS.includes(tipo)) {
+    const { error } = await admin.from('webhook_events').insert({ id: clave, ...fila });
+    if (!error) return tipo;
+    if (error.code !== '23505') throw new Error(error.message);
+  }
+  // Al reabrir, la antigüedad cuenta desde este intento.
+  const cambios = tipo === 'valoracion-sin-confirmar' ? { ...fila, recibido_en: new Date().toISOString() } : fila;
+  const cambio = await admin.from('webhook_events').update(cambios).eq('id', clave).in('tipo', DESDE[tipo]).select('id');
   if (cambio.error) throw new Error(cambio.error.message);
-  if (!cambio.data?.length) throw new Error('No se pudo anotar el envío');
+  if (cambio.data?.length) return tipo;
+  const actual = await leerEnvio(admin, clave);
+  if (actual) return actual;
+  if (ABIERTAS.includes(tipo)) throw new Error('No se pudo anotar el envío');
+  return tipo;
 }
+
+const PAGINA = 500;
 
 export async function enviosPorConciliar(admin: Admin, ahoraMs: number = Date.now()): Promise<{ clave: string; tipo: TipoEnvio; desde: string }[]> {
-  const { data, error } = await admin.from('webhook_events').select('id, tipo, recibido_en')
-    .in('tipo', ABIERTAS).eq('estado', 'fallido').order('recibido_en').limit(500);
-  if (error) throw new Error(error.message);
-  return (data ?? [])
-    .filter(f => f.tipo === 'valoracion-por-conciliar' || ahoraMs - Date.parse(f.recibido_en as string) >= EN_CURSO_MS)
-    .map(f => ({ clave: f.id as string, tipo: f.tipo as TipoEnvio, desde: f.recibido_en as string }));
+  const todas: { clave: string; tipo: TipoEnvio; desde: string }[] = [];
+  // Por clave y no por posición: resolver filas mientras se pagina no hace saltarse ninguna.
+  for (let tras = ''; ;) {
+    const { data, error } = await admin.from('webhook_events').select('id, tipo, recibido_en')
+      .in('tipo', ABIERTAS).eq('estado', 'fallido').gt('id', tras).order('id').limit(PAGINA);
+    if (error) throw new Error(error.message);
+    const filas = data ?? [];
+    todas.push(...filas.map(f => ({ clave: f.id as string, tipo: f.tipo as TipoEnvio, desde: f.recibido_en as string })));
+    if (filas.length < PAGINA) break;
+    tras = filas[filas.length - 1].id as string;
+  }
+  return todas
+    .filter(f => f.tipo === 'valoracion-por-conciliar' || ahoraMs - Date.parse(f.desde) >= EN_CURSO_MS)
+    .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
 }
 
-/** Lo que una persona comprobó en Resend. Solo cierra una fila abierta; `false` si no la había. */
+/** Lo que una persona comprobó en Resend. Solo cierra una fila abierta que ya nadie esté intentando. */
 export async function resolverEnvio(admin: Admin, clave: string, resultado: 'enviado' | 'no_enviado'): Promise<boolean> {
   const tipo: TipoEnvio = resultado === 'enviado' ? 'valoracion-resuelta-enviada' : 'valoracion-resuelta-no-enviada';
-  const { data, error } = await admin.from('webhook_events')
-    .update({ tipo, estado: estadoDe(tipo) }).eq('id', clave).eq('estado', 'fallido').in('tipo', ABIERTAS).select('id');
-  if (error) throw new Error(error.message);
-  return !!data?.length;
+  const abierta = () => admin.from('webhook_events').update({ tipo, estado: estadoDe(tipo) }).eq('id', clave).eq('estado', 'fallido');
+  const dudosa = await abierta().eq('tipo', 'valoracion-por-conciliar').select('id');
+  if (dudosa.error) throw new Error(dudosa.error.message);
+  if (dudosa.data?.length) return true;
+  const vieja = await abierta().eq('tipo', 'valoracion-sin-confirmar')
+    .lt('recibido_en', new Date(Date.now() - EN_CURSO_MS).toISOString()).select('id');
+  if (vieja.error) throw new Error(vieja.error.message);
+  return !!vieja.data?.length;
+}
+
+/** Supresión: la clave lleva el id de la clienta, así que sus filas se borran (a una suprimida ya no se le escribe). */
+export async function purgarEnviosDeSocias(admin: Admin, socioIds: string[]): Promise<void> {
+  for (let i = 0; i < socioIds.length; i += 20) {
+    await Promise.all(socioIds.slice(i, i + 20).map(async id => {
+      const { error } = await admin.from('webhook_events').delete().like('id', claveEnvio('%', id.replace(/[\\%_]/g, '\\$&')));
+      if (error) throw new Error(error.message);
+    }));
+  }
 }

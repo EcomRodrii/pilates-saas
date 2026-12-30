@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { borrarRastroDeAlumna } from '@/lib/billing/vinculos-gratis-servidor';
@@ -8,6 +9,7 @@ import { puedeBorrarDatosClienta } from '@/lib/permisos-reglas';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
+import { purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import {
   avisoPendientes, conReintentos, stripeYaNoExiste, type TerceroPendiente,
 } from '@/lib/socios/terceros-supresion';
@@ -97,6 +99,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo completar la supresión' }, { status: 500 });
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
+    await purgarEnvios(admin, socioId);
     if (previos.length === 0) return NextResponse.json({ ok: true, yaEstaba: true, completa: true });
 
     const pendientes: TerceroPendiente[] = [];
@@ -159,6 +162,7 @@ export async function POST(req: NextRequest) {
   }
   // Su rastro del plan gratis (HMAC de su correo y su móvil) se va con ella.
   await borrarRastroDeAlumna(admin, sesion.studioId, socioId);
+  await purgarEnvios(admin, socioId);
   const mandatoSepaRetenido = (resumen as { mandato_sepa_retenido?: unknown } | null)?.mandato_sepa_retenido === true;
 
   // 5) Terceros.
@@ -176,6 +180,14 @@ export async function POST(req: NextRequest) {
   await guardarPendientes(admin, sesion.studioId, socioId, pendientes);
 
   return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido });
+}
+
+// La supresión ya está hecha: si esto falla se avisa y «eliminar» otra vez lo completa.
+async function purgarEnvios(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioId: string) {
+  await purgarEnviosDeSocias(admin, [socioId]).catch(e => {
+    console.error('[socios/eliminar] no se pudo purgar la constancia de envíos', e);
+    Sentry.captureException(e, { tags: { area: 'rgpd', tipo: 'purga-constancia-envios' } });
+  });
 }
 
 function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown>) {

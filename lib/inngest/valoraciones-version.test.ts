@@ -13,6 +13,7 @@ let tablas: Record<string, Fila[]> = {};
 let entregas: string[] = [];
 let claves = new Map<string, string>();
 let perderRespuesta = false;
+let fallo: (() => Response) | null = null; // Resend contesta esto UNA vez, sin aceptar nada
 const escrituras: string[] = [];
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } });
 
@@ -20,6 +21,7 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
   const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
   const metodo = init.method ?? 'GET';
   if (url.host === 'api.resend.com') {
+    if (fallo) { const r = fallo(); fallo = null; return r; }
     const cuerpo = String(init.body);
     const clave = new Headers(init.headers).get('idempotency-key');
     if (clave && claves.has(clave)) {
@@ -54,7 +56,7 @@ const { procesarValoracionesEstudio } = await import('./valoraciones.ts');
 const fn = (procesarValoracionesEstudio as unknown as { fn: (ctx: { event: unknown; step: unknown }) => Promise<Record<string, number>> }).fn;
 
 function preparar(solicitudes: Fila[] = []) {
-  entregas = []; claves = new Map(); perderRespuesta = false; escrituras.length = 0;
+  entregas = []; claves = new Map(); perderRespuesta = false; fallo = null; escrituras.length = 0;
   tablas = {
     studios: [{ id: 'st', pedir_valoracion_por_email: true, app_pide_valoracion: true }],
     socios: ['s1', 's2'].map(id => ({ id, studio_id: 'st', nombre: id, apellidos: null, email: `${id}@example.test`, borrado_en: null })),
@@ -144,3 +146,25 @@ test('oposición registrada después de preparar: con la lista guardada no hay b
   assert.deepEqual(m.memo['valorar-inapp-c1'], { creadas: 0, conAviso: [] });
   assert.deepEqual([escrituras, entregas, r.emailsEnviados], [[], [], 0]);
 });
+
+const respuesta = (status: number, name: string) => () => json({ name, statusCode: status, message: name }, status);
+for (const [nombre, contesta, rechazo] of [
+  ['429', respuesta(429, 'rate_limit_exceeded'), true],
+  ['422', respuesta(422, 'validation_error'), true],
+  ['408', respuesta(408, 'application_error'), false],
+  ['409 en curso', respuesta(409, 'concurrent_idempotent_requests'), false],
+  ['500', respuesta(500, 'application_error'), false],
+  ['502 con HTML', () => new Response('<html>Bad gateway</html>', { status: 502 }), false],
+] as const) {
+  test(`Resend ${nombre}: ${rechazo ? 'consta que no salió y se suelta' : 'no consta, se conserva el reclamo'}; el reintento entrega una vez`, async () => {
+    preparar();
+    const m = memoria(nueva), ev = evento();
+    fallo = contesta;
+    await assert.rejects(fn({ event: ev, step: m.step }), /enviarEmailPedirValoracion/);
+    assert.deepEqual([tablas.valoraciones_solicitudes[0].correo_enviado_en === null, tablas.webhook_events[0].tipo],
+      [rechazo, rechazo ? 'valoracion-no-enviada' : 'valoracion-sin-confirmar']);
+    await fn({ event: ev, step: m.step });
+    assert.deepEqual(entregas, ['s1@example.test', 's2@example.test']);
+    assert.equal(tablas.webhook_events[0].tipo, 'valoracion-enviada');
+  });
+}

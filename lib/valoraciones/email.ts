@@ -48,7 +48,8 @@ export async function enviarEmailPedirValoracion(params: {
       const estado = (error as { statusCode?: number | null }).statusCode;
       return {
         ok: false, error: error.message,
-        rechazado: !!estado && estado >= 400 && estado < 500 && estado !== 409,
+        // 429 incluido: no llegó a aceptarse. 408, 409 y 5xx no lo aseguran.
+        rechazado: !!estado && estado >= 400 && estado < 500 && estado !== 408 && estado !== 409,
         yaUsada: (error.name as string) === 'invalid_idempotent_request',
       };
     }
