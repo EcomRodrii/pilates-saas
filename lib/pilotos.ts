@@ -9,7 +9,3 @@ const PILOTO_METODO_DE_PAGO = new Set([
 export function esPilotoMetodoDePago(studioId: string | null | undefined): boolean {
   return !!studioId && PILOTO_METODO_DE_PAGO.has(studioId);
 }
-
-const PILOTO_PANEL_MOVIL = new Set([
-  'studio-1',
-]);
