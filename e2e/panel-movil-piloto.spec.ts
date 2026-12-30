@@ -260,3 +260,25 @@ test.describe('otro estudio, en el ordenador', () => {
     await expect(page.locator('[data-panel-movil]')).toHaveCount(0);
   });
 });
+
+test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer los datos sin escribir nada', async ({ page }) => {
+  const escrituras = await abrir(page, PILOTO);
+  await page.goto('/dashboard');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  await expect(page.locator('.mv-cima')).toBeVisible({ timeout: 60_000 });
+  await expect(hueco).toHaveCSS('height', '0px');
+  let lecturas = 0;
+  page.on('request', (r) => { if (r.method() === 'GET' && new URL(r.url()).pathname.startsWith('/rest/v1/')) lecturas += 1; });
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  await tocar('touchstart', 200);
+  await tocar('touchmove', 300);
+  await tocar('touchmove', 520);
+  await expect(hueco).not.toHaveCSS('height', '0px');
+  await tocar('touchend', 520);
+  await expect.poll(() => lecturas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px');
+  expect(escrituras).toEqual([]);
+});

@@ -875,7 +875,7 @@ interface StudioContextValue {
   actualizarLog: (id: string, changes: Partial<Pick<AutomationLog, 'resultado' | 'detalle'>>) => void;
 
   // Studio management
-  resetDatosPilates: () => void;
+  resetDatosPilates: () => Promise<void>;
   /**
    * Carga las tablas de gamificación, que NO vienen en el arranque.
    *
@@ -6594,8 +6594,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     authUserId, publicSlug, studioIdOverride,
   ]);
 
-  function resetDatosPilates() {
-    fetchAllStudioData().then(data => {
+  function resetDatosPilates(): Promise<void> {
+    return fetchAllStudioData().then(data => {
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
