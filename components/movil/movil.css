@@ -330,7 +330,10 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] [data-movil-hoja]:has(.mv-portada) { border-radius: 0 !important; min-height: 100dvh !important; background: #000 !important; }
   .panel-app[data-panel-movil] [data-movil-hoja] [data-panel-contenido]:has(.mv-portada) { max-width: none !important; padding: 0 !important; }
   /* El aviso de modo de prueba va arriba del todo y se va con la página: fijo taparía los botones de la cabecera. */
-  .panel-app[data-panel-movil] [data-modo-prueba] { position: relative !important; top: auto !important; margin: max(10px, env(safe-area-inset-top, 0px)) 0 0 !important; border-radius: 20px !important; }
+  /* El aviso de que no se cobra no se va nunca: compacto, y la cabecera de la pantalla se queda justo debajo. */
+  .panel-app[data-panel-movil] [data-modo-prueba] { position: sticky !important; top: max(8px, env(safe-area-inset-top, 0px)) !important; z-index: 30 !important; flex-wrap: nowrap !important; height: 60px !important; margin: max(8px, env(safe-area-inset-top, 0px)) 0 0 !important; border-radius: 20px !important; padding: 0 1rem !important; font-size: 0.8125rem !important; line-height: 1.25 !important; }
+  .panel-app[data-panel-movil] [data-modo-prueba] > a { flex: none; max-width: 38%; }
+  .panel-app[data-panel-movil] [data-panel-contenido]:has([data-modo-prueba]) .mv-cabecera { top: calc(max(8px, env(safe-area-inset-top, 0px)) + 60px) !important; padding-top: 8px !important; }
   .panel-app[data-panel-movil] [data-panel-contenido]:has(.mv-portada) [data-modo-prueba] { margin-inline: 14px !important; }
 }
 .mv-portada { min-height: 100dvh; padding-top: max(10px, env(safe-area-inset-top, 0px)); background: #000; }
