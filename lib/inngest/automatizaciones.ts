@@ -19,6 +19,8 @@ import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { sinOpuestas } from '@/lib/privacidad/oposicion';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import {
@@ -123,6 +125,8 @@ interface ProcesarOpts {
   studioNombre: string;
   /** Interruptor «Redactar con IA» del estudio (`dbRedaccionIaActiva`, falla cerrado). */
   conIA: boolean;
+  /** Se ha leído la oposición y nadie del estudio se opuso ni limitó. Sin decirlo, se entiende que no. */
+  sinOposicion?: boolean;
   /**
    * La marca del estudio para el correo, resuelta dentro del paso
    * `procesar-lote-N` (una consulta por lote, ninguna por alumna). Ver lib/emails/color-marca.ts: el color ya no sale de
@@ -254,7 +258,8 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
     // NOTIFICAR_ADMIN no tiene camino de envío a la clienta (mensajeCliente
     // siempre null, sin botón de enviar en la UI), así que su notaInterna basta:
     // la IA sólo aporta redacción cuando hay contexto para ella.
-    const detalle = c.contextoIA
+    // Lleva nombres que configura el estudio: con alguien que se opuso o limitó, o sin saberlo, no sale a la IA.
+    const detalle = c.contextoIA && opts.sinOposicion === true
       ? await redactarConIA(
           { tipo: 'CLASE_LLENA', tipoClase: String(c.contextoIA.tipoClase), diaSemana: String(c.contextoIA.diaSemana), hora: String(c.contextoIA.hora), semanas: Number(c.contextoIA.semanas) },
           c.notaInterna ?? c.titulo,
@@ -709,10 +714,14 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
     now,
   );
 
+  // Se lee ahora, justo antes de enviar. Si falla, el marketing por comportamiento
+  // espera a otra pasada y los avisos de cobros y clases salen igual.
+  const opuestas = await leerSinMarketing(requireSupabaseAdmin(), studioId).catch(e => { Sentry.captureException(e); return null; });
+
   // Intercalados (no clásicos y luego marketing): ver MAX_LOTES (inanición).
   const items: ItemLote[] = intercalar(
-    clasicos.map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
-    mkt.map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
+    sinOpuestas(clasicos, c => c.rule.trigger, opuestas).map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
+    sinOpuestas(mkt, c => c.automatizacion.trigger, opuestas).map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
   );
   const { lote, quedan } = seleccionarLote(items, a.yaTratadas, TAM_LOTE);
 
@@ -734,7 +743,7 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
   for (const item of lote) {
     out.claves.push(item.clave);
     if (item.tipo === 'c') {
-      const l = await procesarCandidato(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
+      const l = await procesarCandidato(item.c, { studioId, studioNombre, conIA, sinOposicion: opuestas?.size === 0, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
       anotarClasico(out, { ruleId: item.c.rule.id, accion: item.c.accion }, l.resultado);
     } else {
       const l = await procesarCandidatoMkt(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt });

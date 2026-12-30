@@ -52,7 +52,7 @@ const REGLAS = [regla('r-1', 'Recuperar a quien deja de venir', 'AUSENCIA_DIAS',
 /** Después de `montar`: gana la ruta registrada más tarde. */
 async function preparar(page: Page) {
   await montar(page);
-  await page.route(u => u.pathname === '/api/estudio/interruptores', r => r.fulfill({ json: Object.fromEntries(ENCENDIDOS_DE_SERIE.map(k => [k, true])) }));
+  await page.route(u => u.pathname === '/api/estudio/interruptores', r => r.fulfill({ json: { ...Object.fromEntries(ENCENDIDOS_DE_SERIE.map(k => [k, true])), panelMovil: false } }));
   await page.route('**/rest/v1/campanas_enlace**', r => r.fulfill({ json: CAMPANAS }));
   await page.route('**/rest/v1/rpc/embudo_widget_por_origen**', r => r.fulfill({ json: EMBUDO }));
   await page.route('**/rest/v1/rpc/clientas_nuevas_por_origen**', r => r.fulfill({ json: NUEVAS }));

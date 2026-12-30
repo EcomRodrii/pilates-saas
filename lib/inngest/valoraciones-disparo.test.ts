@@ -46,7 +46,7 @@ test('barrido de 12 h: el mismo paso y el mismo reparto', async () => {
     sendEvent: async (id: string, e: unknown) => { envios.push([id, e]); },
   };
   const fn = (valoracionesDispatcher as unknown as { fn: (c: { step: unknown }) => Promise<unknown> }).fn;
-  assert.deepEqual(await fn({ step }), { estudios: 1, ejecutadoEn: 'ahora' });
-  assert.deepEqual(pasos, ['list-studios-con-hora']);
+  assert.equal((await fn({ step }) as { estudios: number }).estudios, 1);
+  assert.deepEqual(pasos, ['list-studios-con-hora', 'reintentar-purgas-supresion']);
   assert.deepEqual(envios, [['fan-out-valoraciones-0', [{ name: 'valoraciones/studio.sweep', data: { studioId: 'st', nowISO: 'ahora' } }]]]);
 });

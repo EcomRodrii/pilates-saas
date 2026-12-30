@@ -10,6 +10,8 @@ import { computeAutomationCandidatos } from '@/lib/engines/automation-engine';
 import { reglasOpcionalesEncendidas } from '@/lib/engines/reglas-opcionales';
 import { procesarCandidato } from '@/lib/inngest/automatizaciones';
 import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { sinOpuestas } from '@/lib/privacidad/oposicion';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { mapLimit } from '@/lib/concurrency';
@@ -136,7 +138,7 @@ export async function POST(req: NextRequest) {
     }
     const textoConsentimientoVigente = textoConsentimientoMarketing({ nombre: studioNombre });
 
-    const candidatos = computeAutomationCandidatos(
+    const calculados = computeAutomationCandidatos(
       {
         automationRules: data.automationRules,
         automationLogs: data.automationLogs,
@@ -155,6 +157,8 @@ export async function POST(req: NextRequest) {
       },
       new Date(nowISO),
     );
+    const opuestas = await leerSinMarketing(getSupabaseAdmin()!, sesion.studioId).catch(() => null);
+    const candidatos = sinOpuestas(calculados, c => c.rule.trigger, opuestas);
 
     // Las credenciales de WhatsApp del estudio, para que este botón mande por
     // el mismo sitio que el cron: son de cada estudio (Meta Cloud API), ya no un
@@ -178,7 +182,7 @@ export async function POST(req: NextRequest) {
     const logs: AutomationLog[] = await mapLimit(
       candidatos,
       6,
-      (c) => procesarCandidato(c, { studioId: sesion.studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos }),
+      (c) => procesarCandidato(c, { studioId: sesion.studioId, studioNombre, conIA, sinOposicion: opuestas?.size === 0, marca, nowISO, dry, resend, whatsapp, emailsRotos }),
     );
 
     // En seco no se toca el contador: no ha disparado nada.
