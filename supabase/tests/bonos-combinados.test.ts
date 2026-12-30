@@ -399,6 +399,46 @@ test('dos bonos combinados: primero el que caduca antes, y el otro solo si a esa
   });
 });
 
+test('una clase suelta y un bono combinado a la vez: se gasta antes lo que caduca antes, y cancelar lo devuelve a donde estaba', async () => {
+  for (const [finSuelta, finBono] of [[9, 20], [20, 9]]) await conEstudio(async c => {
+    const plan = idUnico('plan'), caduca = `la suelta el día ${finSuelta}, el bono el ${finBono}`;
+    await c.meter('planes_tarifa', { id: plan, studio_id: c.studioId, nombre: 'Clase suelta', precio: 25, tipo: 'PUNTUAL', sesiones: 1, validez_dias: 30 });
+    await c.meter('plan_tipos_clase', { studio_id: c.studioId, plan_id: plan, tipo_clase_id: c.tipoId('reformer') });
+    const suelta = await c.comprar(plan, { fecha_fin: dia(finSuelta), sesiones_restantes: 1 });
+    const bono = await c.comprar(await c.tarifa(MIX), { fecha_fin: dia(finBono) });
+    /** Lo que queda en la suelta y en cada bolsa del bono. */
+    const quedan = async (esperado: number[], cuando: string) => {
+      const { data } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', suelta).single();
+      assert.deepEqual([data!.sesiones_restantes, ...(await c.queda(bono)).bolsas], esperado, `${caduca}: ${cuando}`);
+    };
+    await c.si('yoga', dia(1));
+    await quedan([1, 2, 1], 'la suelta no cubre yoga');
+    const primera = await c.si('reformer', dia(2));
+    if (finSuelta < finBono) {
+      await quedan([0, 2, 1], 'primero la suelta');
+      const segunda = await c.si('reformer', dia(3));
+      await quedan([0, 1, 1], 'gastada la suelta, el bono');
+      await c.cancelar(primera);
+      await quedan([1, 1, 1], 'vuelve la suelta');
+      await c.cancelar(segunda);
+      await quedan([1, 2, 1], 'vuelve a su bolsa');
+      await c.cancelar(await c.si('reformer', dia(4)));
+      await quedan([1, 2, 1], 'la devuelta se puede volver a usar y cancelar');
+    } else {
+      await quedan([1, 1, 1], 'primero el bono');
+      await c.si('reformer', dia(3));
+      const tercera = await c.si('reformer', dia(4));
+      await quedan([0, 0, 1], 'sin nada en su bolsa, la suelta');
+      await c.cancelar(tercera);
+      await quedan([1, 0, 1], 'vuelve la suelta');
+      await c.cancelar(primera);
+      await quedan([1, 1, 1], 'vuelve a su bolsa');
+      await c.si('reformer', dia(12));
+      await quedan([0, 1, 1], 'la clase cae después de caducar el bono: la paga la suelta');
+    }
+  });
+});
+
 test('editar o archivar la tarifa después no cambia lo comprado', async () => {
   await conEstudio(async c => {
     const plan = await c.tarifa(MIX);

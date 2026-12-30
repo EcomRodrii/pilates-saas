@@ -152,8 +152,11 @@ test('una tarifa encendida que no se puede comprar frena todas las actividades q
   });
 });
 
-test('dejar de vender con un pago a medias: se entrega una vez, la plaza queda pendiente y al aprobarla gasta esa clase', async () => {
+for (const [propio, que] of [
+  [null, 'la plaza queda pendiente y al aprobarla gasta esa clase'], [false, 'y si la actividad se confirma por su cuenta la plaza entra sola y gasta esa clase'],
+] as const) test(`dejar de vender con un pago a medias: se entrega una vez, ${que}`, async () => {
   await conEstudio(async (c) => {
+    await c.ajustarTipo('a', { requiere_aprobacion: propio });
     await c.encender(c.sueltas, true);
     const socioId = await crearSocia(admin, c.studioId), sesionId = await c.clase('a');
     // Con el tamaño de los de Stripe: la entrega saca sus ids de los 24 primeros caracteres.
@@ -183,13 +186,13 @@ test('dejar de vender con un pago a medias: se entrega una vez, la plaza queda p
     const queda = async () => (await admin.from('suscripciones').select('id, estado, sesiones_restantes').eq('studio_id', c.studioId)).data;
 
     const primera = await cobrado();
-    assert.equal(primera.estado, 'PENDIENTE_APROBACION', 'también quien ha pagado espera a que la aprueben');
+    assert.equal(primera.estado, propio === null ? 'PENDIENTE_APROBACION' : 'CONFIRMADA', 'heredando, también quien ha pagado espera a que la aprueben');
     assert.deepEqual(await cobrado(), primera, 'el aviso de pago repetido no hace nada nuevo');
-    assert.deepEqual(await queda(), [{ id: primera.suscripcion, estado: 'ACTIVA', sesiones_restantes: 1 }], 'pendiente no gasta');
+    assert.deepEqual(await queda(), [{ id: primera.suscripcion, estado: 'ACTIVA', sesiones_restantes: propio === null ? 1 : 0 }], 'pendiente no gasta; confirmada, una vez');
     assert.deepEqual((await admin.from('recibos').select('importe, estado').eq('studio_id', c.studioId)).data, [{ importe: 20, estado: 'COBRADO' }]);
     assert.equal(facturas.size, 1);
 
-    assert.equal(await c.aprobar(primera.reserva), 'CONFIRMADA');
+    if (propio === null) assert.equal(await c.aprobar(primera.reserva), 'CONFIRMADA');
     assert.deepEqual(await queda(), [{ id: primera.suscripcion, estado: 'ACTIVA', sesiones_restantes: 0 }], 'gasta la que pagó');
   });
 });
