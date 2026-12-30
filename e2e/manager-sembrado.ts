@@ -110,6 +110,8 @@ export async function montar(page: Page, opciones: {
   bloqueado?: boolean;
   /** Encima de `montar` de `panel-sembrado.ts`, para pasar de una pantalla de Manager a una del panel: sus comodines y su sesión. */
   sobreElPanel?: { studioId: string };
+  /** El marco nuevo apagado desde el servidor: las pantallas de Manager de reserva, como las ve un estudio sin él. */
+  marcoApagado?: boolean;
 }) {
   let porCubrir = opciones.porCubrir ?? [];
   const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[], avisos: [] as unknown[], sustituciones: [] as unknown[], delEstudio: [] as Array<{ que: string; cuerpo: unknown }> };
@@ -126,7 +128,7 @@ export async function montar(page: Page, opciones: {
     membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false, clases: ['Mat', 'Reformer'], ofertaHasta: '2099-08-31' }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
   ];
   // El panel como está para todos: sin ninguna variable puesta.
-  if (opciones.sobreElPanel) await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
+  if (opciones.sobreElPanel) await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { ...interruptoresDe(studioId, {}), ...(opciones.marcoApagado ? { shellNuevo: false } : {}) }));
   if (!opciones.sobreElPanel) {
     // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
     await page.route('**/rest/v1/**', (r) => json(r, []));
@@ -135,7 +137,7 @@ export async function montar(page: Page, opciones: {
       return json(r, { error: 'sin sembrar' }, 404);
     });
     // El panel como está para todos, y el menú del estudio sin nada tocado: «Más» los lee.
-    await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, interruptoresDe(studioId, {})));
+    await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { ...interruptoresDe(studioId, {}), ...(opciones.marcoApagado ? { shellNuevo: false } : {}) }));
     await page.route((u) => u.pathname === '/api/layout', (r) => json(r, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
     // Lo que «Hoy» dice del estudio: nadie ha escrito y nada pendiente de aceptar.
     await page.route((u) => u.pathname === '/api/mensajeria/conversaciones', (r) => json(r, { conversaciones: [] }));

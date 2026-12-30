@@ -13,7 +13,7 @@ const TOCABLE = 44 - 1e-5;
 
 async function abrir(page: Page, ruta: string, estudio?: Record<string, unknown>) {
   await montarPanel(page);
-  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   if (estudio) await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, ...estudio }));
   await page.goto(ruta);
 }

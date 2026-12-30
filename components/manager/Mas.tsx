@@ -24,6 +24,7 @@ import { CONFIGURACION_DEL_TELEFONO } from '@/lib/gestion/direcciones';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
+import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 
 const TRABAJO = [
   { href: '/manager/fichar', texto: 'Fichar', Icono: Clock3 },
@@ -51,7 +52,8 @@ export function Mas() {
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
 
   // El piloto lleva el menú del ordenador entero, con sus iconos: sus pantallas en el teléfono son ya las del panel.
-  const entero = menu && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId);
+  const marcoNuevo = useInterruptorConEspera('shellNuevo', sesion.studioId) === true;
+  const entero = menu && marcoNuevo && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId);
   if (entero) return (
     <Pantalla clase="gm-menu mv-negro">
       <h1 className="sr-only">Más</h1>
@@ -86,7 +88,7 @@ export function Mas() {
       </nav>
       {menu && <MenuDelPanel grupos={gruposDelPanel(sesion, menu, enApp)} />}
       {/* El ojo del panel en el ordenador: aquí, porque ni el teléfono ni la tableta de pie tienen su menú. Si ya están ocultas, siempre. */}
-      {sesion.capacidades.equipo && (ocultas || esPilotoPanelMovil(sesion.studioId)) && (
+      {sesion.capacidades.equipo && (ocultas || (marcoNuevo && esPilotoPanelMovil(sesion.studioId))) && (
         <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>
           {ocultas ? <Eye aria-hidden size={20} /> : <EyeOff aria-hidden size={20} />}<span className="gm-menu-texto">{ocultas ? 'Mostrar cifras' : 'Ocultar cifras'}</span>
         </button>

@@ -9,7 +9,7 @@ test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 375
 test.describe.configure({ timeout: 600_000 });
 
 const PANTALLAS: Array<[nombre: string, ruta: string]> = [
-  ['configuracion', '/configuracion?telefono=1'],
+  ['configuracion', '/configuracion'],
   ['salas', '/configuracion?tab=salas'],
   ['plantillas-correo', '/configuracion?tab=plantillas'],
   ['fidelizacion', '/configuracion?tab=niveles'],
@@ -31,7 +31,7 @@ const PANTALLAS: Array<[nombre: string, ruta: string]> = [
 
 async function abrir(page: Page) {
   await montarPanel(page);
-  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
 }
 
 for (const ancho of [390, 375, 320]) {

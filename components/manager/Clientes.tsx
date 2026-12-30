@@ -25,6 +25,7 @@ import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
+import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 
 // Lo que la lista corta no trae, en el título: las pantallas del panel, cada una con su nombre (piloto).
 const VISTAS: Pestana[] = [
@@ -43,7 +44,8 @@ export function Clientes() {
 function ClientesDelEquipo() {
   const { sesion } = useManager();
   const enApp = useAppManager();
-  const conVistas = esPilotoPanelMovil(sesion.studioId) && sesion.capacidades.equipo;
+  const marcoNuevo = useInterruptorConEspera('shellNuevo', sesion.studioId) === true;
+  const conVistas = marcoNuevo && esPilotoPanelMovil(sesion.studioId) && sesion.capacidades.equipo;
   const vistas = conVistas ? VISTAS.filter((v, i) => i === 0 || puedeAbrir(v.href, sesion, enApp)) : undefined;
   const [texto, setTexto] = useRecordado('clientes', '');
   const [q, setQ] = useState(() => texto.trim());
