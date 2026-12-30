@@ -8,6 +8,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { MarcoEquipoMovil } from '@/components/equipo/meses-movil';
+import { Boton, Cifra as CifraMv, Cifras, Fila, Hoja, Renglon, RenglonSelector, Seccion, Sello, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { puedeGestionarEquipo } from '@/lib/permisos-reglas';
@@ -48,6 +51,8 @@ export default function LiquidacionesPage() {
   const [guardandoCriterio, setGuardandoCriterio] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
+
+  const movil = usePanelMovil();
 
   const activos = useMemo(() => instructores.filter(i => i.activo && i.rol === 'INSTRUCTOR'), [instructores]);
 
@@ -177,6 +182,67 @@ export default function LiquidacionesPage() {
     sinGenerar: activos.length - lista.length,
   };
 
+  const tarjetas = activos.map(i => (
+    <TarjetaInstructora key={i.id}
+      instructora={i} tarifa={tarifas[i.id]} liq={liquidaciones[i.id]} mes={MESES[mes - 1]}
+      minutosFichados={fichado ? (fichado.get(i.id) ?? 0) : null}
+      pagarDuracionReal={criterio?.pagarDuracionReal ?? false} modoEstudio={criterio?.modo ?? 'CLASES'}
+      procesando={procesandoId === i.id}
+      onGenerar={() => handleGenerar(i.id)}
+      onTransicion={accion => liquidaciones[i.id] && handleTransicion(liquidaciones[i.id], accion)}
+      onRelacion={v => handleRelacion(i.id, v)}
+      onTarifa={(campo, v) => handleGuardarTarifa(i.id, campo, v)}
+    />
+  ));
+
+  if (movil) return (
+    <MarcoEquipoMovil titulo="Liquidaciones" mes={{ anio, mes, onCambiar: (a, m) => { setAnio(a); setMes(m); } }}>
+      {!cargando && activos.length > 0 && (
+        <div data-testid="resumen-mes">
+          <Cifras>
+            <CifraMv que={`Total de ${MESES[mes - 1]}`} cuanto={lista.length ? formatEuro(resumen.total) : '—'} variacion={lista.length ? `${lista.length} de ${activos.length} generadas` : 'nada generado aún'} neutra />
+            <CifraMv que="Por confirmar" cuanto={String(resumen.borradores)} variacion="borradores" neutra />
+            <CifraMv que="Por pagar" cuanto={String(resumen.confirmadas)} variacion="confirmadas" neutra />
+            <CifraMv que="Pagadas" cuanto={String(resumen.pagadas)} variacion={resumen.sinGenerar > 0 ? `${resumen.sinGenerar} sin generar` : 'todo generado'} neutra />
+          </Cifras>
+        </div>
+      )}
+      {tarifasLeidas && (
+        <AvisoControlHorario enLiquidaciones
+          pendientes={activos.filter(i => !tarifas[i.id]?.relacionLaboral).map(i => ({ id: i.id, nombre: i.nombre }))} />
+      )}
+      {cargando ? <p className="mv-nota" role="status">Cargando…</p>
+        : activos.length === 0 ? <Vacio titulo="Todavía no hay instructores de alta" accion={<Link className="mv-boton" href="/equipo?nuevo=1">Añadir en Equipo</Link>} />
+        : tarjetas}
+      <p className="mv-texto-largo">Lo que le corresponde a cada instructor este mes, desglosado. El pago lo haces tú, fuera de Tentare; aquí queda anotado.</p>
+      {criterio && (
+        <section data-testid="criterio-liquidacion">
+          <Seccion titulo="Cómo se calcula" />
+          <Tarjeta>
+            {criterio.puedeCambiar ? (
+              <RenglonSelector texto="Parte variable" valor={criterio.modo} alCambiar={v => void cambiarCriterio(v as ModoLiquidacion)}
+                opciones={[{ valor: 'CLASES', texto: 'Por horas de clase' }, { valor: 'HORAS_FICHADAS', texto: 'Por horas fichadas' }]} />
+            ) : <Renglon texto="Parte variable" valor={criterio.modo === 'HORAS_FICHADAS' ? 'Por horas fichadas' : 'Por horas de clase'} />}
+            <div data-testid="criterio-duracion">
+              {criterio.puedeCambiar ? (
+                <RenglonSelector texto="Cada clase se paga por" valor={criterio.pagarDuracionReal ? 'real' : 'horario'} alCambiar={v => void cambiarDuracionReal(v === 'real')}
+                  opciones={[{ valor: 'horario', texto: 'Su horario' }, { valor: 'real', texto: 'Lo que duró' }]} />
+              ) : <Renglon texto="Cada clase se paga por" valor={criterio.pagarDuracionReal ? 'Lo que duró' : 'Su horario'} />}
+            </div>
+          </Tarjeta>
+          <p className="mv-texto-largo">
+            {criterio.modo === 'HORAS_FICHADAS'
+              ? 'Horas de jornadas cerradas × tarifa por hora, sin recargo de sustitución.'
+              : 'Horas de cada clase dada × tarifa por hora, con recargo en las sustituciones.'}{' '}
+            {criterio.pagarDuracionReal ? 'Un retraso se descuenta.' : 'Si empezó tarde, se ve el retraso, pero no se descuenta.'}{' '}
+            Las autónomas se pagan siempre por clases.
+          </p>
+        </section>
+      )}
+      {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
+    </MarcoEquipoMovil>
+  );
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -253,18 +319,7 @@ export default function LiquidacionesPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {activos.map(i => (
-            <TarjetaInstructora key={i.id}
-              instructora={i} tarifa={tarifas[i.id]} liq={liquidaciones[i.id]} mes={MESES[mes - 1]}
-              minutosFichados={fichado ? (fichado.get(i.id) ?? 0) : null}
-              pagarDuracionReal={criterio?.pagarDuracionReal ?? false} modoEstudio={criterio?.modo ?? 'CLASES'}
-              procesando={procesandoId === i.id}
-              onGenerar={() => handleGenerar(i.id)}
-              onTransicion={accion => liquidaciones[i.id] && handleTransicion(liquidaciones[i.id], accion)}
-              onRelacion={v => handleRelacion(i.id, v)}
-              onTarifa={(campo, v) => handleGuardarTarifa(i.id, campo, v)}
-            />
-          ))}
+          {tarjetas}
         </div>
       )}
       {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
@@ -282,6 +337,8 @@ function TarjetaInstructora({ instructora: i, tarifa, liq, mes, minutosFichados,
   onRelacion: (v: string) => void;
   onTarifa: (campo: 'tarifaHora' | 'baseMensualEur' | 'recargoSustitucionPct', v: string) => void;
 }) {
+  const movil = usePanelMovil();
+  const [ver, setVer] = useState(false);
   const relacion = tarifa?.relacionLaboral ?? null;
   const sinTarifa = tarifa?.tarifaHora == null && tarifa?.baseMensualEur == null;
   // Abierto de entrada solo si falta algo por configurar; después lo decide ella.
@@ -295,6 +352,141 @@ function TarjetaInstructora({ instructora: i, tarifa, liq, mes, minutosFichados,
     tarifa?.recargoSustitucionPct ? `+${euros(tarifa.recargoSustitucionPct)} % en sustituciones` : null,
   ].filter(Boolean).join(' · ');
   const bloqueada = !!liq && ((liq.modo === 'HORAS_FICHADAS' && liq.jornadasSinCerrar > 0) || (liq.clasesSinConfirmar ?? 0) > 0);
+
+  const cuerpoCondiciones = (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="grid gap-1 text-[12px] font-medium text-muted-foreground">
+          Relación con el estudio
+          <select aria-label={`Relación de ${i.nombre} con el estudio`} className={campoCls}
+            value={relacion ?? ''} onChange={e => onRelacion(e.target.value)}>
+            <option value="">Sin definir</option>
+            <option value="CONTRATADA">Contratada</option>
+            <option value="AUTONOMA">Autónoma</option>
+          </select>
+        </label>
+        <CampoNumero etiqueta="Tarifa por hora" sufijo="€/h" valor={tarifa?.tarifaHora} onGuardar={v => onTarifa('tarifaHora', v)} />
+        <CampoNumero etiqueta="Base mensual" sufijo="€" valor={tarifa?.baseMensualEur} onGuardar={v => onTarifa('baseMensualEur', v)} />
+        <CampoNumero etiqueta="Recargo en sustituciones" sufijo="%" valor={tarifa?.recargoSustitucionPct} onGuardar={v => onTarifa('recargoSustitucionPct', v)} />
+      </div>
+      <p className="mt-3 text-[12px] text-muted-foreground" data-testid="relacion-explicacion">
+        {relacion === 'CONTRATADA'
+          ? 'Contratada: ficha su jornada de entrada y salida, como exige la ley, y además empieza sus clases desde la app.'
+          : relacion === 'AUTONOMA'
+            ? 'Autónoma: no ficha jornada. Empieza sus clases desde la app, o las confirma después si se le olvida.'
+            : 'Indica si trabaja contratada (ficha su jornada) o como autónoma (solo confirma sus clases).'}
+        {' '}Los cambios se guardan solos y valen para los borradores que generes o recalcules.
+      </p>
+    </>
+  );
+  const cuerpoDesglose = liq && (
+    <>
+      <dl className="divide-y divide-border/70 text-[13px]" data-testid="desglose">
+        {liq.baseEur > 0 && <Linea etiqueta="Base mensual" importe={liq.baseEur} />}
+        {liq.modo === 'HORAS_FICHADAS' ? (
+          <div data-testid="variable-fichado">
+            <Linea etiqueta={`${horasMin(liq.minutosFichados ?? 0)} fichadas`} detalle={`${liq.nClasesPropias + liq.nClasesSustitucion} clases del mes`} importe={liq.variablePropiasEur} />
+          </div>
+        ) : (
+          <>
+            <Linea etiqueta={`${liq.nClasesPropias} ${liq.nClasesPropias === 1 ? 'clase propia' : 'clases propias'}`} importe={liq.variablePropiasEur} />
+            {liq.nClasesSustitucion > 0 && <Linea etiqueta={`${liq.nClasesSustitucion} ${liq.nClasesSustitucion === 1 ? 'sustitución' : 'sustituciones'}`} importe={liq.variableSustitucionEur} />}
+          </>
+        )}
+        {liq.nPenalizaciones > 0 && <Linea etiqueta={`${liq.nPenalizaciones} ${liq.nPenalizaciones === 1 ? 'penalización' : 'penalizaciones'}`} detalle="su parte de lo cobrado" importe={liq.repartoPenalizacionesEur} />}
+        <div className="flex items-baseline justify-between pt-3">
+          <dt className="text-[14px] font-semibold text-foreground">Total</dt>
+          <dd className="text-[16px] font-bold tabular-nums text-foreground">{formatEuro(liq.totalEur)}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-3 space-y-2">
+        {liq.modo === 'HORAS_FICHADAS' && liq.jornadasSinCerrar > 0 && (
+          <Nota tono="aviso" testId="jornadas-sin-cerrar">
+            {liq.jornadasSinCerrar === 1
+              ? 'Una jornada de este mes está sin cerrar: no se paga ni se puede confirmar hasta corregirla en '
+              : `${liq.jornadasSinCerrar} jornadas de este mes están sin cerrar: no se pagan ni se puede confirmar hasta corregirlas en `}
+            <Link href="/equipo/tiempo-trabajado" className="font-semibold underline">Tiempo trabajado</Link>.
+          </Nota>
+        )}
+        {(liq.clasesSinConfirmar ?? 0) > 0 && (
+          <Nota tono="aviso" testId="clases-sin-confirmar-liq">
+            {liq.clasesSinConfirmar === 1
+              ? 'Una clase de este mes terminó sin saberse si la dio. Se ha contado por su horario, pero no se puede confirmar hasta revisarla en '
+              : `${liq.clasesSinConfirmar} clases de este mes terminaron sin saberse si las dio. Se han contado por su horario, pero no se puede confirmar hasta revisarlas en `}
+            <Link href="/equipo/tiempo-trabajado" className="font-semibold underline">Tiempo trabajado</Link>.
+          </Nota>
+        )}
+        {liq.nClasesSinTarifa > 0 && (
+          <Nota tono="aviso">
+            {liq.nClasesSinTarifa} {liq.nClasesSinTarifa === 1 ? 'clase sin tarifa fijada: no se ha valorado.' : 'clases sin tarifa fijada: no se han valorado.'} Fija su tarifa en «Condiciones» y recalcula.
+          </Nota>
+        )}
+        {(liq.clasesNoDadas ?? 0) > 0 && (
+          <Nota tono="info" testId="clases-no-dadas-liq">
+            {liq.clasesNoDadas === 1 ? 'Una clase que dijo no dar no se paga.' : `${liq.clasesNoDadas} clases que dijo no dar no se pagan.`}
+          </Nota>
+        )}
+        {(liq.minutosRetraso ?? 0) > 0 && (
+          <Nota tono="info" testId="retraso-liq">
+            Empezó tarde {liq.minutosRetraso} min en total este mes
+            {pagarDuracionReal ? ' (descontados).' : ' (no se descuentan: se paga el horario).'}
+          </Nota>
+        )}
+        {liq.minutosExtra != null && liq.minutosContrato != null && (
+          <Nota tono="info" testId="extra-liq">
+            Contrato: {Math.round(liq.minutosContrato / 60)} h este mes.
+            {liq.minutosExtra > 0
+              ? ` Ha fichado ${horasMin(liq.minutosExtra)} de más: se enseñan, no se pagan aparte.`
+              : ' No ha fichado horas de más.'}
+          </Nota>
+        )}
+        {liq.relacionLaboral === 'AUTONOMA' && liq.modo === 'CLASES' && modoEstudio === 'HORAS_FICHADAS' && (
+          <Nota tono="info">Como autónoma no ficha jornada: se le paga por clases.</Nota>
+        )}
+      </div>
+    </>
+  );
+
+  if (movil) {
+    const sello = liq ? (liq.estado === 'PAGADA' ? <Sello tono="verde">Pagada</Sello> : liq.estado === 'CONFIRMADA' ? <Sello tono="azul">Por pagar</Sello> : <Sello tono="amarillo">Borrador</Sello>) : <Sello>Sin generar</Sello>;
+    const nombreRelacion = relacion === 'AUTONOMA' ? 'Autónoma' : relacion === 'CONTRATADA' ? 'Contratada' : null;
+    const revisar = liq?.requiereRevision ? `Requiere revisión${liq.revisionMotivo ? `: ${liq.revisionMotivo}` : ''}` : null;
+    return (
+      <>
+        <Fila
+          data-testid="tarjeta-liquidacion" alPulsar={() => setVer(true)} titulo={i.nombre}
+          mosaico={<ProfileAvatar avatarId={i.avatar ?? null} fotoUrl={i.fotoUrl ?? null} nombre={i.nombre} color={i.color} size="lg" />}
+          datos={[
+            nombreRelacion ?? <span data-mal>Relación sin definir</span>, condiciones || <span data-mal>Sin tarifa</span>,
+            minutosFichados != null && minutosFichados > 0 && relacion !== 'AUTONOMA' && `Fichado: ${horasMin(minutosFichados)}`,
+            revisar && <span data-mal>{revisar}</span>,
+          ]}
+          derecha={<span className="mv-lado">{liq && <span className="mv-importe">{formatEuro(liq.totalEur)}</span>}{sello}</span>}
+        />
+        <Hoja abierta={ver} titulo={i.nombre} sub={`Liquidación de ${mes}`} alCerrar={() => setVer(false)} grande>
+          <Tarjeta>
+            <Renglon texto={liq?.estado === 'BORRADOR' ? 'Total estimado' : 'Total'} fuerte valor={liq ? formatEuro(liq.totalEur) : '—'} />
+            <Renglon texto="Estado" valor={sello} nota={liq ? (liq.estado === 'PAGADA' ? (liq.referenciaPago ? `Ref: ${liq.referenciaPago}` : undefined) : liq.estado === 'CONFIRMADA' ? 'Ya no cambia aunque cambien sus clases' : 'Se recalcula al confirmar') : undefined} />
+            {revisar && <Renglon texto={<span className="mv-debe">{revisar}</span>} />}
+            {minutosFichados != null && minutosFichados > 0 && relacion !== 'AUTONOMA' && (
+              <div data-testid="fichado-mes"><Renglon texto={`Fichado en ${mes}`} valor={horasMin(minutosFichados)} href="/equipo/tiempo-trabajado" /></div>
+            )}
+          </Tarjeta>
+          <div className="mv-botones">
+            {!liq && <Boton tono="negro" onClick={onGenerar} disabled={procesando}>{procesando ? 'Generando…' : 'Generar liquidación'}</Boton>}
+            {liq?.estado === 'BORRADOR' && <Boton tono="negro" onClick={() => onTransicion('confirmar')} disabled={procesando || bloqueada}>Confirmar</Boton>}
+            {liq?.estado === 'BORRADOR' && bloqueada && <p className="mv-nota">Hay jornadas o clases del mes por revisar.</p>}
+            {liq?.estado === 'BORRADOR' && <Boton onClick={onGenerar} disabled={procesando}>Recalcular</Boton>}
+            {liq?.estado === 'CONFIRMADA' && <Boton tono="negro" onClick={() => onTransicion('marcar_pagada')} disabled={procesando}>Marcar como pagada</Boton>}
+          </div>
+          {liq && <><Seccion titulo="Desglose" /><Tarjeta dentro><div className="mv-adapta mv-registro">{cuerpoDesglose}</div></Tarjeta></>}
+          <Seccion titulo="Condiciones" />
+          <div className="mv-adapta" data-testid="condiciones">{cuerpoCondiciones}</div>
+        </Hoja>
+      </>
+    );
+  }
 
   return (
     <article className="rounded-2xl border border-border bg-card" data-testid="tarjeta-liquidacion">
@@ -356,28 +548,7 @@ function TarjetaInstructora({ instructora: i, tarifa, liq, mes, minutosFichados,
 
       {abierto && (
         <div className="border-t border-border bg-muted/30 px-5 py-4" data-testid="condiciones">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="grid gap-1 text-[12px] font-medium text-muted-foreground">
-              Relación con el estudio
-              <select aria-label={`Relación de ${i.nombre} con el estudio`} className={campoCls}
-                value={relacion ?? ''} onChange={e => onRelacion(e.target.value)}>
-                <option value="">Sin definir</option>
-                <option value="CONTRATADA">Contratada</option>
-                <option value="AUTONOMA">Autónoma</option>
-              </select>
-            </label>
-            <CampoNumero etiqueta="Tarifa por hora" sufijo="€/h" valor={tarifa?.tarifaHora} onGuardar={v => onTarifa('tarifaHora', v)} />
-            <CampoNumero etiqueta="Base mensual" sufijo="€" valor={tarifa?.baseMensualEur} onGuardar={v => onTarifa('baseMensualEur', v)} />
-            <CampoNumero etiqueta="Recargo en sustituciones" sufijo="%" valor={tarifa?.recargoSustitucionPct} onGuardar={v => onTarifa('recargoSustitucionPct', v)} />
-          </div>
-          <p className="mt-3 text-[12px] text-muted-foreground" data-testid="relacion-explicacion">
-            {relacion === 'CONTRATADA'
-              ? 'Contratada: ficha su jornada de entrada y salida, como exige la ley, y además empieza sus clases desde la app.'
-              : relacion === 'AUTONOMA'
-                ? 'Autónoma: no ficha jornada. Empieza sus clases desde la app, o las confirma después si se le olvida.'
-                : 'Indica si trabaja contratada (ficha su jornada) o como autónoma (solo confirma sus clases).'}
-            {' '}Los cambios se guardan solos y valen para los borradores que generes o recalcules.
-          </p>
+          {cuerpoCondiciones}
         </div>
       )}
 
@@ -392,70 +563,7 @@ function TarjetaInstructora({ instructora: i, tarifa, liq, mes, minutosFichados,
 
       {liq && verDesglose && (
         <div className="border-t border-border px-5 py-4">
-          <dl className="divide-y divide-border/70 text-[13px]" data-testid="desglose">
-            {liq.baseEur > 0 && <Linea etiqueta="Base mensual" importe={liq.baseEur} />}
-            {liq.modo === 'HORAS_FICHADAS' ? (
-              <div data-testid="variable-fichado">
-                <Linea etiqueta={`${horasMin(liq.minutosFichados ?? 0)} fichadas`} detalle={`${liq.nClasesPropias + liq.nClasesSustitucion} clases del mes`} importe={liq.variablePropiasEur} />
-              </div>
-            ) : (
-              <>
-                <Linea etiqueta={`${liq.nClasesPropias} ${liq.nClasesPropias === 1 ? 'clase propia' : 'clases propias'}`} importe={liq.variablePropiasEur} />
-                {liq.nClasesSustitucion > 0 && <Linea etiqueta={`${liq.nClasesSustitucion} ${liq.nClasesSustitucion === 1 ? 'sustitución' : 'sustituciones'}`} importe={liq.variableSustitucionEur} />}
-              </>
-            )}
-            {liq.nPenalizaciones > 0 && <Linea etiqueta={`${liq.nPenalizaciones} ${liq.nPenalizaciones === 1 ? 'penalización' : 'penalizaciones'}`} detalle="su parte de lo cobrado" importe={liq.repartoPenalizacionesEur} />}
-            <div className="flex items-baseline justify-between pt-3">
-              <dt className="text-[14px] font-semibold text-foreground">Total</dt>
-              <dd className="text-[16px] font-bold tabular-nums text-foreground">{formatEuro(liq.totalEur)}</dd>
-            </div>
-          </dl>
-
-          <div className="mt-3 space-y-2">
-            {liq.modo === 'HORAS_FICHADAS' && liq.jornadasSinCerrar > 0 && (
-              <Nota tono="aviso" testId="jornadas-sin-cerrar">
-                {liq.jornadasSinCerrar === 1
-                  ? 'Una jornada de este mes está sin cerrar: no se paga ni se puede confirmar hasta corregirla en '
-                  : `${liq.jornadasSinCerrar} jornadas de este mes están sin cerrar: no se pagan ni se puede confirmar hasta corregirlas en `}
-                <Link href="/equipo/tiempo-trabajado" className="font-semibold underline">Tiempo trabajado</Link>.
-              </Nota>
-            )}
-            {(liq.clasesSinConfirmar ?? 0) > 0 && (
-              <Nota tono="aviso" testId="clases-sin-confirmar-liq">
-                {liq.clasesSinConfirmar === 1
-                  ? 'Una clase de este mes terminó sin saberse si la dio. Se ha contado por su horario, pero no se puede confirmar hasta revisarla en '
-                  : `${liq.clasesSinConfirmar} clases de este mes terminaron sin saberse si las dio. Se han contado por su horario, pero no se puede confirmar hasta revisarlas en `}
-                <Link href="/equipo/tiempo-trabajado" className="font-semibold underline">Tiempo trabajado</Link>.
-              </Nota>
-            )}
-            {liq.nClasesSinTarifa > 0 && (
-              <Nota tono="aviso">
-                {liq.nClasesSinTarifa} {liq.nClasesSinTarifa === 1 ? 'clase sin tarifa fijada: no se ha valorado.' : 'clases sin tarifa fijada: no se han valorado.'} Fija su tarifa en «Condiciones» y recalcula.
-              </Nota>
-            )}
-            {(liq.clasesNoDadas ?? 0) > 0 && (
-              <Nota tono="info" testId="clases-no-dadas-liq">
-                {liq.clasesNoDadas === 1 ? 'Una clase que dijo no dar no se paga.' : `${liq.clasesNoDadas} clases que dijo no dar no se pagan.`}
-              </Nota>
-            )}
-            {(liq.minutosRetraso ?? 0) > 0 && (
-              <Nota tono="info" testId="retraso-liq">
-                Empezó tarde {liq.minutosRetraso} min en total este mes
-                {pagarDuracionReal ? ' (descontados).' : ' (no se descuentan: se paga el horario).'}
-              </Nota>
-            )}
-            {liq.minutosExtra != null && liq.minutosContrato != null && (
-              <Nota tono="info" testId="extra-liq">
-                Contrato: {Math.round(liq.minutosContrato / 60)} h este mes.
-                {liq.minutosExtra > 0
-                  ? ` Ha fichado ${horasMin(liq.minutosExtra)} de más: se enseñan, no se pagan aparte.`
-                  : ' No ha fichado horas de más.'}
-              </Nota>
-            )}
-            {liq.relacionLaboral === 'AUTONOMA' && liq.modo === 'CLASES' && modoEstudio === 'HORAS_FICHADAS' && (
-              <Nota tono="info">Como autónoma no ficha jornada: se le paga por clases.</Nota>
-            )}
-          </div>
+          {cuerpoDesglose}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-muted-foreground">
             <span>

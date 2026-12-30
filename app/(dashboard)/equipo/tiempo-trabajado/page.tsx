@@ -15,6 +15,9 @@ import { Cifra, Etiqueta, MESES, Nota, SelectorMes } from '@/components/equipo/p
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CalendarCheck, Clock, Download } from 'lucide-react';
 import Link from 'next/link';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { MarcoEquipoMovil } from '@/components/equipo/meses-movil';
+import { Aviso, Boton, Cifra as CifraMv, Cifras, Fila, Hoja, Renglon, Seccion, Sello, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { Toast, useToast } from '@/components/ui/toast';
 import {
   corregirClasesEquipo, corregirJornada, fetchClasesDelMes, fetchTiempoTrabajado, leerTarifasEquipo, marcarClaseRevisada,
@@ -53,6 +56,9 @@ export default function TiempoTrabajadoPage() {
   // `null` = no se han podido leer: la parte de clases no se pinta, las jornadas sí.
   const [clases, setClases] = useState<ClasesDelMes | null>(null);
   const [abierta, setAbierta] = useState<{ id: string; que: 'jornadas' | 'clases' } | null>(null);
+
+  const movil = usePanelMovil();
+  const [persona, setPersona] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const [d, c] = await Promise.all([fetchTiempoTrabajado(anio, mes), fetchClasesDelMes(anio, mes)]);
@@ -131,6 +137,156 @@ export default function TiempoTrabajadoPage() {
     );
   }
 
+  const bajarJornadas = () => datos && descargarBlob(
+    new Blob([csvJornadas(datos.jornadas, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
+    nombreCsvJornadas(anio, mes),
+  );
+  const bajarClases = () => clases && descargarBlob(
+    new Blob([csvClases(clases.clases, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
+    nombreCsvClases(anio, mes),
+  );
+  const comoFunciona = (
+    <ul className="mt-2 mb-1 list-disc space-y-1.5 pl-5 text-muted-foreground">
+      <li>Cada instructor ficha en Tentare Manager (Más → Fichar): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
+      <li>Las horas de una jornada solo cuentan cuando se cierra. Cada jornada cuenta en el mes en que empezó.</li>
+      <li><strong>Por revisar</strong>: lleva abierta más horas de las normales, casi siempre porque olvidó fichar la salida. Corrígela con la hora real; el motivo es obligatorio y queda en el historial, con quién lo cambió.</li>
+      <li><strong>Clases</strong>: la clase queda confirmada cuando el instructor pasa lista (en Tentare Manager o en la app del estudio) o pulsa «Empezar clase» en la app del estudio. Termina sola a su hora. Si se le olvida, la app del estudio le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
+      <li><strong>Sin confirmar</strong>: terminó sin saberse si la dio. Se paga por su horario, pero no se puede confirmar su liquidación hasta que ella lo diga o la des por dada aquí.</li>
+      <li><strong>Dijo no darla</strong>: no se paga. Mira quién la dio y márcala como revisada; si sí la dio, corrígela.</li>
+      <li><strong>Fuera de jornada</strong>: una contratada dio la clase sin tener la jornada abierta. Corrige su jornada para que el registro cuadre.</li>
+      <li>Las <strong>autónomas</strong> no fichan jornada: sus horas son las de las clases que dan. La relación de cada una se elige en Liquidaciones.</li>
+      <li>El <strong>coste</strong> es orientativo: horas por la tarifa por hora actual. Lo que se paga lo decide Liquidaciones.</li>
+      <li><strong>CSV jornadas</strong> descarga el registro de jornada del mes, para la gestoría o una inspección; <strong>CSV clases</strong>, las clases con su hora real.</li>
+    </ul>
+  );
+
+  if (movil) {
+    const vista = filas.find((f) => f.id === persona);
+    // La autónoma no ficha: sus horas son las de las clases que dio.
+    const cuentas = (f: (typeof filas)[number]) => {
+      const autonoma = tarifas[f.id]?.relacionLaboral === 'AUTONOMA';
+      const minutos = autonoma ? (f.resumenClases?.minutosDados ?? 0) : (f.resumen?.minutos ?? 0);
+      const tarifa = tarifas[f.id]?.tarifaHora;
+      return { autonoma, minutos, tarifa, coste: tarifa != null ? formatEuro((minutos / 60) * tarifa) : '—', sinConfirmar: f.susClases.filter((c) => c.estado === 'SIN_CONFIRMAR') };
+    };
+    const porRevisar = (f: (typeof filas)[number]) => {
+      const n = [f.resumen?.aRevisar ?? 0, cuentas(f).sinConfirmar.length, f.resumenClases?.noDadasPorRevisar ?? 0, f.resumenClases?.fueraDeJornada ?? 0];
+      return [
+        n[0] > 0 && (n[0] === 1 ? '1 jornada por revisar' : `${n[0]} jornadas por revisar`),
+        n[1] > 0 && <span key="sc" data-testid="chip-sin-confirmar">{n[1] === 1 ? '1 clase sin confirmar' : `${n[1]} clases sin confirmar`}</span>,
+        n[2] > 0 && (n[2] === 1 ? '1 clase que dijo no dar' : `${n[2]} clases que dijo no dar`),
+        n[3] > 0 && (n[3] === 1 ? '1 clase fuera de jornada' : `${n[3]} clases fuera de jornada`),
+      ].filter(Boolean);
+    };
+    const v = vista && cuentas(vista);
+    return (
+      <MarcoEquipoMovil
+        titulo="Tiempo trabajado" mes={{ anio, mes, onCambiar: (a, m) => { setAnio(a); setMes(m); } }}
+        acciones={[
+          { texto: 'CSV jornadas', nota: datos && datos.jornadas.length === 0 ? 'No hay jornadas este mes' : 'El registro de jornada, para la gestoría', icono: Download, apagada: !datos || datos.jornadas.length === 0, alElegir: bajarJornadas },
+          { texto: 'CSV clases', nota: clases && clases.clases.length === 0 ? 'No hay clases este mes' : undefined, icono: Download, apagada: !clases || clases.clases.length === 0, alElegir: bajarClases },
+        ]}
+      >
+        {error ? <Vacio titulo="No hemos podido cargar el tiempo trabajado." accion={<Boton onClick={() => void recargar()}>Reintentar</Boton>} />
+          : !datos ? <p className="mv-nota" role="status">Cargando…</p>
+          : filas.length === 0 ? <Vacio titulo="Todavía no hay instructores de alta." />
+          : (
+            <div data-testid="tiempo-trabajado">
+              <div data-testid="resumen-tiempo">
+                <Cifras>
+                  <CifraMv que="Horas fichadas" cuanto={horas(totales.minutosFichados)} variacion={`${totales.jornadas} ${totales.jornadas === 1 ? 'jornada' : 'jornadas'}`} neutra />
+                  <CifraMv que="Clases dadas" cuanto={clases ? String(totales.clasesDadas) : '—'} variacion={clases ? horas(totales.minutosClase) + ' de clase' : 'no se han podido leer'} neutra />
+                  <CifraMv que="Por revisar" cuanto={String(totales.porRevisar)} variacion={totales.porRevisar ? 'jornadas y clases' : 'nada pendiente'} mal={totales.porRevisar > 0} neutra={!totales.porRevisar} />
+                  <CifraMv que="Coste estimado" cuanto={totales.coste != null ? formatEuro(totales.coste) : '—'} variacion="horas × tarifa actual" neutra />
+                </Cifras>
+              </div>
+              {tarifasLeidas && (
+                <AvisoControlHorario pendientes={instructores
+                  .filter((i) => i.activo && i.rol === 'INSTRUCTOR' && !tarifas[i.id]?.relacionLaboral)
+                  .map((i) => ({ id: i.id, nombre: i.nombre }))} />
+              )}
+              {datos.jornadas.length === 0 && (clases?.clases.length ?? 0) === 0 && (
+                <div data-testid="tiempo-vacio"><Aviso>
+                  <b>Todavía no hay nada de {MESES[mes - 1]}.</b><br />
+                  Aquí verás las jornadas que fichan tus instructores contratados y las clases que da cada uno, confirmadas al pasar lista.
+                </Aviso></div>
+              )}
+              {filas.map((f) => {
+                const c = cuentas(f);
+                const ficha = instructores.find((i) => i.id === f.id);
+                const sinActividad = f.jornadas.length === 0 && f.susClases.length === 0;
+                const avisos = porRevisar(f);
+                return (
+                  <Fila
+                    key={f.id} data-testid="tiempo-instructora" alPulsar={() => setPersona(f.id)} titulo={nombre.get(f.id) ?? 'Instructor'}
+                    mosaico={<ProfileAvatar avatarId={ficha?.avatar ?? null} fotoUrl={ficha?.fotoUrl ?? null} nombre={nombre.get(f.id) ?? 'Instructor'} color={ficha?.color ?? '#999'} size="lg" />}
+                    datos={[
+                      tarifas[f.id]?.relacionLaboral && (c.autonoma ? 'Autónoma' : 'Contratada'),
+                      sinActividad ? `Sin actividad en ${MESES[mes - 1]}` : `${f.resumenClases?.dadas ?? 0} ${f.resumenClases?.dadas === 1 ? 'clase' : 'clases'}`,
+                      ...avisos.map((a, k) => <span key={k} data-mal>{a}</span>),
+                    ]}
+                    derecha={!sinActividad && (
+                      <span className="mv-lado">
+                        <span className="mv-importe" data-testid="horas-mes">{horas(c.minutos)}</span><span className="mv-gris">{c.coste}</span>
+                        {/* «Ahora» solo si la abierta es de verdad actual: una olvidada hace días ya sale por revisar. */}
+                        {f.jornadas.some((j) => j.status === 'OPEN' && !j.requiereRevision) && <Sello tono="verde">Fichada ahora</Sello>}
+                      </span>
+                    )}
+                  />
+                );
+              })}
+              <details className="mv-desplegable" data-testid="tiempo-como-funciona"><summary>¿Cómo funciona?</summary>{comoFunciona}</details>
+            </div>
+          )}
+        <Hoja abierta={!!vista} titulo={vista ? nombre.get(vista.id) ?? 'Instructor' : ''} sub={`${MESES[mes - 1]} ${anio}`} alCerrar={() => setPersona(null)} grande>
+          {vista && v && datos && (
+            <>
+              <Tarjeta>
+                <Renglon texto={v.autonoma ? 'Horas de clase' : 'Horas'} fuerte valor={horas(v.minutos)} />
+                {!v.autonoma && <Renglon texto="Jornadas" valor={vista.resumen?.jornadas ?? 0} />}
+                {clases && <Renglon texto="Clases dadas" valor={vista.resumenClases?.dadas ?? 0} />}
+                <Renglon texto="Coste" nota="Horas del mes × tarifa por hora actual" valor={v.coste} />
+                {v.tarifa == null && v.minutos > 0 && <Renglon texto="Sin tarifa por hora" nota="Fíjala en Liquidaciones para ver el coste" href="/equipo/liquidaciones" />}
+              </Tarjeta>
+              {v.sinConfirmar.length > 0 && (
+                <Aviso
+                  tono="amarillo" data-testid="aviso-sin-confirmar"
+                  accion={{ texto: v.sinConfirmar.length === 1 ? 'Dar por dada' : `Dar por dadas las ${v.sinConfirmar.length}`, alPulsar: () => void darPorDadas(vista.id, v.sinConfirmar) }}
+                >
+                  {v.sinConfirmar.length === 1 ? 'Una clase terminó sin que la empezara en la app ni pasara lista.' : `${v.sinConfirmar.length} clases terminaron sin que las empezara en la app ni pasara lista.`}
+                  {' '}Hasta confirmarlo no se puede cerrar su liquidación. Ella también puede confirmarlo desde su app.
+                </Aviso>
+              )}
+              {clases && vista.susClases.length > 0 && (
+                <>
+                  <Seccion titulo="Clases" n={vista.susClases.length} />
+                  <Tarjeta><ul className="mv-adapta mv-registro">
+                    {vista.susClases.map((c) => (
+                      <FilaClase key={c.sesionId} clase={c} cambios={clases.cambios[c.sesionId] ?? []}
+                        onGuardado={async (texto) => { await recargar(); showToast(texto); }} onError={showToast} />
+                    ))}
+                  </ul></Tarjeta>
+                </>
+              )}
+              {vista.jornadas.length > 0 && (
+                <>
+                  <Seccion titulo="Jornadas" n={vista.jornadas.length} />
+                  <Tarjeta><ul className="mv-adapta mv-registro">
+                    {vista.jornadas.map((j) => (
+                      <FilaJornada key={j.id} jornada={j} cambios={datos.cambios[j.id] ?? []}
+                        onGuardado={async () => { await recargar(); showToast('Jornada corregida'); }} onError={showToast} />
+                    ))}
+                  </ul></Tarjeta>
+                </>
+              )}
+            </>
+          )}
+        </Hoja>
+        {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
+      </MarcoEquipoMovil>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -141,10 +297,7 @@ export default function TiempoTrabajadoPage() {
           <div className="flex flex-wrap items-center gap-2">
             <SelectorMes anio={anio} mes={mes} onCambiar={(a, m) => { setAnio(a); setMes(m); }} />
             <button
-              onClick={() => datos && descargarBlob(
-                new Blob([csvJornadas(datos.jornadas, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
-                nombreCsvJornadas(anio, mes),
-              )}
+              onClick={bajarJornadas}
               disabled={!datos || datos.jornadas.length === 0}
               title={datos && datos.jornadas.length === 0 ? 'No hay jornadas este mes' : undefined}
               className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
@@ -152,10 +305,7 @@ export default function TiempoTrabajadoPage() {
               <Download size={14} /> CSV jornadas
             </button>
             <button
-              onClick={() => clases && descargarBlob(
-                new Blob([csvClases(clases.clases, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
-                nombreCsvClases(anio, mes),
-              )}
+              onClick={bajarClases}
               disabled={!clases || clases.clases.length === 0}
               title={clases && clases.clases.length === 0 ? 'No hay clases este mes' : undefined}
               className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-50"
@@ -325,18 +475,7 @@ export default function TiempoTrabajadoPage() {
           })}
           <details className="rounded-2xl border border-border bg-card px-5 py-3 text-[13px]" data-testid="tiempo-como-funciona">
             <summary className="cursor-pointer font-semibold text-foreground">¿Cómo funciona?</summary>
-            <ul className="mt-2 mb-1 list-disc space-y-1.5 pl-5 text-muted-foreground">
-              <li>Cada instructor ficha en Tentare Manager (Más → Fichar): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
-              <li>Las horas de una jornada solo cuentan cuando se cierra. Cada jornada cuenta en el mes en que empezó.</li>
-              <li><strong>Por revisar</strong>: lleva abierta más horas de las normales, casi siempre porque olvidó fichar la salida. Corrígela con la hora real; el motivo es obligatorio y queda en el historial, con quién lo cambió.</li>
-              <li><strong>Clases</strong>: la clase queda confirmada cuando el instructor pasa lista (en Tentare Manager o en la app del estudio) o pulsa «Empezar clase» en la app del estudio. Termina sola a su hora. Si se le olvida, la app del estudio le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
-              <li><strong>Sin confirmar</strong>: terminó sin saberse si la dio. Se paga por su horario, pero no se puede confirmar su liquidación hasta que ella lo diga o la des por dada aquí.</li>
-              <li><strong>Dijo no darla</strong>: no se paga. Mira quién la dio y márcala como revisada; si sí la dio, corrígela.</li>
-              <li><strong>Fuera de jornada</strong>: una contratada dio la clase sin tener la jornada abierta. Corrige su jornada para que el registro cuadre.</li>
-              <li>Las <strong>autónomas</strong> no fichan jornada: sus horas son las de las clases que dan. La relación de cada una se elige en Liquidaciones.</li>
-              <li>El <strong>coste</strong> es orientativo: horas por la tarifa por hora actual. Lo que se paga lo decide Liquidaciones.</li>
-              <li><strong>CSV jornadas</strong> descarga el registro de jornada del mes, para la gestoría o una inspección; <strong>CSV clases</strong>, las clases con su hora real.</li>
-            </ul>
+            {comoFunciona}
           </details>
         </div>
       )}

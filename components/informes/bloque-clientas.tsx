@@ -5,6 +5,9 @@
 // las activas HOY (que no dependen del periodo, y se dice) y las cohortes, que
 // tampoco dependen de él.
 
+import { ParteMovil } from './informes-movil';
+import { Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { DIAS_VINO_HACE_POCO, type ConteosEstado } from '@/lib/clientas/estado';
@@ -45,6 +48,73 @@ export function BloqueClientas({ clientas, nuevas, nuevasAntes, comparacion, sin
   const difNuevas = nuevasAntes == null ? null : nuevas - nuevasAntes;
 
   const claseBloque = useClaseBloque();
+  const movil = usePanelMovil();
+  if (movil) {
+    return (
+      <section aria-labelledby="informe-clientas">
+        <CabeceraBloque id="informe-clientas" titulo="Tus clientes">
+          Activas hoy: pueden reservar (cuota vigente o bono con sesiones) o han venido en los últimos {DIAS_VINO_HACE_POCO} días; es el mismo número que en Resumen y no depende del periodo.
+          Nuevas: su primera compra de verdad; no cuentan las importadas ni las que ya venían de antes.
+        </CabeceraBloque>
+        <Tarjeta rayas>
+          <Renglon texto="Activas hoy" fuerte valor={conteos ? conteos.ACTIVA : '—'} href={conteos ? '/clientas?estado=ACTIVA' : undefined} />
+          {conteos && conteos.PAUSADA > 0 && <Renglon texto="Pausadas" fuerte valor={conteos.PAUSADA} href="/clientas?estado=PAUSADA" />}
+          {conteos && conteos.SIN_RENOVAR > 0 && <Renglon texto="Sin renovar" fuerte valor={conteos.SIN_RENOVAR} href="/clientas?estado=SIN_RENOVAR" />}
+          <div data-testid="informe-nuevas" className="mv-hecho">
+            <span>Nuevas en el periodo</span><strong>{cohortesListas ? nuevas : '—'}</strong>
+            {cohortesListas && difNuevas != null && comparacion && <><small>{frenteA(comparacion)}</small><em data-mal={difNuevas < 0 || undefined} data-neutra={difNuevas === 0 || undefined}>{conSigno(difNuevas)}</em></>}
+          </div>
+        </Tarjeta>
+        <ParteMovil titulo="Las que más vienen" explicacion="Por clases a las que vinieron en el periodo.">
+          {sinPasarLista ? (
+            <p className="mv-nota" role="note">En este periodo no se ha pasado lista en ninguna clase: no sabemos quién vino. Al pasar lista en el calendario aparecerán aquí.</p>
+          ) : clientas.lasQueMasVienen.length === 0 ? <p className="mv-nota">Nadie ha venido a una clase en este periodo.</p> : (
+            <Tarjeta rayas data-testid="informe-las-que-mas-vienen">
+              {clientas.lasQueMasVienen.map((c) => <Renglon key={c.socioId} href={`/clientas/${c.socioId}`} texto={nombreDe(c.socioId)} valor={`${c.clases} ${c.clases === 1 ? 'clase' : 'clases'}`} />)}
+            </Tarjeta>
+          )}
+        </ParteMovil>
+        {plazasVacias && (
+          <ParteMovil
+            titulo="Plazas que dejaron vacías" data-testid="informe-plazas-vacias"
+            explicacion={`Quién canceló fuera de plazo o no vino a ${UMBRAL_PLAZAS_VACIAS} o más clases del periodo en las que tenía plaza. Puede haber un motivo: mira su ficha antes de decirle nada.`}
+          >
+            {plazasVacias.estado === 'cargando' ? <p className="mv-nota">Calculando…</p>
+              : plazasVacias.estado === 'error' ? <p role="alert" className="mv-nota mv-mal">No se ha podido calcular. Vuelve a intentarlo en un rato.</p>
+                : plazasVacias.filas.length === 0 ? <p className="mv-nota">Nadie ha dejado {UMBRAL_PLAZAS_VACIAS} o más plazas vacías en este periodo.</p>
+                  : (
+                    <Tarjeta rayas data-testid="informe-plazas-vacias-lista">
+                      {plazasVacias.filas.map((f) => <Renglon key={f.socioId} href={`/clientas/${f.socioId}`} texto={nombreDe(f.socioId)} nota={textoPlazasVacias(f)} />)}
+                    </Tarjeta>
+                  )}
+            {sinPasarLista && plazasVacias.estado !== 'error' && <p className="mv-nota" role="note">En este periodo no se ha pasado lista: «sin venir» solo cuenta a quien se marcó así, y puede faltar alguien.</p>}
+          </ParteMovil>
+        )}
+        <ParteMovil
+          titulo="Cuántas siguen viniendo"
+          explicacion="Por mes en que empezaron, siempre los seis últimos meses: no depende del periodo de arriba. De los clientes que compraron su primer plan o bono cada mes, cuántas vinieron a alguna clase en su segundo mes y en su tercero. No cuentan las importadas ni las que ya venían de antes. «—»: ese mes aún no ha pasado entero para todas."
+        >
+          {!cohortesListas ? <p className="mv-nota">Cargando…</p> : cohortes.every((f) => f.empezaron === 0) ? (
+            <p className="mv-nota">Nadie ha empezado en estos seis meses: no hay nada que medir todavía.</p>
+          ) : (
+            <Tarjeta>
+              <table className="mv-tabla">
+                <thead><tr><th>Mes</th><th>Empezaron</th><th>2.º mes</th><th>3.er mes</th></tr></thead>
+                <tbody>
+                  {cohortes.map((f) => (
+                    <tr key={f.mes}>
+                      <th scope="row">{etiquetaMes(f.mes)}</th><td>{f.empezaron}</td>
+                      <td>{f.empezaron > 0 ? <CeldaCohorte tramo={f.segundoMes} /> : '—'}</td><td>{f.empezaron > 0 ? <CeldaCohorte tramo={f.tercerMes} /> : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Tarjeta>
+          )}
+        </ParteMovil>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="informe-clientas" className={`space-y-4 ${claseBloque}`}>
       <CabeceraBloque id="informe-clientas" titulo="Clientes" />

@@ -8,6 +8,8 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'r
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Cifra, Cifras, Vacio as VacioMovil } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn } from '@/lib/utils';
 
 export const tarjetaPn = 'rounded-[var(--pn-radio-tarjeta,1rem)] border border-border bg-card shadow-[var(--pn-sombra-tarjeta,0_1px_2px_rgba(0,0,0,0.05))]';
@@ -45,8 +47,20 @@ export interface Metrica {
 
 /** La tira de cifras de encima de una lista: sin tarjetas, separadas por una raya. */
 export function TiraMetricas({ metricas }: { metricas: Metrica[] }) {
+  if (usePanelMovil()) {
+    return (
+      <Cifras>
+        {metricas.map(m => (
+          <Cifra
+            key={m.etiqueta} que={m.etiqueta} neutra puesta={m.activa} alPulsar={m.onClick}
+            cuanto={<span className="mv-cifra-texto" data-testid={m.testid}>{m.valor}</span>} variacion={m.pie}
+          />
+        ))}
+      </Cifras>
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border">
+    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border" data-pm-tira>
       {metricas.map(m => {
         const cuerpo = (
           <>
@@ -70,6 +84,7 @@ export function Vacio({ Icono, titulo, texto, children, suelto }: {
   /** Sin tarjeta alrededor (una lista que no encuentra nada). */
   suelto?: boolean;
 }) {
+  if (usePanelMovil()) return <VacioMovil titulo={titulo} accion={children && <div className="mv-adapta">{children}</div>}>{texto}</VacioMovil>;
   return (
     <div className={cn('px-6 py-14 text-center', !suelto && tarjetaPn)}>
       <Icono aria-hidden className={cn('mx-auto text-muted-foreground', suelto ? 'size-5' : 'size-12')} strokeWidth={1.5} />

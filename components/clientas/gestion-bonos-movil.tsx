@@ -6,8 +6,11 @@
 // Vive en el panel y no en `app/manager` porque necesita los datos del estudio, que Manager no carga.
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { Boton, Cabecera, HojaAcciones, Pantalla, Renglon, Sello, Tarjeta as TarjetaMv, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
 import { SaldoPorActividad } from '@/components/clientas/saldo-por-actividad';
 import { DashboardSheet } from '@/components/ui/dashboard-sheet';
@@ -24,9 +27,13 @@ const FORMATO_DIA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 's
 const dia = (iso: string) => FORMATO_DIA.format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 const TERMINADAS: readonly Suscripcion['estado'][] = ['CANCELADA', 'EXPIRADA'];
 
+const TONO_SELLO = { exito: 'verde', aviso: 'amarillo', peligro: 'rosa', info: 'azul', neutro: undefined } as const;
+
 export function GestionBonosMovil({ socioId }: { socioId: string }) {
   const { dataLoaded, socios, suscripciones, planesTarifa, recibos } = useStudio();
   const rol = useRol();
+  const movil = usePanelMovil();
+  const router = useRouter();
   const pausas = usePausas(socioId, puedeGestionarClientas(rol));
   const [verAnteriores, setVerAnteriores] = useState<boolean | null>(null);
   const [hoy] = useState(() => hoyEnEstudio());
@@ -45,6 +52,21 @@ export function GestionBonosMovil({ socioId }: { socioId: string }) {
 
   if (!dataLoaded) return <p role="status" className="py-10 text-center text-[14px] text-muted-foreground">Cargando sus bonos…</p>;
   if (!socio) return <p className="py-10 text-center text-[14px] font-medium text-muted-foreground">Cliente no encontrado.</p>;
+
+  if (movil) return (
+    <Pantalla data-testid="gestion-bonos">
+      <Cabecera titulo="Bono o cuota" sub={[socio.nombre, socio.apellidos].filter(Boolean).join(' ')} atras={() => router.push(`/clientas/${socioId}`)} />
+      <Persona socioId={socioId} avisos={avisos} pausas={pausas} sinPlan={vivas.length === 0} />
+      {[
+        ...vivas.map((f) => <Tarjeta key={f.id} fila={f} socioId={socioId} avisos={avisos} pausas={pausas} />),
+        anteriores.length > 0 && <TarjetaMv key="anteriores"><Renglon texto="Anteriores" valor={anteriores.length} abierto={abiertas} alPulsar={() => setVerAnteriores(!abiertas)} /></TarjetaMv>,
+        ...anteriores.map((f) => <Tarjeta key={f.id} fila={f} socioId={socioId} avisos={avisos} pausas={pausas} anterior oculta={!abiertas} />),
+      ]}
+      {/* Salida explícita a lo que no está aquí: recibos, cobros sueltos y el resto de la ficha. */}
+      <TarjetaMv><Renglon texto="Cobros y recibos" href={`/clientas/${socioId}?pestana=pagos`} /></TarjetaMv>
+      {toast.message && <Toast message={toast.message} variant={toast.variant} action={toast.action} onDismiss={toast.dismiss} />}
+    </Pantalla>
+  );
 
   return (
     <div className="mx-auto max-w-[560px] pb-6" data-testid="gestion-bonos">
@@ -86,6 +108,7 @@ function Tarjeta({ fila, socioId, avisos, pausas, anterior = false, oculta = fal
   const gestion = useGestionMembresia({ socioId, suscripcion, avisos, pausasCompartidas: pausas });
   const { puede } = gestion;
   const [mas, setMas] = useState(false);
+  const movil = usePanelMovil();
   const estado = ESTADO_CONTRATADA[fila.estado];
   const plan = planesTarifa.find((p) => p.id === fila.planId);
   const cuota = fila.tipo === 'MENSUAL';
@@ -105,6 +128,44 @@ function Tarjeta({ fila, socioId, avisos, pausas, anterior = false, oculta = fal
       ...(puede.darDeBaja ? [{ texto: 'Dar de baja', alPulsar: gestion.abrirBaja, apagado: gestion.ocupado, peligro: true }] : []),
     ] },
   ].filter((g) => g.acciones.length > 0);
+
+  if (movil && anterior) return (
+    <>
+      {!oculta && (
+        <TarjetaMv data-testid="bono-anterior" etiqueta={fila.plan}>
+          <Renglon texto={fila.plan} nota={`${estado.etiqueta}${fila.fin ? ` · ${dia(fila.fin)}` : ''}`} />
+          {puede.reactivar && <div className="mv-dentro"><Boton onClick={() => void gestion.reactivar()} disabled={gestion.reactivando}>{gestion.reactivando ? 'Calculando…' : 'Reactivar'}</Boton></div>}
+        </TarjetaMv>
+      )}
+      {gestion.dialogos}
+    </>
+  );
+  if (movil) return (
+    <section data-testid="bono" aria-label={fila.plan}>
+      <TarjetaMv>
+        <div className="mv-plan">
+          <span className="mv-linea"><b>{fila.plan}</b><Sello tono={TONO_SELLO[estado.tono]}>{estado.etiqueta}</Sello></span>
+          {fila.saldo !== '—' && <strong className="mv-saldo">{fila.saldo}</strong>}
+        </div>
+        {fila.fin && <Renglon texto={cuota ? 'Cubierta hasta' : 'Caduca'} valor={dia(fila.fin)} fuerte />}
+        {cobro.fecha
+          ? <Renglon texto="Próximo cobro" valor={[dia(cobro.fecha), cobro.importe !== null && formatEuro(cobro.importe)].filter(Boolean).join(' · ')} fuerte />
+          : cobro.texto && <Renglon texto="Cobro" valor={cobro.texto} />}
+        {fila.deuda > 0 && <Renglon texto={<b className="mv-mal">Debe {formatEuro(fila.deuda)}</b>} />}
+        {plan?.repartoSesiones?.length ? <div className="mv-dentro"><SaldoPorActividad socioId={socioId} suscripcionId={fila.id} /></div> : null}
+        <div className="mv-botones mv-dentro">
+          {principal && <Boton tono="negro" onClick={principal.alPulsar}>{principal.texto}</Boton>}
+          {pausarALaVista && <Boton onClick={gestion.abrirPausa}>Pausar</Boton>}
+          {grupos.length > 0 && <Boton onClick={() => setMas(true)} aria-haspopup="dialog">Más opciones</Boton>}
+        </div>
+      </TarjetaMv>
+      <HojaAcciones
+        abierta={mas} titulo={fila.plan} alCerrar={() => setMas(false)}
+        acciones={grupos.flatMap((g) => g.acciones.map((a, i) => ({ texto: a.texto, nota: a.ayuda, apagada: a.apagado, peligro: a.peligro, alElegir: a.alPulsar, grupo: i === 0 ? g.titulo : undefined })))}
+      />
+      {gestion.dialogos}
+    </section>
+  );
 
   if (anterior) {
     return (
@@ -195,6 +256,7 @@ function Dato({ nombre, valor }: { nombre: string; valor: string }) {
 
 /** Lo que es de la persona y no de un plan: su pausa y, si no tiene nada en vigor, asignarle uno. Siempre montado. */
 function Persona({ socioId, avisos, pausas, sinPlan }: { socioId: string; avisos: AvisosMembresia; pausas: ReturnType<typeof usePausas>; sinPlan: boolean }) {
+  const movil = usePanelMovil();
   const { refrescarTrasPausa } = useStudio();
   const rol = useRol();
   const gestion = useGestionMembresia({ socioId, suscripcion: undefined, avisos, pausasCompartidas: pausas });
@@ -202,7 +264,8 @@ function Persona({ socioId, avisos, pausas, sinPlan }: { socioId: string; avisos
     <>
       {/* Cambiar, terminar o anular una pausa abierta va con el permiso de cobros, como en la ficha del panel. */}
       <EstadoPausa socioId={socioId} pausas={pausas} puedeEditar={puedeMoverDinero(rol)} onEditar={gestion.abrirPausa} onCambio={() => refrescarTrasPausa(socioId)} onAviso={avisos.ok} />
-      {sinPlan && (
+      {sinPlan && movil && <Vacio titulo="Sin bono ni cuota en vigor." accion={gestion.puede.asignar && <Boton tono="negro" onClick={gestion.abrirAsignar}>Asignar un plan</Boton>} />}
+      {sinPlan && !movil && (
         <div className={cn(tarjetaPn, 'p-4 text-center')}>
           <p className="text-[14px] text-muted-foreground">Sin bono ni cuota en vigor.</p>
           {gestion.puede.asignar && <button type="button" onClick={gestion.abrirAsignar} className={cn(botonPrimario, 'mt-3 min-h-11 w-full justify-center')}>Asignar un plan</button>}

@@ -10,6 +10,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { authHeader } from '@/lib/api-client';
 import { cn, capitalizarPrimera } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Renglon, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { DECISION_LEGIBLE, MOTIVO_CORTO, TITULO_VEREDICTO, fechaAcceso, horaAcceso } from '@/lib/acceso/textos-acceso';
 import type { FilaHistorial } from '@/lib/acceso/historial-servidor';
 
@@ -50,6 +52,25 @@ export function HistorialAccesos({ filas, cargando, error, conAlumna, conFecha, 
   conFecha: boolean;
   vacio: string;
 }) {
+  const movil = usePanelMovil();
+  if (movil && !conAlumna && filas) return (
+    <Tarjeta rayas data-testid="historial-accesos">
+      {filas.length === 0 ? <Vacio titulo="Sin accesos">{vacio}</Vacio> : filas.map(f => (
+        <Renglon
+          key={f.id} texto={<><i aria-hidden className={cn('mv-punto', PUNTO[f.resultado])} />{conFecha ? `${capitalizarPrimera(fechaAcceso(f.ocurridoEn))} · ` : ''}{horaAcceso(f.ocurridoEn)}</>}
+          nota={(
+            <>
+              <span className="sr-only">{TITULO_VEREDICTO[f.resultado]}: </span>
+              {MOTIVO_CORTO[f.motivo] ?? f.motivo}
+              {f.clase && <> · {f.clase.nombre} {horaAcceso(f.clase.inicio)}{f.clase.sala ? ` · ${f.clase.sala}` : ''}</>}
+              {f.asistenciaMarcada && ' · asistencia marcada'}
+              <br />{f.decision ? `${f.quien} ${DECISION_LEGIBLE[f.decision]}` : `Escaneó ${f.quien}`}{f.origen === 'APP_INSTRUCTORA' ? ' · desde su app' : ''}
+            </>
+          )}
+        />
+      ))}
+    </Tarjeta>
+  );
   if (cargando) return <p className="text-sm text-muted-foreground py-3">Cargando…</p>;
   if (error) return <p role="alert" className="text-sm font-semibold text-destructive py-3">{error}</p>;
   if (!filas || filas.length === 0) return <p className="text-sm text-muted-foreground py-3">{vacio}</p>;

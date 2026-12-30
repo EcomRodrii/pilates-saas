@@ -7,26 +7,31 @@
 import { useEffect, type CSSProperties } from 'react';
 import { ChevronLeft, QrCode, Search, X } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { direccionDe } from '@/lib/gestion/direcciones';
 import Link, { useRouter } from './enlace';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
 import { useAroDeTeclado } from './usos';
+import { BarraMovil } from '@/components/movil/barra';
 import './marco.css';
 
 interface PropsBarra extends Pick<SesionGestion, 'rol' | 'capacidades' | 'qrAcceso'> {
   ruta: string;
   /** En una pantalla del panel: sus direcciones, también en una ventana estrecha del ordenador. */
   enElPanel?: boolean;
+  /** La barra calcada de Shopify (piloto): buscar, cuatro pestañas de icono y el QR. */
+  nueva?: boolean;
 }
 
-export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = false }: PropsBarra) {
+export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = false, nueva = false }: PropsBarra) {
   const router = useRouter();
   useEffect(() => { anotarPantalla(ruta); }, [ruta]);
   const actual = pestanaDe(ruta);
   const a = (href: string) => (enElPanel ? direccionDe(href) : href);
   // Escanear es una tarea a pantalla completa, como la cámara: sin barra debajo de la hoja del resultado.
   if (ruta.startsWith('/manager/escanear')) return null;
+  if (nueva && ruta !== MENU_MANAGER) return <BarraMovil actual={actual} pestanas={pestanasDe({ rol, capacidades })} qr={qrAcceso} a={a} />;
   const buscando = actual === '/manager/buscar';
   const buscar = (
     <Link href="/manager/buscar" transitionTypes={FUNDIDO} className="gm-barra-circulo" aria-label="Buscar" aria-current={buscando ? 'page' : undefined} data-activa={buscando || undefined}>
@@ -66,7 +71,8 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
 /** La barra en una pantalla del panel. */
 export function BarraEnElPanel(props: Omit<PropsBarra, 'enElPanel'>) {
   useAroDeTeclado();
-  return <div className="gm-marco"><BarraDelEquipo {...props} enElPanel /></div>;
+  const nueva = usePanelMovil();
+  return <div className="gm-marco"><BarraDelEquipo {...props} enElPanel nueva={nueva} /></div>;
 }
 
 /** «Atrás» en una pantalla del panel: a la anterior o, si se entró directo, al inicio. */
