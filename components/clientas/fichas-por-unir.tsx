@@ -7,11 +7,14 @@
 // de una clienta a otra. No pinta nada si no hay ninguna.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { Aviso, Boton, Renglon, RenglonSelector, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { fetchFichasPorUnir, unirFichasClienta, type FichaPorUnir } from '@/lib/api-client';
 
 export function FichasPorUnir({ puede }: { puede: boolean }) {
+  const movil = usePanelMovil();
   const [datos, setDatos] = useState<{ nuevas: FichaPorUnir[]; candidatas: { id: string; nombre: string }[] } | null>(null);
   const [elegida, setElegida] = useState<Record<string, string>>({});
   const [confirmando, setConfirmando] = useState<string | null>(null);
@@ -41,6 +44,24 @@ export function FichasPorUnir({ puede }: { puede: boolean }) {
     // Las dos fichas cambian de sitio y de dueña: se recarga el panel entero en vez de parchear listas.
     window.location.reload();
   }
+
+  if (movil) return (
+    <Aviso tono="amarillo" aria-label="Clientes con una ficha nueva" data-testid="fichas-por-unir">
+      <b>{datos.nuevas.length === 1 ? 'Un cliente ha entrado con una ficha nueva.' : `${datos.nuevas.length} clientes han entrado con una ficha nueva.`}</b> Tu ficha no tenía su correo, así que se ha creado otra vacía y no ven su plan ni su plaza. Únelas: la tuya se queda con su correo y todo lo que ya tenía.
+      {datos.nuevas.map(n => (
+        <Tarjeta key={n.id}>
+          <Renglon texto={n.nombre} nota={<>{n.email}{n.seguridad === 'media' && elegida[n.id] === n.sugerido && ' · coincide el nombre de pila'}</>} />
+          <RenglonSelector texto="Su ficha" vacio="Elige…" valor={elegida[n.id] ?? ''} opciones={datos.candidatas.map(c => ({ valor: c.id, texto: c.nombre }))} alCambiar={v => { setElegida(x => ({ ...x, [n.id]: v })); setConfirmando(null); }} />
+          <div className="mv-botones mv-dentro">
+            {confirmando === n.id
+              ? <><Boton onClick={() => setConfirmando(null)}>No</Boton><Boton tono="negro" disabled={ocupada === n.id} onClick={() => void unir(n.id)}>{ocupada === n.id ? 'Uniendo…' : 'Sí, unir'}</Boton></>
+              : <Boton disabled={!elegida[n.id]} onClick={() => setConfirmando(n.id)}>Unir</Boton>}
+          </div>
+        </Tarjeta>
+      ))}
+      {error && <p role="alert" className="mv-mal">{error}</p>}
+    </Aviso>
+  );
 
   return (
     <section data-testid="fichas-por-unir" aria-label="Clientes con una ficha nueva" className="rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-3">

@@ -23,10 +23,20 @@ export type { PasoPortal } from './doble-factor-portal-reglas.ts';
  */
 const yaConfiadas = new Set<string>();
 
+/** La sesión (su `session_id`, que no cambia al renovar) en la que se eligió verificar con el correo. */
+const CLAVE_POR_CORREO = 'tentare:2fa-por-correo';
+
+export function recordarEleccionCorreo(token: string): void {
+  try { localStorage.setItem(CLAVE_POR_CORREO, sesionDelToken(token) ?? ''); } catch { /* sin almacén: volverá a pedirlo */ }
+}
+
+function eligioCorreo(sesion: string | null): boolean {
+  try { return !!sesion && localStorage.getItem(CLAVE_POR_CORREO) === sesion; } catch { return false; }
+}
+
 /**
  * `mismoOrigen`: `false` en el widget que el estudio incrusta en su web. Allí
- * la cookie del dispositivo recordado no viaja (es de otro sitio), así que ni
- * se pregunta: con el factor activado, el widget pide el código de la app.
+ * ni se pregunta al servidor: con el factor activado, pide el código de la app.
  */
 export async function pasoDelPortal(token: string, mismoOrigen = true): Promise<PasoPortal> {
   let nivel: { actual: string | null; siguiente: string | null };
@@ -43,7 +53,7 @@ export async function pasoDelPortal(token: string, mismoOrigen = true): Promise<
     return 'ok';
   }
   const sesion = sesionDelToken(token);
-  const previa = decidirPasoPortal({ ...nivel, yaConfiada: !!sesion && yaConfiadas.has(sesion) });
+  const previa = decidirPasoPortal({ ...nivel, porCorreo: eligioCorreo(sesion), yaConfiada: !!sesion && yaConfiadas.has(sesion) });
   if (previa !== 'preguntar') return previa;
   if (!mismoOrigen) return 'dos-pasos';
   // Varias piezas de la app montan la sesión a la vez (guardia, cabecera, QR…):

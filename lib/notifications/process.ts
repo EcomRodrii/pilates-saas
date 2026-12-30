@@ -390,3 +390,28 @@ export async function retry(admin: SupabaseClient, notificationId: string): Prom
   }
   return { reintentados, enviados };
 }
+
+/**
+ * Otro intento para lo que el proveedor RECHAZÓ de un aviso ya publicado, buscándolo por la clave con la que se publicó.
+ * Para quien publica «como mucho uno por semana»: sin esto, un correo rechazado el lunes no se repite hasta el
+ * siguiente. No crea avisos ni toca lo que ya salió, y no hace nada si la persona ya lo leyó o lo archivó en la campana,
+ * ni si ya le llegó el correo: un push un día después diría lo mismo otra vez.
+ *
+ * El texto es el que se publicó, y no se puede cambiar: Resend rechaza la misma clave con otro contenido. Por eso quien
+ * lo use debe fecharlo en vez de decir «hoy».
+ *
+ * El ritmo lo pone quien llama: un `FAILED` sigue sin reintentarse solo (ver `reclamarODejarConstancia`).
+ */
+export async function reintentarRechazados(admin: SupabaseClient, studioId: string, clave: string): Promise<number> {
+  const { data, error } = await admin.from('notification').select('id')
+    .eq('studio_id', studioId).like('dedup_key', `${clave}:%`).is('read_at', null).is('archived_at', null);
+  if (error) throw new Error(error.message);
+  let enviados = 0;
+  for (const n of data ?? []) {
+    const { data: correo, error: errCorreo } = await admin.from('notification_delivery').select('id')
+      .eq('notification_id', n.id as string).eq('channel', 'EMAIL').in('status', ['SENT', 'DELIVERED']).maybeSingle();
+    if (errCorreo) throw new Error(errCorreo.message);
+    if (!correo) enviados += (await retry(admin, n.id as string)).enviados;
+  }
+  return enviados;
+}

@@ -7,12 +7,13 @@
 // `lib/cobros/` ya alimentadas con los datos del contexto.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { authHeader } from '@/lib/api-client';
 import { useStudio } from '@/lib/studio-context';
 import type { Factura, Recibo, Socio, Suscripcion } from '@/lib/types';
 import { accionesDeRecibo, type AccionDeRecibo } from '@/lib/cobros/acciones-de-recibo';
 import { comoSeLePuedeCobrar, type MedioDeCobro } from '@/lib/cobros/medio-de-cobro';
-import { reintentoAutomatico, type ReintentoAutomatico } from '@/lib/cobros/reintento-automatico';
+import { estudioNoPuedeCobrar, reintentoAutomatico, type CobroDelEstudio, type ReintentoAutomatico } from '@/lib/cobros/reintento-automatico';
 import { cuandoSera } from '@/lib/clientas/textos';
 import { hoyEnEstudio } from '@/lib/utils';
 import { emiteFacturas } from '@/lib/factura-automatica';
@@ -27,6 +28,8 @@ export interface DatosCobros {
   facturaDe: (reciboId: string) => Factura | undefined;
   cuotaDe: (suscripcionId: string | null) => Suscripcion | undefined;
   estudioConStripe: boolean;
+  /** Si el cobro diario puede cobrar hoy en este estudio. `null`: aún no se sabe, y no se afirma que no. */
+  cobroDelEstudio: CobroDelEstudio | null;
   estudioHaceRemesas: boolean;
   estudioFactura: boolean;
   /** ¿Se han leído sus datos de pago? (la RPC privada puede fallar) */
@@ -48,8 +51,32 @@ export function cuandoEnPalabras(instante: Date, hoy: string): string {
   return cuandoSera(dia, hoy, DIAS[dow]);
 }
 
+/**
+ * Que la cuenta esté conectada no quiere decir que Stripe la deje cobrar. Se pregunta al abrir Cobros y, mientras la
+ * respuesta no sea que sí, al volver a la pestaña: lo normal es irse a Stripe a arreglarlo.
+ */
+function useCobroDelEstudio(cuenta: string | null): CobroDelEstudio | null {
+  const [leido, setLeido] = useState<{ cuenta: string; estado: CobroDelEstudio } | null>(null);
+  useEffect(() => {
+    if (!cuenta) return;
+    let vivo = true;
+    let ultimo: CobroDelEstudio | null = null;
+    const preguntar = async () => {
+      const r = await fetch('/api/cobros/cobro-automatico', { headers: await authHeader() }).catch(() => null);
+      const c = r?.ok ? await r.json().catch(() => null) as { estado?: CobroDelEstudio } | null : null;
+      if (vivo && c?.estado) { ultimo = c.estado; setLeido({ cuenta, estado: c.estado }); }
+    };
+    const alVolver = () => { if (document.visibilityState === 'visible' && ultimo && ultimo !== 'PUEDE') void preguntar(); };
+    void preguntar();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', alVolver); };
+  }, [cuenta]);
+  return leido && leido.cuenta === cuenta ? leido.estado : null;
+}
+
 export function useDatosCobros(): DatosCobros {
   const { studio, socios, facturas, suscripciones, mandatosSepa, estadoMandatosSepa, datosIncompletos } = useStudio();
+  const cobroDelEstudio = useCobroDelEstudio(studio?.stripeAccountId ?? null);
 
   return useMemo(() => {
     const ahora = new Date();
@@ -79,7 +106,7 @@ export function useDatosCobros(): DatosCobros {
       let m = medios.get(socioId);
       if (!m) {
         m = comoSeLePuedeCobrar({
-          clienta: pagoDe(socioId), estudioConStripe, estudioHaceRemesas, mandatosCargados,
+          clienta: pagoDe(socioId), estudioConStripe, estudioNoCobra: estudioNoPuedeCobrar(cobroDelEstudio), estudioHaceRemesas, mandatosCargados,
           tieneMandatoVigente: vigentes.has(socioId), ahora,
         });
         medios.set(socioId, m);
@@ -89,7 +116,7 @@ export function useDatosCobros(): DatosCobros {
     const reintentoDe = (r: Recibo) => reintentoAutomatico({
       recibo: { estado: r.estado, proximoReintento: r.proximoReintento ?? null, trasCancelarCuota: r.trasCancelarCuota ?? null, confirmacionPendienteDesde: r.confirmacionPendienteDesde ?? null },
       cuota: r.suscripcionId ? (cuotaPorId.get(r.suscripcionId) ?? null) : null,
-      estudioConStripe, clienta: pagoDe(r.socioId), ahora,
+      estudioConStripe, cobroDelEstudio, clienta: pagoDe(r.socioId), ahora,
     });
     const seCobraSoloEl = (r: Recibo) => {
       const x = reintentoDe(r);
@@ -117,10 +144,10 @@ export function useDatosCobros(): DatosCobros {
       },
       facturaDe: (reciboId: string) => facturaPorRecibo.get(reciboId),
       cuotaDe: (id: string | null) => (id ? cuotaPorId.get(id) : undefined),
-      estudioConStripe, estudioHaceRemesas, estudioFactura, datosDePagoLeidos, mandatosCargados,
+      estudioConStripe, cobroDelEstudio, estudioHaceRemesas, estudioFactura, datosDePagoLeidos, mandatosCargados,
       mandatoVigente: (id: string | null) => !!id && vigentes.has(id),
       algunMandato: (id: string | null) => !!id && alguno.has(id),
       medioDe, reintentoDe, seCobraSoloEl, accionesDe,
     };
-  }, [studio, socios, facturas, suscripciones, mandatosSepa, estadoMandatosSepa, datosIncompletos]);
+  }, [studio, socios, facturas, suscripciones, mandatosSepa, estadoMandatosSepa, datosIncompletos, cobroDelEstudio]);
 }

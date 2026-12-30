@@ -8,26 +8,32 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  AlertTriangle, Banknote, Building2, CalendarClock, ChevronRight, CreditCard, Link2, Loader2, MessageCircle, X,
+  AlertTriangle, Banknote, Building2, CalendarClock, ChevronRight, CreditCard, Link2, Loader2, MessageCircle, MoreHorizontal, UserRound, X,
 } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
 import { cn, formatEuro } from '@/lib/utils';
 import { fechaCorta, colorDeAvatar } from '@/lib/clientas/textos';
-import { estadoVisible, notaDeRecibo, type GrupoDeDeuda } from '@/lib/cobros/deudas';
+import { estadoVisible, notaDeRecibo, TEXTO_ESTADO, type GrupoDeDeuda } from '@/lib/cobros/deudas';
 import { TEXTO_PEDIR_TARJETA } from '@/lib/cobros/medio-de-cobro';
 import { mensajeDeudaWhatsApp } from '@/lib/cobros/mensaje-deuda';
 import { resumenDeLote, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
+import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
+import { Boton, Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
 import { DialogoMetodoCobro } from './dialogo-metodo-cobro';
 import { MenuRecibo } from './menu-recibo';
 import { PastillaEstado } from './piezas';
 import type { AccionesRecibo, AvisosCobros } from './use-acciones-recibo';
 import type { DatosCobros } from './use-datos-cobros';
 
-export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
+export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil = false }: {
+  /** Con la forma nueva del teléfono: va dentro de su hoja, que ya trae el nombre y el botón de cerrar. */
+  movil?: boolean;
   grupo: GrupoDeDeuda<Recibo>;
   datos: DatosCobros;
   acciones: AccionesRecibo;
@@ -37,6 +43,8 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
   const { studio, cobrarRecibosDeUnaClienta } = useStudio();
   const [eligiendo, setEligiendo] = useState(false);
   const [cobrando, setCobrando] = useState(false);
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
   const socio = datos.socioDe(grupo.socioId);
   const nombre = datos.nombreDe(grupo.socioId);
   const esClienta = grupo.tipo === 'CLIENTA' && !!socio;
@@ -63,6 +71,16 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
   const mensaje = esClienta ? mensajeDeudaWhatsApp({ nombre, estudio: studio?.nombre ?? 'el estudio', recibos: grupo.recibos }) : null;
   const whatsapp = esClienta && mensaje ? enlaceWhatsApp(socio.telefono, mensaje) : null;
 
+  const cobroSinElla = medio?.estado === 'LISTO' && medio.online && cobrablesSinElla.length > 0 ? medio.online.boton : null;
+  const pedirTarjeta = medio?.estado === 'LISTO' && medio.pedirTarjeta && socio ? TEXTO_PEDIR_TARJETA[medio.pedirTarjeta] : null;
+  const cobrarSinElla = () => acciones.cobrarSinEllaTodo(cobrablesSinElla, `Cobrar ${formatEuro(totalSinElla)}`);
+  // En el teléfono solo «Cobrar» queda a la vista: lo demás, en una hoja, con las mismas acciones.
+  const secundarias: AccionMenu[] = [
+    ...(cobroSinElla ? [{ texto: cobroSinElla, icono: CreditCard, onClick: cobrarSinElla }] : []),
+    ...(pedirTarjeta && socio ? [{ texto: pedirTarjeta, icono: Link2, onClick: () => acciones.pedirTarjeta(socio.id) }] : []),
+    ...(whatsapp ? [{ texto: 'Escribirle por WhatsApp', icono: MessageCircle, nota: `«${mensaje}»`, onClick: () => { window.open(whatsapp, '_blank', 'noopener,noreferrer'); } }] : []),
+  ];
+
   async function cobrarTodo(metodo: MetodoCobro) {
     if (cobrando) return;
     setCobrando(true);
@@ -84,6 +102,77 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
       : `${textoLoteCobrado(resumen, saltados)} · ${nombre}.`;
     // Un plan sin entregar pide actuar: en rojo. La renovación en curso es un aviso: en verde.
     if (resumen.cobrados === 0 || resumen.sinRenovar > 0) avisos.error(texto); else avisos.ok(texto);
+  }
+
+  const pregunta = (
+    <DialogoMetodoCobro
+      abierto={eligiendo}
+      titulo={aCobrar.length === 1 ? '¿Cómo te ha pagado?' : `¿Cómo te ha pagado sus ${aCobrar.length} recibos?`}
+      sinEspecificar={false}
+      detalle={<>{nombre} · <span className="font-semibold text-foreground">{formatEuro(totalACobrar)}</span></>}
+      onCerrar={() => setEligiendo(false)}
+      onElegir={m => { setEligiendo(false); if (m) void cobrarTodo(m); }}
+    />
+  );
+
+  if (movil) {
+    return (
+      <div data-testid="ficha-deudora">
+        <p className="mv-grande"><strong><CifraPrivada inline>{formatEuro(grupo.total)}</CifraPrivada></strong><span>Lo debe desde el {fechaCorta(grupo.desde, datos.hoy)}</span></p>
+        <div className="mv-botones">
+          <Boton tono="negro" onClick={() => setEligiendo(true)} disabled={cobrando || aCobrar.length === 0}>
+            {cobrando && <Loader2 size={18} className="animate-spin" aria-hidden />}Cobrar <CifraPrivada inline>{formatEuro(totalACobrar)}</CifraPrivada>
+          </Boton>
+        </div>
+        {conPagoAbierto && <p className="mv-nota mv-hueco">Si tiene abierto un enlace de pago o un cobro en el datáfono, al cobrarlo aquí se cierra. Si ya lo había pagado, no se cobra otra vez.</p>}
+        <div className="mv-hueco" />
+        <Tarjeta rayas>
+          {cobroSinElla && <Renglon Icono={CreditCard} texto={cobroSinElla} alPulsar={cobrarSinElla} />}
+          {pedirTarjeta && socio && <Renglon Icono={Link2} texto={pedirTarjeta} alPulsar={() => acciones.pedirTarjeta(socio.id)} />}
+          {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mv-renglon"><MessageCircle size={21} aria-hidden /><span data-centro><b>Escribirle por WhatsApp</b><small>«{mensaje}»</small></span></a>}
+          {esClienta && <Renglon Icono={UserRound} texto="Ver su ficha completa" href={`/clientas/${socio.id}`} />}
+        </Tarjeta>
+        {medio && (
+          <>
+            <Seccion titulo="Cómo se le puede cobrar" />
+            <Tarjeta>
+              {medio.estado === 'COMPROBANDO' && <Renglon texto="Comprobando sus datos de pago…" />}
+              {medio.estado === 'SIN_LEER' && <Renglon texto="No hemos podido leer sus datos de pago. Recarga la página para verlos." />}
+              {medio.estado === 'LISTO' && medio.lineas.map(l => <Renglon key={l} Icono={l.startsWith('Domiciliación') ? Building2 : l.startsWith('Sin tarjeta') ? Banknote : CreditCard} texto={l} />)}
+              {medio.estado === 'LISTO' && medio.aviso && <Renglon Icono={AlertTriangle} texto={medio.aviso} nota="Con la tarjeta caducada no se le puede cobrar sin ella. Pídele una nueva." />}
+              {seCobraSolo?.x?.tipo === 'SE_COBRA_SOLO' && <Renglon Icono={CalendarClock} texto={`Se reintenta sola ${datos.seCobraSoloEl(seCobraSolo.r)} por la mañana`} />}
+              {noSeCobraSolo?.x?.tipo === 'NO_SE_COBRA_SOLO' && <Renglon Icono={AlertTriangle} texto={noSeCobraSolo.x.motivo} />}
+            </Tarjeta>
+          </>
+        )}
+        <Seccion titulo={grupo.recibos.length === 1 ? 'Su recibo' : 'Sus recibos'} />
+        <Tarjeta rayas>
+          {grupo.recibos.map(r => {
+            const nota = notaDeRecibo(r, datos.hoy);
+            const estado = estadoVisible(r);
+            const vence = `Vence el ${fechaCorta(r.fechaVencimiento, datos.hoy)}`;
+            return (
+              <div key={r.id} data-recibo={r.id}>
+                <MenuRecibo
+                  recibo={r} datos={datos} acciones={acciones} titulo={r.concepto}
+                  fila={{
+                    lee: [formatEuro(r.importe), vence, estado && TEXTO_ESTADO[estado], nota].filter(Boolean).join(', '),
+                    contenido: (
+                      <>
+                        <span data-centro><b>{r.concepto}</b><small>{vence}{estado && estado !== 'SIN_COBRAR' && <> · <span className="mv-mal">{TEXTO_ESTADO[estado]}</span></>}{nota ? ` · ${nota}` : ''}</small></span>
+                        <span data-valor="fuerte"><CifraPrivada inline>{formatEuro(r.importe)}</CifraPrivada></span>
+                        <MoreHorizontal size={20} data-flecha aria-hidden />
+                      </>
+                    ),
+                  }}
+                />
+              </div>
+            );
+          })}
+        </Tarjeta>
+        {pregunta}
+      </div>
+    );
   }
 
   return (
@@ -164,33 +253,43 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
               Si tiene abierto un enlace de pago o un cobro en el datáfono, al cobrarlo aquí se cierra. Si ya lo había pagado, no se cobra otra vez.
             </p>
           )}
-          {medio?.estado === 'LISTO' && medio.online && cobrablesSinElla.length > 0 && (
-            <button
-              type="button"
-              onClick={() => acciones.cobrarSinEllaTodo(cobrablesSinElla, `Cobrar ${formatEuro(totalSinElla)}`)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              <CreditCard size={15} aria-hidden />{medio.online.boton}
-            </button>
-          )}
-          {medio?.estado === 'LISTO' && medio.pedirTarjeta && socio && (
-            <button
-              type="button"
-              onClick={() => acciones.pedirTarjeta(socio.id)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              <Link2 size={15} aria-hidden />{TEXTO_PEDIR_TARJETA[medio.pedirTarjeta]}
-            </button>
-          )}
-          {whatsapp && (
+          {enMovil ? secundarias.length > 0 && (
+            <MenuAcciones
+              acciones={secundarias} titulo={nombre} etiqueta={`Más opciones de cobro de ${nombre}`} ancho="ancho"
+              boton="Más opciones"
+              claseBoton="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground"
+            />
+          ) : (
             <>
-              <a
-                href={whatsapp} target="_blank" rel="noopener noreferrer"
+            {cobroSinElla && (
+              <button
+                type="button"
+                onClick={cobrarSinElla}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
               >
-                <MessageCircle size={15} aria-hidden />Escribirle por WhatsApp
-              </a>
-              <p className="-mt-1 rounded-lg bg-muted px-3 py-2 text-[12px] text-muted-foreground text-pretty">«{mensaje}»</p>
+                <CreditCard size={15} aria-hidden />{cobroSinElla}
+              </button>
+            )}
+            {pedirTarjeta && socio && (
+              <button
+                type="button"
+                onClick={() => acciones.pedirTarjeta(socio.id)}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <Link2 size={15} aria-hidden />{pedirTarjeta}
+              </button>
+            )}
+            {whatsapp && (
+              <>
+                <a
+                  href={whatsapp} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-[14px] font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <MessageCircle size={15} aria-hidden />Escribirle por WhatsApp
+                </a>
+                <p className="-mt-1 rounded-lg bg-muted px-3 py-2 text-[12px] text-muted-foreground text-pretty">«{mensaje}»</p>
+              </>
+            )}
             </>
           )}
         </div>
@@ -219,14 +318,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar }: {
         </div>
       </div>
 
-      <DialogoMetodoCobro
-        abierto={eligiendo}
-        titulo={aCobrar.length === 1 ? '¿Cómo te ha pagado?' : `¿Cómo te ha pagado sus ${aCobrar.length} recibos?`}
-        sinEspecificar={false}
-        detalle={<>{nombre} · <span className="font-semibold text-foreground">{formatEuro(totalACobrar)}</span></>}
-        onCerrar={() => setEligiendo(false)}
-        onElegir={m => { setEligiendo(false); if (m) void cobrarTodo(m); }}
-      />
+      {pregunta}
     </div>
   );
 }

@@ -37,6 +37,7 @@ import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
 import { detalleDeOpcion, SelectorDeOpciones } from '@/components/student/domain/SelectorDeOpciones';
 import { codigoPorRevalidar, descuentoVisible, puedeConfirmar, type CodigoDicho } from '@/lib/student/seleccion-de-pago';
+import { esPilotoMetodoDePago } from '@/lib/pilotos';
 
 // Pagar y reservar UNA clase sin salir de su ficha (P06 · Fase A, 6-oct-2026).
 //
@@ -714,6 +715,9 @@ export function HojaPagarYReservar({
     </div>
   ) : estado.fase === 'comprobando' ? <PieDeEspera /> : undefined;
   const pagoDentro = conApplePay || !!cartera;
+  const pilotoMetodo = esPilotoMetodoDePago(studioId);
+  /** Lo que hay puesto en el formulario de tarjeta. */
+  const enFormulario = tarjetaPuesta && (tarjetaPuesta.cartera ?? (tarjetaPuesta.guardada ? 'Tarjeta guardada' : tarjetaPuesta.tipo && tarjetaPuesta.tipo !== 'card' ? 'Método elegido' : 'Tarjeta añadida'));
 
   const avisosDelPago = (
     <>
@@ -794,6 +798,15 @@ export function HojaPagarYReservar({
           <div data-testid="pagar-clase-resumen" className="reserva__fase">
             {paso === 2 && avisosDelPago}
             {desglose}
+            {/* Con qué se va a cobrar, a la vista junto al botón, y cómo cambiarlo. */}
+            {pilotoMetodo && paso === 2 && conFormulario && (enCartera || enFormulario) && (
+              <section className="reserva__caja" data-testid="metodo-resumen">
+                <div className="reserva__fila">
+                  <span><small className="t-dim">Método de pago</small><br />{enCartera ? cartera : enFormulario}</span>
+                  {editable && <button type="button" className="reserva__enlace" aria-label="Cambiar método de pago" onClick={() => { setFallo(null); irAlPaso(1); }}>Cambiar</button>}
+                </div>
+              </section>
+            )}
             {pidePlaza && !espera && (
               <PlazaEnLaReserva
                 huecos={sala} elegido={spotId} onElegir={(id) => { setPlaza(id); setFallo(null); }}
@@ -881,6 +894,7 @@ export function HojaPagarYReservar({
                         </button>
                       ))}
                     </div>
+                    {pilotoMetodo && enCartera && <p className="reserva__detalle" data-testid="cartera-elegida">{`Pagas con ${cartera} en el último paso, sin escribir la tarjeta.`}</p>}
                     {conFormulario && (
                       <div className="reserva__grupo" hidden={enCartera}>
                         <p className="reserva__rotulo">Selecciona una tarjeta</p>
@@ -890,7 +904,7 @@ export function HojaPagarYReservar({
                           <FilaQueAbre icono="tarjeta" testId="fila-tarjeta" hecho={!!tarjetaPuesta} deshabilitada={ocupada} onClick={() => setPoniendoTarjeta(true)}>
                             {!tarjetaPuesta
                               ? pagoDentro && (esCuota || !cartera) ? `Añadir tarjeta o ${cartera ?? 'Apple Pay'}` : sesionTarjetas ? 'Elegir o añadir tarjeta' : 'Añadir nueva tarjeta'
-                              : tarjetaPuesta.cartera ?? (tarjetaPuesta.guardada ? 'Tarjeta guardada' : tarjetaPuesta.tipo && tarjetaPuesta.tipo !== 'card' ? 'Método elegido' : 'Tarjeta añadida')}
+                              : enFormulario}
                           </FilaQueAbre>
                         )}
                       </div>

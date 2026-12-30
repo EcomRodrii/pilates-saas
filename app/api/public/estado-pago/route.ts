@@ -208,15 +208,16 @@ async function compraDelPago(
     .eq('socio_id', socioId)
     .maybeSingle();
   if (!sus) return null;
+  let ilimitada = false;
   let nombre: string | null = null;
-  let reparto: unknown = null;
+  let tarifa: { tipo?: unknown; reparto_sesiones?: unknown } | null = null;
   let topes: string | null = null;
   if (sus.plan_id) {
     // `*` y no la columna: así esta lectura no falla si el código llega antes que la migración.
     const { data: plan } = await admin
       .from('planes_tarifa').select('*').eq('id', sus.plan_id as string).eq('studio_id', studioId).maybeSingle();
     nombre = (plan?.nombre as string | null | undefined) ?? null;
-    reparto = plan?.reparto_sesiones ?? null;
+    tarifa = plan;
     // Los topes por actividad viven aparte; sin ellos una cuota solo limitada por tipo se anunciaba ilimitada.
     const { data: porTipo } = await admin.from('plan_tipos_clase')
       .select('tipo_clase_id, limite_semanal').eq('plan_id', sus.plan_id as string).eq('studio_id', studioId);
@@ -233,12 +234,15 @@ async function compraDelPago(
       limiteMensual: plan?.limite_mensual as number | null | undefined,
       limitePorTipo,
     }, nombres);
+    // Es una promesa: solo de una cuota, y solo si las dos lecturas han llegado y ninguna trae un límite.
+    ilimitada = plan?.tipo === 'MENSUAL' && !plan.reparto_sesiones && !!porTipo && !topes;
   }
   return compraDeSuscripcion(
     sus as { estado: string | null; sesiones_restantes: number | null; fecha_fin: string | null },
     nombre,
-    reparto,
+    tarifa,
     topes,
+    ilimitada,
   );
 }
 

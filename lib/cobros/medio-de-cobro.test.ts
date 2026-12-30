@@ -74,3 +74,10 @@ test('sin poder leer sus datos, o sin los mandatos aún, no se afirma nada', () 
   assert.deepEqual(comoSeLePuedeCobrar({ ...base, clienta: null }), { estado: 'SIN_LEER' });
   assert.deepEqual(comoSeLePuedeCobrar({ ...base, mandatosCargados: false, clienta: VISA }), { estado: 'COMPROBANDO' });
 });
+
+test('Stripe no deja cobrar al estudio: no se ofrece cobrar con su tarjeta (fallaría), pero su tarjeta sigue ahí', () => {
+  const m = listo({ ...base, estudioNoCobra: true, clienta: VISA });
+  assert.equal(m.online, null);
+  assert.equal(m.pedirTarjeta, 'CAMBIAR');
+  assert.deepEqual(m.lineas, ['Visa ··0077 · caduca 05/2027']);
+});

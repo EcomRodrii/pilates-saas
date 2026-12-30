@@ -266,6 +266,8 @@ export const REGLAS: Record<string, ReglaEvento> = {
   // Stripe desconectado = se deja de cobrar. CRÍTICA: ignora preferencias y usa
   // todos los canales que declara (los no configurados → SKIPPED).
   [EVENTOS.SISTEMA_STRIPE_DESCONECTADO]: { category: 'sistema', priority: 'CRITICA', canales: ['PUSH', 'EMAIL'], audiencia: 'propietaria' },
+  // Conectada pero sin poder cobrar: el efecto es el mismo, y sin aviso no se nota.
+  [EVENTOS.SISTEMA_STRIPE_NO_COBRA]: { category: 'sistema', priority: 'CRITICA', canales: ['PUSH', 'EMAIL'], audiencia: 'propietaria' },
   // Email fallido: ALTA (no CRÍTICA) y sin EMAIL declarado a propósito — avisar
   // por correo de que el correo falla sería absurdo y podría realimentarse.
   [EVENTOS.SISTEMA_EMAIL_FALLIDO]: { category: 'sistema', priority: 'ALTA', canales: [], audiencia: 'propietaria' },
@@ -1092,6 +1094,14 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     title: 'Stripe desconectado: no puedes cobrar',
     body: 'Se ha desconectado tu cuenta de Stripe: los cobros automáticos están parados. Vuelve a conectarla para seguir cobrando.',
     deepLink: () => `/configuracion?tab=conexiones#integracion-stripe`,
+  },
+  // Sin decir por qué: Stripe puede pedir un dato, estar revisando o haberla restringido. Se ve entrando.
+  [`${EVENTOS.SISTEMA_STRIPE_NO_COBRA}#PROPIETARIO`]: {
+    title: 'Stripe no deja cobrar a tu estudio',
+    // Con su fecha, no «hoy»: se lee en la campana días después, y su correo puede salir otro día si el primero se rechazó.
+    body: 'Cobros automáticos sin hacer el {fecha}: {cobros}. Entra a ver qué le pasa a tu cuenta de Stripe. Cuando esté resuelto, se cobrará solo a la mañana siguiente.',
+    // Ahí se le pregunta a Stripe y se dice cuál de las tres es.
+    deepLink: () => `/configuracion/payments`,
   },
   // El cajón «API para tu contabilidad», donde están sus webhooks.
   [`${EVENTOS.WEBHOOK_FALLANDO}#PROPIETARIO`]: {

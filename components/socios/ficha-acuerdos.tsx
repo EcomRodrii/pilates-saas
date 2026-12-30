@@ -5,6 +5,8 @@ import { ShieldCheck } from 'lucide-react';
 import { authHeader } from '@/lib/api-client';
 import { useStudio } from '@/lib/studio-context';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Aviso, RenglonMas, Sello, Tarjeta } from '@/components/movil/piezas';
 import { validarTrazo, type EstadoDocumentoSocia, type Trazo } from '@/lib/firma-acuerdos';
 
 // «Acuerdos» de la ficha de la clienta (fase 3, solo lectura): qué documentos del estudio tiene firmados y cuáles
@@ -24,9 +26,12 @@ const ESTADOS: Record<EstadoDocumentoSocia, { texto: string; color: string }> = 
   opcional: { texto: 'Opcional, sin firmar', color: 'var(--muted-foreground)' },
 };
 
+const TONO: Record<EstadoDocumentoSocia, 'verde' | 'amarillo' | 'rosa' | undefined> = { firmado: 'verde', texto_nuevo: 'amarillo', pendiente: 'rosa', opcional: undefined };
+
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
 
 export function FichaAcuerdos({ socioId }: { socioId: string }) {
+  const movil = usePanelMovil();
   const { tiposClase } = useStudio();
   const [acuerdos, setAcuerdos] = useState<Acuerdo[] | 'error' | null>(null);
   const [firmando, setFirmando] = useState<Acuerdo | null>(null);
@@ -51,6 +56,31 @@ export function FichaAcuerdos({ socioId }: { socioId: string }) {
   const ambito = (a: Acuerdo) => (a.tiposClaseIds?.length
     ? a.tiposClaseIds.map(t => tiposClase.find(x => x.id === t)?.nombre ?? 'Tipo eliminado').join(', ')
     : 'Todas las clases');
+
+  const cuadroFirma = firmando && (
+    <FirmaEnRecepcion socioId={socioId} acuerdo={firmando} onCerrar={() => setFirmando(null)}
+      onFirmado={async () => { setFirmando(null); setAcuerdos(await leer()); }} />
+  );
+
+  if (movil) return (
+    <Apartado titulo="Acuerdos" nota="Los firma en su app, al reservar o aquí, en recepción.">
+      {acuerdos === null && <p role="status" className="mv-texto-largo">Cargando…</p>}
+      {acuerdos === 'error' && <Aviso tono="amarillo"><b>No hemos podido cargar los acuerdos.</b></Aviso>}
+      {Array.isArray(acuerdos) && (
+        <Tarjeta rayas>
+          {acuerdos.map(a => (
+            <RenglonMas
+              key={a.plantillaId ?? 'estudio'} de={a.nombre} texto={a.nombre} sello={<Sello tono={TONO[a.estado]}>{ESTADOS[a.estado].texto}</Sello>}
+              nota={`${ambito(a)} · ${a.modo === 'cada_vez' ? 'En cada reserva' : 'Una sola vez'}${a.firmadoEn ? ` · ${fecha(a.firmadoEn)}` : ''}`}
+            >
+              {a.modo === 'una_vez' && a.estado !== 'firmado' && <button type="button" className="mv-pastilla mv-hueco" onClick={() => setFirmando(a)}>Firmar en recepción</button>}
+            </RenglonMas>
+          ))}
+        </Tarjeta>
+      )}
+      {cuadroFirma}
+    </Apartado>
+  );
 
   return (
     <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><div className="border border-border rounded-xl p-5">
@@ -90,10 +120,7 @@ export function FichaAcuerdos({ socioId }: { socioId: string }) {
           })}
         </ul>
       )}
-      {firmando && (
-        <FirmaEnRecepcion socioId={socioId} acuerdo={firmando} onCerrar={() => setFirmando(null)}
-          onFirmado={async () => { setFirmando(null); setAcuerdos(await leer()); }} />
-      )}
+      {cuadroFirma}
     </div></div>
   );
 }

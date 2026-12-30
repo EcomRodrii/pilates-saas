@@ -7,12 +7,15 @@ export type PasoPortal = 'ok' | 'dos-pasos';
  * Con lo que dice la sesión del dispositivo:
  *   · sin la verificación activada (el siguiente nivel no es `aal2`) → 'ok', sin red;
  *   · ya en `aal2` (escribió el código de la app) → 'ok';
- *   · confiada ya en esta carga → 'ok';
- *   · si no → 'preguntar' al servidor (dispositivo recordado o código del correo).
+ *   · `aal1` sin haber elegido el correo en esta sesión → 'dos-pasos': se pide el código de la app, también a un
+ *     dispositivo recordado (una sesión `aal1` se borra cuando esa cuenta verifica su código en otro sitio);
+ *   · con el correo elegido y confiada ya en esta carga → 'ok';
+ *   · con el correo elegido → 'preguntar' al servidor si la sesión sigue confiada.
  */
-export function decidirPasoPortal(p: { actual: string | null; siguiente: string | null; yaConfiada: boolean }): PasoPortal | 'preguntar' {
+export function decidirPasoPortal(p: { actual: string | null; siguiente: string | null; porCorreo: boolean; yaConfiada: boolean }): PasoPortal | 'preguntar' {
   if (p.siguiente !== 'aal2') return 'ok';
   if (p.actual === 'aal2') return 'ok';
+  if (!p.porCorreo) return 'dos-pasos';
   if (p.yaConfiada) return 'ok';
   return 'preguntar';
 }

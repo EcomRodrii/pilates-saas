@@ -15,6 +15,9 @@ import { STRIPE_STUB } from './stripe-stub';
 // Solo Chromium: es lógica de negocio y la app de la alumna ya pasa por WebKit en sus pantallas propias.
 
 const base = `/portal/${SLUG}`;
+/** El estudio piloto (`lib/pilotos.ts`) es `studio-1`, y el id lo resuelve el SERVIDOR por el slug (`lib/studio-seo.ts`,
+ *  solo en E2E): no basta con `estudio: 'studio-1'` en `montar`, hay que entrar por este slug. */
+const basePiloto = `/portal/tentare-soporte`;
 const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
 const SUELTA = { id: 'plan-suelta', studioId: STUDIO_ID, nombre: 'Clase suelta', tipo: 'PUNTUAL', sesiones: 1, precio: 15, activo: true };
 const BONO = { id: 'plan-bono', studioId: STUDIO_ID, nombre: 'Bono 8 sesiones', tipo: 'BONO', sesiones: 8, precio: 96, activo: true };
@@ -369,11 +372,13 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, {
+      estudio: 'studio-1',
       checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
       estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }),
     });
-    await abrirPago(page);
+    await abrirPago(page, basePiloto);
     await aApplePay(page);
+    await expect(page.getByTestId('cartera-elegida')).toBeVisible();
     await alResumen(page);
     await expect(page.getByTestId('pago-expres')).toBeVisible();
     // Con su pestaña propia, el formulario de tarjeta no la ofrece otra vez.
@@ -391,6 +396,78 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await adelantar(page, 2);
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(c.reservas, 'la reserva la hace el servidor tras cobrar').toBe(0);
+  });
+
+  test('el resumen dice con qué se paga y «Cambiar» vuelve a la tarjeta sin cobrar nada', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    const c = await montar(page, { estudio: 'studio-1' });
+    await abrirPago(page, basePiloto);
+    await aApplePay(page);
+    // Evidencia visual en el artefacto de CI (datos inventados; el botón de cartera es el Stripe falso de las pruebas).
+    const foto = async (nombre: string) => {
+      for (const ancho of [390, 320]) {
+        await page.setViewportSize({ width: ancho, height: 844 });
+        await page.screenshot({ path: `test-results/seo-evidencia/reserva/${nombre}-${ancho}.png` });
+      }
+    };
+    await page.getByTestId('cartera-elegida').scrollIntoViewIfNeeded();
+    await foto('1-apple-pay-elegido');
+    await alResumen(page);
+    await foto('2-resumen-apple-pay');
+    const resumen = page.getByTestId('metodo-resumen');
+    await expect(resumen).toContainText('Apple Pay');
+    await expect(boton(page)).toHaveCount(0);
+    await resumen.getByRole('button', { name: 'Cambiar método de pago' }).click();
+    await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+    await page.getByTestId('fila-tarjeta').scrollIntoViewIfNeeded();
+    await foto('3-tarjeta-elegida');
+    await alResumen(page);
+    await foto('4-resumen-tarjeta');
+    await expect(resumen).toContainText('Tarjeta añadida');
+    await expect(boton(page)).toBeEnabled();
+    expect(c.checkout).toHaveLength(0);
+  });
+
+  test('fuera del estudio piloto, el resumen queda como estaba', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    await montar(page);
+    await abrirPago(page);
+    await aApplePay(page);
+    await expect(page.getByTestId('cartera-elegida')).toHaveCount(0);
+    await alResumen(page);
+    await expect(page.getByTestId('pago-expres')).toBeVisible();
+    await expect(page.getByTestId('metodo-resumen')).toHaveCount(0);
+  });
+
+  // La petición del botón, también con el agente de la app nativa (WebView). El Stripe falso rechaza la disposición que
+  // rechaza el de verdad; que Apple Pay salga en un iPhone no lo prueba ninguna simulación.
+  for (const agente of ['', ' TentareApp']) {
+    test(`botón oficial «reservar»: la disposición la acepta Stripe${agente ? ' (WebView de la app)' : ''}`, async ({ browser }) => {
+      const base = test.info().project.use;
+      const contexto = await browser.newContext({ baseURL: base.baseURL, ...(agente ? { userAgent: `Mozilla/5.0 (iPhone) AppleWebKit/605.1.15${agente}` } : {}) });
+      const page = await contexto.newPage();
+      await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+      await montar(page);
+      await abrirPago(page);
+      await aApplePay(page);
+      type Opciones = { layout: { maxRows: number; overflow: string }; paymentMethodOrder: string[]; buttonType: unknown; paymentMethods: Record<string, string> };
+      const pedidas = await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_OPCIONES: Opciones[] }).__TENTARE_EXPRESS_OPCIONES.at(-1)!);
+      expect(pedidas.layout).toMatchObject({ maxRows: 1, overflow: 'auto' });
+      // Con las dos carteras, la principal es la que nombra la pantalla.
+      expect(pedidas.paymentMethodOrder).toEqual(['apple_pay', 'google_pay']);
+      expect(pedidas.buttonType).toEqual({ applePay: 'book', googlePay: 'book' });
+      expect(pedidas.paymentMethods).toMatchObject({ applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never' });
+      await contexto.close();
+    });
+  }
+
+  test('con Apple Pay y Google Pay a la vez, la pantalla nombra Apple Pay, que va primero en el botón', async ({ page }) => {
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_GOOGLE: true }); });
+    await montar(page, { estudio: 'studio-1' });
+    await abrirPago(page, basePiloto);
+    await aApplePay(page);
+    await alResumen(page);
+    await expect(page.getByTestId('metodo-resumen')).toContainText('Apple Pay');
   });
 
   test('Apple Pay que Stripe anuncia DESPUÉS de montarse: sale su pestaña', async ({ page }) => {
@@ -716,6 +793,89 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Volver' }).click();
     await expect(page.getByTestId('fila-tarjeta')).toContainText('Hecho');
     await expect(continuar(page)).toBeEnabled();
+  });
+
+  const sinReserva = async (page: Page) => {
+    await expect(page.getByTestId('reserva-pagada-confirmada')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: /Reservada/ })).toHaveCount(0);
+  };
+  const secretos = (page: Page) => page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_SECRETOS?: string[] }).__TENTARE_CONFIRM_SECRETOS ?? []);
+
+  test('⚠️ 3DS rechazado: sin ✓, y reintentar paga el MISMO cobro', async ({ page }) => {
+    const c = await montar(page, { confirm: '3ds-rechazado' });
+    await abrirPago(page);
+    await pagar(page);
+    await expect(page.getByTestId('fallo-pago')).toBeVisible({ timeout: 15_000 });
+    await sinReserva(page);
+    expect(c.estado, 'no se pregunta por una plaza que no se ha pagado').toHaveLength(0);
+    await boton(page).click();
+    await expect.poll(() => confirmLlamadas(page)).toBe(2);
+    expect(await secretos(page)).toEqual([`${PI}_secret_x`, `${PI}_secret_x`]);
+    await sinReserva(page);
+  });
+
+  test('⚠️ 3DS abandonado: sin ✓, y al volver a pulsar retoma ese cobro aunque el servidor diga «pago a medias»', async ({ page }) => {
+    const c = await montar(page, {
+      confirm: '3ds-abandonado',
+      checkout: (n) => (n === 1
+        ? { body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0 } }
+        : { status: 409, body: { error: 'Tienes un pago a medias.', codigo: 'pago-a-medias' } }),
+    });
+    await abrirPago(page);
+    await pagar(page);
+    await expect(page.getByTestId('fallo-pago')).toContainText('El pago no se ha completado. No te hemos cobrado nada.', { timeout: 15_000 });
+    await sinReserva(page);
+    await page.evaluate(() => { (window as unknown as { __TENTARE_PI_ESTADO: string }).__TENTARE_PI_ESTADO = 'requires_action'; });
+    await boton(page).click();
+    await expect.poll(() => confirmLlamadas(page)).toBe(2);
+    expect(await secretos(page)).toEqual([`${PI}_secret_x`, `${PI}_secret_x`]);
+    expect(c.checkout).toHaveLength(2);
+    expect(c.estado).toHaveLength(0);
+    await sinReserva(page);
+  });
+
+  for (const [tipo, cuerpo] of [
+    ['compensada', { estado: 'compensada', compensacion: { motivo: 'SIN_PLAZA', enEspera: false, posicion: null, bono: null, estudioAvisado: true } }],
+    ['fallida', { estado: 'fallida' }],
+  ] as const) {
+    test(`⚠️ pago hecho pero sin plaza (${tipo}): lo dice, sin ✓ y sin prometer una devolución`, async ({ page }) => {
+      await montar(page, { estado: () => ({ body: cuerpo }) });
+      await abrirPago(page);
+      await pagar(page);
+      await adelantar(page, 1);
+      const aviso = page.getByTestId(`pago-clase-${tipo}`);
+      await expect(aviso).toContainText('Pago hecho, pero sin plaza', { timeout: 20_000 });
+      await sinReserva(page);
+      await expect(page.getByRole('dialog')).not.toContainText(/devolv|devoluci|reembols/i);
+      expect(await confirmLlamadas(page)).toBe(1);
+    });
+  }
+
+  test('Android con solo Google Pay: se ofrece y se nombra, y puede volver a la tarjeta sin cobrar', async ({ browser }) => {
+    const info = test.info().project.use;
+    const contexto = await browser.newContext({
+      baseURL: info.baseURL, viewport: { width: 390, height: 844 }, serviceWorkers: 'block',
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36',
+    });
+    const page = await contexto.newPage();
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_EXPRESS: true, __TENTARE_EXPRESS_SOLO_GOOGLE: true }); });
+    // Lo que comprueba del resumen solo está en el estudio piloto (`lib/pilotos.ts`).
+    const c = await montar(page, { estudio: 'studio-1' });
+    await abrirPago(page, basePiloto);
+    await page.getByRole('button', { name: 'Google Pay', exact: true }).click({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Apple Pay', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('cartera-elegida')).toHaveText('Pagas con Google Pay en el último paso, sin escribir la tarjeta.');
+    await alResumen(page);
+    const resumen = page.getByTestId('metodo-resumen');
+    await expect(resumen).toContainText('Google Pay');
+    await expect(page.getByTestId('pago-expres')).toBeVisible();
+    await resumen.getByRole('button', { name: 'Cambiar método de pago' }).click();
+    await page.getByRole('button', { name: 'Tarjeta', exact: true }).click();
+    await alResumen(page);
+    await expect(resumen).toContainText('Tarjeta añadida');
+    await expect(boton(page)).toBeEnabled();
+    expect(c.checkout).toHaveLength(0);
+    await contexto.close();
   });
 
   test('⚠️ se pierde la respuesta del pago y vuelve a pulsar: se pregunta por el cobro anterior, nunca otro', async ({ page }) => {

@@ -20,6 +20,9 @@ import { ImportadoDelSoftwareAnterior } from '@/components/cobros/importado-ante
 import { GraficoDinero } from './grafico-dinero';
 import { CabeceraBloque, conSignoEuros, Euros, frenteA, tonoDiferencia, type PeriodoInforme } from './piezas';
 import { useClaseBloque } from './piezas';
+import { HechosMovil, ParteMovil } from './informes-movil';
+import { Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { TONOS } from '@/components/dashboard/vivo';
 import type { MotivoCobro } from '@/lib/informes/motivo-cobro';
@@ -46,6 +49,66 @@ export function BloqueDinero({ periodo, actual, anterior, puntos, comparacion, v
 
   const claseBloque = useClaseBloque();
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil();
+  if (movil) {
+    return (
+      <section aria-labelledby="informe-dinero">
+        <CabeceraBloque id="informe-dinero" titulo="Lo cobrado">
+          Lo cobrado, neto de lo devuelto y en el día en que se cobró: la misma cifra que «Lo que he cobrado» en Cobros.
+        </CabeceraBloque>
+        <Tarjeta dentro>
+          <GraficoDinero periodo={periodo} puntos={puntos} textoAnterior={comparacion ? `Mismo tramo: ${comparacion}` : null} />
+        </Tarjeta>
+        {importado && <ImportadoDelSoftwareAnterior actual={importado.actual} anterior={importado.anterior} comparacion={comparacion} completo={importado.completo} />}
+        {ventasSinRecibo.n > 0 && (
+          <p role="note" className="mv-nota">
+            {ventasSinRecibo.n === 1 ? 'Una venta' : `${ventasSinRecibo.n} ventas`} de la caja (<CifraPrivada inline>{formatEuro(ventasSinRecibo.total)}</CifraPrivada>)
+            {' '}{ventasSinRecibo.n === 1 ? 'se cobró sin recibo y no cuenta' : 'se cobraron sin recibo y no cuentan'} en estas cifras:
+            {' '}no {ventasSinRecibo.n === 1 ? 'la sumamos' : 'las sumamos'} para no inventar un cobro que nadie registró.
+          </p>
+        )}
+        <ParteMovil
+          titulo="Por qué entró"
+          explicacion={<>Según el motivo de cada cobro. La caja cuenta el ticket entero, lleve lo que lleve. «Otros»: {NOTA_OTROS.toLowerCase()}.{comparacion && ` La diferencia, ${frenteA(comparacion)}.`}</>}
+        >
+          <HechosMovil
+            data-testid="informe-motivos"
+            hechos={ORDEN_MOTIVOS.map((m) => {
+              const { n, neto } = actual.porMotivo[m];
+              const dif = anterior ? diferencia(neto, anterior.porMotivo[m].neto) : null;
+              return {
+                que: TEXTO_MOTIVO[m], cuanto: <Euros n={neto} />, nota: `${n} ${n === 1 ? 'cobro' : 'cobros'}`, apagado: n === 0, barra: (neto / maxMotivo) * 100,
+                dif, difTexto: dif == null ? undefined : <CifraPrivada inline>{conSignoEuros(dif)}</CifraPrivada>,
+              };
+            })}
+          />
+        </ParteMovil>
+        <ParteMovil titulo="Ingreso medio">
+          <HechosMovil
+            data-testid="informe-ingreso-medio"
+            hechos={[{
+              que: 'Por cliente que pagó', cuanto: actual.ingresoMedioPorClienta == null ? '—' : <Euros n={actual.ingresoMedioPorClienta} />,
+              nota: actual.clientasQuePagaron === 0 ? 'Ningún cliente ha pagado nada en este periodo.'
+                : <>{actual.clientasQuePagaron} {actual.clientasQuePagaron === 1 ? 'cliente pagó' : 'clientes pagaron'} <Euros n={actual.pagadoPorClientas} />; no cuenta las ventas de caja sin cliente.</>,
+            }]}
+          />
+        </ParteMovil>
+        {plataformas.length > 0 && (
+          <ParteMovil titulo="Reservas de plataformas" explicacion="Pagan por visita: cuádralo con «vinieron»." data-testid="informe-plataformas">
+            <Tarjeta rayas>
+              {plataformas.map((f) => (
+                <Renglon
+                  key={f.plataforma} texto={NOMBRE_PLATAFORMA[f.plataforma]} fuerte valor={`${f.vinieron} ${f.vinieron === 1 ? 'vino' : 'vinieron'}`}
+                  nota={`${f.noVinieron} no vinieron · ${f.pendientes} sin pasar lista · ${f.canceladas} canceladas`}
+                />
+              ))}
+              <Renglon Icono={Download} texto="Descargar detalle" alPulsar={onDescargarPlataformas} flecha={false} />
+            </Tarjeta>
+          </ParteMovil>
+        )}
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="informe-dinero" className={`space-y-4 ${claseBloque}`}>
       <CabeceraBloque id="informe-dinero" titulo="Dinero">

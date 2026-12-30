@@ -12,6 +12,8 @@ import { CifraPrivada } from '@/components/ui/cifra-privada';
 import type { DineroDelTramo, PuntoDelGrafico } from '@/lib/informes/dinero';
 import { ORDEN_MOTIVOS, TEXTO_MOTIVO } from '@/lib/informes/motivo-cobro';
 import { etiquetaEuros, marcasDelEje, techoDelEje } from '@/lib/informes/eje-euros';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { Euros, type PeriodoInforme } from './piezas';
 
 const ALTO = 220;
@@ -91,7 +93,24 @@ export function ResumenCobrado({ periodo, puntos, actual, comparacion, onIrADine
   onIrADinero: () => void;
 }) {
   void periodo;
+  const movil = usePanelMovil();
   const total = ORDEN_MOTIVOS.reduce((s, m) => s + actual.porMotivo[m].neto, 0);
+  if (movil) {
+    return (
+      <div data-testid="resumen-cobrado">
+        <Seccion titulo="Cobrado a lo largo del tiempo" />
+        <Tarjeta dentro etiqueta="Cobrado a lo largo del tiempo">
+          <p className="mv-cifra-grande"><Euros n={total} /></p>
+          <GraficoLinea puntos={puntos} textoAnterior={comparacion ? `Mismo tramo: ${comparacion}` : null} />
+        </Tarjeta>
+        <Seccion titulo="Desglose de lo cobrado" />
+        <Tarjeta rayas etiqueta="Desglose de lo cobrado">
+          {ORDEN_MOTIVOS.map((m) => <Renglon key={m} texto={TEXTO_MOTIVO[m]} valor={<Euros n={actual.porMotivo[m].neto} />} alPulsar={onIrADinero} />)}
+          <Renglon texto={<b>Total cobrado</b>} valor={<Euros n={total} />} fuerte />
+        </Tarjeta>
+      </div>
+    );
+  }
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" data-testid="resumen-cobrado">
       <section className={`${TARJETA} p-4`} aria-label="Cobrado a lo largo del tiempo">

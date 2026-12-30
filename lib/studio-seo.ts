@@ -211,7 +211,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     const temaE2E = slug === 'tentare-marca' ? await getThemePublicado('studio-marca') : null;
     return { estudio: {
       // `tentare-soporte`: el estudio autorizado al diagnóstico de Apple Pay (`lib/student/diagnostico-wallet.ts`);
-      // se quita con esa excepción.
+      // se quita con esa excepción. También es la entrada de las pruebas del estudio piloto (`lib/pilotos.ts`).
       id: slug === 'tentare-soporte' ? 'studio-1' : slug === 'tentare-marca' ? 'studio-marca' : 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
       // Configurable por el mismo motivo que `E2E_LOGO_URL` y
       // `E2E_PAGINA_OCULTA` de más abajo: el acento del estudio se inyecta en

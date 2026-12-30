@@ -10,10 +10,11 @@ import { AlertTriangle, Banknote, Building2, CalendarClock, CalendarOff, CreditC
 import { useStudio } from '@/lib/studio-context';
 import { cn, formatEuro } from '@/lib/utils';
 import { diasEntre, fechaCorta } from '@/lib/clientas/textos';
-import { proximasCuotas, textoComoSeCobrara, type ComoSeCobraraLaCuota } from '@/lib/cobros/proximas-cuotas';
+import { esDelEstudio, proximasCuotas, textoComoSeCobrara, type ComoSeCobraraLaCuota } from '@/lib/cobros/proximas-cuotas';
 import { resumenProximasCuotas } from '@/lib/cobros/cifras-cobros';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { CabeceraTarjeta, Pildoras } from '@/components/dashboard/vivo';
+import { Chips, Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
 import type { DatosCobros } from './use-datos-cobros';
 
 const ICONO: Record<ComoSeCobraraLaCuota, LucideIcon> = {
@@ -22,6 +23,9 @@ const ICONO: Record<ComoSeCobraraLaCuota, LucideIcon> = {
   TARJETA_CADUCA: AlertTriangle,
   REMESA: Building2,
   A_MANO: Banknote,
+  STRIPE_NO_DEJA: AlertTriangle,
+  STRIPE_SIN_ACCESO: AlertTriangle,
+  EN_PRUEBA: AlertTriangle,
   NO_SE_RENUEVA: CalendarOff,
   NO_SE_SABE: HelpCircle,
 };
@@ -44,6 +48,7 @@ export function useProximasCuotas(datos: DatosCobros, dias?: number) {
       },
       tieneMandatoVigente: datos.mandatoVigente,
       estudioConStripe: datos.estudioConStripe,
+      cobroDelEstudio: datos.cobroDelEstudio,
       estudioHaceRemesas: datos.estudioHaceRemesas,
     });
   }, [suscripciones, planesTarifa, socios, datos, dias]);
@@ -64,7 +69,7 @@ export function ProximasCuotas({ datos }: { datos: DatosCobros }) {
         <ul className="divide-y divide-border">
           {cuotas.map(c => {
             const Icono = ICONO[c.como];
-            const malo = c.como === 'TARJETA_CADUCA';
+            const malo = c.como === 'TARJETA_CADUCA' || esDelEstudio(c.como);
             return (
               <li key={c.suscripcionId} className="grid grid-cols-1 gap-1 px-4 py-2.5 text-[13px] md:grid-cols-[minmax(0,1fr)_150px_70px_minmax(0,260px)] md:items-center md:gap-3">
                 <Link href={`/clientas/${c.socioId}`} className="truncate font-medium text-foreground hover:underline">{datos.nombreDe(c.socioId)}</Link>
@@ -97,10 +102,34 @@ export type PlazoProximas = (typeof PLAZOS_PROXIMAS)[number];
  * (b-80): la MISMA lista de arriba (`useProximasCuotas`), en su tarjeta, con el
  * plazo en píldoras (7, 15, 30 o 60 días) y lo que suman a la derecha.
  */
-export function ProximasCuotasNueva({ datos, diasIniciales = 30 }: { datos: DatosCobros; diasIniciales?: PlazoProximas }) {
+export function ProximasCuotasNueva({ datos, diasIniciales = 30, movil = false }: { movil?: boolean; datos: DatosCobros; diasIniciales?: PlazoProximas }) {
   const [dias, setDias] = useState<PlazoProximas>(diasIniciales);
   const { cuotas, sinFechaDeFin } = useProximasCuotas(datos, dias);
   const resumen = resumenProximasCuotas(cuotas);
+  if (movil) {
+    return (
+      <section id="proximas-cuotas" aria-label="Próximas cuotas" className="mv-ancla">
+        <Seccion titulo="Próximas cuotas" n={resumen.n} />
+        <Chips etiqueta="Plazo" chips={PLAZOS_PROXIMAS.map(d => ({ id: String(d), texto: `${d} días` }))} activo={String(dias)} alElegir={d => setDias(Number(d) as PlazoProximas)} />
+        {cuotas.length === 0 ? <p className="mv-nota">No se renueva ninguna cuota en los próximos {dias} días.</p> : (
+          <Tarjeta>
+            {cuotas.map(c => (
+              <Renglon
+                key={c.suscripcionId} href={`/clientas/${c.socioId}`} flecha={false} texto={datos.nombreDe(c.socioId)} fuerte
+                nota={<>{c.planNombre} · {fechaCorta(c.dia, datos.hoy)}<br /><span className={c.como === 'TARJETA_CADUCA' || esDelEstudio(c.como) ? 'mv-mal' : undefined}>{textoComoSeCobrara(c.como, fechaCorta(c.dia, datos.hoy))}</span></>}
+                valor={<CifraPrivada inline>{formatEuro(c.importe)}</CifraPrivada>}
+              />
+            ))}
+          </Tarjeta>
+        )}
+        <p className="mv-nota">
+          {resumen.n > 0 && <>Suman <CifraPrivada inline>{formatEuro(resumen.importe)}</CifraPrivada>. </>}
+          {sinFechaDeFin > 0 && <>{sinFechaDeFin === 1 ? '1 cuota no tiene fecha de fin: no se renueva sola. ' : `${sinFechaDeFin} cuotas no tienen fecha de fin: no se renuevan solas. `}</>}
+          Cambiar o cancelar un plan, en la ficha del cliente.
+        </p>
+      </section>
+    );
+  }
   return (
     <section id="proximas-cuotas" aria-labelledby="proximas-cuotas-titulo" className="scroll-mt-4 overflow-hidden rounded-t-card border border-border bg-card shadow-t-card">
       <div className="space-y-3 px-4 pt-4 sm:px-5 sm:pt-5">
@@ -125,7 +154,7 @@ export function ProximasCuotasNueva({ datos, diasIniciales = 30 }: { datos: Dato
         <ul className="mt-3 divide-y divide-border">
           {cuotas.map(c => {
             const Icono = ICONO[c.como];
-            const malo = c.como === 'TARJETA_CADUCA';
+            const malo = c.como === 'TARJETA_CADUCA' || esDelEstudio(c.como);
             const nombre = datos.nombreDe(c.socioId);
             const dentroDe = diasEntre(datos.hoy, c.dia);
             return (

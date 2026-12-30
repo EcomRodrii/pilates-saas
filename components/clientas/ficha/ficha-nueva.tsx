@@ -8,6 +8,8 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronDown, Copy, MoreHorizontal, Pencil, CirclePlus, UserRound, X } from 'lucide-react';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { Boton, Chips, Renglon, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useStudio } from '@/lib/studio-context';
 import { cn, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { fechaCorta } from '@/lib/clientas/textos';
@@ -178,6 +180,7 @@ export function ActividadFicha({ socioId, iniciales, rol, puedeNotas, onContacto
   accion: (e: EventoHistoria) => ReactNode;
   onToast: MostrarToast;
 }) {
+  const movil = usePanelMovil();
   const { addNota } = useStudio();
   const [texto, setTexto] = useState('');
   const [visibilidad, setVisibilidad] = useState<VisibilidadNota>('EQUIPO');
@@ -196,6 +199,42 @@ export function ActividadFicha({ socioId, iniciales, rol, puedeNotas, onContacto
 
   const eventos = items.flatMap(i => (i.tipo === 'EVENTO' ? [i.evento] : []));
   const diaDe = (e: EventoHistoria) => (e.cuando.length === 10 ? e.cuando : hoyEnEstudio(new Date(e.cuando)));
+
+  if (movil) return (
+    <section className="mv" aria-label="Actividad">
+      {puedeNotas && (
+        <>
+          <div className="mv-comentar">
+            <textarea className="mv-control" rows={texto ? 3 : 1} value={texto} onChange={e => setTexto(e.target.value.slice(0, 4000))} placeholder="Añadir nota interna…" aria-label="Añadir nota interna" />
+            <button type="button" className="mv-pastilla" data-negra onClick={() => void publicar()} disabled={!texto.trim() || guardando}>{guardando ? 'Guardando…' : 'Añadir nota'}</button>
+          </div>
+          {texto.trim() && (
+            <Chips etiqueta="Quién la lee" activo={visibilidad} alElegir={v => setVisibilidad(v as VisibilidadNota)} chips={(['EQUIPO', 'PRIVADA'] as const).map(v => ({ id: v, texto: textoVisibilidad(v, rol) }))} />
+          )}
+          <p className="mv-texto-largo mv-hueco-poco">Las notas solo las ve el equipo.</p>
+        </>
+      )}
+      {onContacto && <Boton onClick={onContacto}>Registrar contacto</Boton>}
+      {eventos.length === 0 ? <Vacio titulo="Todavía no ha pasado nada">Sus clases, sus cobros y vuestros contactos saldrán aquí.</Vacio> : (
+        <ol className="mv-crono">
+          {eventos.map((e, i) => {
+            const dia = diaDe(e);
+            return (
+              <li key={e.id}>
+                {(i === 0 || dia !== diaDe(eventos[i - 1])) && <h3>{tituloDia(dia, hoyISO)}</h3>}
+                <div data-mal={e.tono === 'problema' || undefined}>
+                  <p><b>{e.titulo}</b>{e.cuando.length > 10 && <time>{horaEstudio(e.cuando)}</time>}</p>
+                  {(e.detalle || e.quien) && <small>{[e.quien, e.detalle].filter(Boolean).join(' · ')}</small>}
+                  {accion(e)}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {quedan > 0 && <Boton onClick={onVerMas}>Ver más ({quedan})</Boton>}
+    </section>
+  );
 
   return (
     <section>
@@ -309,6 +348,37 @@ export interface LateralFichaProps {
 }
 
 export function LateralFicha({ contacto, grupos, onGrupos, facturacion, etiquetas, onAnadirEtiqueta, onQuitarEtiqueta, notas, extra, onCopiado }: LateralFichaProps) {
+  const movil = usePanelMovil();
+  if (movil) return (
+    <>
+      <Tarjeta rayas>
+        {contacto.email
+          ? <Renglon texto={contacto.email} nota="Tocar para copiar" flecha={false} derecha={<Copy size={17} aria-hidden />} alPulsar={() => { void navigator.clipboard.writeText(contacto.email!).then(() => onCopiado('Correo copiado'), () => onCopiado('No se ha podido copiar', { variant: 'error' })); }} />
+          : <Renglon texto="No tiene correo electrónico" />}
+        <Renglon texto={contacto.telefono ?? 'No tiene teléfono'} />
+        {facturacion && <Renglon texto={`NIF: ${facturacion.nif || 'no proporcionado'}`} derecha={facturacion.onEditar && <Pencil size={17} aria-label="Editar los datos de facturación" />} flecha={false} alPulsar={facturacion.onEditar ?? undefined} />}
+        {extra.map(x => <Renglon key={x.etiqueta} texto={x.etiqueta} valor={x.valor} />)}
+      </Tarjeta>
+      {contacto.lineas.map((l, i) => <p key={i} className="mv-texto-largo">{l}</p>)}
+      <Seccion titulo="Grupos" />
+        <Tarjeta rayas>{grupos.length === 0 ? <Renglon texto="No tiene ninguna plaza fija" alPulsar={onGrupos} /> : grupos.map(g => <Renglon key={g.id} texto={g.texto} alPulsar={onGrupos} />)}</Tarjeta>
+      <Seccion titulo="Etiquetas" />
+        <Tarjeta rayas>
+          {etiquetas.length === 0 && <Renglon texto="Sin etiquetas" />}
+          {etiquetas.map(e => <Renglon key={e.nombre} texto={e.nombre} derecha={onQuitarEtiqueta && <button type="button" className="mv-mas" aria-label={`Quitar la etiqueta ${e.nombre}`} onClick={() => onQuitarEtiqueta(e.nombre)}><X size={18} aria-hidden /></button>} />)}
+          {onAnadirEtiqueta && <Renglon Icono={CirclePlus} texto="Añadir etiqueta" alPulsar={onAnadirEtiqueta} />}
+        </Tarjeta>
+      {notas && (
+        <>
+        <Seccion titulo="Notas" />
+          <Tarjeta rayas>
+            {notas.lista.slice(0, 3).map(n => <Renglon key={n.id} texto={<span className="mv-nota">{n.texto}</span>} />)}
+            <Renglon Icono={Pencil} texto={notas.lista.length === 0 ? 'Escribir una nota' : 'Ver y editar las notas'} alPulsar={notas.onEditar} />
+          </Tarjeta>
+        </>
+      )}
+    </>
+  );
   return (
     <div className={cn(tarjetaCl, 'px-4 py-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none')}>
       <SeccionLateral

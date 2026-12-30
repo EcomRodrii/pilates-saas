@@ -17,6 +17,8 @@ import { diasHastaFin, fechaDMY, nombreSerie } from '@/lib/series-renovacion';
 import type { HorarioFijo, TarjetaHorario } from '@/lib/horario-fijo';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HorarioMovil } from '@/components/calendario/horario-movil';
 import { PantallaVacia, TONOS } from '@/components/dashboard/vivo';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
 
@@ -136,6 +138,11 @@ function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
 
 export function VistaHorario(p: VistaHorarioProps) {
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil();
+  const { tiposClase } = useStudio();
+  if (movil && panelNuevo) {
+    return <HorarioMovil p={p} finDe={t => textoFin(t, p.hoy)} colorDe={id => tiposClase.find(t => t.id === id)?.color || TONOS.azul} />;
+  }
   if (panelNuevo && p.horario) return <VistaHorarioNueva {...p} horario={p.horario} />;
   if (!p.horario) {
     return p.error ? (

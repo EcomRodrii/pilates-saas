@@ -151,7 +151,10 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
           buttonType: compra ? { applePay: 'buy', googlePay: 'buy' } : { applePay: 'book', googlePay: 'book' },
           buttonHeight: 50,
           paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
-          layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
+          // Un botón principal, y Apple Pay primero: es el que nombra la pantalla (`ofrecer`). Si hay además Google Pay,
+          // queda en el desplegable. `overflow: 'never'` con `maxRows: 1` lo rechaza Stripe.
+          layout: { maxColumns: 1, maxRows: 1, overflow: 'auto' },
+          paymentMethodOrder: ['apple_pay', 'google_pay'],
         }}
         // Stripe marca como obsoleto lo que dice `ready`: la lista buena llega (y puede llegar DESPUÉS) en
         // `availablepaymentmethodschange`, que tiene prioridad llegue antes o después. `ready` solo vale mientras ese no

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { CheckSquare, ChevronDown, ChevronLeft, ChevronRight, DoorOpen, ListFilter, MoreHorizontal, Plus, QrCode, Repeat, Upload, Users, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaMovil } from '@/components/ui/hoja-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -134,6 +136,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
   // vista («Crear clase», con el degradado del logo) y las herramientas en «Más».
   // Seleccionar varias sigue fuera mientras está activa: hay que poder salir.
   const panelNuevo = usePanelNuevo();
+  const formaMovil = usePanelMovil() && panelNuevo;
   const router = useRouter();
   const herramientas: AccionMenu[] = [
     ...(p.hrefEscanear ? [{ texto: 'Escanear QR', icono: QrCode, nota: 'El QR de un cliente en la puerta', onClick: () => router.push(p.hrefEscanear!) }] : []),
@@ -179,7 +182,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
                 compacta={p.compacta && !p.seleccion.activa}
               />
             )}
-            {hayFiltros && p.vista !== 'horario' && (
+            {hayFiltros && !formaMovil && p.vista !== 'horario' && (
               <button
                 type="button"
                 onClick={() => setVerFiltros(v => !v)}
@@ -214,10 +217,56 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
         }
       />
 
-      {/* En el móvil (375 px) el mes y las tres vistas tienen que caber en UNA fila con cualquier nombre de mes: medido, con
-          «Noviembre» (79 px de texto) y «Septiembre» (84) la fila pasaba de los 309 px que hay y la vista saltaba debajo, una
-          fila de cabecera de más (el e2e «tres filas» falló el 2-nov). Por eso el hueco entre ellos y el relleno de los botones
-          son más cortos por debajo de `md`; en el resto, igual que siempre. */}
+      {/* En el teléfono con la forma nueva: la fecha, con sus flechas y «Hoy»; las vistas en una fila y los filtros en su hoja. */}
+      {formaMovil ? (
+        <>
+          {p.navegacion && (
+            <div data-calendario-fecha className="flex items-center gap-1">
+              <span className="min-w-0 flex-1">{p.navegacion.fecha}</span>
+              <button type="button" className="pm-redondo" onClick={p.navegacion.onAnterior} aria-label={p.navegacion.textoAnterior}><ChevronLeft size={20} aria-hidden /></button>
+              <button type="button" className="pm-pildora" onClick={p.navegacion.onHoy}>Hoy</button>
+              <button type="button" className="pm-redondo" onClick={p.navegacion.onSiguiente} aria-label={p.navegacion.textoSiguiente}><ChevronRight size={20} aria-hidden /></button>
+            </div>
+          )}
+          <div className="pm-fila-filtros">
+            <div className="overflow-x-auto">
+              <div data-tour="calendario-vistas" data-vivo="pildoras" role="group" aria-label="Vista">
+                {VISTAS.filter(v => v.id !== 'horario' || p.conHorario).map(v => (
+                  <button key={v.id} type="button" onClick={() => p.onVista(v.id)} aria-pressed={p.vista === v.id}>{v.texto}</button>
+                ))}
+              </div>
+            </div>
+            {hayFiltros && p.vista !== 'horario' && (
+              <button type="button" className="pm-redondo" aria-haspopup="dialog" data-puestos={filtrando || undefined} aria-label={filtrando ? 'Filtrar (hay un filtro puesto)' : 'Filtrar por sala o instructor'} onClick={() => setVerFiltros(true)}>
+                <ListFilter size={18} aria-hidden />
+              </button>
+            )}
+          </div>
+          <HojaMovil abierta={verFiltros} titulo="Filtrar" alCerrar={() => setVerFiltros(false)} pie={<button type="button" className="pm-boton" onClick={() => setVerFiltros(false)}>Ver el calendario</button>}>
+            <div className="pm-ajustes">
+              {p.salas.length > 1 && (
+                <label>
+                  <span>Sala</span>
+                  <select value={p.filtroSala} onChange={e => p.onSala(e.target.value)}>
+                    <option value="todas">Todas las salas</option>
+                    {p.salas.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  </select>
+                </label>
+              )}
+              {p.instructoras.length > 1 && (
+                <label>
+                  <span>Instructor</span>
+                  <select value={p.filtroInstructora} onChange={e => p.onInstructora(e.target.value)}>
+                    <option value="">Todos los instructores</option>
+                    {p.instructoras.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
+                  </select>
+                </label>
+              )}
+              {filtrando && <button type="button" onClick={() => { p.onSala('todas'); p.onInstructora(''); }}><span>Quitar filtros</span></button>}
+            </div>
+          </HojaMovil>
+        </>
+      ) : (
       <div className="flex flex-wrap items-center gap-2 max-md:gap-x-1.5 md:gap-2.5">
         {p.navegacion && (
           <>
@@ -280,6 +329,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
           </span>
         )}
       </div>
+      )}
     </div>
   );
 }

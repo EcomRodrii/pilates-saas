@@ -5,16 +5,29 @@
 
 import type { MostrarToast } from '@/components/ui/toast';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, RenglonInterruptor, Tarjeta } from '@/components/movil/piezas';
 import { tieneExcepcion, TIPOS_EXCEPCION, EXCEPCION_META, type TipoExcepcion } from '@/lib/excepciones';
 import { ShieldOff } from 'lucide-react';
 
 export function FichaExcepciones({ socioId, onToast }: { socioId: string; onToast: MostrarToast }) {
+  const movil = usePanelMovil();
   const { socioExcepciones, ponerExcepcion, quitarExcepcion } = useStudio();
 
   async function toggle(tipo: TipoExcepcion, on: boolean) {
     const res = on ? await ponerExcepcion(socioId, tipo, null) : await quitarExcepcion(socioId, tipo);
     if (!res.ok) onToast(res.error, { variant: 'error' });
   }
+
+  if (movil) return (
+    <Apartado titulo="Excepciones" nota="Porque lo dices tú: exime a este cliente de automatizaciones concretas.">
+      <Tarjeta rayas>
+        {TIPOS_EXCEPCION.map(tipo => (
+          <RenglonInterruptor key={tipo} texto={EXCEPCION_META[tipo].label} nota={EXCEPCION_META[tipo].descripcion} valor={tieneExcepcion(socioExcepciones, socioId, tipo)} alCambiar={on => void toggle(tipo, on)} />
+        ))}
+      </Tarjeta>
+    </Apartado>
+  );
 
   return (
     <div className="border border-border rounded-xl p-5">

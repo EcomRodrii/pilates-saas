@@ -1,5 +1,7 @@
 'use client';
 
+import { Hoja, Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Banknote, CreditCard, Gift, QrCode, Repeat, Search, Smartphone, Ticket, UserPlus } from 'lucide-react';
@@ -99,6 +101,7 @@ export function AnadirAClase({
    *  con ella. `true` si hay que cerrar. `null` si quien mira no mueve dinero. */
   onDarCuota: ((socioId: string, planId: string) => Promise<boolean>) | null;
 }) {
+  const movil = usePanelMovil();
   const [abierto, setAbierto] = useState(false);
   const [de, setDe] = useState<'CLIENTA' | Plataforma>('CLIENTA');
   const [texto, setTexto] = useState('');
@@ -159,8 +162,14 @@ export function AnadirAClase({
     }
   }
 
+  const cerrado = movil && (
+    <Tarjeta>
+      <Renglon Icono={UserPlus} texto="Añadir cliente a la clase" alPulsar={() => { onAvisar(true); setAbierto(true); }} />
+      {hrefQr && <Renglon Icono={QrCode} texto="Escanear QR" href={hrefQr} />}
+    </Tarjeta>
+  );
   if (!abierto) {
-    return (
+    return cerrado || (
       <div className="flex gap-2">
         <button
           type="button"
@@ -183,8 +192,8 @@ export function AnadirAClase({
     );
   }
 
-  return (
-    <div className="space-y-2.5 rounded-xl border border-border p-3" data-testid="anadir-a-clase">
+  const contenido = (
+    <div className={movil ? 'mv-adapta' : 'space-y-2.5 rounded-xl border border-border p-3'} data-testid="anadir-a-clase">
       {plataformas.length > 0 && (
         <div role="tablist" aria-label="Qué añadir" className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-0.5 text-[12.5px] font-medium">
           {(['CLIENTA', ...plataformas] as const).map(o => (
@@ -258,7 +267,7 @@ export function AnadirAClase({
               autoFocus
             />
           </label>
-          <ul className="max-h-80 space-y-1 overflow-y-auto">
+          <ul className={movil ? 'mv-adapta-lista' : 'max-h-80 space-y-1 overflow-y-auto'}>
             {encontradas.slice(0, 8).map(c => {
               const cob = coberturaDe(c.id);
               const abiertaAqui = desplegada === c.id;
@@ -442,9 +451,10 @@ export function AnadirAClase({
           </label>
         </>
       )}
-      <button type="button" onClick={cerrar} className="w-full rounded-lg py-1.5 text-[12.5px] font-medium text-muted-foreground hover:bg-muted">
+      {!movil && <button type="button" onClick={cerrar} className="w-full rounded-lg py-1.5 text-[12.5px] font-medium text-muted-foreground hover:bg-muted">
         Cancelar
-      </button>
+      </button>}
     </div>
   );
+  return movil ? <>{cerrado}<Hoja grande abierta titulo="Añadir a la clase" alCerrar={cerrar}>{contenido}</Hoja></> : contenido;
 }

@@ -48,11 +48,10 @@ export function SemanaPlazasLibres({ sesiones, nombres, ofertaOcupa }: {
   );
 }
 
-function FilaClase({ s, nombres, ofertaOcupa }: { s: HuecoSesion; nombres: NombresPlazasLibres; ofertaOcupa: boolean }) {
+/** Por qué las cifras son las que son: en su propia línea, sin recortar (en el móvil, recortada, «6 de 8 ocupadas» al lado de «Completa» parecía mentira). */
+export function porQueEsasPlazas(s: HuecoSesion, ofertaOcupa: boolean): string[] {
   const sinReservar = s.fijasPorVenir - s.vuelvenDePausa;
-  // Por qué las cifras son las que son: en su propia línea, sin recortar (en el
-  // móvil, recortada, «6 de 8 ocupadas» al lado de «Completa» parecía mentira).
-  const porque = [
+  return [
     s.apartadas > 0 && `${s.apartadas} ${s.apartadas === 1 ? 'apartada' : 'apartadas'} para ClassPass`,
     ofertaOcupa && s.ofrecidas > 0 && `${s.ofrecidas} ${s.ofrecidas === 1 ? 'ofrecida' : 'ofrecidas'} a la lista de espera`,
     s.enEspera > 0 && `+${s.enEspera} en espera`,
@@ -60,6 +59,10 @@ function FilaClase({ s, nombres, ofertaOcupa }: { s: HuecoSesion; nombres: Nombr
     s.vuelvenDePausa > 0 && `guarda el sitio de ${plural(s.vuelvenDePausa, 'cliente en pausa', 'clientes en pausa')}`,
     sinReservar > 0 && `guarda el sitio de ${plural(sinReservar, 'cliente con clase fija que aún no la ha reservado', 'clientes con clase fija que aún no la han reservado')}`,
   ].filter(Boolean) as string[];
+}
+
+function FilaClase({ s, nombres, ofertaOcupa }: { s: HuecoSesion; nombres: NombresPlazasLibres; ofertaOcupa: boolean }) {
+  const porque = porQueEsasPlazas(s, ofertaOcupa);
   return (
     <li>
       <Link

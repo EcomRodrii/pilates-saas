@@ -26,6 +26,7 @@ import {
   avisoLlevaALaFicha, dedupKeyPagadaSinPlaza, SITUACION_PAGADA_SIN_PLAZA, type SituacionPagadaSinPlaza,
 } from './pagada-sin-plaza.ts';
 import { cuandoEstudio, horaEstudio, fechaCortaEstudio, hoyEnEstudio, TZ_ESTUDIO } from '@/lib/utils';
+import { lunesDe } from '@/lib/gestion/agenda-reglas';
 import { leTocaPagarlaAElla } from '@/lib/billing/cobro-recibo-alumna';
 import { cobroDeReciboEnServidor } from '@/lib/billing/cobro-recibo-alumna-servidor';
 import { capturarMensaje } from '@/lib/sentry-cliente';
@@ -1049,6 +1050,30 @@ export async function emitirStripeDesconectado(
     });
   } catch (e) {
     console.error('[notifications] emitirStripeDesconectado:', e instanceof Error ? e.message : e);
+  }
+}
+
+// Conectada, pero Stripe no la deja cobrar: lo ve el cobro diario (lib/inngest/dunning.ts), que hasta ahora se
+// saltaba esos recibos en silencio. Como mucho uno por semana natural del estudio: el cobro diario lo vuelve a ver
+// cada mañana y un aviso diario acabaría ignorado. Si se arregla y se vuelve a parar la misma semana, el siguiente
+// sale el lunes. Nunca lanza. Devuelve si ha salido uno nuevo.
+export const claveStripeNoCobra = (studioId: string, ahoraISO: string) =>
+  `stripe-no-cobra:${studioId}:${lunesDe(hoyEnEstudio(new Date(ahoraISO)))}`;
+
+export async function emitirStripeNoCobra(
+  p: { studioId: string; cobros: number; ahoraISO: string },
+): Promise<boolean> {
+  try {
+    const creadas = await publish({
+      type: EVENTOS.SISTEMA_STRIPE_NO_COBRA, studioId: p.studioId,
+      data: { cobros: p.cobros, fecha: fechaCortaEstudio(p.ahoraISO) },
+      resource: { type: 'studio', id: p.studioId },
+      dedupKey: claveStripeNoCobra(p.studioId, p.ahoraISO),
+    });
+    return creadas.length > 0;
+  } catch (e) {
+    console.error('[notifications] emitirStripeNoCobra:', e instanceof Error ? e.message : e);
+    return false;
   }
 }
 

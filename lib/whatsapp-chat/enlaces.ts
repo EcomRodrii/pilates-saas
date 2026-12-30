@@ -13,6 +13,20 @@ export const hashToken = (token: string): string => createHash('sha256').update(
 /** Lo que llega en una URL: 43 caracteres base64url. Cualquier otra cosa ni se consulta. */
 export const TOKEN_VALIDO = /^[A-Za-z0-9_-]{43}$/;
 
+/**
+ * El enlace de vinculación va atado al número que lo pidió: la segunda mitad es la huella de la primera con ese teléfono, y en
+ * la base se guarda el hash del token entero, así que no se puede cambiar. Sin teléfono, la huella no casa con nadie.
+ */
+const huellaNumero = (azar: string, telefono: string): string => createHash('sha256').update(`${azar}|${telefono}`).digest('base64url');
+export function tokenVinculacion(telefono: string | null): string {
+  const azar = nuevoToken();
+  return azar + (telefono ? huellaNumero(azar, telefono) : nuevoToken());
+}
+export const TOKEN_VINCULACION_VALIDO = /^[A-Za-z0-9_-]{86}$/;
+/** ¿Pidió este enlace ese número? `telefono` en E.164, el mismo formato con el que se generó. */
+export const pedidoDesde = (token: string, telefono: string | null): boolean =>
+  !!telefono && token.slice(43) === huellaNumero(token.slice(0, 43), telefono);
+
 export function expiraEn(ahoraMs: number, minutos: number, tope?: number): Date {
   const t = ahoraMs + minutos * 60_000;
   return new Date(tope !== undefined ? Math.min(t, tope) : t);
