@@ -29,6 +29,7 @@ import {
   enviarEmailPedirConfirmacion, enviarEmailRecordatorioConfirmacion, enviarEmailPlazaLiberada,
 } from '@/lib/confirmacion-riesgo/email';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
+import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { modoColaConfirmacion, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
 import { almacenSupabase } from '@/lib/cola/supabase';
@@ -133,8 +134,13 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
     if (modo === 'on') {
       // Ni la lista de estudios sale del paso: solo el número.
       const r = await step.run('encolar-avisos', async () => {
-        const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
-        return { estudios: await encolar(COLA_CONFIRMACION_ASK, studios, nowISO) };
+        try {
+          const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
+          return { estudios: await encolar(COLA_CONFIRMACION_ASK, studios, nowISO) };
+        } catch (err) {
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          throw new Error('cola_no_disponible');
+        }
       });
       // También sin nada nuevo: despierta lo que quedara a la espera.
       await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
@@ -161,7 +167,7 @@ export const procesarConfirmacionAskEstudio = inngest.createFunction(
 );
 
 // El aviso, igual para los dos transportes: solo cambia quién guarda cada paso.
-async function pedirConfirmacionesDeEstudio(step: Paso, studioId: string, nowISO: string) {
+async function pedirConfirmacionesDeEstudio(step: Paso, studioId: string, nowISO: string, yaNoToca: YaNoToca = siempreToca) {
     const now = new Date(nowISO);
 
     // Reservas CONFIRMADA de clases cerca de la ventana de aviso, sin pedir aún.
@@ -214,6 +220,7 @@ async function pedirConfirmacionesDeEstudio(step: Paso, studioId: string, nowISO
       if (riesgo.nivel !== 'ALTO') continue;
 
       const r = await step.run(`pedir-${c.id}`, async () => {
+        if (yaNoToca(c.sesionInicio)) return { pedida: false, emailEnviado: false };
         const admin = requireSupabaseAdmin();
         // Compare-and-set: marca pedida ANTES de enviar. Si otra ejecución llegó
         // antes (0 filas), no reenvía.
@@ -348,14 +355,19 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
     const modo = modoColaConfirmacion();
     if (modo === 'on') {
       const r = await step.run('encolar-cortes', async () => {
-        const nowISO = new Date().toISOString();
-        const now = new Date(nowISO);
-        const ids = await estudiosQuePidenConfirmacion();
-        if (ids.length === 0) return { estudios: 0 };
-        const filas = [...await leerParaRecordar(ids, now), ...await leerPendientesDelCorte(ids, nowISO, now)];
-        // Una tarea por estudio: así la supresión de una ficha alcanza también a esta.
-        const conTrabajo = [...new Set(filas.map(f => f.studio_id))].map(id => ({ id }));
-        return { estudios: await encolar(COLA_CONFIRMACION_CORTE, conTrabajo, nowISO) };
+        try {
+          const nowISO = new Date().toISOString();
+          const now = new Date(nowISO);
+          const ids = await estudiosQuePidenConfirmacion();
+          if (ids.length === 0) return { estudios: 0 };
+          const filas = [...await leerParaRecordar(ids, now), ...await leerPendientesDelCorte(ids, nowISO, now)];
+          // Una tarea por estudio: así la supresión de una ficha alcanza también a esta.
+          const conTrabajo = [...new Set(filas.map(f => f.studio_id))].map(id => ({ id }));
+          return { estudios: await encolar(COLA_CONFIRMACION_CORTE, conTrabajo, nowISO) };
+        } catch (err) {
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          throw new Error('cola_no_disponible');
+        }
       });
       await step.sendEvent('despertar-cola', ticks(1));
       return r;
@@ -381,7 +393,7 @@ async function estudiosQuePidenConfirmacion(soloEstudio?: string): Promise<strin
 }
 
 // Igual para los dos transportes. Con la cola va un estudio por tarea.
-async function recordarYCortar(step: Paso, soloEstudio?: string) {
+async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoToca = siempreToca) {
     // Todas las lecturas del tic van en UN step (antes cuatro: hora, estudios,
     // recordatorios y pendientes). Solo leen, así que repetirlas en un reintento no
     // tiene efectos. Las dos ventanas no se solapan (recordatorio a 10-14 h, corte
@@ -403,6 +415,7 @@ async function recordarYCortar(step: Paso, soloEstudio?: string) {
     let recordadas = 0, emailsRecordatorio = 0;
     for (const c of paraRecordar) {
       const r = await step.run(`recordar-${c.id}`, async () => {
+        if (yaNoToca(c.sesionInicio)) return { recordada: false, emailEnviado: false };
         const admin = requireSupabaseAdmin();
         // Compare-and-set: marca recordada ANTES de enviar.
         const { data: marcada } = await admin
@@ -441,6 +454,7 @@ async function recordarYCortar(step: Paso, soloEstudio?: string) {
       // cual, y el envío lanza de verdad ante un fallo real -- así Inngest
       // reintenta SOLO ese step, sin repetir la cancelación.
       const r = await step.run(`liberar-${p.id}`, async () => {
+        if (yaNoToca(p.sesionInicio)) return { liberada: false };
         const admin = requireSupabaseAdmin();
         // El estado se vuelve a mirar aquí: entre el listado y este paso pudo confirmar, o recepción pudo
         // marcarla «Vino» (se pasa lista desde una hora antes, y este corte llega hasta el inicio).
@@ -495,20 +509,22 @@ async function encolar(tipo: string, estudios: { id: string }[], nowISO: string)
   return estudios.length;
 }
 
-// Una tarea atascada o reactivada tarde no avisa ni libera plazas con la foto de hace horas.
-function manejador(concurrencia: number, intentos: number, maxHoras: number, flujo: (paso: Paso, studioId: string, nowISO: string) => Promise<unknown>): Manejador {
-  return {
-    concurrencia, intentos,
-    async ejecutar(carga, paso) {
-      const { studioId, nowISO } = carga as { studioId: string; nowISO: string };
-      if (!(Date.now() - Date.parse(nowISO) <= maxHoras * 3600_000)) return { fueraDePlazo: 1 };
-      return flujo(paso, studioId, nowISO);
-    },
-  };
-}
+// Por la cola un paso puede retomarse mucho después de leer: con la clase empezada ya no se toca.
+// El aviso de una plaza YA liberada no pasa por aquí, para no perderlo.
+type YaNoToca = (sesionInicio: string) => boolean;
+const siempreToca: YaNoToca = () => false;
+const claseEmpezada: YaNoToca = inicio => Date.parse(inicio) <= Date.now();
 
+// La tarea solo dice el estudio: el flujo lee lo que toca AHORA, así una que quedó parada no
+// descarta el ciclo ni trabaja con la hora de cuando se encoló.
 export const manejadoresConfirmacion: Record<string, Manejador> = {
-  [COLA_CONFIRMACION_ASK]: manejador(CONCURRENCIA_ASK, 4, 6, pedirConfirmacionesDeEstudio),
+  [COLA_CONFIRMACION_ASK]: {
+    concurrencia: CONCURRENCIA_ASK, intentos: 4,
+    ejecutar: (carga, paso) => pedirConfirmacionesDeEstudio(paso, (carga as { studioId: string }).studioId, new Date().toISOString(), claseEmpezada),
+  },
   // Cinco intentos: los que da Inngest por defecto al corte.
-  [COLA_CONFIRMACION_CORTE]: manejador(1, 5, 2, (paso, studioId) => recordarYCortar(paso, studioId)),
+  [COLA_CONFIRMACION_CORTE]: {
+    concurrencia: 1, intentos: 5,
+    ejecutar: (carga, paso) => recordarYCortar(paso, (carga as { studioId: string }).studioId, claseEmpezada),
+  },
 };

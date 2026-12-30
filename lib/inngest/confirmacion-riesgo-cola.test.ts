@@ -105,8 +105,16 @@ test('encendida: se encola por estudio e Inngest solo recibe números y desperta
   }
 });
 
-test('una tarea vieja no avisa ni libera', async () => {
+test('una tarea que quedó parada trabaja con lo de ahora, no se descarta', async () => {
   const s = paso();
-  const r = await cola().ejecutar({ studioId: 'st', nowISO: enUnasHoras(-3) }, s as unknown as Paso);
-  assert.deepEqual([r, s.ids, correos], [{ fueraDePlazo: 1 }, [], []]);
+  await cola().ejecutar({ studioId: 'st', nowISO: enUnasHoras(-9) }, s as unknown as Paso);
+  assert.deepEqual([s.ids, correos.length], [['lecturas', 'recordar-r1'], 1]);
+});
+
+test('retomada con la clase empezada: no cancela, pero avisa de lo ya liberado', async () => {
+  const fila = (id: string) => ({ id, studio_id: 'st', socio_id: 's1', sesion_id: 'c1', sesionInicio: enUnasHoras(-1) });
+  const lecturas = { nowISO: 'x', studioIds: ['st'], paraRecordar: [], pendientes: [fila('r1'), fila('r2')] };
+  await cola().ejecutar(carga(), paso({ lecturas, 'liberar-r1': { liberada: true } }) as unknown as Paso);
+  assert.deepEqual(correos.map(c => c.clave), ['confirmacion-liberada/r1']);
+  assert.deepEqual(rpcs, []);
 });

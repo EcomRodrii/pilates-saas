@@ -57,6 +57,16 @@ export async function ticksPendientes(admin: unknown): Promise<number> {
   }
 }
 
+// Purgas de constancia que quedaron sin confirmar en una supresión. Aparte: no frena las
+// valoraciones. Corre por los dos transportes.
+function reintentarPurgas(step: { run(id: string, fn: () => Promise<unknown>): Promise<unknown> }) {
+  return step.run('reintentar-purgas-supresion', async () => {
+    const admin = getSupabaseAdmin();
+    if (!admin) throw new Error('Service role no configurada');
+    return reintentarPurgasConstancia(admin);
+  });
+}
+
 // Dispatcher: cada 12 h, ahora solo RED DE SEGURIDAD. La petición normal sale unos
 // 20-30 min tras la clase por `/api/cron/valoraciones` (pg_cron cada 10 min, migración
 // 20261122004106). Si ese cron falla o se retrasa, este barrido recoge las clases de
@@ -84,7 +94,8 @@ export const valoracionesDispatcher = inngest.createFunction(
       });
       // Siempre: es la red de seguridad de reintentos cuya cadena se hubiera perdido.
       await step.sendEvent('despertar-cola', ticks(CONCURRENCIA));
-      return { estudios: r.estudios, ejecutadoEn: r.nowISO };
+      const purgas = await reintentarPurgas(step);
+      return { estudios: r.estudios, ejecutadoEn: r.nowISO, purgas };
     }
     if (modo === 'drenar') {
       const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
@@ -101,12 +112,7 @@ export const valoracionesDispatcher = inngest.createFunction(
     });
 
     await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
-    // Purgas de constancia que quedaron sin confirmar en una supresión. Aparte: no frena las valoraciones.
-    const purgas = await step.run('reintentar-purgas-supresion', async () => {
-      const admin = getSupabaseAdmin();
-      if (!admin) throw new Error('Service role no configurada');
-      return reintentarPurgasConstancia(admin);
-    });
+    const purgas = await reintentarPurgas(step);
     return { estudios: studios.length, ejecutadoEn: nowISO, purgas };
   },
 );

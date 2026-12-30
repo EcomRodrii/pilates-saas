@@ -47,8 +47,15 @@ clase; textos de error.
 ## Confirmación de reservas
 
 Mismo transporte, interruptor propio `COLA_CONFIRMACION`: mismos pasos por las dos vías, una tarea
-por estudio, y fuera de plazo (aviso 6 h, corte 2 h) no actúa. El aviso de plaza liberada lleva
+por estudio. La tarea solo dice el estudio y lee lo que toca al ejecutarse; retomada con la clase ya
+empezada, no pide, recuerda ni libera (sí avisa de una plaza ya liberada). El aviso de plaza liberada lleva
 clave de idempotencia también con la cola apagada. `cola_recuento` solo sirve para valoraciones.
+
+## Pendiente antes de encender
+
+- Una supresión de cualquier ficha del estudio retira la ficha de la tarea en curso: si cae justo
+  entre cancelar y guardar el paso, ese aviso de plaza liberada se pierde. Hay que probarlo con base.
+- Los disparadores, el cron y la caducidad del SQL propuesto solo cubren valoraciones.
 
 ## Antes de encender
 
