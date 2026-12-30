@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { json, STUDIO_ID } from './onboarding-andamio';
+import { json } from './onboarding-andamio';
 import { ESCRITORIO, FOTOS, JWT, MOVIL, PIXEL, boton, codigo, crearSuEstudio, foto, hastaElCodigo, hastaSuEstudio, nadaSeSale, servidor, titulo } from './alta-andamio';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -409,6 +409,8 @@ test.describe('los planes', () => {
       crearSuEstudio(page),
     ]);
     const origenStudio = new URL(creacion.url()).origin;
+    const idStudio = creacion.postDataJSON().id;
+    expect(idStudio).toEqual(expect.any(String));
     await expect(page.getByRole('heading', { name: 'Founding Studio' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.bz-tarjeta').getByRole('button')).toHaveCount(1);
     await expect(page.locator('html')).not.toHaveAttribute('data-vt-alta', /.+/);
@@ -419,7 +421,7 @@ test.describe('los planes', () => {
       page.waitForRequest((r) => {
         const url = new URL(r.url());
         return r.method() === 'PATCH' && url.origin === origenStudio
-          && url.pathname === '/rest/v1/studios' && url.searchParams.get('id') === `eq.${STUDIO_ID}`
+          && url.pathname === '/rest/v1/studios' && url.searchParams.get('id') === `eq.${idStudio}`
           && typeof r.postDataJSON()?.bienvenida_vista_en === 'string';
       }),
       boton(page, 'Continuar').click(),
