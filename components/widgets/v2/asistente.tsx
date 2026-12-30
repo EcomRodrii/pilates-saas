@@ -62,15 +62,11 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paso, verDominios]);
 
-  // Lo publicado se crea al abrir esta pantalla (se llega con un clic): hasta
-  // entonces no hay id que poner en el código. Si aún se está leyendo, se
-  // espera y no se deja copiar (`preparando`).
+  // Abrir la pantalla o cambiar de tarjeta no escribe nada: el código por id se
+  // crea con «Crear mi código». Si ya existe, se reutiliza el suyo.
   const estadoPublicacion = s.publicacion.estado;
-  const prepararCodigo = s.prepararCodigo;
-  useEffect(() => {
-    if (estadoPublicacion === 'listo') prepararCodigo(w.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [estadoPublicacion, w.id]);
+  const falta = !!w.contenido.includes('sesion') && !configEfectiva.sesion;
+  const porCrear = !falta && s.puedeCrearCodigo(w.id);
   const preparando = s.creando === w.id || (rol === 'PROPIETARIO' && estadoPublicacion === 'cargando');
 
   // ── Vista previa ── (decisión 6): en el MÓVIL por defecto, siempre —es donde la
@@ -191,6 +187,7 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
               showToast={s.showToast}
               variante="v2"
               soloCopiar
+              onCrear={porCrear ? () => s.prepararCodigo(w.id) : undefined}
               antesDeLosPasos={<TuWebHechaCon web={s.web} sitioWeb={studio?.sitioWeb ?? null} direccion={s.direccionWeb} onContestar={s.guardarWeb} />}
               avisoSolo={s.filasTienes.find(f => f.id === w.id)?.soloHorario ?? null}
               onActivarSolo={() => s.activarSoloHorario(w.id)}

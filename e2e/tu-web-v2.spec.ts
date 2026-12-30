@@ -216,6 +216,11 @@ async function elegirArena(page: Page) {
 }
 
 const TITULO = 'Pon tus reservas en tu web';
+/** La primera vez, el código por id se crea con un clic; después, el mismo botón copia. */
+async function crearCodigo(page: Page) {
+  await page.getByRole('button', { name: /Crear mi (código|enlace)/ }).click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Copiar (el )?(código|enlace)/ })).toBeEnabled({ timeout: 30_000 });
+}
 /** Desde la portada vacía, a la pantalla única de widgets. */
 async function empezar(page: Page) {
   await page.getByRole('button', { name: 'Poner mi horario en mi web' }).click({ timeout: 60_000 });
@@ -253,7 +258,13 @@ test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y to
   await expect(page.getByRole('button', { name: /Siguiente/ })).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: 'Qué quieres poner en tu web' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Dónde lo quieres' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Copiar código' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Crear mi código' })).toBeVisible();
+  // Abrir la pantalla y cambiar de tarjeta no crea nada ni guarda nada.
+  const tarjetas = page.getByRole('radiogroup', { name: 'Qué quieres poner en tu web' });
+  await tarjetas.getByRole('radio', { name: /Tu clase de prueba/ }).click();
+  await tarjetas.getByRole('radio', { name: /Horario/ }).click();
+  await page.waitForTimeout(2000);
+  expect(c.piezas.length + c.estilos.length + c.patches.length, 'sin escrituras sin una acción').toBe(0);
   // El código está en el DOM desde el principio, plegado.
   await expect(page.locator('pre')).toHaveCount(1);
   await expect(page.locator('pre')).toBeHidden();
@@ -385,7 +396,6 @@ test('al entrar, el título queda a la vista (#2743)', async ({ page }) => {
 test('la web se pregunta junto al código: monogramas, se guarda en `_web` UNA vez fusionando, y no hace falta para copiar', async ({ page }) => {
   const { c } = await montar(page, { plataforma: null, widgetBuilder: { horario: { ...CONFIG_POR_DEFECTO, tipos: ['tc-m'] } } });
   await empezar(page);
-  await expect(page.getByRole('button', { name: 'Copiar código' })).toBeEnabled({ timeout: 30_000 });
   await abrirPliegue(page, PLIEGUE);
   const pregunta = page.getByRole('radiogroup', { name: 'Con qué está hecha tu web' });
   // Decisión 7: un monograma neutro por plataforma; a mano, agencia y sin web, su icono.
@@ -407,6 +417,7 @@ test('la web se pregunta junto al código: monogramas, se guarda en `_web` UNA v
 test('sin las tres etiquetas ni «Cómo llega cada cambio»: la marca en «Ancho» y una frase bajo los pasos', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
+  await crearCodigo(page);
   await expect(page.locator('summary', { hasText: 'Más cosas para tu web' })).toBeVisible();
   for (const prohibido of ['Pegar el código otra vez', 'Siempre al día']) {
     await expect(page.getByText(prohibido, { exact: true })).toHaveCount(0);
@@ -507,6 +518,7 @@ test('con un diseño propio: «Cómo se ve» lo avisa y «Que siga este estilo»
 test('copiar entrega el texto EXACTO del código y dice «Copiado»', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
+  await crearCodigo(page);
   const copiar = page.getByRole('button', { name: 'Copiar código' });
   await expect(copiar).toBeEnabled({ timeout: 30_000 });
   await copiar.click();
@@ -521,6 +533,7 @@ test('copiar entrega el texto EXACTO del código y dice «Copiado»', async ({ p
 test('si el portapapeles dice que no: nunca «Copiado», ni se guarda la copia (con contador de intentos)', async ({ page }) => {
   const { c } = await montar(page, { direccion: 'pilatescentro.example.com', portapapelesNo: true });
   await empezar(page);
+  await crearCodigo(page);
   const copiar = page.getByRole('button', { name: 'Copiar código' });
   await expect(copiar).toBeEnabled({ timeout: 30_000 });
   await copiar.click();
@@ -543,7 +556,7 @@ test('«Una clase concreta» no da código hasta elegir la clase, que se pide al
   await expect(page.getByText('Te falta un dato')).toBeVisible();
   await page.getByRole('combobox', { name: 'Qué clase' }).filter({ visible: true }).selectOption({ index: 1 });
   await expect(page.locator('pre')).toContainText(`/reservar/${SLUG}?`);
-  await expect(page.getByRole('button', { name: /Copiar (el )?enlace/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Crear mi (código|enlace)/ })).toBeVisible();
 });
 
 test('«Tu clase de prueba»: `prueba=1` en el código y sin la forma sin marco', async ({ page }) => {
@@ -626,6 +639,21 @@ test.describe('a 375 px', () => {
   });
 });
 
+for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
+  test(`la pantalla única a ${ancho}: sin desbordes ni escrituras (captura)`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: alto });
+    const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
+    await empezar(page);
+    await expect(page.getByRole('button', { name: 'Crear mi código' })).toBeVisible({ timeout: 30_000 });
+    // En el móvil la vista previa va en una hoja; en escritorio, al lado.
+    if (ancho > 1000) await expect(previa(page)).toBeVisible({ timeout: 45_000 });
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `test-results/capturas-rendimiento/widgets/una-pantalla-${ancho}.png`, fullPage: true, animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    expect(c.piezas.length + c.estilos.length + c.patches.length).toBe(0);
+  });
+}
+
 test.describe('capturas para el fundador (solo con CAPTURAS=<carpeta>; ANCHO=375 para el móvil)', () => {
   test.skip(!CAPTURAS, 'solo con CAPTURAS');
   // Esperan a que la vista previa (la página real de reservas, lenta en desarrollo) cargue antes de cada captura.
@@ -703,6 +731,8 @@ test('«Tu horario, tus clases» está en «Ajustar qué sale», ENCENDIDA en un
 test('en un código nuevo, lo que se publica al crear el código por id lleva la opción ENCENDIDA (es lo que su web leerá)', async ({ page }) => {
   const { c } = await montar(page, { direccion: 'pilatescentro.example.com' });
   await empezar(page);
+  expect(c.piezas).toHaveLength(0);
+  await crearCodigo(page);
   await expect.poll(() => c.piezas.length, { timeout: 30_000 }).toBeGreaterThan(0);
   expect(c.piezas[0]).toMatchObject({ widget: 'horario', config: { soloHorario: true } });
   const copiar = page.getByRole('button', { name: 'Copiar código' });

@@ -59,7 +59,7 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
             else setFotoRota(slot.claseFotoUrl ?? null);
           } : undefined} />
         <div className="tarjeta-lista__info">
-          <p className="tarjeta-lista__rotulo">{conNivel && slot.nivel !== 'TODOS' ? NIVEL[slot.nivel] : 'Clase'}</p>
+          <p className="tarjeta-lista__rotulo">{conNivel ? NIVEL[slot.nivel] : 'Clase'}</p>
           <h3>{slot.claseNombre}</h3>
           {nombre && (
             <p className="tarjeta-lista__instructora">

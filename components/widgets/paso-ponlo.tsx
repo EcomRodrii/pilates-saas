@@ -39,7 +39,7 @@ import type { MostrarToast } from '@/components/ui/toast';
 export function PasoPonlo({
   entrada, metodo, plataforma, receta, estudio, origen, copiado, desfase, estiloSinAplicar, estiloAplicado, onCopiado, onMetodo, cambiar,
   proximasClases, dominiosAutorizados, dominios, verDominios, showToast, preparando = false,
-  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo, soloCopiar = false, antesDeLosPasos,
+  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo, soloCopiar = false, antesDeLosPasos, onCrear,
 }: {
   entrada: EntradaIntegracion;
   metodo: MetodoIntegracion;
@@ -102,6 +102,8 @@ export function PasoPonlo({
   soloCopiar?: boolean;
   /** Con `soloCopiar`: la pregunta de con qué está hecha su web, dentro del pliegue. */
   antesDeLosPasos?: ReactNode;
+  /** Aún no tiene código por id: el botón lo crea (escribe) antes de ofrecer copiarlo. */
+  onCrear?: () => void;
 }) {
   const v2 = variante === 'v2';
   const w = entrada.widget;
@@ -350,12 +352,12 @@ export function PasoPonlo({
             {!soloCopiar && bloque}
             <button
               type="button"
-              onClick={() => void copiar()}
+              onClick={() => (onCrear ? onCrear() : void copiar())}
               disabled={preparando}
               className={cn(yaPegado ? btnSecondary : btnPrimary, 'min-h-12 w-full justify-center text-[14.5px] font-semibold [@media(pointer:fine)]:min-h-12')}
             >
               {preparando ? <Loader2 size={17} className="animate-spin" aria-hidden /> : recienCopiado === 'codigo' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
-              {preparando ? 'Preparando tu código…' : etiquetaCopiar}
+              {preparando ? 'Preparando tu código…' : onCrear ? (esEnlace ? 'Crear mi enlace' : 'Crear mi código') : etiquetaCopiar}
             </button>
             <p className="text-center text-[12px] text-muted-foreground">
               {copiado && !desfase ? `Lo copiaste aquí el ${fechaCorta(copiado.en)}.` : !copiado ? 'Aún no lo has copiado desde aquí.' : 'Lo que copiaste antes ya no es lo de ahora.'}

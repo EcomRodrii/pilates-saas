@@ -107,8 +107,7 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
       abrirPieza(id, 'como');
       return;
     }
-    // «Ir a las webs autorizadas»: la lista vive en «Ponlo en tu web», en «Para quien te hace la web».
-    s.prepararCodigo(id);
+    // «Ir a las webs autorizadas»: la lista vive junto al código, en «Para quien te hace la web».
     setVerDominios(true);
     abrirPieza(id, 'ponlo');
   }
