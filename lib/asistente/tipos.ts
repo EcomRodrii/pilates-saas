@@ -3,7 +3,6 @@
 // referencias (`ALUMNA_3`, `EQUIPO_1`), que el navegador pinta con el nombre que
 // le llega aparte (evento `referencias`).
 
-import type { Privacidad } from './privacidad.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { z } from 'zod';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -87,8 +86,6 @@ export interface ContextoHerramienta {
    *  redactado que salga hacia Anthropic se seudonimiza con la lista ENTERA, no con la persona
    *  que la recomendación dice tratar — su motivo puede nombrar a otra (A4 «la primera, X…»). */
   personas: readonly PersonaDelEstudio[];
-  /** Quien se opuso no entra, por su id, en lo que lee el modelo (lib/asistente/privacidad.ts). */
-  privacidad: Privacidad;
   plan: { decisiones: boolean };
   /** La conversación en curso (para atar las propuestas a ella). */
   conversacionId?: string | null;

@@ -4,7 +4,6 @@
 
 import { diaLargo } from './definiciones.ts';
 import { campo } from '../recorte.ts';
-import { marcarPersonasEnPregunta } from '../referencias.ts';
 import { horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import type { ContextoHerramienta, ResultadoHerramienta } from '../tipos.ts';
 import { exigir, sinVacios } from './comun.ts';
@@ -24,16 +23,13 @@ export async function eventosProximos(_input: Record<string, never>, ctx: Contex
     .gte('evento_fecha', ctx.ahora.toISOString())
     .order('evento_fecha', { ascending: true }).limit(10);
   const eventos = exigir(r.error ? null : ((r.data ?? []) as unknown as FilaEvento[]), 'eventos');
-  // Con alguien opuesto, el texto libre del evento no sale.
-  const textoLibre = ctx.privacidad.opuestas.size === 0;
   const filas = eventos.map(e => {
     const fecha = e.evento_fecha ? new Date(e.evento_fecha) : null;
     return sinVacios({
-      // Texto libre del estudio: puede nombrar a alguien.
-      evento: textoLibre ? marcarPersonasEnPregunta(campo(e.texto) || 'Evento', ctx.personas, ctx.refs).texto : 'Evento',
+      evento: campo(e.texto) || 'Evento',
       dia: fecha ? diaLargo(hoyEnEstudio(fecha)) : null,
       hora: fecha ? horaEstudio(fecha) : null,
-      lugar: textoLibre ? campo(e.evento_lugar) : null,
+      lugar: campo(e.evento_lugar),
       aforo: e.evento_aforo ?? null,
       alumnasApuntadas: e.post_evento_asistentes?.[0]?.count ?? 0,
     }, ['alumnasApuntadas']);

@@ -86,7 +86,7 @@ export async function actividadDelPeriodo(input: EntradaActividad, ctx: Contexto
         frente: p.frente, clasesDadas: anterior.nClases, ocupacion: pct(anterior.pct),
         diferenciaOcupacion: textoPuntos, alumnasQueVinieron: clientasAntes?.vinieron ?? null,
       } : null,
-      lasQueMasVienen: top.filter(c => !ctx.privacidad.opuestas.has(c.socioId)).map(c => ({ alumna: marca(c.ref), clases: c.clases })),
+      lasQueMasVienen: top.map(c => ({ alumna: marca(c.ref), clases: c.clases })),
     },
     bloques: [
       {

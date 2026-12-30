@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CONSULTAS_CERRADAS, leerPrivacidad, preguntaParaElModelo } from './privacidad.ts';
-import { eventosSinIA, TEXTO_CON_OPOSICION } from './sin-ia.ts';
+import { consultaLocal, CONSULTAS_LOCALES, leerPrivacidad, puedeLlamarAlModelo } from './privacidad.ts';
+import { eventosSinIA, textoSinIA } from './sin-ia.ts';
 import { tablaReferencias, type PersonaDelEstudio } from './referencias.ts';
-import { pagosPendientes } from './herramientas/dinero.ts';
+import { ejecutarHerramienta } from './herramientas/index.ts';
 import type { ContextoHerramienta } from './tipos.ts';
 import { oficialesDeBusqueda } from '../festivos/modulo.ts';
 
@@ -33,14 +33,14 @@ function baseFalsa(tablas: Record<string, unknown[]>) {
 }
 
 test('IA apagada: respuesta local, sin proveedor, sin consulta gastada y sin conversación', () => {
-  const ev = eventosSinIA([{ tipo: 'metricas', titulo: 'Tu estudio hoy', metricas: [] }], {}, 7);
+  const ev = eventosSinIA([{ tipo: 'metricas', titulo: 'Tu estudio hoy', metricas: [] }], {}, 7, 'x');
   assert.deepEqual(ev.map(e => e.t), ['inicio', 'texto', 'bloque', 'fin']);
   assert.deepEqual(ev.at(-1), { t: 'fin', unidades: 0, disponibles: 7, motivo: 'OK' });
   assert.equal((ev[0] as { conversacionId: string }).conversacionId, '');
   // La ruta sale por ahí ANTES de reservar, guardar o llamar.
   const ruta = leer('app/api/asistente/route.ts');
   const salida = ruta.indexOf('eventosSinIA(local.bloques');
-  assert.ok(salida > ruta.indexOf('if (!privacidad.conClientes)'));
+  assert.ok(salida > ruta.indexOf('if (!puedeLlamarAlModelo(privacidad))'));
   for (const despues of ['reservarConsulta(admin', 'crearConversacion(admin', 'clienteAnthropic()']) {
     assert.ok(salida < ruta.indexOf(despues), despues);
   }
@@ -57,45 +57,40 @@ test('IA apagada: respuesta local, sin proveedor, sin consulta gastada y sin con
   assert.match(leer('lib/migracion/analizador.ts'), /ctx\.sinIA \? null : await clasificarConIA/);
 });
 
-test('oposición: quien se opuso no entra por su id en lo que lee el modelo; la tarjeta y los totales sí', async () => {
-  const recibo = (id: string, socio: string, importe: number) => ({
-    id, socio_id: socio, studio_id: 'est-1', importe, estado: 'PENDIENTE', fecha_vencimiento: '2026-10-01',
-  });
-  const ctx: ContextoHerramienta = {
-    admin: baseFalsa({ recibos: [recibo('r1', 's-opuesta', 40), recibo('r2', 's-otra', 25)] }),
-    studioId: 'est-1', userId: 'u', rol: 'PROPIETARIO', ahora: new Date('2026-10-06T10:00:00Z'), hoy: '2026-10-06',
-    refs: tablaReferencias({}), personas: PERSONAS, plan: { decisiones: false },
-    privacidad: { conClientes: true, opuestas: new Set(['s-opuesta']) },
-  };
-  const r = await pagosPendientes({ orden: 'mayor_importe' }, ctx);
-  const modelo = r.paraModelo as { recibosSinCobrar: number; recibos: { alumna: string }[] };
-  const refOpuesta = `[${ctx.refs.socia('s-opuesta')}]`;
-  assert.equal(modelo.recibosSinCobrar, 2);
-  assert.equal(modelo.recibos.length, 1);
-  assert.ok(!JSON.stringify(modelo).includes(refOpuesta));
-  assert.equal((r.bloques[0] as { recibos: unknown[] }).recibos.length, 2);
-
-  assert.equal(await leerPrivacidad('est-1', { iaActiva: async () => true, opuestas: async () => { throw new Error('caída'); } }), null);
-  for (const f of ['clientas', 'informes', 'dinero']) assert.match(leer(`lib/asistente/herramientas/${f}.ts`), /ctx\.privacidad\.opuestas\.has\(/, f);
-  assert.match(leer('lib/asistente/acciones/servidor.ts'), /cierres\.map\(c => \(\{ \.\.\.c, motivo: null \}\)\)/);
-  assert.match(leer('app/api/asistente/route.ts'), /historial && privacidad\.opuestas\.size === 0 \? historial\.historial : \[\]/);
-});
-
-test('con alguien opuesto, ni apodo, ni DNI, ni mención indirecta salen: solo consultas de catálogo', () => {
+test('con alguien opuesto no se llama al modelo: ni apodo, ni DNI, ni indirecta, ni nombres configurados', () => {
   const p = { conClientes: true, opuestas: new Set(['s-opuesta']) };
+  assert.equal(puedeLlamarAlModelo(p), false);
+  assert.equal(puedeLlamarAlModelo({ conClientes: false, opuestas: new Set() }), false);
+  assert.equal(puedeLlamarAlModelo({ conClientes: true, opuestas: new Set() }), true);
+  // Ninguna frase libre se toma por una consulta conocida, y todas reciben la lista de las que valen.
   for (const libre of [
     '¿Qué le pasa a Pili?',                                    // apodo
     '¿Cuánto debe el 00000000T?',                              // DNI
     'La señora de la rodilla de los martes, ¿sigue igual?',    // mención indirecta
-    '¿Qué clases hay mañana? Es por la de la rodilla',         // catálogo con añadido
-  ]) assert.equal(preguntaParaElModelo(libre, p), null, libre);
-  // Sale el texto del catálogo, no lo tecleado.
-  assert.equal(preguntaParaElModelo('  que clases hay MAÑANA ', p), '¿Qué clases hay mañana?');
-  for (const c of CONSULTAS_CERRADAS) assert.ok(TEXTO_CON_OPOSICION.includes(c), c);
-  // Sin oposición, como siempre; con la IA apagada, nada.
-  assert.equal(preguntaParaElModelo('¿Qué le pasa a Pili?', { conClientes: true, opuestas: new Set() }), '¿Qué le pasa a Pili?');
-  assert.equal(preguntaParaElModelo(CONSULTAS_CERRADAS[0], { conClientes: false, opuestas: new Set() }), null);
-  const ruta = leer('app/api/asistente/route.ts');
-  assert.match(ruta, /marcarPersonasEnPregunta\(pregunta, personas, refs\)/);
-  assert.doesNotMatch(ruta.slice(ruta.indexOf('const marcada')), /cuerpo\.pregunta/);
+    '¿Qué clases hay mañana? Es por la de la rodilla',         // consulta conocida con añadido
+  ]) assert.equal(consultaLocal(libre), null, libre);
+  assert.equal(consultaLocal('  que clases hay MAÑANA ')?.herramienta, 'agenda_del_dia');
+  for (const c of CONSULTAS_LOCALES) assert.ok(textoSinIA(p, false).includes(c.texto), c.texto);
+});
+
+test('las consultas locales funcionan: la tarjeta lleva a todos y los totales no cambian', async () => {
+  const recibo = (id: string, socio: string) => ({
+    id, socio_id: socio, studio_id: 'est-1', importe: 25, estado: 'PENDIENTE', fecha_vencimiento: '2026-10-01',
+  });
+  const ctx: ContextoHerramienta = {
+    admin: baseFalsa({ recibos: [recibo('r1', 's-opuesta'), recibo('r2', 's-otra')] }),
+    studioId: 'est-1', userId: 'u', rol: 'PROPIETARIO', ahora: new Date('2026-10-06T10:00:00Z'), hoy: '2026-10-06',
+    refs: tablaReferencias({}), personas: PERSONAS, plan: { decisiones: false },
+  };
+  const consulta = consultaLocal('¿Qué pagos tengo pendientes?');
+  assert.ok(consulta);
+  const r = await ejecutarHerramienta(consulta.herramienta, consulta.entrada, ctx);
+  assert.equal(r.codigo, 'OK');
+  assert.equal((r.bloques[0] as { recibos: unknown[] }).recibos.length, 2);
+  // Todas las entradas del catálogo las acepta su herramienta.
+  for (const c of CONSULTAS_LOCALES) {
+    const salida = await ejecutarHerramienta(c.herramienta, c.entrada, ctx);
+    assert.ok(salida.codigo !== 'ENTRADA_INVALIDA' && salida.codigo !== 'DESCONOCIDA', c.texto);
+  }
+  assert.equal(await leerPrivacidad('est-1', { iaActiva: async () => true, opuestas: async () => { throw new Error('caída'); } }), null);
 });

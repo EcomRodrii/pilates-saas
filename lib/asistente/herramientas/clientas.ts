@@ -57,7 +57,7 @@ export async function alumnasSinVenir(input: EntradaSinVenir, ctx: ContextoHerra
     paraModelo: {
       // El criterio («más de 30 días…») está en el glosario del prompt.
       total: filas.length,
-      alumnas: primeras.filter(f => !ctx.privacidad.opuestas.has(f.id)).map(f => sinVacios({ alumna: marca(f.ref), dias: f.dias, estado: ETIQUETA_ESTADO[f.estado], nuncaHaVenido: !f.vino })),
+      alumnas: primeras.map(f => sinVacios({ alumna: marca(f.ref), dias: f.dias, estado: ETIQUETA_ESTADO[f.estado], nuncaHaVenido: !f.vino })),
     },
     bloques: [{
       tipo: 'alumnas',
@@ -80,7 +80,7 @@ export async function bonosPorCaducar(input: EntradaBonos, ctx: ContextoHerramie
   const conSocia = bonos.filter(b => b.socio_id)
     .sort((a, b) => a.fecha_fin.localeCompare(b.fecha_fin) || a.id.localeCompare(b.id));
   const primeros = conSocia.slice(0, MAX_FILAS).map(b => ({
-    id: b.id, socioId: b.socio_id!, ref: ctx.refs.socia(b.socio_id!), plan: (b.plan_id && plan.get(b.plan_id)) || 'Bono',
+    id: b.id, ref: ctx.refs.socia(b.socio_id!), plan: (b.plan_id && plan.get(b.plan_id)) || 'Bono',
     restantes: b.sesiones_restantes, caduca: diaLargo(b.fecha_fin.slice(0, 10)),
   }));
   return {
@@ -88,7 +88,7 @@ export async function bonosPorCaducar(input: EntradaBonos, ctx: ContextoHerramie
       entre: `hoy y el ${diaLargo(hasta)}`,
       total: conSocia.length,
       sesionesSinGastar: conSocia.reduce((n, b) => n + b.sesiones_restantes, 0),
-      bonos: primeros.filter(b => !ctx.privacidad.opuestas.has(b.socioId)).map(b => ({ alumna: marca(b.ref), plan: b.plan, sesionesQueLeQuedan: b.restantes, caduca: b.caduca })),
+      bonos: primeros.map(b => ({ alumna: marca(b.ref), plan: b.plan, sesionesQueLeQuedan: b.restantes, caduca: b.caduca })),
     },
     bloques: [{
       tipo: 'bonos',

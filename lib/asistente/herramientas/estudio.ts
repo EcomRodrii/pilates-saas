@@ -60,8 +60,7 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
       totalPorDecidir: estado.nDecidir,
       tentareLoTieneEnMarcha: estado.enMarcha.map(l => ({ que: l.texto, cuantas: l.n })),
       ...(estado.resuelto.length ? { resueltoHoy: estado.resuelto.map(l => ({ que: l.texto, cuantas: l.n })) } : {}),
-      // Texto libre guardado: con alguien opuesto no sale (la tarjeta del panel sí lo enseña).
-      ...(veredicto && ctx.privacidad.opuestas.size === 0 ? { mensajeDelDia: veredicto } : {}),
+      ...(veredicto ? { mensajeDelDia: veredicto } : {}),
     },
     bloques: [{
       tipo: 'revisar',
