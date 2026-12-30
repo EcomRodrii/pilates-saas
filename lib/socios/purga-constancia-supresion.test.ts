@@ -22,6 +22,8 @@ let fallaPurga = false;
 let fallaAnotar = false;
 let fallaLeerAnotado = false;
 let cerrada = false;
+let cliente: string | null = null;
+const listas: Pendiente[][] = [];
 const hechos: string[] = [];
 
 const responder = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json' } });
@@ -46,6 +48,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
     if (fallaAnotar) return fallo();
     const cambio = JSON.parse(String(init.body));
     pendientes = cambio.terceros_pendientes;
+    listas.push(pendientes);
     fila = { ...fila, ...cambio };
     hechos.push(pendientes.some(p => p.tercero === 'constancia_envios') ? 'anotada' : 'limpia');
     return responder([{ socio_id: 'socia-1' }]);
@@ -61,7 +64,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
     return uno([solicitud()]);
   }
   if (tabla === 'studios') return uno(url.searchParams.get('exigir_doble_factor') ? [] : [{ id: ESTUDIO, nombre: 'Estudio de prueba' }]);
-  if (tabla === 'socios') return uno(url.searchParams.get('stripe_customer_id') ? [] : [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: suprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: null }]);
+  if (tabla === 'socios') return uno(url.searchParams.get('stripe_customer_id') ? [] : [{ id: 'socia-1', studio_id: ESTUDIO, borrado_en: suprimida ? '2027-01-01T00:00:00Z' : null, auth_user_id: null, stripe_customer_id: suprimida ? null : cliente }]);
   return uno([]);
 }) as typeof fetch;
 
@@ -74,7 +77,7 @@ const peticion = (cuerpo: unknown) => new NextRequest('http://x/api', { method: 
 const eliminar = async () => { const r = await POST(peticion({ socioId: 'socia-1' })); return { status: r.status, cuerpo: await r.json() }; };
 const resolver = async () => (await PATCH(peticion({ id: 'sol-1', accion: 'resolver' }))).status;
 const constancia = () => pendientes.filter(p => p.tercero === 'constancia_envios').length;
-function reiniciar() { pendientes = []; fila = {}; suprimida = false; fallaPurga = false; fallaAnotar = false; fallaLeerAnotado = false; cerrada = false; hechos.length = 0; }
+function reiniciar() { pendientes = []; fila = {}; suprimida = false; fallaPurga = false; fallaAnotar = false; fallaLeerAnotado = false; cerrada = false; cliente = null; listas.length = 0; hechos.length = 0; }
 
 test('purga fallida: queda anotada, no es completa, no se cierra; al reintentar se cierra', async () => {
   reiniciar(); fallaPurga = true;
@@ -135,4 +138,20 @@ test('barrido: con el borrado roto sigue pendiente; al confirmarse quita solo la
   assert.deepEqual(await reintentarPurgasConstancia(admin), { cerradas: 1, siguen: 0 });
   assert.deepEqual(pendientes, [{ tercero: 'stripe_customer', ref: 'cus_x' }]);
   assert.deepEqual(await reintentarPurgasConstancia(admin), { cerradas: 0, siguen: 0 });
+});
+
+test('sin anotación y con la purga rota, la solicitud tampoco se cierra', async () => {
+  reiniciar(); fallaPurga = true; fallaAnotar = true;
+  await eliminar();
+  assert.deepEqual(pendientes, []);
+  assert.equal(await resolver(), 409);
+  assert.equal(cerrada, false);
+});
+
+test('el primer apunte lleva también sus terceros: otra petición no los pierde', async () => {
+  reiniciar(); cliente = 'cus_prueba';
+  delete process.env.STRIPE_SECRET_KEY;
+  await eliminar();
+  assert.deepEqual(listas[0].map(p => p.tercero), ['stripe_customer', 'constancia_envios']);
+  assert.deepEqual(pendientes.map(p => p.ref), ['cus_prueba']);
 });
