@@ -16,6 +16,8 @@ import Link from 'next/link';
 import { CalendarClock, Pause, Search, Settings2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { FijasPorClienteMovil } from '@/components/calendario/horario-movil';
 import { IconoAviso } from '@/lib/iconos';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { FichaPlazaFija } from '@/components/socios/ficha-plaza-fija';
@@ -56,6 +58,7 @@ export function ClasesFijasPorAlumna({ puedeGestionar, onToast }: {
   // La hora entra por estado, como en la ficha (ficha-plaza-fija.tsx): la lógica
   // pura la recibe inyectada y no hay `Date.now()` al pintar.
   const [ahoraMs, setAhoraMs] = useState(0);
+  const movil = usePanelMovil();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Reloj: sincroniza con el paso del TIEMPO, un sistema externo.
     setAhoraMs(Date.now());
@@ -80,6 +83,16 @@ export function ClasesFijasPorAlumna({ puedeGestionar, onToast }: {
   const nAvisos = todas.reduce((n, a) => n + a.avisos, 0);
   const salaDe = (id: string) => salas.find(s => s.id === id)?.nombre ?? 'Sala';
   const tipoDe = (id: string | null) => (id ? tiposClase.find(t => t.id === id)?.nombre ?? null : null);
+
+  if (movil) {
+    if (!ahoraMs) return null;
+    return (
+      <FijasPorClienteMovil
+        todas={todas} visibles={visibles} nClases={nClases} nAvisos={nAvisos} texto={texto} onTexto={setTexto} estado={estado} onEstado={setEstado} filtros={FILTROS}
+        dia={dia} onDia={setDia} dias={DIAS} tipoDe={tipoDe} salaDe={salaDe} estadoTexto={e => CHAPA[e].texto} fecha={fechaCorta} puedeGestionar={puedeGestionar} onToast={onToast}
+      />
+    );
+  }
 
   if (ahoraMs && todas.length === 0) {
     return (

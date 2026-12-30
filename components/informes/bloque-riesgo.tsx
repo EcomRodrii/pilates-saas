@@ -4,6 +4,9 @@
 // Bonsai). Sin regla nueva: las dos listas de lib/informes/riesgo.ts son los
 // filtros de Clientas, y cada una enlaza al suyo con la lista entera.
 
+import { ParteMovil } from './informes-movil';
+import { Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import Link from 'next/link';
 import { haceCuanto } from '@/lib/clientas/textos';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -24,6 +27,7 @@ export function BloqueRiesgo({ riesgo, hoy, nombreDe }: {
   nombreDe: (socioId: string) => string;
 }) {
   const claseBloque = useClaseBloque();
+  const movil = usePanelMovil();
   return (
     <section aria-labelledby="informe-riesgo" className={`space-y-4 ${claseBloque}`} data-testid="informe-riesgo">
       <CabeceraBloque id="informe-riesgo" titulo="Clientes en riesgo">
@@ -49,7 +53,7 @@ export function BloqueRiesgo({ riesgo, hoy, nombreDe }: {
           />
           <Lista
             testId="informe-riesgo-sin-venir"
-            titulo={`Activas que llevan más de ${DIAS_SIN_VENIR} días sin venir`}
+            titulo={movil ? `Más de ${DIAS_SIN_VENIR} días sin venir` : `Activas que llevan más de ${DIAS_SIN_VENIR} días sin venir`}
             explicacion="Pueden reservar, pero no vienen. La que más tiempo lleva, primero."
             vacio={`Todas las activas han venido en los últimos ${DIAS_SIN_VENIR} días.`}
             clientas={riesgo.activasSinVenir}
@@ -74,6 +78,19 @@ function Lista({ testId, titulo, explicacion, vacio, clientas, href, detalle, no
   nombreDe: (socioId: string) => string;
 }) {
   const vistas = clientas.slice(0, MAXIMO);
+  const movil = usePanelMovil();
+  if (movil) {
+    return (
+      <ParteMovil titulo={titulo} n={clientas.length} explicacion={explicacion} data-testid={testId}>
+        {clientas.length === 0 ? <p className="mv-nota">{vacio}</p> : (
+          <Tarjeta rayas>
+            {vistas.map((c) => <Renglon key={c.socioId} href={`/clientas/${c.socioId}`} texto={nombreDe(c.socioId)} nota={detalle(c)} />)}
+            <Renglon href={href} texto={clientas.length > MAXIMO ? `Ver las ${clientas.length} en Clientes` : 'Verlas en Clientes'} />
+          </Tarjeta>
+        )}
+      </ParteMovil>
+    );
+  }
   return (
     <div data-testid={testId}>
       <h3 className="flex items-baseline gap-2 text-[13.5px] font-semibold text-foreground">

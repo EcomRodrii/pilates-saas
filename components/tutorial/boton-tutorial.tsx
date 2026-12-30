@@ -29,31 +29,16 @@ export function BotonTutorial({ ruta, abrirSolo = true }: {
    */
   abrirSolo?: boolean;
 }) {
-  const pathname = usePathname();
-  const tutorial = useTutorial();
-  const clave = ruta ?? pathname;
-  const t = tutorialDePantalla(clave);
-  const pedir = tutorial?.pedirAbrirSolo;
-  const presente = tutorial?.presente;
-  const visible = !!t && !!tutorial && !tutorial.visitaActiva;
+  const t = useTutorialDePantalla(abrirSolo, ruta);
   const panelNuevo = usePanelNuevo();
-
-  useEffect(() => {
-    if (t && presente && visible) return presente(t.ruta);
-  }, [t?.ruta, presente, visible]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    if (t && pedir && abrirSolo) pedir(t.ruta);
-  }, [t?.ruta, pedir, abrirSolo]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!t || !tutorial || !visible) return null;
+  if (!t) return null;
   const nombre = ayudaDePantalla(t.ruta)?.titulo ?? 'esta pantalla';
   if (panelNuevo) {
     // Panel nuevo: a la vista y con nombre, como el «Cómo funciona» de Bonsai; el mismo tutorial.
     return (
       <button
         type="button"
-        onClick={() => tutorial.abrir(t.ruta)}
+        onClick={t.abrir}
         aria-label={`Enséñame «${nombre}» paso a paso`}
         title={`Enséñame «${nombre}» paso a paso`}
         data-testid="boton-tutorial"
@@ -68,7 +53,7 @@ export function BotonTutorial({ ruta, abrirSolo = true }: {
   return (
     <button
       type="button"
-      onClick={() => tutorial.abrir(t.ruta)}
+      onClick={t.abrir}
       aria-label={`Enséñame «${nombre}» paso a paso`}
       title={`Enséñame «${nombre}» paso a paso`}
       data-testid="boton-tutorial"
@@ -78,4 +63,25 @@ export function BotonTutorial({ ruta, abrirSolo = true }: {
       <CircleHelp size={16} aria-hidden />
     </button>
   );
+}
+
+/** El tutorial de la pantalla, para quien lo ponga en otro sitio (en el teléfono, dentro de «Más»). `null` si no hay. */
+export function useTutorialDePantalla(abrirSolo = true, ruta?: string): { ruta: string; abrir: () => void } | null {
+  const pathname = usePathname();
+  const tutorial = useTutorial();
+  const clave = ruta ?? pathname;
+  const t = tutorialDePantalla(clave);
+  const pedir = tutorial?.pedirAbrirSolo;
+  const presente = tutorial?.presente;
+  const visible = !!t && !!tutorial && !tutorial.visitaActiva;
+
+  useEffect(() => {
+    if (t && presente && visible) return presente(t.ruta);
+  }, [t?.ruta, presente, visible]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (t && pedir && abrirSolo) pedir(t.ruta);
+  }, [t?.ruta, pedir, abrirSolo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return t && tutorial && visible ? { ruta: t.ruta, abrir: () => tutorial.abrir(t.ruta) } : null;
 }

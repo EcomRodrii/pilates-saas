@@ -16,6 +16,7 @@ import { fechaCorta } from '@/lib/clientas/textos';
 import { hoyEnEstudio } from '@/lib/utils';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { CabeceraTarjeta } from '@/components/dashboard/vivo';
+import { Seccion, Tarjeta } from '@/components/movil/piezas';
 import { MenuRecibo } from './menu-recibo';
 import type { AccionesRecibo } from './use-acciones-recibo';
 import type { DatosCobros } from './use-datos-cobros';
@@ -28,9 +29,30 @@ export function textoEnElBanco(r: Recibo, hoy: string): string {
 }
 
 /** `nueva`: con la forma de las tarjetas del panel nuevo; las filas y sus botones son los mismos. */
-export function EnElBanco({ recibos, datos, acciones, nueva = false }: { recibos: Recibo[]; datos: DatosCobros; acciones: AccionesRecibo; nueva?: boolean }) {
+export function EnElBanco({ recibos, datos, acciones, nueva = false, movil = false }: { movil?: boolean; recibos: Recibo[]; datos: DatosCobros; acciones: AccionesRecibo; nueva?: boolean }) {
   if (recibos.length === 0) return null;
   const total = aCentimos(recibos.reduce((t, r) => t + importeEnCurso(r), 0));
+  if (movil) {
+    return (
+      <>
+        <Seccion titulo="En el banco" n={recibos.length} />
+        <Tarjeta etiqueta="En el banco">
+          {recibos.map(r => (
+            <div key={r.id} data-recibo={r.id}>
+              <MenuRecibo
+                recibo={r} datos={datos} acciones={acciones} titulo={`${datos.nombreDe(r.socioId)} · ${r.concepto}`}
+                fila={{
+                  lee: `${datos.nombreDe(r.socioId)}, ${formatEuro(r.importe)}, ${textoEnElBanco(r, datos.hoy)}`,
+                  contenido: <><span data-centro><b>{datos.nombreDe(r.socioId)}</b><small>{r.concepto} · {textoEnElBanco(r, datos.hoy)}</small></span><span data-valor="fuerte"><CifraPrivada inline>{formatEuro(r.importe)}</CifraPrivada></span></>,
+                }}
+              />
+            </div>
+          ))}
+        </Tarjeta>
+        <p className="mv-nota">Suman <CifraPrivada inline>{formatEuro(total)}</CifraPrivada>. Todavía no es deuda: el banco no ha confirmado nada.</p>
+      </>
+    );
+  }
   return (
     <section aria-label="En el banco" className={nueva ? 'rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5' : 'rounded-2xl border border-border bg-card p-4'}>
       {nueva ? (

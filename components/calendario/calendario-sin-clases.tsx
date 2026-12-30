@@ -20,6 +20,8 @@
 
 import Link from 'next/link';
 import { CalendarPlus, Upload } from 'lucide-react';
+import { Boton, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { FaltanParaProgramar } from '@/components/guia/ayuda-del-paso';
 
 /** 'HH:MM:SS' o 'HH:MM' → 'HH:MM'; lo que no lo sea, `null`. */
@@ -35,6 +37,31 @@ export function CalendarioSinClases({ puedeCrear, hayTiposDeClase, puedeCrearTip
   /** El vacío del alta nueva, con la franja de su horario (`studios.hora_apertura/hora_cierre`). */
   altaNueva?: { apertura: string | null | undefined; cierre: string | null | undefined } | null;
 }) {
+  const movil = usePanelMovil();
+  if (movil) {
+    const desde = hora(altaNueva?.apertura);
+    const hasta = hora(altaNueva?.cierre);
+    const puedeEmpezar = !!altaNueva || hayTiposDeClase || puedeCrearTipos;
+    return (
+      <div data-testid="calendario-sin-clases" data-alta-nueva={altaNueva && puedeCrear ? '' : undefined}>
+        <Vacio titulo={puedeCrear ? 'Crea tu primera clase' : 'Tu horario todavía está vacío'}>
+          {puedeCrear ? 'En cuanto haya clases aquí, tus clientes podrán reservarlas desde su app.' : 'Cuando haya clases programadas aparecerán aquí.'}
+          {puedeCrear && desde && hasta && <><br />Tu horario: de {desde} a {hasta}.</>}
+        </Vacio>
+        {puedeCrear && (
+          <>
+            <div className="mv-adapta"><FaltanParaProgramar /></div>
+            <div className="mv-botones mv-hueco">
+              {puedeEmpezar
+                ? <Boton tono="negro" onClick={onCrearClase}>Crear mi primera clase</Boton>
+                : <Link href="/configuracion?tab=clases&abrir=tipos-de-clase" className="mv-boton" data-tono="negro">Primero, crea tus tipos de clase</Link>}
+              <Link href="/calendario/importar" className="mv-boton">Importar mi horario (Excel)</Link>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
   if (altaNueva && puedeCrear) {
     const desde = hora(altaNueva.apertura);
     const hasta = hora(altaNueva.cierre);

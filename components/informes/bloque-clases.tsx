@@ -10,13 +10,15 @@
 // · Asistentes del margen (`lib/decision/margen-clase.ts`, que también usa el
 //   Rendimiento y no se toca): vinieron + sin pasar lista, sin las faltas.
 
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn, fechaLargaEstudio, horaEstudio } from '@/lib/utils';
 import type { ClasesDelTramo, SesionDelInforme, TipoDelInforme } from '@/lib/informes/clases';
 import type { MargenSesion } from '@/lib/decision/margen-clase';
 import { CabeceraBloque, conSigno, Euros, frenteA, tonoDiferencia } from './piezas';
 import { useClaseBloque } from './piezas';
+import { Tarjeta, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 export interface NombresClases {
   tipo: (id: string) => string | undefined;
@@ -64,6 +66,46 @@ export function BloqueClases({ clases, anterior, comparacion, margenes, nombres 
   const hayMargenSinTarifa = clases.sesiones.some(s => margenes.get(s.sesionId)?.margen == null);
 
   const claseBloque = useClaseBloque();
+  const movil = usePanelMovil();
+  if (movil) {
+    return (
+      <section aria-labelledby="informe-clases">
+        <CabeceraBloque id="informe-clases" titulo="Por tipo de clase">
+          Las clases ya empezadas del periodo. Ocupación: plazas reservadas sobre el aforo, vinieran o no (una falta también ocupó la plaza).
+          Abre un tipo para verlo por franja, y una franja para ver cada clase con su margen. La diferencia: cuántos puntos sube o baja la ocupación {frenteA(comparacion ?? 'el periodo anterior')}.
+          {' '}Margen: lo que dejaron sus asistentes menos el coste del instructor (sin la sala). Asistentes son las que vinieron y las que tenían plaza sin pasar lista; las que no se presentaron no cuentan.
+          {hayMargenSinTarifa && ' Las clases de un instructor sin tarifa no tienen margen: no se inventa un coste (*).'}
+        </CabeceraBloque>
+        {clases.nClases === 0 ? <Vacio titulo="Sin clases">No hay clases ya empezadas en este periodo.</Vacio> : (
+          <Tarjeta rayas data-testid="informe-tabla-clases">
+            {clases.tipos.map((t) => {
+              const abierto = tiposAbiertos.has(t.tipoClaseId);
+              const antes = anteriorPorTipo.get(t.tipoClaseId);
+              const puntos = antes && t.pct != null && antes.pct != null ? t.pct - antes.pct : null;
+              return (
+                <Fragment key={t.tipoClaseId}>
+                  <NivelMovil
+                    nivel={1} abierto={abierto} alPulsar={() => alternar(setTiposAbiertos, t.tipoClaseId)} texto={nombres.tipo(t.tipoClaseId) ?? 'Tipo de clase borrado'}
+                    de={t} puntos={puntos} margen={<CeldaMargen sesiones={t.franjas.flatMap((f) => f.sesiones)} margenes={margenes} />}
+                  />
+                  {abierto && t.franjas.map((f) => {
+                    const clave = `${t.tipoClaseId}|${f.clave}`;
+                    const fAbierta = franjasAbiertas.has(clave);
+                    return (
+                      <Fragment key={clave}>
+                        <NivelMovil nivel={2} abierto={fAbierta} alPulsar={() => alternar(setFranjasAbiertas, clave)} texto={f.texto} de={f} puntos={null} margen={<CeldaMargen sesiones={f.sesiones} margenes={margenes} />} />
+                        {fAbierta && f.sesiones.map((s) => <SesionMovil key={s.sesionId} sesion={s} m={margenes.get(s.sesionId)} instructora={nombres.instructora(s.instructorId)} />)}
+                      </Fragment>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+          </Tarjeta>
+        )}
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="informe-clases" className={`space-y-3 ${claseBloque}`}>
       <CabeceraBloque id="informe-clases" titulo="Clases">
@@ -107,6 +149,34 @@ export function BloqueClases({ clases, anterior, comparacion, margenes, nombres 
         {hayMargenSinTarifa && ' Las clases de un instructor sin tarifa no tienen margen: no se inventa un coste (*).'}
       </p>
     </section>
+  );
+}
+
+/** Un tipo de clase o una de sus franjas, en el teléfono: la ocupación a la derecha y lo demás debajo del nombre. */
+function NivelMovil({ nivel, abierto, alPulsar, texto, de, puntos, margen }: {
+  nivel: 1 | 2; abierto: boolean; alPulsar: () => void; texto: string; de: { nClases: number; ocupadas: number; aforo: number; pct: number | null }; puntos: number | null; margen: ReactNode;
+}) {
+  return (
+    <button type="button" className="mv-nivel" data-nivel={nivel} aria-expanded={abierto} onClick={alPulsar}>
+      <ChevronRight size={18} aria-hidden />
+      <span><b>{texto}</b><small>{de.nClases} {de.nClases === 1 ? 'clase' : 'clases'} · {de.ocupadas} de {de.aforo} plazas</small><small>Margen {margen}</small></span>
+      <span><strong>{pct(de.pct)}</strong>{puntos != null && <small className={tonoDiferencia(puntos)}>{conSigno(puntos, ' puntos')}</small>}</span>
+    </button>
+  );
+}
+function SesionMovil({ sesion: s, m, instructora }: { sesion: SesionDelInforme; m: MargenSesion | undefined; instructora: string | undefined }) {
+  const datos: [string, ReactNode][] = [
+    ['Asistentes', m?.asistentes ?? '—'],
+    ['Ingreso', m ? <Euros n={m.ingresoImputado} /> : '—'],
+    ['Coste', m?.costeInstructora == null ? 'Sin tarifa' : <Euros n={m.costeInstructora} />],
+    ['Margen', m?.margen == null ? '—' : <b className={m.margen < 0 ? 'text-destructive' : undefined}><Euros n={m.margen} /></b>],
+    ['Equilibrio', m?.breakEvenAsistentes == null ? '—' : `${m.breakEvenAsistentes} ${m.breakEvenAsistentes === 1 ? 'cliente' : 'clientes'}`],
+  ];
+  return (
+    <div className="mv-sesion">
+      <b>{fechaLargaEstudio(s.inicio)} · {horaEstudio(s.inicio)}</b><small>{instructora ?? '—'}</small>
+      <dl>{datos.map(([que, valor]) => <div key={que}><dt>{que}</dt><dd>{valor}</dd></div>)}</dl>
+    </div>
   );
 }
 

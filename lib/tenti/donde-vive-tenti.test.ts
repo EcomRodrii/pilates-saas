@@ -199,7 +199,8 @@ const CON_TENTI: Record<string, { usos: number; motivo: string }> = {
   'app/(dashboard)/clientas/importar/page.tsx': { usos: 1, motivo: 'el enlace a la migración automática: lleva la marca de su destino' },
   // Los tres botones que llaman de verdad a un modelo (lib/ai/*).
   'components/calendario/adaptaciones-clase.tsx': { usos: 1, motivo: '«Preparar clase con IA»' },
-  'components/socios/ficha-salud.tsx': { usos: 1, motivo: '«Adaptar ejercicios con IA»' },
+  // 2 en el código, 1 en pantalla: el mismo botón en la forma del ordenador o en la del teléfono, nunca las dos.
+  'components/socios/ficha-salud.tsx': { usos: 2, motivo: '«Adaptar ejercicios con IA»' },
   'components/socios/modal-nota-voz.tsx': { usos: 1, motivo: '«Estructurar con IA», del piloto de la nota de voz' },
   // El veredicto del día, en lugar del anillo (fundador, 5-oct): el motivo del
   // veto («la IA que te habla») se cae con el asistente; el de dinero no

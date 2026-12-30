@@ -6,6 +6,8 @@ import { Receipt } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { cn, formatEuro } from '@/lib/utils';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
+import { Fila, Mosaico, Seccion, Sello, type Tono } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import type { EstadoRecibo } from '@/lib/types';
 
 // Resumen de ventas recientes pedido por el fundador junto al toast+sonido de
@@ -41,12 +43,15 @@ const BADGE: Record<EstadoRecibo, { bg: string; text: string; label: string }> =
 // existe. Igual con «En curso», que se pintaba con `--brand` sobre un tinte
 // de `--info`: cada fila usa el MISMO token para el tinte y para la tinta.
 
+const TONO: Record<EstadoRecibo, Tono | undefined> = { COBRADO: 'verde', PENDIENTE: 'amarillo', DEVUELTO: 'rosa', EN_CURSO: 'azul', FALLIDO: 'rosa', ANULADO: undefined };
+
 function fecha(iso: string) {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 }
 
 export function VentasRecientes() {
   const { recibos, socios } = useStudio();
+  const movil = usePanelMovil();
 
   const ventas = useMemo(() => {
     return [...recibos]
@@ -62,6 +67,7 @@ export function VentasRecientes() {
         const socio = socios.find(s => s.id === r.socioId);
         return {
           id: r.id,
+          socioId: r.socioId,
           concepto: r.concepto,
           importe: r.importe,
           estado: r.estado,
@@ -72,6 +78,16 @@ export function VentasRecientes() {
   }, [recibos, socios]);
 
   if (ventas.length === 0) return null;
+
+  if (movil) return (
+    <>
+      <Seccion titulo="Ventas recientes"><Link href="/cobros?tab=cobrado">Ver todo</Link></Seccion>
+      {ventas.map(v => (
+        <Fila key={v.id} href={`/clientas/${v.socioId}`} mosaico={<Mosaico nombre={v.socia} />} titulo={v.socia} datos={[v.concepto, fecha(v.fecha), <Sello key="e" tono={TONO[v.estado]}>{BADGE[v.estado].label}</Sello>]}
+          derecha={<span className="mv-importe"><CifraPrivada inline>{formatEuro(v.importe)}</CifraPrivada></span>} />
+      ))}
+    </>
+  );
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">

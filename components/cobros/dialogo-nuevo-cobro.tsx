@@ -50,7 +50,7 @@ export function DialogoNuevoCobro({ abierto, onCerrar, avisos, socioId }: {
   const [ocupado, setOcupado] = useState(false);
   return (
     <Dialog open={abierto} onOpenChange={o => { if (!o && !ocupado) onCerrar(); }}>
-      <DialogContent className="max-w-md" data-testid="dialogo-nuevo-cobro">
+      <DialogContent className="max-w-md" data-pm-hoja data-testid="dialogo-nuevo-cobro">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-foreground">Nuevo cobro</DialogTitle>
         </DialogHeader>

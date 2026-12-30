@@ -5,6 +5,7 @@ import * as React from "react"
 import { AyudaDePantalla } from "@/components/ayuda/AyudaDePantalla"
 import { BotonTutorial } from "@/components/tutorial/boton-tutorial"
 import { BotonAmpliar } from "@/components/layout/boton-ampliar"
+import { AtrasDeLaCabecera, TituloDeLaCabecera } from "@/components/layout/cabecera-movil"
 import { IconoSeccion } from "@/components/dashboard/icono-seccion"
 import { cn } from "@/lib/utils"
 
@@ -25,6 +26,7 @@ function PageHeader({
   back,
   badge,
   tutorialAbreSolo = true,
+  cuentas,
   className,
   ...props
 }: React.ComponentProps<"header"> & {
@@ -43,6 +45,8 @@ function PageHeader({
   badge?: React.ReactNode
   /** `false`: su tutorial no se abre solo (la pantalla aún no tiene lo que enseña). Ver `BotonTutorial`. */
   tutorialAbreSolo?: boolean
+  /** Cuántas hay pendientes en cada vista (por su dirección en `lib/nav-submenus.ts`), para el menú del título en el teléfono. */
+  cuentas?: Readonly<Record<string, number>>
 }) {
   return (
     <header
@@ -83,6 +87,7 @@ function PageHeader({
             <ArrowLeftIcon className="size-4" aria-hidden="true" />
           </Link>
         )}
+        {!back && <AtrasDeLaCabecera />}
         {/* El icono de color de la sección (panel nuevo): solo en la pantalla
             principal de cada sección; con el interruptor apagado no pinta nada. */}
         {!back && <span data-slot="page-header-icono" className="mt-0.5 hidden sm:block sm:empty:hidden"><IconoSeccion /></span>}
@@ -100,7 +105,7 @@ function PageHeader({
               // sobre negro. Preexistente, se ve al revisar contraste.
               className="text-2xl leading-tight font-bold text-balance text-foreground"
             >
-              {title}
+              <TituloDeLaCabecera cuentas={cuentas}>{title}</TituloDeLaCabecera>
             </h1>
             {/* El (i) de "qué es esta pantalla". No lleva prop: se resuelve por
                 la ruta contra lib/ayuda/pantallas.ts, así que una pantalla

@@ -77,7 +77,7 @@ function Contenido({ datos }: { datos: CobrosNegocio }) {
 
       {que === 'deben' ? (
         datos.deudas.length === 0 ? <Vacio titulo="Nadie te debe nada" /> : (
-          <Seccion titulo={formatEuroCorto(datos.teDeben)} etiqueta="Quién te debe" contador={datos.deudas.length} plana>
+          <Seccion titulo={formatEuroCorto(datos.teDeben)} etiqueta="Quién te debe" contador={datos.deudas.length} plana dinero>
             {datos.deudas.map((d) => (
               <li key={d.clave}>
                 <button type="button" className="gm-fila gm-fila-boton" onClick={() => setDeuda(d)}>

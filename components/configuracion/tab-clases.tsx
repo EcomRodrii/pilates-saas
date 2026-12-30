@@ -36,7 +36,9 @@ import {
 } from '@/lib/configuracion/tipo-clase-form';
 import type { PlanTarifa, TipoClase } from '@/lib/types';
 import { cn, fechaCortaEstudio, uid } from '@/lib/utils';
-import { AlertTriangle, Archive, ChevronDown, Copy, GripVertical, Pencil, Plus, Ticket, Trash2, Undo2, Video } from 'lucide-react';
+import { AlertTriangle, Archive, ChevronDown, Copy, GripVertical, Pencil, Plus, Ticket, Trash2, Undo2, Video, MoreHorizontal } from 'lucide-react';
+import { HojaAcciones } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useTutorial } from '@/lib/tutorial-context';
 import { EJEMPLOS } from '@/lib/ayuda/ejemplos';
 
@@ -117,6 +119,8 @@ function FilaTipoClase({
   const plazas = plazasSiPropias(String(tc.aforoPorDefecto ?? ''));
   if (plazas) meta.push(plazas);
 
+  const movil = usePanelMovil();
+  const [mas, setMas] = useState(false);
   const accion = 'flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs max-md:min-h-11 max-md:px-3 max-md:text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
   return (
@@ -129,6 +133,7 @@ function FilaTipoClase({
         conAsa
           ? 'grid-cols-[auto_auto_minmax(0,1fr)] @2xl/config:grid-cols-[auto_auto_minmax(0,1fr)_auto]'
           : 'grid-cols-[auto_minmax(0,1fr)] @2xl/config:grid-cols-[auto_minmax(0,1fr)_auto]',
+        movil && 'mv-fila-orden',
         isDragging && 'z-10 rounded-xl shadow-lg ring-1 ring-border',
       )}
     >
@@ -167,7 +172,7 @@ function FilaTipoClase({
       </div>
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
-          <span className="truncate">{tc.nombre}</span>
+          {movil ? <button type="button" className="mv-toda-la-fila" aria-label={`Editar ${tc.nombre}`} onClick={onEditar}>{tc.nombre}</button> : <span className="truncate">{tc.nombre}</span>}
           {tc.esOnline && (
             <Video size={12} className="shrink-0 text-muted-foreground" aria-label="Clase online" />
           )}
@@ -203,7 +208,20 @@ function FilaTipoClase({
         </div>
       </div>
 
-      <div className={cn(
+      {movil ? (
+        <>
+          <button type="button" className="mv-mas" aria-label={`Más acciones de ${tc.nombre}`} aria-haspopup="dialog" onClick={() => setMas(true)}><MoreHorizontal size={22} aria-hidden /></button>
+          <HojaAcciones
+            abierta={mas} titulo={tc.nombre} alCerrar={() => setMas(false)}
+            acciones={[
+              { texto: 'Editar', icono: Pencil, alElegir: onEditar },
+              { texto: 'Duplicar', icono: Copy, alElegir: onDuplicar },
+              { texto: 'Archivar', icono: Archive, alElegir: onArchivar },
+              ...(onEliminar ? [{ texto: 'Eliminar', icono: Trash2, peligro: true, alElegir: onEliminar }] : []),
+            ]}
+          />
+        </>
+      ) : <div className={cn(
         '-mx-1 flex flex-wrap items-center gap-0.5 border-t border-border/60 pt-1.5 @2xl/config:col-span-1 @2xl/config:mx-0 @2xl/config:-mt-1 @2xl/config:border-t-0 @2xl/config:pt-0',
         conAsa ? 'col-span-3' : 'col-span-2',
       )}>
@@ -230,7 +248,7 @@ function FilaTipoClase({
             Eliminar
           </button>
         )}
-      </div>
+      </div>}
     </li>
   );
 }
