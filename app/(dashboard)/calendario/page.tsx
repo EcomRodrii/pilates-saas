@@ -742,10 +742,15 @@ export default function Calendario() {
   // `&editar=1` se lee AQUÍ, junto a `sesion`: con las clases ya cargadas, el efecto de abajo limpia la URL en el
   // mismo commit y quien la leyera después no encontraría nada.
   const editarPendiente = useRef(false);
+  /** `&cancelar=serie` (esta y las siguientes) o `&cancelar=toda`: abre su confirmación, igual que «⋯». */
+  // La intención va atada a LA clase del enlace: nunca vale para otra.
+  const cancelarPendiente = useRef<{ sesion: string; alcance: 'serie' | 'toda' } | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     saltoPendiente.current = q.get('sesion');
     editarPendiente.current = q.get('editar') === '1';
+    const alcance = q.get('cancelar'), sesion = q.get('sesion');
+    cancelarPendiente.current = sesion && (alcance === 'serie' || alcance === 'toda') ? { sesion, alcance } : null;
   }, []);
   useEffect(() => {
     const id = saltoPendiente.current;
@@ -1511,6 +1516,24 @@ export default function Calendario() {
     r => idsACancelar.has(r.sesionId) && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA'),
   );
   const apuntadasACancelar = reservasACancelar.length;
+
+  // Desde la clase de Manager: solo abre la confirmación de siempre; no cancela nada sin que se confirme.
+  useEffect(() => {
+    const p = cancelarPendiente.current;
+    if (!p) return;
+    // Se ha elegido otra clase (la que el mostrador abre sola no cuenta): la intención se pierde.
+    if (sesionId && sesionId !== p.sesion && !abiertaSola) { cancelarPendiente.current = null; return; }
+    if (!dataLoaded) return;
+    // La clase del enlace no ha llegado: se descarta, no se guarda para la siguiente.
+    if (!sesiones.some(x => x.id === p.sesion)) { cancelarPendiente.current = null; return; }
+    if (sesionActual?.id !== p.sesion) return;
+    cancelarPendiente.current = null;
+    if (!sesionActual.serieId || esInstructorTop) return;
+    // Sin clases por dar en lo pedido no hay nada que preguntar: queda la ficha abierta, con su menú.
+    const desde = p.alcance === 'toda' ? primeraPorDarId : sesionesSerieRestantes.length > 0 ? sesionActual.id : null;
+    if (desde) setCancelarSerieDesdeId(desde);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- manda la llegada de la clase; el resto se calcula con ella.
+  }, [sesionId, sesionActual?.id, dataLoaded, sesiones]);
 
   async function cancelarSesion() {
     if (!sesionId) return;
@@ -3994,7 +4017,8 @@ export default function Calendario() {
       />
 
       <ConfirmDialog
-        open={!!cancelarSerieDesdeId}
+        // Solo sobre la serie de la clase que se está viendo: si cambia, la pregunta se cierra.
+        open={!!cancelarSerieDesdeId && !!origenCancelacion && origenCancelacion.serieId === sesionActual?.serieId}
         onOpenChange={abierto => { if (!abierto) setCancelarSerieDesdeId(null); }}
         titulo={`¿Cancelar ${aCancelarDeSerie.length === 1 ? 'la próxima clase' : `${aCancelarDeSerie.length} clases`} de esta serie?`}
         descripcion={`${cancelarSerieDesdeId !== sesionId ? 'Todas las que quedan por dar.' : sinEstaEnLaSerie ? `Desde la próxima: ${sinEstaEnLaSerie}.` : 'Desde esta clase en adelante.'} ${apuntadasACancelar > 0

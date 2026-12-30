@@ -118,3 +118,52 @@ test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha compl
   await page.goBack();
   await expect(bono).toBeVisible({ timeout: 60_000 });
 });
+
+for (const alcance of ['serie', 'toda']) {
+  test(`cancelar la serie desde el móvil (${alcance}): abre su confirmación y no cancela nada solo`, async ({ page }) => {
+    await montarPanel(page);
+    await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    const fila = (id: string, dias: number) => {
+      const inicio = new Date(Date.now() + dias * 86_400_000);
+      return { id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-reformer', sala_id: null, instructor_id: null, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 3_000_000).toISOString(), aforo_maximo: 8, cancelada: false, notas: null, serie_id: 'serie-1' };
+    };
+    const escrituras: string[] = [];
+    // Después de montar: registrado antes, ganaría el comodín del arnés.
+    await page.route('**/rest/v1/sesiones**', (r) => {
+      if (r.request().method() !== 'GET') escrituras.push(r.request().method());
+      return r.fulfill({ contentType: 'application/json', body: JSON.stringify([fila('s-1', 2), fila('s-2', 9)]) });
+    });
+    await page.goto(`/calendario?sesion=s-2&completo=1&cancelar=${alcance}`);
+    const pregunta = page.getByRole('dialog', { name: alcance === 'toda' ? '¿Cancelar 2 clases de esta serie?' : '¿Cancelar la próxima clase de esta serie?' });
+    await expect(pregunta).toBeVisible({ timeout: 60_000 });
+    await cabeDeLado(page, `cancelar ${alcance}`);
+    await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/paridad-cancelar-${alcance}.png` });
+    expect(escrituras).toEqual([]);
+  });
+}
+
+test('si la clase del enlace no carga, abrir otra serie no pregunta por cancelarla', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  const hoyMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+  const mediodia = new Date(`${hoyMadrid}T12:00:00+01:00`).getTime();
+  const fila = (id: string, dias: number) => {
+    const inicio = new Date(mediodia + dias * 86_400_000);
+    return { id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-reformer', sala_id: null, instructor_id: null, inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 3_000_000).toISOString(), aforo_maximo: 8, cancelada: false, notas: null, serie_id: 'serie-1' };
+  };
+  const escrituras: string[] = [];
+  await page.route('**/rest/v1/sesiones**', (r) => {
+    if (r.request().method() !== 'GET') escrituras.push(r.request().method());
+    return r.fulfill({ contentType: 'application/json', body: JSON.stringify([fila('s-hoy', 0), fila('s-9', 9)]) });
+  });
+  // La agenda del teléfono lee de `/api/calendario`, no de la tabla: las mismas dos clases por los dos caminos.
+  await page.route((u) => u.pathname === '/api/calendario', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({
+    sesiones: [fila('s-hoy', 0), fila('s-9', 9)].map((f) => ({ id: f.id, studioId: STUDIO_ID, tipoClaseId: f.tipo_clase_id, salaId: null, instructorId: null, inicio: f.inicio, fin: f.fin, aforoMaximo: 8, cancelada: false, notas: null, serieId: f.serie_id })),
+    reservas: [], sustituciones: [], salas: [], instructores: [], horaApertura: '07:00', horaCierre: '21:00', horarioSemana: [], rol: 'PROPIETARIO',
+  }) }));
+  await page.goto('/calendario?sesion=no-existe&completo=1&cancelar=toda');
+  await page.locator('[data-agenda-clase="s-hoy"] button').first().tap({ timeout: 60_000 });
+  await expect(page.getByRole('dialog').first()).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /de esta serie\?/ })).toHaveCount(0);
+  expect(escrituras).toEqual([]);
+});
