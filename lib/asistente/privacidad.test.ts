@@ -7,7 +7,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { ejecutarTurno, type MessageStreamLike } from './bucle.ts';
 import { marcarPersonasEnPregunta, tablaReferencias, type PersonaDelEstudio } from './referencias.ts';
 import {
-  avisoPrivacidad, filtrarParaModelo, historialSinVetados, leerPrivacidad, preguntaVetada, vetador, type Privacidad,
+  avisoPrivacidad, filtrarParaModelo, historialPermitido, leerPrivacidad, preguntaVetada, vetador, type Privacidad,
 } from './privacidad.ts';
 
 const PERSONAS: PersonaDelEstudio[] = [
@@ -61,7 +61,7 @@ async function loQueSale(studioId: string): Promise<string> {
     ejecutar: async () => ({ contenido: JSON.stringify(filtrarParaModelo(paraModelo, vetado)), esError: false, bloques: [] }),
     etiqueta: () => '…', emitir: () => {}, avisar: () => {},
   }, {
-    historial: historialSinVetados(historial, vetado),
+    historial: historialPermitido(historial, refs, PERSONAS, p),
     pregunta: '¿Quién lleva tiempo sin venir?',
     herramientas: [{ name: 'alumnas_sin_venir', description: 'x', input_schema: { type: 'object', properties: {} } }],
     sistema: [{ type: 'text', text: 'PROMPT' }, { type: 'text', text: `Hoy.${avisoPrivacidad(p)}` }],
@@ -74,7 +74,7 @@ async function loQueSale(studioId: string): Promise<string> {
 test('IA apagada: no sale ninguna referencia de cliente; las cifras sí', async () => {
   const sale = await loQueSale('est-off');
   assert.doesNotMatch(sale, /ALUMNA_\d/);
-  assert.match(sale, /Cuántas clases hay/);
+  assert.doesNotMatch(sale, /Cuántas clases hay/);
   assert.match(sale, /\\"total\\":2/);
   assert.match(sale, /notaDePrivacidad/);
 });
@@ -91,6 +91,31 @@ test('IA activa y sin oposición: no se quita nada', async () => {
   assert.match(sale, /ALUMNA_1/);
   assert.match(sale, /ALUMNA_2/);
   assert.doesNotMatch(sale, /notaDePrivacidad/);
+});
+
+test('un seguimiento sin nombre no sobrevive al turno que sí lo llevaba', () => {
+  const historial: Anthropic.MessageParam[] = [
+    { role: 'user', content: '¿Cuántas clases hay?' }, { role: 'assistant', content: 'Hay 6.' },
+    { role: 'user', content: '¿Cuánto lleva [ALUMNA_1] sin venir?' }, { role: 'assistant', content: '41 días.' },
+    { role: 'user', content: '¿Y cuánto debe?' }, { role: 'assistant', content: 'Debe 40 €.' },
+  ];
+  const refs = tablaReferencias({ ALUMNA_1: { tipo: 'socia', id: 's-opuesta' } });
+  const de = (conClientes: boolean, opuestas: string[]) => historialPermitido(historial, refs, PERSONAS, { conClientes, opuestas: new Set(opuestas) });
+  assert.deepEqual(de(false, []), []);
+  assert.deepEqual(de(true, ['s-opuesta']), []);
+  assert.equal(de(true, []).length, 6);
+  // Sin referencia guardada, se corta desde el turno que señala a alguien.
+  const sinRefs = historialPermitido(historial, tablaReferencias({}), PERSONAS, { conClientes: true, opuestas: new Set(['x']) });
+  assert.equal(sinRefs.length, 2);
+});
+
+test('nombres que son palabras comunes, correos y teléfonos también vetan', () => {
+  const personas: PersonaDelEstudio[] = [{ tipo: 'socia', id: 's-p', nombre: 'Pilar' }];
+  const off: Privacidad = { conClientes: false, opuestas: new Set() };
+  assert.equal(preguntaVetada('¿Qué lesión tiene Pilar?', personas, off), true);
+  assert.equal(preguntaVetada('¿Qué debe ana@example.com?', personas, off), true);
+  assert.equal(preguntaVetada('¿Quién tiene el 600 000 000?', personas, off), true);
+  assert.equal(preguntaVetada('¿Cuántas clases hay hoy?', personas, off), false);
 });
 
 test('cada estudio se lee por separado, y sin poder leer la oposición no hay llamada', async () => {
@@ -121,7 +146,8 @@ test('alguien sin identificar o una referencia desconocida cuentan como vetados 
 test('la ruta y el registro de herramientas pasan por las guardas', () => {
   const ruta = readFileSync('app/api/asistente/route.ts', 'utf8');
   assert.ok(ruta.indexOf('preguntaVetada(') < ruta.indexOf('reservarConsulta(admin'));
-  assert.match(ruta, /historialSinVetados\(historial\.historial, vetado\)/);
+  assert.match(ruta, /historialPermitido\(historial\.historial, refs, personas, privacidad\)/);
   assert.match(ruta, /!privacidad\) return/);
+  assert.match(readFileSync('lib/asistente/herramientas/estudio.ts', 'utf8'), /veredicto && mensajeParaModelo/);
   assert.match(readFileSync('lib/asistente/herramientas/index.ts', 'utf8'), /recortarResultado\(filtrarParaModelo\(r\.paraModelo, ctx\.vetado\)\)/);
 });

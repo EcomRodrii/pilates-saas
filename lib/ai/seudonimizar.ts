@@ -47,6 +47,11 @@ const PALABRAS_COMUNES = new Set([
   'instructora', 'eliminada', 'alumna', 'equipo', 'clase',
 ]);
 
+// Lo que no es nombre de nadie ni siquiera al decidir si una pregunta habla de
+// un cliente (lib/asistente/privacidad.ts): ahí el resto de palabras comunes sí
+// cuentan, porque «Pilar» o «Rocío» sueltos pueden ser la persona.
+export const NUNCA_SON_NOMBRE: ReadonlySet<string> = new Set(['salud', 'instructora', 'eliminada', 'alumna', 'equipo', 'clase']);
+
 const PALABRA = /[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu;
 const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 // Un teléfono dictado: 9+ cifras con espacios, puntos o guiones, y prefijo opcional.
@@ -62,7 +67,9 @@ function palabrasDe(texto: string | null | undefined): string[] {
   return (texto ?? '').match(PALABRA)?.filter(p => p.length >= 2 && !PARTICULAS.has(claveDePalabra(p))) ?? [];
 }
 
-export function seudonimizar(texto: string, personas: readonly PersonaASeudonimizar[]): TextoSeudonimizado {
+export function seudonimizar(
+  texto: string, personas: readonly PersonaASeudonimizar[], comunes: ReadonlySet<string> = PALABRAS_COMUNES,
+): TextoSeudonimizado {
   const tabla = new Map<string, string>();
   const porClave = new Map<string, string>(); // clave de palabra → marca
 
@@ -101,12 +108,12 @@ export function seudonimizar(texto: string, personas: readonly PersonaASeudonimi
     const clave = claveDePalabra(palabra);
     const marca = porClave.get(clave);
     let cambiar = !!marca;
-    if (marca && PALABRAS_COMUNES.has(clave)) {
+    if (marca && comunes.has(clave)) {
       const vecinas = [palabras[i - 1], palabras[i + 1]].filter((v): v is RegExpExecArray => !!v);
       cambiar = vecinas.some(v => {
         const entre = v.index! < m.index! ? sinContacto.slice(v.index! + v[0].length, m.index!) : sinContacto.slice(m.index! + palabra.length, v.index!);
         const otra = porClave.get(claveDePalabra(v[0]));
-        return /^\s+$/.test(entre) && !!otra && persona(otra) === persona(marca) && !PALABRAS_COMUNES.has(claveDePalabra(v[0]));
+        return /^\s+$/.test(entre) && !!otra && persona(otra) === persona(marca) && !comunes.has(claveDePalabra(v[0]));
       });
     }
     resultado += sinContacto.slice(ultimo, m.index!) + (cambiar ? marca : palabra);

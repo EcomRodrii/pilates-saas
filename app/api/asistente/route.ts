@@ -17,7 +17,7 @@ import { ejecutarHerramienta } from '@/lib/asistente/herramientas';
 import { COSTE_MAX_PREGUNTA_USD, MAX_CONTEXTO_TOKENS } from '@/lib/asistente/limites';
 import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
-import { avisoPrivacidad, historialSinVetados, leerPrivacidad, preguntaVetada, vetador } from '@/lib/asistente/privacidad';
+import { avisoPrivacidad, historialPermitido, leerPrivacidad, preguntaVetada, vetador } from '@/lib/asistente/privacidad';
 import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
   const hoy = hoyEnEstudio(ahora);
   const corte = new AbortController();
   req.signal.addEventListener('abort', () => corte.abort(), { once: true });
-  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, vetado, plan: { decisiones }, conversacionId: conversacion };
+  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, vetado, privacidad, plan: { decisiones }, conversacionId: conversacion };
   const codificador = new TextEncoder();
 
   const cuerpoStream = new ReadableStream<Uint8Array>({
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
           emitir,
           avisar: (codigo, nivel, detalle) => { Sentry.captureMessage(codigo, { level: nivel, tags: { area: 'asistente' }, extra: { consumoId, ...detalle } }); },
         }, {
-          historial: historial ? historialSinVetados(historial.historial, vetado) : [],
+          historial: historial ? historialPermitido(historial.historial, refs, personas, privacidad) : [],
           pregunta: marcada.texto,
           // El mismo juego para todos los roles (una sola caché); la puerta por rol es ejecutarHerramienta.
           herramientas: [...HERRAMIENTAS_DEL_ASISTENTE],

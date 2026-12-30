@@ -3,6 +3,7 @@
 // referencias (`ALUMNA_3`, `EQUIPO_1`), que el navegador pinta con el nombre que
 // le llega aparte (evento `referencias`).
 
+import type { Privacidad } from './privacidad.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { z } from 'zod';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -88,6 +89,8 @@ export interface ContextoHerramienta {
   personas: readonly PersonaDelEstudio[];
   /** Textos que señalan a clientes cuyos datos no salen hacia la IA (lib/asistente/privacidad.ts). */
   vetado: (texto: string) => boolean;
+  /** Para el texto libre ya guardado, que puede nombrar a alguien sin referencia. */
+  privacidad: Privacidad;
   plan: { decisiones: boolean };
   /** La conversación en curso (para atar las propuestas a ella). */
   conversacionId?: string | null;

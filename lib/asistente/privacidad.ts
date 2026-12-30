@@ -11,7 +11,8 @@
 // Puro: se prueba con `node --test`.
 
 import type Anthropic from '@anthropic-ai/sdk';
-import { marcarPersonasEnPregunta, tablaReferencias, type PersonaDelEstudio, type TablaReferencias } from './referencias.ts';
+import { NUNCA_SON_NOMBRE, seudonimizar } from '../ai/seudonimizar.ts';
+import type { PersonaDelEstudio, TablaReferencias } from './referencias.ts';
 
 export interface Privacidad {
   conClientes: boolean;
@@ -32,13 +33,15 @@ export async function leerPrivacidad(studioId: string, lee: {
 }
 
 /**
- * ¿La pregunta nombra a un cliente cuyos datos no pueden salir? Quitar solo el
- * nombre dejaría salir lo que se cuenta de él, así que la pregunta no se envía.
+ * ¿Este texto habla de un cliente cuyos datos no pueden salir? Lo nombra, o lleva
+ * un correo o un teléfono. Quitar solo el nombre dejaría salir lo que se cuenta
+ * de él, así que el texto no se envía.
  */
 export function preguntaVetada(pregunta: string, personas: readonly PersonaDelEstudio[], p: Privacidad): boolean {
+  if (p.conClientes && p.opuestas.size === 0) return false;
   const afectadas = personas.filter(x => x.tipo === 'socia' && (!p.conClientes || p.opuestas.has(x.id)));
-  if (afectadas.length === 0) return false;
-  return /\[(ALUMNA|PERSONA)_\d+\]/.test(marcarPersonasEnPregunta(pregunta, afectadas, tablaReferencias()).texto);
+  const lista = afectadas.map((x, i) => ({ marca: `P${i}`, nombre: x.nombre, apellidos: x.apellidos }));
+  return /\[(P\d+|EMAIL|TELEFONO)_\d+\]/.test(seudonimizar(pregunta, lista, NUNCA_SON_NOMBRE).texto);
 }
 
 export type Vetado = (texto: string) => boolean;
@@ -76,14 +79,24 @@ export function filtrarParaModelo(valor: unknown, vetado: Vetado): unknown {
   return quitado ? { ...limpio, notaDePrivacidad: NOTA } : limpio;
 }
 
-/** Los turnos pasados (pares pregunta / respuesta) sin los que señalan a alguien vetado. */
-export function historialSinVetados(historial: readonly Anthropic.MessageParam[], vetado: Vetado): Anthropic.MessageParam[] {
-  const limpio: Anthropic.MessageParam[] = [];
+/**
+ * Los turnos pasados (pares pregunta / respuesta) que pueden volver a salir. Un
+ * seguimiento sin nombre («¿y cuánto debe?») sigue hablando de la misma persona:
+ * con la IA apagada, o si en la conversación ha salido quien se opuso, no viaja
+ * nada; y si un turno señala a alguien vetado, se corta desde ahí.
+ */
+export function historialPermitido(
+  historial: readonly Anthropic.MessageParam[], refs: Pick<TablaReferencias, 'get' | 'aJson'>,
+  personas: readonly PersonaDelEstudio[], p: Privacidad,
+): Anthropic.MessageParam[] {
+  if (!p.conClientes) return [];
+  if (Object.values(refs.aJson()).some(e => e.tipo === 'socia' && p.opuestas.has(e.id))) return [];
+  const vetado = vetador(p, refs);
   for (let i = 0; i < historial.length; i += 2) {
-    const turno = historial.slice(i, i + 2);
-    if (!vetado(JSON.stringify(turno))) limpio.push(...turno);
+    const turno = JSON.stringify(historial.slice(i, i + 2));
+    if (vetado(turno) || preguntaVetada(JSON.stringify(historial[i].content), personas, p)) return historial.slice(0, i);
   }
-  return limpio;
+  return [...historial];
 }
 
 /** Para el modelo, cuando no puede ver a ningún cliente. */
