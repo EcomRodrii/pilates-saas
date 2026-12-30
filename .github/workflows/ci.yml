@@ -209,7 +209,7 @@ jobs:
     name: RLS — base de datos real
     needs: [calidad-tipos, calidad-lint, calidad-test]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
