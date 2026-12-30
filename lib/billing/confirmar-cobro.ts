@@ -265,6 +265,11 @@ export interface ParamsEfectosCobro {
   conFactura?: boolean;
   /** `true` = cobrado otro día: ese dinero no está en el cajón de hoy. */
   sinCaja?: boolean;
+  /**
+   * `entrega_pendiente_desde` que el propio UPDATE a COBRADO dejó puesto (cobro fechado otro día): se quita
+   * cuando la entrega queda decidida; si no, la recoge el conciliador horario.
+   */
+  marcaEntrega?: string;
   /** Reparación de un cobro que ya estaba: un sellado fallido no se re-reporta a Sentry. */
   reparacion?: boolean;
   actor?: ActorCobro;
@@ -280,6 +285,14 @@ export interface ResultadoEfectosCobro {
   renovacionFallida?: boolean;
   /** La entrega quedó pendiente y la completa el conciliador: no se renueva a mano. */
   renovacionPendiente?: boolean;
+}
+
+/** Entrega decidida: fuera la marca. Solo la suya, y sin lanzar: si no se quita, lo hace el conciliador. */
+async function quitarMarcaEntrega(admin: SupabaseClient, p: ParamsEfectosCobro): Promise<void> {
+  try {
+    await admin.from('recibos').update({ entrega_pendiente_desde: null })
+      .eq('id', p.reciboId).eq('studio_id', p.studioId).eq('entrega_pendiente_desde', p.marcaEntrega!);
+  } catch { /* el conciliador la cierra al ver la entrega ya decidida */ }
 }
 
 /**
@@ -371,6 +384,7 @@ export async function aplicarEfectosCobro(
           // Pendiente no es fallo: el aviso de fallo pide renovar a mano, y eso duplicaría.
           if (rr?.pendiente) renovacionPendiente = true;
           else if (rr?.fallo) renovacionFallida = true;
+          if (p.marcaEntrega && !rr?.pendiente) await quitarMarcaEntrega(admin, p);
           break;
         }
         case 'factura': {
@@ -406,7 +420,11 @@ export async function aplicarEfectosCobro(
         await marcarFacturaPendiente(e instanceof Error ? e.message : e);
         continue;
       }
-      if (paso === 'renovacion') renovacionFallida = true;
+      // Con la marca puesta el conciliador reintenta: pedir que se renueve a mano entregaría dos veces.
+      if (paso === 'renovacion') {
+        if (p.marcaEntrega) renovacionPendiente = true;
+        else renovacionFallida = true;
+      }
       Sentry.captureException(e instanceof Error ? e : new Error(`Fallo en el efecto ${paso} del cobro`), {
         level: 'warning', tags: { area: 'cobros', tipo: `efecto-${paso}` },
         extra: { reciboId: p.reciboId, studioId: p.studioId, origen: p.origen },
@@ -442,6 +460,9 @@ export async function confirmarCobro(
     .from('recibos')
     .update({
       estado: 'COBRADO', fecha_cobro: p.fechaCobro ?? hoy,
+      // Fechado otro día, el recibo ya no parece «recién cobrado» (guarda de bonos combinados). La marca va en
+      // ESTE mismo UPDATE: si el proceso muere antes de entregar, el conciliador lo recoge.
+      ...(p.fechaCobro ? { entrega_pendiente_desde: ahoraISO } : {}),
       ...(p.metodo !== null ? { metodo_cobro: p.metodo } : {}),
       ...(p.metodo === 'SEPA' ? { sepa_estado: 'succeeded' } : {}),
       ...(p.paymentIntentId ? { stripe_payment_intent_id: p.paymentIntentId } : {}),
@@ -595,6 +616,7 @@ export async function confirmarCobro(
     origen: p.origen, facturaId: p.facturaId, avisarSocia: p.avisarSocia, actor: p.actor,
     conFactura: p.conFactura,
     sinCaja: !!p.fechaCobro,
+    ...(p.fechaCobro ? { marcaEntrega: ahoraISO } : {}),
     recibo: {
       socioId: (marcado.socio_id as string | null) ?? null,
       esRenovacion: esRenovacion(marcado as { es_renovacion?: boolean | null }),
