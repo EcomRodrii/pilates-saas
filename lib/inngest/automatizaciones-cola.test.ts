@@ -28,7 +28,12 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
     filasCola.push({ clave: p.p_clave }); encolado.push(p); return json(true);
   }
   if (tabla === 'cola_tareas') return json(filasCola);
-  if (tabla === 'automation_logs') { consultaLogs = url.search; return json(logsHoy); }
+  if (tabla === 'automation_logs') {
+    consultaLogs = url.search;
+    // Filtra por hora como la base.
+    const [desde, hasta] = url.searchParams.getAll('ejecutado_en').map(v => Date.parse(v.slice(v.indexOf('.') + 1)));
+    return json((logsHoy as { ejecutado_en: string }[]).filter(l => Date.parse(l.ejecutado_en) >= desde && Date.parse(l.ejecutado_en) < hasta));
+  }
   const filas: Record<string, unknown[]> = {
     studios: [{ id: 'st-mio', nombre: 'Ficticio', suspendido_en: null }, { id: 'st-otro', nombre: 'Otro', suspendido_en: null }],
     automatizaciones: [{ studio_id: 'st-mio' }, { studio_id: 'st-otro' }],
@@ -150,7 +155,7 @@ test('si el encolado falla, el siguiente intento del día lo crea, y no lo crea 
 
 test('con la pasada automática de hoy ya hecha no se repite, ni el primer día ni al volver a `on`', async () => {
   process.env.COLA_AUTOMATIZACIONES = 'on';
-  logsHoy = [{ id: 'log' }];
+  logsHoy = [{ ejecutado_en: `${hoy}T07:00:12Z` }];
   for (const desde of [hoy, ayer]) {
     process.env.COLA_ESTUDIOS = `st-mio@${desde}`;
     assert.equal(await m.encolarAutomatizacionesDelDia(), 0, desde);
@@ -185,4 +190,52 @@ test('un lote no empieza al final de una invocación ya gastada', async () => {
     largo: { concurrencia: 1, intentos: 1, arranqueMaxMs: 30_000, ejecutar: flujo(0) },
   }, { ahora: () => reloj });
   assert.deepEqual([hechos.length, soltados], [1, ['largo']]);
+});
+
+test('apagada, la ruta del cron contesta sin consultar la base ni enviar nada', async () => {
+  process.env.SUPABASE_CRON_SECRET = 'secreto-ficticio';
+  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
+  const { NextRequest } = await import('next/server');
+  const { POST } = await import('../../app/api/cron/cola-automatizaciones/route.ts');
+  const antes = globalThis.fetch;
+  globalThis.fetch = (async () => { throw new Error('no debía salir nada'); }) as typeof fetch;
+  try {
+    const res = await POST(new NextRequest('http://x/api', { method: 'POST', headers: { authorization: 'Bearer secreto-ficticio' } }));
+    assert.deepEqual([res.status, await res.json()], [200, { modo: 'off' }]);
+  } finally { globalThis.fetch = antes; }
+});
+
+// El cron propuesto de valoraciones es el de hoy más las dos condiciones de la cola, y nada más.
+test('cron propuesto de valoraciones: sin la cola, la misma condición que la migración vigente', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const raiz = new URL('../../', import.meta.url);
+  const limpio = (s: string) => s.replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
+  const condicion = (s: string) => limpio(s).match(/where (public\.cola_hay_lista.*?or )?(exists \( select 1 from public\.sesiones s .*?\)) ?;/)![2];
+  const vigente = readdirSync(new URL('supabase/migrations/', raiz)).sort()
+    .map(f => readFileSync(new URL(`supabase/migrations/${f}`, raiz), 'utf8'))
+    .filter(s => /'valoraciones-pedir'/.test(s) && /from public\.sesiones s/.test(s)).at(-1)!;
+  const propuesto = readFileSync(new URL('docs/sql-propuesto/cola-tareas-cron.sql', raiz), 'utf8');
+  assert.equal(condicion(propuesto), condicion(vigente));
+});
+
+test('ventana de la pasada automática: 07:00 dentro, 06:59 y 07:15 fuera', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'on';
+  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
+  for (const [hora, creadas] of [['06:59:59', 1], ['07:00:00', 0], ['07:14:59', 0], ['07:15:00', 1]] as const) {
+    filasCola = [];
+    logsHoy = [{ ejecutado_en: `${hoy}T${hora}Z` }];
+    assert.equal(await m.encolarAutomatizacionesDelDia(), creadas, hora);
+  }
+});
+
+test('si el encolado falla, el despachador despierta igualmente la cola y falla después', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'on';
+  const s = paso();
+  const run = s.run.bind(s);
+  s.run = (async (id: string, fn: () => Promise<unknown>) => {
+    if (id === 'encolar-automatizaciones') throw new Error('cola_no_disponible');
+    return run(id, fn);
+  }) as typeof s.run;
+  await assert.rejects(despachar({ step: s }), /cola_no_disponible/);
+  assert.ok(s.eventos.some(e => e.name === 'cola/tick'));
 });

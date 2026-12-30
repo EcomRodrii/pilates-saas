@@ -60,7 +60,9 @@ la de **mañana**). Sin comodín. El resto de estudios sigue por Inngest.
   hasta las 18:53 UTC (propuesto, sin aplicar). Una muerta se reabre cada hora con sus pasos hechos.
 - **No repetir:** la clave del día es única para siempre. Sin tarea de hoy, no se crea si la pasada
   automática de las 07:00 ya dejó registro (primer día o vuelta a `on`); «Ejecutar ahora» no cuenta
-  salvo entre las 07:00 y las 07:15 UTC. Cambiar de modo lejos de esa hora. Una tarea de un día pasado se cierra sin enviar.
+  salvo entre las 07:00 y las 07:15 UTC. Cambiar de modo lejos de esa hora.
+  Una pasada de Inngest que arranque después de las 07:15 o no deje registro no se detecta: la
+  cola volvería a mirar ese día (los ids de envío son los mismos). Una tarea de un día pasado se cierra sin enviar.
 - **Volver atrás:** `drenar` (no apagar de golpe): quien ya tiene tarea de hoy la termina en la cola y
   no corre además en Inngest. Al día siguiente se puede quitar la variable.
 - Se incluye el recordatorio de pago que ya hacía este flujo; no toca cobros ni renovación.

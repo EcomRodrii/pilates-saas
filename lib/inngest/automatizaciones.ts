@@ -602,18 +602,25 @@ export const automatizacionesDispatcher = inngest.createFunction(
     if (modo === 'off') return { estudios: studios.length, ejecutadoEn: nowISO };
     // Los de la cola, en su paso y DESPUÉS del reparto: si la cola falla, los demás ya salieron.
     let enCola = 0;
+    let falloCola: unknown = null;
     if (modo === 'on') {
-      enCola = await step.run('encolar-automatizaciones', async () => {
-        try {
-          return await encolarAutomatizacionesDelDia(new Date(nowISO));
-        } catch (err) {
-          // El cron de 10 min lo vuelve a intentar durante todo el día.
-          Sentry.captureException(err, { tags: { area: 'cola' } });
-          throw new Error('cola_no_disponible');
-        }
-      });
+      try {
+        enCola = await step.run('encolar-automatizaciones', async () => {
+          try {
+            return await encolarAutomatizacionesDelDia(new Date(nowISO));
+          } catch (err) {
+            // El cron de 10 min lo vuelve a intentar durante todo el día.
+            Sentry.captureException(err, { tags: { area: 'cola' } });
+            throw new Error('cola_no_disponible');
+          }
+        });
+      } catch (err) {
+        // Se despierta igualmente a los que sí quedaron encolados; el fallo se relanza después.
+        falloCola = err;
+      }
     }
     await step.sendEvent('despertar-cola', ticks(CONCURRENCIA));
+    if (falloCola) throw falloCola;
     return { estudios: studios.length, enCola, ejecutadoEn: nowISO };
   }
 );
