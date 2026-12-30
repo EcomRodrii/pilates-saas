@@ -47,6 +47,8 @@ test('IA apagada: respuesta local, sin proveedor, sin consulta gastada y sin con
   for (const f of ['ai/recomendacion', 'ai/campana-asistente', 'ai/ficha-clinica-socio', 'ai/ficha-clinica-clase', 'ai/instructor-note', 'horario/leer']) {
     assert.match(leer(`app/api/${f}/route.ts`), /if \(iaApagada\) return iaApagada;/, f);
   }
+  const festivos = leer('app/api/festivos/buscar/route.ts');
+  assert.ok(festivos.indexOf("return sinIA('apagada')") > 0 && festivos.indexOf("return sinIA('apagada')") < festivos.indexOf('await buscarFestivosConIA('));
   assert.match(leer('lib/migracion/analizador.ts'), /ctx\.sinIA \? null : await clasificarConIA/);
 });
 
@@ -74,5 +76,6 @@ test('oposición: quien se opuso no entra por su id en lo que lee el modelo; la 
   assert.equal(preguntaVetada('¿Qué le pasa a Begoña?', PERSONAS, p), false);
   assert.equal(await leerPrivacidad('est-1', { iaActiva: async () => true, opuestas: async () => { throw new Error('caída'); } }), null);
   for (const f of ['clientas', 'informes', 'dinero']) assert.match(leer(`lib/asistente/herramientas/${f}.ts`), /ctx\.privacidad\.opuestas\.has\(/, f);
+  assert.match(leer('lib/asistente/acciones/servidor.ts'), /cierres\.map\(c => \(\{ \.\.\.c, motivo: null \}\)\)/);
   assert.match(leer('app/api/asistente/route.ts'), /historial && privacidad\.opuestas\.size === 0 \? historial\.historial : \[\]/);
 });

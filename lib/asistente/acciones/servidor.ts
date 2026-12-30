@@ -41,7 +41,9 @@ const bloqueosDe = async (ctx: ContextoHerramienta, instructorId: string | null,
 const cierresDe = async (ctx: ContextoHerramienta): Promise<CierreGuardado[]> => {
   const { data, error } = await ctx.admin.from('cierres_estudio').select('id, desde, hasta, motivo').eq('studio_id', ctx.studioId);
   lanza(error, 'cierres');
-  return (data ?? []) as CierreGuardado[];
+  // El motivo es texto libre y puede nombrar a alguien: con oposición no llega al modelo.
+  const cierres = (data ?? []) as CierreGuardado[];
+  return ctx.privacidad.opuestas.size === 0 ? cierres : cierres.map(c => ({ ...c, motivo: null }));
 };
 
 export async function proponerClase(input: EntradaClase, ctx: ContextoHerramienta): Promise<Preparada> {
