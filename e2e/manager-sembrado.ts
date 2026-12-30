@@ -127,6 +127,11 @@ export async function montar(page: Page, opciones: {
     membresia('p1', 'Cuota 2 días', 'MENSUAL', 79, { clientes: 12 }), membresia('p2', 'Bono 10 clases', 'BONO', 110.5, { clientes: 1, porSesion: 11.05 }),
     membresia('p3', 'Bono de verano', 'BONO', 60, { activo: false, clases: ['Mat', 'Reformer'], ofertaHasta: '2099-08-31' }), membresia('p4', 'Clase suelta', 'PUNTUAL', 0, { activo: false }),
   ];
+  // En un teléfono, sin nada recordado, el marco nuevo se da por encendido antes de que conteste el servidor:
+  // para apagarlo hay que dejarlo ya recordado en el navegador.
+  if (opciones.marcoApagado) await page.addInitScript((id) => {
+    localStorage.setItem(`tentare-interruptores:${id}`, JSON.stringify({ d: { panelNuevo: true, shellNuevo: false }, t: Date.now() }));
+  }, studioId);
   // El panel como está para todos: sin ninguna variable puesta.
   if (opciones.sobreElPanel) await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { ...interruptoresDe(studioId, {}), ...(opciones.marcoApagado ? { shellNuevo: false } : {}) }));
   if (!opciones.sobreElPanel) {
