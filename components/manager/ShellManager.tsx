@@ -31,7 +31,7 @@ import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
-import { usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { hayMarcaPanelCompleto, usePanelCompleto } from '@/lib/gestion/panel-completo';
 import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { BarraDelEquipo } from './BarraDelEquipo';
 import { direccion } from './enlace';
@@ -48,7 +48,7 @@ import { useAroDeTeclado } from './usos';
 type Arranque =
   | { tipo: 'mirando' }
   /** `porComprobar`: es la última sesión guardada y el servidor aún no ha dicho si sigue valiendo. */
-  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean; porComprobar?: boolean }
+  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean; porComprobar?: boolean; haFallado?: boolean }
   | { tipo: 'sin-acceso' }
   | { tipo: 'sin-red' }
   | { tipo: 'error' };
@@ -102,6 +102,18 @@ function irAlSegundoPaso(activar: boolean) {
 
 /** La portada del día y el menú van sobre negro: el lienzo, el arranque y la barra de estado del iPhone también. */
 const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
+
+/** `true` la primera vez que se pide recargar esta pantalla (en 30 s): sin poder apuntarlo, no se recarga. */
+function primeraRecarga(ruta: string): boolean {
+  try {
+    const antes = JSON.parse(sessionStorage.getItem('tentare-recarga-panel') ?? 'null') as { ruta?: string; t?: number } | null;
+    if (antes?.ruta === ruta && Date.now() - (antes.t ?? 0) < 30_000) return false;
+    sessionStorage.setItem('tentare-recarga-panel', JSON.stringify({ ruta, t: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function ShellManager({ children }: { children: ReactNode }) {
   useEscalaTexto();
@@ -187,7 +199,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
     if (r.tipo === 'sin-acceso') { vaciarCache(almacen()); resolverDuda(false); }
     // Un fallo del servidor no quita lo que ya se estaba viendo: queda por comprobar y se vuelve a probar.
     const fallo = r.tipo;
-    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? { ...a, porComprobar: true } : { tipo: fallo }));
+    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? { ...a, porComprobar: true, haFallado: true } : { tipo: fallo }));
   }, []);
   /** Uno a la vez: sin red puede tardar más que lo que se espera entre dos intentos. */
   const abriendo = useRef(false);
@@ -246,6 +258,17 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
   const ruta = useRutaDeManager();
+  // Con el panel ya decidido y Manager todavía en una pantalla del panel: el navegador la traía de antes (precargada sin
+  // la marca). Se pide otra vez, una sola; si no hay marca o ya se ha pedido, se pinta la de Manager en vez de esperar.
+  const [sinPanel, setSinPanel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!conPanel || deCopia || porComprobar || enKiosco || cerrado || !enTelefono()) return;
+    const aqui = window.location.pathname;
+    if (!esPantallaCompleta(aqui) || new URLSearchParams(window.location.search).has('telefono')) return;
+    if (hayMarcaPanelCompleto() && primeraRecarga(aqui)) window.location.reload();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de la cookie, que solo existe en el navegador
+    else setSinPanel(aqui);
+  }, [ruta, conPanel, deCopia, porComprobar, enKiosco, cerrado]);
   const enNegro = SOBRE_NEGRO.includes(ruta);
   const negro = kiosco !== null || (enNegro && !cerrado);
   useEffect(() => {
@@ -379,6 +402,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
   // Esta pantalla de Manager la va a sustituir la del panel (o aún no se sabe): no se monta. Sin red o sin cookies, la de Manager.
   const esperaAlPanel = contexto.sesion.capacidades.equipo && !enKiosco && !cerrado && !contexto.sinRed && enTelefono() && navigator.cookieEnabled
+    // Si la comprobación de la sesión ya ha fallado, se sigue con Manager y lo guardado.
+    && !(arranque.tipo === 'listo' && arranque.haFallado) && sinPanel !== window.location.pathname
     && esPantallaCompleta(window.location.pathname) && !new URLSearchParams(window.location.search).has('telefono')
     && (shellNuevo === null || panelMovil === null || conPanel);
   if (esperaAlPanel) return <EsqueletoMovil />;

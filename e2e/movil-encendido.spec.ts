@@ -151,6 +151,32 @@ test('con un JSON roto y nada recordado, sale la forma nueva', async ({ page }) 
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
 });
 
+test('si el navegador no guarda la marca, sale la pantalla de Manager y no un esqueleto sin salida', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/clientas', false);
+  await page.addInitScript(() => {
+    const propio = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    Object.defineProperty(document, 'cookie', { configurable: true, get: () => propio.get!.call(document), set: (v: string) => { if (!v.startsWith('tentare_panel_movil=')) propio.set!.call(document, v); } });
+  });
+  await page.goto('/clientas');
+  await expect(antiguo(page)).toContainText('Clientes', { timeout: 60_000 });
+  await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
+});
+
+test('entrando por «Más» mientras se pregunta, luego «Cobros» abre el panel', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/manager/mas', false);
+  let soltar = () => {};
+  const espera = new Promise<void>((s) => { soltar = s; });
+  await page.route((u) => u.pathname === INTERRUPTORES, async (r) => { await espera; await r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil: true })); });
+  await page.goto('/manager/mas');
+  const cobros = page.getByRole('link', { name: 'Cobros', exact: true }).first();
+  await expect(cobros).toBeVisible({ timeout: 60_000 });
+  soltar();
+  await expect.poll(async () => (await page.context().cookies()).some((c) => c.name === 'tentare_panel_movil'), { timeout: 60_000 }).toBe(true);
+  await cobros.tap();
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
+});
+
 test('Membresías: un alta se guarda desde el teléfono y sale en la lista', async ({ page }) => {
   await abrir(page, 'PROPIETARIO', '/productos', false);
   const { altas } = await tarifas(page);
