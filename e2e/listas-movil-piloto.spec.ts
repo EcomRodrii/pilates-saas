@@ -76,11 +76,21 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   await page.getByRole('button', { name: 'Más acciones de Cobros' }).tap();
   await expect(page.getByRole('menuitem', { name: 'Abrir la caja' })).toBeVisible();
   await page.keyboard.press('Escape');
+  const resumen = page.getByRole('region', { name: 'Resumen de lo cobrado' });
+  await expect(resumen.getByRole('button', { name: 'Descargar para la gestoría' })).toBeVisible();
+  // Todas las formas de pago siguen dichas, también las que no tienen ningún cobro.
+  for (const n of ['Domiciliación', 'Bizum', 'Transferencia']) await expect(page.getByRole('region', { name: 'Cómo te han pagado' })).toContainText(n);
+  for (const n of ['Hoy', 'Semana', 'Mes']) await expect(page.getByRole('radiogroup', { name: 'Periodo' }).getByRole('radio', { name: n })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Buscar cliente o concepto' })).toBeVisible();
   await fotos(page, 'f2-despues-cobrado');
 
   await ir(page, 'cobros?tab=mes');
   await expect(page.getByRole('region', { name: 'Cuotas mes a mes' })).toBeVisible({ timeout: 60_000 });
   await fotos(page, 'f2-despues-mes-a-mes');
+  await page.getByRole('radiogroup', { name: 'Filtrar' }).getByRole('radio', { name: /^Sin pagar/ }).tap();
+  await page.getByRole('button', { name: /^Mes: / }).tap();
+  await expect(page.getByRole('dialog', { name: 'Mes' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await ir(page, 'productos?tab=planes');
   for (const n of ['Cuotas activas', 'Bonos vendidos', 'A la venta']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
@@ -164,4 +174,19 @@ test('otro estudio: el manager sigue sin la lista ni asignar', async ({ page }) 
   await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
+
+test.describe('en el ordenador las dos vistas siguen como estaban', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+  test('lo cobrado y mes a mes, sin la forma del teléfono', async ({ page }) => {
+    const escrituras = await abrir(page, 'studio-1', 'cobros?tab=cobrado');
+    await expect(page.getByTestId('cobrado-neto')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('region', { name: 'Resumen de lo cobrado' })).toHaveCount(0);
+    for (const n of ['Descargar para la gestoría', 'Periodo anterior']) await expect(page.getByRole('button', { name: n })).toBeVisible();
+    await retratar(page, `${CAPTURAS}/f2-escritorio-cobrado-1440.png`);
+    await ir(page, 'cobros?tab=mes');
+    await expect(page.getByRole('region', { name: 'Cuotas mes a mes' }).getByRole('checkbox', { name: 'Solo sin pagar' })).toBeVisible({ timeout: 60_000 });
+    await retratar(page, `${CAPTURAS}/f2-escritorio-mes-a-mes-1440.png`);
+    expect(escrituras).toEqual([]);
+  });
 });

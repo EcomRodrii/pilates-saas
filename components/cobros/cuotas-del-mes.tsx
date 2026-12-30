@@ -4,11 +4,11 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { cuotasDelMes, mesDeLaCuota } from '@/lib/cobros/cuotas-del-mes';
-import { Chips, HojaElegir, Mosaico, Sello, Vacio } from '@/components/movil/piezas';
+import { Chips, HojaElegir, Mosaico, Seccion, Sello, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn, formatEuro } from '@/lib/utils';
 
@@ -50,9 +50,13 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
     const donde = meses.indexOf(mes);
     return (
       <section aria-label="Cuotas mes a mes">
-        <button type="button" className="mv-titulo mv-hueco" onClick={() => setEligiendo(true)} aria-haspopup="dialog" aria-label={`Mes: ${nombreDelMes(mes)}`}><b>{nombreDelMes(mes)}</b><ChevronDown size={18} aria-hidden /></button>
+        <button type="button" className="mv-selector" onClick={() => setEligiendo(true)} aria-haspopup="dialog" aria-label={`Mes: ${nombreDelMes(mes)}`}><CalendarDays size={18} aria-hidden /><b>{nombreDelMes(mes)}</b><ChevronDown size={18} aria-hidden /></button>
         <Chips etiqueta="Filtrar" chips={[{ id: 'TODAS', texto: 'Todas' }, { id: 'PENDIENTES', texto: 'Sin pagar', n: pendientes }]} activo={soloPendientes ? 'PENDIENTES' : 'TODAS'} alElegir={(id) => setSoloPendientes(id === 'PENDIENTES')} />
-        {visibles.length === 0 ? <Vacio titulo={soloPendientes ? 'Todas pagadas' : 'Sin cuotas'}>{soloPendientes ? 'Nadie tiene la cuota de este mes sin pagar.' : 'Ninguna cuota mensual en este mes.'}</Vacio> : visibles.map((f) => (
+        <Seccion titulo={`${pagadas} pagadas · ${pendientes} sin pagar`} />
+        <div className="mv-lista-tarjeta">
+        {visibles.length === 0 ? <Vacio titulo={soloPendientes ? 'Todas pagadas' : 'Sin cuotas'}>{soloPendientes ? 'Nadie tiene la cuota de este mes sin pagar.' : 'Ninguna cuota mensual en este mes.'}</Vacio> : (
+          <Tarjeta rayas>
+          {visibles.map((f) => (
           <div key={f.socioId} className="mv-fila">
             <Mosaico nombre={f.nombre} />
             <span className="mv-texto">
@@ -66,8 +70,10 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
               </span>
             )}
           </div>
-        ))}
-        <div className="mv-pie-lista"><span>{pagadas} pagadas · {pendientes} sin pagar</span></div>
+          ))}
+          </Tarjeta>
+        )}
+        </div>
         <HojaElegir abierta={eligiendo} titulo="Mes" opciones={meses.map((m) => ({ id: m, texto: nombreDelMes(m) }))} valor={meses[donde] ?? mes} alElegir={setMes} alCerrar={() => setEligiendo(false)} />
       </section>
     );
