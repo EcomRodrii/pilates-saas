@@ -65,5 +65,23 @@ export async function reintentarPurgasConstancia(admin: SupabaseClient): Promise
       queda => (queda.length === 0 && fila.terceros_revisados_en ? { terceros_verificados_en: new Date().toISOString() } : {}));
     if (lista) cerradas++; else siguen++;
   }
+  // Pasada cortada (la base la dejó sin revisar): si fallaron a la vez la purga y su anotación no hay constancia que
+  // reintentar. Se purga igualmente; solo se anota si vuelve a fallar. No la da por verificada.
+  const cortadas = await admin
+    .from('supresiones')
+    .select('studio_id, socio_id, terceros_pendientes')
+    .is('terceros_revisados_en', null)
+    .contains('terceros_pendientes', JSON.stringify([{ tercero: 'stripe_customer', ref: '' }]))
+    .order('ejecutada_en', { ascending: false })
+    .limit(100);
+  if (cortadas.error) throw new Error(cortadas.error.message);
+  for (const fila of cortadas.data ?? []) {
+    if ((fila.terceros_pendientes as TerceroPendiente[]).some(esConstancia)) continue;
+    const envios = await purgarConstancia(admin, fila.socio_id as string);
+    if (!envios) continue;
+    siguen++;
+    await escribirPendientes(admin, fila.studio_id as string, fila.socio_id as string,
+      actual => [...actual.filter(p => !esConstancia(p)), envios]);
+  }
   return { cerradas, siguen };
 }
