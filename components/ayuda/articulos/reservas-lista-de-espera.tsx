@@ -33,8 +33,14 @@ export default function Contenido() {
         En las clases donde has elegido aprobar cada reserva a mano, de la lista de espera tampoco sube nadie solo. Cuando
         se libera una plaza, te sale en el panel, en &ldquo;Lo que espera tu visto bueno&rdquo; o en &ldquo;por
         decidir&rdquo; del calendario. Abre la clase y pulsa &ldquo;Ofrecer la plaza libre a la lista de
-        espera&rdquo;: es para la primera de la lista. Mientras tanto, quien espera conserva su puesto y lo que haya
-        pagado. Si ya tenía una oferta con plazo, puede aceptarla.
+        espera&rdquo;: es para la primera de la lista que pueda cogerla. Si no pides plan para reservar, o ahora no tienes
+        ninguno a la venta, no se comprueba que lo tenga. Mientras tanto, quien espera conserva su puesto y lo que haya
+        pagado.
+      </p>
+      <p>
+        Si alguien ya tenía una oferta con plazo, puede aceptarla. Hasta que conteste o se le pase, esa plaza no se ofrece a
+        otra persona de la lista ni se la quita una reserva que apruebes. Si apuntas tú a alguien directamente, sí puede
+        ocuparla, salvo que tengas activado &ldquo;Guardar la plaza ofrecida mientras corre el plazo&rdquo;.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Qué ve el cliente</h2>

@@ -301,3 +301,7 @@ son el comportamiento de antes: no se cambian por iniciativa propia, se ofrecen 
 otro sitio) y el tercero en `contarReservasActivasFuturas`; ninguno por tipo de clase (no hay override).
 
 <!-- verified-notes -->
+
+- 2026-12-30 · Vigente al aplicar `20261230093200` · `lista_espera_reserva_plaza_ofrecida` decide solo sobre quien reserva DIRECTAMENTE.
+  «Ofrecer plaza» y aprobar una reserva pendiente respetan siempre la oferta viva, con el ajuste o sin él; aprobar encima
+  devuelve `PLAZA_OFRECIDA` y la reserva sigue pendiente. Evidencia: `supabase/tests/aprobar-a-mano-lista-de-espera.test.ts`.

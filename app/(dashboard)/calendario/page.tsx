@@ -4258,7 +4258,7 @@ export default function Calendario() {
         <DialogoDecision
           abierto
           titulo="Ofrecer la plaza libre"
-          cuerpo={<p>Se ofrecerá el hueco libre a la siguiente persona en lista de espera.</p>}
+          cuerpo={<p>Se ofrecerá el hueco libre a la siguiente persona en lista de espera. Si no pides plan para reservar, o ahora no vendes ninguno, no se comprueba que lo tenga.</p>}
           onConfirmar={() => void ejecutarOfrecerPlaza(dialogoAccion.sesionId)}
           textoConfirmar="Ofrecer plaza"
           onCerrar={() => setDialogoAccion(null)}

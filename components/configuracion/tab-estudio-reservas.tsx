@@ -619,7 +619,7 @@ export function FormListaEspera({ excepciones, ...props }: PropsCajonRegla) {
         {form.listaEspera.modo === 'con-plazo' && (
           <InterruptorCampo
             titulo="Guardar la plaza ofrecida mientras corre el plazo"
-            detalle="Activado: quien reserva en ese momento no se la quita a quien la tiene ofrecida, y pasa a la lista de espera. Desactivado: la toma la primera persona que reserve (como hasta ahora)."
+            detalle="Activado: quien reserva en ese momento no se la quita a quien la tiene ofrecida, y pasa a la lista de espera. Desactivado: la toma la primera persona que reserve (como hasta ahora). Al aprobar tú una reserva pendiente, la ofrecida se respeta siempre."
             on={form.listaEsperaReservaPlazaOfrecida}
             onChange={v => cambiar('listaEsperaReservaPlazaOfrecida', v)}
           />

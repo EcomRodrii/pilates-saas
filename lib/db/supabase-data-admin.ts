@@ -4709,6 +4709,10 @@ export async function resolverReservaPendiente(params: {
     if (esCodigoReserva(error.message, 'CONFLICTO_HORARIO')) {
       return { error: 'El cliente ya tiene otra clase o cita a esa misma hora. La reserva sigue pendiente: recházala o resuélvelo con ella.' };
     }
+    // Queda sitio, pero está ofrecido a alguien de la lista de espera: no se le quita (migr 20261230093200).
+    if (esCodigoReserva(error.message, 'PLAZA_OFRECIDA')) {
+      return { error: 'La plaza libre está ofrecida a alguien de la lista de espera. La reserva sigue pendiente: apruébala cuando conteste o se le pase el plazo.' };
+    }
     // RES-2 (auditoría 2026-09-16): la RPC ahora respeta `fecha_en_cierre`
     // (antes no lo hacía, aunque la cabecera de la migración decía que sí).
     // Sin traducir caería en el `error.message` a secas de abajo, el mismo
@@ -4794,7 +4798,10 @@ export async function ofrecerPlazaLibre(params: {
   if (error) return { error: error.message };
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.promovida_socio_id && !row?.oferta_socio_id) {
-    return { error: 'Nadie de la lista de espera puede coger la plaza ahora mismo. Puede ser por su plan, por un pago pendiente, por otra clase a esa hora o porque aún no ha contestado a una oferta' };
+    // Entre la comprobación de arriba y la RPC pudo dársela otra persona del equipo: se dice eso, no que nadie puede.
+    const ahora = await huecoParaEspera(admin, params.sesionId);
+    if ('error' in ahora) return ahora;
+    return { error: 'Nadie de la lista de espera puede coger la plaza ahora mismo. Puede ser por su plan, por un pago pendiente, por otra clase a esa hora, porque le falta tu permiso para esta actividad o porque el centro cierra ese día' };
   }
 
   if (row.promovida_socio_id) {
@@ -4831,7 +4838,8 @@ export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): 
       .eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']),
     // Las apartadas para ClassPass no se ofrecen (la RPC tampoco las daría).
     admin.rpc('plazas_apartadas', { p_sesion_id: sesionId }),
-    // Una plaza ya ofrecida no está libre: ofrecerla dos veces deja sin sitio a quien acepte la segunda. La RPC no lo mira.
+    // Una plaza ya ofrecida no está libre. Quien lo garantiza es la RPC, con la clase bloqueada (20261230093200); aquí, para
+    // no enseñar un botón que no va a hacer nada y para decir por qué.
     admin.from('reservas')
       .select('id', { count: 'exact', head: true })
       .eq('sesion_id', sesionId).eq('estado', 'LISTA_ESPERA').gt('oferta_expira_en', new Date().toISOString()),

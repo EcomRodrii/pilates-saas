@@ -41,3 +41,22 @@ test('en el servidor, la única llamada directa es «Ofrecer plaza»', () => {
     }
   }
 });
+
+test('una plaza ofrecida no se da a nadie más: ni al ofrecer otra vez ni al aprobar una pendiente, y se explica', () => {
+  const sql = readFileSync(join(DIR, '20261230093200_una_plaza_ofrecida_no_esta_libre.sql'), 'utf8');
+  for (const f of ['promocionar_siguiente_espera', 'resolver_reserva_pendiente']) {
+    assert.match(sql, new RegExp(`\\('public\\.${f}\\([a-z,]+\\)',\\s*\\$a\\$`), f);
+  }
+  assert.equal(sql.match(/r\.estado = 'LISTA_ESPERA' and r\.oferta_expira_en > now\(\)/g)?.length, 2, 'solo las ofertas vivas');
+  assert.match(sql, /raise exception 'PLAZA_OFRECIDA'/);
+  // El código no llega crudo a quien aprueba.
+  const ts = readFileSync(join(RAIZ, 'lib', 'db', 'supabase-data-admin.ts'), 'utf8');
+  assert.match(ts, /esCodigoReserva\(error\.message, 'PLAZA_OFRECIDA'\)\) \{\s+return \{ error: '[^']+sigue pendiente/);
+  // Quien las vuelva a crear tiene que seguir contando las ofertas vivas.
+  for (const n of readdirSync(DIR).filter((x) => x.endsWith('.sql') && x > '20261230093200')) {
+    const despues = readFileSync(join(DIR, n), 'utf8');
+    if (/create or replace function public\.(promocionar_siguiente_espera|resolver_reserva_pendiente)\b/i.test(despues)) {
+      assert.match(despues, /oferta_expira_en > now\(\)/, `${n}: una plaza ofrecida no está libre`);
+    }
+  }
+});

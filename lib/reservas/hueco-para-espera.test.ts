@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { huecoParaEspera } from '../db/supabase-data-admin.ts';
 
-// «Ofrecer plaza» no puede dar dos veces la misma: a quien aceptara la segunda oferta se le cancelaría por clase llena.
+// «Ofrecer plaza» no puede dar dos veces la misma: a quien aceptara la segunda oferta se le cancelaría por clase llena. La
+// garantía es de la base (`supabase/tests/aprobar-a-mano-lista-de-espera.test.ts`); esto decide si se enseña el botón y qué dice.
 type Clase = { aforo: number | null; dentro: number; ofrecidas: number; apartadas?: number; fallaOfertas?: boolean };
 
 function falso(c: Clase) {
