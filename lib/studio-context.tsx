@@ -505,7 +505,7 @@ interface StudioContextValue {
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
-  deleteSocio: (id: string) => Promise<void>;
+  deleteSocio: (id: string) => Promise<string | undefined>;
   /**
    * Dar de baja de verdad (app/api/socios/[id]/baja): su cuota deja de
    * renovarse, su plaza fija se quita y, si se pide, sus reservas futuras se
@@ -3063,7 +3063,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Se hace pesimista en vez de con rollback a propósito: dar de baja es una
     // acción rara y deliberada, y restaurar cinco trozos de estado a mano es
     // justo donde se cuelan los bugs.
-    const { error } = await dbDeleteSocio(id);
+    const { error, aviso } = await dbDeleteSocio(id);
     if (error) throw new Error(error);
 
     // A-3/A-4: baja lógica con anonimización. La socia sale del roster, sus
@@ -3076,6 +3076,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     setCondicionesSalud(prev => prev.filter(c => c.socioId !== id));
     setRespuestasSesion(prev => prev.filter(r => r.socioId !== id));
     if (socio) addActividadReciente('SOCIA_ELIMINADA', `${actorNombre ?? 'Alguien'} borró los datos de ${socio.nombre} ${socio.apellidos}`);
+    return aviso;
   }
 
   async function darDeBajaSocia(id: string, { cancelarReservas, motivo }: { cancelarReservas: boolean; motivo: MotivoBaja }): Promise<RespuestaBaja | { ok: false; error: string }> {

@@ -23,6 +23,7 @@ import { limitesDeBarrido } from '@/lib/valoraciones/momento';
 import { sociasQueYaRecibenElAviso } from '@/lib/valoraciones/sin-correo';
 import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { EVENTOS } from '@/lib/notifications/eventos';
+import { reintentarPurgasConstancia } from '@/lib/socios/purga-constancia-supresion';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
 
 // Dispatcher: cada 12 h, ahora solo RED DE SEGURIDAD. La petición normal sale unos
@@ -45,7 +46,13 @@ export const valoracionesDispatcher = inngest.createFunction(
     });
 
     await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
-    return { estudios: studios.length, ejecutadoEn: nowISO };
+    // Purgas de constancia que quedaron sin confirmar en una supresión. Aparte: no frena las valoraciones.
+    const purgas = await step.run('reintentar-purgas-supresion', async () => {
+      const admin = getSupabaseAdmin();
+      if (!admin) throw new Error('Service role no configurada');
+      return reintentarPurgasConstancia(admin);
+    });
+    return { estudios: studios.length, ejecutadoEn: nowISO, purgas };
   },
 );
 
