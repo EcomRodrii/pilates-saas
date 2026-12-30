@@ -109,7 +109,8 @@ $x$from public.promocionar_siguiente_espera($x$)
   -- La base no sabe qué funciones llaman a otra: si queda alguna que use la nueva, borrarla la rompería al ejecutarse.
   select string_agg(p.oid::regprocedure::text, ', ') into v_mal
     from pg_proc p
-   where p.prosrc like '%promocionar\_espera\_automatica(%' and p.oid is distinct from to_regprocedure('public.promocionar_espera_automatica(text,text,integer)')::oid;
+   where p.prosrc ~ 'promocionar_espera_automatica\s*\(' and p.pronamespace <> pg_my_temp_schema()
+     and p.oid is distinct from to_regprocedure('public.promocionar_espera_automatica(text,text,integer)')::oid;
   if v_mal is not null then
     raise exception 'LA_USA_OTRA_FUNCION: %', v_mal;
   end if;

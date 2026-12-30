@@ -23,9 +23,11 @@ const PUNTOS = ['NINGUNA APLICADA', 'APLICADAS 1 DE 4', 'APLICADAS 2 DE 4', 'APL
 const PARAR = 'PARAR: NO ES NINGÚN PUNTO CONOCIDO';
 const FUNCIONES = [...new Set([...ESTADO.matchAll(/'public\.(\w+)\(/g)].map((m) => m[1]))];
 
+// La crea, la borra o la parchea por su firma (`'public.x(…)'`); nombrarla o llamarla no cuenta.
+const tocaAlguna = (sql: string) => new RegExp(`(function\\s+(public\\.)?|'public\\.)(${FUNCIONES.join('|')})\\s*\\(`, 'i').test(sql.replace(/--.*$/gm, ''));
 // Deshacerlas solo vale mientras ninguna migración posterior cambie esas funciones: `revertir.sql` se niega, y este ensayo sobra.
 const posterior = readdirSync(new URL('../migrations/', import.meta.url)).filter((f) => f.endsWith('.sql') && f > `${NOMBRES[3]}.sql`)
-  .find((f) => { const sql = leer(`../migrations/${f}`); return FUNCIONES.some((fn) => sql.includes(fn)); });
+  .find((f) => tocaAlguna(leer(`../migrations/${f}`)));
 const opciones = { skip: posterior ? `${posterior} toca una de esas funciones: ya no se pueden deshacer con revertir.sql` : false };
 
 /** Quita las líneas de comentario de cada función, como quedaron guardadas en producción algunas de ellas. */
