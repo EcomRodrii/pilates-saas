@@ -550,6 +550,17 @@ async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOS
   }
 }
 
+/** El aviso de servicio de quien se opuso sale con su texto fijo: sus datos no van a la IA. Sin saberlo, tampoco. */
+async function admiteIA(r: Recomendacion, socioId: string): Promise<boolean> {
+  // Lo que no es de servicio ya pasó `vetoDeMarketing`.
+  if (!esRecomendacionDeServicio(r)) return true;
+  try {
+    return !(await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId);
+  } catch {
+    return false;
+  }
+}
+
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
@@ -619,7 +630,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     nombreEstudio: estudioNombre, tipo: r.tipo, datosUsados: datos,
     // El código debe sobrevivir intacto a la reescritura de la IA.
     literalesObligatorios: codigoDescuento ? [codigoDescuento] : [],
-    conIA: conIA && !invitacion,
+    conIA: conIA && !invitacion && await admiteIA(r, r.socioId),
   });
 
   const accion = base.comercial ? await botonReservar(r.studioId, studio.slug, invitacion ? r.sesionId : null) : null;
@@ -752,7 +763,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
   const mensaje = await personalizarMensajeSocia(base, {
-    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA: conIA && await admiteIA(r, r.socioId),
     // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
     literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
   });

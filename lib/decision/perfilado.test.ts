@@ -39,3 +39,10 @@ test('el motor y «llenar clases» leen también las solicitudes, y lo de quien 
   assert.match(clases, /leerSinMarketing\(requireSupabaseAdmin\(\), studioId\)\]\)/);
   assert.doesNotMatch(clases, /dbListSociasExcluidasDePerfilado/);
 });
+
+test('al enviar, el aviso de servicio de quien se opuso tampoco se reescribe con IA', async () => {
+  const { readFileSync } = await import('node:fs');
+  const motor = readFileSync('lib/inngest/decision.ts', 'utf8');
+  assert.equal((motor.match(/personalizarMensajeSocia\(base/g) ?? []).length, 2);
+  assert.equal((motor.match(/&& await admiteIA\(r, r\.socioId\),/g) ?? []).length, 2);
+});
