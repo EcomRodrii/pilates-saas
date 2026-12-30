@@ -25,7 +25,7 @@ import { AVISO_SOLO_MIRAR, enMarcoSoloMirar } from '@/lib/student/solo-mirar';
 /**
  * La puerta del estudio (P08): tu correo, un código de 6 cifras en casillas que
  * el iPhone rellena solo, y dentro. Igual que la entrada de la app Tentare
- * (`/app`), con la portada del estudio encima (acceso/layout.tsx).
+ * (`/app`), sobre la portada del estudio (acceso/layout.tsx).
  *
  * UNA puerta para entrar y para darse de alta: el código lo manda
  * `signInWithOtp`, que crea la cuenta si no existe. Con el código bueno se va a

@@ -62,7 +62,7 @@ async function pide(conf: Record<string, string>, interruptor: string | undefine
   if (interruptor === undefined) delete process.env.WHATSAPP_RESERVAS_ACTIVO; else process.env.WHATSAPP_RESERVAS_ACTIVO = interruptor;
   const cuerpo = JSON.stringify({
     object: 'whatsapp_business_account',
-    entry: [{ changes: [{ value: { metadata: { phone_number_id: 'tel-1' }, messages: [{ id: `wamid.${n += 1}`, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: boton } } }] } }] }],
+    entry: [{ changes: [{ value: { metadata: { phone_number_id: 'tel-1' }, contacts: [{ wa_id: '34600000001', user_id: 'ES.ficticia' }], messages: [{ id: `wamid.${n += 1}`, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: boton } } }] } }] }],
   });
   const firma = `sha256=${createHmac('sha256', SECRETO).update(cuerpo).digest('hex')}`;
   const res = await POST(new NextRequestCtor('https://prueba.invalid/api/webhooks/whatsapp', { method: 'POST', body: cuerpo, headers: { 'x-hub-signature-256': firma } }) as never);

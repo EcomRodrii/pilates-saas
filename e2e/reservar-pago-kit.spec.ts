@@ -174,6 +174,9 @@ for (const caso of [
     // La pantalla de pago no se toca aquí; el resumen y el botón de «Tus datos» siguen a la vista.
     await expect(page.getByText('Total a pagar')).toBeVisible();
     await expect(page.getByRole('button', { name: /Continuar al pago/ })).toBeVisible();
+    // El pie dice la política del estudio, no una promesa fija.
+    await expect(page.getByText('Cancelación gratis hasta 12 h antes', { exact: true })).toBeVisible();
+    await expect(page.getByText('Cancela cuando quieras')).toHaveCount(0);
     await page.screenshot({ path: `capturas-kit/reservar-datos-${caso.nombre}.png`, fullPage: true, animations: 'disabled' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(caso.ancho);
   });

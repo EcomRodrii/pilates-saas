@@ -13,7 +13,7 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { firmaMetaValida } from '@/lib/meta-firma';
-import { reclamarWebhookEvent, marcarWebhookProcesado, claveWebhook } from '@/lib/webhook-idempotencia';
+import { reclamarWebhookEvent, reclamarWebhookEventSeguro, marcarWebhookProcesado, claveWebhook } from '@/lib/webhook-idempotencia';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { acumuladorSalud } from '@/lib/integraciones/salud';
 import * as Sentry from '@sentry/nextjs';
@@ -22,9 +22,9 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
-import { contactoDeMensaje, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
+import { contactoDeMensaje, esBaja, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
-import { anularPorAvisoDeMeta, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { anularPorAvisoDeMeta, retirarPorBaja, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
@@ -135,13 +135,15 @@ export async function POST(req: NextRequest) {
       // que Tentare ya tiene guardado. `activo` filtrado aquí: una fila
       // desconectada (Desconectar no borra phone_number_id, solo apaga
       // `activo`) no debe resucitar en la UI ni bloquear una reconexión.
-      const { data: fila } = await admin
+      const { data: fila, error: errorFila } = await admin
         .from('integraciones')
         .select('studio_id')
         .eq('tipo', 'WHATSAPP')
         .eq('phone_number_id', phoneNumberId)
         .eq('activo', true)
         .maybeSingle();
+      // Sin poder leer no se sabe de quién es: se pide el reintento en vez de dar el aviso por atendido.
+      if (errorFila) return NextResponse.json({ ok: false }, { status: 503 });
       // Número que no reconocemos (desconectado, o de otra plataforma que
       // comparte el mismo App): se ignora, no es un error.
       if (!fila) continue;
@@ -169,6 +171,8 @@ export async function POST(req: NextRequest) {
             Sentry.captureMessage('[whatsapp webhook] no se pudo anotar un mensaje entregado', {
               level: 'error', extra: { error: e instanceof Error ? e.message : String(e) },
             });
+            // Sin anotarlo, el tope del mes se quedaría corto: que Meta lo repita (anotar dos veces no suma).
+            return NextResponse.json({ ok: false }, { status: 503 });
           }
         }
         // Idempotencia compartida con el resto del repo (0032/M10): un mismo
@@ -230,14 +234,20 @@ export async function POST(req: NextRequest) {
         await marcarWebhookProcesado(admin, clave);
       }
 
-      // Cambio de número o de usuario (aviso de sistema de Meta): la confirmación anterior deja de valer. Antes de contestar el
-      // 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se avisa y la caducidad sigue ahí.
-      if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
-        try {
+      // Cambio de número o de usuario (aviso de sistema de Meta) y bajas que pide la propia persona: la confirmación anterior
+      // deja de valer. Antes de contestar el 200 y sin reclamar el evento (borrar dos veces no hace nada); si falla, se pide el
+      // reintento. La baja se aplica TAMBIÉN con el interruptor apagado o el chat en pausa: si no, el vínculo revivía al encender.
+      try {
+        if (reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)) {
           await anularPorAvisoDeMeta(admin, studioId, (value.messages ?? []).flatMap((m) => refsAnuladasPorAviso(m as MensajeSistema)));
-        } catch (e) {
-          Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
         }
+        for (const m of value.messages ?? []) {
+          const contacto = m.type === 'text' && esBaja(m.text?.body) ? contactoDeMensaje(m, value.contacts) : null;
+          if (contacto) await retirarPorBaja(admin, studioId, contacto);
+        }
+      } catch (e) {
+        Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'aviso-cambio' } });
+        return NextResponse.json({ ok: false }, { status: 503 });
       }
 
       // Mensajes entrantes: solo si el estudio encendió el chat de reservas. Cada mensaje se reclama por su id (Meta
@@ -246,13 +256,17 @@ export async function POST(req: NextRequest) {
       const mensajes = (value.messages ?? []).filter((m) => m.id && (m.type === 'text' || m.type === 'interactive'));
       if (mensajes.length > 0) {
         const cfg = await dbGetIntegracionConfig(studioId, 'WHATSAPP');
+        // La fila se acaba de encontrar: `null` aquí es que no se ha podido leer.
+        if (!cfg) return NextResponse.json({ ok: false }, { status: 503 });
         const wa = whatsappDelEstudio(cfg);
         // Con el móvil en uso y sin el menú (que respeta lo que contesta el estudio), el bot no habla encima.
         if (wa?.chatReservas && (!wa.enElMovil || reservasWhatsappActivas(wa, studioId))) {
           const baseUrl = req.nextUrl.origin;
           for (const mensaje of mensajes) {
             const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);
-            if (!(await reclamarWebhookEvent(admin, clave, 'whatsapp_mensaje'))) continue;
+            const reclamado = await reclamarWebhookEventSeguro(admin, clave, 'whatsapp_mensaje');
+            if (reclamado === null) return NextResponse.json({ ok: false }, { status: 503 });
+            if (!reclamado) continue;
             // Quién escribe, por teléfono o por BSUID (Meta puede mandar solo el BSUID). Sin ninguno de los dos no hay a quién contestar.
             const contacto = contactoDeMensaje(mensaje, value.contacts);
             const conMenu = reservasWhatsappActivas(wa, studioId) && contacto

@@ -36,6 +36,7 @@ const STUDIO = 'studio-pantallas';
 const CLASE = 'ses-martes';
 const OTRA_CLASE = 'ses-jueves';
 const SOCIA = 'soc-pantallas';
+process.env.WHATSAPP_VINCULACION_FICHAS = SOCIA; // el enlace de pago exige ficha verificada y unida
 const CORREO = 'persona@example.com';
 /** El valor al azar de dos navegadores distintos (`lib/billing/intento-de-pago.ts`). */
 const NAVEGADOR = '5a1c0f4e-0000-4000-8000-00000000000a';
@@ -490,6 +491,7 @@ test('⚠️ P0 · por el enlace de WhatsApp: cierra lo que empezó con su ficha
   for (const primera of ['tarjeta', 'Bizum'] as const) {
     for (const [suyo, cuerpo] of [[true, socia], [false, aqui]] as const) {
       const e = escena(true);
+      e.db.tablas.whatsapp_identidades = [{ studio_id: STUDIO, socio_id: SOCIA, origen: 'vinculacion', contacto_ref: 'c-1' }];
       e.db.tablas.whatsapp_enlaces_pago = [{
         id: 'wa-1', studio_id: STUDIO, socio_id: SOCIA, sesion_id: CLASE, plan_id: 'suelta', importe_centimos: 1500, expira_en: new Date(Date.now() + 3_600_000).toISOString(), contacto_ref: 'c-1', token_hash: hashToken(token),
       }];

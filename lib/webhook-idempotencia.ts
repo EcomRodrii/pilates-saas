@@ -68,6 +68,16 @@ export async function reclamarWebhookEvent(
   }
 }
 
+/** Como `reclamarWebhookEvent`, pero sin poder reclamar no se sigue: `null` para que quien llama pida el reintento. */
+export async function reclamarWebhookEventSeguro(admin: SupabaseClient, eventId: string, tipo: string): Promise<boolean | null> {
+  try {
+    const { data, error } = await admin.rpc('reclamar_webhook_event', { p_event_id: eventId, p_tipo: tipo, p_expira_segundos: 120 });
+    return error ? null : data === true;
+  } catch {
+    return null;
+  }
+}
+
 // PAY-4: el handler terminó SIN completar el evento (error, excepción o éxito
 // parcial con trabajo a mano). Pasa 'procesando' → 'fallido', que un reenvío
 // reclama al instante y que deja `procesando` significando solo «en vuelo».
