@@ -276,10 +276,10 @@ export function HojaReserva({
                       {rechazo ? 'Esta clase está llena.'
                         : avisoEspera ? `Esta clase está llena. ${avisoEspera}`
                         : vaAPagar
-                        ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
+                        ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin, clase.requiereAprobacion)}`
                         : exigePlanSinBono
                           ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas una membresía que la cubra.'
-                          : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin)}`}
+                          : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin, clase.requiereAprobacion)}`}
                     </p>
                   )}
                   {rechazo && <p role="status" className="note note--warn" data-testid="reserva-no-puede">{rechazo.mensaje}</p>}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANCLA_DECIDIR, construirEstadoEstudio, contarConCandidatosNetwork, textoMargenGratis, tituloDecidir } from './estado-estudio.ts';
+import { ANCLA_DECIDIR, PANTALLA_DE_DECIDIR, construirEstadoEstudio, contarConCandidatosNetwork, textoMargenGratis, tituloDecidir } from './estado-estudio.ts';
 
 const SUFIJO = 'te proponemos profesionales de Tentare Network';
 
@@ -116,6 +116,21 @@ test('las reservas por aprobar se deciden en la bandeja: sin enlace a /calendari
   // Sigue contando como decisión, y sigue sin afirmar «todo bien».
   assert.equal(e.nDecidir, 3);
   assert.doesNotMatch(e.titulo, /todo|bajo control|en orden|nada pendiente/i);
+});
+
+test('plazas por dar: cuentan como decisión y llevan a la primera clase; sin nadie esperando, nada', () => {
+  const una = construirEstadoEstudio({ plazasPorDar: 1, plazasPorDarSesionId: 'ses 1', reservasPorAprobar: 1, clasesSinInstructora: 1 });
+  assert.deepEqual(una.decidir.map(l => l.id), ['clasesSinInstructora', 'reservasPorAprobar', 'plazasPorDar']);
+  assert.equal(una.nDecidir, 3);
+  assert.deepEqual(una.decidir[2], {
+    id: 'plazasPorDar', n: 1, href: '/calendario?sesion=ses%201', sesionId: 'ses 1',
+    texto: 'Una clase con plaza libre y gente en lista de espera: la plaza la das tú',
+  });
+  const [dos] = construirEstadoEstudio({ plazasPorDar: 2, plazasPorDarSesionId: null }).decidir;
+  assert.deepEqual([dos.n, dos.href, dos.texto], [2, '/calendario', '2 clases con plaza libre y gente en lista de espera: la plaza la das tú']);
+  for (const plazasPorDar of [undefined, null, 0]) assert.deepEqual(construirEstadoEstudio({ plazasPorDar, plazasPorDarSesionId: null }).decidir, []);
+  // Con el Inicio adaptativo cuenta en Calendario, que es donde se da.
+  assert.ok((PANTALLA_DE_DECIDIR['/calendario'] as readonly string[]).includes('plazasPorDar'));
 });
 
 test('ninguna línea de «Decidir» sin enlace se queda sin tarjeta a la que saltar', () => {

@@ -145,9 +145,10 @@ export default function DetalleReservaPage() {
                 toque de distancia. Con una sola función no pueden volver a
                 contradecirse. */}
             {/* Hasta que termina, lo mismo que dice «Próximas». */}
-            {res.estado === 'asistida' && !yaTermino(c, ahoraMs) ? <Badge tone="ok">Has venido ✓</Badge> : (
-              <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar).tono}>
-                {etiquetaHistorial(res.estado, res.sinComprobar).texto}
+            {res.estado === 'asistida' && !yaTermino(c, ahoraMs) ? <Badge tone="ok">Has venido ✓</Badge>
+              : res.porAprobar && !yaTermino(c, ahoraMs) ? <Badge tone="wait">Pendiente de confirmar</Badge> : (
+              <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar, res.porAprobar).tono}>
+                {etiquetaHistorial(res.estado, res.sinComprobar, res.porAprobar).texto}
               </Badge>
             )}
           </div>

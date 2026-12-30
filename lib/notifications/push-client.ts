@@ -233,19 +233,9 @@ export async function reapuntarPushPanel(studioId: string, getHeaders: Headers):
   } catch { /* se reintenta al volver a abrir el panel */ }
 }
 
-/** Contexto para el PANEL (service worker de scope raíz). */
-export async function contextoPushPanel(studioId: string, getHeaders: Headers): Promise<ContextoPush> {
-  const permiso = estadoPermiso();
-  let suscrita = false;
-  if (permiso === 'granted') {
-    try { suscrita = await confirmarSuscripcion(await navigator.serviceWorker.getRegistration(), studioId, getHeaders); } catch { suscrita = false; }
-  }
-  return { permiso, esIOS: esIOS(), esStandalone: esStandalone(), hayClave: !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, suscrita };
-}
-
 /**
- * Para pintar el interruptor de Manager en el navegador: SOLO pregunta. A diferencia de `contextoPushPanel`, no apunta en
- * el servidor una suscripción que el navegador ya tenga: darse de alta es cosa de quien pulsa.
+ * Para pintar los interruptores de avisos del equipo (panel y Manager): SOLO pregunta. No apunta en el servidor una
+ * suscripción que el navegador ya tenga: darse de alta es cosa de quien pulsa.
  */
 export async function contextoPushSinAlta(getHeaders: Headers): Promise<ContextoPush> {
   const permiso = estadoPermiso();

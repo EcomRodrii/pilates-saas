@@ -224,7 +224,7 @@ export interface Clase {
 }
 
 /** Disponibilidad tal y como la ve la alumna (derivada de Clase + sus reservas). */
-export type Disponibilidad = 'disponible' | 'pocas' | 'completa' | 'lista-espera' | 'reservada' | 'no-disponible';
+export type Disponibilidad = 'disponible' | 'pocas' | 'completa' | 'lista-espera' | 'por-aprobar' | 'reservada' | 'no-disponible';
 
 export type EstadoReserva = 'confirmada' | 'cancelada' | 'asistida' | 'no-asistida' | 'en-espera';
 
@@ -247,6 +247,8 @@ export interface Reserva {
    * las anteriores al rastreo. Nunca se deduce: si no está, no se sabe.
    */
   posicionEspera?: number;
+  /** `en-espera` que en realidad espera el visto bueno del estudio: ni tiene plaza ni está en la cola. */
+  porAprobar?: boolean;
   /** `no-asistida` que cerró el sistema sin pasar lista: «Sin comprobar», no «No asistió» (`lib/asistencia/sin-comprobar.ts`). */
   sinComprobar?: boolean;
   /**

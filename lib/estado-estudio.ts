@@ -44,6 +44,13 @@ export interface ConteosEstudio {
    */
   sustitucionesConNetwork?: number | null;
   reservasPorAprobar?: number | null;
+  /**
+   * Clases con una plaza libre y gente en lista de espera donde el estudio aprueba a mano: nadie sube solo
+   * (migr 20261230093000), la plaza la da el estudio con «Ofrecer plaza».
+   */
+  plazasPorDar?: number | null;
+  /** La primera de esas clases: NO es una línea, es a dónde lleva la suya. */
+  plazasPorDarSesionId?: string | null;
   /** RES-8: clases futuras cuya instructora está de baja. Nada las cancela solo: decide el estudio. */
   clasesSinInstructora?: number | null;
   recibosFallidos?: number | null;
@@ -110,8 +117,8 @@ export interface ConteosEstudio {
   mensajesAutomaticosHoy?: number | null;
 }
 
-// `sustitucionesConNetwork` no es una línea: solo modifica el texto de otra.
-export type ClaveConteo = Exclude<keyof ConteosEstudio, 'sustitucionesConNetwork'>;
+// No son líneas: `sustitucionesConNetwork` modifica el texto de otra y `plazasPorDarSesionId`, su enlace.
+export type ClaveConteo = Exclude<keyof ConteosEstudio, 'sustitucionesConNetwork' | 'plazasPorDarSesionId'>;
 
 /** Desde cuántos días de margen se recuerda en la bandeja, y desde cuántos el texto pasa a «últimos días». */
 export const DIAS_RECORDATORIO_MARGEN_GRATIS = 15;
@@ -161,7 +168,7 @@ export const ANCLA_DECIDIR: Partial<Record<ClaveConteo, string>> = {
  */
 export const PANTALLA_DE_DECIDIR = {
   '/cobros': ['penalizacionesPorAprobar', 'devolucionesPorRevisar', 'doblesCobrosPorRevisar', 'reconciliacionesPorRevisar', 'canjesPorEntregar'],
-  '/calendario': ['reservasPorAprobar', 'clasesSinInstructora', 'festivosPorDecidir', 'seriesPorRenovar', 'plazasFijasPorDecidir', 'bajasPorRevisar'],
+  '/calendario': ['reservasPorAprobar', 'plazasPorDar', 'clasesSinInstructora', 'festivosPorDecidir', 'seriesPorRenovar', 'plazasFijasPorDecidir', 'bajasPorRevisar'],
   '/mensajeria': ['denunciasPorRevisar'],
 } as const satisfies Record<string, readonly ClaveConteo[]>;
 
@@ -181,6 +188,8 @@ export interface LineaEstado {
   texto: string;
   /** null = se resuelve en una tarjeta de la propia home, no hay a dónde ir. */
   href: string | null;
+  /** La clase a la que lleva, si lleva a una: con el Calendario ya abierto no se navega, se salta a ella. */
+  sesionId?: string;
 }
 
 export interface EstadoEstudio {
@@ -214,6 +223,11 @@ const LINEAS: DefLinea[] = [
   // para quien quiera mirar la clase antes de decidir.
   { id: 'reservasPorAprobar', bandeja: 'decidir', href: null,
     uno: 'Una reserva espera tu aprobación', varios: n => `${n} reservas esperan tu aprobación` },
+  // Aprobando a mano, de la lista de espera no sube nadie solo: la plaza sigue vacía hasta que el estudio la ofrece
+  // desde la clase, en el calendario. La línea lleva a la primera (`plazasPorDarSesionId`).
+  { id: 'plazasPorDar', bandeja: 'decidir', href: '/calendario',
+    uno: 'Una clase con plaza libre y gente en lista de espera: la plaza la das tú',
+    varios: n => `${n} clases con plaza libre y gente en lista de espera: la plaza la das tú` },
   // El estudio que abre tiene fecha: sin horario o con clases que se llenan, se
   // pierde la apertura. Se ve y se resuelve en su tarjeta de Inicio.
   { id: 'alertasApertura', bandeja: 'decidir', href: null,
@@ -331,6 +345,11 @@ export function construirEstadoEstudio(c: ConteosEstudio): EstadoEstudio {
     // Los días del margen no son un recuento: una línea, una cosa, con los días en el texto.
     if (def.id === 'margenGratisDias') {
       if (n <= DIAS_RECORDATORIO_MARGEN_GRATIS) porBandeja.decidir.push({ id: def.id, n: 1, href: def.href, texto: textoMargenGratis(n) });
+      continue;
+    }
+    if (def.id === 'plazasPorDar' && c.plazasPorDarSesionId) {
+      const sesionId = c.plazasPorDarSesionId;
+      porBandeja.decidir.push({ id: def.id, n, href: `/calendario?sesion=${encodeURIComponent(sesionId)}`, sesionId, texto: n === 1 ? def.uno : def.varios(n) });
       continue;
     }
     let texto = n === 1 ? def.uno : def.varios(n);
