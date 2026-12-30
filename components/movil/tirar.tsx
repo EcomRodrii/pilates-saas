@@ -37,7 +37,12 @@ export function TirarParaActualizar() {
       const objetivo = e.target as Element | null;
       // Con dos cabeceras a la vez solo atiende la primera que se ve.
       const manda = [...document.querySelectorAll('.mv-tirar')].find((n) => n.getClientRects().length > 0) === hueco.current;
-      if (!manda || ocupado || e.touches.length !== 1 || objetivo?.closest('[role="dialog"], [role="menu"]') || desplazado(objetivo)) { inicio = null; return; }
+      if (!manda || ocupado || e.touches.length !== 1 || objetivo?.closest('[role="dialog"], [role="menu"]') || desplazado(objetivo)) {
+        // Un segundo dedo a medio tirón: el hueco se cierra (salvo mientras se está leyendo).
+        inicio = null;
+        if (!ocupado) setTiro(0);
+        return;
+      }
       inicio = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       decidido = null;
       distancia = 0;
