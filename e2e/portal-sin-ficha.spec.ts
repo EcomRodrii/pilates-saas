@@ -67,7 +67,7 @@ test('de Comunidad a «Tus datos» con el servidor lento: una sola espera, sin m
     (window as unknown as { __vistas: Set<string> }).__vistas = vistas;
     const visible = (sel: string) => [...document.querySelectorAll(sel)].some((e) => getComputedStyle(e).display !== 'none');
     new MutationObserver(() => {
-      if (visible('.st-auth-hero')) vistas.add('marco antiguo del acceso');
+      if (document.querySelector('.st-entrada-titular')) vistas.add('pantalla de pedir el correo');
       if (visible('.shell .page')) vistas.add('app del estudio');
       if (/Entrando en|preparando tu cuenta/.test(document.body?.innerText ?? '')) vistas.add('«Entrando en…»');
       if (document.querySelector('.st-entrada [role="status"]')) vistas.add('espera');

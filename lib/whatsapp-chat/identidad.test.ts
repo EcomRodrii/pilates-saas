@@ -1,9 +1,10 @@
 // Quién es la que escribe, con un Supabase falso en memoria y datos ficticios. Lo que se fija: sin confirmar por enlace no se
-// reconoce a nadie, y un número que cambia de manos no enseña la ficha anterior.
+// reconoce a nadie, y un teléfono sin el identificador estable de Meta no identifica nunca.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anularPorAvisoDeMeta, DIAS_SIN_ESCRIBIR_CADUCA, identificar } from './reservas-servidor.ts';
-import { refsAnuladasPorAviso } from './contacto.ts';
+import { resolverEnlacePago } from './enlace-pago-servidor.ts';
+import { anularPorAvisoDeMeta, identificar, retirarPorBaja } from './reservas-servidor.ts';
+import { contactoDeMensaje, esBaja, refsAnuladasPorAviso } from './contacto.ts';
 
 type Fila = Record<string, unknown>;
 function falso(identidades: Fila[], socios: Fila[]) {
@@ -32,6 +33,7 @@ function falso(identidades: Fila[], socios: Fila[]) {
   } as never;
 }
 
+process.env.WHATSAPP_VINCULACION_FICHAS = 'ana,berta';
 const TEL = '+34600000001';
 const ficha = (id: string, telefono: string | null = '600000001') => ({ id, studio_id: 'e', nombre: id, telefono, auth_user_id: null });
 const hace = (dias: number) => new Date(Date.now() - dias * 86_400_000).toISOString();
@@ -43,64 +45,31 @@ const quien = async (admin: never, bsuid: string | null, estudio = 'e') => {
   return r === 'sin-identificar' ? r : r.id;
 };
 
-test('ficha única sin vincular: no se reconoce ni se anota nada', async () => {
+test('sin vincular no se reconoce a nadie, ni con lo que el sistema dedujera', async () => {
   const filas: Fila[] = [];
-  assert.equal(await quien(falso(filas, [ficha('ana')]), null), 'sin-identificar');
   assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.x'), 'sin-identificar');
   assert.deepEqual(filas, []);
-  // lo que el sistema dedujera tampoco vale
   for (const origen of ['telefono-unico', 'aprendido']) {
-    assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana', origen)], [ficha('ana')]), null), 'sin-identificar');
+    assert.equal(await quien(falso([fila('bsuid:ES.ana', 'ana', origen)], [ficha('ana')]), 'ES.ana'), 'sin-identificar');
   }
 });
 
-test('vinculada por enlace: se reconoce sin volver a pedirlo, por BSUID o por teléfono', async () => {
-  assert.equal(await quien(falso([fila('bsuid:ES.ana', 'ana')], [ficha('ana', null)]), 'ES.ana'), 'ana');
-  assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana')], [ficha('ana')]), null), 'ana');
-  assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana')], [ficha('ana', null)]), null), 'ana'); // vinculó un número que no está en su ficha
-  assert.equal(await quien(falso([fila(`tel:${TEL}`, 'ana')], [ficha('ana'), ficha('hija')]), null), 'ana'); // número compartido
-});
-
-test('el número cambia de dueña: si sale de su ficha o aparece en otra, se vuelve a pedir el enlace', async () => {
-  for (const despues of [[ficha('ana', '600000002'), ficha('berta')], [ficha('ana', null)], [ficha('ana'), ficha('berta')]]) {
-    const filas = [fila(`tel:${TEL}`, 'ana')];
-    assert.equal(await quien(falso(filas, [ficha('ana')]), null), 'ana');
-    assert.equal(await quien(falso(filas, despues), null), 'sin-identificar');
-  }
-  const conBsuid = [fila('bsuid:ES.ana', 'ana'), fila(`tel:${TEL}`, 'ana')];
-  assert.equal(await quien(falso(conBsuid, [ficha('ana')]), 'ES.nueva'), 'sin-identificar');
-});
-
-test('confirmada una vez, el mensaje siguiente entra: número de un familiar y estudio con miles de fichas', async () => {
-  const familiar = [ficha('ana', null), ficha('madre', '+34 600 000 001')];
-  const muchas = [ficha('ana', null), ...Array.from({ length: 1500 }, (_, i) => ficha(`s${i}`, `7${String(i).padStart(8, '0')}`))];
-  for (const socios of [familiar, muchas]) {
-    const filas = [fila(`tel:${TEL}`, 'ana')];
-    const admin = falso(filas, socios);
-    assert.equal(await quien(admin, null), 'ana');
-    assert.equal(await quien(admin, null), 'ana');
-  }
-});
-
-test('mismo teléfono en dos estudios: lo confirmado en uno no vale en el otro', async () => {
-  const socios = [ficha('ana'), { ...ficha('berta'), studio_id: 'f' }];
+test('el teléfono solo no identifica, aunque esté confirmado y sea el de su ficha: un número puede cambiar de manos', async () => {
   const filas = [fila(`tel:${TEL}`, 'ana')];
-  assert.equal(await quien(falso(filas, socios), null, 'e'), 'ana');
-  assert.equal(await quien(falso(filas, socios), null, 'f'), 'sin-identificar');
-  filas.push(fila(`tel:${TEL}`, 'berta', 'vinculacion', 'f'));
-  assert.equal(await quien(falso(filas, socios), null, 'f'), 'berta');
-  assert.equal(await quien(falso(filas, socios), null, 'e'), 'ana');
+  assert.equal(await quien(falso(filas, [ficha('ana')]), null), 'sin-identificar');
+  assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.nueva'), 'sin-identificar');
 });
 
-test('confirmado solo por teléfono: caduca tras 60 días sin escribir; cada mensaje renueva el plazo; el BSUID no caduca', async () => {
-  assert.equal(DIAS_SIN_ESCRIBIR_CADUCA, 60);
-  const vigente = [fila(`tel:${TEL}`, 'ana', 'vinculacion', 'e', 59)];
-  assert.equal(await quien(falso(vigente, [ficha('ana')]), null), 'ana');
-  assert.ok(Date.now() - Date.parse(String((vigente[0] as Fila).vista_en)) < 60_000, 'el plazo vuelve a contar');
-  const caducada = [fila(`tel:${TEL}`, 'ana', 'vinculacion', 'e', 61)];
-  assert.equal(await quien(falso(caducada, [ficha('ana')]), null), 'sin-identificar');
-  assert.equal(await quien(falso(caducada, [ficha('ana')]), null), 'sin-identificar', 'preguntar no la revive');
-  assert.equal(await quien(falso([fila('bsuid:ES.ana', 'ana', 'vinculacion', 'e', 400)], [ficha('ana', null)]), 'ES.ana'), 'ana');
+test('vinculada por enlace: se reconoce por su BSUID, solo en su estudio y mientras la ficha siga verificada', async () => {
+  const filas = [fila('bsuid:ES.ana', 'ana', 'vinculacion', 'e', 400)];
+  assert.equal(await quien(falso(filas, [ficha('ana', null)]), 'ES.ana'), 'ana');
+  assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.ana', 'f'), 'sin-identificar');
+  const lista = process.env.WHATSAPP_VINCULACION_FICHAS;
+  for (const valor of [undefined, '', 'berta']) {
+    if (valor === undefined) delete process.env.WHATSAPP_VINCULACION_FICHAS; else process.env.WHATSAPP_VINCULACION_FICHAS = valor;
+    assert.equal(await quien(falso(filas, [ficha('ana')]), 'ES.ana'), 'sin-identificar');
+  }
+  process.env.WHATSAPP_VINCULACION_FICHAS = lista;
 });
 
 test('aviso de Meta de cambio de número o de usuario: se borra la confirmación, solo en ese estudio', async () => {
@@ -113,14 +82,35 @@ test('aviso de Meta de cambio de número o de usuario: se borra la confirmación
   assert.deepEqual(filas.map((f) => `${f.studio_id} ${f.socio_id}`), ['f ana', 'e berta']);
 });
 
-test('un número de menos de 9 cifras no busca fichas: su patrón casaría con cualquiera', async () => {
-  for (const telefono of ['+1234567', '+']) {
-    const filas = [fila(`tel:${telefono}`, 'ana')];
-    const real = falso(filas, [ficha('ana'), ficha('berta', '600000002')]);
-    let patrones = 0;
-    const admin = { from: (t: string) => { const q = (real.from as (t: string) => Record<string, unknown>)(t); if (t === 'socios') q.ilike = () => { patrones++; return q; }; return q; } } as unknown as typeof real;
-    await identificar(admin, 'e', { ref: `tel:${telefono}`, telefono, bsuid: null, destino: telefono });
-    assert.equal(patrones, 0);
-    assert.deepEqual((filas[0] as Fila).fichas_numero, []);
-  }
+test('«baja» retira la unión; una frase que la contenga, no', () => {
+  for (const t of ['baja', ' Baja. ', 'DESVINCULAR']) assert.ok(esBaja(t), t);
+  for (const t of ['baja la clase', 'quiero darme de baja', '', undefined]) assert.ok(!esBaja(t), String(t));
+});
+
+test('el BSUID de otro contacto del mismo aviso no se le asigna a quien escribe', () => {
+  const otros = [{ wa_id: '34600000001' }, { user_id: 'ES.otra' }];
+  assert.equal(contactoDeMensaje({ from: '34600000001' }, otros)?.bsuid, null);
+  assert.equal(contactoDeMensaje({ from: '34600000001' }, [{ user_id: 'ES.suya' }])?.bsuid, 'ES.suya');
+});
+
+test('baja sin BSUID: se retiran los vínculos de las fichas con ese número, solo de ese estudio', async () => {
+  const filas = [fila('bsuid:ES.ana', 'ana'), fila('bsuid:ES.ana', 'ana', 'vinculacion', 'f'), fila('bsuid:ES.berta', 'berta')];
+  await retirarPorBaja(falso(filas, [ficha('ana'), ficha('berta', '600000002')]), 'e', contacto(null));
+  assert.deepEqual(filas.map((f) => `${f.studio_id} ${f.socio_id}`), ['f ana', 'e berta']);
+});
+
+test('el enlace de pago deja de servir tras la baja o si la ficha sale de la lista', async () => {
+  const enlace = { id: 'p1', studio_id: 'e', socio_id: 'ana', sesion_id: 's', plan_id: 'pl', importe_centimos: 100, contacto_ref: 'bsuid:ES.ana', expira_en: hace(-1) };
+  const abre = async (identidades: Fila[]) => {
+    const base = falso(identidades, [ficha('ana')]) as unknown as { from: (t: string) => unknown };
+    const q = { select: () => q, eq: () => q, maybeSingle: () => Promise.resolve({ data: enlace, error: null }) };
+    return (await resolverEnlacePago({ from: (t: string) => (t === 'whatsapp_enlaces_pago' ? q : base.from(t)) } as never, 'a'.repeat(43))).ok;
+  };
+  assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), true);
+  assert.equal(await abre([]), false);
+  assert.equal(await abre([fila('bsuid:ES.otra', 'ana')]), false, 'otro vínculo de la misma ficha no reabre un enlace dado de baja');
+  const lista = process.env.WHATSAPP_VINCULACION_FICHAS;
+  process.env.WHATSAPP_VINCULACION_FICHAS = 'berta';
+  assert.equal(await abre([fila('bsuid:ES.ana', 'ana')]), false);
+  process.env.WHATSAPP_VINCULACION_FICHAS = lista;
 });
