@@ -93,8 +93,8 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
   const [enlaceTarjeta, setEnlaceTarjeta] = useState<{ url: string; copiado: boolean } | null>(null);
   const [generandoEnlace, setGenerandoEnlace] = useState(false);
 
-  async function cobrarYEmail(reciboId: string, metodo?: MetodoCobro, fecha?: string) {
-    const marcado = await marcarCobrado(reciboId, metodo, fecha);
+  async function cobrarYEmail(reciboId: string, metodo?: MetodoCobro) {
+    const marcado = await marcarCobrado(reciboId, metodo);
     // `cobroRegistrado`: el dinero entró y solo falló el sellado de la factura; la
     // clienta SÍ pagó, así que el justificante sale igual. Si no se registró, no.
     if (!marcado.ok && !('cobroRegistrado' in marcado)) { avisos.error(marcado.error); return; }
@@ -310,10 +310,10 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
         abierto={!!cobrando}
         detalle={enCobro ? <>{nombre(enCobro.socioId)} · <span className="font-semibold text-foreground">{formatEuro(enCobro.importe)}</span> · {enCobro.concepto}</> : null}
         onCerrar={() => setCobrando(null)}
-        onElegir={(m, _ids, fecha) => {
+        onElegir={m => {
           const id = cobrando;
           setCobrando(null);
-          if (id) void enUnaVez(id, () => cobrarYEmail(id, m, fecha));
+          if (id) void enUnaVez(id, () => cobrarYEmail(id, m));
         }}
       />
 
@@ -323,7 +323,6 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
         abierto={!!reembolsando}
         titulo="¿Cómo le has devuelto el dinero?"
         sinEspecificar={false}
-        conFecha={false}
         detalle={enReembolso ? (
           <>
             <p>{nombre(enReembolso.socioId)} · <span className="font-semibold text-foreground">{formatEuro(enReembolso.importe)}</span> · {enReembolso.concepto}</p>

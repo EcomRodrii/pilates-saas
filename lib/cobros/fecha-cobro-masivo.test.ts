@@ -25,7 +25,7 @@ test('el panel no fecha cobros por su cuenta: pinta con el día del estudio lo q
   const i = ctx.indexOf('async function reflejarCobrosConfirmados(');
   assert.ok(i > 0, 'no se encontró reflejarCobrosConfirmados');
   const cuerpo = ctx.slice(i, ctx.indexOf('\n  }\n', i)).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
-  assert.match(cuerpo, /const fechaCobro = fecha \?\? hoyEnEstudio\(\)/);
+  assert.match(cuerpo, /const fechaCobro = hoyEnEstudio\(\)/);
   assert.doesNotMatch(cuerpo, /new Date\(\)\.toISOString\(\)/);
 });
 

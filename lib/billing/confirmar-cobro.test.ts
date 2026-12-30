@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   aplicarEfectosCobro, cerrarCobroOffSession, desdeReintentoFactura, confirmarCobro, confirmarCobroExitoso,
-  reintentarFacturasPendientesDeSellar, type DependenciasEfectos, type ParamsConfirmarCobro,
+  type DependenciasEfectos, type ParamsConfirmarCobro,
 } from './confirmar-cobro.ts';
 import { ESPERA_A_UN_COBRO_OFF_SESSION, type OrigenCobro } from './cobro-confirmado-reglas.ts';
 
@@ -241,30 +241,6 @@ test('a mano sobre un recibo que el cliente ya pagó online: NO se escribe en la
     assert.deepEqual(orden, [], `cerrado por ${conciliadoPor}: el dinero no pasó por el cajón`);
     assert.deepEqual(caja, []);
   }
-});
-
-test('a mano con fecha anterior: ese día en fecha_cobro, registrado ahora, y nada en la caja de hoy', async () => {
-  const { admin, updates } = fakeAdmin({ trasCas: GANA });
-  const { orden, deps } = efectos();
-  const r = await confirmarCobro(admin, {
-    ...BASE, origen: 'manual', metodo: 'EFECTIVO', paymentIntentId: null, avisarSocia: false,
-    facturaId: 'fac-manual-rec-1', fechaCobro: '2026-01-15',
-  }, deps);
-  assert.equal(r.ok && r.transicion, 'aplicada');
-  const cas = updates.find(u => u.fila.estado === 'COBRADO')!;
-  assert.equal(cas.fila.fecha_cobro, '2026-01-15');
-  assert.notEqual(String(cas.fila.conciliado_en).slice(0, 10), '2026-01-15', 'conciliado_en es cuándo se registró');
-  assert.ok(!orden.includes('caja'), orden.join(','));
-});
-
-test('a mano sobre un cobro fechado otro día: no se repara el apunte en la caja de hoy', async () => {
-  const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: null, conciliado_por: 'manual', fecha_cobro: '2026-01-15' } });
-  const { orden, deps } = efectos();
-  const r = await confirmarCobro(admin, {
-    ...BASE, origen: 'manual', metodo: 'EFECTIVO', paymentIntentId: null, avisarSocia: false, facturaId: 'fac-manual-rec-1',
-  }, deps);
-  assert.equal(r.ok && r.transicion, 'ya_estaba');
-  assert.deepEqual(orden, []);
 });
 
 test('DEVUELTO con el mismo cargo: no se resucita ni se repiten efectos', async () => {
@@ -702,74 +678,4 @@ test('SumUp que vuelve a llegar con el mismo cargo: ya estaba, sin repetir nada'
   const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: null, sumup_transaction_id: SUMUP.cargoSumup } });
   const r = await confirmarCobro(admin, SUMUP, efectos().deps);
   assert.equal(r.ok && r.transicion, 'ya_estaba');
-});
-
-test('el reintento de facturas alcanza un cobro fechado atrás pero registrado dentro de la ventana', async () => {
-  const filtros: string[] = [];
-  const b = {
-    select: () => b, eq: () => b, order: () => b,
-    or: (e: string) => { filtros.push(e); return b; },
-    limit: () => Promise.resolve({ data: [], error: null }),
-  };
-  await reintentarFacturasPendientesDeSellar({ from: () => b } as never, 72);
-  assert.match(filtros[0], /^fecha_cobro\.gte\.(\d{4}-\d{2}-\d{2}),conciliado_en\.gte\.\1$/);
-});
-
-// ── Cobrado en diciembre, registrado en enero ────────────────────────────────
-
-const ENERO = Date.parse('2027-01-05T10:00:00Z');
-const RENOVACION = { id: 'rec-1', socio_id: 'soc-1', es_renovacion: true };
-const DICIEMBRE: ParamsConfirmarCobro = {
-  studioId: 'studio-1', reciboId: 'rec-1', metodo: 'EFECTIVO', origen: 'manual', fechaCobro: '2026-12-15',
-  avisarSocia: false, facturaId: 'fac-1',
-};
-const marcas = (updates: Array<{ fila: Fila; filtros: Filtro[] }>) => updates.filter(u => 'entrega_pendiente_desde' in u.fila);
-
-test('diciembre registrado en enero: la marca va en el mismo UPDATE que cobra y se quita al entregar', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: ENERO });
-  const f = fakeAdmin({ trasCas: RENOVACION });
-  const e = efectos();
-  const r = await confirmarCobro(f.admin, { ...DICIEMBRE, metodo: 'BIZUM' }, e.deps);
-  assert.equal(r.ok, true);
-  const [puesta, quitada] = marcas(f.updates);
-  assert.equal(puesta.fila.estado, 'COBRADO');
-  assert.equal(puesta.fila.fecha_cobro, '2026-12-15');
-  assert.equal(puesta.fila.entrega_pendiente_desde, '2027-01-05T10:00:00.000Z', 'la fecha de REGISTRO');
-  assert.equal(quitada.fila.entrega_pendiente_desde, null);
-  assert.ok(tiene(quitada.filtros, 'eq', 'entrega_pendiente_desde', '2027-01-05T10:00:00.000Z'), 'solo la suya');
-  assert.deepEqual(e.orden.slice(0, 2), ['renovacion', 'factura'], 'se entrega y se factura al registrar');
-  assert.ok(!e.orden.includes('caja'));
-});
-
-for (const caso of ['pendiente', 'lanza'] as const) {
-  test(`diciembre registrado en enero, entrega «${caso}»: la marca se queda y no se pide renovar a mano`, async () => {
-    const f = fakeAdmin({ trasCas: RENOVACION });
-    const r = await confirmarCobro(f.admin, DICIEMBRE, efectos({ renovacion: caso }).deps);
-    assert.equal(r.ok && r.transicion === 'aplicada' && r.renovacionPendiente, true);
-    assert.equal(r.ok && 'renovacionFallida' in r, false);
-    assert.equal(marcas(f.updates).length, 1, 'puesta y no quitada: la reintenta el conciliador');
-  });
-}
-
-test('diciembre registrado en enero en efectivo: factura solo si se pide, como con fecha de hoy', async () => {
-  const sin = efectos();
-  await confirmarCobro(fakeAdmin({ trasCas: RENOVACION }).admin, DICIEMBRE, sin.deps);
-  assert.ok(!sin.orden.includes('factura'));
-  const con = efectos();
-  await confirmarCobro(fakeAdmin({ trasCas: RENOVACION }).admin, { ...DICIEMBRE, conFactura: true }, con.deps);
-  assert.deepEqual(con.orden.filter(p => p === 'factura' || p === 'caja'), ['factura']);
-});
-
-test('repetir un cobro fechado atrás ya cobrado: ni segunda entrega, ni segunda factura, ni caja', async () => {
-  const f = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: null, fecha_cobro: '2026-12-15' } });
-  const e = efectos();
-  const r = await confirmarCobro(f.admin, DICIEMBRE, e.deps);
-  assert.equal(r.ok && r.transicion, 'ya_estaba');
-  assert.deepEqual(e.orden, []);
-});
-
-test('un cobro con fecha de hoy no pone ni quita la marca de entrega', async () => {
-  const f = fakeAdmin({ trasCas: RENOVACION });
-  await confirmarCobro(f.admin, { ...DICIEMBRE, fechaCobro: undefined }, efectos().deps);
-  assert.equal(marcas(f.updates).length, 0);
 });

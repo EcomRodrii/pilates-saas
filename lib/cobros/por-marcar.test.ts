@@ -25,11 +25,11 @@ test('al cobrar varios, el recibo que se quita no se marca ni se suma', () => {
 // Ningún «cobrar varios» puede volver a marcar recibos que no se han visto uno a uno.
 test('cada botón de cobrar varios enseña los recibos y manda solo los marcados', () => {
   const leer = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
-  assert.match(leer('components/clientas/boton-marcar-pagado.tsx'), /recibos=\{suyos\}[\s\S]*cobrar\(metodo, ids, fecha\)/);
-  assert.match(leer('components/cobros/ficha-deudora.tsx'), /recibos=\{aCobrar\}[\s\S]*cobrarTodo\(m, ids, fecha\)/);
+  assert.match(leer('components/clientas/boton-marcar-pagado.tsx'), /recibos=\{suyos\}[\s\S]*cobrar\(metodo, ids\)/);
+  assert.match(leer('components/cobros/ficha-deudora.tsx'), /recibos=\{aCobrar\}[\s\S]*cobrarTodo\(m, ids\)/);
   const ficha = leer('components/clientas/ficha-clienta.tsx');
   assert.equal(ficha.match(/recibos=\{pendientesDeGolpe\(pendientes\)\}/g)?.length, 2);
-  assert.equal(ficha.match(/cobrarTodosPendientes\(id, metodo, ids, fecha\)/g)?.length, 2);
+  assert.equal(ficha.match(/cobrarTodosPendientes\(id, metodo, ids\)/g)?.length, 2);
   assert.match(leer('app/(dashboard)/dashboard/page.tsx'), /recibos=\{cobrarTodos\.recibos\}/);
   const lote = leer('components/cobros/dialogo-cobro-en-lote.tsx');
   assert.match(lote, /<ListaRecibosACobrar /);

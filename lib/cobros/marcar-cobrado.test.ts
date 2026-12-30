@@ -58,7 +58,7 @@ test('la ruta: «El banco lo ha cobrado» solo para lo que pudo salir en una rem
 
 test('el panel: solo «Cobrar varias» y «Cobrar todos» mandan el lote; el cobro de uno no', () => {
   const ctx = leer('lib/studio-context.tsx');
-  assert.match(ctx, /cobrarEnServidor\(ids, metodo, onProgreso, false, true, false, fechaCobro\)/, '«Cobrar varias» manda el lote');
+  assert.match(ctx, /cobrarEnServidor\(ids, metodo, onProgreso, false, true\)/, '«Cobrar varias» manda el lote');
   const api = leer('lib/api-client.ts');
   assert.match(api, /\.\.\.\(lote \? \{ lote: true \} : \{\}\)/, 'el cuerpo solo lleva `lote` cuando lo es');
 });

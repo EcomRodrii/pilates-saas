@@ -17,7 +17,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import type { AvisosCobros } from './use-acciones-recibo';
 import { alternarQuitado, ListaRecibosACobrar } from './lista-recibos-a-cobrar';
-import { CampoFechaCobro, leerFechaCobro } from './campo-fecha-cobro';
 import { seleccionDeRecibos } from '@/lib/cobros/por-marcar';
 
 export const ETIQUETA_METODO: Partial<Record<MetodoCobro, string>> = {
@@ -43,8 +42,6 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
 
   const seleccion = useMemo(() => recibos.filter(r => ids.includes(r.id)), [recibos, ids]);
   const [quitados, setQuitados] = useState<ReadonlySet<string>>(new Set());
-  const [fecha, setFecha] = useState('');
-  const { pedida: fechaCobro, valida: fechaValida } = leerFechaCobro(fecha);
   // Cuántos se han mandado: `ids` se vacía conforme se van cobrando.
   const [enviados, setEnviados] = useState(0);
   const { ids: marcados, total: importe } = seleccionDeRecibos(seleccion, quitados);
@@ -55,14 +52,14 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
   }, [seleccion, socios]);
 
   async function cobrar() {
-    if (enCurso.current || marcados.length === 0 || !fechaValida) return;
+    if (enCurso.current || marcados.length === 0) return;
     enCurso.current = true;
     const aCobrar = marcados;
     setEnviados(aCobrar.length);
     setFase('cobrando');
     setHechos(0);
     try {
-      const desenlaces = await marcarCobradoVarios(aCobrar, metodo, setHechos, fechaCobro);
+      const desenlaces = await marcarCobradoVarios(aCobrar, metodo, setHechos);
       const fallidos = desenlaces.filter(d => !esCobroConfirmado(d) && d.resultado !== 'sin_confirmar' && d.resultado !== 'penalizacion_anulada').length;
       const sinConfirmar = desenlaces.filter(d => d.resultado === 'sin_confirmar').length;
       const yaEstaban = desenlaces.filter(d => d.resultado === 'ya_estaba' || d.resultado === 'cobrado_al_releer').length;
@@ -91,7 +88,6 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
     setFase('confirmar');
     setResultado(null);
     setQuitados(new Set());
-    setFecha('');
     onCerrar(cobrado);
   }
 
@@ -111,7 +107,7 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
               </p>
               <p className="text-[13px] text-muted-foreground">Te han pagado {ETIQUETA_METODO[metodo]}. Al confirmar, para cada recibo:</p>
               <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground">
-                <li>se marca <strong className="text-foreground">cobrado</strong>{metodo !== 'TRANSFERENCIA' && !fechaCobro ? ' y se apunta en la caja si está abierta' : ''};</li>
+                <li>se marca <strong className="text-foreground">cobrado</strong>{metodo !== 'TRANSFERENCIA' ? ' y se apunta en la caja si está abierta' : ''};</li>
                 {emiteFacturaAutomatica(metodo, studio?.modoFacturacion ?? null, studio?.facturarAutomatico ?? true) && (
                   <li>se emite una <strong className="text-foreground">factura con número fiscal</strong>, que ya no se puede borrar;</li>
                 )}
@@ -125,12 +121,11 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
               <ListaRecibosACobrar privada recibos={enLista} quitados={quitados} onAlternar={id => setQuitados(q => alternarQuitado(q, id))} />
               {enLista.length > 1 && <p className="text-[13px] text-muted-foreground" aria-live="polite">{marcados.length === 0 ? 'Marca al menos un recibo.' : 'Quita el que no hayas cobrado.'}</p>}
             </div>
-            <CampoFechaCobro valor={fecha} onCambiar={setFecha} />
             <div className="flex gap-3">
               <button onClick={cerrar} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-background">
                 Volver a la lista
               </button>
-              <button onClick={cobrar} disabled={marcados.length === 0 || !fechaValida} className="flex-1 rounded-xl bg-success py-2.5 text-sm font-bold text-white transition-colors hover:brightness-95 disabled:pointer-events-none disabled:opacity-50">
+              <button onClick={cobrar} disabled={marcados.length === 0} className="flex-1 rounded-xl bg-success py-2.5 text-sm font-bold text-white transition-colors hover:brightness-95 disabled:pointer-events-none disabled:opacity-50">
                 Sí, cobrar {marcados.length}
               </button>
             </div>

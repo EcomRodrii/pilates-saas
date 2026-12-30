@@ -33,27 +33,6 @@ test('con un no, se dice el motivo y sigue pendiente', async ({ page }) => {
   expect(peticiones.length).toBeGreaterThan(0);
 });
 
-test('la fecha del cobro que se elige es la que se manda', async ({ page }) => {
-  await montar(page);
-  const cuerpos: { fechaCobro?: string }[] = [];
-  await page.route('**/api/cobros/marcar-cobrado', (route) => {
-    cuerpos.push(route.request().postDataJSON());
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resultados: [{ reciboId: 'rec-2', resultado: 'aplicada', selladoOk: true }] }) });
-  });
-  await ir(page, 'clientas');
-  await page.getByRole('button', { name: 'Marcar pagado a Laura Martín' }).click({ timeout: 60_000 });
-  const dialogo = page.getByRole('dialog');
-  const fecha = dialogo.getByLabel('Fecha del cobro');
-  const hoy = await fecha.inputValue();
-  const antes = new Date(Date.parse(hoy) - 20 * 86_400_000).toISOString().slice(0, 10);
-  await fecha.fill(antes);
-  await expect(dialogo.getByText('No se apunta en la caja de hoy')).toBeVisible();
-  await dialogo.getByRole('button', { name: 'Efectivo' }).click();
-  await expect.poll(() => cuerpos.length).toBe(1);
-  expect(cuerpos[0].fechaCobro).toBe(antes);
-});
-
-// El caso de soporte: un proporcional que no se ha cobrado entraba como cobrado junto con la mensualidad.
 test('con varios recibos, el que se quita no se marca', async ({ page }) => {
   await montar(page);
   const base = {

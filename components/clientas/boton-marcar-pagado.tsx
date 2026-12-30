@@ -31,9 +31,9 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
   const suyos = recibosPorMarcar(recibos, socioId, hoyISO).filter((r) => !reciboIds || reciboIds.includes(r.id));
   if (suyos.length === 0) return sinNada;
 
-  async function cobrar(metodo: MetodoCobro, ids: string[], fecha?: string) {
+  async function cobrar(metodo: MetodoCobro, ids: string[]) {
     setCobrando(true);
-    const desenlaces = await cobrarRecibosDeUnaClienta(ids, metodo, fecha);
+    const desenlaces = await cobrarRecibosDeUnaClienta(ids, metodo);
     setCobrando(false);
     const mal = desenlaces.find((d) => !esCobroConfirmado(d));
     const resumen = resumenDeLote(desenlaces);
@@ -64,7 +64,7 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
         detalle={nombre}
         recibos={suyos}
         onCerrar={() => setAbierto(false)}
-        onElegir={(metodo, ids, fecha) => { setAbierto(false); if (metodo) void cobrar(metodo, ids, fecha); }}
+        onElegir={(metodo, ids) => { setAbierto(false); if (metodo) void cobrar(metodo, ids); }}
       />
     </span>
   );
