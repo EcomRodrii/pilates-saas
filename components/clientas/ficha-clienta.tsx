@@ -60,6 +60,7 @@ import {
   Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
   CircleDollarSign, CalendarCheck, CalendarPlus, HeartPulse, Gift, Smartphone, Image as ImageIcon,
   MessageCircle, ChevronRight, UserRound, Users, Sparkles, Coins, ListChecks, MessagesSquare, Check, Pin, Bell, type LucideIcon,
+  NotebookPen,
 } from 'lucide-react';
 import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
@@ -96,7 +97,7 @@ import type { AccionMenu } from '@/components/ui/menu-acciones';
 import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
 import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
-import { Chips } from '@/components/movil/piezas';
+import { Apartado, Aviso, Boton, Chips, Cifra, Cifras, Renglon, RenglonMas, Seccion, Sello, Tarjeta, Vacio, type Tono } from '@/components/movil/piezas';
 import { BarraFichaMovil, FichaMovil } from '@/components/clientas/ficha/ficha-movil';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
@@ -112,6 +113,11 @@ import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// En el teléfono, el estado va en uno de los cuatro colores de la maqueta; sin color, en gris.
+const TONO_MOVIL: Record<string, Tono | undefined> = {
+  COBRADO: 'verde', PENDIENTE: 'amarillo', DEVUELTO: undefined, EN_CURSO: 'azul', FALLIDO: 'rosa',
+  CONFIRMADA: 'azul', ASISTIDA: 'verde', LISTA_ESPERA: 'amarillo', NO_ASISTIO: 'rosa',
+};
 const BADGE_RECIBO: Record<string, string> = {
   COBRADO: 'bg-success/10 text-success',
   PENDIENTE: 'bg-warning/10 text-warning',
@@ -132,6 +138,7 @@ const BADGE_RESERVA: Record<string, { bg: string; text: string; label: string }>
   // Asistencia segura: NO_ASISTIO que cerró el sistema sin que nadie pasara lista. No es una falta.
   SIN_COMPROBAR: { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: ETIQUETA_SIN_COMPROBAR },
 };
+const tonoReserva = (r: { estado: string; asistenciaOrigen?: string | null }) => (esSinComprobar(r.estado, r.asistenciaOrigen) ? undefined : TONO_MOVIL[r.estado]);
 const badgeReserva = (r: { estado: string; asistenciaOrigen?: string | null }) =>
   BADGE_RESERVA[esSinComprobar(r.estado, r.asistenciaOrigen) ? 'SIN_COMPROBAR' : r.estado] ?? BADGE_RESERVA.CANCELADA;
 
@@ -1494,6 +1501,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
     }, ahoraDev);
     if (dev && dev.fase !== 'DEVUELTA') {
+      if (fichaMovil) return <Sello tono={dev.fase === 'FALLIDA' ? 'rosa' : dev.fase === 'ATASCADA' ? 'amarillo' : 'azul'}>{dev.etiqueta}</Sello>;
       return (
         <span
           title={dev.detalle}
@@ -1507,6 +1515,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </span>
       );
     }
+    if (fichaMovil) return <Sello tono={TONO_MOVIL[r.estado]}>{LABEL_RECIBO[r.estado]}</Sello>;
     return (
       <span title={dev?.detalle} className={cn('text-xs font-bold px-2.5 py-1 rounded-full', BADGE_RECIBO[r.estado])}>
         {LABEL_RECIBO[r.estado]}
@@ -1531,6 +1540,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         <button
           type="button"
           data-testid="eliminar-recibo-ficha"
+          data-peligro=""
           onClick={() => accionesRecibo.ejecutar('ELIMINAR', r)}
           disabled={accionesRecibo.enVuelo(r.id)}
           className="ml-1.5 text-xs font-bold px-2.5 py-1 rounded-lg text-destructive bg-destructive/10 hover:bg-destructive/15 transition-colors disabled:opacity-50"
@@ -1576,6 +1586,60 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       })()}
     </>
   );
+
+  const graficaAsistencia = (
+                      <GraficaArea
+                        titulo="Clases a las que vino cada mes"
+                        alto={180}
+                        enteros
+                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
+                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
+                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
+                          valor: m.valor,
+                        }))}
+                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
+                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
+                      />
+  );
+  const historialReservas = (
+                  <HistorialEventosReservas
+                    socioId={id}
+                    rotulo={e => {
+                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
+                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      return `${info.label} · ${info.date} ${info.time}`;
+                    }}
+                  />
+  );
+
+  const avisosDevolucion = misRecibos.map(r => {
+                        const dev = estadoReembolso({
+                          estado: r.estado,
+                          reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
+                          fechaDevolucion: r.fechaDevolucion,
+                          reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
+                          importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
+                          stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
+                          metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
+                        }, ahoraDev);
+                        // La nota del plazo del banco solo se enseña mientras sea
+                        // reciente: en un recibo devuelto hace meses es ruido.
+                        const reciente = dev?.fase !== 'DEVUELTA'
+                          || (r.fechaDevolucion != null
+                              && ahoraDev.getTime() - new Date(r.fechaDevolucion).getTime() < 15 * 24 * 3600 * 1000);
+                        if (!dev || !reciente) return null;
+                        if (fichaMovil) return <Aviso key={`dev-${r.id}`} tono={dev.fase === 'FALLIDA' || dev.fase === 'ATASCADA' ? 'amarillo' : undefined}><b>{r.concepto} · {formatEuro(r.importe)}</b> {dev.detalle}</Aviso>;
+                        return (
+                          <div
+                            key={`dev-${r.id}`}
+                            className={cn('mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug',
+                              dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
+                                : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
+                          >
+                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong>: {dev.detalle}
+                          </div>
+                        );
+                      });
 
   const resumenNuevo = (
     // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
@@ -1752,7 +1816,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
           {enResumenNuevo && !fichaMovil && resumenNuevo}
           {fichaMovil && activeTab !== 'resumen' && avisos}
-          {fichaMovil && panelNuevo && activeTab === 'historia' && actividad}
+          {fichaMovil && panelNuevo && activeTab === 'historia' && (
+            <div className="mv">
+              {puedeVerNotasInternas(rol) && <Tarjeta><Renglon Icono={NotebookPen} texto="Notas del equipo" nota="Verlas, fijarlas, editarlas o borrarlas" valor={misNotas.length || undefined} alPulsar={() => setVerNotasEquipo(true)} /></Tarjeta>}
+              {actividad}
+            </div>
+          )}
           {fichaMovil && activeTab === 'resumen' && (
             <FichaMovil
               avatar={
@@ -2170,7 +2239,40 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           )}
 
               {/* ═══ TAB: RESERVAS ══════════════════════════════════════════ */}
-              {activeTab === 'reservas' && (
+              {activeTab === 'reservas' && fichaMovil && (
+                <div className="mv">
+                  <Chips
+                    etiqueta="Reservas" activo={reservaFilter} alElegir={f => { setReservaFilter(f as typeof reservaFilter); setReservasPage(20); }}
+                    chips={(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => ({ id: f, texto: f.charAt(0).toUpperCase() + f.slice(1), n: f === reservaFilter ? filteredReservas.length : undefined }))}
+                  />
+                  {/* Las seis primeras: debajo están su clase fija y sus recuperaciones. */}
+                  <Tarjeta rayas etiqueta="Reservas">
+                    {filteredReservas.length === 0 ? <Vacio titulo="Sin reservas">{reservaFilter === 'todas' ? 'Lo que reserve saldrá aquí.' : 'No hay ninguna de este tipo.'}</Vacio>
+                      : filteredReservas.slice(0, reservasPage - 14).map(r => {
+                        const info = getReservaInfo(r);
+                        return (
+                          <Renglon
+                            key={r.id} texto={info.label} nota={[`${info.date} ${info.time}`, info.instructor, info.sala].filter(x => x && x !== '—').join(' · ')}
+                            derecha={<Sello tono={tonoReserva(r)}>{badgeReserva(r).label}</Sello>}
+                          />
+                        );
+                      })}
+                  </Tarjeta>
+                  {filteredReservas.length > reservasPage - 14 && <Boton onClick={() => setReservasPage(p => p + 20)}>Ver más ({filteredReservas.length - reservasPage + 14})</Boton>}
+                  <FichaPlazaFija socioId={id} onToast={setToast} />
+                  <FichaRecuperaciones socioId={id} onToast={setToast} />
+                  {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
+                  {panelNuevo && (
+                    <Apartado titulo="Asistencia" accion={{ texto: mesesAsistencia === 6 ? 'Ver un año' : 'Ver 6 meses', alPulsar: () => setMesesAsistencia(mesesAsistencia === 6 ? 12 : 6) }}>
+                      <Tarjeta dentro>{graficaAsistencia}</Tarjeta>
+                    </Apartado>
+                  )}
+                  {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
+                  {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
+                  {historialReservas}
+                </div>
+              )}
+              {activeTab === 'reservas' && !fichaMovil && (
                 <div className="space-y-4">
                   {/* Panel nuevo: su valoración y su asistencia viven aquí, con sus clases. */}
                   {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
@@ -2180,18 +2282,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       icono={<CalendarClock size={16} />}
                       accion={<Pildoras opciones={[{ valor: 6, label: '6 meses' }, { valor: 12, label: '1 año' }]} valor={mesesAsistencia} onCambio={setMesesAsistencia} />}
                     >
-                      <GraficaArea
-                        titulo="Clases a las que vino cada mes"
-                        alto={180}
-                        enteros
-                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
-                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
-                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
-                          valor: m.valor,
-                        }))}
-                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
-                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
-                      />
+                      {graficaAsistencia}
                     </TarjetaFicha>
                   )}
                   {/* Plaza fija (F2 · B2.2), recuperaciones (F2 · B2.3) y niveles: todo lo
@@ -2201,14 +2292,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   {/* Filter row */}
-                  {fichaMovil ? (
-                    <div className="mv">
-                      <Chips
-                        etiqueta="Reservas" activo={reservaFilter} alElegir={f => { setReservaFilter(f as typeof reservaFilter); setReservasPage(20); }}
-                        chips={(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => ({ id: f, texto: f.charAt(0).toUpperCase() + f.slice(1), n: f === reservaFilter ? filteredReservas.length : undefined }))}
-                      />
-                    </div>
-                  ) : (
                   <div className="flex flex-wrap items-center gap-2 mb-4">
                     <Filter size={14} className="text-muted-foreground" />
                     {(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => (
@@ -2227,7 +2310,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {filteredReservas.length} reservas
                     </span>
                   </div>
-                  )}
 
                   {/* Table */}
                   {filteredReservas.length === 0 ? (
@@ -2236,23 +2318,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      {fichaMovil ? (
-                        <div className="mv" role="list" aria-label="Reservas">
-                          {filteredReservas.slice(0, reservasPage).map(r => {
-                            const info = getReservaInfo(r);
-                            const badge = badgeReserva(r);
-                            return (
-                              <div key={r.id} role="listitem" className="mv-recibo">
-                                <div className="mv-linea">
-                                  <b><i className="mv-punto" style={{ background: info.color }} aria-hidden />{info.label}</b>
-                                  <span className="mv-sello" style={{ backgroundColor: badge.bg, color: badge.text }}>{badge.label}</span>
-                                </div>
-                                <span className="mv-datos">{[`${info.date} ${info.time}`, info.instructor, info.sala].filter(x => x && x !== '—').map(x => <span key={x}>{x}</span>)}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2296,7 +2361,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
-                      )}
                       {filteredReservas.length > reservasPage && (
                         <button
                           onClick={() => setReservasPage(p => p + 20)}
@@ -2313,14 +2377,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
                 </div>
                   {/* Cuándo se reservó, se canceló o se pasó lista, y quién lo hizo. Estaba en «Pagos»: nadie lo encontraba. */}
-                  <HistorialEventosReservas
-                    socioId={id}
-                    rotulo={e => {
-                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
-                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
-                      return `${info.label} · ${info.date} ${info.time}`;
-                    }}
-                  />
+                  {historialReservas}
                 </div>
               )}
 
@@ -2338,8 +2395,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       clientas". Antes se veía en el resumen general sin mirar
                       el rol — RECEPCIÓN podía leer y crear notas clínicas. */}
                   {verFichaClinica && (
-                  <div className="rounded-2xl border border-border bg-card shadow-xs p-5">
-                    <div className="flex items-center gap-2 mb-4">
+                  <div className={fichaMovil ? 'mv mv-adapta mv-nota-ia' : 'rounded-2xl border border-border bg-card shadow-xs p-5'}>
+                    {fichaMovil && <Seccion titulo="Nota de sesión con IA"><Sello>Beta</Sello></Seccion>}
+                    <div className={cn('flex items-center gap-2 mb-4', fichaMovil && 'hidden')}>
                       <Bot size={15} className="text-muted-foreground" />
                       <SectionTitle>Nota de sesión IA</SectionTitle>
                       <span className="ml-auto text-[10px] bg-brand/10 text-brand-secondary px-2 py-0.5 rounded-full font-semibold">Beta</span>
@@ -2465,7 +2523,54 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
 
               {/* ═══ TAB: PAGOS ═════════════════════════════════════════════ */}
-              {activeTab === 'pagos' && verFinanzas && (
+              {activeTab === 'pagos' && verFinanzas && fichaMovil && (
+                <div className="mv">
+                  <Cifras>
+                    <Cifra que="Total cobrado" cuanto={formatEuro(totalGastado)} />
+                    <Cifra que="Pendiente" cuanto={formatEuro(adeudado)} mal={adeudado > 0} />
+                  </Cifras>
+                  <div className="mv-botones">
+                    {pendientesDeGolpe(pendientes).length > 0 && (
+                        <BotonCobrarConMetodo
+                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
+                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
+                          onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
+                            // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                            (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
+                          })}
+                          className="mv-boton"
+                        >
+                          <CheckCircle2 size={18} aria-hidden />Cobrar pendientes ({pendientesDeGolpe(pendientes).length})
+                        </BotonCobrarConMetodo>
+                    )}
+                    <Boton tono="negro" onClick={() => setShowAddRecibo(true)}><Plus size={18} aria-hidden />Nuevo cobro</Boton>
+                  </div>
+                  <Seccion titulo="Recibos" n={misRecibos.length || undefined} />
+                  {avisosDevolucion}
+                  <Tarjeta rayas etiqueta="Recibos">
+                    {misRecibos.length === 0 && <Vacio titulo="Sin recibos todavía">Lo que le cobres saldrá aquí.</Vacio>}
+                    {misRecibos.map(r => (
+                      <div key={r.id} className="mv-renglon">
+                        <span data-centro>
+                          <span className="mv-linea"><b>{r.concepto}</b><b className="mv-importe">{formatEuro(r.importe)}</b></span>
+                          <span className="mv-linea mv-hueco-poco"><span className="mv-gris">{fecha(r.fechaVencimiento)}</span>{estadoDeRecibo(r)}</span>
+                          <span className="mv-recibo-acciones">{accionesDeRecibo(r)}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </Tarjeta>
+                  {pagosHistoricos.length > 0 && (
+                    <Apartado titulo="Pagos de antes" n={pagosHistoricos.length} nota="Importados de la plataforma anterior: no son recibos de Tentare y no entran en el cierre fiscal.">
+                      <Tarjeta rayas>{pagosHistoricos.map(p => <Renglon key={p.id} texto={p.concepto ?? '—'} nota={`${fecha(p.fecha)} · ${p.medioPago ?? '—'}`} valor={formatEuro(p.importe)} fuerte />)}</Tarjeta>
+                    </Apartado>
+                  )}
+                  {/* Es el medio de cobro: quien no mueve dinero no lo da de alta ni lo quita. */}
+                  {puedeCobrar && <FichaMandatoSepa socioId={id} />}
+                  {/* Solo la propietaria: quién tocó el dinero de esta clienta. */}
+                  {studio && puedeVerAuditoriaFinanciera(rol) && <Apartado titulo="Cambios de dinero en esta ficha"><HistorialDinero studioId={studio.id} socioId={id} /></Apartado>}
+                </div>
+              )}
+              {activeTab === 'pagos' && verFinanzas && !fichaMovil && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   <div className="flex items-center justify-between mb-4">
@@ -2499,17 +2604,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      {fichaMovil ? (
-                        <div className="mv" role="list" aria-label="Recibos">
-                          {misRecibos.map(r => (
-                            <div key={r.id} role="listitem" className="mv-recibo">
-                              <div className="mv-linea"><b>{r.concepto}</b><b className="mv-importe">{formatEuro(r.importe)}</b></div>
-                              <div className="mv-linea"><span className="mv-gris">{fecha(r.fechaVencimiento)}</span>{estadoDeRecibo(r)}</div>
-                              <div className="mv-encima mv-recibo-acciones">{accionesDeRecibo(r)}</div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2551,37 +2645,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
-                      )}
                       {/* El estado de una devolución, en texto y no solo en un
                           tooltip: el panel se usa en el iPad del mostrador, donde
                           pasar el ratón por encima no existe. */}
-                      {misRecibos.map(r => {
-                        const dev = estadoReembolso({
-                          estado: r.estado,
-                          reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
-                          fechaDevolucion: r.fechaDevolucion,
-                          reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
-                          importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
-                          stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
-                          metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
-                        }, ahoraDev);
-                        // La nota del plazo del banco solo se enseña mientras sea
-                        // reciente: en un recibo devuelto hace meses es ruido.
-                        const reciente = dev?.fase !== 'DEVUELTA'
-                          || (r.fechaDevolucion != null
-                              && ahoraDev.getTime() - new Date(r.fechaDevolucion).getTime() < 15 * 24 * 3600 * 1000);
-                        if (!dev || !reciente) return null;
-                        return (
-                          <div
-                            key={`dev-${r.id}`}
-                            className={cn('mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug',
-                              dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
-                                : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
-                          >
-                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong>: {dev.detalle}
-                          </div>
-                        );
-                      })}
+                      {avisosDevolucion}
 
                       <div className="flex justify-end mt-3 pt-3 border-t border-muted">
                         <div className="text-right">
@@ -2597,16 +2664,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                         Pagos históricos (importados)
                       </p>
-                      {fichaMovil ? (
-                        <div className="mv">
-                          {pagosHistoricos.map(p => (
-                            <div key={p.id} className="mv-recibo">
-                              <div className="mv-linea"><b>{p.concepto ?? '—'}</b><b className="mv-importe">{formatEuro(p.importe)}</b></div>
-                              <span className="mv-gris">{fecha(p.fecha)} · {p.medioPago ?? '—'}</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2629,7 +2686,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
-                      )}
                       <p className="text-[11px] text-muted-foreground mt-2">
                         Importados de la plataforma anterior: no son recibos de Tentare y no entran en el cierre fiscal.
                       </p>
@@ -2655,12 +2711,43 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {activeTab === 'documentos' && gestionaClientas && (
                 <div className="space-y-4">
                   <FichaAcuerdos socioId={id} />
-                  <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                  {fichaMovil ? <FichaDocumentos socioId={id} onToast={setToast} /> : <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>}
                 </div>
               )}
 
 
-          {activeTab === 'datos' && gestionaClientas && (
+          {activeTab === 'datos' && gestionaClientas && fichaMovil && (
+            <div className="mv">
+              <Tarjeta rayas>
+                <RenglonMas
+                  de="Contrato" texto="Contrato" sello={<Sello tono={socio.aceptacionContrato ? 'verde' : 'amarillo'}>{socio.aceptacionContrato ? 'Aceptado' : 'Pendiente de firma'}</Sello>}
+                  nota={!socio.aceptacionContrato ? 'Se le pedirá aceptarlo la primera vez que entre a reservar.' : (
+                    <>
+                      {veDatosPrivados && socio.aceptacionContrato.firma && <>{socio.aceptacionContrato.firma} · </>}{fecha(socio.aceptacionContrato.fecha)}
+                      {socio.aceptacionContrato.origen === 'MOSTRADOR' && <><br />Recogida en el estudio{socio.aceptacionContrato.introducidaPor ? ` por ${socio.aceptacionContrato.introducidaPor}` : ''} (no se firmó desde su portal).</>}
+                      {socio.aceptacionContrato.origen === 'PORTAL' && <><br />Firmada desde su portal.</>}
+                    </>
+                  )}
+                />
+                <RenglonMas
+                  de="Marketing" texto="Marketing por email" sello={<Sello tono={socio.consentimientoMarketing ? 'verde' : undefined}>{socio.consentimientoMarketing ? 'Consiente' : 'Sin consentimiento'}</Sello>}
+                  nota={socio.consentimientoMarketing ? fecha(socio.consentimientoMarketing.fecha) : (
+                    <>
+                      No recibirá campañas ni automatizaciones de marketing hasta que dé su consentimiento explícito.
+                      {retiroMkt && <span className="mv-mal" data-testid="retiro-marketing"><br />{textoRetiro(retiroMkt, fecha(retiroMkt.retiradoEn))}</span>}
+                    </>
+                  )}
+                >
+                  <button type="button" className="mv-pastilla mv-hueco" onClick={() => (socio.consentimientoMarketing ? setConfirmarRetiroMkt(true) : setConfirmarConsentimientoMkt(true))}>
+                    {socio.consentimientoMarketing ? 'Retirar consentimiento' : 'Registrar consentimiento'}
+                  </button>
+                </RenglonMas>
+              </Tarjeta>
+              <FichaExcepciones socioId={id} onToast={setToast} />
+              <DerechosRgpdFicha socioId={id} nombreSocia={nombreCompleto} onToast={setToast} />
+            </div>
+          )}
+          {activeTab === 'datos' && gestionaClientas && !fichaMovil && (
             <div className="grid items-start gap-4 md:grid-cols-2">
           {/* Contract acceptance */}
           <Card>

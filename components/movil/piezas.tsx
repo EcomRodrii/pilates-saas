@@ -8,7 +8,7 @@ import './movil.css';
 import { Fragment, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ListFilter, Search, SquareCheck, X, type LucideIcon } from 'lucide-react';
+import { ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, Ellipsis, ListFilter, Search, SquareCheck, X, type LucideIcon } from 'lucide-react';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { iniciales } from '@/lib/mensajeria/presentacion';
@@ -225,6 +225,33 @@ export function RenglonInterruptor({ texto, nota, valor, alCambiar }: { texto: R
       <span data-centro>{nota ? <><b>{texto}</b><small>{nota}</small></> : texto}</span>
       <input type="checkbox" className="mv-inter" checked={valor} onChange={(e) => alCambiar(e.target.checked)} />
     </label>
+  );
+}
+/** Un apartado dentro de una pantalla: su título, lo que se le puede añadir y una línea que lo explica. */
+export function Apartado({ titulo, n, accion, nota, children, ...resto }: {
+  titulo: string; n?: number; accion?: { texto: string; etiqueta?: string; alPulsar: () => void } | null; nota?: ReactNode; children: ReactNode; 'data-testid'?: string; id?: string;
+}) {
+  return (
+    <section className="mv" aria-label={titulo} {...resto}>
+      <Seccion titulo={titulo} n={n}>{accion && <button type="button" aria-label={accion.etiqueta} onClick={accion.alPulsar}>{accion.texto}</button>}</Seccion>
+      {nota && <p className="mv-texto-largo">{nota}</p>}
+      {children}
+    </section>
+  );
+}
+/** Un renglón con más de una cosa que hacer: «…» abre su hoja. Sin acciones, es un renglón de solo leer. */
+export function RenglonMas({ texto, nota, sello, acciones = [], de, children, ...resto }: {
+  texto: ReactNode; nota?: ReactNode; sello?: ReactNode; acciones?: readonly Accion[];
+  /** De qué son las acciones: lo lee el botón y titula la hoja. */
+  de: string; children?: ReactNode; 'data-testid'?: string;
+}) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <div className="mv-renglon mv-renglon-mas" {...resto}>
+      <span data-centro><span className="mv-linea"><b>{texto}</b>{sello}</span>{nota && <small>{nota}</small>}{children}</span>
+      {acciones.length > 0 && <button type="button" className="mv-mas" aria-label={`Acciones: ${de}`} aria-haspopup="dialog" onClick={() => setAbierta(true)}><Ellipsis size={22} aria-hidden /></button>}
+      {acciones.length > 0 && <HojaAcciones abierta={abierta} titulo={de} acciones={acciones} alCerrar={() => setAbierta(false)} />}
+    </div>
   );
 }
 /** Un ajuste con una lista de valores: el selector del sistema, puesto encima. */

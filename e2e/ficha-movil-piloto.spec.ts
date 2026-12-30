@@ -98,6 +98,44 @@ test('estudio piloto sin el marco nuevo (SHELL_NUEVO apagado): la ficha de siemp
   await fotos(page, 'piloto-sin-shell-ficha');
 });
 
+// Por dentro, con la maqueta aprobada: lo que se hacía con botones sueltos vive en «…». Nada se ha quedado por el camino.
+test('estudio piloto: dentro de cada sección siguen todas sus acciones', async ({ page }) => {
+  const suya = { studio_id: 'studio-1', socio_id: 'soc-1' };
+  const tabla = (nombre: string, filas: unknown[]) => page.route((u) => u.pathname === `/rest/v1/${nombre}`, (r) => (r.request().method() === 'GET'
+    ? r.fulfill({ contentType: 'application/json', body: JSON.stringify(filas) }) : r.fallback()));
+  const escrituras = await abrir(page, 'studio-1');
+  await tabla('plazas_fijas', [{ id: 'pf-1', ...suya, dia_semana: 2, hora_inicio: '18:00:00', sala_id: 'sala-1', tipo_clase_id: 'tc-reformer', spot_id: null, vigencia_desde: '2026-01-01', vigencia_hasta: null, estado: 'ACTIVA' }]);
+  await tabla('recuperaciones', [{ id: 're-1', ...suya, motivo: 'Avisó', caduca_el: '2099-01-01', estado: 'DISPONIBLE', creada_en: '2026-01-01T10:00:00Z' }]);
+  await tabla('mandatos_sepa', [{ id: 'ma-1', ...suya, iban_ultimos4: '1332', ref_mandato: 'MND-001', fecha_firma: '2026-01-02', estado: 'VIGENTE' }]);
+  await tabla('condiciones_salud', [{ id: 'co-1', ...suya, categoria: 'LESION', etiqueta: 'Molestia lumbar', zona: 'COLUMNA', restricciones: [], severidad: 'ALTA', estado: 'ACTIVA', inicio: '2026-01-02', fin: null, revisar_en: null, notas: null }]);
+  await tabla('notas_internas', [{ id: 'n-1', ...suya, texto: 'Prefiere la primera fila.', tipo: 'NOTA', creado_en: '2026-01-02T10:00:00Z', autor_uid: EQUIPO[0].auth_user_id, visibilidad: 'EQUIPO', fijada: false }]);
+  await page.route((u) => u.pathname === '/api/documentos-socio', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ documentos: [{ id: 'd-1', titulo: 'Contrato', categoria: 'CONTRATO', creado_en: '2026-01-02T10:00:00Z', caduca_en: null }] }) }));
+
+  const casos: [string, string, string[], string[]][] = [
+    ['reservas', 'Acciones: Martes · 18:00', ['Cambiar de clase, sitio o fechas', 'Pausar unas fechas', 'Quitar la clase fija'], ['Añadir clase fija', 'Dar recuperación']],
+    ['reservas', 'Acciones: Disponible · caduca 01/01/2099', ['Anular recuperación'], []],
+    ['pagos', 'Acciones: Mandato SEPA', ['Editar', 'Quitar'], ['Nuevo cobro']],
+    ['salud', 'Acciones: Molestia lumbar', ['Dar de alta', 'Editar', 'Eliminar'], ['Añadir condición', 'Adaptar ejercicios con IA', 'Generar nota IA']],
+    ['documentos', 'Acciones: Contrato', ['Ver documento', 'Borrar documento'], ['Subir documento']],
+    ['datos', '', [], ['Registrar consentimiento', 'Descargar sus datos']],
+  ];
+  for (const [pestana, boton, acciones, alaVista] of casos) {
+    await ir(page, `clientas/soc-1?pestana=${pestana}`);
+    for (const n of alaVista) await expect(page.getByRole('button', { name: n, exact: true })).toBeVisible({ timeout: 60_000 });
+    if (!boton) continue;
+    await page.getByRole('button', { name: boton }).tap();
+    const hoja = page.getByRole('dialog');
+    for (const n of acciones) await expect(hoja.getByRole('menuitem', { name: new RegExp(`^${n}`) })).toBeVisible();
+  }
+  await ir(page, 'clientas/soc-1?pestana=historia');
+  await expect(page.getByRole('textbox', { name: 'Añadir nota interna' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Registrar contacto' })).toBeVisible();
+  await page.getByRole('button', { name: /Notas del equipo/ }).tap();
+  await page.getByRole('button', { name: 'Acciones: Nota' }).tap();
+  for (const n of ['Editar', 'Fijar arriba', 'Hacerla privada', 'Borrar']) await expect(page.getByRole('menuitem', { name: n, exact: true })).toBeVisible();
+  expect(escrituras).toEqual([]);
+});
+
 // La ficha nueva no reparte permisos: cada rol ve lo que ya veía.
 for (const c of [
   { rol: 'RECEPCION', secciones: ['Pagos'], sin: ['Salud'], acciones: ['Anotar un cobro', 'Dar de baja'], nunca: ['Borrar sus datos'] },

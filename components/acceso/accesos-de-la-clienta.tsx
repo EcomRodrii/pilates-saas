@@ -12,9 +12,12 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { authHeader } from '@/lib/api-client';
 import { fechaAcceso } from '@/lib/acceso/textos-acceso';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado } from '@/components/movil/piezas';
 import { HistorialAccesos, useHistorialAccesos } from '@/components/acceso/historial-accesos';
 
 export function AccesosDeLaClienta({ socioId }: { socioId: string }) {
+  const movil = usePanelMovil();
   const [info, setInfo] = useState<{ controlActivo: boolean; qrDesde: string | null } | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [cambiando, setCambiando] = useState(false);
@@ -54,6 +57,30 @@ export function AccesosDeLaClienta({ socioId }: { socioId: string }) {
     }
   }, [socioId]);
 
+  const confirmacion = (
+      <ConfirmDialog
+        open={confirmar}
+        onOpenChange={setConfirmar}
+        titulo="¿Generar un QR nuevo?"
+        descripcion="Su QR actual dejará de funcionar en el acto, también cualquier captura. Ella verá el nuevo al abrir su app."
+        textoConfirmar={cambiando ? 'Generando…' : 'Generar QR nuevo'}
+        onConfirm={() => void regenerar()}
+      />
+  );
+
+  if (movil) return (
+    <Apartado
+      titulo="Acceso con QR" data-testid="accesos-clienta"
+      accion={info?.controlActivo && info.qrDesde && !cambiando ? { texto: 'QR nuevo', etiqueta: 'Generar QR nuevo', alPulsar: () => { setAviso(null); setConfirmar(true); } } : null}
+      nota={info && (!info.controlActivo ? 'El control de acceso con QR está desactivado en tu estudio.'
+        : info.qrDesde ? `Su QR vale desde el ${fechaAcceso(info.qrDesde).replace(/^[a-záéíóúñ]+, /i, '')}.` : 'Todavía no ha abierto su QR en la app.')}
+    >
+      {aviso && <p role={aviso.ok ? 'status' : 'alert'} className={aviso.ok ? 'mv-texto-largo mv-bien' : 'mv-texto-largo mv-mal'}>{aviso.texto}</p>}
+      <HistorialAccesos filas={filas} cargando={cargando} error={error} conAlumna={false} conFecha vacio="Todavía nadie ha escaneado su QR." />
+      {confirmacion}
+    </Apartado>
+  );
+
   return (
     <section className="mt-8" aria-label="Acceso con QR" data-testid="accesos-clienta">
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
@@ -88,14 +115,7 @@ export function AccesosDeLaClienta({ socioId }: { socioId: string }) {
         conFecha
         vacio="Todavía nadie ha escaneado su QR."
       />
-      <ConfirmDialog
-        open={confirmar}
-        onOpenChange={setConfirmar}
-        titulo="¿Generar un QR nuevo?"
-        descripcion="Su QR actual dejará de funcionar en el acto, también cualquier captura. Ella verá el nuevo al abrir su app."
-        textoConfirmar={cambiando ? 'Generando…' : 'Generar QR nuevo'}
-        onConfirm={() => void regenerar()}
-      />
+      {confirmacion}
     </section>
   );
 }
