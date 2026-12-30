@@ -38,7 +38,7 @@ export const conDemo = (ruta: string): string => {
  * qué pantalla se pinta. Con el kiosco puesto no se apunta nunca (`panel-completo.ts`).
  */
 export const COOKIE_PANEL_COMPLETO = 'tentare_panel_movil';
-const YA_COMPLETAS = new Set(['/dashboard', '/calendario', '/citas', '/clientas', '/cobros', '/equipo', '/informes', '/configuracion']);
+const YA_COMPLETAS = new Set(['/dashboard', '/calendario', '/citas', '/clientas', '/cobros', '/equipo', '/productos', '/informes', '/configuracion']);
 /** Lo de este aparato y la cuenta (avisos, bloqueo, kiosco, sesión, borrarla) solo lo tiene Manager: la Configuración del panel lleva ahí. */
 export const CONFIGURACION_DEL_TELEFONO = '/configuracion?telefono=1';
 const esLaDelTelefono = (pathname: string, consulta: URLSearchParams): boolean => pathname === '/configuracion' && consulta.has('telefono');

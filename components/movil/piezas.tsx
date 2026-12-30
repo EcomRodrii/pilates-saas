@@ -109,17 +109,17 @@ export function FilaMenu({ accion, alCerrar }: { accion: Accion; alCerrar: () =>
 }
 
 /** El buscador de una lista, con ordenar y filtrar dentro. Al escribir, la ✕ que lo vacía ocupa su sitio. */
-export function Buscador({ valor, alCambiar, etiqueta, alOrdenar, alFiltrar, puestos = 0, alSeleccionar, seleccionando, ...resto }: {
+export function Buscador({ valor, alCambiar, etiqueta, alOrdenar, alFiltrar, puestos = 0, alSeleccionar, seleccionando, testidCampo, ...resto }: {
   valor: string; alCambiar: (v: string) => void; etiqueta: string; alOrdenar?: () => void; alFiltrar?: () => void;
   /** Cuántos filtros hay puestos: se dice en el botón. */
   puestos?: number;
   /** Marcar varias filas a la vez. */
-  alSeleccionar?: () => void; seleccionando?: boolean; 'data-tour'?: string;
+  alSeleccionar?: () => void; seleccionando?: boolean; 'data-tour'?: string; testidCampo?: string;
 }) {
   return (
     <div className="mv-buscar mv-vidrio" role="search" {...resto}>
       <Search size={22} aria-hidden />
-      <input type="search" enterKeyHint="search" autoComplete="off" value={valor} onChange={(e) => alCambiar(e.target.value)} placeholder="Buscar" aria-label={etiqueta} />
+      <input type="search" enterKeyHint="search" autoComplete="off" value={valor} onChange={(e) => alCambiar(e.target.value)} placeholder="Buscar" aria-label={etiqueta} data-testid={testidCampo} />
       {valor && <button type="button" aria-label="Borrar la búsqueda" onClick={() => alCambiar('')}><X size={20} aria-hidden /></button>}
       {alSeleccionar && <button type="button" aria-pressed={!!seleccionando} aria-label={seleccionando ? 'Dejar de seleccionar' : 'Seleccionar varias'} onClick={alSeleccionar}>{seleccionando ? <X size={21} aria-hidden /> : <SquareCheck size={21} aria-hidden />}</button>}
       {!valor && alOrdenar && <button type="button" aria-label="Ordenar" onClick={alOrdenar}><ArrowUpDown size={21} aria-hidden /></button>}
@@ -128,14 +128,14 @@ export function Buscador({ valor, alCambiar, etiqueta, alOrdenar, alFiltrar, pue
   );
 }
 
-export interface Chip { id: string; texto: string; n?: number }
+export interface Chip { id: string; texto: string; n?: number; testid?: string }
 export function Chips({ chips, activo, alElegir, etiqueta, ...resto }: { chips: readonly Chip[]; activo: string; alElegir: (id: string) => void; etiqueta: string; 'data-tour'?: string }) {
   const tira = useRef<HTMLDivElement>(null);
   useEffect(() => { tira.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [activo]);
   return (
     <div ref={tira} className="mv-chips" role="radiogroup" aria-label={etiqueta} {...resto}>
       {chips.map((c) => (
-        <button key={c.id} type="button" role="radio" aria-checked={c.id === activo} onClick={() => alElegir(c.id)}>{c.texto}{!!c.n && c.id !== chips[0].id && <small>{c.n}</small>}</button>
+        <button key={c.id} type="button" role="radio" aria-checked={c.id === activo} data-testid={c.testid} onClick={() => alElegir(c.id)}>{c.texto}{!!c.n && c.id !== chips[0].id && <small>{c.n}</small>}</button>
       ))}
     </div>
   );

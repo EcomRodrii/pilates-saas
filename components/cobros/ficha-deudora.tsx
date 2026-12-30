@@ -10,6 +10,7 @@ import Link from 'next/link';
 import {
   AlertTriangle, Banknote, Building2, CalendarClock, ChevronRight, CreditCard, Link2, Loader2, MessageCircle, MoreHorizontal, UserRound, X,
 } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { useStudio } from '@/lib/studio-context';
 import type { MetodoCobro, Recibo } from '@/lib/types';
@@ -42,7 +43,8 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
   const { studio, cobrarRecibosDeUnaClienta } = useStudio();
   const [eligiendo, setEligiendo] = useState(false);
   const [cobrando, setCobrando] = useState(false);
-  const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
   const socio = datos.socioDe(grupo.socioId);
   const nombre = datos.nombreDe(grupo.socioId);
   const esClienta = grupo.tipo === 'CLIENTA' && !!socio;

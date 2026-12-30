@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, UA_MAC } from './manager-sembrado';
+import { COOKIE_PANEL_COMPLETO } from '../lib/gestion/direcciones';
 
 // Las pantallas del panel en el teléfono con la forma de la app de Shopify (piloto, `esPilotoPanelMovil`): el estudio piloto
 // ve la nueva y los demás la de siempre (la foto del «antes»). Recorrerlas no escribe nada. Datos inventados.
@@ -114,9 +115,11 @@ test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', asyn
   await retratar(page, `${CAPTURAS}/calco-interesados-390.png`);
 });
 
-test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada', async ({ page }) => {
+test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada', async ({ page, baseURL }) => {
   const escrituras = await abrir(page, PILOTO);
-  await ir(page, 'dashboard?completo=1');
+  // «Hoy» solo se abre entera con la marca del piloto: sin ella el servidor pinta la de Manager.
+  await page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url: baseURL! }]);
+  await ir(page, 'dashboard');
   await expect(page.getByRole('heading', { level: 1, name: /¿Qué sigue\?$/ })).toBeVisible({ timeout: 60_000 });
   for (const n of ['Ocupación hoy', 'Cobrado hoy', 'Este mes']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
   for (const n of ['Clases de hoy', 'Atajos', 'Te deben']) await expect(page.getByRole('heading', { name: n, exact: true })).toBeAttached();
@@ -169,10 +172,47 @@ test('instructor: Clientes sigue siendo la suya, sin vistas del panel ni escritu
   expect(registro.escrituras).toEqual([]);
 });
 
-// La tableta usa la forma ancha del panel (menú lateral desde 768): el piloto no la toca. La foto es el «antes» de la fase 4.
+// El recorrido de verdad por el servidor (`proxy.ts`): la primera visita no trae la marca, Manager la pone y vuelve a pedir la
+// misma dirección. Ni un bucle, ni otra dirección en la barra.
+test('primera visita sin la marca: la misma dirección acaba en la pantalla completa', async ({ page }) => {
+  test.setTimeout(240_000);
+  await montar(page);
+  await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
+  let cargas = 0;
+  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) cargas += 1; });
+  await page.goto('/productos');
+  await expect(page.locator('main h1 button')).toContainText('Membresías', { timeout: 60_000 });
+  await expect(page).toHaveURL(/\/productos$/);
+  expect((await page.context().cookies()).find((c) => c.name === COOKIE_PANEL_COMPLETO)?.value).toBe('1');
+  expect(cargas).toBe(2);
+  // Ya con la marca, cada dirección se pinta a la primera.
+  for (const [ruta, titulo] of [['/clientas', 'Clientes'], ['/cobros', 'Cobros'], ['/informes', 'Informes'], ['/equipo', 'Equipo']] as const) {
+    cargas = 0;
+    await page.goto(ruta);
+    await expect(page.locator('main h1').first(), ruta).toContainText(titulo, { timeout: 60_000 });
+    await expect(page.locator('.gm-arranque, .gm-marco'), ruta).toHaveCount(0);
+    expect(cargas, ruta).toBe(1);
+  }
+  // La clase que Manager abría en su pantalla, en el calendario entero.
+  await page.goto('/calendario/clase/ses_1');
+  await expect(page).toHaveURL(/\/calendario\?sesion=ses_1/);
+});
+
+test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bucle', async ({ page, baseURL }) => {
+  await montar(page);
+  await montarManager(page, { rol: 'RECEPCION', sobreElPanel: { studioId: PILOTO } });
+  await page.route('**/rest/v1/instructores**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol: 'RECEPCION' } : e))) }));
+  await page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url: baseURL! }]);
+  await page.goto('/configuracion');
+  await expect(page).toHaveURL(/\/configuracion\?telefono=1$/, { timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
+});
+
+// La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador.
 test.describe('tableta', () => {
   test.use({ userAgent: UA_MAC, isMobile: false, hasTouch: true });
-  test('a 768 y 1024: con su menú lateral, sin la forma del teléfono y sin desbordar', async ({ page, browserName }) => {
+  test('a 768 y 1024: con su menú lateral y sin desbordar', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Una vez basta.');
     test.setTimeout(300_000);
     const escrituras = await abrir(page, PILOTO);

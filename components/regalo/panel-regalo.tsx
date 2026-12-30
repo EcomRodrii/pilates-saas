@@ -15,6 +15,11 @@ import {
 } from '@/lib/regalo/reglas';
 import type { TarjetaRegaloVista } from '@/lib/regalo/servidor';
 import { NO_SE_HAN_PODIDO_CARGAR, leerDatosPanelRegalo, type DatosPanelRegalo } from '@/lib/regalo/panel-datos';
+import { CabeceraMembresias } from '@/components/membresias/membresias-movil';
+import {
+  Boton, Buscador, Chips, Fila, Hoja as HojaMv, Mosaico, Renglon, Sello, Tarjeta, Vacio as VacioMv, type Accion, type Vista as VistaMv,
+} from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
@@ -41,6 +46,10 @@ const VARIANTE_ESTADO: Record<EstadoRegalo, 'success' | 'outline' | 'warning' | 
   ACTIVA: 'success', AGOTADA: 'outline', CADUCADA: 'warning', ANULADA: 'destructive',
 };
 
+const NOMBRE_FILTRO: Record<Filtro, string> = { TODAS: 'Todas', ACTIVA: 'Activas', AGOTADA: 'Gastadas', CADUCADA: 'Caducadas', ANULADA: 'Anuladas' };
+const FILTROS = Object.keys(NOMBRE_FILTRO) as Filtro[];
+const TONO_ESTADO = { ACTIVA: 'verde', AGOTADA: undefined, CADUCADA: 'amarillo', ANULADA: 'rosa' } as const;
+
 async function llamar(url: string, metodo: 'GET' | 'PUT' | 'POST', cuerpo?: unknown): Promise<{ ok: boolean; status: number; json: Record<string, unknown> }> {
   try {
     const r = await fetch(url, {
@@ -60,7 +69,11 @@ function leerImporte(texto: string): number {
 
 // Pestaña «Tarjeta regalo» de Membresías. Nada optimista: cada acción espera la respuesta del
 // servidor y vuelve a leer la lista. El saldo que se enseña es el del libro, no uno calculado aquí.
-export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => void } = {}) {
+export function PanelRegalo({ onVendiendo, vistas = [] }: {
+  onVendiendo?: (v: boolean) => void;
+  /** En el teléfono la cabecera va aquí: su «+» vende en el mostrador. */
+  vistas?: readonly VistaMv[];
+} = {}) {
   const rol = useRol();
   const mueveDinero = puedeMoverDinero(rol);
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -73,6 +86,8 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
   const [busqueda, setBusqueda] = useState('');
   const [reenviando, setReenviando] = useState<string | null>(null);
   const clave = useRef(0);
+  const movil = usePanelMovil();
+  const [verTarjeta, setVerTarjeta] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await llamar('/api/regalo', 'GET');
@@ -114,7 +129,20 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
       && (!q || [t.destinatario_nombre, t.comprador_nombre, t.destinatario_email, t.comprador_email].some(x => x?.toLowerCase().includes(q))));
   }, [tarjetas, filtro, busqueda]);
 
+  // Las mismas acciones de arriba en el ordenador: el «+» vende, y el «⋯» lleva cobrar con un código y los ajustes.
+  const cabecera = movil && (
+    <CabeceraMembresias
+      titulo="Tarjeta regalo" vistas={vistas} vista="regalo"
+      crear={datos && mueveDinero ? { texto: 'Vender en el mostrador', testid: 'abrir-venta-mostrador', alPulsar: () => abrir({ t: 'vender' }) } : undefined}
+      acciones={datos ? [
+        ...(mueveDinero ? [{ texto: 'Cobrar con un código', nota: 'El que recibió el cliente en su correo', icono: ScanLine, alElegir: () => abrir({ t: 'codigo' }) }] : []),
+        { texto: 'Ajustes de la tarjeta', icono: Settings2, alElegir: () => abrir({ t: 'ajustes' }) },
+      ] satisfies Accion[] : []}
+    />
+  );
+
   if (error && !datos) {
+    if (movil) return <>{cabecera}<div role="alert"><VacioMv titulo={error} accion={<Boton onClick={() => void cargar()}>Reintentar</Boton>} /></div></>;
     return (
       <div className="bg-card rounded-2xl border border-border p-6 text-sm flex items-center justify-between gap-3" role="alert">
         <span>{error}</span><Button variant="outline" onClick={() => void cargar()}>Reintentar</Button>
@@ -122,6 +150,7 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
     );
   }
   if (!datos) {
+    if (movil) return <>{cabecera}<p className="mv-nota" role="status" aria-label="Cargando tarjetas regalo">Cargando las tarjetas…</p></>;
     return (
       <div className="space-y-4" aria-busy aria-label="Cargando tarjetas regalo">
         <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map(i => <div key={i} className="h-28 rounded-2xl bg-muted animate-pulse" />)}</div>
@@ -150,6 +179,111 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
       <div data-testid="panel-regalo">
         {aviso && <Toast message={aviso} variant={avisoError ? 'error' : 'exito'} onDismiss={() => setAviso(null)} />}
         <FormVender key={hoja.clave} ajustes={a} onCerrar={cerrar} onVendida={avisar} />
+      </div>
+    );
+  }
+
+  const cajones = (
+    <>
+      {hoja?.t === 'gastar' && (
+        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Gastar saldo" sub="Descuenta de la tarjeta lo que el cliente usa hoy.">
+          <FormGastar key={hoja.clave} t={hoja.tarjeta} onCerrar={cerrar} onHecho={avisar} />
+        </Lateral>
+      )}
+      {hoja?.t === 'anular' && (
+        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Anular tarjeta" sub="Deja la tarjeta sin saldo para siempre.">
+          <FormAnular key={hoja.clave} t={hoja.tarjeta} onCerrar={cerrar} onHecho={avisar} />
+        </Lateral>
+      )}
+      {hoja?.t === 'codigo' && (
+        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Cobrar con un código" sub="Escribe el código del correo del cliente.">
+          <BuscarCodigo key={hoja.clave} onCerrar={cerrar} onElegida={(t) => abrir({ t: 'gastar', tarjeta: t })} />
+        </Lateral>
+      )}
+      {hoja?.t === 'ajustes' && (
+        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Ajustes de la tarjeta" sub="Qué se vende, por cuánto y cuánto dura.">
+          <FormAjustes key={hoja.clave} datos={datos} onCerrar={cerrar} onGuardado={avisar} />
+        </Lateral>
+      )}
+    </>
+  );
+  const vacio = (
+    <Vacio
+      Icono={Gift}
+      titulo="Aún no se ha vendido ninguna tarjeta regalo"
+      texto={a.activo
+        ? 'Tus clientes ya pueden regalarlas desde tu página de reservas. También puedes vender una en el mostrador cuando alguien pague en persona.'
+        : 'Actívalas para vender saldo en euros que se regala por correo y se gasta en varias veces. Mientras tanto, puedes venderlas en el mostrador.'}
+    >
+      {!a.activo && datos.puedeEditarAjustes
+        ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'ajustes' })}><Gift size={14} aria-hidden /> Activar tarjetas regalo</button>
+        : mueveDinero ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'vender' })}><Plus size={14} aria-hidden /> Vender la primera</button> : null}
+    </Vacio>
+  );
+
+  if (movil) {
+    const pronto = (t: Vista) => porCaducar.includes(t) && diasParaCaducar(t.caduca_en, hoy);
+    const caduca = (t: Vista) => {
+      const dias = pronto(t);
+      if (typeof dias === 'number') return dias === 0 ? 'Caduca hoy' : `Caduca en ${dias} ${dias === 1 ? 'día' : 'días'}`;
+      return `${t.estado_efectivo === 'CADUCADA' ? 'Caducó' : 'Caduca'} el ${fecha(t.caduca_en)}`;
+    };
+    const vista = visibles.find(t => t.id === verTarjeta);
+    const sello = (t: Vista) => { const e = t.estado_efectivo as EstadoRegalo; return <Sello tono={TONO_ESTADO[e]}>{NOMBRE_ESTADO_REGALO[e] ?? e}</Sello>; };
+    return (
+      <div data-testid="panel-regalo">
+        {cabecera}
+        {aviso && <Toast message={aviso} variant={avisoError ? 'error' : 'exito'} onDismiss={() => setAviso(null)} />}
+        {error && <p role="alert" className="mv-nota mv-debe">{error}</p>}
+        {!sinTarjetas && <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por nombre o email" />}
+        {!sinTarjetas && <Chips etiqueta="Filtrar por estado" activo={filtro} alElegir={f => setFiltro(f as Filtro)} chips={FILTROS.map(f => ({ id: f, texto: NOMBRE_FILTRO[f], n: cuentas[f] }))} />}
+        <Tarjeta etiqueta="Resumen">
+          {/* El saldo pendiente es un PASIVO (dinero cobrado por algo que aún no se ha prestado). */}
+          <Renglon texto="Saldo pendiente de usar" fuerte valor={<span data-testid="pasivo-vivo">{formatearEuros(datos.pasivoVivo)}</span>} />
+          <Renglon texto="Tarjetas activas" valor={`${cuentas.ACTIVA} de ${cuentas.TODAS}`} />
+          <Renglon texto={`Caducan en ${AVISO_CADUCIDAD_DIAS} días`} valor={porCaducar.length === 0 ? 'Ninguna' : `${porCaducar.length} · ${formatearEuros(sumaPorCaducar)}`} />
+          <Renglon texto="Venta online" valor={<Sello tono={a.activo ? 'verde' : undefined}>{a.activo ? 'Activada' : 'Desactivada'}</Sello>} />
+        </Tarjeta>
+        <p className="mv-texto-largo">Es dinero cobrado por clases que aún no has dado: no es ingreso hasta que se gasta y no sale en Cobros ni en Informes. Cómo declararlo lo decide tu gestoría.</p>
+        {sinTarjetas ? vacio : visibles.length === 0 ? (
+          <VacioMv titulo="Ninguna tarjeta coincide" accion={<Boton onClick={() => { setFiltro('TODAS'); setBusqueda(''); }}>Quitar filtros</Boton>} />
+        ) : (
+          <ul aria-label="Tarjetas vendidas">
+            {visibles.map(t => (
+              <li key={t.id}>
+                <Fila
+                  data-testid="fila-regalo" alPulsar={() => setVerTarjeta(t.id)} mosaico={<Mosaico><Gift size={24} /></Mosaico>} titulo={t.destinatario_nombre ?? 'Sin destinatario'}
+                  datos={[`De ${t.comprador_nombre ?? '—'}`, t.origen === 'MANUAL' ? 'mostrador' : 'online', typeof pronto(t) === 'number' ? <span data-mal>{caduca(t)}</span> : caduca(t)]}
+                  derecha={<span className="mv-lado"><span className="mv-importe">{formatearEuros(t.saldo)}</span>{sello(t)}</span>}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <HojaMv abierta={!!vista} titulo={vista?.destinatario_nombre ?? 'Sin destinatario'} alCerrar={() => setVerTarjeta(null)}>
+          {vista && (
+            <>
+              <Tarjeta>
+                <Renglon texto="Saldo" fuerte valor={`${formatearEuros(vista.saldo)} de ${formatearEuros(vista.importe_inicial)}`} />
+                <Barra total={vista.importe_inicial} saldo={vista.saldo} apagada={vista.estado_efectivo !== 'ACTIVA'} className="mb-2" />
+                <Renglon texto="Estado" valor={sello(vista)} />
+                <Renglon texto="De" valor={vista.comprador_nombre ?? '—'} />
+                <Renglon texto="Vendida" valor={vista.origen === 'MANUAL' ? 'En el mostrador' : 'Online'} />
+                <Renglon texto={vista.estado_efectivo === 'CADUCADA' ? 'Caducó' : 'Caduca'} valor={fecha(vista.caduca_en)} />
+                {vista.estado_efectivo === 'ANULADA' && vista.anulada_motivo && <Renglon texto="Motivo" nota={vista.anulada_motivo} />}
+              </Tarjeta>
+              {mueveDinero && vista.estado_efectivo === 'ACTIVA' && (
+                <div className="mv-botones mv-hueco">
+                  <Boton tono="negro" onClick={() => { setVerTarjeta(null); abrir({ t: 'gastar', tarjeta: vista }); }}>Gastar</Boton>
+                  <Boton disabled={!!reenviando || !vista.destinatario_email} onClick={() => void reenviar(vista)}>{reenviando === vista.id ? 'Enviando…' : 'Reenviar'}</Boton>
+                  {!vista.destinatario_email && <p className="mv-nota">No tiene email guardado: no se le puede reenviar.</p>}
+                  <Boton tono="rojo" onClick={() => { setVerTarjeta(null); abrir({ t: 'anular', tarjeta: vista }); }}>Anular</Boton>
+                </div>
+              )}
+            </>
+          )}
+        </HojaMv>
+        {cajones}
       </div>
     );
   }
@@ -185,26 +319,14 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
         ]} />
       </div>
 
-      {sinTarjetas ? (
-        <Vacio
-          Icono={Gift}
-          titulo="Aún no se ha vendido ninguna tarjeta regalo"
-          texto={a.activo
-            ? 'Tus clientes ya pueden regalarlas desde tu página de reservas. También puedes vender una en el mostrador cuando alguien pague en persona.'
-            : 'Actívalas para vender saldo en euros que se regala por correo y se gasta en varias veces. Mientras tanto, puedes venderlas en el mostrador.'}
-        >
-          {!a.activo && datos.puedeEditarAjustes
-            ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'ajustes' })}><Gift size={14} aria-hidden /> Activar tarjetas regalo</button>
-            : mueveDinero ? <button type="button" className={botonPrimario} onClick={() => abrir({ t: 'vender' })}><Plus size={14} aria-hidden /> Vender la primera</button> : null}
-        </Vacio>
-      ) : (
+      {sinTarjetas ? vacio : (
         <section data-pm-catalogo className={cn(tarjetaPn, 'overflow-hidden')} aria-label="Tarjetas vendidas">
           <div className="flex flex-col gap-3 p-4 border-b border-border md:flex-row md:items-center md:justify-between">
             <div data-vivo="pildoras" className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por estado">
-              {(['TODAS', 'ACTIVA', 'AGOTADA', 'CADUCADA', 'ANULADA'] as Filtro[]).map(f => (
+              {FILTROS.map(f => (
                 <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)}
                   className={cn(chip, filtro === f ? 'border-transparent bg-muted text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-                  {f === 'TODAS' ? 'Todas' : f === 'ACTIVA' ? 'Activas' : f === 'AGOTADA' ? 'Gastadas' : f === 'CADUCADA' ? 'Caducadas' : 'Anuladas'}
+                  {NOMBRE_FILTRO[f]}
                   <span className="tabular-nums opacity-70">{cuentas[f]}</span>
                 </button>
               ))}
@@ -273,26 +395,7 @@ export function PanelRegalo({ onVendiendo }: { onVendiendo?: (v: boolean) => voi
         </section>
       )}
 
-      {hoja?.t === 'gastar' && (
-        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Gastar saldo" sub="Descuenta de la tarjeta lo que el cliente usa hoy.">
-          <FormGastar key={hoja.clave} t={hoja.tarjeta} onCerrar={cerrar} onHecho={avisar} />
-        </Lateral>
-      )}
-      {hoja?.t === 'anular' && (
-        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Anular tarjeta" sub="Deja la tarjeta sin saldo para siempre.">
-          <FormAnular key={hoja.clave} t={hoja.tarjeta} onCerrar={cerrar} onHecho={avisar} />
-        </Lateral>
-      )}
-      {hoja?.t === 'codigo' && (
-        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Cobrar con un código" sub="Escribe el código del correo del cliente.">
-          <BuscarCodigo key={hoja.clave} onCerrar={cerrar} onElegida={(t) => abrir({ t: 'gastar', tarjeta: t })} />
-        </Lateral>
-      )}
-      {hoja?.t === 'ajustes' && (
-        <Lateral abierta={abierta} onCerrar={cerrar} titulo="Ajustes de la tarjeta" sub="Qué se vende, por cuánto y cuánto dura.">
-          <FormAjustes key={hoja.clave} datos={datos} onCerrar={cerrar} onGuardado={avisar} />
-        </Lateral>
-      )}
+      {cajones}
     </div>
   );
 }
@@ -313,6 +416,8 @@ function Barra({ total, saldo, apagada, className = '' }: { total: number; saldo
 function Lateral({ abierta, onCerrar, titulo, sub, children }: {
   abierta: boolean; onCerrar: () => void; titulo: string; sub?: string; children: React.ReactNode;
 }) {
+  const movil = usePanelMovil();
+  if (movil) return <HojaMv abierta={abierta} titulo={titulo} sub={sub} alCerrar={onCerrar} grande><div className="mv-adapta mv-en-hoja">{children}</div></HojaMv>;
   return (
     <DashboardDrawer
       open={abierta} onClose={onCerrar} label={titulo}

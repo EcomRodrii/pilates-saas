@@ -26,13 +26,14 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import {
   Plus, Check, Clock, AlertTriangle, CheckCircle2, CalendarX, Sparkles, Mail, MailCheck, Users, CalendarOff, Star, CalendarClock, X, RefreshCw, Loader2, Send,
-  ChevronRight, MessageCircle, UserCheck, Hand, ThumbsUp, Zap, TreePalm, Lock, UserX, ArrowLeftRight,
+  MessageCircle, UserCheck, Hand, ThumbsUp, Zap, TreePalm, Lock, UserX, ArrowLeftRight,
 } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { cn } from '@/lib/utils';
 import { BotonVivo, CabeceraTarjeta, PantallaVacia, TONOS, TarjetaCifra, fondoTenido, type Tono } from '@/components/dashboard/vivo';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
-import { HojaMovil } from '@/components/ui/hoja-movil';
+import { BajaMovil, HistorialMovil, ModosMovil, SustitucionesMovil } from '@/components/sustituciones/sustituciones-movil';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ADDONS, PLAN_INFO, planMinimoPara } from '@/lib/billing/entitlements';
@@ -116,7 +117,6 @@ export default function SustitucionesPage() {
   const [autonomiaOk, setAutonomiaOk] = useState(false);      // plan incluye autónomo/vacaciones
   const panelNuevo = usePanelNuevo();
   const formaMovil = usePanelMovil() && panelNuevo;
-  const [verModo, setVerModo] = useState(false);
 
   const nombreInstructor = (id: string | null) => instructores.find(i => i.id === id)?.nombre ?? 'Instructor';
   const tipoDe = (id: string | null | undefined) => tiposClase.find(t => t.id === id);
@@ -403,6 +403,115 @@ export default function SustitucionesPage() {
     </section>
   );
 
+  const dialogos = (
+    <>
+      <PedirDisponibilidadDialog
+        abierto={pidiendo}
+        instructores={equipo.sinDisponibilidad}
+        onClose={() => setPidiendo(false)}
+      />
+
+      <MarcarDisponibilidadDialog
+        abierto={marcandoPara !== null}
+        instructoras={queImparten(instructores).map((i, _n, todas) => ({ id: i.id, nombre: nombreEnLista(i, todas) }))}
+        inicialId={marcandoPara}
+        onClose={() => setMarcandoPara(null)}
+        onGuardado={(nombre, franjas) => { setMarcandoPara(null); void disponibilidadMarcada(nombre, franjas); }}
+      />
+      <NuevaBajaDialog
+        open={nuevaBaja} onClose={() => setNuevaBaja(false)}
+        sesiones={sesiones} instructores={instructores} tiposClase={tiposClase}
+        yaConBaja={new Set(activas.map(s => s.sesion_id))}
+        onCreada={recargar}
+      />
+
+      <ConfirmDialog
+        open={aCancelar !== null}
+        onOpenChange={abierto => { if (!abierto) setACancelar(null); }}
+        titulo="¿Cancelar esta clase?"
+        descripcion={avisar
+          ? 'Se avisará a los clientes apuntados por email y en su app.'
+          : 'El aviso a los clientes está desactivado: no les llegará ni email ni aviso en su app.'}
+        textoConfirmar="Cancelar clase"
+        destructivo
+        onConfirm={() => { const s = aCancelar; setACancelar(null); if (s) void cancelar(s); }}
+      />
+
+      <ReprogramarDialog
+        s={aReprogramar}
+        avisarActivo={avisar}
+        enProceso={aReprogramar !== null && accion?.id === aReprogramar.id && accion.que === 'reprogramar'}
+        onClose={() => setAReprogramar(null)}
+        onConfirm={(inicioISO) => { if (aReprogramar) void reprogramar(aReprogramar, inicioISO); }}
+      />
+    </>
+  );
+
+  if (formaMovil) return (
+    <SustitucionesMovil
+      alMarcar={() => setNuevaBaja(true)} cargando={cargando} vacio={items.length === 0}
+      cifras={{ abiertas: activas.length, esperando: esperandoRespuesta, cubiertas: resueltas.filter(s => s.estado === 'confirmada').length, equipo: `${equipo.total - equipo.sinDisponibilidad.length}/${equipo.total}` }}
+      modo={MODOS.find(m => m.val === modo)?.label}
+      modos={(
+        <ModosMovil
+          modo={modo} alElegir={cambiarModo}
+          modos={MODOS.map(m => ({ id: m.val, texto: m.label, que: m.premium && !autonomiaOk ? `${motivoBloqueo(autonomiaComplemento)}.` : m.que, apagado: m.premium && !autonomiaOk }))}
+        >
+          {!cargando && !autonomiaOk && autonomiaComplemento && <Tarjeta><Renglon texto={`Activar «${ADDONS.sustituciones.nombre}»`} valor={`${ADDONS.sustituciones.precioMes} €/mes`} href="/suscripcion#complementos" /></Tarjeta>}
+          {!cargando && (puedeGestionarEquipo(rolPanel) ? (
+            <Tarjeta>
+              <div className="mv-dentro mv-hueco"><InterruptorAvisarAlumnas guardado={avisar} onGuardado={v => { setAvisar(v); reflejarStudioGuardado({ avisarAlumnas: v }); }} /></div>
+              {seccionesVisibles(rolPanel).some(s => s.id === 'reservas') && <Renglon texto="Qué más pasa cuando una clase cambia" href="/configuracion?tab=comunicacion#ajuste-avisar-alumnas" />}
+            </Tarjeta>
+          ) : (
+            <p className="mv-nota">
+              {avisar ? 'Tentare avisa a sus clientes por email y en su app' : 'Tentare no avisa a los clientes'} cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.
+            </p>
+          ))}
+        </ModosMovil>
+      )}
+      error={errorAccion} alCerrarError={() => setErrorAccion(null)}
+      avisoEquipo={avisoEquipo} alPedir={() => setPidiendo(true)} alMarcarDisponibilidad={() => setMarcandoPara(equipo.sinDisponibilidad[0]?.id ?? null)}
+      aviso={aviso}
+      cubierta={ultimaConfirmada && horarioCerrado !== ultimaConfirmada.id ? {
+        texto: `${nombreInstructor(ultimaConfirmada.sustituta_final_id)} cubre ${tipoDe(ultimaConfirmada.sesiones?.tipo_clase_id)?.nombre ?? 'la clase'} · ${fmtClase(ultimaConfirmada.sesiones?.inicio)}`,
+        semana: <HorarioActualizadoCard sub={ultimaConfirmada} sesiones={sesiones} tiposClase={tiposClase} nombreInstructor={nombreInstructor} />,
+        alCerrar: () => setHorarioCerrado(ultimaConfirmada.id),
+      } : null}
+      dialogos={dialogos}
+    >
+      {activas.length > 0 && <Seccion titulo="Por cubrir" n={activas.length} />}
+      {activas.map(s => {
+        const contactada = s.estado === 'contactando';
+        const enCurso = accion?.id === s.id ? accion.que : null;
+        const clase = tipoDe(s.sesiones?.tipo_clase_id)?.nombre;
+        return (
+          <BajaMovil
+            key={s.id} s={s} clase={clase ?? 'Clase'} cuando={fmtClase(s.sesiones?.inicio)} hora={fmtHora(s.sesiones?.inicio)}
+            estado={(ESTADO[s.estado] ?? ESTADO.buscando).label} falta={nombreInstructor(s.instructor_original_id)}
+            sinDisponibilidad={equipo.sinDisponibilidad.filter(i => i.id !== s.instructor_original_id).length}
+            valoraciones={valoraciones} accionEnCurso={enCurso}
+            foto={(id, nombre) => { const i = instructores.find(x => x.id === id); return <ProfileAvatar avatarId={i?.avatar ?? null} nombre={nombre} color={i?.color ?? '#343825'} size="lg" />; }}
+            network={<PropuestasNetwork s={s} tipoClase={clase ?? null} destacada={s.estado === 'agotada'} bloqueada={enCurso !== null} onAsignada={networkAsignada} />}
+            traza={<TrazaContactos contactos={s.sustitucion_contactos ?? []} instructores={instructores} activa={contactada || s.estado === 'agotada'} />}
+            on={{
+              avisar: id => void avisarCandidata(s, id), confirmar: id => void confirmar(s, id), descartar: () => void descartar(s), cancelar: () => setACancelar(s),
+              volverABuscar: () => void volverABuscar(s), reprogramar: () => setAReprogramar(s),
+              marcarDisponibilidad: () => setMarcandoPara(equipo.sinDisponibilidad.find(i => i.id !== s.instructor_original_id)?.id ?? null),
+            }}
+          />
+        );
+      })}
+      <HistorialMovil filas={resueltas.map(s => {
+        const estado = (ESTADO[s.estado]?.activa && claseYaPaso(s)) ? 'sin_sustituta' : s.estado;
+        return {
+          id: s.id, estado, etiqueta: (ESTADO[estado] ?? ESTADO.resuelta_fuera).label, clase: tipoDe(s.sesiones?.tipo_clase_id)?.nombre ?? 'Clase',
+          cuando: fmtClase(s.sesiones?.inicio), cubre: s.estado === 'confirmada' && s.sustituta_final_id ? nombreInstructor(s.sustituta_final_id) : null,
+        };
+      })} />
+    </SustitucionesMovil>
+  );
+
   return (
     <div data-tour="sustituciones-vista" className="space-y-5">
       <PageHeader
@@ -439,20 +548,7 @@ export default function SustitucionesPage() {
           de su sede—: por eso el interruptor sigue aquí. Es el MISMO componente
           que en esa sección, y a ella solo se enlaza a quien puede abrirla. Nada
           se pinta hasta haberlo leído: «no avisa» mientras carga sería mentira. */}
-      {panelNuevo ? (
-        formaMovil ? (
-          <>
-            <div className="pm-ajustes">
-              <button type="button" aria-haspopup="dialog" onClick={() => setVerModo(true)}>
-                <span>Cómo cubre Tentare las bajas</span>
-                <b className="text-[15px] font-medium text-muted-foreground">{MODOS.find(m => m.val === modo)?.label}</b>
-                <ChevronRight size={18} aria-hidden />
-              </button>
-            </div>
-            <HojaMovil abierta={verModo} titulo="Cómo cubre las bajas" alCerrar={() => setVerModo(false)}>{comoCubre}</HojaMovil>
-          </>
-        ) : comoCubre
-      ) : (<>
+      {panelNuevo ? comoCubre : (<>
       {!cargando && (puedeGestionarEquipo(rolPanel) ? (
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
           <InterruptorAvisarAlumnas
@@ -539,20 +635,6 @@ export default function SustitucionesPage() {
         </div>
       )}
 
-      <PedirDisponibilidadDialog
-        abierto={pidiendo}
-        instructores={equipo.sinDisponibilidad}
-        onClose={() => setPidiendo(false)}
-      />
-
-      <MarcarDisponibilidadDialog
-        abierto={marcandoPara !== null}
-        instructoras={queImparten(instructores).map((i, _n, todas) => ({ id: i.id, nombre: nombreEnLista(i, todas) }))}
-        inicialId={marcandoPara}
-        onClose={() => setMarcandoPara(null)}
-        onGuardado={(nombre, franjas) => { setMarcandoPara(null); void disponibilidadMarcada(nombre, franjas); }}
-      />
-
       {aviso && (
         <div className="flex items-start gap-2 rounded-xl bg-success/10 border border-success/30 px-4 py-3 text-[13px] text-success">
           <MailCheck size={16} className="shrink-0 mt-0.5" /> {aviso}
@@ -624,32 +706,7 @@ export default function SustitucionesPage() {
         </div>
       )}
 
-      <NuevaBajaDialog
-        open={nuevaBaja} onClose={() => setNuevaBaja(false)}
-        sesiones={sesiones} instructores={instructores} tiposClase={tiposClase}
-        yaConBaja={new Set(activas.map(s => s.sesion_id))}
-        onCreada={recargar}
-      />
-
-      <ConfirmDialog
-        open={aCancelar !== null}
-        onOpenChange={abierto => { if (!abierto) setACancelar(null); }}
-        titulo="¿Cancelar esta clase?"
-        descripcion={avisar
-          ? 'Se avisará a los clientes apuntados por email y en su app.'
-          : 'El aviso a los clientes está desactivado: no les llegará ni email ni aviso en su app.'}
-        textoConfirmar="Cancelar clase"
-        destructivo
-        onConfirm={() => { const s = aCancelar; setACancelar(null); if (s) void cancelar(s); }}
-      />
-
-      <ReprogramarDialog
-        s={aReprogramar}
-        avisarActivo={avisar}
-        enProceso={aReprogramar !== null && accion?.id === aReprogramar.id && accion.que === 'reprogramar'}
-        onClose={() => setAReprogramar(null)}
-        onConfirm={(inicioISO) => { if (aReprogramar) void reprogramar(aReprogramar, inicioISO); }}
-      />
+      {dialogos}
     </div>
   );
 }
@@ -762,7 +819,8 @@ function HorarioActualizadoCard({ sub, sesiones, tiposClase, nombreInstructor, o
   sesiones: import('@/lib/types').Sesion[];
   tiposClase: import('@/lib/types').TipoClase[];
   nombreInstructor: (id: string | null) => string;
-  onClose: () => void;
+  /** Sin él, la cierra quien la contiene. */
+  onClose?: () => void;
 }) {
   const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const tipoDe = (id: string | null | undefined) => tiposClase.find(t => t.id === id);
@@ -804,7 +862,7 @@ function HorarioActualizadoCard({ sub, sesiones, tiposClase, nombreInstructor, o
           <RefreshCw size={14} className="text-[#35785A]" />
           <span className="text-[13px] font-bold text-foreground">Horario actualizado automáticamente</span>
         </div>
-        <button onClick={onClose} title="Cerrar" className="text-muted-foreground hover:text-foreground transition-colors"><X size={15} /></button>
+        {onClose && <button onClick={onClose} title="Cerrar" className="text-muted-foreground hover:text-foreground transition-colors"><X size={15} /></button>}
       </div>
       <div className="overflow-x-auto">
         <table className="border-separate" style={{ borderSpacing: 4, minWidth: '100%' }}>
@@ -1385,11 +1443,12 @@ function TrazaContactos({
   );
   const eventos = useMemo(() => construirTraza(contactos, nombres), [contactos, nombres]);
   const resumen = resumenTraza(eventos);
+  const formaMovil = usePanelMovil();
 
   if (eventos.length === 0) return null;
 
   return (
-    <div className="mt-4 rounded-xl border border-border bg-muted/30 overflow-hidden">
+    <div className={formaMovil ? 'mv-traza' : 'mt-4 rounded-xl border border-border bg-muted/30 overflow-hidden'}>
       <button
         onClick={() => setAbierta(v => !v)}
         aria-expanded={abierta}

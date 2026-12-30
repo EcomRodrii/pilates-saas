@@ -57,7 +57,8 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
 }) {
   const { recibos } = useStudio();
   const esAncho = useEsAncho();
-  const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
   const formaMovil = usePanelMovil() && nueva;
 
   const [chip, setChip] = useState<Chip | null>(null);

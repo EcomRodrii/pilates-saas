@@ -30,7 +30,7 @@
 .mv svg { flex: none; display: block; }
 
 /* El foco de todo lo demás del panel del piloto, y el de Manager, también en gris y nunca en azul. */
-@media (max-width: 767.98px) { .panel-app[data-panel-movil][data-shell-nuevo], .panel-app.gm[data-shell-nuevo] { --pn-foco: color-mix(in srgb, var(--pn-texto) 34%, transparent); --ring: var(--pn-foco); } }
+@media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) { .panel-app[data-panel-movil][data-shell-nuevo], .panel-app.gm[data-shell-nuevo] { --pn-foco: color-mix(in srgb, var(--pn-texto) 34%, transparent); --ring: var(--pn-foco); } }
 
 /* Sin aro azul (Marcos, 30-dic-2026): con teclado, el sitio se ve por el fondo gris. */
 .panel-app[data-panel-movil] .mv :is(button, a, [role='button'], [tabindex]):focus-visible { outline: none !important; box-shadow: none; background-color: color-mix(in srgb, var(--mv-tinta) 8%, transparent); }
@@ -669,4 +669,50 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] [data-barra-guardar] button:first-of-type { background: var(--mv-boton) !important; color: var(--mv-tinta) !important; }
   .panel-app[data-panel-movil] [data-barra-guardar] button:last-of-type { background: #121212 !important; color: #fff !important; }
   .panel-app[data-panel-movil] [data-barra-guardar] button:disabled { opacity: 0.45 !important; }
+}
+
+/* ── Membresías ── */
+.mv-debe { color: var(--mv-mal) !important; }
+.mv-lineas-pie { padding: 0.25rem 1rem 0.875rem; font-size: 0.9375rem; color: var(--mv-gris); }
+@layer panel-movil {
+  /* Un formulario del ordenador dentro de una hoja: la hoja ya pone el título, el margen y el fondo. */
+  .panel-app[data-panel-movil] .mv-en-hoja form > div { overflow: visible !important; border: 0 !important; background: none !important; padding: 0 0 1rem !important; }
+  .mv-hoja [data-testid='detalle-membresia'] > div > * + * { margin-top: 1.125rem !important; }
+  .panel-app[data-panel-movil] .mv-en-hoja form > div:last-child > button { flex: 1; min-height: 50px !important; border: 0 !important; border-radius: 25px !important; font-size: 1rem !important; font-weight: 600 !important; }
+  .panel-app[data-panel-movil] .mv-en-hoja form > div:last-child > button:not(:last-child) { background: var(--mv-boton) !important; }
+  .panel-app[data-panel-movil] .mv-menu[role='menu'] { border: 0 !important; border-radius: 30px !important; padding: 11px 8px !important; }
+}
+
+/* ── Sustituciones ── */
+.mv-baja { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; padding: 1rem; }
+.mv-baja .mv-mas { margin-right: -10px; }
+.mv-traza { border-top: 1px solid var(--mv-borde); }
+.mv-traza > button { min-height: 52px; padding: 0 1rem; }
+.mv-traza > ol { padding: 0 1rem 1rem; }
+.mv-encaje { display: grid; gap: 0.5rem; padding-top: 1rem; }
+.mv-estrella { display: inline-flex; align-items: center; gap: 3px; }
+
+/* ── Equipo: jornadas, clases y desglose ── */
+@layer panel-movil {
+  .panel-app[data-panel-movil] .mv-registro { padding: 0 1rem !important; }
+  .panel-app[data-panel-movil] .mv-tarjeta[data-dentro] .mv-registro { padding: 0 !important; }
+  .panel-app[data-panel-movil] .mv-registro > li .capitalize { text-transform: none !important; }
+  .panel-app[data-panel-movil] .mv-registro > li .capitalize::first-letter { text-transform: uppercase !important; }
+  .panel-app[data-panel-movil] :is(input[type='radio'], input[type='checkbox']) { accent-color: #121212 !important; }
+}
+
+/* ── Tableta de pie ── el menú lateral ya trae la cuenta, el estudio y los avisos: la portada empieza en las cifras, sobre blanco. */
+@media (min-width: 768px) {
+  .mv-cima { display: none; }
+  .mv-portada { padding-top: 0.5rem; background: none; }
+  .mv-portada > .mv-cifras { color: var(--mv-tinta); }
+  .mv-portada > .mv-cifras :is(small, dt) { color: var(--mv-gris); }
+  .mv-lamina { border-radius: 0; padding-top: 0.5rem; }
+}
+@layer panel-movil {
+  @media (min-width: 768px) and (max-width: 1023.98px) and (pointer: coarse) {
+    .panel-app[data-panel-movil] [data-movil-hoja]:has(.mv-portada) { border-radius: var(--pn-radio-lienzo, 20px) !important; background: var(--pn-superficie) !important; }
+    .panel-app[data-panel-movil] .mv-config.mv-config { padding-top: 0 !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido]:has(.mv-portada) [data-panel-topbar] { display: none !important; }
+  }
 }

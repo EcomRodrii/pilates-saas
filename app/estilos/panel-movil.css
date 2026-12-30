@@ -6,12 +6,12 @@
    Colores, sombras y tiempos: los del panel (`--pn-*`) y los del marco de Manager (`--gm-*`).
 
    Va en una capa a propósito: entre reglas `!important`, una capa gana a todo lo que está fuera de ella. Así manda sobre
-   las reglas del móvil de `globals.css` sin copiar sus selectores. Sin `data-panel-movil` no toca nada, y con él solo por
-   debajo de 768 px.
+   las reglas del móvil de `globals.css` sin copiar sus selectores. Sin `data-panel-movil` no toca nada, y con él solo en
+   el teléfono y en la tableta de pie (`MEDIO_PANEL_MOVIL`, lib/panel/panel-movil.ts).
    ───────────────────────────────────────────────────────────────────────────── */
 
 @layer panel-movil {
-  @media (max-width: 767.98px) {
+  @media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
     .panel-app[data-panel-movil] {
       --pm-elegido: var(--pn-borde);
       --pm-gris: var(--pn-superficie-3);
@@ -466,7 +466,7 @@
     .panel-app[data-panel-movil] .pm-ajustes > button { justify-content: space-between !important; padding-right: 1rem !important; }
   }
 
-  @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference), (max-width: 1023.98px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
     .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { transition: opacity var(--pn-dur-150) var(--pn-ease), scale var(--pn-dur-200) var(--pn-ease-out) !important; }
     @starting-style { .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { opacity: 0 !important; scale: 0.94 !important; } }
   }

@@ -68,7 +68,8 @@ export default function Cobros() {
   // tarjeta y, debajo, la gráfica y «Próximas cuotas». Apagado, todo como siempre.
   const panelNuevo = usePanelNuevo();
   // En el teléfono: pendiente y cobrado como dos cifras que se tocan, en vez de la línea o las tarjetas del ordenador.
-  const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
   const formaMovil = usePanelMovil() && panelNuevo;
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.

@@ -28,6 +28,9 @@ import {
   CifrasPaquetes, ListaPlanesNueva, Miniatura, SelectorTipo, SelectorVista, TarjetaAnadir, TarjetaPlanNueva, VacioPaquetes,
   useVistaPaquetes, type FiltroTipo,
 } from '@/components/productos/paquetes-nuevo';
+import { CabeceraMembresias, CatalogoMovil, ProductosCajaMovil, accionesDeVista } from '@/components/membresias/membresias-movil';
+import { Pantalla } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { MembresiasContratadas } from '@/components/membresias/contratadas';
 import { EditorTarifa } from '@/components/membresias/editor-tarifa';
 import { EditorProducto, type PosFormData } from '@/components/membresias/editor-producto';
@@ -123,6 +126,7 @@ export default function Productos() {
   // cerrar la hoja no cierre también la ficha del producto.
   const [stockDe, setStockDe] = useState<string | null>(null);
   const [vendiendoRegalo, setVendiendoRegalo] = useState(false);
+  const movil = usePanelMovil();
 
   // CONGELADO (feature-freeze PMF): oculta la pestaña "Productos POS" mientras POS
   // esté congelado. La pestaña "Tarifas" es core de facturación y se
@@ -369,6 +373,67 @@ export default function Productos() {
   // La venta de una tarjeta regalo también ocupa la pantalla: sin cabecera ni pestañas encima.
   const aPantalla = vendiendoRegalo && tab === 'regalo';
 
+  const sinProductos = dataLoaded && productosPOS.length === 0 && (
+    <PantallaVacia
+      imagen="paquetes"
+      tono="magenta"
+      Icono={ShoppingBag}
+      titulo="Vende algo más que clases"
+      texto="Lo que añadas aquí se cobra en la Caja, junto con los bonos y las clases sueltas, y queda apuntado con lo demás."
+      ejemplos={[
+        { accion: 'Agua o una bebida', cuando: 'para quien sale de clase' },
+        { accion: 'Calcetines antideslizantes', cuando: 'que te piden en la sala' },
+        { accion: 'Una toalla o una esterilla', cuando: 'con su precio y su categoría' },
+      ]}
+      accion={{ label: 'Añadir mi primer producto', onClick: () => setPosModal('new'), Icono: Plus }}
+    />
+  );
+
+  if (movil) {
+    // Cada vista pone su cabecera: el «+» y el «⋯» hacen lo suyo (crear, asignar, vender una tarjeta).
+    const vistas = TABS.map(([id, texto]) => ({ id, texto, alElegir: () => setTab(id) }));
+    return envolver(
+      <Pantalla data-tour={aPantalla ? undefined : 'paquetes-vista'}>
+        {tab === 'planes' && (
+          <>
+            <CabeceraMembresias
+              titulo={TITULO_TAB.planes} vistas={vistas} vista={tab}
+              crear={mueveDinero ? { texto: 'Crear tarifa', tour: 'paquetes-crear', alPulsar: crear } : undefined}
+              acciones={planesTarifa.length > 0 ? accionesDeVista(vistaPaquetes, setVistaPaquetes) : []}
+            />
+            {planesTarifa.length === 0 ? (
+              <>
+                <AyudaDelPaso paso="tarifas" />
+                <div data-tour="paquetes-tipos"><div data-tour="paquetes-lista"><VacioPaquetes puedeCrear={mueveDinero} onCrear={() => setPlanModal('new')} /></div></div>
+              </>
+            ) : (
+              <CatalogoMovil
+                filas={planesFiltrados.map(plan => ({ plan, clientas: clientasDe.get(plan.id) ?? 0, cobertura: coberturaDe(plan) }))}
+                vista={vistaPaquetes} tipo={tipoTab} onTipo={setTipoTab} tipos={ETIQUETA_TIPO_TAB} cuantas={cuantasPorTipo}
+                busqueda={busqueda} onBusqueda={setBusqueda} buscarEn={buscarEn}
+                cifras={<CifrasPaquetes planes={planesTarifa} suscripciones={suscripciones} verFinanzas={verFinanzas} onTipo={verTipo} />}
+                vacio={delTipo === 0 && tipoTab !== 'TODOS' ? <VacioPaquetes tipo={tipoTab} puedeCrear={mueveDinero} onCrear={() => setPlanModal('new')} /> : undefined}
+                mueveDinero={mueveDinero} onEditar={setPlanModal} onBorrar={setBorrando} onPonerALaVenta={ponerALaVenta}
+                onVerContratadas={verFinanzas ? plan => verContratadasDe(plan.id) : undefined}
+              />
+            )}
+          </>
+        )}
+        {tab === 'contratadas' && verFinanzas && (
+          <MembresiasContratadas avisos={{ ok: setAviso, error: setAvisoError }} planId={planContratadas} onPlanId={setPlanContratadas} vistas={vistas} />
+        )}
+        {tab === 'regalo' && <PanelRegalo onVendiendo={setVendiendoRegalo} vistas={vistas} />}
+        {tab === 'pos' && (
+          <>
+            <CabeceraMembresias titulo={TITULO_TAB.pos} vistas={vistas} vista={tab} crear={mueveDinero ? { texto: 'Nuevo producto', alPulsar: crear } : undefined} />
+            {sinProductos}
+            {productosPOS.length > 0 && <ProductosCajaMovil productos={productosPOS} categorias={CAT_LABEL} onAbrir={setPosModal} onNuevo={mueveDinero ? crear : undefined} />}
+          </>
+        )}
+      </Pantalla>,
+    );
+  }
+
   return envolver(
     <div data-tour={aPantalla ? undefined : 'paquetes-vista'} className="space-y-4">
       {!aPantalla && <PageHeader
@@ -464,21 +529,7 @@ export default function Productos() {
 
       {tab === 'regalo' && <PanelRegalo onVendiendo={setVendiendoRegalo} />}
 
-      {tab === 'pos' && dataLoaded && productosPOS.length === 0 && (
-        <PantallaVacia
-          imagen="paquetes"
-          tono="magenta"
-          Icono={ShoppingBag}
-          titulo="Vende algo más que clases"
-          texto="Lo que añadas aquí se cobra en la Caja, junto con los bonos y las clases sueltas, y queda apuntado con lo demás."
-          ejemplos={[
-            { accion: 'Agua o una bebida', cuando: 'para quien sale de clase' },
-            { accion: 'Calcetines antideslizantes', cuando: 'que te piden en la sala' },
-            { accion: 'Una toalla o una esterilla', cuando: 'con su precio y su categoría' },
-          ]}
-          accion={{ label: 'Añadir mi primer producto', onClick: () => setPosModal('new'), Icono: Plus }}
-        />
-      )}
+      {tab === 'pos' && sinProductos}
       {tab === 'pos' && productosPOS.length > 0 && (
         <div data-pm-catalogo className={cn(tarjetaPn, 'overflow-hidden')}>
           <table className="hidden w-full text-left sm:table">

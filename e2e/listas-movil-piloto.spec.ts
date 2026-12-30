@@ -87,7 +87,7 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   await fotos(page, 'f2-despues-membresias');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Crear tarifa' }).first().tap();
+  await page.getByRole('button', { name: /^Crear tarifa/ }).first().tap();
   await expect(page.locator('[data-pantalla-formulario]')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Volver a / })).toBeVisible();
   await fotos(page, 'f2-despues-crear-tarifa');
@@ -125,13 +125,13 @@ test('clientes con plan: cifras, buscar, asignar y filtrar, a 390 y 320', async 
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(1);
 
   await page.getByTestId('filtro-atencion').tap();
-  await expect(page.getByTestId('filtro-atencion')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Filtrar por tipo' }).tap();
+  await expect(page.getByTestId('filtro-atencion')).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Filtrar', exact: true }).tap();
   const hoja = page.getByRole('dialog', { name: 'Tipo de membresía' });
   await retratar(page, `${CAPTURAS}/f2-despues-contratadas-tipo-320.png`);
   await hoja.getByRole('radio', { name: 'Bonos' }).tap();
   await expect(hoja).toBeHidden();
-  await expect(page.getByRole('button', { name: /^Filtrar por tipo \(Bono/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Filtrar \(1/ })).toBeVisible();
   expect(escrituras).toEqual([]);
 });
 
