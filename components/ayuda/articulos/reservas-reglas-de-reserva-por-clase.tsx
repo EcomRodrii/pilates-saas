@@ -32,6 +32,10 @@ export default function Contenido() {
         buscarlas clase a clase; o desde la propia clase en el calendario, en su lista de clientes. Una reserva que
         sigue pendiente cuando la clase empieza se cancela sola y se avisa al cliente.
       </p>
+      <p>
+        En esas clases tampoco sube nadie solo de la lista de espera: cuando se libera una plaza, se la das tú desde
+        el calendario, con &ldquo;Ofrecer la plaza libre a la lista de espera&rdquo;.
+      </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Dónde se configuran</h2>
       <p>

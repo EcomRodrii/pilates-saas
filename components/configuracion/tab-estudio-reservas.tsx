@@ -381,7 +381,7 @@ export function FormReservar({ excepciones, ...props }: PropsCajonRegla) {
         />
         <InterruptorCampo
           titulo="Aprobar cada reserva a mano"
-          detalle="Queda pendiente hasta que la apruebes, desde Resumen o desde la clase."
+          detalle="Queda pendiente hasta que la apruebes, desde Resumen o desde la clase. De la lista de espera tampoco sube nadie solo."
           on={form.requiereAprobacion}
           onChange={v => cambiar('requiereAprobacion', v)}
         />

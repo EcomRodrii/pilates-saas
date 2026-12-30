@@ -552,7 +552,7 @@ export default function FichaClasePage() {
           clase={{
             id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora, duracionMin: clase.duracionMin,
             instructora: inst?.nombre ?? null, lugar: donde.linea, foto: clase.fotoUrl ?? null, quien: inst ?? null,
-            plazoEsperaMin: clase.plazoEsperaMin,
+            plazoEsperaMin: clase.plazoEsperaMin, requiereAprobacion: clase.requiereAprobacion,
           }}
           huecos={huecos}
           planes={planesQueSeLeVenden}

@@ -635,7 +635,7 @@ export function PanelTipoClase({
 
                 <CampoHeredado
                   label="¿Apruebas tú cada reserva?"
-                  ayuda="La reserva queda pendiente hasta que la aceptas o la rechazas desde el calendario."
+                  ayuda="La reserva queda pendiente hasta que la aceptas o la rechazas desde el calendario. De la lista de espera tampoco sube nadie solo: la plaza la das tú."
                   heredado={form.requiereAprobacion === 'hereda'}
                   onHeredar={() => setForm(f => ({ ...f, requiereAprobacion: 'hereda' }))}
                   onPersonalizar={() => setForm(f => ({ ...f, requiereAprobacion: studio?.requiereAprobacion ? 'si' : 'no' }))}

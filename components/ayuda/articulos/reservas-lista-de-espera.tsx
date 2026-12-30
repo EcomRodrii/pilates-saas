@@ -28,6 +28,14 @@ export default function Contenido() {
         primera al momento, o se le ofrece durante los minutos que pongas.
       </p>
 
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Si apruebas tú cada reserva</h2>
+      <p>
+        En las clases donde has elegido aprobar cada reserva a mano, de la lista de espera tampoco sube nadie solo. Cuando
+        se libera una plaza, abre la clase en el calendario y pulsa &ldquo;Ofrecer la plaza libre a la lista de
+        espera&rdquo;: es para la primera de la lista. Mientras tanto, quien espera conserva su puesto y lo que haya
+        pagado. Si ya tenía una oferta con plazo, puede aceptarla.
+      </p>
+
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Qué ve el cliente</h2>
       <p>
         En su portal, una reserva en lista de espera se distingue claramente de una CONFIRMADA. Si tiene una oferta
