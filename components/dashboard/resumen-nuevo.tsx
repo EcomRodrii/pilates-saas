@@ -33,7 +33,7 @@ import {
 import { useStudio } from '@/lib/studio-context';
 import { useInicioAdaptativo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { InicioAdaptativo } from '@/components/dashboard/inicio/inicio-adaptativo';
-import { InicioMovil } from '@/components/dashboard/inicio-movil';
+import { InicioMovil, PuestaEnMarchaMovil } from '@/components/dashboard/inicio-movil';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
@@ -183,7 +183,7 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
     // En el teléfono, la portada de Shopify con todo lo del Inicio. Lo que el Inicio adaptativo añade (la recomendación, lo que
     // falta por configurar, las oportunidades) entra como guía.
     const tuPlan = conPrimerosPasos && altaNueva === true ? <TuPlanTarjeta /> : null;
-    return (
+    const portada = (
       <InicioMovil
         {...props} slug={slug} hoy={hoy} ocupacionHoy={ocupacionHoy} ocupacionSemana={ocupacionSemana} ingresosMes={alDia.actual} cobradoHoy={ingresosPorDia(recibos, hoy, 1)[0].valor}
         guia={adaptativo === null ? null : adaptativo ? (
@@ -199,6 +199,8 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
         graficaReservas={<GraficaReservas reservas={reservas} hoy={hoy} href={props.puedeIr('/calendario') ? '/calendario' : null} />}
       />
     );
+    // Con la guía de puesta en marcha a medias toca la misma pantalla que en el ordenador: los pasos que faltan.
+    return adaptativo === false && conPrimerosPasos ? <PuestaEnMarchaOPortada>{portada}</PuestaEnMarchaOPortada> : portada;
   }
   if (shell) return <ResumenLimpio {...props} kpis={kpis} altaNueva={altaNueva} conPrimerosPasos={Boolean(conPrimerosPasos)} slug={slug} hoy={hoy} alDia={alDia} recibos={recibos} socios={socios} reservas={reservas} />;
 
@@ -586,4 +588,10 @@ function ResumenLimpio(props: ResumenNuevoProps & {
       {masDetalle}
     </div>
   );
+}
+
+function PuestaEnMarchaOPortada({ children }: { children: ReactNode }) {
+  const guia = useGuiaPasoAPaso();
+  if (guia.activo !== true || !guia.ruta || guia.ruta.terminada) return children;
+  return <PuestaEnMarchaMovil><InicioConfiguracion ruta={guia.ruta} saltar={guia.saltar} estado={guia.estado} bienvenida={false} /></PuestaEnMarchaMovil>;
 }

@@ -2,7 +2,9 @@
    tomadas de su app: botones de 46, buscador de 50 con radio 20, filas de 80 con mosaico de 56, tarjetas de radio 26.
    Todo cuelga de `.mv`: fuera no cambia nada. Colores del panel (`--pn-*`) donde hay equivalente. */
 
-.mv {
+/* También en los diálogos, que cuelgan fuera de `.mv` y heredan estas medidas de la capa de abajo. */
+.mv, .panel-app[data-panel-movil] :is([data-slot='dialog-content'], .cajon-modal) {
+
   --mv-tinta: var(--pn-texto);
   --mv-gris: var(--pn-texto-2);
   --mv-elegido: var(--pn-borde);
@@ -15,6 +17,8 @@
   --mv-vidrio: color-mix(in srgb, var(--pn-superficie) 74%, transparent);
   --mv-sombra: 0 8px 34px -4px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.03), inset 0 0 0 0.5px color-mix(in srgb, var(--pn-superficie) 90%, transparent);
   --mv-arriba: max(10px, env(safe-area-inset-top, 0px));
+}
+.mv {
   color: var(--mv-tinta);
   font-size: 1rem;
   line-height: 1.35;
@@ -252,8 +256,8 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 /* Periodo: anterior, cuál es y siguiente. */
 .mv-periodo { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
 .mv-periodo > span { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 550; text-align: center; }
-.mv-periodo button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--mv-boton); padding: 0; color: var(--mv-tinta); }
-.mv-periodo button:disabled { opacity: 0.35; }
+.mv-periodo > button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--mv-boton); padding: 0; color: var(--mv-tinta); }
+.mv-periodo > button:disabled { opacity: 0.35; }
 .mv-raya { display: block; height: 6px; margin-top: 7px; border-radius: 3px; background: var(--mv-elegido); }
 .mv-raya > i { display: block; height: 6px; border-radius: 3px; background: var(--mv-tinta); }
 .mv-texto-largo { margin: 0 2px 0.875rem !important; font-size: 0.9375rem; color: var(--mv-gris); }
@@ -325,6 +329,9 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 @layer panel-movil {
   .panel-app[data-panel-movil] [data-movil-hoja]:has(.mv-portada) { border-radius: 0 !important; min-height: 100dvh !important; background: #000 !important; }
   .panel-app[data-panel-movil] [data-movil-hoja] [data-panel-contenido]:has(.mv-portada) { max-width: none !important; padding: 0 !important; }
+  /* El aviso de modo de prueba va arriba del todo y se va con la página: fijo taparía los botones de la cabecera. */
+  .panel-app[data-panel-movil] [data-modo-prueba] { position: relative !important; top: auto !important; margin: max(10px, env(safe-area-inset-top, 0px)) 0 0 !important; border-radius: 20px !important; }
+  .panel-app[data-panel-movil] [data-panel-contenido]:has(.mv-portada) [data-modo-prueba] { margin-inline: 14px !important; }
 }
 .mv-portada { min-height: 100dvh; padding-top: max(10px, env(safe-area-inset-top, 0px)); background: #000; }
 .mv-cima { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; height: 48px; padding: 0 14px; color: #fff; }
@@ -342,6 +349,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv-portada > .mv-cifras :is(small, dt) { color: #a4a4a4; }
 .mv-lamina { min-height: calc(100dvh - 126px); border-radius: 28px 28px 0 0; padding: 24px 1rem calc(9rem + env(safe-area-inset-bottom, 0px)); background: var(--pn-superficie); }
 .mv-lamina > h1 { font-size: 1.6875rem; font-weight: 550; letter-spacing: -0.03em; line-height: 1.12; text-wrap: balance; }
+.mv-pasos { display: grid; align-content: start; gap: 1.25rem; }
 .mv-lamina > .mv-fecha { margin: 0.375rem 0 1rem; color: var(--mv-gris); }
 .mv-fecha::first-letter { text-transform: uppercase; }
 .mv-suelto { margin-top: 0.875rem; }
@@ -381,3 +389,113 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv .animate-pulse { background: color-mix(in srgb, var(--mv-tinta) 7%, transparent) !important; }
 .mv-negro-n { min-width: 24px; border-radius: 12px; padding: 2px 8px; background: #d6002f; color: #fff; font-size: 0.8125rem; font-weight: 600; text-align: center; }
 .mv-tarjeta .mv-fuerte + .mv-boton, .mv-tarjeta .mv-gris + .mv-boton { margin-top: 0.75rem; }
+
+/* ── Calendario ── */
+.mv-dias { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 0.75rem; }
+.mv-dias > button { display: grid; justify-items: center; gap: 5px; border: 0; background: none; padding: 0; color: var(--mv-gris); font-size: 0.8125rem; cursor: pointer; }
+.mv-dias [data-n] { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--mv-tinta); font-size: 1.0625rem; font-weight: 500; font-variant-numeric: tabular-nums; transition: background 0.2s; }
+.mv-dias [data-hoy] [data-n] { background: var(--mv-elegido); }
+.mv-dias [aria-pressed='true'] [data-n] { background: #121212; color: #fff; }
+.mv-dias [data-punto] { width: 4px; height: 4px; border-radius: 50%; }
+.mv-dias [data-punto='si'] { background: #999; }
+.mv-lado { display: grid; flex: none; justify-items: end; align-self: center; gap: 4px; min-width: 56px; }
+.mv-lado .mv-sello { margin: 0; }
+.mv-lado .mv-raya { width: 56px; margin: 0; }
+.mv-renglon > .mv-raya { order: 1; flex: none; width: 76px; margin: 0; }
+.mv-renglon > .mv-raya ~ *, .mv-renglon:has(> .mv-raya) > [data-valor] { order: 2; min-width: 1.5rem; }
+.mv-serie { margin-left: 6px; color: var(--mv-gris); }
+[data-atenuada] > .mv-fila { opacity: 0.4; }
+.mv-periodo > span:has([data-testid='selector-fecha']) { display: flex; justify-content: center; }
+.mv-capsula > button[data-puestos] { position: relative; }
+.mv-capsula > button[data-puestos]::after { content: attr(data-puestos); position: absolute; top: 5px; right: 3px; min-width: 16px; height: 16px; border-radius: 8px; padding: 0 4px; background: var(--mv-tinta); color: var(--pn-superficie); font-size: 0.6875rem; font-weight: 600; line-height: 16px; }
+.mv-periodo > .mv-pastilla { width: auto; border-radius: 18px; padding: 0 0.875rem; }
+.mv-seleccion button[data-suave] { background: none; color: #fff; padding: 0 0.875rem; }
+@layer panel-movil {
+  .panel-app[data-panel-movil] [data-tour='calendario-vista']:has(> .mv-pantalla) { margin-inline: 0 !important; }
+  .panel-app[data-panel-movil] .mv-periodo [data-testid='selector-fecha'] { min-height: 44px !important; border: 0 !important; background: none !important; padding: 0 !important; font-size: 1.0625rem !important; font-weight: 550 !important; white-space: nowrap; } }
+.mv-ficha-clase .mv-periodo { margin-bottom: 0.5rem; }
+.mv-ficha-clase .mv-periodo > span { font-size: 1rem; }
+.mv-estado { display: flex; align-items: center; gap: 0.625rem; }
+.mv-estado > span:first-child { flex: 1; min-width: 0; }
+.mv-estado .mv-sello { align-self: center; margin: 0; }
+.mv-pegado { position: sticky; bottom: calc(-1 * (max(14px, env(safe-area-inset-bottom, 0px)) + 1.5rem)); z-index: 2; margin: 0 -1rem; padding: 0.75rem 1rem calc(max(14px, env(safe-area-inset-bottom, 0px)) + 0.5rem); background: linear-gradient(transparent, var(--pn-superficie) 22%); text-align: center; }
+.mv-quien { border-bottom: 1px solid var(--mv-linea); }
+.mv-quien:last-child { border-bottom: 0; }
+.mv-quien > .mv-fila { min-height: 72px; }
+.mv-quien .mv-pastilla { white-space: nowrap; }
+.mv-pastilla[data-tono='verde'] { background: #a4ff5e; color: #0f3600; }
+.mv-pastilla[data-tono='rosa'] { background: #ffd1d7; color: #7a0020; }
+
+.mv-quien-boton { position: relative; z-index: 1; flex: none; max-width: 42%; text-align: right; }
+.mv-quien small { font-weight: 450; color: var(--mv-gris); }
+.mv-principal { display: grid; gap: 0.75rem; margin-bottom: 0.875rem; }
+
+.mv-lineas { display: grid; gap: 3px; font-size: 0.9375rem; line-height: 1.35; }
+.mv-lineas > .mv-lineas + .mv-lineas { margin-top: 0.5rem; }
+.mv-lineas .mv-sello { justify-self: start; }
+.mv-alerta { color: var(--mv-tinta); font-weight: 550; }
+.mv-dias-sueltos { display: flex; flex-wrap: wrap; gap: 0.375rem; padding-top: 0.25rem; }
+.mv-dias-sueltos > a { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--mv-elegido); color: var(--mv-gris); font-size: 0.9375rem; }
+.mv-dias-sueltos > a[data-estado='sitio'] { background: #121212; color: #fff; }
+.mv-dias-sueltos > a[data-estado='fuera'] { background: none; text-decoration: line-through; }
+
+.mv-centrada { text-align: center; }
+.mv-ficha-persona { display: flex; align-items: center; gap: 0.875rem; padding: 0.25rem 0.125rem 1rem; }
+.mv-ficha-persona > p { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.mv-barras { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.5rem; }
+.mv-barras > button { display: grid; gap: 0.375rem; justify-items: center; border: 0; background: none; padding: 0; color: var(--mv-gris); }
+.mv-barras > button > span { display: flex; align-items: flex-end; width: 100%; height: 84px; }
+.mv-barras i { display: block; width: 100%; border-radius: 8px; background: color-mix(in srgb, var(--mv-tinta) 26%, var(--pn-superficie)); transition: background 0.2s; }
+.mv-barras i[data-vacia] { background: var(--mv-elegido); }
+.mv-barras > button[aria-pressed='true'] { color: var(--mv-tinta); font-weight: 600; }
+.mv-barras > button[aria-pressed='true'] i:not([data-vacia]) { background: #121212; }
+.mv-barras + p { margin-top: 0.75rem; }
+
+/* ── Lo que comparte su marcado con el ordenador (cobrar y añadir, sustituta, formularios de clase…), con esta forma ── */
+@layer panel-movil {
+  /* Los grises, fríos, también en lo que se abre encima (hojas, diálogos, formularios). */
+  .panel-app[data-panel-movil]:not(.dark) { --border: #ececec !important; --input: #ececec !important; --muted: #f4f4f4 !important; --secondary: #f4f4f4 !important; --accent: #f4f4f4 !important; --background: #fff !important; }
+  .panel-app[data-panel-movil] .mv-adapta { display: grid; gap: 0.875rem; font-size: 1rem; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([class*='text-[10'], [class*='text-[11'], [class*='text-[12'], .text-xs) { font-size: 0.875rem !important; line-height: 1.4 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([class*='text-[13'], .text-sm) { font-size: 0.9375rem !important; line-height: 1.4 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([class*='text-[14'], [class*='text-[15']) { font-size: 1rem !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .text-muted-foreground { color: var(--mv-gris) !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .text-brand-medio { color: var(--mv-azul) !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(div, section, article).border:is(.rounded-lg, .rounded-xl, .rounded-2xl) { border-color: var(--mv-borde) !important; border-radius: 26px !important; background: var(--pn-superficie) !important; box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.11), 0 1px 2px rgb(0 0 0 / 0.02) !important; padding: 1rem !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(div, p).bg-muted:is(.rounded-lg, .rounded-xl) { border-radius: 20px !important; padding: 0.875rem 1rem !important; background: var(--mv-elegido) !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(button, a):is(.min-h-9, .min-h-10, .min-h-11, .py-2\.5):is(.rounded-lg, .rounded-xl, .rounded-full) { min-height: 46px !important; border: 0 !important; border-radius: 23px !important; padding-inline: 1.125rem !important; background: var(--mv-boton) !important; box-shadow: none !important; color: var(--mv-tinta) !important; font-size: 1rem !important; font-weight: 550 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(button, a):is(.bg-brand, .bg-primary):is(.rounded-lg, .rounded-xl, .rounded-full) { background: #121212 !important; color: #fff !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([role='tablist'], [role='group'].bg-muted) { display: flex !important; flex-wrap: nowrap !important; gap: 4px !important; overflow-x: auto; scrollbar-width: none; border-radius: 0 !important; padding: 0 !important; background: none !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([role='tablist'], [role='group'].bg-muted) > button { flex: none !important; min-height: 40px !important; border: 0 !important; border-radius: 20px !important; padding: 0 0.875rem !important; background: none !important; box-shadow: none !important; color: var(--mv-gris) !important; font-size: 1rem !important; font-weight: 450 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is([role='tablist'], [role='group'].bg-muted) > button:is([aria-pressed='true'], [aria-selected='true']) { background: var(--mv-elegido) !important; color: var(--mv-tinta) !important; font-weight: 600 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'])), select, textarea) { width: 100%; min-height: 50px !important; border: 1px solid var(--mv-borde) !important; border-radius: 16px !important; background-color: var(--pn-superficie) !important; box-shadow: none !important; padding: 0 0.9375rem !important; font-size: 1rem !important; font-weight: 400 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) textarea { min-height: 96px !important; padding-block: 0.75rem !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) label:has(> svg):has(> input) { min-height: 50px !important; border: 0 !important; border-radius: 20px !important; padding: 0 0.9375rem !important; background: var(--mv-vidrio) !important; box-shadow: var(--mv-sombra) !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) label:has(> svg) > input:not([type='checkbox']) { border: 0 !important; padding: 0 !important; background: none !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input[type='checkbox'] { position: relative; flex: none; order: 2; width: 52px !important; height: 31px !important; margin: 0 0 0 auto !important; border: 0 !important; border-radius: 16px !important; background: color-mix(in srgb, var(--mv-tinta) 16%, var(--pn-superficie)) !important; -webkit-appearance: none; appearance: none; transition: background 0.25s; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.2); transition: translate 0.3s var(--mv-muelle); }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input[type='checkbox']:checked { background: #121212 !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input[type='checkbox']:checked::after { translate: 21px 0; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .mv-adapta-lista span.rounded-full.size-8 { width: 48px !important; height: 48px !important; border: 1px solid var(--mv-borde) !important; border-radius: 14px !important; background: color-mix(in srgb, var(--mv-tinta) 2%, var(--pn-superficie)) !important; font-size: 0.9375rem !important; color: var(--mv-gris) !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .mv-adapta-lista > li > button { min-height: 68px !important; padding: 0.5rem 0 !important; border-radius: 0 !important; background: none !important; gap: 0.875rem !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .mv-adapta-lista > li > button span.min-h-9 { border: 0 !important; border-radius: 18px !important; background: var(--mv-boton) !important; }
+}
+
+/* Los formularios de una clase: a pantalla casi completa, con la ✕ a la izquierda y el título en medio, como cualquier hoja. */
+@layer panel-movil {
+  .panel-app[data-panel-movil] .mv-cubre { min-height: 0 !important; }
+  .panel-app[data-panel-movil] .mv-formulario.mv-adapta { display: flex !important; flex-direction: column; gap: 0; }
+  .panel-app[data-panel-movil] .mv-formulario > div:first-child { position: relative; flex: none; justify-content: center !important; border: 0 !important; padding: 1.25rem 4.5rem 0.75rem !important; text-align: center; }
+  .panel-app[data-panel-movil] .mv-formulario > div:first-child h2 { font-size: 1.0625rem !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+  .panel-app[data-panel-movil] .mv-formulario > div:first-child button[aria-label='Cerrar'] { position: absolute; left: 1rem; top: 1rem; width: 46px !important; height: 46px !important; border-radius: 50% !important; background: var(--mv-vidrio) !important; box-shadow: var(--mv-sombra) !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:not(:first-child) { background: var(--pn-superficie) !important; padding-inline: 1rem !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) { border: 0 !important; padding-block: 0.75rem calc(max(0.75rem, env(safe-area-inset-bottom, 0px)) + 0.25rem) !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:is(:first-child, :last-child) { box-shadow: none !important; }
+  .panel-app[data-panel-movil] .mv-formulario [data-slot='card'] { border: 1px solid var(--mv-borde) !important; border-radius: 26px !important; background: var(--pn-superficie) !important; box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.11) !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; font-size: 1rem !important; font-weight: 600 !important; box-shadow: none !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button:first-child { background: var(--mv-boton) !important; }
+  .panel-app[data-panel-movil] .mv-formulario button.py-3 { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; background: var(--mv-boton) !important; box-shadow: none !important; font-size: 1rem !important; font-weight: 600 !important; }
+  .panel-app[data-panel-movil] .mv-formulario button.py-3:is(.bg-brand, .bg-foreground) { background: #121212 !important; color: #fff !important; }
+  .panel-app[data-panel-movil] .mv-adapta button.border.bg-foreground { background: #121212 !important; background-image: none !important; box-shadow: none !important; color: #fff !important; }
+  .panel-app[data-panel-movil] .mv-adapta button[role='radio'][aria-checked='true'].ring-1 { border: 1.5px solid var(--mv-tinta) !important; box-shadow: none !important; }
+}

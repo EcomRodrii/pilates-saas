@@ -15,7 +15,7 @@ import {
   CalendarClock, CalendarOff, Copy, Star, Search, MoreVertical, Camera, Loader2, Clock, Download,
   ChevronLeft, ChevronRight, Plane, Stethoscope, AlertTriangle, MessageCircle, Bell, Euro, TrendingUp,
   Network, ArrowLeftRight,
-  ChevronDown, SlidersHorizontal,
+  ChevronDown,
 } from 'lucide-react';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { formatFechaHora, formatFechaLarga, uid as generarId, cn, hoyEnEstudio, masDias, cuandoEstudio, fechaLargaEstudio, horaEstudio } from '@/lib/utils';
@@ -29,7 +29,8 @@ import {
   type ValoracionDetalle, type AusenciaInstructora,
 } from '@/lib/api-client';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
-import { HojaMovil } from '@/components/ui/hoja-movil';
+import { Hoja, Pantalla } from '@/components/movil/piezas';
+import { ActividadMovil, CabeceraEquipoMovil, ListaEquipoMovil, PersonaMovil } from '@/components/equipo/equipo-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { AvisoControlHorario } from '@/components/equipo/aviso-control-horario';
 import { AvisoRegistroDeCambios } from '@/components/equipo/aviso-registro-de-cambios';
@@ -292,7 +293,6 @@ export default function EquipoPage() {
   // En el teléfono con la forma nueva: el equipo en filas, y cada persona en una hoja con todo lo de su tarjeta.
   const formaMovil = usePanelMovil() && panelNuevo;
   const [verMiembro, setVerMiembro] = useState<string | null>(null);
-  const [verFiltros, setVerFiltros] = useState(false);
   const [menuCardId, setMenuCardId] = useState<string | null>(null);
   const [diaSel, setDiaSel] = useState<{ id: string; i: number } | null>(null);
   useEffect(() => {
@@ -656,7 +656,44 @@ export default function EquipoPage() {
   });
 
   return (
-    <div data-tour="equipo-vista" className="space-y-5">
+    <div data-tour="equipo-vista" className={formaMovil ? undefined : 'space-y-5'}>
+      {formaMovil ? (
+        <Pantalla>
+          <CabeceraEquipoMovil
+            vista={tab} onVista={setTab} onNuevo={gestiona ? openNuevo : undefined}
+            pantallas={gestiona ? pantallasEquipo.map(a => ({ texto: a.texto, nota: a.nota, icono: a.icono, href: a.href })) : []}
+          />
+          {tab === 'actividad' ? <ActividadMovil cambios={cambiosDelEquipo(actividadReciente)} cargado={dataLoaded} /> : (
+            <>
+              <AvisoControlHorario pendientes={sinRelacion} />
+              {!cargandoTarjetas && tarjetas.length === 0 && <div className="mv-adapta"><AyudaDelPaso paso="instructoras" /></div>}
+              <ListaEquipoMovil
+                tarjetas={tarjetas} visibles={ordenados} ausencias={ausencias} cargando={cargandoTarjetas} fallo={falloTarjetas}
+                onReintentar={() => { setCargandoTarjetas(true); recargarTarjetas(); }}
+                esPropietaria={miRol === 'PROPIETARIO'} gestiona={gestiona} irACalendario={puedeVer(miRol, '/calendario')} irAPantallas={puedeGestionarEquipo(miRol)}
+                busca={busca} onBusca={setBusca} estado={estadoF} onEstado={v => setEstadoF(v as FiltroEstadoEquipo)}
+                estados={(['activas', 'todas', 'inactivas'] as FiltroEstadoEquipo[]).map(v => ({ valor: v, texto: ESTADO_LABEL[v] }))}
+                rol={filtroRol} onRol={v => setFiltroRol(v as FiltroRol)} roles={ROLES_FILTRO.map(([valor, texto]) => ({ valor, texto }))}
+                orden={orden} onOrden={v => setOrden(v as Orden)} ordenes={ordenesPermitidos.map(o => ({ valor: o, texto: ORDEN_LABEL[o] }))}
+                hayFiltro={hayFiltro} onQuitarFiltros={() => { setBusca(''); setFiltroRol('todos'); }}
+                onAbrir={setVerMiembro} onNuevo={gestiona ? openNuevo : undefined}
+                onAusencias={gestiona ? id => { const i = instructores.find(x => x.id === id); if (i) setVerAusencias(i); } : undefined}
+                hrefMigracion={puedeGestionarEquipo(miRol) && puedeVer(miRol, '/migracion') ? '/migracion' : undefined}
+              />
+              {miRol === 'PROPIETARIO' && <AvisoRegistroDeCambios variante="pantalla" />}
+            </>
+          )}
+          <Hoja grande abierta={!!miembroAbierto} titulo={miembroAbierto?.nombre ?? ''} alCerrar={() => setVerMiembro(null)}>
+            {miembroAbierto && (
+              <PersonaMovil
+                {...propsDe(miembroAbierto)} pista={pistaDe(miembroAbierto)} textoEnlaceBaja={TEXTOS_ENLACE.reportar_baja.menu}
+                onAccion={tipo => { cerrar(); void ejecutarAccion(miembroAbierto, tipo); }}
+              />
+            )}
+          </Hoja>
+        </Pantalla>
+      ) : (
+      <>
       <PageHeader
         title="Equipo"
         description="Instructores y personal del estudio"
@@ -736,7 +773,7 @@ export default function EquipoPage() {
               irARendimiento={puedeGestionarEquipo(miRol)}
               irALiquidaciones={puedeGestionarEquipo(miRol)}
             />
-            {!formaMovil && semanaDelEquipo}
+            {semanaDelEquipo}
           </>
         )
       ) : !falloTarjetas && (
@@ -765,45 +802,7 @@ export default function EquipoPage() {
       )}
 
       {/* Barra de filtros, fija al hacer scroll */}
-      {tarjetas.length > 0 && formaMovil && (
-        <>
-          <label data-equipo-buscar className="relative block">
-            <span className="sr-only">Buscar por nombre</span>
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nombre" className="w-full text-foreground placeholder:text-muted-foreground" />
-          </label>
-          <div className="pm-fila-filtros">
-            <div className="overflow-x-auto">
-              <div data-vivo="pildoras" role="group" aria-label="Estado">
-                {(['activas', 'todas', 'inactivas'] as FiltroEstadoEquipo[]).map(v => (
-                  <button key={v} type="button" aria-pressed={estadoF === v} onClick={() => setEstadoF(v)}>{ESTADO_LABEL[v]}</button>
-                ))}
-              </div>
-            </div>
-            <button type="button" className="pm-redondo" aria-haspopup="dialog" aria-label="Filtrar y ordenar" data-puestos={filtroRol !== 'todos' || undefined} onClick={() => setVerFiltros(true)}><SlidersHorizontal size={18} aria-hidden /></button>
-          </div>
-          <HojaMovil abierta={verFiltros} titulo="Filtrar y ordenar" alCerrar={() => setVerFiltros(false)} pie={<button type="button" className="pm-boton" onClick={() => setVerFiltros(false)}>{ordenados.length === 1 ? 'Ver a 1 persona' : `Ver a ${ordenados.length} personas`}</button>}>
-            <div className="pm-ajustes">
-              {gestiona && (
-                <label>
-                  <span>Rol</span>
-                  <select value={filtroRol} onChange={e => setFiltroRol(e.target.value as FiltroRol)}>
-                    {ROLES_FILTRO.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                  </select>
-                </label>
-              )}
-              <label>
-                <span>Ordenar</span>
-                <select value={orden} onChange={e => setOrden(e.target.value as Orden)}>
-                  {ordenesPermitidos.map(o => <option key={o} value={o}>{ORDEN_LABEL[o]}</option>)}
-                </select>
-              </label>
-              {hayFiltro && <button type="button" onClick={() => { setBusca(''); setFiltroRol('todos'); }}><span>Quitar filtros</span></button>}
-            </div>
-          </HojaMovil>
-        </>
-      )}
-      {tarjetas.length > 0 && !formaMovil && (
+      {tarjetas.length > 0 && (
         <div data-equipo-filtros className="sticky top-0 z-30 -mx-1 px-1 py-2 flex items-center gap-2 flex-wrap bg-background/85 backdrop-blur-md">
           <div data-equipo-buscar className="relative flex-1 min-w-[200px]">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
@@ -873,32 +872,6 @@ export default function EquipoPage() {
           descripcion="Prueba con otro filtro."
           cta={{ label: 'Ver todo el equipo', onClick: () => { setBusca(''); setFiltroRol('todos'); } }}
         />
-      ) : formaMovil ? (
-        <section aria-label="Equipo" className="pm-lista">
-          <ul>
-            {ordenados.map(m => {
-              const clases = m.semana.reduce((x, y) => x + y, 0);
-              const fuera = ausenciaHoy(ausencias, m.id);
-              return (
-                <li key={m.id}>
-                  <button type="button" onClick={() => setVerMiembro(m.id)} aria-label={`Abrir a ${m.nombre}`} className="flex w-full items-center gap-3 px-4 py-2.5 text-left active:bg-muted" data-testid="fila-equipo">
-                    <ProfileAvatar avatarId={m.avatar} fotoUrl={m.fotoUrl} nombre={m.nombre} color={m.color} size="md" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold text-foreground">{m.nombre}</span>
-                      <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{ETIQUETA_ROL[m.rol].label}{m.rol === 'INSTRUCTOR' || clases > 0 ? ` · ${clases} clase${clases === 1 ? '' : 's'} esta semana` : ''}</span>
-                    </span>
-                    {(!m.activo || fuera || (gestiona && !m.conAcceso)) && (
-                      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium', !m.activo ? 'bg-muted text-muted-foreground' : 'bg-warning/10 text-warning')}>
-                        {!m.activo ? 'Inactiva' : fuera ? AUSENCIA_ETIQUETA[fuera.tipo] : 'Sin acceso'}
-                      </span>
-                    )}
-                    <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
           {ordenados.map(m => (
@@ -910,14 +883,10 @@ export default function EquipoPage() {
           ))}
         </div>
       )}
-      {formaMovil && !falloTarjetas && semanaDelEquipo}
       </>
       )}
 
-      {formaMovil && (
-        <HojaMovil abierta={!!miembroAbierto} titulo={miembroAbierto?.nombre ?? ''} alCerrar={() => setVerMiembro(null)}>
-          {miembroAbierto && <TarjetaMiembro {...propsDe(miembroAbierto)} enHoja refCb={() => {}} onAccion={tipo => { cerrar(); void ejecutarAccion(miembroAbierto, tipo); }} />}
-        </HojaMovil>
+      </>
       )}
 
       {/* Crear/editar: hoja flotante con tarjetas y vista previa, como el resto de formularios. */}
@@ -1332,7 +1301,7 @@ const ACCION_ICONO: Record<AccionTipo, typeof Bell> = {
 };
 
 function TarjetaMiembro({
-  m, enHoja = false, daClases, rolViewer, gestiona, nueva = false, refCb, pedido, diaSel, onDiaSel, menuAbierto, onMenu, onAccion,
+  m, daClases, rolViewer, gestiona, nueva = false, refCb, pedido, diaSel, onDiaSel, menuAbierto, onMenu, onAccion,
   onEditar, onEliminar, onEliminarDefinitivo, onValoraciones, onHoras, onAusencias, onEnlaceBaja, onReasignar, ausente, invitando, onInvitar, relacion, avisoWhatsApp,
 }: {
   m: MiembroCompleto; rolViewer: Rol; gestiona: boolean; refCb: (el: HTMLElement | null) => void;
@@ -1340,8 +1309,6 @@ function TarjetaMiembro({
   daClases?: boolean;
   /** Panel nuevo: la tarjeta con el radio y la sombra de las de la home. */
   nueva?: boolean;
-  /** Dentro de la hoja del teléfono: sin caja, siempre abierta y con las acciones a la vista en vez de en un menú. */
-  enHoja?: boolean;
   /** Contratada/autónoma (control horario). Solo para quien gestiona el equipo; null = no se enseña. */
   relacion?: 'CONTRATADA' | 'AUTONOMA' | null;
   pedido: boolean; diaSel: number | null; onDiaSel: (i: number) => void;
@@ -1413,10 +1380,9 @@ function TarjetaMiembro({
   return (
     <article
       ref={refCb}
-      data-miembro={enHoja ? undefined : ''}
-      data-miembro-hoja={enHoja ? '' : undefined}
+      data-miembro=""
       data-abierta={abierta ? '' : undefined}
-      className={enHoja ? 'flex flex-col gap-4' : nueva
+      className={nueva
         ? 'bg-card border border-border rounded-t-card shadow-t-card p-5 flex flex-col gap-4 transition-shadow hover:shadow-t-floating motion-reduce:transition-none'
         : 'bg-card border border-border rounded-2xl p-5 flex flex-col gap-4 transition-shadow hover:shadow-lg motion-reduce:transition-none'}
     >
@@ -1452,7 +1418,7 @@ function TarjetaMiembro({
         <button type="button" data-miembro-flecha aria-expanded={abierta} aria-label={abierta ? `Plegar a ${m.nombre}` : `Desplegar a ${m.nombre}`} onClick={() => setAbierta(v => !v)} className="hidden size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground">
           <ChevronDown size={20} className={cn('transition-transform duration-200', abierta && 'rotate-180')} aria-hidden="true" />
         </button>
-        {verMenu && !enHoja && (
+        {verMenu && (
           <div className="flex items-center gap-1 shrink-0 relative" data-menu-equipo>
             <button onClick={onEditar} title="Editar" className="w-8 h-8 tactil:size-11 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors">
               <Pencil size={14} />
@@ -1580,12 +1546,6 @@ function TarjetaMiembro({
           {m.telefono && <span className="flex items-center gap-1 shrink-0"><Phone size={11} className="shrink-0" />{m.telefono}</span>}
         </p>
       )}
-      {enHoja && verMenu && (
-        <div className="pm-acciones" role="group" aria-label={`Acciones de ${m.nombre}`}>
-          <button type="button" onClick={onEditar}><Pencil size={14} className="text-muted-foreground" /> Editar ficha</button>
-          {opciones}
-        </div>
-      )}
     </article>
   );
 }
@@ -1604,14 +1564,17 @@ const TIPO_AUDITORIA = new Set([
   'AUTOMATIZACION_CAMBIO', 'NUEVA_SOCIA', 'SESION_REASIGNADA', 'GESTORIA_CAMBIADA',
 ]);
 
+/** Solo lo que hace el equipo, de lo último a lo primero. */
+const cambiosDelEquipo = (actividad: import('@/lib/types').ActividadReciente[]) => actividad
+  .filter(a => TIPO_AUDITORIA.has(a.tipo))
+  .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+
 function ActividadTab({ actividadReciente, panelNuevo = false, cargado = true }: {
   actividadReciente: import('@/lib/types').ActividadReciente[];
   panelNuevo?: boolean;
   cargado?: boolean;
 }) {
-  const relevantes = actividadReciente
-    .filter(a => TIPO_AUDITORIA.has(a.tipo))
-    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+  const relevantes = cambiosDelEquipo(actividadReciente);
 
   // Con el panel nuevo, el vacío enseña qué se apunta aquí (Bonsai A4). Sin botón: se llena solo.
   if (panelNuevo && cargado && relevantes.length === 0) {

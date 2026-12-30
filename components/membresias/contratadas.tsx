@@ -257,8 +257,8 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
         />
       ) : (
         <div className={movil ? 'pm-lista' : cn(tarjetaPn, 'overflow-hidden')}>
-          {/* Escritorio. En la tableta de pie el menú lateral no le deja sitio: ahí va la lista. */}
-          <table className="hidden w-full text-left lg:table">
+          {/* Escritorio */}
+          <table className="hidden w-full text-left md:table">
             <thead>
               <tr className="border-b border-border bg-muted text-[12px] text-muted-foreground">
                 <th scope="col" className="px-4 py-2 font-medium">Cliente</th>
@@ -300,8 +300,8 @@ export function MembresiasContratadas({ avisos, planId, onPlanId }: {
             </tbody>
           </table>
 
-          {/* Móvil y tableta de pie */}
-          <ul className="divide-y divide-border lg:hidden">
+          {/* Móvil */}
+          <ul className="divide-y divide-border md:hidden">
             {pagina.map(f => (
               <li key={f.id}>
                 <button type="button" data-testid="fila-contratada-movil" onClick={() => setAbierta(f.id)} className="zona-tactil flex w-full items-start gap-3 px-4 py-3 text-left">

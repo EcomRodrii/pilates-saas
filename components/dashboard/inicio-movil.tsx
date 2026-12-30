@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Bell, CalendarPlus, Check, ChevronDown, CircleHelp, CreditCard, ExternalLink, Eye, EyeOff, LogOut, MessageCircle, Moon, Package,
+  Bell, CalendarPlus, Check, ChevronDown, CircleHelp, CreditCard, ExternalLink, Eye, EyeOff, Headset, LayoutGrid, LogOut, MessageCircle, Moon, Package,
   Palette, QrCode, Settings, SlidersHorizontal, Sun, UserPlus, UserRound, type LucideIcon,
 } from 'lucide-react';
 import { Cifra, Cifras, Fila, FilaConBoton, Hoja, HojaAcciones, Mosaico, Renglon, Seccion, Sello, Tarjeta } from '@/components/movil/piezas';
@@ -29,6 +29,8 @@ import type { Ocupacion } from '@/lib/inicio/cifras';
 import type { ResumenNuevoProps } from '@/components/dashboard/resumen-nuevo';
 import { useMensajesSinLeerStaff } from '@/lib/mensajeria/use-sin-leer-staff';
 import { rutaApp } from '@/lib/enlaces-estudio';
+import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
+import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 
 export interface InicioMovilProps extends ResumenNuevoProps {
@@ -96,6 +98,16 @@ export function InicioMovil(p: InicioMovilProps) {
   );
 }
 
+/** Mientras la puesta en marcha no esté terminada: la misma portada con sus pasos, como en el ordenador. */
+export function PuestaEnMarchaMovil({ children }: { children: ReactNode }) {
+  return (
+    <div className="mv mv-portada" data-tour="resumen-vista" data-testid="resumen-nuevo" data-inicio-configuracion>
+      <Cima />
+      <div className="mv-lamina mv-pasos">{children}</div>
+    </div>
+  );
+}
+
 // ─── Arriba, sobre negro ─────────────────────────────────────────────────────────────────────────────────────────
 
 function Cima() {
@@ -110,6 +122,7 @@ function Cima() {
   const [cambiando, setCambiando] = useState(false);
   const [sinLeer, setSinLeer] = useState(0);
   const cerrar = () => setHoja(null);
+  const soporte = enlaceWhatsApp(SOPORTE_WHATSAPP, `Hola, soy de ${studio?.nombre ?? 'mi estudio'} y tengo una duda con Tentare:`);
 
   useEffect(() => {
     let vivo = true;
@@ -154,7 +167,9 @@ function Cima() {
             { texto: 'Personalizar tu panel', icono: SlidersHorizontal, href: '/configuracion?tab=panel' },
           ] : []),
           { texto: 'Configuración', icono: Settings, href: '/configuracion' },
+          { texto: 'Módulos', icono: LayoutGrid, href: '/explorar-funciones' },
           { texto: 'Centro de ayuda', icono: CircleHelp, href: '/ayuda', externo: true },
+          ...(soporte ? [{ texto: 'Hablar con una persona', icono: Headset, href: soporte, externo: true }] : []),
           { texto: 'Cerrar sesión', icono: LogOut, peligro: true, alElegir: () => setHoja('salir') },
         ]}
       />

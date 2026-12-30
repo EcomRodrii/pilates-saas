@@ -52,17 +52,21 @@ async function fotos(page: Page, nombre: string) {
   }
 }
 
-test('calendario: fecha con flechas y hoy, vistas, filtros y ficha de clase, a 390 y 320', async ({ page }) => {
-  const escrituras = await abrir(page, 'calendario?completo=1');
-  const vistas = page.getByRole('group', { name: 'Vista' });
-  await expect(vistas).toBeVisible({ timeout: 60_000 });
-  // Lo mismo que en el ordenador: buscar, más herramientas y crear.
-  for (const n of ['Buscar clase', 'Más herramientas', 'Crear clase']) await expect(page.getByRole('button', { name: n })).toBeVisible();
+const mas = (page: Page) => page.getByRole('button', { name: 'Más herramientas' });
+const elegirVista = async (page: Page, vista: string) => {
+  await page.locator('.mv-titulo').tap();
+  await page.getByRole('menuitemradio', { name: vista, exact: true }).tap();
+};
 
-  await vistas.getByRole('button', { name: 'Semana', exact: true }).tap();
+test('calendario: vistas, fechas, filtros, herramientas y ficha de clase, a 390 y 320', async ({ page }) => {
+  const escrituras = await abrir(page, 'calendario?completo=1');
+  await expect(page.locator('.mv-titulo')).toBeVisible({ timeout: 60_000 });
+  // Lo mismo que en el ordenador: las vistas en el título, y buscar, seleccionar e importar en «Más herramientas».
+  await page.locator('.mv-titulo').tap();
+  for (const v of ['Día', 'Semana', 'Horario']) await expect(page.getByRole('menuitemradio', { name: v, exact: true })).toBeVisible();
+  await page.getByRole('menuitemradio', { name: 'Semana', exact: true }).tap();
   await expect(page.locator('[data-agenda-clase]').first()).toBeVisible();
   await fotos(page, 'f3-despues-calendario-semana');
-  // Las flechas y «Hoy»: antes, en el teléfono, solo se podía cambiar con el desplegable.
   const primero = () => page.locator('[data-agenda-dia]').first().getAttribute('data-agenda-dia');
   const estaSemana = await primero();
   await page.getByRole('button', { name: 'Semana siguiente' }).tap();
@@ -70,28 +74,48 @@ test('calendario: fecha con flechas y hoy, vistas, filtros y ficha de clase, a 3
   await page.getByRole('button', { name: 'Hoy', exact: true }).tap();
   await expect.poll(primero).toBe(estaSemana);
 
-  await page.getByRole('button', { name: 'Filtrar por sala o instructor' }).tap();
+  await mas(page).tap();
+  for (const n of [/^Buscar clase/, /^Seleccionar varias/, /^Importar horario/]) await expect(page.getByRole('menuitem', { name: n })).toBeVisible();
+  await page.getByRole('menuitem', { name: /^Buscar clase/ }).tap();
+  const buscar = page.getByRole('dialog', { name: 'Buscar clase' });
+  await buscar.getByRole('searchbox').fill('mat');
+  await expect(buscar.getByTestId('buscador-resultados').getByRole('button').first()).toBeVisible();
+  await buscar.getByRole('searchbox').fill('');
+  await buscar.getByRole('button', { name: 'Cerrar' }).tap();
+  await expect(buscar).toBeHidden();
+
+  await page.getByRole('button', { name: 'Filtrar', exact: true }).tap();
   const hoja = page.getByRole('dialog', { name: 'Filtrar' });
   await hoja.getByLabel('Sala').selectOption({ label: 'Sala Mat' });
   await retratar(page, `${CAPTURAS}/f3-despues-calendario-filtros-320.png`);
-  await hoja.getByRole('button', { name: 'Quitar filtros' }).tap();
+  await hoja.getByRole('button', { name: 'Ver todo' }).tap();
   await hoja.getByRole('button', { name: 'Ver el calendario' }).tap();
   await expect(hoja).toBeHidden();
 
-  await page.locator('[data-agenda-clase] > button').first().tap();
-  const ficha = page.getByTestId('ficha-clase');
+  await page.locator('[data-agenda-clase] button').first().tap();
+  const ficha = page.getByRole('dialog', { name: /^Clase: / });
   await expect(ficha).toBeVisible();
-  for (const n of ['Cerrar la ficha', 'Clase anterior', 'Clase siguiente', 'Más acciones de la clase']) {
-    const b = ficha.getByRole('button', { name: n });
+  for (const n of ['Cerrar', 'Clase anterior', 'Clase siguiente', 'Más acciones de la clase']) {
+    const b = ficha.getByRole('button', { name: n, exact: true });
     await expect(b).toBeVisible();
     expect((await b.boundingBox())!.height, n).toBeGreaterThanOrEqual(44);
   }
   await fotos(page, 'f3-despues-clase');
-  await ficha.getByRole('button', { name: 'Cerrar la ficha' }).tap();
+  await ficha.getByRole('button', { name: 'Más acciones de la clase' }).tap();
+  for (const n of [/^Editar/, /sustitut/i, /^Duplicar/]) await expect(page.getByRole('menuitem', { name: n }).first()).toBeVisible();
+  // Escape cierra el menú, no la ficha que hay debajo.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menuitem').first()).toBeHidden();
+  await expect(ficha).toBeVisible();
+  await ficha.getByRole('button', { name: 'Cerrar', exact: true }).tap();
+  await expect(ficha).toBeHidden();
 
-  await vistas.getByRole('button', { name: 'Día', exact: true }).tap();
+  await elegirVista(page, 'Día');
   await expect(page.getByRole('group', { name: 'Días de la semana' })).toBeVisible();
   await fotos(page, 'f3-despues-calendario-dia');
+  await page.getByRole('button', { name: 'Crear clase' }).tap();
+  await expect(page.getByRole('dialog', { name: /clase/i })).toBeVisible();
+  await retratar(page, `${CAPTURAS}/f3-despues-calendario-nueva-320.png`);
   expect(escrituras).toEqual([]);
 });
 
@@ -99,10 +123,13 @@ test('equipo: filas, filtros y la hoja de cada persona con todas sus acciones, a
   const escrituras = await abrir(page, 'equipo?completo=1');
   await expect(page.getByTestId('fila-equipo').first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('cifras-equipo')).toBeVisible();
-  await expect(page.getByText('Quién da las clases esta semana')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Quién da las clases esta semana' })).toBeVisible();
   await fotos(page, 'f3-despues-equipo');
+  await page.getByRole('button', { name: 'Más del equipo' }).tap();
+  for (const n of [/^Rendimiento del equipo/, /^Tiempo trabajado/, /^Liquidaciones/]) await expect(page.getByRole('menuitem', { name: n })).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Filtrar y ordenar' }).tap();
+  await page.getByRole('button', { name: 'Filtrar', exact: true }).tap();
   const filtros = page.getByRole('dialog', { name: 'Filtrar y ordenar' });
   await filtros.getByLabel('Rol').selectOption('INSTRUCTOR');
   await filtros.getByRole('button', { name: 'Ver a 1 persona' }).tap();
@@ -111,7 +138,7 @@ test('equipo: filas, filtros y la hoja de cada persona con todas sus acciones, a
   await page.getByRole('button', { name: 'Abrir a Marta Ruiz' }).tap();
   const hoja = page.getByRole('dialog', { name: 'Marta Ruiz' });
   // Todo lo que en el ordenador está en la tarjeta y en su menú.
-  for (const n of ['Editar ficha', 'Horas del mes', 'Vacaciones y bajas', 'Pasar sus clases a otra', 'Dar de baja']) await expect(hoja.getByRole('button', { name: n })).toBeAttached();
+  for (const n of ['Editar ficha', 'Horas del mes', 'Vacaciones y bajas', 'Pasar sus clases a otra', 'Enlace para avisar de una baja', 'Dar de baja']) await expect(hoja.getByRole('button', { name: n })).toBeAttached();
   await fotos(page, 'f3-despues-equipo-persona');
   await hoja.getByRole('button', { name: 'Editar ficha' }).tap();
   await expect(hoja).toBeHidden();
@@ -126,24 +153,28 @@ test('equipo: el enlace directo a una persona abre su hoja', async ({ page }) =>
 });
 
 test('citas: completar, cobrar y cancelar con el dedo, a 390 y 320', async ({ page }) => {
-  const escrituras = await abrir(page, 'citas');
+  const escrituras = await abrir(page, 'citas?completo=1');
   await expect(page.getByTestId('fila-cita')).toHaveCount(3, { timeout: 60_000 });
   await fotos(page, 'f3-despues-citas');
-  const abrirMenu = (n: number) => page.getByTestId('fila-cita').nth(n).getByRole('button', { name: /^Acciones de la cita/ }).tap();
+  const abrirMenu = async (tipo: string) => {
+    const n = await page.getByTestId('fila-cita').evaluateAll((f, t) => f.findIndex((x) => x.textContent!.includes(t)), tipo);
+    await page.getByRole('button', { name: /^Acciones de la cita/ }).nth(n).tap();
+  };
   const menu = page.getByRole('menu');
-  const privada = await page.getByTestId('fila-cita').evaluateAll((f) => f.findIndex((x) => x.textContent!.includes('Privada')));
-  await abrirMenu(privada);
+  await abrirMenu('Privada');
   for (const n of [/Completar/, /Registrar cobro/, /Cancelar la cita/]) await expect(menu.getByRole('menuitem', { name: n })).toBeVisible();
   await retratar(page, `${CAPTURAS}/f3-despues-citas-menu-320.png`);
   await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
   // Fisioterapia nunca genera factura: solo su marca simple, como en el ordenador.
-  await abrirMenu(await page.getByTestId('fila-cita').evaluateAll((f) => f.findIndex((x) => x.textContent!.includes('Fisioterapia'))));
+  await abrirMenu('Fisioterapia');
   await expect(menu.getByRole('menuitem', { name: /Marcar como pagada/ })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /Registrar cobro/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 
-  await page.getByRole('button', { name: 'Filtrar por instructor' }).tap();
-  await page.getByRole('dialog', { name: 'Instructor' }).getByRole('radio', { name: 'Marta Ruiz' }).tap();
+  await page.getByRole('button', { name: /^Filtrar/ }).tap();
+  await page.getByRole('radio', { name: 'Marta Ruiz' }).tap();
   await expect(page.getByTestId('fila-cita')).toHaveCount(3);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Nueva cita' }).tap();

@@ -277,8 +277,8 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
 }) {
   return (
     <div>
-      {/* Escritorio: una tabla de verdad. En la tableta de pie el menú lateral no le deja sitio: ahí va la lista. */}
-      <table className="hidden w-full text-left lg:table">
+      {/* Escritorio: una tabla de verdad. */}
+      <table className="hidden w-full text-left md:table">
         <thead>
           <tr className="border-b border-border bg-muted text-[12px] text-muted-foreground">
             <th scope="col" className="px-4 py-2 font-medium">Nombre</th>
@@ -331,9 +331,9 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
         </tbody>
       </table>
 
-      {/* Móvil y tableta de pie: una fila por tarifa, lo esencial a la vista. */}
-      <ul className="divide-y divide-border lg:hidden">
-        {filas.map(({ plan, clientas, cobertura }) => {
+      {/* Móvil: una fila por tarifa, lo esencial a la vista. */}
+      <ul className="divide-y divide-border md:hidden">
+        {filas.map(({ plan, clientas }) => {
           const d = datosDeTarjeta(plan);
           return (
             <li key={plan.id} data-testid="fila-plan-movil" className="flex items-center gap-3 px-4 py-2.5">
@@ -341,7 +341,6 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
               <button type="button" onClick={() => mueveDinero && onEditar(plan)} disabled={!mueveDinero} className="min-w-0 flex-1 text-left disabled:cursor-default">
                 <span className="block truncate text-[13px] font-semibold text-foreground">{plan.nombre}</span>
                 <span className="block text-[12px] text-muted-foreground">{d.sesiones} · {clientas} {clientas === 1 ? 'la tiene' : 'la tienen'}</span>
-                <span className="hidden text-[12px] text-muted-foreground md:block">{[d.caducidad, cobertura].filter(Boolean).join(' · ')}</span>
                 <span className="mt-1 block"><EstadoVenta plan={plan} /></span>
               </button>
               <span className="text-right">

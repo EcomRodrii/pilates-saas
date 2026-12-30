@@ -101,11 +101,14 @@ test('la demo pide sus pantallas del panel sin perder lo que llevaba la direcciÃ
 
 test('el estudio piloto ve en el telÃ©fono las pantallas del panel que ya tienen su forma, y el resto sigue en Manager', () => {
   const completo = (d: string) => { const u = new URL(d, 'https://admin.tentare.app'); return pantallaEnMovil(u.pathname, u.searchParams, true); };
-  for (const d of ['/dashboard', '/clientas', '/clientas/so-1', '/clientas?nuevo=1', '/cobros']) {
+  for (const d of ['/dashboard', '/calendario', '/calendario?nueva=1', '/calendario?sesion=ses_1', '/clientas', '/clientas/so-1', '/clientas?nuevo=1', '/cobros', '/equipo']) {
     assert.equal(completo(d), null, d);
     assert.notEqual(enMovil(d), null, d);
   }
-  assert.deepEqual(completo('/calendario'), { tipo: 'pintar', ruta: '/manager/agenda' });
+  assert.equal(completo('/citas'), null);
+  assert.deepEqual(completo('/calendario/clase/ses_1'), { tipo: 'ir', ruta: '/calendario?sesion=ses_1' });
+  assert.deepEqual(completo('/calendario/pase'), enMovil('/calendario/pase'));
+  assert.deepEqual(completo('/informes'), enMovil('/informes'));
   assert.deepEqual(completo('/configuracion'), enMovil('/configuracion'));
   assert.deepEqual(completo('/manager/clientes'), enMovil('/manager/clientes'));
 });

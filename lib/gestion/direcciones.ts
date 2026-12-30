@@ -38,7 +38,7 @@ export const conDemo = (ruta: string): string => {
  * qué pantalla se pinta. Con el kiosco puesto no se apunta nunca (`panel-completo.ts`).
  */
 export const COOKIE_PANEL_COMPLETO = 'tentare_panel_movil';
-const YA_COMPLETAS = new Set(['/dashboard', '/clientas', '/cobros']);
+const YA_COMPLETAS = new Set(['/dashboard', '/calendario', '/citas', '/clientas', '/cobros', '/equipo']);
 /** ¿En el teléfono del piloto esta dirección es la del panel? Las que ya tienen su forma nueva y las fichas. */
 export const esPantallaCompleta = (pathname: string): boolean => YA_COMPLETAS.has(pathname) || fichaDe(pathname) !== null;
 
@@ -82,6 +82,9 @@ export type EnMovil = { tipo: 'pintar'; ruta: string } | { tipo: 'ir'; ruta: str
 export function pantallaEnMovil(pathname: string, consulta: URLSearchParams, completo = false): EnMovil {
   if (consulta.has(CONSULTA_DEMO)) return null;
   if (completo && esPantallaCompleta(pathname)) return null;
+  // Una clase, ahí, es su ficha dentro del calendario del panel, como en el ordenador.
+  const clase = completo ? claseEnOrdenador(pathname) : null;
+  if (clase) return { tipo: 'ir', ruta: clase };
   if (pathname.startsWith('/manager/')) {
     const direccion = direccionDe(pathname);
     return direccion === pathname ? null : { tipo: 'ir', ruta: direccion };

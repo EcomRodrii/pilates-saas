@@ -27,7 +27,9 @@ export interface Accion {
 }
 
 /** El título de una sección. Con `vistas`, se pulsa y las despliega; con `atras`, es una pantalla de dentro. */
-export function Cabecera({ titulo, sub, vistas, vista, atras, children }: {
+export function Cabecera({ titulo, sub, vistas, vista, atras, tour, children }: {
+  /** Lo que el tutorial señala en el título con vistas. */
+  tour?: string;
   titulo: string; sub?: ReactNode; vistas?: readonly Vista[]; vista?: string; atras?: (e: React.MouseEvent) => void;
   /** Los botones de la derecha: `BotonCabecera` dentro de una cápsula. */
   children?: ReactNode;
@@ -40,7 +42,7 @@ export function Cabecera({ titulo, sub, vistas, vista, atras, children }: {
       {atras && <button type="button" className="mv-redondo mv-vidrio" aria-label="Atrás" onClick={atras}><ChevronLeft size={24} aria-hidden /></button>}
       <h1>
         {conVistas ? (
-          <button ref={boton} type="button" className="mv-titulo" aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(true)}>
+          <button ref={boton} type="button" className="mv-titulo" data-tour={tour} aria-haspopup="menu" aria-expanded={abierto} onClick={() => setAbierto(true)}>
             <span>{titulo}</span><ChevronDown size={18} aria-hidden />
           </button>
         ) : titulo}
@@ -248,12 +250,17 @@ export function Campo({ etiqueta, ayuda, children }: { etiqueta: string; ayuda?:
   return <label className="mv-campo"><span>{etiqueta}</span>{children}{ayuda && <small>{ayuda}</small>}</label>;
 }
 /** Ir de un periodo al anterior o al siguiente. */
-export function Periodo({ texto, alAnterior, alSiguiente }: { texto: string; alAnterior: () => void; alSiguiente?: () => void }) {
+export function Periodo({ texto, alAnterior, alSiguiente, anterior = 'Periodo anterior', siguiente = 'Periodo siguiente', children }: {
+  texto: ReactNode; alAnterior?: () => void; alSiguiente?: () => void; anterior?: string; siguiente?: string;
+  /** Al final, «Hoy». */
+  children?: ReactNode;
+}) {
   return (
     <div className="mv-periodo">
-      <button type="button" aria-label="Periodo anterior" onClick={alAnterior}><ChevronLeft size={22} aria-hidden /></button>
+      <button type="button" aria-label={anterior} disabled={!alAnterior} onClick={alAnterior}><ChevronLeft size={22} aria-hidden /></button>
       <span aria-live="polite">{texto}</span>
-      <button type="button" aria-label="Periodo siguiente" disabled={!alSiguiente} onClick={alSiguiente}><ChevronRight size={22} aria-hidden /></button>
+      <button type="button" aria-label={siguiente} disabled={!alSiguiente} onClick={alSiguiente}><ChevronRight size={22} aria-hidden /></button>
+      {children}
     </div>
   );
 }
