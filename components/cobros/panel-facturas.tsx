@@ -375,12 +375,14 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 onClick={() => toggleGrupo(grupo.key)}
                 className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   {isOpen ? <ChevronDown size={14} className="text-muted-foreground" /> : <ChevronRight size={14} className="text-muted-foreground" />}
-                  <span className="text-sm font-bold text-foreground capitalize">{grupo.label}</span>
-                  <span className="text-xs font-semibold text-muted-foreground">{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</span>
+                  <span className={movil ? 'grid min-w-0' : 'contents'}>
+                    <span className={movil ? 'truncate text-sm font-bold text-foreground first-letter:uppercase' : 'text-sm font-bold text-foreground capitalize'}>{grupo.label}</span>
+                    <span className="text-xs font-semibold text-muted-foreground">{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</span>
+                  </span>
                 </div>
-                <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
+                <div className="flex shrink-0 items-center gap-4 whitespace-nowrap" onClick={e => e.stopPropagation()}>
                   <button
                     onClick={() => exportarCSV(grupo.items)}
                     className="text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"

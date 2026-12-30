@@ -15,6 +15,10 @@
     .panel-app[data-panel-movil] {
       --pm-elegido: var(--pn-borde);
       --pm-gris: var(--pn-superficie-3);
+      /* También las piezas que aún usan los colores de antes (hojas, avisos): la acción principal, siempre del mismo color. */
+      --brand: var(--pn-boton) !important;
+      --brand-foreground: var(--pn-boton-texto) !important;
+      --border: var(--pn-borde) !important;
       --pm-arriba: calc(env(safe-area-inset-top, 0px) + 0.5rem);
       font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--fuente-sans), system-ui, 'Segoe UI', Roboto, sans-serif !important;
     }
@@ -132,6 +136,8 @@
     /* Si el título ya trae las vistas, sus pestañas no se repiten debajo. */
     .panel-app[data-panel-movil]:has([data-titulo-vistas]) [data-panel-contenido] [data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu] { display: none !important; } /* repetido a propósito: gana a la fila de filtros de abajo */
 
+    .panel-app[data-panel-movil]:has([data-titulo-vistas]) [data-tour='clientas-interesadas'][data-tour][data-tour][data-tour] { display: none !important; }
+
     /* Las acciones: solo su icono, juntas en una cápsula. El nombre sigue en el botón para quien lo oye. */
     .panel-app[data-panel-movil] [data-slot='page-header-actions'] { margin-left: auto !important; }
     .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])):has(button, a) {
@@ -232,7 +238,7 @@
       font-weight: var(--pn-peso-boton) !important;
       white-space: nowrap !important;
     }
-    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) > button:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true'], [aria-current='page'], .bg-card) {
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) > button:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true'], [aria-current='page'], .bg-card:not([aria-pressed='false'], [aria-selected='false'])) {
       background: var(--pm-elegido) !important;
       color: var(--pn-texto) !important;
     }
@@ -434,6 +440,10 @@
     .panel-app[data-panel-movil] [data-cabecera-seccion] > button:first-child + span, .panel-app[data-panel-movil] [data-cabecera-herramienta] > div { flex: 1 1 0% !important; min-width: 0 !important; }
     .panel-app[data-panel-movil] [data-frase-herramienta] { display: none !important; }
 
+    .panel-app[data-panel-movil] [data-config-inicio] section { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+    .panel-app[data-panel-movil] [data-config-inicio] section > div:has(> h2) { padding: 0 0 0.25rem !important; border: 0 !important; }
+    .panel-app[data-panel-movil] [data-config-inicio] section h2 { padding-inline: 0 !important; }
+
     /* Las filas de ajustes llegan a los bordes, con la raya desde el texto; lo que era tarjeta deja de serlo. */
     .panel-app[data-panel-movil] [data-config-raiz] ul[data-tarjeta-ajuste] { max-width: none !important; margin-inline: -1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
     .panel-app[data-panel-movil] [data-config-raiz] ul[data-tarjeta-ajuste] > li:not([data-fila-informativa]) > :is(a, button):not([role='switch']) { min-height: 3.75rem !important; padding: 0.75rem 1rem !important; }
@@ -489,7 +499,7 @@
     /* Crear o editar a pantalla entera: volver, qué se edita y guardar, en una línea. Volver ya hace lo mismo que «Descartar» (pregunta si hay cambios). */
     .panel-app[data-panel-movil] [data-cabecera-formulario] { top: 0 !important; margin-inline: -1rem !important; padding: var(--pm-arriba) 1rem 0.5rem !important; }
     .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child { flex-flow: row nowrap !important; gap: 0.75rem !important; }
-    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p { flex: 1 1 0% !important; font-size: 0 !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p { display: flex !important; flex: 1 1 0% !important; align-items: center !important; font-size: 0 !important; }
     .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p > span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
     .panel-app[data-panel-movil] [data-acciones-edicion] { width: auto !important; margin: 0 !important; padding: 0 !important; background: none !important; }
     .panel-app[data-panel-movil] [data-acciones-edicion] > button:first-of-type { display: none !important; }
@@ -513,6 +523,8 @@
     .panel-app[data-panel-movil] .pm-ajustes > * + :is(label, button) { border-top-width: 1px !important; }
     .panel-app[data-panel-movil] .pm-ajustes > label > span:first-child { flex: 1 1 auto !important; color: var(--pn-texto) !important; }
     .panel-app[data-panel-movil] .pm-ajustes > label > span + span { max-width: 55% !important; color: var(--pn-texto-2) !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label:has(> span:first-child + select) { padding-right: 0.75rem !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label > span:first-child + select { flex: 0 1 auto !important; min-width: 0 !important; max-width: 62% !important; min-height: 2.75rem !important; margin-left: auto !important; border: 0 !important; background-color: transparent !important; box-shadow: none !important; color: var(--pn-texto-2) !important; font-size: 1rem !important; text-align-last: right !important; text-overflow: ellipsis !important; }
     .panel-app[data-panel-movil] .pm-ajustes > button { justify-content: space-between !important; padding-right: 1rem !important; }
   }
 

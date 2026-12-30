@@ -83,6 +83,8 @@ test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', asyn
   const titulo = page.locator('[data-titulo-vistas] > button');
   await expect(titulo).toContainText('Clientes', { timeout: 60_000 });
 
+  // Las vistas están en el título: no se repiten debajo.
+  await expect(page.getByRole('tab', { name: /^Interesadas y pruebas/ })).toHaveCount(0);
   await titulo.tap();
   const menu = page.getByRole('menu', { name: 'Vistas' });
   await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
@@ -99,7 +101,7 @@ test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', asyn
   await filtrar.getByRole('button', { name: /^Ver \d+ cliente/ }).tap();
   await expect(filtrar).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Ordenar' }).tap();
+  await page.getByRole('button', { name: 'Ordenar', exact: true }).tap();
   const ordenar = page.getByRole('dialog', { name: 'Ordenar' });
   await ordenar.getByRole('radio', { name: 'De mayor a menor' }).tap();
   await expect(ordenar.getByRole('radio', { name: 'De mayor a menor' })).toBeChecked();

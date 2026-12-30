@@ -27,7 +27,7 @@ export function BarraFichaMovil({ titulo: texto, sub, volver, grupos = [] }: {
 }) {
   const [abierta, setAbierta] = useState(false);
   return (
-    <header data-slot="page-header">
+    <header data-slot="page-header" className="flex">
       <div className="flex gap-3">
         {volver}
         <div className="min-w-0 flex-1">

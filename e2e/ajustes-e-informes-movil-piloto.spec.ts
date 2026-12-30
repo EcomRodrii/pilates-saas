@@ -146,7 +146,7 @@ test.describe('tableta', () => {
     test.setTimeout(420_000);
     const escrituras = await abrir(page, 'clientas');
     for (const [nombre, ruta] of [
-      ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
+      ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['con-plan', 'productos?tab=contratadas'], ['regalo', 'productos?tab=regalo'], ['caja', 'productos?tab=pos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
       ['mensajeria', 'mensajeria'], ['informes', 'informes'], ['configuracion', 'configuracion'], ['configuracion-reservas', 'configuracion?tab=reservas'],
     ]) {
       await page.setViewportSize({ width: 768, height: 1024 });
@@ -158,8 +158,15 @@ test.describe('tableta', () => {
         await retratar(page, `${CAPTURAS}/f4-tableta-${nombre}-${ancho}.png`);
       }
     }
-    // Tumbada, el menú lateral trae el ojo de las cifras; de pie está en «Más».
-    await expect(page.getByRole('button', { name: /Ocultar cifras/ })).toBeVisible();
+    // De pie, las tarifas van en lista: con su precio y sus acciones a la vista, no cortados por la derecha.
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await ir(page, 'productos');
+    const tarifa = page.getByTestId('fila-plan-movil').first();
+    await expect(tarifa).toBeVisible({ timeout: 60_000 });
+    await expect(tarifa.getByRole('button', { name: /^Acciones de/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('fila-plan').first()).toBeHidden();
+    // El menú lateral trae el ojo de las cifras, de pie y tumbada.
+    await expect(page.getByRole('button', { name: /Ocultar cifras/ }).filter({ visible: true }).first()).toBeVisible();
     expect(escrituras).toEqual([]);
   });
 });

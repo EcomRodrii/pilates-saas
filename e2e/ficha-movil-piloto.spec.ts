@@ -79,6 +79,13 @@ test('estudio piloto: la ficha nueva, con todo a mano, a 390 y 320', async ({ pa
   expect(escrituras).toEqual([]);
 });
 
+test('estudio piloto: volver y «Más acciones» van en la misma línea', async ({ page }) => {
+  await abrir(page, 'studio-1');
+  const cabecera = page.locator('header[data-slot="page-header"]');
+  await expect(cabecera.getByRole('button', { name: 'Más acciones' })).toBeVisible();
+  expect((await cabecera.boundingBox())!.height).toBeLessThanOrEqual(60);
+});
+
 test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page }) => {
   await abrir(page, STUDIO_ID);
   await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
