@@ -62,6 +62,9 @@ const LISTA = cn(cardCls, 'divide-y divide-border overflow-hidden');
 const TITULO_GRUPO = 'px-1 text-sm font-semibold text-foreground';
 const CAJA_ICONO = 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground';
 
+/** En el teléfono, las filas que repiten el nombre de su grupo («Mi app», «Mi web») se titulan en corto. */
+const CORTO_MOVIL: Partial<Record<SeccionId, string>> = { marca: 'Diseño y contenido', web: 'Dirección y widgets' };
+
 /** Panel nuevo: el icono de cada fila en la baldosa del color de su sección, como en la home. */
 const TONO_EXTERNA: Record<string, Tono> = { cuenta: 'azul' };
 
@@ -316,7 +319,7 @@ export function InicioConfiguracion({
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               {/* «Mi app» / «Mi web»: la tarjeta ya lleva su nombre; la fila dice qué hay dentro. */}
-                              <span className="text-[15px] font-semibold text-foreground">{panelNuevo && grupoEsLaSeccion(grupo, s) ? s.resumen : s.titulo}</span>
+                              <span className="text-[15px] font-semibold text-foreground">{panelNuevo && grupoEsLaSeccion(grupo, s) ? (movil && CORTO_MOVIL[s.id]) || s.resumen : s.titulo}</span>
                               {resumen?.estado && <EstadoAjuste tono={resumen.estado.tono}>{resumen.estado.etiqueta}</EstadoAjuste>}
                             </span>
                             {/* El valor de hoy; si no se sabe, lo que hay dentro. */}
@@ -357,7 +360,7 @@ export function InicioConfiguracion({
           })}
           {movil && (
             <section aria-labelledby="inicio-grupo-telefono">
-              <div><h2 id="inicio-grupo-telefono">Este teléfono y tu cuenta</h2></div>
+              <div><h2 id="inicio-grupo-telefono">En este teléfono</h2></div>
               <ul data-tarjeta-ajuste="">
                 <li>
                   <Link id="inicio-telefono" href={CONFIGURACION_DEL_TELEFONO} className={FILA}>
