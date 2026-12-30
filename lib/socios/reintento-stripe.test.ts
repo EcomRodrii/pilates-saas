@@ -186,7 +186,7 @@ test('la confirmación se guarda antes de retirar y sin identificadores de Strip
   const orden: string[] = [];
   const { deps, estado } = mundo({
     ...a.deps,
-    anotarConfirmacion: async (caso, r) => { orden.push('constancia'); return a.deps.anotarConfirmacion(caso, r); },
+    anotarConfirmacion: async (intento, r) => { orden.push('constancia'); return a.deps.anotarConfirmacion(intento, r); },
     guardar: async () => { orden.push('retirada'); return true; },
   });
   estado.borrados.add('cus_1');
@@ -196,4 +196,9 @@ test('la confirmación se guarda antes de retirar y sin identificadores de Strip
   assert.deepEqual(await resultados(b.deps), ['borrado']);
   assert.deepEqual(a.filas.map((f) => f.accion), ['supresion.stripe.confirmada', 'supresion.stripe.iniciada', 'supresion.stripe.confirmada']);
   assert.doesNotMatch(JSON.stringify(a.filas), /cus_|acct_/);
+  // Inicio y confirmación del mismo intento comparten correlación; otra pasada usa otra.
+  const ids = a.filas.map((f) => (f.despues as { intento: string }).intento);
+  assert.match(ids[0], /^[0-9a-f-]{36}$/);
+  assert.equal(ids[1], ids[2]);
+  assert.notEqual(ids[0], ids[1]);
 });

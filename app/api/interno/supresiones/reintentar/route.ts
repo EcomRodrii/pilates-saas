@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     resumen: resultado.valida ? resultado.lineas.map((l) => l.resultado).join(', ') : resultado.motivo,
     // Sin `ref` ni `cuenta`: la auditoría no se puede borrar.
     despues: resultado.valida
-      ? { guardado: resultado.guardado, casos: resultado.lineas.map((l) => ({ caso: l.caso, resultado: l.resultado })) }
+      ? { guardado: resultado.guardado, intentos: resultado.lineas.map((l) => ({ intento: l.intento, resultado: l.resultado })) }
       : { motivo: resultado.motivo },
   });
   return NextResponse.json(resultado);
