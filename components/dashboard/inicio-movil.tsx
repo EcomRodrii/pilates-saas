@@ -5,6 +5,7 @@
 // (Marcos, 30-dic-2026): lo demás del Inicio del ordenador está en su sección. Las deudas y las ventas, en Cobros; las gráficas,
 // en Informes; lo último, en los avisos. No calcula ni decide nada nuevo: recibe lo mismo que `ResumenNuevo`.
 
+import { TirarParaActualizar } from '@/components/movil/tirar';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -114,7 +115,14 @@ function Cima() {
   const yo = instructores.find((i) => i.authUserId === user?.id);
   const nombre = yo?.nombre ?? (user?.user_metadata?.nombre as string | undefined) ?? '';
   const estudio = studio?.nombre?.trim() || 'Mi estudio';
-  const titular = <><i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i><span>{estudio}</span></>;
+  // Su logo; sin él, la inicial.
+  const titular = <>
+    {studio?.logoUrl
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={studio.logoUrl} alt="" />
+      : <i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i>}
+    <span>{estudio}</span>
+  </>;
   const elegir = (s: SedeSeleccionable) => {
     cerrar();
     if (!user || s.id === studio?.id || cambiando) return;
@@ -133,6 +141,7 @@ function Cima() {
           : <p className="mv-cima-estudio">{titular}</p>}
         <Link href="/notificaciones" className="mv-cima-boton" aria-label={sinLeer ? `Avisos, ${sinLeer} sin leer` : 'Avisos'} data-n={sinLeer > 0 ? Math.min(sinLeer, 99) : undefined}><Bell size={24} strokeWidth={2} aria-hidden /></Link>
       </header>
+      <TirarParaActualizar />
       <HojaAcciones
         abierta={hoja === 'cuenta'}
         titulo={nombre || estudio}

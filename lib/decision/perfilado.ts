@@ -16,12 +16,31 @@
 //
 // Puro y sin I/O, para poder probarlo con node --test.
 
+import { motivoDeCobro } from './mensajes-socia.ts';
+
 export interface ConSocia {
   socioId?: string | null;
+  tipo?: string;
+  datosUsados?: Record<string, unknown>;
 }
 
-/** Quita las candidatas (o hechos de memoria) que señalan a una socia opuesta. */
+/**
+ * Avisos de servicio: deuda, tarjeta que caduca y el bono ya pagado que caduca
+ * con clases sin usar. Salen aunque se haya opuesto; predecir un cobro fallido o
+ * proponer renovar, no.
+ */
+export function esRecomendacionDeServicio({ tipo, datosUsados }: Pick<ConSocia, 'tipo' | 'datosUsados'>): boolean {
+  if (!datosUsados) return false;
+  if (tipo === 'COBRAR_PENDIENTE') {
+    const motivo = motivoDeCobro(datosUsados as Parameters<typeof motivoDeCobro>[0]);
+    return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
+  }
+  return tipo === 'PROPONER_RENOVACION_BONO' && typeof datosUsados.diasParaCaducar === 'number'
+    && typeof datosUsados.sesionesRestantes === 'number' && datosUsados.sesionesRestantes >= 2;
+}
+
+/** Quita las candidatas (o hechos de memoria) que señalan a una socia opuesta, salvo los avisos de servicio. */
 export function sinSociasOpuestas<T extends ConSocia>(items: T[], excluidas: ReadonlySet<string>): T[] {
   if (excluidas.size === 0) return items;
-  return items.filter(it => !it.socioId || !excluidas.has(it.socioId));
+  return items.filter(it => !it.socioId || !excluidas.has(it.socioId) || esRecomendacionDeServicio(it));
 }

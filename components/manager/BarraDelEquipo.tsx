@@ -4,6 +4,7 @@
 // con su nombre; buscar y escanear van arriba, en «Hoy» y en la agenda. En el menú: buscar, escanear y la ✕ que lo cierra. Con ella, el «Atrás» de esas
 // pantallas del panel, que tampoco lo tenían.
 
+import { vibrar } from '@/lib/nativo/puente';
 import { useEffect, type CSSProperties } from 'react';
 import { ChevronLeft, QrCode, Search, Settings, X } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
@@ -28,6 +29,15 @@ interface PropsBarra extends Pick<SesionGestion, 'rol' | 'capacidades' | 'qrAcce
 export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = false, nueva = false }: PropsBarra) {
   const router = useRouter();
   useEffect(() => { anotarPantalla(ruta); }, [ruta]);
+  // Un toque al cambiar de módulo, desde la barra o desde el menú. Solo vibra en la app instalada.
+  useEffect(() => {
+    const alTocar = (e: MouseEvent) => {
+      const enlace = (e.target as Element | null)?.closest?.('a.gm-pestana, a.gm-menu-fila, a.gm-barra-circulo');
+      if (enlace && enlace.getAttribute('aria-current') !== 'page') void vibrar('suave');
+    };
+    document.addEventListener('click', alTocar, true);
+    return () => document.removeEventListener('click', alTocar, true);
+  }, []);
   const actual = pestanaDe(ruta);
   const a = (href: string) => (enElPanel ? direccionDe(href) : href);
   // Escanear es una tarea a pantalla completa, como la cámara: sin barra debajo de la hoja del resultado.
