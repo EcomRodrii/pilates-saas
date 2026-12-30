@@ -57,6 +57,21 @@ test('ya-tenia-reserva: el aviso dice que el pago no se usó y lleva a la ficha 
   assert.equal(pl.deepLink!({ sesionId: 'ses-1', socioId: 'soc-1', aLaFicha: false }), '/calendario?sesion=ses-1');
 });
 
+test('se le pasó el plazo, o nadie la aprobó: el estudio sabe por qué, que nada se devuelve solo, y va a la ficha', () => {
+  const pl = plantillaDe(EVENTOS.RESERVA_PAGADA_SIN_PLAZA, 'PROPIETARIO')!;
+  const dice = { 'sin-aprobar': /empezó sin que se aprobara su reserva/, 'oferta-caducada': /no aceptó a tiempo la plaza que se le ofreció/ };
+  for (const sit of ['sin-aprobar', 'oferta-caducada'] as const) {
+    const texto = render(pl.body, { socia: 'Un cliente', clase: 'Reformer', cuando: 'el martes', situacion: SITUACION_PAGADA_SIN_PLAZA[sit].texto });
+    assert.match(texto, dice[sit]);
+    assert.match(texto, /Su crédito está intacto y el pago no se devuelve solo\. Contacta con ella para resolverlo\.$/);
+    assert.equal(avisoLlevaALaFicha(sit), true);
+    // Un aviso por pago: el mismo no se repite, y el de otro pago de la misma clase no se pierde.
+    const clave = (paymentIntentId: string) => dedupKeyPagadaSinPlaza(sit, { ...base, paymentIntentId });
+    assert.equal(clave('pi_A'), clave('pi_A'));
+    assert.notEqual(clave('pi_A'), clave('pi_B'));
+  }
+});
+
 test('emitirReservaPagadaSinPlaza usa la clave de este módulo, no una construida a mano', () => {
   const emit = readFileSync(join(import.meta.dirname, 'emit.ts'), 'utf8');
   const cuerpo = emit.slice(emit.indexOf('export async function emitirReservaPagadaSinPlaza('));

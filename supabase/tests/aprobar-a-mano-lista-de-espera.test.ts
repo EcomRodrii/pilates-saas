@@ -5,6 +5,8 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
+import { idsDe } from '../../lib/billing/ids-compra.ts';
+import { pagoDeLaReserva } from '../../lib/lista-espera/pago-de-la-reserva.ts';
 
 const admin = clienteAdminLocal(), db = sqlLocal();
 after(() => db.end());
@@ -425,8 +427,8 @@ test('un pago empezado antes de encenderlo sigue su curso: se cobra, espera el v
 });
 
 /** Una reserva pagada desde la web que se quedó pendiente de aprobar, como la deja el servidor. */
-async function pagadaPendiente(e: Awaited<ReturnType<typeof montar>>, o: { pagadaHace: number; reservadaHace: number }) {
-  const socia = await crearSocia(admin, e.studioId), reserva = id('res-web'), pago = id('pc');
+async function pagadaPendiente(e: Awaited<ReturnType<typeof montar>>, o: { pagadaHace: number; reservadaHace: number; reserva?: string }) {
+  const socia = await crearSocia(admin, e.studioId), reserva = o.reserva ?? id('res-web'), pago = id('pc');
   await meter('reservas', { id: reserva, studio_id: e.studioId, sesion_id: e.sesion, socio_id: socia, estado: 'PENDIENTE_APROBACION', creado_en: haceMin(o.reservadaHace) });
   await meter('pagos_clase', { id: pago, studio_id: e.studioId, pagador: `socio:${socia}`, socio_id: socia, sesion_id: e.sesion,
     plan_id: 'plan-x', importe_centimos: 1500, plaza_comprobada_en: haceMin(o.pagadaHace + 1), estado: 'PAGADO', pagado_en: haceMin(o.pagadaHace) });
@@ -436,6 +438,72 @@ async function pagadaPendiente(e: Awaited<ReturnType<typeof montar>>, o: { pagad
     aprobar: () => rpc<{ estado: string; posicion_espera: number | null }>('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: reserva, p_aprobar: true }),
   };
 }
+// Lo decide el estudio a mano: al vencer, la base solo cierra la reserva, y el servidor avisa al estudio con lo que lee
+// `pagoDeLaReserva`. Con Bizum o el enlace de WhatsApp, el plan y el recibo llevan el id de la sesión de pago y no el del cobro.
+for (const caso of [
+  { como: 'dentro de la web', sesionDePago: false, vence: 'se le pasa el plazo para aceptar la plaza' },
+  { como: 'con Bizum', sesionDePago: true, vence: 'se le pasa el plazo para aceptar la plaza' },
+  { como: 'dentro de la web', sesionDePago: false, vence: 'la clase empieza sin que nadie la apruebe' },
+  { como: 'con Bizum', sesionDePago: true, vence: 'la clase empieza sin que nadie la apruebe' },
+]) {
+  test(`una clase suelta pagada ${caso.como}, si ${caso.vence}: avisa al estudio y el dinero no se mueve, ni devuelto ni cobrado otra vez`, async () => {
+    await con({ estudio: true, plazo: 30 }, async (e) => {
+      const azar = () => `${process.pid}x${Date.now()}x${n++}`.padEnd(24, 'a').slice(-24);
+      const cobro = `pi_${azar()}`, ids = idsDe(caso.sesionDePago ? `cs_test_${azar()}` : cobro);
+      const p = await pagadaPendiente(e, { pagadaHace: 30, reservadaHace: 29, reserva: idsDe(cobro).reservaId });
+      const plan = id('plan'), hoy = haceMin(30).slice(0, 10);
+      await meter('planes_tarifa', { id: plan, studio_id: e.studioId, nombre: 'Suelta', precio: 15, tipo: 'PUNTUAL', sesiones: 1, activo: true });
+      await meter('suscripciones', { id: ids.suscripcionId, studio_id: e.studioId, socio_id: p.socia, plan_id: plan, estado: 'ACTIVA', sesiones_restantes: 1, fecha_inicio: hoy });
+      const recibo = { studio_id: e.studioId, socio_id: p.socia, estado: 'COBRADO', fecha_vencimiento: hoy, stripe_payment_intent_id: cobro };
+      // La matrícula va con el mismo cobro y no dice qué clase compró.
+      await meter('recibos', { ...recibo, id: ids.reciboMatriculaId, suscripcion_id: null, concepto: 'Matrícula', importe: 30 });
+      await meter('recibos', { ...recibo, id: ids.reciboId, suscripcion_id: ids.suscripcionId, concepto: 'Suelta', importe: 15 });
+      const dinero = async () => (await db`
+        select 'pago' as de, to_jsonb(x) as fila from public.pagos_clase x where x.studio_id = ${e.studioId}
+        union all select 'recibo', to_jsonb(x) from public.recibos x where x.studio_id = ${e.studioId}
+        union all select 'plan', to_jsonb(x) from public.suscripciones x where x.studio_id = ${e.studioId} order by 1, 2`).map((f) => [f.de, f.fila]);
+      const antes = await dinero();
+      assert.equal(antes.length, 4);
+
+      if (caso.vence.startsWith('se le pasa')) {
+        assert.equal((await p.aprobar()).estado, 'LISTA_ESPERA');
+        await e.liberar();
+        assert.equal((await e.ofrecer(30)).oferta_socio_id, p.socia);
+        const x = await e.caducarOferta(p.reserva);
+        assert.deepEqual([x.cancelada, x.oferta_socio_id, x.promovida_socio_id], [true, null, null], 'y la plaza no pasa sola a nadie');
+        // Repetir el barrido no la da por vencida otra vez: es lo que mira el servidor antes de avisar.
+        const otra = await rpc<{ cancelada: boolean }>('expirar_oferta_lista_espera', { p_studio_id: e.studioId, p_reserva_id: p.reserva });
+        assert.equal(otra.cancelada, false);
+      } else {
+        const { error } = await admin.from('sesiones').update({ inicio: haceMin(1) }).eq('id', e.sesion);
+        assert.ok(!error, error?.message);
+        // Aunque el estudio la apruebe tarde, ya no entra: lo mismo que hace el barrido.
+        assert.equal((await p.aprobar()).estado, 'CANCELADA');
+      }
+      assert.equal((await e.foto([p.reserva]))[0].estado, 'CANCELADA');
+      assert.deepEqual(await dinero(), antes);
+      const fila = { id: p.reserva, studio_id: e.studioId, socio_id: p.socia };
+      assert.deepEqual(await pagoDeLaReserva(admin, fila), { avisarSocia: true, avisarEstudio: true, sesionesRestantes: 1, paymentIntentId: cobro, fechaFin: null });
+
+      // Si ya la ha gastado en otra clase no queda nada que resolver; y a otra persona no se le cuenta lo de esta.
+      assert.equal((await pagoDeLaReserva(admin, { ...fila, socio_id: e.socias.una }))?.avisarSocia, false);
+      const saldo = async (sesiones: number) => {
+        const { error } = await admin.from('suscripciones').update({ sesiones_restantes: sesiones }).eq('id', ids.suscripcionId);
+        assert.ok(!error, error?.message);
+      };
+      await saldo(0);
+      assert.equal((await pagoDeLaReserva(admin, fila))?.avisarEstudio, false);
+      // Si el estudio ya le devolvió el dinero, tampoco, aunque la clase siga en su saldo: ni al estudio ni a ella.
+      await saldo(1);
+      assert.equal((await pagoDeLaReserva(admin, fila))?.avisarEstudio, true);
+      const { error } = await admin.from('recibos').update({ estado: 'DEVUELTO', fecha_devolucion: hoy, importe_devuelto: 15 }).eq('id', ids.reciboId);
+      assert.ok(!error, error?.message);
+      const devuelta = await pagoDeLaReserva(admin, fila);
+      assert.deepEqual([devuelta?.avisarSocia, devuelta?.avisarEstudio], [false, false]);
+    });
+  });
+}
+
 /** Quién espera, por orden de puesto. */
 const cola = async (e: Awaited<ReturnType<typeof montar>>) =>
   (await db`select socio_id, posicion_espera as n from public.reservas where sesion_id = ${e.sesion} and estado = 'LISTA_ESPERA' order by posicion_espera, id`)

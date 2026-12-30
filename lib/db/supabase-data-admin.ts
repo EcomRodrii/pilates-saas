@@ -61,7 +61,8 @@ import { descifrarConfigDeFila } from '@/lib/integraciones/config-cifrada-servid
 import type { FacturaImprimible } from '@/lib/factura-pdf';
 import { qrEnProduccion } from '@/lib/verifactu/config';
 import type { ResultadoEscritura } from '@/lib/errores';
-import { decidirCierreDeEspera, suscripcionDeReservaWeb, PREFIJO_RESERVA_WEB } from '@/lib/lista-espera/esperas-sin-plaza';
+import { PREFIJO_RESERVA_WEB } from '@/lib/lista-espera/esperas-sin-plaza';
+import { pagoDeLaReserva } from '@/lib/lista-espera/pago-de-la-reserva';
 // `debeDevolverBono` ya no se usa aquí: quien decide si se devuelve la sesión
 // del bono al cancelar es la BD (migr 0129). `esCancelacionTardia` sí sigue,
 // porque decide el texto del aviso a la socia, no la política.
@@ -2704,49 +2705,55 @@ export async function barrerEsperasSinPlaza(nowISO: string) {
   return { esperasPendientes: filas.length, esperasCerradas: cerradas, sociasAvisadas: avisadas, truncado };
 }
 
+interface ReservaPagadaCerrada { id: string; studio_id: string; socio_id: string; sesion_id: string }
+
+/**
+ * El aviso al mostrador cuando una reserva pagada (`res-web-…`) se queda sin plaza y le toca decidir algo: una clase suelta
+ * sin usar (`decidirCierreDeEspera`). Devuelve lo que le queda, o `null` si no nació de un pago o no queda nada.
+ * No devuelve ni cobra nada: eso lo decide el estudio, desde la ficha.
+ */
+async function avisarEstudioDePagoSinPlaza(
+  admin: SupabaseClient, fila: ReservaPagadaCerrada, situacion: 'cerrada' | 'sin-aprobar' | 'oferta-caducada',
+): Promise<{ sesionesRestantes: number; fechaFin: string | null } | null> {
+  const pago = await pagoDeLaReserva(admin, fila);
+  if (!pago?.avisarSocia) return null;
+  if (pago.avisarEstudio) {
+    const { emitirReservaPagadaSinPlaza } = await import('@/lib/notifications/emit');
+    // Con su pago, para que /reservar no tome este aviso por el de OTRO (estado-pago elige el aviso por pago). Sin él, el
+    // aviso no vale para ningún pago.
+    await emitirReservaPagadaSinPlaza(admin, {
+      studioId: fila.studio_id, sesionId: fila.sesion_id, socioId: fila.socio_id, situacion, paymentIntentId: pago.paymentIntentId,
+    });
+  }
+  return pago;
+}
+
+/**
+ * Lo mismo, para quien ya ha cerrado la reserva y no puede fallar por el aviso: venció sin que nadie la aprobara, o se le
+ * pasó el plazo para aceptar la plaza.
+ */
+async function avisarEstudioDePagoVencido(
+  admin: SupabaseClient, fila: ReservaPagadaCerrada, situacion: 'sin-aprobar' | 'oferta-caducada',
+): Promise<void> {
+  try {
+    await avisarEstudioDePagoSinPlaza(admin, fila, situacion);
+  } catch (e) {
+    capturarMensaje('pago de clase vencido sin plaza: el aviso al estudio falló', 'warning', {
+      tags: { area: 'reservas' },
+      extra: { reservaId: fila.id, studioId: fila.studio_id, situacion, detalle: e instanceof Error ? e.message : String(e) },
+    });
+  }
+}
+
 // El aviso en sí. Best-effort a propósito: la reserva YA está cerrada cuando se
 // llega aquí, y un fallo de Resend no debe dejar el barrido a medias ni hacer
 // que se reintente el cierre. Devuelve si se avisó a la socia.
-async function avisarEsperaSinPlaza(
-  admin: SupabaseClient, fila: { id: string; studio_id: string; socio_id: string; sesion_id: string },
-): Promise<boolean> {
+async function avisarEsperaSinPlaza(admin: SupabaseClient, fila: ReservaPagadaCerrada): Promise<boolean> {
   try {
-    const suscripcionId = suscripcionDeReservaWeb(fila.id);
-    if (!suscripcionId) return false;
-
-    const { data: sus } = await admin
-      .from('suscripciones')
-      .select('estado, sesiones_restantes, fecha_fin, planes_tarifa(tipo)')
-      // Por estudio Y por socia: el email lleva su saldo y su caducidad. Cruzar
-      // de persona exigiría una colisión de la base de 24 caracteres de
-      // `idsDe()` (que chocaría antes por la PK de `reservas`), así que no es
-      // una fuga real — pero la línea convierte "improbable" en "imposible".
-      .eq('id', suscripcionId).eq('studio_id', fila.studio_id).eq('socio_id', fila.socio_id)
-      .maybeSingle();
-    const plan = sus?.planes_tarifa as { tipo?: string } | { tipo?: string }[] | null | undefined;
-    const tipoPlan = (Array.isArray(plan) ? plan[0]?.tipo : plan?.tipo) ?? null;
-
-    const cierre = decidirCierreDeEspera({
-      tipoPlan,
-      sesionesRestantes: (sus?.sesiones_restantes as number | null) ?? null,
-      estadoSuscripcion: (sus?.estado as string | null) ?? null,
-    });
-    if (!cierre.avisarSocia) return false;
-
     // Al mostrador PRIMERO: es quien puede actuar hoy, y su aviso no depende de
     // que Resend esté configurado.
-    if (cierre.avisarEstudio) {
-      const { emitirReservaPagadaSinPlaza } = await import('@/lib/notifications/emit');
-      // El pago de esta reserva, para que /reservar no tome este aviso por el de OTRO
-      // pago (estado-pago elige el aviso por pago). Sale de su recibo `rec-web-…`, el
-      // del mismo sufijo; sin él, el aviso no vale para ningún pago.
-      const { data: reciboDelPago } = await admin.from('recibos').select('stripe_payment_intent_id')
-        .eq('id', fila.id.replace(/^res-web-/, 'rec-web-')).eq('studio_id', fila.studio_id).maybeSingle();
-      await emitirReservaPagadaSinPlaza(admin, {
-        studioId: fila.studio_id, sesionId: fila.sesion_id, socioId: fila.socio_id, situacion: 'cerrada',
-        paymentIntentId: (reciboDelPago?.stripe_payment_intent_id as string | null | undefined) ?? null,
-      });
-    }
+    const queda = await avisarEstudioDePagoSinPlaza(admin, fila, 'cerrada');
+    if (!queda) return false;
 
     const [{ data: socia }, { data: studio }, datos] = await Promise.all([
       admin.from('socios').select('nombre, email').eq('id', fila.socio_id).eq('studio_id', fila.studio_id).maybeSingle(),
@@ -2763,11 +2770,11 @@ async function avisarEsperaSinPlaza(
       toName: (socia.nombre as string | null) ?? 'Cliente',
       data: {
         ...datos,
-        sesionesRestantes: cierre.sesionesRestantes,
+        sesionesRestantes: queda.sesionesRestantes,
         // `fecha_fin` es un DATE ('2026-09-30'). Se lee al mediodía UTC para que
         // no se corra un día al pasarlo a hora de España — mismo idiom que el
         // cron de bonos por caducar.
-        caducaEl: sus?.fecha_fin ? fechaLargaEstudio(new Date(`${sus.fecha_fin as string}T12:00:00Z`)) : null,
+        caducaEl: queda.fechaFin ? fechaLargaEstudio(new Date(`${queda.fechaFin}T12:00:00Z`)) : null,
         urlHorario: slug ? `${base}/reservar/${slug}` : null,
         emailEstudio: (studio?.email as string | null) ?? null,
       },
@@ -4735,6 +4742,7 @@ export async function resolverReservaPendiente(params: {
   if (params.aprobar && estado === 'CANCELADA') {
     const { emitirReservaCancelada } = await import('@/lib/notifications/emit');
     await emitirReservaCancelada(admin, { studioId: params.studioId, sesionId, socioId, reservaId: params.reservaId, motivo: 'expirada' });
+    await avisarEstudioDePagoVencido(admin, { id: params.reservaId, studio_id: params.studioId, socio_id: socioId, sesion_id: sesionId }, 'sin-aprobar');
     return { ok: true, estado, motivoUI: 'clase_ya_empezada' };
   }
 
@@ -4891,6 +4899,9 @@ export async function expirarReservaPendiente(params: {
     studioId: params.studioId, sesionId: params.sesionId, socioId: params.socioId,
     reservaId: params.reservaId, motivo: 'expirada',
   });
+  await avisarEstudioDePagoVencido(admin, {
+    id: params.reservaId, studio_id: params.studioId, socio_id: params.socioId, sesion_id: params.sesionId,
+  }, 'sin-aprobar');
 }
 
 // Fase 2b: la socia acepta su oferta de plaza de lista de espera dentro del
@@ -5096,13 +5107,18 @@ export async function expirarOfertaListaEspera(params: {
     });
     return false;
   }
+  const row = Array.isArray(data) ? data[0] : data;
+  // La aceptó, o salió, entre que el barrido la leyó y esto: no se le ha pasado ningún plazo, y no hay nada que contar.
+  if (!row?.cancelada) return true;
   const { emitirReservaCancelada } = await import('@/lib/notifications/emit');
   await emitirReservaCancelada(admin, {
     studioId: params.studioId, sesionId: params.sesionId, socioId: params.socioId,
     reservaId: params.reservaId, motivo: 'oferta_caducada'
   });
+  await avisarEstudioDePagoVencido(admin, {
+    id: params.reservaId, studio_id: params.studioId, socio_id: params.socioId, sesion_id: params.sesionId,
+  }, 'oferta-caducada');
 
-  const row = Array.isArray(data) ? data[0] : data;
   if (row?.oferta_socio_id) {
     const { emitirOfertaListaEspera } = await import('@/lib/notifications/emit');
     await emitirOfertaListaEspera(admin, {

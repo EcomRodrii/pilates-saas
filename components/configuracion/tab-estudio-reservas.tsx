@@ -564,7 +564,7 @@ const OPCIONES_LISTA: { modo: ModoListaEspera; titulo: (minutos: number | null) 
   {
     modo: 'con-plazo',
     titulo: minutos => (minutos ? `Se le ofrece durante ${minutos} minutos` : 'Se le ofrece durante unos minutos'),
-    detalle: 'Si no la acepta a tiempo, pierde su turno y pasa a la siguiente.',
+    detalle: 'Si no la acepta a tiempo, pierde la plaza y su puesto en la lista.',
   },
 ];
 

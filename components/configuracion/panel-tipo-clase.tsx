@@ -690,7 +690,7 @@ export function PanelTipoClase({
                 {form.permiteListaEspera !== 'no' && (
                   <CampoHeredado
                     label="¿Cuánto tiempo le das para aceptar una plaza libre?"
-                    ayuda="Cuando se libera un sitio, la primera de la cola tiene ese rato para confirmar antes de que pase a la siguiente."
+                    ayuda="Cuando se libera un sitio, la primera de la cola tiene ese rato para confirmar. Si no, pierde la plaza y su puesto."
                     heredado={form.listaEsperaPlazoAceptacionMinutos.trim() === ''}
                     onHeredar={() => setForm(f => ({ ...f, listaEsperaPlazoAceptacionMinutos: '' }))}
                     onPersonalizar={() =>

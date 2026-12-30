@@ -219,7 +219,7 @@ export function RellenarHuecoPanel({
               <section className="mb-5">
                 <h3 className="mb-2 text-[12px] font-semibold text-foreground">En lista de espera</h3>
                 <p className="mb-2.5 text-[11px] text-muted-foreground">
-                  Van por orden. Se ofrece a la primera y, si no acepta a tiempo, pasa a la siguiente.
+                  Van por orden. Se ofrece a la primera y, si no la acepta a tiempo, pierde su puesto.
                 </p>
                 <ul className="flex flex-col gap-1.5">
                   {enEspera.map((c, i) => {

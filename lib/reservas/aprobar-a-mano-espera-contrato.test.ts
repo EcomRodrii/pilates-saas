@@ -60,3 +60,23 @@ test('una plaza ofrecida no se da a nadie más: ni al ofrecer otra vez ni al apr
     }
   }
 });
+
+test('si a quien pagó se le pasa el plazo o nadie la aprueba, el estudio se entera; nada se devuelve ni se cobra solo', () => {
+  const ts = readFileSync(join(RAIZ, 'lib', 'db', 'supabase-data-admin.ts'), 'utf8');
+  const cuerpo = (nombre: string) => { const i = ts.indexOf(`async function ${nombre}(`); assert.ok(i > 0, nombre); return ts.slice(i, ts.indexOf('\n}\n', i)); };
+  const vencen: [string, string][] = [
+    ['expirarReservaPendiente', 'sin-aprobar'], ['resolverReservaPendiente', 'sin-aprobar'], ['expirarOfertaListaEspera', 'oferta-caducada'],
+  ];
+  for (const [funcion, situacion] of vencen) {
+    const c = cuerpo(funcion);
+    assert.equal(c.match(new RegExp(`await avisarEstudioDePagoVencido\\([\\s\\S]*?'${situacion}'\\)`, 'g'))?.length, 1, funcion);
+  }
+  // Solo si la base la ha cancelado de verdad: quien la aceptó justo antes no ha perdido nada.
+  const oferta = cuerpo('expirarOfertaListaEspera');
+  const guarda = oferta.indexOf('if (!row?.cancelada) return true;');
+  assert.ok(guarda > 0 && guarda < oferta.indexOf('emitirReservaCancelada(') && guarda < oferta.indexOf('avisarEstudioDePagoVencido('));
+  const lectura = readFileSync(join(RAIZ, 'lib', 'lista-espera', 'pago-de-la-reserva.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  for (const c of [...vencen.map(([f]) => cuerpo(f)), cuerpo('avisarEstudioDePagoSinPlaza'), cuerpo('avisarEstudioDePagoVencido'), lectura]) {
+    assert.doesNotMatch(c, /refunds|paymentIntents|charges|checkout|(insert|update|upsert|delete)\(/);
+  }
+});
