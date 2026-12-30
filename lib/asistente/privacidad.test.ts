@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { consultaLocal, CONSULTAS_LOCALES, leerPrivacidad, puedeLlamarAlModelo } from './privacidad.ts';
+import { consultaLocal, CONSULTAS_LOCALES, leerPrivacidad, puedeLlamarAlModelo, puedeSugerirse } from './privacidad.ts';
 import { eventosSinIA, textoSinIA } from './sin-ia.ts';
 import { tablaReferencias, type PersonaDelEstudio } from './referencias.ts';
 import { ejecutarHerramienta } from './herramientas/index.ts';
@@ -93,4 +93,35 @@ test('las consultas locales funcionan: la tarjeta lleva a todos y los totales no
     assert.ok(salida.codigo !== 'ENTRADA_INVALIDA' && salida.codigo !== 'DESCONOCIDA', c.texto);
   }
   assert.equal(await leerPrivacidad('est-1', { iaActiva: async () => true, opuestas: async () => { throw new Error('caída'); } }), null);
+});
+
+test('quien se opuso no sale en sugerencias de reactivación; saldos y pagos siguen completos', async () => {
+  const socio = (id: string, nombre: string) => ({ id, studio_id: 'est-1', nombre, apellidos: '', fecha_alta: '2026-01-10' });
+  const base = () => ({
+    admin: baseFalsa({
+      socios: [socio('s-opuesta', 'Pilar'), socio('s-otra', 'Begoña')],
+      planes_tarifa: [{ id: 'p1', tipo: 'MENSUAL', es_prueba: false }],
+      suscripciones: ['s-opuesta', 's-otra'].map(id => ({ id: `u-${id}`, socio_id: id, plan_id: 'p1', estado: 'ACTIVA', fecha_inicio: '2026-01-10', fecha_fin: null, sesiones_restantes: null, derechos_desde: null })),
+      recibos: ['s-opuesta', 's-otra'].map(id => ({ id: `r-${id}`, socio_id: id, studio_id: 'est-1', importe: 25, estado: 'PENDIENTE', fecha_vencimiento: '2026-10-01' })),
+    }),
+    studioId: 'est-1', userId: 'u', rol: 'PROPIETARIO' as const, ahora: new Date('2026-10-06T10:00:00Z'), hoy: '2026-10-06',
+    refs: tablaReferencias({}), personas: PERSONAS, plan: { decisiones: false }, opuestas: new Set(['s-opuesta']),
+  });
+  const lista = async (pregunta: string) => {
+    const c = consultaLocal(pregunta)!;
+    const r = await ejecutarHerramienta(c.herramienta, c.entrada, base());
+    assert.equal(r.codigo, 'OK', pregunta);
+    return r.bloques[0] as { total: number; alumnas?: { socioId: string }[]; recibos?: unknown[] };
+  };
+  const sinVenir = await lista('¿Quién lleva más de un mes sin venir?');
+  assert.deepEqual(sinVenir.alumnas?.map(a => a.socioId), ['s-otra']);
+  assert.equal(sinVenir.total, 2);
+  assert.equal((await lista('¿Qué pagos tengo pendientes?')).recibos?.length, 2);
+  const opuestas = new Set(['s-opuesta']);
+  assert.equal(puedeSugerirse('s-opuesta', opuestas), false);
+  assert.equal(puedeSugerirse(null, opuestas), false);
+  assert.equal(puedeSugerirse('s-otra', opuestas), true);
+  assert.equal(puedeSugerirse(null, new Set()), true);
+  assert.match(leer('lib/asistente/herramientas/estudio.ts'), /reco && puedeSugerirse\(reco\.socioId, ctx\.opuestas\)/);
+  assert.match(leer('app/api/asistente/route.ts'), /opuestas: privacidad\.opuestas \}/);
 });

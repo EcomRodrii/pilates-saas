@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
   if (!puedeLlamarAlModelo(privacidad)) {
     const refs = tablaReferencias({});
     const ahora = new Date();
-    const ctxLocal = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy: hoyEnEstudio(ahora), refs, personas, plan: { decisiones } };
+    const ctxLocal = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy: hoyEnEstudio(ahora), refs, personas, plan: { decisiones }, opuestas: privacidad.opuestas };
     const consulta = consultaLocal(cuerpo.pregunta);
     const reconocida = consulta !== null && (definicionDe(consulta.herramienta)?.permitida(sesion.rol) ?? false);
     const local = await ejecutarHerramienta(

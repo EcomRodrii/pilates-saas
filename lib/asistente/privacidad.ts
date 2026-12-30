@@ -32,6 +32,14 @@ export async function leerPrivacidad(studioId: string, lee: {
 
 export const puedeLlamarAlModelo = (p: Privacidad): boolean => p.conClientes && p.opuestas.size === 0;
 
+/**
+ * ¿Se puede enseñar una recomendación automática? Con alguien opuesto, solo si se
+ * sabe POR SU ID de quién es y no se opuso: las que van sin persona pueden
+ * nombrar a cualquiera en su texto.
+ */
+export const puedeSugerirse = (socioId: string | null | undefined, opuestas: ReadonlySet<string> | undefined): boolean =>
+  !opuestas?.size || (!!socioId && !opuestas.has(socioId));
+
 /** Las preguntas que se saben contestar aquí, con la consulta que responde cada una. */
 export const CONSULTAS_LOCALES: readonly { texto: string; herramienta: NombreHerramienta; entrada: Record<string, string | number> }[] = [
   { texto: '¿Cuántos clientes activos tengo?', herramienta: 'contar_alumnas', entrada: {} },
