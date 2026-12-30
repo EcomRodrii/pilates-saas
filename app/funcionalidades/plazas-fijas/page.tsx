@@ -143,7 +143,7 @@ export default function PlazasFijasPage() {
           filas={[
             ['Como hasta ahora', 'Las conserva, con tus reglas de cancelación de siempre.'],
             ['Mantenerlas sin penalización', 'Las conserva, pero si falta o cancela tarde no se le cobra nada.'],
-            ['Liberar sus clases', 'Se cancelan todas sus reservas futuras de esa plaza, sin penalización. Si hay lista de espera, entra la siguiente.'],
+            ['Liberar sus clases', 'Se cancelan todas sus reservas futuras de esa plaza, sin penalización. Si hay lista de espera, entra la siguiente, salvo que apruebes tú cada reserva.'],
           ]}
         />
         <p>

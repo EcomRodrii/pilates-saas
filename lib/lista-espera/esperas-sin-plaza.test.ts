@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  decidirCierreDeEspera, suscripcionDeReservaWeb, PREFIJO_RESERVA_WEB,
+  decidirCierreDeEspera, pagoDeReservaWeb, suscripcionDeReservaWeb, PREFIJO_RESERVA_WEB,
   type CompraDeLaEspera,
 } from './esperas-sin-plaza.ts';
 import { idsDe } from '../billing/entregar-plan-comprado.ts';
@@ -47,11 +47,14 @@ test('la reserva lleva dentro el bono que se pagó por ella', () => {
   const ids = idsDe('pi_3U6fSXJyFtzyfjtm1lM0BHcF');
   assert.equal(suscripcionDeReservaWeb(ids.reservaId), ids.suscripcionId);
   assert.ok(ids.reservaId.startsWith(PREFIJO_RESERVA_WEB));
+  // Y el cobro, que es lo que vale también cuando el plan lleva el id de la sesión de pago (Bizum, WhatsApp).
+  assert.equal(pagoDeReservaWeb(ids.reservaId), 'pi_3U6fSXJyFtzyfjtm1lM0BHcF');
 });
 
 test('una reserva que no viene de un pago del widget no recibe nada', () => {
   // Quien se apunta a la cola con un bono que ya tenía no pagó por ESA clase:
   // contarle que "su crédito sigue vivo" sería un correo sin sentido.
+  for (const suya of ['res-14', 'res-abc123', PREFIJO_RESERVA_WEB]) assert.equal(pagoDeReservaWeb(suya), null, suya);
   assert.equal(suscripcionDeReservaWeb('res-14'), null);
   assert.equal(suscripcionDeReservaWeb('res-abc123'), null);
   assert.equal(suscripcionDeReservaWeb(PREFIJO_RESERVA_WEB), null, 'sin base no hay suscripción');

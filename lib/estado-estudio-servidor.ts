@@ -60,7 +60,7 @@ const CLAVES_NUMERICAS = [
 ] as const;
 type ClaveNumerica = typeof CLAVES_NUMERICAS[number];
 
-type Visibles = Record<ClaveNumerica | 'facturasSinNif' | 'festivos', boolean>;
+type Visibles = Record<ClaveNumerica | 'facturasSinNif' | 'festivos' | 'plazasPorDar', boolean>;
 
 /** Qué fuentes ve cada rol: los MISMOS permisos que ya exige la pantalla o la tarjeta donde se resuelve. */
 function fuentesVisibles(rol: Rol): Visibles {
@@ -80,6 +80,8 @@ function fuentesVisibles(rol: Rol): Visibles {
     sustitucionesPorDecidir: verSustituciones,
     sustitucionesConNetwork: verNetworkEnSustituciones,
     reservasPorAprobar: gestionaCalendario,
+    // Mismo permiso que ofrecerla (`/api/reservas/ofrecer-plaza`).
+    plazasPorDar: gestionaCalendario,
     recibosFallidos: verFinanzas,
     renovacionesSinCobro: verFinanzas,
     penalizacionesPorAprobar: mueveDinero,
@@ -194,7 +196,14 @@ export async function contarConteosEstudio(
     return Math.max(1, f.sinSellar);
   })();
 
-  const conteos: ConteosEstudio = { festivosPorDecidir, facturasSinNif, margenGratisDias };
+  // Cuántas clases y cuál es la primera (migr 20261230093100). Sin la migración no viene: `null`, no se enseña.
+  const plazas = (visibles.plazasPorDar ? datos?.plazasPorDar : null) as { clases?: unknown; sesionId?: unknown } | null | undefined;
+
+  const conteos: ConteosEstudio = {
+    festivosPorDecidir, facturasSinNif, margenGratisDias,
+    plazasPorDar: !visibles.plazasPorDar ? undefined : typeof plazas?.clases === 'number' ? plazas.clases : null,
+    plazasPorDarSesionId: typeof plazas?.sesionId === 'string' ? plazas.sesionId : null,
+  };
   for (const clave of CLAVES_NUMERICAS) conteos[clave] = num(clave);
   return conteos;
 }

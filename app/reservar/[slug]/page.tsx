@@ -4932,8 +4932,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                       )}
                       {confirmacionPago === 'ya_tenia_plaza' && reservaPrevia === 'lista_espera' && (
                         <>Ya estabas en la lista de espera de esta clase, así que este pago no te
-                        da plaza: queda a tu favor. Si se libera un sitio, entras con tu lugar
-                        en la cola y te avisaremos a{' '}
+                        da plaza: queda a tu favor. Conservas tu lugar en la cola; si te toca
+                        un sitio, te avisaremos a{' '}
                         <span className="font-semibold">{loginForm.email}</span>. El estudio ya está avisado.</>
                       )}
                       {confirmacionPago === 'ya_tenia_plaza' && reservaPrevia === 'pendiente_aprobacion' && (
@@ -5463,7 +5463,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     <p className="text-warning text-xs font-medium">
                       {/* Si el servidor dice que no puede, no se le invita a la espera encima del motivo. */}
                       {coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede ? 'Clase llena.'
-                        : `Clase llena: lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}`}
+                        : `Clase llena: lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos, bookingSesion.tipo?.requiereAprobacion ?? studio?.requiereAprobacion)}`}
                     </p>
                   )}
                   {(() => {

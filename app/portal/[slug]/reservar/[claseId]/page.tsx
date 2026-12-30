@@ -185,10 +185,11 @@ export default function FichaClasePage() {
   const enCurso = clase ? estaEnCurso(clase, ahoraMs) : false;
   const terminada = clase ? yaTermino(clase, ahoraMs) : false;
   const empezada = enCurso || terminada;
-  const yaNoSeReserva = empezada && disp !== 'reservada' && disp !== 'lista-espera';
+  const yaApuntada = disp === 'reservada' || disp === 'lista-espera' || disp === 'por-aprobar';
+  const yaNoSeReserva = empezada && !yaApuntada;
   // Hora fija del estudio: hasta que se abra, el botón espera y dice cuándo, y
   // se enciende solo a la hora exacta (`useAunNoAbre`, un temporizador).
-  const aunNoAbre = useAunNoAbre(clase && disp !== 'reservada' && disp !== 'lista-espera' ? clase.seAbreEl : null);
+  const aunNoAbre = useAunNoAbre(clase && !yaApuntada ? clase.seAbreEl : null);
   // El que de VERDAD paga esta clase: la cuota que la cubre, si la hay («la mensual gana», como el servidor), o el bono
   // que gastaría. Un plan puede estar acotado a ciertos tipos, y el servidor lo aplica al reservar.
   const bono = clase ? bonoParaClase(data?.bonos ?? [], clase.tipoClaseId, clase.fecha) : null;
@@ -221,7 +222,7 @@ export default function FichaClasePage() {
   const planesQueSeLeVenden = (data?.planesTarifa ?? []).filter((p) => !debeCuota || p.tipo !== 'MENSUAL');
   // La tarjeta «Cómo vienes» afirma que algo suyo la cubre: se le pregunta al servidor, como hace la hoja.
   const { estado: coberturaFicha } = useCoberturaReserva({
-    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || (disp === 'lista-espera' && !empezada)),
+    activa: !!data?.socioId && !!bono && !yaNoSeReserva && (disp === 'disponible' || disp === 'pocas' || disp === 'completa' || ((disp === 'lista-espera' || disp === 'por-aprobar') && !empezada)),
     studioId: estudio.id, sesionId: claseId,
   });
   const sinBono = !!clase && !bono && !pagaRecuperacion
@@ -248,14 +249,14 @@ export default function FichaClasePage() {
     // llenado mientras compraba, a su lista de espera. El servidor decide, como en cualquier reserva.
     // Solo como continuación de una compra hecha aquí por esta cuenta; en cualquier otro caso queda la hoja, con su botón.
     const trasComprar = alLlegar === 'auto' && tomarReservaSola({ studioId: estudio.id, socioId: data.socioId ?? '', claseId: c.id });
-    if (trasComprar && bono && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
+    if (trasComprar && bono && !yaNoSeReserva && !yaApuntada) {
       void hoja.confirmar(c.id, null, disp === 'completa' ? 'espera' : 'reservar');
     }
     // El atajo del horario (`?reservar=1`) va a la MISMA pantalla que el botón de aquí: sin nada con qué venir, a pagar.
-    const aPagar = alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera';
+    const aPagar = alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && !yaApuntada;
     // Las dos cosas a la vez: si no hay nada que abrir (ya la tiene, acaba de empezar), se ve la ficha, que dice por qué.
     queueMicrotask(() => { setAtendida(true); if (aPagar) { hoja.cerrar(); setPagar(true); } });
-  }, [alLlegar, data?.clase, data?.socioId, estudio.id, bono, disp, yaNoSeReserva, directoAPagar, hoja, href]);
+  }, [alLlegar, data?.clase, data?.socioId, estudio.id, bono, disp, yaApuntada, yaNoSeReserva, directoAPagar, hoja, href]);
 
   const cogerPlaza = async (reservaId: string) => {
     setCogiendo(true); setAvisoPlaza(null);
@@ -299,11 +300,11 @@ export default function FichaClasePage() {
   });
   // Sin nada que comprar y con una cuota sin pagar, el motivo es la deuda: ni «se consigue en recepción» ni «solo con bono».
   // Con su plaza o su sitio en la espera ya no está intentando venir: la tarjeta cuenta lo que tiene.
-  const deudaEnFicha = cuotaPendiente && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera'
+  const deudaEnFicha = cuotaPendiente && !yaNoSeReserva && !yaApuntada
     && sinBono?.caso.caso === 'PIDE_BONO_EN_ESTUDIO' && sinBono.caso.motivo !== 'precio-especial' ? cuotaPendiente : null;
   const vienes = deudaEnFicha
     ? { caso: 'sin-nada' as const, titulo: 'Tienes tu cuota sin pagar', detalle: textoCuotaSinPagar(deudaEnFicha, { conPago: true }), tono: 'bloqueo' as const }
-    : conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera');
+    : conLoQueDiceElServidor(vienesSegunLaApp, coberturaFicha, disp === 'lista-espera' || disp === 'por-aprobar');
   // Con bono, «Reservar las próximas» va dentro de su tarjeta; si no, «Clase fija» es una sección más de la ficha. El
   // interruptor no se mueve al tocarlo: abre lo que toque y sigue lo que conteste el servidor. Se carga aparte: no frena la reserva.
   const autoEnElBono = vienes?.caso === 'bono';
@@ -318,8 +319,8 @@ export default function FichaClasePage() {
   // En la espera el servidor no nombra pagador: si trae aviso, puede que se descuente de un bono.
   const cubre = coberturaFicha.fase === 'lista' && coberturaFicha.cobertura.puede ? coberturaFicha.cobertura : null;
   const puedeGastarSesion = cubre?.paga.origen === 'bono' || !!cubre?.avisoEspera;
-  // Ya en la lista no se ha gastado nada: salir de ella no puede «no devolver» ninguna sesión.
-  const noGastaSesion = disp === 'lista-espera' || (!puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota'
+  // Ya en la lista, o pendiente de confirmar, no se ha gastado nada: salir no puede «no devolver» ninguna sesión.
+  const noGastaSesion = disp === 'lista-espera' || disp === 'por-aprobar' || (!puedeGastarSesion && (vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota'
     || vienes?.caso === 'ilimitado' || (!!bono && !Number.isFinite(bono.creditosTotales))));
   const donde = textoDonde(estudio, clase.sala);
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar(true); } else hoja.abrir(); };
@@ -552,7 +553,7 @@ export default function FichaClasePage() {
           clase={{
             id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora, duracionMin: clase.duracionMin,
             instructora: inst?.nombre ?? null, lugar: donde.linea, foto: clase.fotoUrl ?? null, quien: inst ?? null,
-            plazoEsperaMin: clase.plazoEsperaMin,
+            plazoEsperaMin: clase.plazoEsperaMin, requiereAprobacion: clase.requiereAprobacion,
           }}
           huecos={huecos}
           planes={planesQueSeLeVenden}

@@ -11,7 +11,7 @@ export type AvisoInicio =
   | { tipo: 'plaza'; claseId: string }
   | { tipo: 'qr'; claseId: string }
   | { tipo: 'recuperacion'; dias: number; cuantas: number }
-  | { tipo: 'espera'; claseId: string }
+  | { tipo: 'espera'; claseId: string; porAprobar?: boolean }
   | { tipo: 'pago' }
   | { tipo: 'invitacion'; claseId: string; nombre: string }
   | { tipo: 'bono'; dias: number; quedan: number };
@@ -19,7 +19,7 @@ export type AvisoInicio =
 export function elegirAvisos({ hoy, ahoraMs, reservas, clasesFuturas, hayQuePagar, invitaciones = [], bono, recuperaciones, proxima }: {
   hoy: string;
   ahoraMs: number;
-  reservas: readonly { claseId: string; estado: string; ofertaExpiraEn?: string | null }[];
+  reservas: readonly { claseId: string; estado: string; ofertaExpiraEn?: string | null; porAprobar?: boolean }[];
   /** Ids de las clases que aún no han empezado. */
   clasesFuturas: ReadonlySet<string>;
   hayQuePagar: boolean;
@@ -48,6 +48,6 @@ export function elegirAvisos({ hoy, ahoraMs, reservas, clasesFuturas, hayQuePaga
   const diasBono = bono && bono.quedan > 0 ? dentroDePlazo(bono.expiraEn) : null;
   if (diasBono !== null) avisos.push({ tipo: 'bono', dias: diasBono, quedan: bono!.quedan });
   const espera = reservas.find((r) => r.estado === 'en-espera' && r !== plaza && clasesFuturas.has(r.claseId));
-  if (espera) avisos.push({ tipo: 'espera', claseId: espera.claseId });
+  if (espera) avisos.push({ tipo: 'espera', claseId: espera.claseId, ...(espera.porAprobar ? { porAprobar: true } : {}) });
   return avisos.slice(0, MAX_AVISOS);
 }

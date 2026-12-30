@@ -20,6 +20,12 @@ test('disponibilidad: mi reserva gana sobre las plazas libres', () => {
   assert.equal(disponibilidad(clase({ plazasLibres: 0 }), [reserva({ estado: 'en-espera' })], true), 'lista-espera');
 });
 
+test('pendiente de que el estudio la confirme: ni reservada ni en lista de espera, haya sitio o no', () => {
+  const pendiente = reserva({ estado: 'en-espera', porAprobar: true });
+  assert.equal(disponibilidad(clase(), [pendiente], true), 'por-aprobar');
+  assert.equal(disponibilidad(clase({ plazasLibres: 0 }), [pendiente], true), 'por-aprobar');
+});
+
 test('disponibilidad: una reserva cancelada no cuenta como mía', () => {
   assert.equal(disponibilidad(clase(), [reserva({ estado: 'cancelada' })], true), 'disponible');
 });
