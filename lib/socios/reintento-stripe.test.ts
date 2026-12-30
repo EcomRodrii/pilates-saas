@@ -1,7 +1,7 @@
 // Datos sintéticos: ningún cliente, cuenta ni estudio existe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reintentarSupresionStripe, type DepsReintento } from './reintento-stripe.ts';
+import { REINTENTO_SUPRESION_ACTIVO, reintentarSupresionStripe, type DepsReintento } from './reintento-stripe.ts';
 import { auditoriaReintento } from './reintento-stripe-auditoria.ts';
 import { MOTIVO_EN_OTRA_FICHA, type TerceroPendiente } from './terceros-supresion.ts';
 
@@ -201,4 +201,8 @@ test('la confirmación se guarda antes de retirar y sin identificadores de Strip
   assert.match(ids[0], /^[0-9a-f-]{36}$/);
   assert.equal(ids[1], ids[2]);
   assert.notEqual(ids[0], ids[1]);
+});
+
+test('sigue apagado: encenderlo es un cambio aparte y autorizado', () => {
+  assert.equal(REINTENTO_SUPRESION_ACTIVO, false);
 });

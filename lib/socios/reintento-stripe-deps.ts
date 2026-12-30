@@ -6,8 +6,8 @@ import type { TerceroPendiente } from './terceros-supresion.ts';
 
 // `DEVUELTO` también: un recibo devuelto se puede volver a cobrar.
 const VIVOS = ['PENDIENTE', 'EN_CURSO', 'FALLIDO', 'DEVUELTO'];
-/** Plazo en que un adeudo SEPA ya cobrado todavía se puede devolver. */
-const PLAZO_DEVOLUCION_SEPA_MS = 56 * 24 * 60 * 60 * 1000;
+/** Un adeudo SEPA no autorizado se puede reclamar hasta 13 meses después; con margen, porque se cuenta desde el cargo. */
+const PLAZO_DEVOLUCION_SEPA_MS = 425 * 24 * 60 * 60 * 1000;
 
 /** Las lecturas y escrituras reales. La única escritura en la base es la lista de pendientes de ESA fila. */
 export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId: string): Omit<DepsReintento, 'anotarIntento' | 'anotarConfirmacion'> {
