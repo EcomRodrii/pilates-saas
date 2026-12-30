@@ -14,6 +14,7 @@ import { decidirTrasIntento, describirFallo, esExito } from './reintentos';
 import { porQueSeDesactivo, saludTrasIntento } from './salud';
 import { emitirAvisoWebhook } from '@/lib/notifications/emit';
 import { cifrarSecretoWebhook, descifrarSecretoWebhook, secretoPideRecifrarse, secretosVigentes } from './secretos';
+import { eventosRetenidos } from './retenidos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El trabajador de los webhooks. Lo llama el cron `api-webhooks` (pg_cron, cada
@@ -67,12 +68,14 @@ export async function procesarEventos(admin: SupabaseClient): Promise<ResumenEve
     }
   }
 
-  const salida = lista.map((e) => {
+  const preparados = lista.map((e) => {
     const fila = filas.get(`${e.recurso}:${e.recurso_id}`);
     // La fila tiene que ser del estudio del evento: nunca se cuela un dato de otro.
     const datos = fila && fila.studio_id === e.studio_id ? serializarRecurso(e.recurso, fila) : null;
-    return { id: e.id, datos };
+    return { ...e, datos };
   });
+  const retenidos = await eventosRetenidos(admin, preparados);
+  const salida = preparados.map((e) => ({ id: e.id, datos: retenidos.has(e.id) ? null : e.datos }));
   const { data: creadas, error: errGuardar } = await admin.rpc('api_eventos_guardar', { p_eventos: salida });
   if (errGuardar) throw new Error(`api_eventos_guardar: ${errGuardar.message}`);
   return { procesados: lista.length, entregasCreadas: (creadas as number | null) ?? 0 };
@@ -186,6 +189,8 @@ async function entregarAUnWebhook(
   }
   const permitidos = scopesEfectivos({ credencial: [...new Set(w.tipos.filter(esTipoEvento).map(scopeDeTipo))], rolDeQuienConcedio: acc.rol, plan: acc.plan });
 
+  // El evento pudo guardarse antes de segregar: se vuelve a mirar en cada entrega.
+  const retenidos = await eventosRetenidos(admin, entregas.map((e) => eventoPorId.get(e.evento_id)).filter((e) => e !== undefined));
   let destinoCaido = false;
   for (let i = 0; i < entregas.length; i++) {
     const entrega = entregas[i];
@@ -204,6 +209,11 @@ async function entregarAUnWebhook(
     }
     if (!permitidos.includes(scopeDeTipo(evento.tipo))) {
       await descartar([entrega.id], 'Quien creó el webhook ya no puede ver este dato.');
+      continue;
+    }
+
+    if (retenidos.has(evento.id)) {
+      await descartar([entrega.id], 'El dato está retenido tras una supresión.');
       continue;
     }
 

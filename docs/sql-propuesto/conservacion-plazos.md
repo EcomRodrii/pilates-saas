@@ -21,7 +21,7 @@ Un acuse automático o un envío al tercero no cierran.
 ## Qué se segrega y cuándo
 
 - Factura y recibo cobrado (también reembolsado entero), y sus rectificativas: fiscal, lo leen los roles fiscales.
-  La API pública y la exportación de la clienta no los entregan; los totales del asistente los suman sin nombre.
+  La API pública, sus webhooks y la exportación de la clienta no los entregan; los totales del asistente los suman sin nombre.
 - Consentimientos, aceptaciones, firmas y mandatos sin uso: bloqueados; solo acceso excepcional auditado.
 - Recibo anulado sin factura: bloqueado. Venta de la Caja pagada: fiscal; anulada: bloqueada; la que espera pago no se toca.
 - Lo que llega **después** de segregar se trata igual al escribirse (disparadores). Un cobro que vuelve a quedar por
