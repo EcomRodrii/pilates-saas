@@ -99,6 +99,7 @@ export async function pagosPendientes(input: EntradaPendientes, ctx: ContextoHer
     const s = situacionRecibo(x) as keyof typeof SITUACION;
     return {
       id: x.id,
+      socioId: x.socioId ?? null,
       ref: x.socioId ? ctx.refs.socia(x.socioId) : null,
       importe: euros(importeAdeudado(x) || importeEnCurso(x)),
       situacion: s,
@@ -115,7 +116,7 @@ export async function pagosPendientes(input: EntradaPendientes, ctx: ContextoHer
       enElBancoSinConfirmar: euros(r.enCurso),
       clientasConDeuda: r.nClientasConDeuda,
       recibosSinCobrar: recibos.length,
-      recibos: filas.map(f => ({ alumna: f.ref ? marca(f.ref) : 'venta sin cliente', importe: f.importe, situacion: SITUACION[f.situacion], vence: f.vence })),
+      recibos: filas.filter(f => !f.socioId || !ctx.privacidad.opuestas.has(f.socioId)).map(f => ({ alumna: f.ref ? marca(f.ref) : 'venta sin cliente', importe: f.importe, situacion: SITUACION[f.situacion], vence: f.vence })),
     },
     bloques: [{
       tipo: 'recibos', titulo: 'Sin cobrar', href: '/cobros', total: recibos.length, importeTotal: euros(pendiente),

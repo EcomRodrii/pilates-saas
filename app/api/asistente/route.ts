@@ -17,7 +17,8 @@ import { ejecutarHerramienta } from '@/lib/asistente/herramientas';
 import { COSTE_MAX_PREGUNTA_USD, MAX_CONTEXTO_TOKENS } from '@/lib/asistente/limites';
 import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
-import { avisoPrivacidad, historialPermitido, leerPrivacidad, preguntaVetada, vetador } from '@/lib/asistente/privacidad';
+import { avisoPrivacidad, leerPrivacidad, preguntaVetada } from '@/lib/asistente/privacidad';
+import { eventosSinIA } from '@/lib/asistente/sin-ia';
 import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
@@ -92,6 +93,22 @@ export async function POST(req: NextRequest) {
   const estudio = { nombre: fila.nombre, ciudad: fila.ciudad, plan: fila.plan, enPrueba: fila.subscription_status === 'trialing' && !fila.subscription_id };
   tiempos.marcar('carga');
 
+  // «Redactar con IA» apagado: se responde aquí, sin modelo, sin reservar y sin guardar nada.
+  if (!privacidad.conClientes) {
+    const refs = tablaReferencias({});
+    const ahora = new Date();
+    const local = await ejecutarHerramienta(
+      definicionDe('resumen_del_estudio')?.permitida(sesion.rol) ? 'resumen_del_estudio' : 'que_revisar_hoy', {},
+      { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy: hoyEnEstudio(ahora), refs, personas, privacidad, plan: { decisiones } },
+    );
+    if (local.codigo !== 'OK') return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
+    const nombres = await nombresDeReferencias(admin, sesion, refs, refs.tomarUsadas());
+    const saldo = await leerSaldo(admin, sesion);
+    return new Response(eventosSinIA(local.bloques, nombres, saldo?.disponibles ?? 0).map(codificarEvento).join(''), {
+      headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+
   // Antes de tomar turno, reservar o guardar nada: ni se cobra ni sale de aquí.
   if (preguntaVetada(cuerpo.pregunta, personas, privacidad)) return json({ error: 'No puedo enviar datos de ese cliente a la IA', codigo: 'DATOS_PROTEGIDOS' }, 422);
 
@@ -107,7 +124,6 @@ export async function POST(req: NextRequest) {
   const refs = tablaReferencias(historial ? historial.referencias : {});
   // Antes de marcar la pregunta: así quien escribe tiene la misma referencia desde el primer turno.
   const quienEscribe = refDeQuienEscribe(personas, refs);
-  const vetado = vetador(privacidad, refs);
   const marcada = marcarPersonasEnPregunta(cuerpo.pregunta, personas, refs);
 
   // ── El libro (fail-closed) ──
@@ -135,7 +151,7 @@ export async function POST(req: NextRequest) {
   const hoy = hoyEnEstudio(ahora);
   const corte = new AbortController();
   req.signal.addEventListener('abort', () => corte.abort(), { once: true });
-  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, vetado, privacidad, plan: { decisiones }, conversacionId: conversacion };
+  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, privacidad, plan: { decisiones }, conversacionId: conversacion };
   const codificador = new TextEncoder();
 
   const cuerpoStream = new ReadableStream<Uint8Array>({
@@ -196,7 +212,8 @@ export async function POST(req: NextRequest) {
           emitir,
           avisar: (codigo, nivel, detalle) => { Sentry.captureMessage(codigo, { level: nivel, tags: { area: 'asistente' }, extra: { consumoId, ...detalle } }); },
         }, {
-          historial: historial ? historialPermitido(historial.historial, refs, personas, privacidad) : [],
+          // Con alguien opuesto no viaja nada de antes: un seguimiento puede hablar de esa persona sin nombrarla.
+          historial: historial && privacidad.opuestas.size === 0 ? historial.historial : [],
           pregunta: marcada.texto,
           // El mismo juego para todos los roles (una sola caché); la puerta por rol es ejecutarHerramienta.
           herramientas: [...HERRAMIENTAS_DEL_ASISTENTE],

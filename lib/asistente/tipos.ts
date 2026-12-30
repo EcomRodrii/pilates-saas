@@ -87,9 +87,7 @@ export interface ContextoHerramienta {
    *  redactado que salga hacia Anthropic se seudonimiza con la lista ENTERA, no con la persona
    *  que la recomendación dice tratar — su motivo puede nombrar a otra (A4 «la primera, X…»). */
   personas: readonly PersonaDelEstudio[];
-  /** Textos que señalan a clientes cuyos datos no salen hacia la IA (lib/asistente/privacidad.ts). */
-  vetado: (texto: string) => boolean;
-  /** Para el texto libre ya guardado, que puede nombrar a alguien sin referencia. */
+  /** Quien se opuso no entra, por su id, en lo que lee el modelo (lib/asistente/privacidad.ts). */
   privacidad: Privacidad;
   plan: { decisiones: boolean };
   /** La conversación en curso (para atar las propuestas a ella). */

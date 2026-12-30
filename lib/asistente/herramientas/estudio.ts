@@ -15,7 +15,6 @@ import { resumirDia } from '@/lib/hoy-agenda';
 import { puedeVer, puedeVerFinanzas } from '@/lib/permisos-reglas';
 import type { ContextoHerramienta, Metrica, ResultadoHerramienta } from '../tipos.ts';
 import { marcarPersonasEnPregunta } from '../referencias.ts';
-import { preguntaVetada } from '../privacidad.ts';
 import { diaLargo } from './definiciones.ts';
 import { clasesDelRango } from './agenda.ts';
 import { euros, exigir, tono, tramosDelPeriodo, variacion } from './comun.ts';
@@ -43,15 +42,10 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
   ];
 
   let veredicto: { titulo: string; motivo: string } | null = null;
-  let mensajeParaModelo = ctx.privacidad.conClientes;
   if (verMensaje) {
     if (mensaje?.tipo === 'MENSAJE' && mensaje.recomendacionId) {
       const reco = await dbGetRecomendacion(mensaje.recomendacionId, ctx.studioId);
-      // El texto lo redactó antes un modelo: a la IA solo si no habla de nadie vetado.
-      // La tarjeta del panel lo sigue enseñando.
       if (reco) {
-        mensajeParaModelo &&= !(reco.socioId && ctx.privacidad.opuestas.has(reco.socioId))
-          && !preguntaVetada(`${reco.titulo}\n${reco.motivo}`, ctx.personas, ctx.privacidad);
         veredicto = {
           titulo: sinNombres(reco.titulo, ctx),
           motivo: sinNombres(reco.motivo, ctx),
@@ -66,7 +60,8 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
       totalPorDecidir: estado.nDecidir,
       tentareLoTieneEnMarcha: estado.enMarcha.map(l => ({ que: l.texto, cuantas: l.n })),
       ...(estado.resuelto.length ? { resueltoHoy: estado.resuelto.map(l => ({ que: l.texto, cuantas: l.n })) } : {}),
-      ...(veredicto && mensajeParaModelo ? { mensajeDelDia: veredicto } : {}),
+      // Texto libre guardado: con alguien opuesto no sale (la tarjeta del panel sí lo enseña).
+      ...(veredicto && ctx.privacidad.opuestas.size === 0 ? { mensajeDelDia: veredicto } : {}),
     },
     bloques: [{
       tipo: 'revisar',
