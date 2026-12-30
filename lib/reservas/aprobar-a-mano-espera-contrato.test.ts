@@ -33,4 +33,11 @@ test('en el servidor, la única llamada directa es «Ofrecer plaza»', () => {
   assert.equal(llamadas.length, 1);
   const funcion = ts.lastIndexOf('export async function ', llamadas[0].index);
   assert.match(ts.slice(funcion, funcion + 60), /^export async function ofrecerPlazaLibre\(/);
+  // Y en ningún otro fichero del servidor.
+  for (const carpeta of ['lib', 'app']) {
+    for (const f of readdirSync(join(RAIZ, carpeta), { recursive: true, encoding: 'utf8' })) {
+      if (!/\.tsx?$/.test(f) || /\.test\.ts$/.test(f) || join(carpeta, f) === join('lib', 'db', 'supabase-data-admin.ts')) continue;
+      assert.doesNotMatch(readFileSync(join(RAIZ, carpeta, f), 'utf8'), /rpc\(\s*['"`]promocionar_siguiente_espera['"`]/, join(carpeta, f));
+    }
+  }
 });

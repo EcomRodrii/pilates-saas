@@ -141,7 +141,7 @@ export function lineaDeTiempoReserva(r: ReglasReserva, inicio: Date): PasoReserv
 
   // 5 · Si está llena.
   pasos.push({
-    id: 'llena', cuando: 'Si está llena', que: r.permiteListaEspera ? 'Entra en la lista de espera' : 'No puede apuntarse',
+    id: 'llena', cuando: 'Si está llena', que: !r.permiteListaEspera ? 'No puede apuntarse' : r.requiereAprobacion ? 'Espera tu visto bueno' : 'Entra en la lista de espera',
     detalle: frase('plaza-liberada'), tono: r.permiteListaEspera ? undefined : 'aviso',
   });
 

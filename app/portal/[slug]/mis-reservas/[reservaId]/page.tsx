@@ -146,8 +146,8 @@ export default function DetalleReservaPage() {
                 contradecirse. */}
             {/* Hasta que termina, lo mismo que dice «Próximas». */}
             {res.estado === 'asistida' && !yaTermino(c, ahoraMs) ? <Badge tone="ok">Has venido ✓</Badge> : (
-              <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar).tono}>
-                {etiquetaHistorial(res.estado, res.sinComprobar).texto}
+              <Badge tone={etiquetaHistorial(res.estado, res.sinComprobar, res.porAprobar).tono}>
+                {etiquetaHistorial(res.estado, res.sinComprobar, res.porAprobar).texto}
               </Badge>
             )}
           </div>

@@ -48,7 +48,7 @@ export const SITUACION_PAGADA_SIN_PLAZA: Record<SituacionPagadaSinPlaza, { texto
     porPago: false,
   },
   cerrada: {
-    texto: ' y nunca llegó a liberarse sitio. Su pago sigue en su cuenta sin usar.',
+    texto: ' y la clase pasó sin que tuviera plaza. Su pago sigue en su cuenta sin usar.',
     dedup: 'espera-sin-plaza-cerrada',
     porPago: false,
   },
@@ -58,7 +58,7 @@ export const SITUACION_PAGADA_SIN_PLAZA: Record<SituacionPagadaSinPlaza, { texto
     porPago: true,
   },
   'ya-en-espera': {
-    texto: ' pero ya estaba en la lista de espera de esa clase: este pago no le da plaza y su crédito está intacto. Si se libera sitio, entra con su lugar en la cola.',
+    texto: ' pero ya estaba en la lista de espera de esa clase: este pago no le da plaza y su crédito está intacto. Conserva su lugar en la cola.',
     dedup: 'reserva-pagada-ya-en-espera',
     porPago: true,
   },

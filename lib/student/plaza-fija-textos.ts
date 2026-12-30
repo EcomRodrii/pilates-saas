@@ -157,5 +157,5 @@ export const TEXTOS_PLAZA_FIJA = {
   sinReservarAyuda: 'Si un día sale sin reservar, pregúntale a tu estudio: puede que la clase esté llena o que tu cuota no la cubra.',
   cambiosTitulo: '¿Un día no puedes venir?',
   cambiosCuerpo: 'Toca ese día en «Próximas semanas». Solo se cancela ese día: tu clase fija sigue igual.',
-  cambiosListaEspera: 'Tu sitio no se queda vacío: pasa a quien esté en la lista de espera.',
+  cambiosListaEspera: 'Tu sitio queda libre para otra persona: si hay lista de espera, para quien esté en ella.',
 } as const;

@@ -27,7 +27,7 @@ export function disponibilidad(c: Clase, reservas: Reserva[], soportaEspera: boo
   // que se olvide será el próximo, no ninguno de estos seis.
   const admiteEspera = c.permiteListaEspera ?? soportaEspera;
   const mia = reservas.find((r) => r.claseId === c.id && (tienePlaza(r.estado) || r.estado === 'en-espera'));
-  if (mia) return mia.estado === 'en-espera' ? 'lista-espera' : 'reservada';
+  if (mia) return mia.porAprobar ? 'por-aprobar' : mia.estado === 'en-espera' ? 'lista-espera' : 'reservada';
   if (c.plazasLibres <= 0) return admiteEspera ? 'completa' : 'no-disponible';
   if (c.plazasLibres <= 2) return 'pocas';
   return 'disponible';

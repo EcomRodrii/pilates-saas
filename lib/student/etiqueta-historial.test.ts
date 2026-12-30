@@ -11,6 +11,7 @@ test('una clase reservada y nunca marcada NO se le dice cancelada', () => {
 
 test('una lista de espera que se quedó fuera tampoco es una cancelación', () => {
   assert.equal(etiquetaHistorial('en-espera').texto, 'Lista de espera');
+  assert.equal(etiquetaHistorial('en-espera', false, true).texto, 'Sin confirmar', 'el estudio no la confirmó: no estuvo en la cola');
 });
 
 test('las tres que ya se decían bien siguen igual', () => {

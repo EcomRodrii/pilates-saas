@@ -443,8 +443,8 @@ export default function MisReservasPage() {
                       que el estudio no pasó lista —ver el filtro de `hist`
                       más arriba—: a una socia que reservó y fue se le decía
                       que había cancelado. */}
-                  <Badge tone={etiquetaHistorial(r.estado, r.sinComprobar).tono}>
-                    {etiquetaHistorial(r.estado, r.sinComprobar).texto}
+                  <Badge tone={etiquetaHistorial(r.estado, r.sinComprobar, r.porAprobar).tono}>
+                    {etiquetaHistorial(r.estado, r.sinComprobar, r.porAprobar).texto}
                   </Badge>
                 </Link>
               ))
@@ -456,9 +456,9 @@ export default function MisReservasPage() {
       <ConfirmationDialog
         open={Boolean(cancelId)}
         onClose={() => { if (!cancelando) setCancelId(null); }}
-        titulo={sel?.r.estado === 'en-espera' ? '¿Salir de la lista de espera?' : selEsFija ? TEXTOS_PLAZA_FIJA.noPuedoTitulo : '¿Cancelar esta clase?'}
+        titulo={sel?.r.porAprobar ? '¿Cancelar esta reserva?' : sel?.r.estado === 'en-espera' ? '¿Salir de la lista de espera?' : selEsFija ? TEXTOS_PLAZA_FIJA.noPuedoTitulo : '¿Cancelar esta clase?'}
         cuerpo={sel ? `${sel.c.nombre} · ${etiquetaDia(sel.c.fecha)} ${sel.c.hora}` : ''}
-        confirmar={sel?.r.estado === 'en-espera'
+        confirmar={sel?.r.porAprobar ? 'Sí, cancelar' : sel?.r.estado === 'en-espera'
           ? 'Sí, salir'
           : selEsFija ? TEXTOS_PLAZA_FIJA.noPuedoConfirmar
           : antes?.boton ?? 'Sí, cancelar igualmente'}
@@ -549,6 +549,7 @@ function Estado({ r, enCurso, esFija, c }: { r: Reserva; c: Clase; enCurso: bool
   // «Lista de espera · 2ª» ya no es la noticia.
   if (enCurso) return <EnCursoBadge terminaA={horaFin(c.hora, c.duracionMin)} />;
   if (r.estado === 'asistida') return <Badge tone="ok">Has venido ✓</Badge>;
+  if (r.porAprobar) return <Badge tone="wait">Pendiente de confirmar</Badge>;
   if (r.estado === 'en-espera') return <Badge tone="wait">{`Lista de espera${r.posicionEspera ? ` · ${r.posicionEspera}ª` : ''}`}</Badge>;
   if (esFija) return <Badge tone="ok">Tu clase fija ✓</Badge>;
   return <Badge tone="booked"><Check size={14} strokeWidth={2.4} aria-hidden />Reservada</Badge>;
@@ -641,7 +642,7 @@ function HeroProxima({ r, c, instructora, hrefDetalle, enCurso, esFija, puedeCan
             type="button" onClick={onCancelar} className="btn btn--sm tap" style={BOTON_OSCURO}
             disabled={!puedeCancelar} title={!puedeCancelar ? motivoNoCancelar : undefined}
           >
-            {espera ? 'Salir de la lista' : 'Cancelar'}
+            {espera && !r.porAprobar ? 'Salir de la lista' : 'Cancelar'}
           </button>
         </div>}
       </div>
@@ -681,7 +682,7 @@ function FilaAgenda({ r, c, instructora, hrefDetalle, primera, enCurso, esFija, 
         style={{ height: 30, flexShrink: 0, padding: '0 11px', background: 'transparent', color: 'var(--muted-foreground)', border: '1px solid var(--border)' }}
         disabled={!puedeCancelar} title={!puedeCancelar ? motivoNoCancelar : undefined}
       >
-        {espera ? 'Salir de la lista' : 'Cancelar'}
+        {espera && !r.porAprobar ? 'Salir de la lista' : 'Cancelar'}
       </button>}
     </div>
   );
