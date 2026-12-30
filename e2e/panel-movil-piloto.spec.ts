@@ -306,3 +306,23 @@ test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pant
   await expect(hueco).toHaveCSS('height', '0px', { timeout: 60_000 });
   await expect(filas).toHaveText(antes, { useInnerText: true });
 });
+
+test('tirar: si la sede activa ya es otra al acabar de leer, la pantalla no cambia', async ({ page }) => {
+  await abrir(page, PILOTO);
+  await page.goto('/clientas');
+  const hueco = page.getByTestId('tirar-para-actualizar');
+  await expect(hueco).toHaveCount(1, { timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const antes = await page.locator('main').innerText();
+  let preguntas = 0;
+  await page.route((u) => u.pathname === '/rest/v1/rpc/current_studio_id', (r) => { preguntas += 1; return r.fulfill({ contentType: 'application/json', body: '"otra-sede"' }); });
+  await page.route((u) => u.pathname === '/rest/v1/socios', (r) => r.fulfill({ contentType: 'application/json', body: '[]' }));
+  const tocar = (tipo: string, y: number) => page.evaluate(([t, alto]) => {
+    const dedo = new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: Number(alto) });
+    document.body.dispatchEvent(new TouchEvent(String(t), { bubbles: true, touches: t === 'touchend' ? [] : [dedo], changedTouches: [dedo] }));
+  }, [tipo, y] as const);
+  await tocar('touchstart', 200); await tocar('touchmove', 300); await tocar('touchmove', 520); await tocar('touchend', 520);
+  await expect.poll(() => preguntas).toBeGreaterThan(0);
+  await expect(hueco).toHaveCSS('height', '0px', { timeout: 60_000 });
+  await expect(page.locator('main')).toHaveText(antes, { useInnerText: true });
+});

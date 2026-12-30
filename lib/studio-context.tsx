@@ -6596,8 +6596,13 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   ]);
 
   function resetDatosPilates({ aMano = false }: { aMano?: boolean } = {}): Promise<void> {
-    return fetchAllStudioData().then(data => {
-      if (aMano && (data.lecturaFallida || !data.studio)) return;
+    return fetchAllStudioData().then(async data => {
+      if (aMano) {
+        if (data.lecturaFallida || !data.studio) return;
+        // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
+        const ahora = await resolverEstudioDeLaSesion();
+        if (ahora.fallo || ahora.studioId !== data.studio.id) return;
+      }
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
