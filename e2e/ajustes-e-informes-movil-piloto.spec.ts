@@ -11,7 +11,7 @@ const PILOTO = 'studio-1';
 async function abrir(page: Page, ruta: string, { studioId = PILOTO, rol = 'PROPIETARIO' } = {}) {
   await montar(page);
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, filtrosClientas: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true })));
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol } : e)))));
@@ -108,25 +108,15 @@ test.describe('teléfono', () => {
     expect(escrituras).toEqual([]);
   });
 
-  test('otro estudio: Informes y Configuración, como estaban (el «antes»)', async ({ page }) => {
-    await abrir(page, 'informes?completo=1', { studioId: STUDIO_ID });
-    for (const [nombre, ruta] of [['informes', 'informes?completo=1'], ['configuracion', 'configuracion?completo=1'], ['configuracion-reservas', 'configuracion?tab=reservas']]) {
-      await ir(page, ruta);
-      await expect(page.locator('main h1').first()).toBeAttached({ timeout: 60_000 });
-      await expect(page.locator('[data-panel-movil], .pm-periodo, .pm-info')).toHaveCount(0);
-      await retratar(page, `${CAPTURAS}/f4-antes-${nombre}-390.png`);
-    }
-  });
-
   for (const rol of ['PROPIETARIO', 'RECEPCION'] as Rol[]) {
     test(`Más: «Ocultar cifras» difumina el dinero y se recuerda (${rol})`, async ({ page }) => {
       await montar(page);
-      await montarManager(page, { rol, sobreElPanel: { studioId: PILOTO } });
+      await montarManager(page, { panelMovil: true, rol, sobreElPanel: { studioId: PILOTO } });
       // El panel y Manager, el mismo estudio: con dos distintos se devuelven la pantalla el uno al otro.
       const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
       await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(PILOTO)));
       await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: PILOTO })));
-      await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, filtrosClientas: true })));
+      await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true })));
       await page.goto('/manager/mas');
       await page.getByRole('button', { name: 'Ocultar cifras' }).tap({ timeout: 60_000 });
       // Cerrar sesión y borrar la cuenta, para cualquier rol: también quien no abre Configuración.
@@ -148,7 +138,7 @@ test.describe('teléfono', () => {
 
   test('Más: el instructor no tiene «Ocultar cifras» (no ve ninguna)', async ({ page }) => {
     await montar(page);
-    await montarManager(page, { rol: 'INSTRUCTOR', sobreElPanel: { studioId: PILOTO } });
+    await montarManager(page, { panelMovil: true, rol: 'INSTRUCTOR', sobreElPanel: { studioId: PILOTO } });
     await page.goto('/manager/mas');
     await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: /cifras/ })).toHaveCount(0);
@@ -189,3 +179,17 @@ for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
     }
   });
 }
+
+// Abierto a todos: otro estudio ve la misma forma nueva, sin escribir nada.
+test.describe('otro estudio, en el teléfono', () => {
+  test.use({ userAgent: UA_IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  test('Informes y Configuración, con el panel nuevo', async ({ page }) => {
+    const escrituras = await abrir(page, 'informes?completo=1', { studioId: STUDIO_ID });
+    for (const ruta of ['informes?completo=1', 'configuracion?completo=1', 'configuracion?tab=reservas']) {
+      await ir(page, ruta);
+      await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('main h1').first()).toBeAttached();
+    }
+    expect(escrituras).toEqual([]);
+  });
+});

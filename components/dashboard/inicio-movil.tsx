@@ -47,6 +47,7 @@ export function InicioMovil(p: InicioMovilProps) {
   const router = useRouter();
   const abre = (href: string) => (puedeIr(href.split('?')[0]) ? () => router.push(href) : undefined);
   const [nombre] = p.titulo.split('.');
+  const negocio = verFinanzas && puedeIr('/informes');
 
   return (
     <div className="mv mv-portada" data-tour="resumen-vista" data-testid="resumen-nuevo">
@@ -55,8 +56,8 @@ export function InicioMovil(p: InicioMovilProps) {
         <Cifra que="Clases" cuanto={p.ocupacionHoy.clases} alPulsar={abre('/calendario')} />
         <Cifra que="Reservas" cuanto={p.ocupacionHoy.ocupadas} alPulsar={abre('/calendario')} />
         <Cifra que="Ocupación hoy" cuanto={porciento(p.ocupacionHoy)} alPulsar={abre('/calendario')} />
-        {verFinanzas && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
-        {verFinanzas && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
+        {negocio && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
+        {negocio && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
         {verFinanzas && <Cifra que="Recibos sin cobrar" cuanto={p.pendientesTotal} alPulsar={abre('/cobros?tab=pendientes')} />}
         <Cifra que="Ocupación semana" cuanto={porciento(p.ocupacionSemana)} alPulsar={abre('/calendario')} />
         {p.sociasActivas !== null && <Cifra que="Clientes activos" cuanto={p.sociasActivas} alPulsar={abre('/clientas')} />}

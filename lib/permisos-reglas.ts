@@ -196,6 +196,11 @@ export function puedeVerFinanzas(rol: Rol): boolean {
   return rol === 'PROPIETARIO' || rol === 'RECEPCION';
 }
 
+/** Los totales del negocio (lo cobrado, lo facturado, lo que viene), en el teléfono: recepción cobra sin ellos. La misma regla que Manager. */
+export function puedeVerCifrasDelNegocio(rol: Rol): boolean {
+  return puedeVerFinanzas(rol) && puedeVer(rol, '/informes');
+}
+
 // VER el historial de cambios de dinero del estudio (quién cambió qué recibo,
 // cuota o plan, y qué valor había antes). Solo la propietaria: es el registro con
 // el que vigila lo que hace su equipo, así que ni recepción con permiso de dinero

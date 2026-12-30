@@ -7,6 +7,7 @@
 //
 // Lo que está en el banco va aparte («En el banco»): todavía no es deuda.
 
+import { useRol, puedeVerCifrasDelNegocio } from '@/lib/permisos';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CalendarClock, CheckCheck, CheckSquare, ChevronDown, Clock, CreditCard, Landmark, RefreshCw, Smartphone, Square, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -60,6 +61,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const estrecho = useCoincideMedio('(max-width: 767.98px)');
   const enMovil = usePanelMovil() || estrecho;
   const formaMovil = usePanelMovil() && nueva;
+  const negocio = puedeVerCifrasDelNegocio(useRol());
 
   const [chip, setChip] = useState<Chip | null>(null);
   // «Devueltos y fallidos» (la cifra de arriba del panel nuevo): los dos estados a la vez.
@@ -281,7 +283,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
                   );
                 })}
                 {filtrados.length > visibles.length && <Boton onClick={() => setCuantas(c => c + POR_PAGINA)}>Ver {Math.min(POR_PAGINA, filtrados.length - visibles.length)} más</Boton>}
-                <div className="mv-pie-lista"><span>{filtrados.length} {filtrados.length === 1 ? 'cliente' : 'clientes'} · {nRecibos} {nRecibos === 1 ? 'recibo' : 'recibos'}</span><b><CifraPrivada inline>{formatEuro(total)}</CifraPrivada></b></div>
+                <div className="mv-pie-lista"><span>{filtrados.length} {filtrados.length === 1 ? 'cliente' : 'clientes'} · {nRecibos} {nRecibos === 1 ? 'recibo' : 'recibos'}</span>{negocio && <b><CifraPrivada inline>{formatEuro(total)}</CifraPrivada></b>}</div>
               </section>
             )}
           </>
