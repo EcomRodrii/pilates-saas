@@ -3771,6 +3771,22 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             fondoOscuro={esNoche}
           />
         ) : cabeceraPagina(false))}
+        {/* El horario no lleva portada, pero sí su encabezado: el titular y el subtítulo que haya escrito el
+            estudio se ven (sin foto); sin ellos queda solo para el lector de pantalla. */}
+        {!embedMode && listadoLimpio && (() => {
+          const propio = seccionVisible('portada') && !!(textosReservar.titular || textosReservar.subtitulo);
+          return (
+            <div data-editor-seccion="portada" className={propio ? undefined : 'sr-only'}
+              style={propio ? { maxWidth: COLUMNA_HORARIO, marginInline: 'auto', padding: `${cq(8, 1.2, 16)} ${cq(20, 3.8, 48)} 0` } : undefined}>
+              <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(22, 2.6, 30), lineHeight: 1.15 }}>
+                {textosReservar.titular || 'Encuentra tu próxima clase'}
+              </h1>
+              {textosReservar.subtitulo && (
+                <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--portal-muted)' }}>{textosReservar.subtitulo}</p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ── CABECERA COMPACTA (embebido) ─────────────────────────────────
             Fase 4 del rediseño (docs/widget-reservas-fase4-brief-diseno.md):

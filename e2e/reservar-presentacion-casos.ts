@@ -91,6 +91,8 @@ export function pruebasDePresentacion() {
         // Capa nueva: el listado no repite logo y nombre; el nombre queda para el lector de pantalla.
         await expect(marca(page)).toHaveCount(0);
         await expect(page.getByRole('banner')).toContainText('Estudio Alma');
+        // Sin portada, la página sigue teniendo su encabezado (oculto mientras el estudio no escriba uno).
+        await expect(page.getByRole('heading', { level: 1, name: 'Encuentra tu próxima clase' })).toHaveCount(1);
       } else {
         await expect(marca(page)).toHaveAttribute('data-marca-estudio', 'inicial');
         await expect(page.getByRole('banner').getByText('Estudio Alma', { exact: true })).toBeVisible();

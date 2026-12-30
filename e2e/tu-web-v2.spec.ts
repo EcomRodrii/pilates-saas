@@ -228,8 +228,8 @@ async function empezar(page: Page) {
 }
 /** Abre un pliegue visible por el texto de su título, solo si está cerrado (pulsarlo abierto lo cerraría). */
 async function abrirPliegue(page: Page, titulo: string | RegExp) {
-  const pliegue = page.locator('details').filter({ has: page.locator('summary', { hasText: titulo }) }).filter({ visible: true }).first();
-  if (!(await pliegue.evaluate(d => (d as HTMLDetailsElement).open))) await pliegue.locator('summary').first().click();
+  const resumen = page.locator('summary', { hasText: titulo }).filter({ visible: true }).first();
+  if (!(await resumen.evaluate(s => (s.parentElement as HTMLDetailsElement).open))) await resumen.click();
 }
 const previa = (page: Page) => page.getByTitle(/^Vista previa:/);
 /** El fondo del documento que pinta el iframe de la previa, cuando ya carga `trozo`. */
@@ -262,7 +262,7 @@ test('sin nada copiado: el vacío que enseña, sin escribir nada al montar, y to
   // Abrir la pantalla y cambiar de tarjeta no crea nada ni guarda nada.
   const tarjetas = page.getByRole('radiogroup', { name: 'Qué quieres poner en tu web' });
   await tarjetas.getByRole('radio', { name: /Tu clase de prueba/ }).click();
-  await tarjetas.getByRole('radio', { name: /Horario/ }).click();
+  await tarjetas.getByRole('radio', { name: /Tu horario/ }).click();
   await page.waitForTimeout(2000);
   expect(c.piezas.length + c.estilos.length + c.patches.length, 'sin escrituras sin una acción').toBe(0);
   // El código está en el DOM desde el principio, plegado.
@@ -444,6 +444,7 @@ test('sin las tres etiquetas ni «Cómo llega cada cambio»: la marca en «Ancho
 test('con un enlace: dice que lo de qué enseña no se aplica, y «Cómo se ve» no enseña controles que no hacen nada', async ({ page }) => {
   await montar(page, { direccion: 'pilatescentro.example.com', widgetBuilder: { horario: { ...CONFIG_POR_DEFECTO, metodo: 'enlace' } } });
   await empezar(page);
+  await abrirPliegue(page, 'Ajustar qué sale');
   await expect(page.getByRole('note').filter({ hasText: 'Con un enlace se abre tu página de reservas con todas tus clases' })).toBeVisible();
   await abrirPliegue(page, 'Cómo se ve');
   await expect(page.getByRole('note', { name: 'Este widget no cambia con el estilo' })).toContainText('Tu página de reservas no cambia con este estilo');
@@ -829,7 +830,7 @@ test('por id: el aviso dice «activa y publica» (el código pegado no cambia), 
   expect(c.piezas[0]).toMatchObject({ widget: 'horario', config: { soloHorario: true } });
   await expect(barra(page).getByText(PUBLICADO)).toBeVisible();
   // Publicada la opción, el aviso se va.
-  await page.getByRole('button', { name: 'Salir a tus widgets' }).click();
+  await page.getByRole('button', { name: 'Volver a tus widgets' }).click();
   await expect(filaHorario(page).locator('[data-aviso-fila="solo-horario"]')).toHaveCount(0);
 });
 
