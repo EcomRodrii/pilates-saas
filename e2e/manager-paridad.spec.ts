@@ -119,7 +119,8 @@ test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha compl
   await expect(completa).toBeVisible({ timeout: 60_000 });
   await bono.tap();
   await expect(page.getByTestId('gestion-bonos')).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Atrás' }).tap();
+  // Con el marco nuevo apagado esa pantalla no lleva su «Atrás»: se vuelve con el del navegador.
+  await page.goBack();
   await expect(completa).toBeVisible({ timeout: 60_000 });
   await completa.tap();
   await expect(page).toHaveURL(/\/clientas\/soc-2\?completo=1/);

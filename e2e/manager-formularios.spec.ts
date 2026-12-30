@@ -11,9 +11,10 @@ test.describe.configure({ timeout: 180_000 });
 // 44 px de CSS. La caja sale de restar coordenadas en coma flotante y puede dar 43,999996: se perdona solo eso.
 const TOCABLE = 44 - 1e-5;
 
-async function abrir(page: Page, ruta: string, estudio?: Record<string, unknown>) {
+// `marcoNuevo`: las pantallas del panel, como las ve hoy cualquier estudio. Sin él, las cortas de Manager.
+async function abrir(page: Page, ruta: string, estudio?: Record<string, unknown>, marcoNuevo = false) {
   await montarPanel(page);
-  await montar(page, { marcoApagado: true, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await montar(page, { marcoApagado: !marcoNuevo, rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
   if (estudio) await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, ...estudio }));
   await page.goto(ruta);
 }
@@ -118,42 +119,39 @@ test('nueva recompensa: se llega, cabe y se cierra sin guardar', async ({ page }
   await expect(dialogo).toBeHidden();
 });
 
-test('las pestañas de Cobros y de Informes se ven enteras', async ({ page }) => {
-  await abrir(page, '/cobros?tab=deudas');
-  const cobros = page.getByRole('navigation', { name: 'Secciones de Cobros' });
-  await expect(cobros).toBeVisible({ timeout: 60_000 });
-  await enteros(page, cobros.getByRole('button'), 'pestañas de Cobros');
-  await page.goto('/informes?tab=ingresos');
-  const informes = page.getByRole('tablist', { name: 'Temas del informe' });
-  await expect(informes).toBeVisible({ timeout: 60_000 });
-  await enteros(page, informes.getByRole('tab'), 'pestañas de Informes');
+test('las secciones de Cobros y de Informes se ofrecen enteras desde el título', async ({ page }) => {
+  await abrir(page, '/cobros?tab=deudas', undefined, true);
+  for (const [ruta, minimo] of [['/cobros?tab=deudas', 4], ['/informes?tab=ingresos', 2]] as const) {
+    await page.goto(ruta);
+    const titulo = page.locator('.mv-cabecera button.mv-titulo');
+    await expect(titulo, ruta).toBeVisible({ timeout: 60_000 });
+    for (const ancho of ANCHOS) {
+      await page.setViewportSize({ width: ancho, height: 844 });
+      await cabeDeLado(page, `${ruta} a ${ancho}`);
+      await titulo.tap();
+      const vistas = page.getByRole('menu', { name: 'Vistas' }).getByRole('menuitemradio');
+      await expect(vistas.first()).toBeVisible();
+      expect(await vistas.count(), ruta).toBeGreaterThanOrEqual(minimo);
+      for (const vista of await vistas.all()) {
+        const caja = (await vista.boundingBox())!;
+        expect(caja.x, `${ruta} a ${ancho}`).toBeGreaterThanOrEqual(0);
+        expect(caja.x + caja.width, `${ruta} a ${ancho}`).toBeLessThanOrEqual(ancho + 0.5);
+      }
+      await page.keyboard.press('Escape');
+      await expect(vistas).toHaveCount(0);
+    }
+  }
 });
 
-// Desde la ficha del teléfono, el bono tiene su pantalla y cada gestión abre la ventana de siempre del panel. No se confirma ninguna.
+// El bono tiene su pantalla en el teléfono y cada gestión abre la ventana de siempre del panel. No se confirma ninguna.
 for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar', 'Pausar la membresía']] as const) {
   test(`bonos en el teléfono: «${accion}» abre su ventana y no escribe nada`, async ({ page }) => {
-    await abrir(page, '/manager/hoy');
-    await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => json(r, { ficha: {
-      id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
-      planes: [{ id: 'sus-2', nombre: 'Mensual ilimitado', saldo: '—', estado: 'ACTIVA', hasta: null }],
-    } }));
+    await abrir(page, '/manager/hoy', undefined, true);
     await page.route((u) => u.pathname === '/api/socios/soc-2/pausa', (r) => json(r, { pausas: [], cuotaPorDefecto: null, conMetodo: false }));
     const escrituras: string[] = [];
     page.on('request', (p) => { if (p.method() !== 'GET' && /\/rest\/v1\/(suscripciones|recibos|pausas)/.test(p.url())) escrituras.push(p.url()); });
-    await page.goto('/manager/clientes/soc-2');
-    const gestionar = page.getByRole('link', { name: 'Gestionar bono o cuota' });
-    await expect(gestionar).toBeVisible({ timeout: 60_000 });
-    for (const ancho of ANCHOS) {
-      await page.setViewportSize({ width: ancho, height: 844 });
-      await cabeDeLado(page, `ficha a ${ancho}`);
-      await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/ficha-cliente-${ancho}.png`, fullPage: true });
-    }
-    // La pantalla de antes (sigue siendo la de «Cobros y recibos»), para comparar en el artefacto del CI.
-    await page.goto('/clientas/soc-2?pestana=pagos');
-    await expect(page.getByRole('button', { name: 'Volver a su ficha' })).toBeVisible({ timeout: 60_000 });
-    await page.screenshot({ path: 'test-results/capturas-rendimiento/manager-movil/bonos-antes-390.png', fullPage: true });
-    await page.goto('/manager/clientes/soc-2');
-    await gestionar.tap();
+    await page.route('**/rest/v1/suscripciones**', (r) => json(r, [cuotaDe('sus-2', 'ACTIVA')]));
+    await page.goto('/clientas/soc-2?pestana=pagos&vista=bonos');
     const bonos = page.getByTestId('gestion-bonos');
     await expect(bonos.getByRole('heading', { name: 'Bono o cuota' })).toBeVisible({ timeout: 60_000 });
     for (const ancho of ANCHOS) {
@@ -166,14 +164,14 @@ for (const [accion, ventana] of [['Cambiar de tarifa', 'Cambiar plan'], ['Pausar
     await expect(page.getByRole('tab')).toHaveCount(0);
     // Las dos de todos los días están a la vista; el resto, en una hoja por grupos.
     await bonos.getByRole('button', { name: 'Más opciones' }).tap();
-    const mas = page.getByRole('dialog', { name: 'Más opciones de Mensual ilimitado' });
-    await expect(mas.getByRole('button', { name: 'Dar de baja' })).toBeVisible();
+    const mas = page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: 'Dar de baja' }) });
+    await expect(mas).toBeVisible();
     for (const ancho of ANCHOS) {
       await page.setViewportSize({ width: ancho, height: 844 });
       await cabeDeLado(page, `más opciones a ${ancho}`);
       await page.screenshot({ path: `test-results/capturas-rendimiento/manager-movil/bonos-mas-opciones-${ancho}.png` });
     }
-    await mas.getByRole('button', { name: 'Cerrar' }).tap();
+    await page.keyboard.press('Escape');
     await expect(mas).toBeHidden();
     await bonos.getByRole('button', { name: accion, exact: true }).tap();
     await expect(page.getByRole('dialog', { name: ventana })).toBeVisible({ timeout: 60_000 });
