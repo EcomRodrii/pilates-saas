@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AlertTriangle, CirclePlus, CreditCard, Ellipsis, FileText, Landmark, Plus, Store } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
-import { useRol, puedeVer, puedeVerAuditoriaFinanciera, puedeVerFinanzas } from '@/lib/permisos';
+import { useRol, puedeVerAuditoriaFinanciera, puedeVerCifrasDelNegocio } from '@/lib/permisos';
 import { agruparDeudas } from '@/lib/cobros/deudas';
 import { ResumenCobrosMovil, useResumenCobros } from '@/components/cobros/resumen-cobros';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
@@ -60,8 +60,8 @@ export default function Cobros() {
   const { studio, recibos, suscripciones, dataLoaded, resetDatosPilates } = useStudio();
   const rol = useRol();
   const verHistorial = puedeVerAuditoriaFinanciera(rol);
-  // Las cifras del negocio, en el teléfono, solo a quien las ve en Manager (`lib/gestion/actor-reglas.ts`): recepción cobra sin ellas.
-  const sinCifras = !(puedeVerFinanzas(rol) && puedeVer(rol, '/informes'));
+  // Las cifras del negocio, en el teléfono, solo a quien las ve en Manager: recepción cobra sin ellas.
+  const sinCifras = !puedeVerCifrasDelNegocio(rol);
   const datos = useDatosCobros();
   // Un solo canal de avisos para toda la pantalla, con el error en su color.
   const avisos: AvisosCobros = useMemo(() => ({ ok: toast.show, error: toast.showError }), [toast.show, toast.showError]);
@@ -221,7 +221,7 @@ export default function Cobros() {
           acciones={[
             { texto: 'Abrir la caja', icono: Store, href: '/pos' },
             ...(datos.estudioHaceRemesas ? [{ texto: 'Preparar recibos para el banco', icono: Landmark, alElegir: () => setRemesa(true) }, { texto: 'Remesas y banco', icono: Landmark, alElegir: () => setRemesasBanco(true) }] : []),
-            { texto: 'Cierre del año', icono: FileText, href: '/cierre' },
+            ...(sinCifras ? [] : [{ texto: 'Cierre del año', icono: FileText, href: '/cierre' }]),
           ]}
         />
         {flotante}

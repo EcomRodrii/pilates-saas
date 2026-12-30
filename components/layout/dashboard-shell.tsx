@@ -295,7 +295,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // Quien acaba de crear su estudio llega con el dibujo de la entrada puesto (lib/alta/entrada-panel.ts): se retira cuando
   // debajo ya hay algo que ver, sea el panel, la carga lenta o el rebote al login. En cualquier otra visita no hace nada.
-  const nadaQueVer = loading || (!!session && !estudioTarda && !cuentaSinEstudio && (cargandoDatos || shellNuevoEspera === null || (!!studio && panelMovil === null)));
+  const nadaQueVer = loading || (!!session && !estudioTarda && !cuentaSinEstudio && (cargandoDatos || shellNuevoEspera === null || (estrecho && !!studio && panelMovil === null)));
   const selladaEn = studio?.bienvenidaVistaEn;
   useEffect(() => { if (!nadaQueVer) soltarEntrada(); }, [nadaQueVer, selladaEn]);
 
@@ -471,7 +471,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return <div aria-hidden className="panel-app min-h-dvh bg-background" />;
   }
 
-  const movilNuevo = shellNuevo && panelMovil === true;
+  const movilNuevo = shellNuevo && panelMovil === true && estrecho;
   return (
     <PanelMovilContext value={movilNuevo}>
     <PanelPrivacyProvider>

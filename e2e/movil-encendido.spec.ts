@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar as montarPanel, EQUIPO, STUDIO_ID, STUDIO_ROW, UID } from './panel-sembrado';
-import { montar, type Rol } from './manager-sembrado';
+import { montar as montarPanel, EQUIPO, PLANES, STUDIO_ID, STUDIO_ROW, UID } from './panel-sembrado';
+import { montar, UA_MAC, type Rol } from './manager-sembrado';
 import { interruptoresDe } from '../lib/estudio/interruptores';
 
 // El panel en el teléfono con el interruptor `panelMovil` encendido, como lo verá cualquier estudio.
@@ -52,17 +52,90 @@ test('si el interruptor no contesta bien, sale la forma nueva; con un «no», la
   await expect(antiguo(page)).toContainText('Clientes', { timeout: 60_000 });
 });
 
-test('Membresías: se crea y se edita desde el teléfono', async ({ page }) => {
-  await abrir(page, 'PROPIETARIO', '/productos');
+const CLAVE = `tentare-interruptores:${STUDIO_ID}`;
+const cacheVieja = (page: Page) => page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ d: { panelNuevo: true, shellNuevo: true }, t: Date.now() })), CLAVE);
+
+test('con lo recordado de antes y sin red al preguntar, sale la forma nueva', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/clientas', false);
+  await cacheVieja(page);
+  await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.abort('failed'));
+  await page.goto('/clientas');
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await expect(antiguo(page)).toHaveCount(0);
+});
+
+test.describe('en el ordenador', () => {
+  test.use({ userAgent: UA_MAC, viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
+  test('lo recordado de antes no hace preguntar otra vez, ni trae la forma del teléfono', async ({ page }) => {
+    await montarPanel(page);
+    await cacheVieja(page);
+    let preguntas = 0;
+    await page.route((u) => u.pathname === INTERRUPTORES, async (r) => { preguntas += 1; await r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil: true })); });
+    await page.goto('/clientas');
+    await expect(page.locator('aside[data-panel-menu]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
+    expect(preguntas).toBe(0);
+    await expect(page.locator('[data-panel-movil]')).toHaveCount(0);
+  });
+});
+
+/** Las tarifas como las contesta la base: el alta, 201; la edición, la fila tocada. Se guarda lo que se envió. */
+async function tarifas(page: Page) {
+  const filas: Array<Record<string, unknown>> = PLANES.map((p) => ({ ...p }));
+  const altas: Array<Record<string, unknown>> = [];
+  const cambios: Array<{ id: string; cuerpo: Record<string, unknown> }> = [];
+  await page.route('**/rest/v1/plan_tipos_clase**', (r) => r.fulfill(json([])));
+  await page.route('**/rest/v1/planes_tarifa**', async (r) => {
+    const q = r.request();
+    if (q.method() === 'POST') {
+      const fila = [q.postDataJSON()].flat()[0] as Record<string, unknown>;
+      altas.push(fila); filas.push(fila);
+      return r.fulfill(json([], 201));
+    }
+    if (q.method() === 'PATCH') {
+      const id = decodeURIComponent(q.url().match(/[?&]id=eq\.([^&]+)/)?.[1] ?? '');
+      const cuerpo = q.postDataJSON() as Record<string, unknown>;
+      cambios.push({ id, cuerpo });
+      Object.assign(filas.find((f) => f.id === id) ?? {}, cuerpo);
+      return r.fulfill(json([{ id }]));
+    }
+    return r.fulfill(json(filas));
+  });
+  return { altas, cambios };
+}
+
+test('Membresías: un alta se guarda desde el teléfono y sale en la lista', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/productos', false);
+  const { altas } = await tarifas(page);
+  await page.goto('/productos');
   await page.getByRole('button', { name: 'Crear tarifa' }).tap({ timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Nueva tarifa' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('radio', { name: /Bono de sesiones/ }).tap();
+  await page.getByLabel('Nombre', { exact: false }).first().fill('Bono 4 clases');
+  await page.getByLabel('Precio', { exact: false }).first().fill('40,50');
+  await page.getByLabel('Sesiones que incluye').fill('4');
+  await page.getByRole('button', { name: 'Crear tarifa', exact: true }).last().tap();
 
+  await expect.poll(() => altas.length).toBe(1);
+  expect(altas[0]).toMatchObject({ studio_id: STUDIO_ID, nombre: 'Bono 4 clases', tipo: 'BONO', precio: 40.5, sesiones: 4 });
+  await expect(page.getByTestId('fila-plan-movil').filter({ hasText: 'Bono 4 clases' })).toBeVisible({ timeout: 60_000 });
+});
+
+test('Membresías: un cambio de precio se guarda desde el teléfono, y solo en esa tarifa', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/productos', false);
+  const { altas, cambios } = await tarifas(page);
   await page.goto('/productos');
-  await expect(page.getByTestId('fila-plan-movil').first()).toBeVisible({ timeout: 60_000 });
-  await page.getByRole('button', { name: 'Acciones de Mensual ilimitado' }).tap();
+  await page.getByRole('button', { name: 'Acciones de Mensual ilimitado' }).tap({ timeout: 60_000 });
   await page.getByRole('menuitem', { name: 'Editar' }).tap();
   await expect(page.getByRole('heading', { name: 'Editar tarifa' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText('Mensual ilimitado').first()).toBeVisible();
+  await page.getByLabel('Precio', { exact: false }).first().fill('95,50');
+  await page.getByRole('button', { name: 'Guardar cambios' }).tap();
+
+  await expect.poll(() => cambios.length).toBe(1);
+  expect(cambios[0].id).toBe('pl-mensual');
+  expect(cambios[0].cuerpo).toMatchObject({ nombre: 'Mensual ilimitado', precio: 95.5 });
+  expect(altas).toEqual([]);
+  await expect(page.getByTestId('fila-plan-movil').filter({ hasText: 'Mensual ilimitado' })).toContainText('95,50', { timeout: 60_000 });
 });
 
 test('Membresías: gerencia las ve y no puede crear ni editar', async ({ page }) => {
@@ -84,6 +157,30 @@ test('Cobros: recepción ve quién debe, sin las cifras del negocio', async ({ p
   await expect(page.getByText(/Cobrado en /)).toHaveCount(0);
 });
 
+test('recepción: ni el Inicio, ni las facturas, ni las membresías enseñan totales, ni enlazan a ellos', async ({ page }) => {
+  await abrir(page, 'RECEPCION', '/dashboard');
+  await expect(page.getByTestId('resumen-nuevo')).toBeVisible({ timeout: 60_000 });
+  for (const n of ['Cobrado hoy', 'Este mes']) await expect(page.getByText(n, { exact: true })).toHaveCount(0);
+
+  await page.goto('/cobros?tab=facturas');
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('main h1 button')).toContainText('Facturas', { timeout: 60_000 });
+  await expect(page.getByTestId('facturado-mes')).toHaveCount(0);
+  await expect(page.getByText('Total', { exact: true })).toHaveCount(0);
+
+  await page.goto('/cobros');
+  await page.getByRole('button', { name: 'Más acciones de Cobros' }).tap({ timeout: 60_000 });
+  await expect(page.getByRole('menuitem', { name: 'Abrir la caja' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Cierre del año' })).toHaveCount(0);
+
+  await page.goto('/productos?tab=contratadas');
+  await expect(page.getByTestId('buscar-contratadas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/€ (pendientes de cobro|a cobrar)/)).toHaveCount(0);
+
+  await page.goto('/informes');
+  await expect(page).not.toHaveURL(/\/informes/, { timeout: 60_000 });
+});
+
 test('Cobros: la propietaria sí tiene sus cifras', async ({ page }) => {
   await abrir(page, 'PROPIETARIO', '/cobros');
   await expect(page.getByText(/Cobrado en /).first()).toBeVisible({ timeout: 60_000 });
@@ -92,8 +189,12 @@ test('Cobros: la propietaria sí tiene sus cifras', async ({ page }) => {
 test('navegar y girar el teléfono: la misma forma, sin desbordes', async ({ page }) => {
   await abrir(page, 'PROPIETARIO', '/clientas');
   await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  // Cobros no tiene sitio en la barra nueva: va en «Más», con el resto del menú.
   const barra = page.getByRole('navigation', { name: 'Secciones' });
-  await barra.getByRole('link', { name: 'Cobros' }).tap();
+  await barra.getByRole('link', { name: 'Más' }).tap();
+  await expect(page).toHaveURL(/\/manager\/mas/, { timeout: 60_000 });
+  await page.getByRole('link', { name: 'Cobros', exact: true }).first().tap();
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('main h1').first()).toContainText('Cobros', { timeout: 60_000 });
   for (const talla of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(talla);

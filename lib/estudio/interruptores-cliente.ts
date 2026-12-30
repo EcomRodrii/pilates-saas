@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { authHeader } from '@/lib/api-client';
 import { enTelefono } from '@/lib/gestion/direcciones';
+import { MEDIO_PANEL_MOVIL } from '@/lib/panel/panel-movil';
 import type { Interruptor } from './interruptores';
 
 // Lo que el servidor dice de los interruptores de ESTE estudio, recordado en la
@@ -81,7 +82,8 @@ function preguntar(studioId: string) {
       if (!res.ok) { guardar(studioId, null); return; }
       // Una respuesta que no se entiende es un «no», no un fallo de red.
       const d = (await res.json().catch(() => null)) as unknown;
-      guardar(studioId, d && typeof d === 'object' && !Array.isArray(d) ? (d as Valores) : null);
+      // Una respuesta que no nombra `panelMovil` es un «no»: así solo queda sin él lo recordado de antes de que existiera.
+      guardar(studioId, d && typeof d === 'object' && !Array.isArray(d) ? { panelMovil: false, ...(d as Valores) } : null);
     } finally {
       enCurso.delete(studioId);
       respondidos.add(studioId);
@@ -98,8 +100,9 @@ function useSuscripcion(studioId: string | null | undefined) {
     oyentes.add(alCambiar);
     if (studioId) {
       const g = leerGuardado(studioId);
-      // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar.
-      if (!g || Date.now() - g.t >= VIGENCIA_MS || (!('panelMovil' in g.d) && !respondidos.has(studioId))) preguntar(studioId);
+      // Lo recordado de antes de existir `panelMovil` no dice nada de él: en el teléfono se vuelve a preguntar.
+      const faltaElDelTelefono = !!g && !('panelMovil' in g.d) && !respondidos.has(studioId) && window.matchMedia(MEDIO_PANEL_MOVIL).matches;
+      if (!g || Date.now() - g.t >= VIGENCIA_MS || faltaElDelTelefono) preguntar(studioId);
     }
     return () => { oyentes.delete(alCambiar); };
   }, [studioId]);
@@ -136,8 +139,7 @@ export function useInterruptorConEspera(nombre: Interruptor, studioId: string | 
     // termina sin respuesta manda la nueva, que es la vigente; la de antes solo sale con un «no» del servidor.
     if (nombre === 'panelMovil') {
       if (typeof g?.d.panelMovil === 'boolean') return g.d.panelMovil;
-      if (!respondidos.has(studioId)) return null;
-      return !g;
+      return respondidos.has(studioId) ? true : null;
     }
     if (g) return valorDe(g, nombre);
     if (enSuTelefono(nombre)) return true;
