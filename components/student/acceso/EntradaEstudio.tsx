@@ -93,6 +93,8 @@ export function EntradaEstudio({ children, titular = false }: { children: React.
         .st-entrada .st-entrada-tarjeta{margin:0 12px;padding:22px 20px 18px;border-radius:28px;background:rgba(20,20,20,.8);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);color:#fff;color-scheme:dark;--foreground:#fff;--muted-foreground:rgba(255,255,255,.82);--subtle-foreground:rgba(255,255,255,.66);--card:rgba(255,255,255,.12);--muted:rgba(255,255,255,.1);--border:rgba(255,255,255,.18);--border-strong:rgba(255,255,255,.5);--accent:#fff;--accent-foreground:#141414}
         .st-entrada .st-entrada-tarjeta .input:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.2)}
         .st-entrada .st-entrada-tarjeta .field-error{color:#FFB4AB}
+        /* Con un color de estudio oscuro, el botón principal casi se fundía con la tarjeta: el filo lo dibuja. */
+        .st-entrada .st-entrada-tarjeta .btn--primary{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
         .st-entrada .st-entrada-tarjeta [data-testid="entrar-con-apple"]{background:#fff!important;color:#000!important}
         .st-entrada--titular .st-entrada-logo{max-height:80px}
         .st-entrada--titular .st-entrada-marca > h1:not(.st-entrada-oculto){font-size:20px}
