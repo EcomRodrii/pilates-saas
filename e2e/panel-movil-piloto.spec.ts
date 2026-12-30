@@ -221,25 +221,25 @@ test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bu
   await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
 });
 
-// La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador. Cada postura con su ventana
-// desde el principio: `setViewportSize` a mitad deja al Chromium del CI sin puntero táctil y se comprobaba otra pantalla.
+// La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador. Una prueba por pantalla y la
+// foto lo último: cambiar la ventana o retratar la página entera deja al Chromium del CI sin puntero táctil desde ahí.
 for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
   test.describe(`tableta a ${ancho}`, () => {
     test.use({ userAgent: UA_MAC, viewport: { width: ancho, height: alto }, isMobile: true, hasTouch: true });
-    test('con su menú lateral y sin desbordar', async ({ page, browserName }) => {
-      test.skip(browserName !== 'chromium', 'Una vez basta.');
-      test.setTimeout(240_000);
-      const escrituras = await abrir(page, PILOTO);
-      for (const [nombre, ruta] of PANTALLAS) {
+    for (const [nombre, ruta] of PANTALLAS) {
+      test(`${nombre}: con su menú lateral y sin desbordar`, async ({ page, browserName }) => {
+        test.skip(browserName !== 'chromium', 'Una vez basta.');
+        test.setTimeout(120_000);
+        const escrituras = await abrir(page, PILOTO);
         await ir(page, ruta);
-        await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
-        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), `${nombre}: con el dedo`).toBe(true);
-        await expect.soft(page.locator('[data-titulo-vistas], [data-atras-titulo]'), `${nombre} a ${ancho}`).toHaveCount(0);
-        await expect.soft(page.locator('[data-panel-menu]').first(), `${nombre} a ${ancho}: menú`).toBeVisible();
-        await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
+        await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'con el dedo').toBe(true);
+        await expect(page.locator('[data-titulo-vistas], [data-atras-titulo]')).toHaveCount(0);
+        await expect(page.locator('[data-panel-menu]').first()).toBeVisible();
+        await expect(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
         await retratar(page, `${CAPTURAS}/f1-tableta-${nombre}-${ancho}.png`);
-      }
-      expect(escrituras).toEqual([]);
-    });
+        expect(escrituras).toEqual([]);
+      });
+    }
   });
 }

@@ -155,7 +155,8 @@ test.describe('teléfono', () => {
   });
 });
 
-// Cada postura con su ventana desde el principio: `setViewportSize` a mitad deja al Chromium del CI sin puntero táctil.
+// Una prueba por pantalla y la foto lo último: cambiar la ventana o retratar la página entera deja al Chromium del CI sin
+// puntero táctil desde ahí.
 const PANTALLAS_TABLETA = [
     ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['con-plan', 'productos?tab=contratadas'], ['regalo', 'productos?tab=regalo'], ['caja', 'productos?tab=pos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
     ['mensajeria', 'mensajeria'], ['informes', 'informes'], ['configuracion', 'configuracion'], ['configuracion-reservas', 'configuracion?tab=reservas'],
@@ -164,27 +165,27 @@ for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
   test.describe(`tableta a ${ancho}`, () => {
     test.use({ viewport: { width: ancho, height: alto }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 
-    test('las pantallas del panel enteras, sin desbordar', async ({ page }) => {
-      test.setTimeout(300_000);
-      const escrituras = await abrir(page, 'clientas');
-      for (const [nombre, ruta] of PANTALLAS_TABLETA) {
-        await ir(page, ruta);
-        await expect.soft(page.locator('main h1').first(), nombre).toBeAttached({ timeout: 60_000 });
-        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), `${nombre}: con el dedo`).toBe(true);
-        await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 8_000 });
+    for (const [nombre, ruta] of PANTALLAS_TABLETA) {
+      test(`${nombre}: entera, sin desbordar`, async ({ page }) => {
+        test.setTimeout(120_000);
+        const escrituras = await abrir(page, ruta);
+        await expect(page.locator('main h1').first()).toBeAttached({ timeout: 60_000 });
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'con el dedo').toBe(true);
+        await expect(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 8_000 });
+        if (nombre === 'productos') {
+          // El menú lateral trae el ojo de las cifras, de pie y tumbada.
+          await expect(page.getByRole('button', { name: /Ocultar cifras/ }).filter({ visible: true }).first()).toBeVisible();
+        }
+        if (nombre === 'productos' && ancho === 768) {
+          // De pie, las tarifas van en lista: con su precio y sus acciones a la vista, no cortados por la derecha.
+          const tarifa = page.getByTestId('fila-plan-movil').first();
+          await expect(tarifa).toBeVisible({ timeout: 60_000 });
+          await expect(tarifa.getByRole('button', { name: /^Acciones de/ })).toBeInViewport({ ratio: 1 });
+          await expect(page.getByTestId('fila-plan').first()).toBeHidden();
+        }
         await retratar(page, `${CAPTURAS}/f4-tableta-${nombre}-${ancho}.png`);
-      }
-      // El menú lateral trae el ojo de las cifras, de pie y tumbada.
-      await expect(page.getByRole('button', { name: /Ocultar cifras/ }).filter({ visible: true }).first()).toBeVisible();
-      if (ancho === 768) {
-        // De pie, las tarifas van en lista: con su precio y sus acciones a la vista, no cortados por la derecha.
-        await ir(page, 'productos');
-        const tarifa = page.getByTestId('fila-plan-movil').first();
-        await expect(tarifa).toBeVisible({ timeout: 60_000 });
-        await expect(tarifa.getByRole('button', { name: /^Acciones de/ })).toBeInViewport({ ratio: 1 });
-        await expect(page.getByTestId('fila-plan').first()).toBeHidden();
-      }
-      expect(escrituras).toEqual([]);
-    });
+        expect(escrituras).toEqual([]);
+      });
+    }
   });
 }
