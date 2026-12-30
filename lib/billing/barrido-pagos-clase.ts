@@ -37,7 +37,7 @@ import { liberarCupoMatriculaUnaVez } from './matricula-online.ts';
 import { liberarPlazaPorRef } from '../opening/cupo.ts';
 import { ABANDONO_PI_SEGUNDOS, claveMatriculaDePagoClase } from './cupo-matricula-abandonado.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
-import { avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, cobroDevuelto, origenDeLaEntrega } from './pago-de-clase-sesion.ts';
+import { avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, estadoDelCobro, origenDeLaEntrega, recuperarCobroDevuelto } from './pago-de-clase-sesion.ts';
 
 /** Un PAGADO se reintenta pasado este rato (el webhook está terminando, o murió). */
 export const MINUTOS_REINTENTO_PAGADO = 10;
@@ -148,16 +148,18 @@ export async function barrerPagosDeClase(
       if (accion === 'reservar' && socioEntregado && f.payment_intent_id) {
         const { data: sus } = await admin.from('suscripciones').select('id')
           .eq('id', idsDe(origenDeLaEntrega(f)!).suscripcionId).eq('studio_id', studio.id).maybeSingle();
-        // Devuelto o disputado desde que se cobró: no se reserva nada. Sin poder saberlo, a la siguiente pasada.
-        const devuelto = await cobroDevuelto(stripe, studio.stripe_account_id, f.payment_intent_id);
-        if (devuelto === 'no-se-sabe') await alFinalDeLaCola(admin, studio.id, f.id);
-        else if (devuelto !== 'no') {
-          if (devuelto === 'disputado') {
-            await avisarClaseSinReservarPorDisputa(admin, { studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id });
-          }
-          await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto', (sus?.id as string | undefined) ?? null);
+        // Devuelto o disputado desde que se cobró: no se reserva. Sin poder saberlo, o con la disputa abierta, la
+        // fila sigue viva y vuelve en otra pasada.
+        const cobro = await estadoDelCobro(stripe, studio.stripe_account_id, f.payment_intent_id);
+        if (cobro.tipo === 'disputado') {
+          await avisarClaseSinReservarPorDisputa(admin, { studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id });
         }
-        if (devuelto !== 'no') continue;
+        if (cobro.tipo === 'devuelto' || cobro.tipo === 'perdida') {
+          if (await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto', (sus?.id as string | undefined) ?? null)) {
+            await recuperarCobroDevuelto(admin, stripe, studio.stripe_account_id, studio.id, idsDe(origenDeLaEntrega(f)!).reciboId, cobro);
+          }
+        } else if (cobro.tipo !== 'vivo') await alFinalDeLaCola(admin, studio.id, f.id);
+        if (cobro.tipo !== 'vivo') continue;
         await reservarClasePagada(admin, {
           studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id,
           spotId: f.spot_id, via: 'conciliador', referencia: { paymentIntentId: f.payment_intent_id },
@@ -196,7 +198,37 @@ export async function barrerPagosDeClase(
       });
     }
   }
+  await reintentarReversiones(admin, stripe, studio);
   return { reservados, cancelados };
+}
+
+/** Días en que se insiste en revertir lo comprado con un cobro devuelto. */
+const DIAS_DE_REVERSION = 7;
+
+/**
+ * Cerradas sin reservar y aún sin revertir (la reversión falló, o el reembolso seguía `pending`): la fila sale de
+ * aquí al quedar REEMBOLSADA. Un cobro que sigue vivo no se toca.
+ */
+async function reintentarReversiones(
+  admin: SupabaseClient, stripe: Stripe, studio: { id: string; stripe_account_id: string },
+): Promise<void> {
+  const { data } = await admin.from('pagos_clase').select('id, payment_intent_id, referencia_stripe')
+    .eq('studio_id', studio.id).eq('estado', 'COMPENSADA').eq('motivo', 'PAGADO_SIN_USAR')
+    .gte('actualizado_en', new Date(Date.now() - DIAS_DE_REVERSION * 86_400_000).toISOString())
+    // Las recién cerradas, primero: las que aún tienen el cobro vivo no se quedan con el hueco.
+    .order('actualizado_en', { ascending: false }).limit(100);
+  for (const f of (data ?? []) as Pick<FilaBarrido, 'id' | 'payment_intent_id' | 'referencia_stripe'>[]) {
+    if (!f.payment_intent_id) continue;
+    try {
+      const cobro = await estadoDelCobro(stripe, studio.stripe_account_id, f.payment_intent_id);
+      if (cobro.tipo !== 'devuelto' && cobro.tipo !== 'perdida') continue;
+      await recuperarCobroDevuelto(admin, stripe, studio.stripe_account_id, studio.id, idsDe(origenDeLaEntrega(f)!).reciboId, cobro);
+    } catch (e) {
+      Sentry.captureException(e instanceof Error ? e : new Error('reintentar la reversión de una clase'), {
+        level: 'warning', tags: { area: 'cobros', tipo: 'pago-clase-reversion' }, extra: { studioId: studio.id, pagoClaseId: f.id },
+      });
+    }
+  }
 }
 
 /** Se toca para que pase al final (orden por `actualizado_en`) y no ocupe siempre el mismo hueco del `limit`. */

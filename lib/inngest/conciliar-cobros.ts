@@ -46,7 +46,7 @@ import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
 import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
 import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-pagos-clase.ts';
-import { abrirPagoDeClaseDeSesion, avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, cobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
+import { abrirPagoDeClaseDeSesion, avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, estadoDelCobro, recuperarCobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
@@ -1081,8 +1081,10 @@ async function entregar(
   };
   // La fila del desenlace, ANTES de entregar: si el proceso muere entre entregar y reservar, el barrido de pagos
   // de clase lo retoma. El embebido ya la trae de cuando se abrió el cobro.
-  const pagoClaseId = pi ? pi.metadata?.pagoClaseId ?? null
-    : sesion ? await abrirPagoDeClaseDeSesion(admin, p.studioId, sesion) : null;
+  const registro = !pi && sesion ? await abrirPagoDeClaseDeSesion(admin, p.studioId, sesion) : null;
+  // Sin anotar no se entrega: sin recibo, la sesión vuelve a salir pendiente en la siguiente pasada.
+  if (registro && !registro.ok) return false;
+  const pagoClaseId = registro ? registro.id : pi?.metadata?.pagoClaseId ?? null;
   const entrega = await entregarPlanComprado(admin, compra);
 
   if (!entrega.ok) {
@@ -1150,7 +1152,7 @@ async function entregar(
     try {
       await stripe.paymentIntents.update(
         pi.id,
-        { metadata: { ...pi.metadata, reciboId: entrega.reciboId } },
+        { metadata: { ...pi.metadata, reciboId: entrega.reciboId, ...(entrega.reciboMatriculaId ? { reciboMatriculaId: entrega.reciboMatriculaId } : {}) } },
         { stripeAccount: cuenta },
       );
     } catch { /* el bono ya está entregado; esto es el remate, no el cobro */ }
@@ -1162,7 +1164,10 @@ async function entregar(
     try {
       await stripe.paymentIntents.update(
         sesion.payment_intent,
-        { metadata: { reciboId: entrega.reciboId, origen: 'plan_web', studioId: p.studioId } },
+        { metadata: {
+          reciboId: entrega.reciboId, origen: 'plan_web', studioId: p.studioId,
+          ...(entrega.reciboMatriculaId ? { reciboMatriculaId: entrega.reciboMatriculaId } : {}),
+        } },
         { stripeAccount: cuenta },
       );
     } catch { /* el bono ya está entregado; esto es el remate, no el cobro */ }
@@ -1176,16 +1181,20 @@ async function entregar(
   const pagoId = pi?.id ?? datos.paymentIntentId;
   if (sesionClaseId) {
     try {
-      // El conciliador llega tarde: pudo devolverse entre medias.
-      const devuelto = pagoId ? await cobroDevuelto(stripe, cuenta, pagoId) : 'no';
-      if (devuelto === 'disputado' && pagoId) {
+      // El conciliador llega tarde: pudo devolverse o disputarse entre medias.
+      const cobro = pagoId ? await estadoDelCobro(stripe, cuenta, pagoId) : { tipo: 'vivo' as const };
+      if (cobro.tipo === 'disputado' && pagoId) {
         await avisarClaseSinReservarPorDisputa(admin, { studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId });
       }
-      if ((devuelto === 'si' || devuelto === 'disputado') && pagoClaseId) {
-        await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto', entrega.suscripcionId);
+      if (cobro.tipo === 'devuelto' || cobro.tipo === 'perdida') {
+        // Primero la fila: la reversión solo actúa sobre COMPENSADA. Si algo falla, el barrido lo retoma.
+        if (!pagoClaseId || await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto', entrega.suscripcionId)) {
+          await recuperarCobroDevuelto(admin, stripe, cuenta, p.studioId, entrega.reciboId, cobro);
+        }
       }
       // Sin poder saberlo y con fila, se deja al barrido; sin fila no habría otra ocasión.
-      if (devuelto === 'no' || (devuelto === 'no-se-sabe' && !pagoClaseId)) {
+      // Con disputa abierta la fila queda viva: ganada, se reserva; perdida, se revierte.
+      if (cobro.tipo === 'vivo' || (cobro.tipo === 'no-se-sabe' && !pagoClaseId)) {
         await reservarClasePagada(admin, {
           studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId,
           // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.

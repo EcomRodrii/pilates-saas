@@ -412,6 +412,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, duplicate: true });
   }
 
+  // La compra de una clase se anota ANTES de responder: después ya no hay reintento de Stripe, y sin fila una
+  // caída entre entregar y reservar dejaría el cobro sin clase. Si no se puede, 500 (dentro de `after()` no llega).
+  if (adminDedup && !await anotarPagoDeClaseAntesDeResponder(adminDedup, event)) {
+    if (event.account) await guardarCuentaStripeWebhook(adminDedup, claveEvento, event.account);
+    await fallarWebhookEvent(adminDedup, claveEvento);
+    return NextResponse.json({ error: 'Fallo al anotar el pago de la clase' }, { status: 500 });
+  }
+
   // ⚠️ **Se responde 200 ANTES de procesar, y no es una optimización: es el
   // arreglo de un fallo medido.** Este handler encadena varias llamadas a la
   // API de Stripe antes de contestar, y a Stripe se le agotaba la espera:
@@ -460,6 +468,26 @@ export async function POST(req: NextRequest) {
     }
   });
   return NextResponse.json({ received: true });
+}
+
+/** `false`: es el pago de una clase y no ha quedado anotado (ni se sabe de qué estudio es, o la base falla). */
+async function anotarPagoDeClaseAntesDeResponder(admin: AdminClient, event: Stripe.Event): Promise<boolean> {
+  if (event.type !== 'checkout.session.completed') return true;
+  const session = event.data.object as Stripe.Checkout.Session;
+  const studioId = session.metadata?.studioId;
+  if (!session.metadata?.sesionId || !studioId) return true;
+  try {
+    const studioDeCuenta = await studioDeCuentaConnect(admin, event.account);
+    if (!studioDeCuenta) return false;
+    // Metadata que no es de quien firma: no se escribe nada; lo rechaza y lo cuenta `procesarEvento`.
+    if (!tenantAutorizado(studioDeCuenta, studioId)) return true;
+    return (await abrirPagoDeClaseDeSesion(admin, studioId, session)).ok;
+  } catch (e) {
+    Sentry.captureException(e instanceof Error ? e : new Error('anotar el pago de clase'), {
+      level: 'error', tags: { area: 'cobros', tipo: 'pago-clase-sin-registro' }, extra: { studioId, sessionId: session.id },
+    });
+    return false;
+  }
 }
 
 // Los manejadores de reembolso/disputa necesitan el PaymentIntent porque la
@@ -809,8 +837,10 @@ async function procesarEvento(
         const { entregarPlanComprado } = await import('@/lib/billing/entregar-plan-comprado');
         const esInvitada = !socioId;
         // La fila del desenlace de la clase, antes de entregar (mismo id que usa el conciliador).
-        const pagoClaseId = session.metadata?.sesionId
-          ? await abrirPagoDeClaseDeSesion(admin, studioId, session) : null;
+        // Ya anotada antes de responder; el reproceso no pasa por ahí. Sin fila no se entrega: queda `fallido`.
+        const registro = await abrirPagoDeClaseDeSesion(admin, studioId, session);
+        if (!registro.ok) return NextResponse.json({ error: 'Fallo al anotar el pago de la clase' }, { status: 500 });
+        const pagoClaseId = registro.id;
         const entrega = await entregarPlanComprado(admin, {
           sessionId: session.id,
           studioId,
