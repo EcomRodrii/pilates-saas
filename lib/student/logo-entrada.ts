@@ -1,6 +1,3 @@
-/** A partir de este ancho/alto el logo ya lleva el nombre escrito: no se repite debajo. */
-export const PROPORCION_CON_NOMBRE = 2;
-
 /**
  * ¿Es un trazo negro o gris oscuro sobre transparente? Sobre la foto no se leería: se pinta en blanco. Un logo de
  * color, claro o con fondo propio no se toca. `rgba` son los píxeles de una miniatura del logo.
