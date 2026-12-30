@@ -5,14 +5,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { CONSERVACION_ACTIVA, filtrarConservacion } from './conservacion-acceso.ts';
 import { accionConservacion, accionInterna } from './conservacion-servidor.ts';
 
-function base(bloqueos: { fila_id: string; clase: string; roles: string[] }[] = [], error: string | null = null, excepciones: { id: string }[] = []) {
+function base(bloqueos: { fila_id: string; clase: string; roles: string[] }[] = [], error: string | null = null, cubierta: string | null = null) {
   const llamadas: [string, Record<string, unknown>][] = [];
-  const consulta = { select: () => consulta, eq: () => consulta, is: () => consulta, not: () => consulta, gte: () => consulta,
-    limit: async () => ({ data: excepciones, error: null }),
+  const consulta = { select: () => consulta, eq: () => consulta, is: () => consulta,
     in: async () => (error ? { data: null, error: { message: error } } : { data: bloqueos, error: null }) };
   const admin = {
     from: () => { llamadas.push(['from', {}]); return consulta; },
-    rpc: async (n: string, a: Record<string, unknown>) => { llamadas.push([n, a]); return error ? { data: null, error: { message: error } } : { data: 1, error: null }; },
+    rpc: async (n: string, a: Record<string, unknown>) => {
+      llamadas.push([n, a]);
+      if (error) return { data: null, error: { message: error } };
+      return { data: n === 'excepcion_terceros_vigente' ? cubierta : 1, error: null };
+    },
   };
   return { admin: admin as unknown as SupabaseClient, llamadas };
 }
@@ -73,8 +76,8 @@ test('no se cierra sin justificación, con otro rol ni sin que los terceros lo c
   for (const verificar of [undefined, async () => false, async () => { throw new Error('Stripe'); }]) {
     const b = base();
     assert.equal((await accionConservacion(b.admin, PROPIETARIA, cuerpo, true, verificar)).status, 409);
-    // Solo se lee si hay excepción: no se llama a la base para cerrar nada.
-    assert.deepEqual(b.llamadas.map(([n]) => n), ['from']);
+    // Solo se pregunta si hay excepción: no se llama a la base para cerrar nada.
+    assert.deepEqual(b.llamadas.map(([n]) => n), ['excepcion_terceros_vigente']);
   }
   for (const rol of ['RECEPCION', 'MANAGER', 'INSTRUCTOR']) {
     const b = base();
@@ -135,7 +138,7 @@ test('excepción de un tercero: con motivo de lista y detalle; solo sin acceso a
   const noConfirma = async () => { preguntas += 1; return false; };
   assert.equal((await accionConservacion(base().admin, PROPIETARIA, cerrar, true, noConfirma)).status, 409);
   assert.equal(preguntas, 1);
-  const exceptuada = base([], null, [{ id: 'e' }]);
+  const exceptuada = base([], null, '2026-12-01T00:00:00Z');
   assert.equal((await accionConservacion(exceptuada.admin, PROPIETARIA, cerrar, true, noConfirma)).status, 200);
   assert.equal(preguntas, 1);
   assert.equal(exceptuada.llamadas.at(-1)?.[0], 'registrar_cierre_solicitud');

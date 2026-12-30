@@ -25,7 +25,7 @@ test('la factura de una clienta suprimida: solo contabilidad de su estudio, y la
     });
     assert.ok(!r.error, r.error?.message);
     const f = await admin.from('facturas').insert({
-      id: factura, studio_id: a.studioId, recibo_id: recibo, numero_completo: 'A-CONSERV-1', fecha_emision: '2026-01-10',
+      tipo: 'F2', id: factura, studio_id: a.studioId, recibo_id: recibo, numero_completo: 'A-CONSERV-1', fecha_emision: '2026-01-10',
       receptor_nombre: 'RLS Test', base_imponible: 12.4, cuota_iva: 2.6, total: 15,
     });
     assert.ok(!f.error, f.error?.message);

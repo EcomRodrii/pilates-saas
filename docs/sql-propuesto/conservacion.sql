@@ -147,14 +147,15 @@ create trigger trg_conservacion_politica_fija before update on public.conservaci
 -- ── Excepción documentada de un tercero que no se puede dar por verificado ──
 -- Un tercero pendiente mantiene la solicitud abierta. Solo la cierra un resultado o esta excepción: la pide la
 -- propietaria, la base anota QUÉ pendientes cubre (no los declara nadie), tiene fecha de revisión y la aprueba OTRA
--- persona (equipo de Tentare). Un pendiente que aparezca después no queda cubierto.
+-- persona (equipo de Tentare). Cubre cada pendiente por tercero, referencia y motivo: uno que aparezca o cambie
+-- después no queda cubierto.
 create table public.conservacion_excepciones_terceros (
   id uuid primary key default gen_random_uuid(),
   studio_id text not null,
   solicitud_id text not null,
   motivo text not null check (motivo in ('no_verificable', 'sin_acceso_a_cuenta', 'sin_respuesta')),
   detalle text not null check (length(btrim(detalle)) between 30 and 600),
-  refs text[] not null check (cardinality(refs) > 0),
+  cubiertos jsonb not null check (jsonb_typeof(cubiertos) = 'array' and cubiertos <> '[]'::jsonb),
   revisar_el date not null,
   propuesta_por uuid not null,
   propuesta_en timestamptz not null default now(),
@@ -174,7 +175,7 @@ create function public.proponer_excepcion_terceros(p_studio_id text, p_solicitud
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   v_socio text;
-  v_refs text[];
+  v_cubiertos jsonb;
   v_id uuid;
 begin
   if not exists (select 1 from public.studios s where s.id = p_studio_id and s.owner_auth_user_id = p_actor) then
@@ -183,14 +184,15 @@ begin
   select d.socio_id into v_socio from public.solicitudes_derechos d
    where d.id = p_solicitud_id and d.studio_id = p_studio_id and d.tipo = 'supresion';
   if not found then raise exception 'NO_ENCONTRADA' using errcode = 'P0001'; end if;
-  select array_agg(p.v ->> 'ref') into v_refs from public.supresiones sp, jsonb_array_elements(sp.terceros_pendientes) as p(v)
+  select jsonb_agg(jsonb_build_object('tercero', p.v ->> 'tercero', 'ref', p.v ->> 'ref', 'motivo', p.v ->> 'motivo'))
+    into v_cubiertos from public.supresiones sp, jsonb_array_elements(sp.terceros_pendientes) as p(v)
    where sp.studio_id = p_studio_id and sp.socio_id = v_socio and sp.terceros_revisados_en is not null;
-  if v_refs is null then raise exception 'SIN_PENDIENTES' using errcode = 'P0001'; end if;
+  if v_cubiertos is null then raise exception 'SIN_PENDIENTES' using errcode = 'P0001'; end if;
   if p_revisar_el is null or p_revisar_el <= (now() at time zone 'Europe/Madrid')::date then
     raise exception 'SIN_EVIDENCIA' using errcode = 'P0001';
   end if;
-  insert into public.conservacion_excepciones_terceros (studio_id, solicitud_id, motivo, detalle, refs, revisar_el, propuesta_por)
-  values (p_studio_id, p_solicitud_id, p_motivo, btrim(p_detalle), v_refs, p_revisar_el, p_actor) returning id into v_id;
+  insert into public.conservacion_excepciones_terceros (studio_id, solicitud_id, motivo, detalle, cubiertos, revisar_el, propuesta_por)
+  values (p_studio_id, p_solicitud_id, p_motivo, btrim(p_detalle), v_cubiertos, p_revisar_el, p_actor) returning id into v_id;
   return v_id;
 end $$;
 revoke all on function public.proponer_excepcion_terceros(text, text, uuid, text, text, date) from public, anon, authenticated;
@@ -206,6 +208,32 @@ begin
 end $$;
 revoke all on function public.aprobar_excepcion_terceros(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.aprobar_excepcion_terceros(uuid, uuid) to service_role;
+
+-- Desde cuándo está cubierto TODO lo que sigue pendiente; null si no lo está o no queda nada pendiente. Con
+-- `p_solo_sin_acceso`, además alguna de las que cubren es por no tener acceso a la cuenta: es lo único que permite a
+-- la ruta no volver a preguntar a Stripe.
+create function public.excepcion_terceros_vigente(p_studio_id text, p_solicitud_id text, p_solo_sin_acceso boolean)
+returns timestamptz language sql stable security definer set search_path = '' as $$
+  with pendientes as (
+    select p.v from public.solicitudes_derechos d
+      join public.supresiones sp on sp.studio_id = d.studio_id and sp.socio_id = d.socio_id,
+      jsonb_array_elements(sp.terceros_pendientes) as p(v)
+     where d.studio_id = p_studio_id and d.id = p_solicitud_id and sp.terceros_revisados_en is not null
+  ), cubren as (
+    select e.aprobada_en, e.motivo, c.v from public.conservacion_excepciones_terceros e, jsonb_array_elements(e.cubiertos) as c(v)
+     where e.studio_id = p_studio_id and e.solicitud_id = p_solicitud_id and e.aprobada_por is not null
+       and e.revisar_el >= (now() at time zone 'Europe/Madrid')::date
+  ), casados as (
+    select p.v, k.aprobada_en, k.motivo from pendientes p left join cubren k
+      on k.v ->> 'tercero' = p.v ->> 'tercero' and k.v ->> 'ref' = p.v ->> 'ref' and k.v ->> 'motivo' = p.v ->> 'motivo'
+  )
+  select case when count(*) > 0 and bool_and(aprobada_en is not null)
+                and (not p_solo_sin_acceso or bool_or(motivo = 'sin_acceso_a_cuenta'))
+              then max(aprobada_en) end
+    from casados;
+$$;
+revoke all on function public.excepcion_terceros_vigente(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.excepcion_terceros_vigente(text, text, boolean) to service_role;
 
 -- Registrar el cierre de una solicitud ya resuelta. La fecha y la referencia de la respuesta final son una
 -- DECLARACIÓN de la propietaria (la base no prueba el envío): nunca se sustituyen por `now()`. Una vez por solicitud.
@@ -234,14 +262,8 @@ begin
     v_terceros := v_sup.terceros_verificados_en;
   else
     -- Cada pendiente de AHORA tiene que estar cubierto por una excepción aprobada y sin vencer.
-    select max(e.aprobada_en) into v_terceros from public.conservacion_excepciones_terceros e
-     where e.studio_id = p_studio_id and e.solicitud_id = v.id and e.aprobada_por is not null
-       and e.revisar_el >= (now() at time zone 'Europe/Madrid')::date;
-    if v_terceros is null or v_sup.terceros_revisados_en is null or exists (
-         select 1 from jsonb_array_elements(v_sup.terceros_pendientes) as p(v)
-          where not exists (select 1 from public.conservacion_excepciones_terceros e
-                 where e.studio_id = p_studio_id and e.solicitud_id = v.id and e.aprobada_por is not null
-                   and e.revisar_el >= (now() at time zone 'Europe/Madrid')::date and (p.v ->> 'ref') = any (e.refs))) then
+    v_terceros := public.excepcion_terceros_vigente(p_studio_id, v.id, false);
+    if v_terceros is null then
       raise exception 'TERCEROS_PENDIENTES' using errcode = 'P0001';
     end if;
   end if;
@@ -623,7 +645,7 @@ returns jsonb language sql security definer set search_path = '' as $$
        'sin_referencia', s.stripe_customer_id is null and s.stripe_subscription_id is null) order by s.recibida)
        from public.conservacion_solicitudes_saas s where s.cierre_efectivo is null), '[]'::jsonb),
     'excepciones', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'studio_id', e.studio_id, 'motivo', e.motivo,
-       'detalle', e.detalle, 'refs', cardinality(e.refs), 'revisar_el', e.revisar_el) order by e.propuesta_en)
+       'detalle', e.detalle, 'cubiertos', e.cubiertos, 'revisar_el', e.revisar_el) order by e.propuesta_en)
        from public.conservacion_excepciones_terceros e where e.aprobada_por is null), '[]'::jsonb),
     'autorizaciones', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'studio_id', a.studio_id, 'tipo', a.tipo,
        'finalidad', a.finalidad, 'organismo', a.organismo, 'expediente', a.expediente, 'tabla', a.tabla, 'filas', cardinality(a.filas)) order by a.solicitada_en)
@@ -658,7 +680,7 @@ commit;
 --   registrar_alta_saas, panel_conservacion_interno, accesos_bloqueados;
 --   drop table public.conservacion_bloqueos, public.conservacion_accesos, public.conservacion_autorizaciones;
 -- drop function public.registrar_segregacion_solicitud(text, text, uuid);
--- drop function public.proponer_excepcion_terceros(text, text, uuid, text, text, date), public.aprobar_excepcion_terceros(uuid, uuid);
+-- drop function public.proponer_excepcion_terceros(text, text, uuid, text, text, date), public.aprobar_excepcion_terceros(uuid, uuid), public.excepcion_terceros_vigente(text, text, boolean);
 -- drop table public.conservacion_excepciones_terceros;
 -- drop function public.registrar_cierre_saas(uuid, uuid);
 -- drop table public.conservacion_solicitudes_saas;

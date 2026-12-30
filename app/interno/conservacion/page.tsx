@@ -10,7 +10,7 @@ import { CONSERVACION_ACTIVA } from '@/lib/socios/conservacion-acceso';
 interface Solicitud { id: string; studio_id: string; recibida: string; propuesta: boolean; nota: string | null; stripe_resultado: string | null; stripe_detalle: string | null; sin_referencia: boolean }
 interface Autorizacion { id: string; studio_id: string; tipo: string; finalidad: string | null; organismo: string | null; expediente: string; tabla: string; filas: number }
 
-interface Excepcion { id: string; studio_id: string; motivo: string; detalle: string; refs: number; revisar_el: string }
+interface Excepcion { id: string; studio_id: string; motivo: string; detalle: string; cubiertos: { tercero: string; ref: string; motivo: string }[]; revisar_el: string }
 
 const PASOS = [['supresiones', 'Supresiones'], ['retenciones', 'Retenciones'], ['terceros', 'Terceros'], ['respuesta', 'Respuesta final']] as const;
 
@@ -77,7 +77,12 @@ export default function PaginaConservacion() {
         {excepciones.length === 0 && <p className="text-muted-foreground">Ninguna.</p>}
         {excepciones.map((e) => (
           <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
-            <span>{e.studio_id} · {e.motivo} · {e.refs} pendientes · revisar el {e.revisar_el} · {e.detalle}</span>
+            <div className="space-y-1">
+              <p>{e.studio_id} · {e.motivo} · revisar el {e.revisar_el} · {e.detalle}</p>
+              <ul className="text-muted-foreground">
+                {e.cubiertos.map((c, i) => <li key={i}>{c.tercero} · {c.ref || 'sin referencia'} · {c.motivo}</li>)}
+              </ul>
+            </div>
             <Button disabled={ocupado} onClick={() => void enviar({ accion: 'aprobar-excepcion', excepcionId: e.id })}>Aprobar</Button>
           </div>
         ))}

@@ -99,14 +99,13 @@ export async function accionConservacion(
 }
 
 /**
- * Sin acceso a una cuenta del estudio, Stripe no puede confirmar nada: solo entonces, y con la excepción aprobada y sin
- * vencer, se deja de preguntar. La base sigue exigiendo que cubra cada pendiente. Ante un fallo, se pregunta.
+ * Sin acceso a una cuenta del estudio, Stripe no puede confirmar nada: solo entonces, con lo que sigue pendiente
+ * cubierto por una excepción aprobada de ese motivo, se deja de preguntar. Lo decide la base; ante un fallo, se pregunta.
  */
 async function sinAccesoExceptuado(admin: SupabaseClient, studioId: string, solicitudId: string): Promise<boolean> {
-  const { data, error } = await admin.from('conservacion_excepciones_terceros').select('id')
-    .eq('studio_id', studioId).eq('solicitud_id', solicitudId).eq('motivo', 'sin_acceso_a_cuenta')
-    .not('aprobada_por', 'is', null).gte('revisar_el', new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })).limit(1);
-  return !error && !!data?.length;
+  const { data, error } = await admin.rpc('excepcion_terceros_vigente',
+    { p_studio_id: studioId, p_solicitud_id: solicitudId, p_solo_sin_acceso: true });
+  return !error && !!data;
 }
 
 /**

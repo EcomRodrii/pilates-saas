@@ -21,6 +21,7 @@ begin
     assert not has_table_privilege(r, 'public.conservacion_solicitudes_saas', 'select, insert, update, delete'), r;
     assert not has_table_privilege(r, 'public.conservacion_excepciones_terceros', 'select, insert, update, delete'), r;
     assert not has_function_privilege(r, 'public.aprobar_excepcion_terceros(uuid,uuid)', 'execute'), r;
+    assert not has_function_privilege(r, 'public.excepcion_terceros_vigente(text,text,boolean)', 'execute'), r;
   end loop;
   assert not has_table_privilege('service_role', 'public.conservacion_accesos', 'insert, update, delete');
   assert not has_table_privilege('service_role', 'public.conservacion_autorizaciones', 'insert, update, delete');

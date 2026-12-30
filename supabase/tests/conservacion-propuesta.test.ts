@@ -27,7 +27,7 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       { ...fila, id: pendiente, estado: 'PENDIENTE' },
     ])).error);
     assert.ifError((await admin.from('facturas').insert({
-      id: factura, studio_id: a.studioId, recibo_id: cobrado, numero_completo: `A-${sello}`, fecha_emision: '2026-01-10',
+      id: factura, tipo: 'F2', studio_id: a.studioId, recibo_id: cobrado, numero_completo: `A-${sello}`, fecha_emision: '2026-01-10',
       receptor_nombre: 'RLS Test', base_imponible: 12.4, cuota_iva: 2.6, total: 15,
     })).error);
     assert.ifError((await admin.rpc('anonimizar_socio', { p_studio_id: a.studioId, p_socio_id: socio, p_ejecutada_por: null, p_origen: 'panel' })).error);
@@ -120,7 +120,7 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       await tx`insert into public.solicitudes_derechos (id, studio_id, socio_id, tipo, estado, solicitada_en, plazo_hasta)
                values (${otra}, ${a.studioId}, ${socio}, 'supresion', 'pendiente', now(), now() + interval '30 days')`;
       await tx`update public.supresiones set terceros_verificados_en = null, terceros_revisados_en = now(),
-               terceros_pendientes = '[{"ref":"sin-verificar:historico"}]'::jsonb where studio_id = ${a.studioId} and socio_id = ${socio}`;
+               terceros_pendientes = '[{"tercero":"stripe_customer","ref":"sin-verificar:historico","motivo":"Sin comprobar"}]'::jsonb where studio_id = ${a.studioId} and socio_id = ${socio}`;
       const resolver = (actor: string | null, nota: string | null) => async (x: typeof tx) => {
         await x.unsafe('set local role service_role');
         await x`update public.solicitudes_derechos set estado = 'resuelta', resuelta_en = now(), resuelta_por = ${actor}, nota = ${nota} where id = ${otra}`;
@@ -144,9 +144,19 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       await rechaza(cerrarOtra, /TERCEROS_PENDIENTES/);
       await rechaza((x) => x`select public.aprobar_excepcion_terceros(${excepcion}, ${a.authUserId}::uuid)`, /SOLO_EQUIPO/);
       await tx`select public.aprobar_excepcion_terceros(${excepcion}, ${t1}::uuid)`;
+      const vigente = async (soloSinAcceso: boolean) =>
+        (await tx`select public.excepcion_terceros_vigente(${a.studioId}, ${otra}, ${soloSinAcceso}) as en`)[0].en;
+      assert.ok(await vigente(false));
+      assert.equal(await vigente(true), null, 'no verificable no dispensa de preguntar a Stripe');
+      // Misma referencia con otro motivo: es otro pendiente.
+      await rechaza(async (x) => {
+        await x`update public.supresiones set terceros_pendientes = '[{"ref":"sin-verificar:historico","motivo":"otro"}]'::jsonb
+                where studio_id = ${a.studioId} and socio_id = ${socio}`;
+        await cerrarOtra(x);
+      }, /TERCEROS_PENDIENTES/);
       // Un pendiente que aparece después no queda cubierto.
       await rechaza(async (x) => {
-        await x`update public.supresiones set terceros_pendientes = terceros_pendientes || '[{"ref":"sin-verificar:correo"}]'::jsonb
+        await x`update public.supresiones set terceros_pendientes = terceros_pendientes || '[{"tercero":"stripe_customer","ref":"","motivo":"Nuevo"}]'::jsonb
                 where studio_id = ${a.studioId} and socio_id = ${socio}`;
         await cerrarOtra(x);
       }, /TERCEROS_PENDIENTES/);
