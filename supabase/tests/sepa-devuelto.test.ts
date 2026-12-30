@@ -22,6 +22,8 @@ const parchear = (recurso: object, metodos: Record<string, unknown>) => Object.a
 const sufijo = `${process.pid}-${Date.now()}`;
 const CLIENTE = `cus_sepa_${sufijo}`;
 parchear(molde.charges, { retrieve: async () => ({ customer: CLIENTE, payment_method_details: { type: 'sepa_debit' } }) });
+// La rama de packs mira también el pago de toda disputa perdida: aquí no es un pack.
+parchear(molde.paymentIntents, { retrieve: async () => ({ metadata: {} }) });
 parchear(molde.invoicePayments, { list: async () => ({ data: [{ invoice: `in_sepa_${sufijo}` }] }) });
 
 // El correo: se anota y no sale. El resto de `fetch` (Supabase local) pasa tal cual.
