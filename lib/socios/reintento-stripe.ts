@@ -10,7 +10,9 @@ export const REINTENTO_SUPRESION_ACTIVO = false;
 
 export type ResultadoReintento =
   | 'borrado' | 'borraria' | 'ya_borrado'
-  | 'cobro_vivo' | 'revision_manual' | 'sin_acceso' | 'sin_confirmar' | 'error';
+  | 'cobro_vivo' | 'revision_manual' | 'sin_acceso' | 'sin_confirmar' | 'error'
+  /** Se pidió el borrado y no se sabe cómo acabó: puede estar borrado. */
+  | 'incierto';
 
 export interface ClienteLeido { borrado: boolean; socioId: string | null; studioId: string | null }
 
@@ -52,6 +54,7 @@ async function tratar(deps: DepsReintento, p: TerceroPendiente, studioId: string
   // Solo cuentas del propio estudio; una anotada que ya no lo es no se usa.
   const donde = p.cuenta ? cuentas.filter((c) => c === p.cuenta) : cuentas;
   if (!donde.length) return linea('sin_acceso');
+  let pedido = false;
   try {
     if (await deps.enOtraFicha(p.ref, socioId)) return linea('revision_manual');
     let inaccesible = false;
@@ -66,13 +69,22 @@ async function tratar(deps: DepsReintento, p: TerceroPendiente, studioId: string
       if (c.socioId !== socioId || c.studioId !== studioId) return linea('revision_manual', cuenta);
       if (await deps.clienteConCobrosVivos(p.ref, cuenta)) return linea('cobro_vivo', cuenta);
       if (!ejecutar) return linea('borraria', cuenta);
+      // Justo antes de borrar se vuelve a mirar todo: la ficha, la cuenta, la identidad y los cobros.
+      const s = await deps.leer();
+      if (!s?.fichaBorrada || !s.cuentas.includes(cuenta)) return linea('revision_manual', cuenta);
+      if (await deps.enOtraFicha(p.ref, socioId)) return linea('revision_manual', cuenta);
+      const ahora = await deps.cliente(p.ref, cuenta);
+      if (ahora.borrado) return linea('ya_borrado', cuenta);
+      if (ahora.socioId !== socioId || ahora.studioId !== studioId) return linea('revision_manual', cuenta);
+      if (await deps.tieneCobrosVivos(studioId, socioId) || await deps.clienteConCobrosVivos(p.ref, cuenta)) return linea('cobro_vivo', cuenta);
+      pedido = true;
       await deps.borrar(p.ref, cuenta);
       // Solo cuenta como borrado si Stripe lo afirma al volver a preguntar.
       return linea((await deps.cliente(p.ref, cuenta)).borrado ? 'borrado' : 'sin_confirmar', cuenta);
     }
     return linea(inaccesible ? 'sin_acceso' : 'sin_confirmar');
   } catch {
-    return linea('error');
+    return linea(pedido ? 'incierto' : 'error');
   }
 }
 
@@ -86,13 +98,19 @@ export async function reintentarSupresionStripe(deps: DepsReintento, ejecutar: b
 
   const vivos = await deps.tieneCobrosVivos(s.studioId, s.socioId);
   const lineas: LineaReintento[] = [];
+  // Cuenta anotada + cliente: el mismo identificador en otra cuenta es otro pendiente.
+  const clave = (p: TerceroPendiente) => `${p.cuenta ?? ''}|${p.ref}`;
+  const hechos = new Set<string>();
   for (const p of candidatos) {
-    lineas.push(vivos ? { ref: p.ref, cuenta: p.cuenta ?? null, resultado: 'cobro_vivo' }
-      : await tratar(deps, p, s.studioId, s.socioId, s.cuentas, ejecutar));
+    const l: LineaReintento = vivos ? { ref: p.ref, cuenta: p.cuenta ?? null, resultado: 'cobro_vivo' }
+      : await tratar(deps, p, s.studioId, s.socioId, s.cuentas, ejecutar);
+    lineas.push(l);
+    if (l.resultado === 'borrado' || l.resultado === 'ya_borrado') hechos.add(clave(p));
   }
 
-  const hechos = new Set(lineas.filter((l) => l.resultado === 'borrado' || l.resultado === 'ya_borrado').map((l) => l.ref));
   if (!ejecutar || !hechos.size) return { valida: true, ejecutado: ejecutar, guardado: false, lineas };
-  const despues = s.pendientes.filter((p) => !(reintentable(p) && hechos.has(p.ref)));
-  return { valida: true, ejecutado: true, guardado: await deps.guardar(s.pendientes, despues), lineas };
+  const despues = s.pendientes.filter((p) => !(reintentable(p) && hechos.has(clave(p))));
+  // Si guardar falla, lo hecho en Stripe no se pierde de vista: las líneas salen igual, con `guardado: false`.
+  const guardado = await deps.guardar(s.pendientes, despues).catch(() => false);
+  return { valida: true, ejecutado: true, guardado, lineas };
 }

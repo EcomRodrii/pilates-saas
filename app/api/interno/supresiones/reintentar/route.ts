@@ -29,15 +29,22 @@ export async function POST(req: NextRequest) {
 
   const db = admin as unknown as SupabaseClient;
   const stripe = new Stripe(clave, { apiVersion: '2026-06-24.dahlia' });
+  const rastro = { actor: g.admin, objetivoTipo: 'supresion', objetivoId: id };
+  // Antes de borrar queda constancia del intento, aunque la petición se corte a medias.
+  if (ejecutar) await registrar(db, req, { ...rastro, accion: 'supresion.stripe.iniciada', resumen: 'Borrado en Stripe pedido' });
   let resultado;
   try {
     resultado = await reintentarSupresionStripe(depsReintento(db, stripe, id), ejecutar);
   } catch {
-    return NextResponse.json({ error: 'No se pudo comprobar. No se ha borrado nada.' }, { status: 500 });
+    const error = ejecutar
+      ? 'Resultado incierto: el cliente puede haberse borrado. Repite el ensayo y compruébalo en Stripe antes de cerrar.'
+      : 'No se pudo comprobar. El ensayo no borra ni escribe.';
+    await registrar(db, req, { ...rastro, accion: ejecutar ? 'supresion.stripe.incierta' : 'supresion.stripe.ensayo_fallido', resumen: error });
+    return NextResponse.json({ error, incierto: ejecutar }, { status: 500 });
   }
   await registrar(db, req, {
-    actor: g.admin, accion: ejecutar ? 'supresion.stripe.reintentada' : 'supresion.stripe.ensayada',
-    objetivoTipo: 'supresion', objetivoId: id,
+    ...rastro, accion: !ejecutar ? 'supresion.stripe.ensayada'
+      : resultado.valida && resultado.lineas.some((l) => l.resultado === 'incierto') ? 'supresion.stripe.incierta' : 'supresion.stripe.reintentada',
     resumen: resultado.valida ? resultado.lineas.map((l) => l.resultado).join(', ') : resultado.motivo,
     despues: resultado,
   });

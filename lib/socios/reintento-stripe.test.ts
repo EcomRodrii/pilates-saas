@@ -97,3 +97,40 @@ test('solo solicitudes válidas', async () => {
     assert.equal(estado.llamadasBorrar, 0);
   }
 });
+
+test('pedido el borrado, un fallo posterior es incierto y no se da por hecho', async () => {
+  const red = () => { throw new Error('red'); };
+  for (const cambios of [{ borrar: async () => red() }, (() => {
+    let borrado = false;
+    return { borrar: async () => { borrado = true; }, cliente: async () => (borrado ? red() : { borrado: false, socioId: 'u', studioId: 's' }) };
+  })()] as Partial<DepsReintento>[]) {
+    const { deps, estado } = mundo(cambios);
+    assert.deepEqual(await resultados(deps), ['incierto']);
+    assert.equal(estado.guardados, 0);
+  }
+  const { deps } = mundo({ guardar: async () => red() });
+  const r = await reintentarSupresionStripe(deps, true);
+  assert.ok(r.valida && !r.guardado && r.lineas[0].resultado === 'borrado');
+});
+
+test('lo que cambia entre mirar y borrar detiene el borrado', async () => {
+  const alSegundo = <T,>(antes: T, despues: T) => { let n = 0; return async () => (n++ ? despues : antes); };
+  const suyo = { borrado: false, socioId: 'u', studioId: 's' };
+  const casos: [Partial<DepsReintento>, string][] = [
+    [{ clienteConCobrosVivos: alSegundo(false, true) }, 'cobro_vivo'],
+    [{ tieneCobrosVivos: alSegundo(false, true) }, 'cobro_vivo'],
+    [{ cliente: alSegundo(suyo, { ...suyo, socioId: 'otra' }) }, 'revision_manual'],
+    [{ enOtraFicha: alSegundo(false, true) }, 'revision_manual'],
+  ];
+  for (const [cambios, esperado] of casos) {
+    const { deps, estado } = mundo(cambios);
+    assert.deepEqual(await resultados(deps), [esperado]);
+    assert.equal(estado.llamadasBorrar, 0);
+  }
+});
+
+test('solo se quita el pendiente de la misma cuenta y cliente', async () => {
+  const { deps, estado } = mundo({}, [p('cus_1'), p('cus_1', { cuenta: 'acct_ajena' })]);
+  assert.deepEqual(await resultados(deps), ['borrado', 'sin_acceso']);
+  assert.deepEqual(estado.pendientes.map((x) => x.cuenta), ['acct_ajena']);
+});
