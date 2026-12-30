@@ -711,7 +711,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 }
 @layer panel-movil {
   @media (min-width: 768px) and (max-width: 1023.98px) and (pointer: coarse) {
-    .panel-app[data-panel-movil] [data-movil-hoja]:has(.mv-portada) { border-radius: var(--pn-radio-lienzo, 20px) !important; background: var(--pn-superficie) !important; }
+    .panel-app[data-panel-movil] [data-movil-hoja]:has(.mv-portada) { border-radius: 16px !important; background: var(--pn-superficie) !important; }
     .panel-app[data-panel-movil] .mv-config.mv-config { padding-top: 0 !important; }
     .panel-app[data-panel-movil] [data-panel-contenido]:has(.mv-portada) [data-panel-topbar] { display: none !important; }
   }

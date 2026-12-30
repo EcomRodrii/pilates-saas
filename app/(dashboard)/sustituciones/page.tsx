@@ -491,7 +491,7 @@ export default function SustitucionesPage() {
             estado={(ESTADO[s.estado] ?? ESTADO.buscando).label} falta={nombreInstructor(s.instructor_original_id)}
             sinDisponibilidad={equipo.sinDisponibilidad.filter(i => i.id !== s.instructor_original_id).length}
             valoraciones={valoraciones} accionEnCurso={enCurso}
-            foto={(id, nombre) => { const i = instructores.find(x => x.id === id); return <ProfileAvatar avatarId={i?.avatar ?? null} nombre={nombre} color={i?.color ?? '#343825'} size="lg" />; }}
+            foto={(id, nombre) => { const i = instructores.find(x => x.id === id); return <ProfileAvatar avatarId={i?.avatar ?? null} nombre={nombre} color={i?.color ?? 'var(--muted-foreground)'} size="lg" />; }}
             network={<PropuestasNetwork s={s} tipoClase={clase ?? null} destacada={s.estado === 'agotada'} bloqueada={enCurso !== null} onAsignada={networkAsignada} />}
             traza={<TrazaContactos contactos={s.sustitucion_contactos ?? []} instructores={instructores} activa={contactada || s.estado === 'agotada'} />}
             on={{
