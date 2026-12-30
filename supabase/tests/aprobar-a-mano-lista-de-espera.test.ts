@@ -161,6 +161,20 @@ test('aprobar una pendiente no le quita la plaza a quien la tiene ofrecida: sigu
   });
 });
 
+/** Alguien que reserva directamente con un bono de 2. `aMano` es lo que manda el servidor cuando la actividad (o el estudio) aprueba a mano. */
+async function quienReserva(e: Awaited<ReturnType<typeof montar>>, aMano = false) {
+  const socia = await crearSocia(admin, e.studioId), plan = id('plan'), bono = id('sus'), reserva = id('res-directa');
+  await meter('planes_tarifa', { id: plan, studio_id: e.studioId, nombre: 'Bono', precio: 20, tipo: 'BONO', sesiones: 2 });
+  await meter('suscripciones', { id: bono, studio_id: e.studioId, socio_id: socia, plan_id: plan, estado: 'ACTIVA',
+    fecha_inicio: haceMin(1440).slice(0, 10), sesiones_restantes: 2 });
+  return {
+    reserva,
+    por: async (c: typeof db) => (await c`select estado from public.reservar_plaza(p_studio_id => ${e.studioId}, p_sesion_id => ${e.sesion},
+      p_socio_id => ${socia}, p_reserva_id => ${reserva}, p_requiere_aprobacion => ${aMano}, p_suscripcion_id => ${bono})`)[0].estado as string,
+    saldo: async () => (await db`select sesiones_restantes as s from public.suscripciones where id = ${bono}`)[0].s as number,
+  };
+}
+
 // Lo que hace quien reserva directamente lo elige cada estudio («Guardar la plaza ofrecida mientras corre el plazo»), y no cambia.
 for (const guardar of [false, true]) {
   test(`quien reserva directamente con la plaza ofrecida a otra persona: ${guardar ? 'a la espera, si el estudio la guarda' : 'la toma, si el estudio no la guarda'}`, async () => {
@@ -168,23 +182,61 @@ for (const guardar of [false, true]) {
       await e.ajustar({ lista_espera_reserva_plaza_ofrecida: guardar });
       assert.equal((await e.liberar()).oferta_socio_id, e.socias.una);
       // Reservar exige derecho: sin plan ni bono se rechaza; con un bono de 2, entra y gasta una solo si tiene la plaza.
-      const socia = await crearSocia(admin, e.studioId);
-      const reservar = (conBono: string | null = null) => admin.rpc('reservar_plaza', { p_studio_id: e.studioId, p_sesion_id: e.sesion,
-        p_socio_id: socia, p_reserva_id: id('res'), p_suscripcion_id: conBono });
-      assert.match((await reservar()).error?.message ?? '', /SIN_ENTITLEMENT/);
-      const plan = id('plan'), bono = id('sus');
-      await meter('planes_tarifa', { id: plan, studio_id: e.studioId, nombre: 'Bono', precio: 20, tipo: 'BONO', sesiones: 2 });
-      await meter('suscripciones', { id: bono, studio_id: e.studioId, socio_id: socia, plan_id: plan, estado: 'ACTIVA',
-        fecha_inicio: haceMin(1440).slice(0, 10), sesiones_restantes: 2 });
-      const { data, error } = await reservar(bono);
-      assert.ok(!error, error?.message);
-      assert.equal((data as { estado: string }[])[0].estado, guardar ? 'LISTA_ESPERA' : 'CONFIRMADA');
-      const { data: saldo } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono).single();
-      assert.equal(saldo!.sesiones_restantes, guardar ? 2 : 1);
+      const sinBono = await admin.rpc('reservar_plaza', { p_studio_id: e.studioId, p_sesion_id: e.sesion,
+        p_socio_id: await crearSocia(admin, e.studioId), p_reserva_id: id('res') });
+      assert.match(sinBono.error?.message ?? '', /SIN_ENTITLEMENT/);
+      const directa = await quienReserva(e);
+      assert.equal(await directa.por(db), guardar ? 'LISTA_ESPERA' : 'CONFIRMADA');
+      assert.equal(await directa.saldo(), guardar ? 2 : 1);
       // «Ofrecer plaza» no la ofrece a otra persona en ninguno de los dos casos.
       const o = await e.ofrecer(30);
       assert.deepEqual([o.promovida_socio_id, o.oferta_socio_id], [null, null]);
       assert.equal((await e.aceptar(e.r.una, e.socias.una)).estado, guardar ? 'CONFIRMADA' : 'AFORO_LLENO');
+    });
+  });
+}
+
+// Lo mismo cuando coinciden en el mismo instante, en los dos órdenes. Hay dos plazas, una ocupada: nunca salen más de dos confirmadas.
+for (const caso of [
+  { nombre: 'aprobando a mano', aMano: true, guardar: false, trasLaOferta: 'PENDIENTE_APROBACION', aceptar: 'CONFIRMADA' },
+  { nombre: 'si el estudio guarda la ofrecida', aMano: false, guardar: true, trasLaOferta: 'LISTA_ESPERA', aceptar: 'CONFIRMADA' },
+  { nombre: 'si el estudio no la guarda', aMano: false, guardar: false, trasLaOferta: 'CONFIRMADA', aceptar: 'AFORO_LLENO' },
+]) {
+  const montarDos = (prueba: (e: Awaited<ReturnType<typeof montar>>, confirmadas: () => Promise<number>) => Promise<void>) =>
+    con({ estudio: caso.aMano, plazo: 30 }, async (e) => {
+      await e.ajustar({ lista_espera_reserva_plaza_ofrecida: caso.guardar });
+      const { error } = await admin.from('sesiones').update({ aforo_maximo: 2 }).eq('id', e.sesion);
+      assert.ok(!error, error?.message);
+      await prueba(e, async () => (await db`select count(*)::int as n from public.reservas where sesion_id = ${e.sesion} and estado = 'CONFIRMADA'`)[0].n as number);
+    });
+
+  test(`reservar mientras se está ofreciendo la plaza, ${caso.nombre}: ${caso.trasLaOferta}`, async () => {
+    await montarDos(async (e, confirmadas) => {
+      const directa = await quienReserva(e, caso.aMano);
+      const { uno, dos } = await aLaVez(ofrecerPor(e, 30), directa.por);
+      assert.equal(uno.oferta_socio_id, e.socias.una);
+      assert.deepEqual(dos, { valor: caso.trasLaOferta, error: null });
+      // Solo se gasta la sesión de quien se queda la plaza.
+      assert.equal(await directa.saldo(), caso.trasLaOferta === 'CONFIRMADA' ? 1 : 2);
+      assert.equal((await e.aceptar(e.r.una, e.socias.una)).estado, caso.aceptar);
+      assert.equal(await confirmadas(), 2);
+      if (caso.aMano) {
+        // La plaza ya es de quien la aceptó: aprobar a quien reservó la deja en la espera, sin gastarle nada.
+        assert.equal((await rpc<{ estado: string }>('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: directa.reserva, p_aprobar: true })).estado, 'LISTA_ESPERA');
+        assert.deepEqual([await directa.saldo(), await confirmadas()], [2, 2]);
+      }
+    });
+  });
+
+  test(`ofrecer la plaza mientras alguien la está reservando, ${caso.nombre}`, async () => {
+    await montarDos(async (e, confirmadas) => {
+      const directa = await quienReserva(e, caso.aMano);
+      const { uno, dos } = await aLaVez(directa.por, ofrecerPor(e, 30));
+      // Una pendiente no ocupa plaza, así que se ofrece a la primera de la espera; una confirmada sí, y no queda nada que ofrecer.
+      assert.equal(uno, caso.aMano ? 'PENDIENTE_APROBACION' : 'CONFIRMADA');
+      assert.deepEqual(dos, { valor: { promovida_socio_id: null, oferta_socio_id: caso.aMano ? e.socias.una : null }, error: null });
+      if (caso.aMano) assert.equal((await e.aceptar(e.r.una, e.socias.una)).estado, 'CONFIRMADA');
+      assert.equal(await confirmadas(), 2);
     });
   });
 }
