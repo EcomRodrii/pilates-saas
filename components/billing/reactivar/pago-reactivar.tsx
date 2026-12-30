@@ -4,11 +4,12 @@ import { DatosFacturaPendientes } from '@/components/billing/datos-factura-pendi
 import type { DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { loadStripe, type Stripe, type StripeCheckoutExpressCheckoutElementOptions, type StripeElementsUpdateOptions, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
+import { loadStripe, type Stripe, type StripeElementsUpdateOptions, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { BillingAddressElement, CheckoutElementsProvider, ExpressCheckoutElement, PaymentElement, useCheckoutElements } from '@stripe/react-stripe-js/checkout';
 import { iniciarSuscripcion, prepararPagoIncrustado } from '@/lib/api-client';
 import { CONDICIONES_OFERTA, eurosConOferta, OFERTA_FIN_DE_ANO } from '@/lib/billing/oferta-fin-de-ano';
 import { PLAN_INFO } from '@/lib/billing/entitlements';
+import { EXPRES } from '@/lib/billing/expres-reactivar';
 import estilos from './reactivar.module.css';
 
 type Plan = 'BASE' | 'ESTUDIO';
@@ -30,17 +31,6 @@ const APARIENCIA: NonNullable<StripeElementsUpdateOptions['appearance']> = {
     '.Input:focus': { borderColor: '#101010', boxShadow: '0 0 0 1px #101010' },
   },
 };
-
-// Los botones de arriba: Apple Pay y Google Pay, en una fila. `always`: Apple Pay también fuera de Safari
-// (se paga escaneando con el iPhone). El resto no entra: la sesión es solo de tarjeta.
-const EXPRES = {
-  buttonHeight: 40,
-  buttonTheme: { applePay: 'black', googlePay: 'black' },
-  buttonType: { applePay: 'plain', googlePay: 'plain' },
-  layout: { maxColumns: 2, maxRows: 1, overflow: 'never' },
-  paymentMethodOrder: ['applePay', 'googlePay'],
-  paymentMethods: { applePay: 'always', googlePay: 'always', link: 'never', amazonPay: 'never', paypal: 'never', klarna: 'never' },
-} satisfies StripeCheckoutExpressCheckoutElementOptions;
 
 type Preparado =
   | { paso: 'preparando' }

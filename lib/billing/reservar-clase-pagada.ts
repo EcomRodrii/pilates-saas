@@ -33,6 +33,7 @@ import {
   conPrioridadEnLaCola, destinoDelPago, MAX_INTENTOS_RESERVA, type DestinoPagoClase, type MotivoCompensacion,
   type ReservaTrasPago,
 } from './resultado-pago-clase.ts';
+import { idsDe } from './ids-compra.ts';
 
 export type ViaReservaPagada = 'checkout' | 'embebido' | 'conciliador';
 
@@ -117,6 +118,13 @@ async function reservarClasePagadaInterno(
   const fila = p.pagoClaseId ? await filaDelPago(admin, p.studioId, p.pagoClaseId, p.pagadoEn ?? null) : null;
   if (fila === 'resuelta') return null;
   try {
+    // La reserva de ESTE pago ya existió y se canceló: no se vuelve a abrir (ni se avisa de nada).
+    const { data: previa, error: errPrevia } = await admin.from('reservas').select('estado')
+      .eq('id', idsDe(p.paymentIntentId).reservaId).eq('studio_id', p.studioId).maybeSingle();
+    if (errPrevia) throw new Error(`leer la reserva del pago: ${errPrevia.message}`);
+    if ((previa?.estado as string | undefined) === 'CANCELADA') {
+      return fila ? await registrarDesenlace(admin, p, fila, { tipo: 'compensada', motivo: 'PAGADO_SIN_USAR' }, null) : null;
+    }
     const { reservarPlazaTrasPagoPublico } = await import('@/lib/db/supabase-data-admin');
     // La plaza la paga lo que entregó ESTE pago, no otro bono suyo (migr 20261006052831).
     const entregada = p.suscripcionEntregadaId ?? (fila ? fila.suscripcion_id : null);

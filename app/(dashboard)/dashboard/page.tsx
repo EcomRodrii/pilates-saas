@@ -56,8 +56,6 @@ import { puedeGestionarApertura, puedeGestionarAutomatizaciones, puedeGestionarE
 import { useConteoDecidir } from '@/lib/estado-estudio-cliente';
 import { VentasRecientes } from '@/components/dashboard/ventas-recientes';
 import { EmbudoWidgetCard } from '@/components/dashboard/embudo-widget-card';
-import { DeudasMovil } from '@/components/dashboard/inicio-movil';
-import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { ResumenNuevo } from '@/components/dashboard/resumen-nuevo';
 import { CompartirDesdeEnlace } from '@/components/guia/compartir-desde-enlace';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
@@ -664,7 +662,6 @@ function Dashboard() {
     [show, showError],
   );
   const [cobrandoTodos, setCobrandoTodos] = useState(false);
-  const formaMovil = usePanelMovil();
 
   // ── "10 segundos": lo que el negocio necesita ver hoy sin navegar ───────────
   const resumenHoy = useMemo(() => {
@@ -822,15 +819,6 @@ function Dashboard() {
     </div>
   ) : null;
 
-  const deudasMovil = verFinanzas && pendientes.length > 0 ? (
-    <DeudasMovil
-      total={pendientesTotal}
-      verTodas={puedeVer(rolActual, '/cobros')}
-      filas={pendientes.map(r => ({ id: r.id, socioId: r.socioId!, nombre: `${r.socio!.nombre} ${r.socio!.apellidos}`.trim(), concepto: r.concepto, importe: `${r.importe} €`, cobrar: botonCobrar(r) }))}
-      todas={pendientes.length > 1 && cobrarTodos.n > 0 ? botonCobrarTodos : null}
-    />
-  ) : null;
-
   if (!mounted) return null;
 
   if (panelNuevo) {
@@ -867,7 +855,7 @@ function Dashboard() {
           avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /><InvitacionResena /></>}
           bandeja={bandeja}
           centroDeControl={puedeVer(rolActual, '/centro-de-control') ? <ActionCenter nueva /> : null}
-          pagosPendientes={formaMovil ? deudasMovil : pagosPendientes}
+          pagosPendientes={pagosPendientes}
           ventasRecientes={<VentasRecientes />}
           crecimiento={<EmbudoWidgetCard />}
           graficos={<CustomChartsSection />}

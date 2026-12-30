@@ -24,6 +24,8 @@ import Link from 'next/link';
 import { ArrowLeft, Check, ExternalLink, Loader2, MapPin, PenLine, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { BotonVivo } from '@/components/dashboard/vivo';
+import { HOJA_MOVIL } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn } from '@/lib/utils';
 import { fechaDelFestivo } from '@/lib/festivos/textos';
 import { NOMBRE_MAX, recuentoDeFestivos, textoAnadir, type FestivoPropuesto } from '@/lib/festivos/lista';
@@ -44,12 +46,13 @@ export function PanelAnadirFestivos({ open, onClose, modoInicial, localidadInici
   /** Lo que el servidor ha guardado de verdad: la pantalla recarga, avisa y lanza los fuegos. */
   onGuardados: (r: { creados: number; yaEstaban: number }) => void;
 }) {
+  const movil = usePanelMovil();
   return (
     <DashboardDrawer
       open={open}
       onClose={onClose}
       label="Añadir festivos"
-      sheetClassName="relative flex h-full w-full flex-col bg-card shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)] lg:w-[520px]"
+      {...(movil ? HOJA_MOVIL : { sheetClassName: 'relative flex h-full w-full flex-col bg-card shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)] lg:w-[520px]' })}
     >
       {/* Se vuelve a montar al abrir: cada vez empieza limpio, con la localidad del estudio. */}
       {open && (
