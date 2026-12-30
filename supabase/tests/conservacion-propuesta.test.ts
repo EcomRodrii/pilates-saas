@@ -179,6 +179,10 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
         await s.unsafe(`alter function public.conservacion_bloquear_de(text, text, text[], uuid) rename to conservacion_bloquear_ok`);
         await s`update public.recibos set estado = 'DEVUELTO' where id = ${nuevoCobro}`;
         assert.equal((await s`select 1 from public.conservacion_incidencias where studio_id = ${a.studioId} and resuelta_en is null`).length, 1);
+        // El bloqueo sigue puesto, pero el cobro vivo no se oculta tampoco a las rutas de servidor.
+        await s.unsafe('set local role service_role');
+        assert.equal((await s`select 1 from public.conservacion_vigentes where fila_id = ${nuevoCobro}`).length, 0);
+        await s.unsafe('reset role');
         await s.unsafe(`alter function public.conservacion_bloquear_ok(text, text, text[], uuid) rename to conservacion_bloquear_de`);
         await s`select public.conservacion_reparar_incidencias(${t1}::uuid)`;
         assert.equal((await s`select 1 from public.conservacion_bloqueos where fila_id = ${nuevoCobro} and suelto`).length, 1);

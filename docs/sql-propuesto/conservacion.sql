@@ -390,11 +390,39 @@ create policy exige_doble_factor on public.conservacion_accesos as restrictive f
 
 -- Las políticas de RLS se evalúan con los permisos de quien lee: la consulta a la tabla va por aquí, y solo
 -- responde del estudio de la sesión.
+create function public.conservacion_cobro_activo(p_estado text, p_importe numeric, p_devuelto numeric)
+returns boolean language sql immutable set search_path = '' as $$
+  select p_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') or (p_estado = 'DEVUELTO' and coalesce(p_devuelto, 0) < p_importe);
+$$;
+revoke all on function public.conservacion_cobro_activo(text, numeric, numeric) from public, anon, authenticated;
+grant execute on function public.conservacion_cobro_activo(text, numeric, numeric) to service_role;
+
+-- La única regla de lectura, para la RLS y para las rutas de servidor. Lo ligado a un cobro vivo no se oculta nunca,
+-- aunque el disparador que debía soltarlo haya fallado.
+create view public.conservacion_vigentes with (security_invoker = true) as
+  select b.studio_id, b.tabla, b.fila_id, b.clase, b.roles
+    from public.conservacion_bloqueos b
+   where b.anulado_en is null and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now())
+     and not case b.tabla
+       when 'recibos' then exists (select 1 from public.recibos r where r.studio_id = b.studio_id and r.id::text = b.fila_id
+         and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'facturas' then exists (select 1 from public.facturas f join public.recibos r on r.id = f.recibo_id and r.studio_id = f.studio_id
+         where f.studio_id = b.studio_id and f.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'ventas_pos' then exists (select 1 from public.ventas_pos v join public.recibos r on r.id = v.recibo_id and r.studio_id = v.studio_id
+         where v.studio_id = b.studio_id and v.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'mandatos_sepa' then exists (select 1 from public.mandatos_sepa m join public.recibos r on r.socio_id = m.socio_id and r.studio_id = m.studio_id
+         where m.studio_id = b.studio_id and m.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'mandatos_sepa_historial' then exists (select 1 from public.mandatos_sepa_historial h join public.recibos r on r.socio_id = h.socio_id and r.studio_id = h.studio_id
+         where h.studio_id = b.studio_id and h.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       else false
+     end;
+revoke all on public.conservacion_vigentes from public, anon, authenticated, service_role;
+grant select on public.conservacion_vigentes to service_role;
+
 create function public.conservacion_ocultas(p_tabla text)
 returns setof text language sql stable security definer set search_path = '' as $$
-  select b.fila_id from public.conservacion_bloqueos b
-   where b.studio_id = public.current_studio_id() and b.tabla = p_tabla and b.anulado_en is null and not b.suelto
-     and (b.abierto_hasta is null or b.abierto_hasta <= now())
+  select b.fila_id from public.conservacion_vigentes b
+   where b.studio_id = public.current_studio_id() and b.tabla = p_tabla
      and (b.clase = 'bloqueado' or not coalesce(public.current_rol() = any (b.roles), false));
 $$;
 revoke all on function public.conservacion_ocultas(text) from public, anon;
@@ -404,10 +432,8 @@ grant execute on function public.conservacion_ocultas(text) to authenticated, se
 -- filtran con `lib/socios/conservacion-acceso.ts`.
 create policy conservacion_bloqueo on public.facturas as restrictive for select to authenticated
   using (id::text not in (select public.conservacion_ocultas('facturas')));
--- Un cobro vivo no se oculta nunca, aunque el disparador que debía soltarlo haya fallado.
 create policy conservacion_bloqueo on public.recibos as restrictive for select to authenticated
-  using (estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') or (estado = 'DEVUELTO' and coalesce(importe_devuelto, 0) < importe)
-         or id::text not in (select public.conservacion_ocultas('recibos')));
+  using (id::text not in (select public.conservacion_ocultas('recibos')));
 create policy conservacion_bloqueo on public.consentimientos_salud_eventos as restrictive for select to authenticated
   using (id::text not in (select public.conservacion_ocultas('consentimientos_salud_eventos')));
 create policy conservacion_bloqueo on public.aceptaciones_contrato_eventos as restrictive for select to authenticated
@@ -424,11 +450,6 @@ create policy conservacion_bloqueo on public.ventas_pos as restrictive for selec
   using (id::text not in (select public.conservacion_ocultas('ventas_pos')));
 
 -- Obligación viva: aún puede cobrarse. Un DEVUELTO con todo el importe devuelto (reembolso) ya no lo es.
-create function public.conservacion_cobro_activo(p_estado text, p_importe numeric, p_devuelto numeric)
-returns boolean language sql immutable set search_path = '' as $$
-  select p_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') or (p_estado = 'DEVUELTO' and coalesce(p_devuelto, 0) < p_importe);
-$$;
-revoke all on function public.conservacion_cobro_activo(text, numeric, numeric) from public, anon, authenticated;
 
 -- De quién es una factura: por su recibo, por su venta de Caja o, si rectifica a otra, por la original.
 create function public.conservacion_socio_de_factura(p_studio_id text, p_factura_id text)
@@ -930,6 +951,7 @@ commit;
 -- drop function public.registrar_segregacion_solicitud(text, text, uuid);
 -- drop trigger trg_conservacion_posterior on recibos, facturas, las tres de consentimientos/aceptaciones, firmas_acuerdos,
 --   mandatos_sepa y mandatos_sepa_historial; drop function conservacion_segregar_posterior, conservacion_bloquear_de, conservacion_version;
+-- drop view public.conservacion_vigentes;
 -- drop function conservacion_cobro_activo, conservacion_socio_de_factura, conservacion_facturas_de;
 -- ventas_pos: su política y su disparador; drop function conservacion_reparar_incidencias, conservacion_casilla; drop table conservacion_incidencias;
 -- drop function public.proponer_excepcion_terceros(text, text, uuid, text, text, date), public.aprobar_excepcion_terceros(uuid, uuid, text), public.excepcion_terceros_vigente(text, text, boolean);
