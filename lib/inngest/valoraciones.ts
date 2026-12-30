@@ -10,12 +10,12 @@ import { fetchAllRows } from '@/lib/supabase-data';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
 import { marcarYPreparar, retomable } from '@/lib/valoraciones/flujo';
 import { ajustesConfirmados, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
-import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
+import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, situacionEnvioCorreo, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
 import { CONCILIAR, ENVIADO, enviarCorreoValoracionAlumna } from '@/lib/valoraciones/enviar-correo-alumna';
 import { marcarClasePedida } from '@/lib/valoraciones/marca-clase';
 import { sociasOpuestas } from '@/lib/valoraciones/oposicion';
-import { anotarEnvio, leerEnvio } from '@/lib/valoraciones/marcador-envio';
+import { abrirEnvio, anotarEnvio, cerrarNoEnviada, leerEnvio, purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { emitirValorarClase } from '@/lib/notifications/emit';
@@ -290,7 +290,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
             const admin = getSupabaseAdmin();
             if (!admin) throw new Error('Service role no configurada');
             const r = await enviarCorreoValoracionAlumna(admin, { studioId, clase: c, alumna: a, datos, tanda: nowISO, dudoso }, {
-              solicitudDeCombinacion, reclamarEnvioCorreo, liberarEnvioCorreo, sociasOpuestas, leerEnvio, anotarEnvio,
+              solicitudDeCombinacion, reclamarEnvioCorreo, situacionEnvioCorreo, liberarEnvioCorreo, sociasOpuestas,
+              leerEnvio, anotarEnvio, abrirEnvio, cerrarNoEnviada, purgarEnvios: purgarEnviosDeSocias,
               enviar: enviarEmailPedirValoracion,
             });
             // Aviso de cortesía: la constancia ya está en la base y no depende de que esto llegue.

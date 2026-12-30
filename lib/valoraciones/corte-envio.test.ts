@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 process.env.SUSTITUCION_TOKEN_SECRET ||= 'secreto-de-prueba-no-real';
 import { marcarClasePedida } from './marca-clase.ts';
 import { sociasOpuestas } from './oposicion.ts';
-import { reclamarEnvioCorreo, liberarEnvioCorreo } from './solicitud.ts';
-import { anotarEnvio, leerEnvio, enviosPorConciliar, resolverEnvio, purgarEnviosDeSocias } from './marcador-envio.ts';
+import { reclamarEnvioCorreo, liberarEnvioCorreo, situacionEnvioCorreo } from './solicitud.ts';
+import { abrirEnvio, anotarEnvio, cerrarNoEnviada, leerEnvio, enviosPorConciliar, resolverEnvio, purgarEnviosDeSocias } from './marcador-envio.ts';
 import { enviarCorreoValoracionAlumna, type DepsCorreoValoracion } from './enviar-correo-alumna.ts';
 
 type Fila = Record<string, unknown>;
@@ -81,7 +81,8 @@ function escenario(solicitudes: Fila[] = [], correoEnviadoEn: string | null = nu
   const enviados: { idempotencyKey?: string; url: string }[] = [];
   const deps: DepsCorreoValoracion = {
     solicitudDeCombinacion: async () => ({ estado: 'PENDIENTE', canal: 'CORREO' }),
-    reclamarEnvioCorreo, liberarEnvioCorreo, sociasOpuestas, leerEnvio, anotarEnvio,
+    reclamarEnvioCorreo, situacionEnvioCorreo, liberarEnvioCorreo, sociasOpuestas, leerEnvio, anotarEnvio,
+    abrirEnvio, cerrarNoEnviada, purgarEnvios: purgarEnviosDeSocias,
     enviar: async p => { enviados.push({ idempotencyKey: p.idempotencyKey, url: p.url }); return { ok: true }; },
   };
   const enviar = (t = tanda) => enviarCorreoValoracionAlumna(admin, {
@@ -154,14 +155,78 @@ const puerta = () => { let abrir!: () => void; const espera = new Promise<void>(
 
 test('transiciones: nada cerrado se reabre ni se pisa; lo dudoso solo lo cierra una confirmación', async () => {
   const e = escenario();
-  const a = (t: Parameters<typeof anotarEnvio>[2]) => anotarEnvio(e.admin, K, t);
-  await a('valoracion-sin-confirmar');
-  await a('valoracion-por-conciliar');
-  assert.equal(await a('valoracion-sin-confirmar'), 'valoracion-por-conciliar');
-  assert.equal(await a('valoracion-no-enviada'), 'valoracion-por-conciliar', 'otro rechazo no prueba que el primero no saliera');
-  assert.equal(await a('valoracion-enviada'), 'valoracion-enviada');
-  for (const t of ['valoracion-sin-confirmar', 'valoracion-por-conciliar', 'valoracion-no-enviada'] as const) assert.equal(await a(t), 'valoracion-enviada', t);
+  const primero = await abrirEnvio(e.admin, K);
+  assert.ok(primero.marca);
+  await anotarEnvio(e.admin, K, 'valoracion-por-conciliar');
+  assert.deepEqual(await abrirEnvio(e.admin, K), { tipo: 'valoracion-por-conciliar', marca: null });
+  assert.equal(await cerrarNoEnviada(e.admin, K, primero.marca!), false, 'un rechazo no prueba que otro intento no saliera');
+  assert.equal(await anotarEnvio(e.admin, K, 'valoracion-enviada'), 'valoracion-enviada');
+  assert.equal(await anotarEnvio(e.admin, K, 'valoracion-por-conciliar'), 'valoracion-enviada');
+  assert.deepEqual(await abrirEnvio(e.admin, K), { tipo: 'valoracion-enviada', marca: null });
   assert.equal(await resolverEnvio(e.admin, K, 'no_enviado'), false);
+});
+
+test('posesión: de dos que leyeron «nada», solo uno la recibe, y la pierde en cuanto el otro se suma', async () => {
+  const e = escenario();
+  const [a, b] = await Promise.all([abrirEnvio(e.admin, K), abrirEnvio(e.admin, K)]);
+  assert.equal([a.marca, b.marca].filter(Boolean).length, 1);
+  assert.equal(await cerrarNoEnviada(e.admin, K, (a.marca ?? b.marca)!), false);
+  assert.equal(e.tablas.webhook_events[0].tipo, 'valoracion-sin-confirmar');
+});
+
+test('carrera de workers: quien abrió recibe un rechazo cuando el otro ya está dentro; la fila no se da por no enviada', async () => {
+  const e = escenario();
+  const reclamado = puerta(), rechazar = puerta();
+  const enviar = e.deps.enviar;
+  e.deps.enviar = async p => { reclamado.abrir(); await rechazar.espera; await enviar(p); return { ok: false, error: 'no válida', rechazado: true }; };
+  const primero = e.enviar();
+  await reclamado.espera;
+  await abrirEnvio(e.admin, K); // el segundo se suma antes de saber qué pasó con el primero
+  rechazar.abrir();
+  await assert.rejects(primero, /no válida/);
+  assert.equal(e.tablas.webhook_events[0].tipo, 'valoracion-sin-confirmar');
+  assert.notEqual(e.tablas.valoraciones_solicitudes[0].correo_enviado_en, null, 'el reclamo no se suelta');
+});
+
+const suprimir = async (e: ReturnType<typeof escenario>) => {
+  e.tablas.socios[0].borrado_en = new Date().toISOString();
+  e.tablas.socios[0].email = null;
+  await purgarEnviosDeSocias(e.admin, ['s1']);
+};
+
+test('supresión entre leer la ficha y enviar: no sale correo ni queda fila, llegue antes o después de abrirla', async () => {
+  for (const momento of ['antes-de-abrir', 'tras-abrir'] as const) {
+    const e = escenario();
+    if (momento === 'antes-de-abrir') e.deps.abrirEnvio = async (a, c) => { await suprimir(e); return abrirEnvio(a, c); };
+    else e.deps.reclamarEnvioCorreo = async (a, id, t) => { await suprimir(e); return reclamarEnvioCorreo(a, id, t); };
+    assert.equal(await e.enviar(), 0, momento);
+    assert.deepEqual([e.enviados.length, e.tablas.webhook_events], [0, []], momento);
+  }
+});
+
+test('oposición entre leer la ficha y enviar: no sale, se suelta el reclamo y queda como no enviada', async () => {
+  const e = escenario();
+  e.deps.reclamarEnvioCorreo = async (a, id, t) => {
+    e.tablas.solicitudes_derechos.push({ studio_id: 'st', socio_id: 's1', tipo: 'oposicion', estado: 'pendiente' });
+    return reclamarEnvioCorreo(a, id, t);
+  };
+  assert.equal(await e.enviar(), 0);
+  assert.equal(e.enviados.length, 0);
+  assert.deepEqual([e.tablas.webhook_events[0].tipo, e.tablas.valoraciones_solicitudes[0].correo_enviado_en], ['valoracion-no-enviada', null]);
+});
+
+test('salud cuenta los pendientes antiguos sin sacar ningún id', async () => {
+  const { DEFINICIONES } = await import('../salud/comprobaciones.ts');
+  const d = DEFINICIONES.find(x => x.id === 'valoraciones-envios-por-conciliar')!;
+  const pedidas: unknown[] = [];
+  const q: Record<string, unknown> = {};
+  for (const m of ['from', 'select', 'in', 'eq', 'lte']) q[m] = (...args: unknown[]) => { pedidas.push([m, ...args]); return q; };
+  d.contar(q as never, new Date('2026-12-30T12:00:00.000Z'));
+  assert.deepEqual(pedidas, [
+    ['from', 'webhook_events'], ['select', 'id', { count: 'exact', head: true }],
+    ['in', 'tipo', ['valoracion-sin-confirmar', 'valoracion-por-conciliar']], ['eq', 'estado', 'fallido'],
+    ['lte', 'recibido_en', '2026-12-29T12:00:00.000Z'],
+  ]);
 });
 
 test('dos workers: el que llega tarde lo marca por conciliar y la confirmación del primero lo cierra', async () => {
@@ -209,7 +274,7 @@ test('lista de más de 500: salen todas, sin repetir', async () => {
 test('supresión: se borran las filas de esa clienta y solo las suyas; un cierre tardío no la resucita', async () => {
   const e = escenario();
   for (const id of ['valoracion:c1:s_1', 'valoracion:c2:s_1', 'valoracion:c1:sx1', 'valoracion:c1:s_10']) {
-    await anotarEnvio(e.admin, id, 'valoracion-sin-confirmar');
+    await abrirEnvio(e.admin, id);
   }
   await purgarEnviosDeSocias(e.admin, ['s_1']);
   assert.deepEqual(e.tablas.webhook_events.map(f => f.id), ['valoracion:c1:sx1', 'valoracion:c1:s_10']);

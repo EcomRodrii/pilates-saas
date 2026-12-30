@@ -28,11 +28,15 @@ function deps(over: Partial<DepsCorreoValoracion> = {}) {
   const log = { reclamos: 0, liberados: 0, enviados: [] as string[] };
   const d: DepsCorreoValoracion = {
     solicitudDeCombinacion: async () => ({ estado: 'PENDIENTE', canal: 'CORREO' }),
-    reclamarEnvioCorreo: async () => { log.reclamos++; return 'nueva' as const; },
+    reclamarEnvioCorreo: async () => { log.reclamos++; return true; },
     liberarEnvioCorreo: async () => { log.liberados++; },
     sociasOpuestas: async () => new Set<string>(),
     leerEnvio: async () => null,
-    anotarEnvio: async () => {},
+    anotarEnvio: async (_a, _c, t) => t,
+    abrirEnvio: async () => ({ tipo: 'valoracion-sin-confirmar' as const, marca: 'm' }),
+    cerrarNoEnviada: async () => true,
+    purgarEnvios: async () => {},
+    situacionEnvioCorreo: async () => 'no_toca' as const,
     enviar: async p => { log.enviados.push(p.to); return { ok: true }; },
     ...over,
   };
@@ -81,7 +85,7 @@ test('ficha borrada o sin email: no envía ni consume el reclamo', async () => {
 
 test('reclamo ya tomado (envío previo o carrera): no vuelve a enviar', async () => {
   const { admin } = adminFalso(tablasOk());
-  const { d, log } = deps({ reclamarEnvioCorreo: async () => 'no_toca' });
+  const { d, log } = deps({ reclamarEnvioCorreo: async () => false });
   assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, d), 0);
   assert.equal(log.enviados.length, 0);
 });

@@ -2,6 +2,8 @@
 // `completado` y el reprocesador de Stripe solo mira `connect:evt_…`). Se abre ANTES de enviar y se cierra al
 // confirmar: lo que quede `fallido` es la lista por conciliar, haya o no llegado el aviso a Sentry.
 // Resolver una fila NUNCA reenvía.
+import { randomInt } from 'node:crypto';
+
 type Admin = NonNullable<ReturnType<typeof import('@/lib/db/supabase-admin').getSupabaseAdmin>>;
 
 export const claveEnvio = (sesionId: string, socioId: string) => `valoracion:${sesionId}:${socioId}`;
@@ -30,12 +32,11 @@ const DESDE = {
   'valoracion-sin-confirmar': ['valoracion-sin-confirmar', 'valoracion-no-enviada'],
   'valoracion-por-conciliar': ['valoracion-sin-confirmar', 'valoracion-no-enviada'],
   'valoracion-enviada': ['valoracion-sin-confirmar', 'valoracion-por-conciliar', 'valoracion-no-enviada'],
-  'valoracion-no-enviada': ['valoracion-sin-confirmar'],
 } satisfies Partial<Record<TipoEnvio, TipoEnvio[]>>;
 
 /**
- * Intenta dejar la fila en `tipo` y devuelve en qué estado está DE VERDAD. Lanza si no se puede saber: sin constancia
- * no se envía. Solo los estados abiertos crean fila: un cierre tardío no resucita lo que purgó una supresión.
+ * Intenta dejar la fila en `tipo` y devuelve en qué estado está DE VERDAD. Lanza si no se puede saber. Solo
+ * `por-conciliar` crea fila: un cierre tardío no resucita lo que purgó una supresión.
  */
 export async function anotarEnvio(admin: Admin, clave: string, tipo: keyof typeof DESDE): Promise<TipoEnvio> {
   const fila = { tipo, estado: estadoDe(tipo) };
@@ -44,15 +45,51 @@ export async function anotarEnvio(admin: Admin, clave: string, tipo: keyof typeo
     if (!error) return tipo;
     if (error.code !== '23505') throw new Error(error.message);
   }
-  // Al reabrir, la antigüedad cuenta desde este intento.
-  const cambios = tipo === 'valoracion-sin-confirmar' ? { ...fila, recibido_en: new Date().toISOString() } : fila;
-  const cambio = await admin.from('webhook_events').update(cambios).eq('id', clave).in('tipo', DESDE[tipo]).select('id');
+  const cambio = await admin.from('webhook_events').update(fila).eq('id', clave).in('tipo', DESDE[tipo]).select('id');
   if (cambio.error) throw new Error(cambio.error.message);
   if (cambio.data?.length) return tipo;
   const actual = await leerEnvio(admin, clave);
   if (actual) return actual;
   if (ABIERTAS.includes(tipo)) throw new Error('No se pudo anotar el envío');
   return tipo;
+}
+
+/**
+ * Abre la fila antes de enviar. `marca` es la posesión: la recibe solo quien la crea o la reabre, y deja de valer en
+ * cuanto otro se suma (su UPDATE cambia `reclamado_en`). Sin ella no se puede dar el envío por no hecho. Sin fila
+ * abierta (`tipo` ya cerrado) no se envía.
+ */
+export async function abrirEnvio(admin: Admin, clave: string): Promise<{ tipo: TipoEnvio; marca: string | null }> {
+  const tipo: TipoEnvio = 'valoracion-sin-confirmar';
+  // Con microsegundos al azar para que dos del mismo milisegundo no compartan marca.
+  const marca = new Date().toISOString().replace('Z', `${String(randomInt(1000)).padStart(3, '0')}Z`);
+  const fila = { tipo, estado: estadoDe(tipo), reclamado_en: marca };
+  const { error } = await admin.from('webhook_events').insert({ id: clave, ...fila });
+  if (!error) return { tipo, marca };
+  if (error.code !== '23505') throw new Error(error.message);
+  // Varias vueltas: entre un UPDATE y el siguiente la fila puede pasar de «sin confirmar» a «no enviada».
+  for (let vuelta = 0; vuelta < 5; vuelta++) {
+    // Al reabrir o sumarse, la antigüedad cuenta desde este intento.
+    const cambios = { ...fila, recibido_en: new Date().toISOString() };
+    const reabierta = await admin.from('webhook_events').update(cambios).eq('id', clave).eq('tipo', 'valoracion-no-enviada').select('id');
+    if (reabierta.error) throw new Error(reabierta.error.message);
+    if (reabierta.data?.length) return { tipo, marca };
+    const sumada = await admin.from('webhook_events').update(cambios).eq('id', clave).eq('tipo', tipo).select('id');
+    if (sumada.error) throw new Error(sumada.error.message);
+    if (sumada.data?.length) return { tipo, marca: null };
+    const actual = await leerEnvio(admin, clave);
+    if (actual && actual !== 'valoracion-no-enviada' && actual !== tipo) return { tipo: actual, marca: null };
+  }
+  throw new Error('No se pudo abrir la constancia del envío');
+}
+
+/** Solo si la fila sigue siendo de quien la abrió: la condición va en el propio UPDATE. */
+export async function cerrarNoEnviada(admin: Admin, clave: string, marca: string): Promise<boolean> {
+  const tipo: TipoEnvio = 'valoracion-no-enviada';
+  const { data, error } = await admin.from('webhook_events').update({ tipo, estado: estadoDe(tipo) })
+    .eq('id', clave).eq('tipo', 'valoracion-sin-confirmar').eq('reclamado_en', marca).select('id');
+  if (error) throw new Error(error.message);
+  return !!data?.length;
 }
 
 const PAGINA = 500;

@@ -6,7 +6,7 @@ import { ajustesConfirmados, decidirEnvioCorreo } from '@/lib/valoraciones/elegi
 import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { appUrl } from '@/lib/app-url';
 import { fechaLargaEstudio, horaEstudio } from '@/lib/utils';
-import { VENTANA_REENVIO_MS, type Reclamo } from '@/lib/valoraciones/solicitud';
+import { VENTANA_REENVIO_MS } from '@/lib/valoraciones/solicitud';
 import { claveEnvio, type TipoEnvio } from '@/lib/valoraciones/marcador-envio';
 
 /** Qué devolver si la constancia ya zanja el asunto; `null` si se puede seguir intentando. */
@@ -24,9 +24,13 @@ type Admin = NonNullable<ReturnType<typeof import('@/lib/db/supabase-admin').get
 
 export interface DepsCorreoValoracion {
   solicitudDeCombinacion: (admin: Admin, p: { studioId: string; socioId: string; tipoClaseId: string | null; instructorId: string | null }) => Promise<{ estado: string; canal: string } | null>;
-  reclamarEnvioCorreo: (admin: Admin, solicitudId: string, tanda?: string) => Promise<Reclamo>;
+  reclamarEnvioCorreo: (admin: Admin, solicitudId: string, tanda?: string) => Promise<boolean>;
+  situacionEnvioCorreo: (admin: Admin, solicitudId: string, tanda: string) => Promise<'retomada' | 'incierta' | 'no_toca'>;
   leerEnvio: (admin: Admin, clave: string) => Promise<TipoEnvio | null>;
-  anotarEnvio: (admin: Admin, clave: string, tipo: 'valoracion-sin-confirmar' | 'valoracion-por-conciliar' | 'valoracion-enviada' | 'valoracion-no-enviada') => Promise<TipoEnvio>;
+  anotarEnvio: (admin: Admin, clave: string, tipo: 'valoracion-por-conciliar' | 'valoracion-enviada') => Promise<TipoEnvio>;
+  abrirEnvio: (admin: Admin, clave: string) => Promise<{ tipo: TipoEnvio; marca: string | null }>;
+  cerrarNoEnviada: (admin: Admin, clave: string, marca: string) => Promise<boolean>;
+  purgarEnvios: (admin: Admin, socioIds: string[]) => Promise<void>;
   sociasOpuestas: (admin: Admin, studioId: string, socioIds: string[]) => Promise<Set<string>>;
   liberarEnvioCorreo: (admin: Admin, solicitudId: string) => Promise<void>;
   enviar: (p: { to: string; toName: string; marca: never; replyTo: never; claseNombre: string; cuando: string; instructorNombre: string; url: string; idempotencyKey?: string }) => Promise<unknown>;
@@ -59,9 +63,20 @@ export async function enviarCorreoValoracionAlumna(
   const anotado = await deps.leerEnvio(admin, clave);
   const cerrado = desenlace(anotado);
   if (cerrado !== null) return cerrado;
+  // `null` = suprimida (o de otro estudio). Lanza si no se puede leer.
+  const leerFicha = async () => {
+    const { data, error } = await admin.from('socios').select('nombre, apellidos, email')
+      .eq('id', a.socio_id).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
+    if (error) throw new Error(`socios: ${error.message}`);
+    return data;
+  };
   // Si mientras tanto otra ejecución la confirmó o se resolvió a mano, manda eso.
-  const aConciliar = async (): Promise<ResultadoCorreo> =>
-    desenlace(await deps.anotarEnvio(admin, clave, 'valoracion-por-conciliar')) ?? CONCILIAR;
+  const aConciliar = async (): Promise<ResultadoCorreo> => {
+    const t = await deps.anotarEnvio(admin, clave, 'valoracion-por-conciliar');
+    // Una supresión simultánea ya pudo purgar antes de que esta fila existiera.
+    if (!await leerFicha()) await deps.purgarEnvios(admin, [a.socio_id]);
+    return desenlace(t) ?? CONCILIAR;
+  };
   // Puede haberse opuesto entre que se preparó la clase y este envío.
   if ((await deps.sociasOpuestas(admin, studioId, [a.socio_id])).has(a.socio_id)) return NO_ENVIADO;
 
@@ -79,27 +94,37 @@ export async function enviarCorreoValoracionAlumna(
     if (!decision.enviar) return NO_ENVIADO;
   }
   // Datos de la alumna y de la instructora: se leen dentro del paso (no viajan en resultados de pasos anteriores).
-  const [{ data: ficha, error: errFicha }, { data: instr }] = await Promise.all([
-    admin.from('socios').select('nombre, apellidos, email').eq('id', a.socio_id).eq('studio_id', studioId).is('borrado_en', null).maybeSingle(),
+  const [previa, { data: instr }] = await Promise.all([
+    leerFicha(),
     admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
   ]);
-  if (errFicha) throw new Error(`socios: ${errFicha.message}`);
-  if (!ficha?.email) return NO_ENVIADO; // borrada o sin email: sin reclamo consumido
+  if (!previa) { await deps.purgarEnvios(admin, [a.socio_id]); return NO_ENVIADO; }
+  if (!previa.email) return NO_ENVIADO; // sin reclamo consumido
   if (dudoso) return aConciliar();
+  // ANTES de reclamar y enviar: si todo lo demás se cae, queda esta fila abierta. Si entretanto se cerró, no se envía.
+  const { tipo, marca } = await deps.abrirEnvio(admin, clave);
+  const cerradoYa = desenlace(tipo);
+  if (cerradoYa !== null) return cerradoYa;
   // `solicitudId` vacío = migración sin aplicar: no hay reclamo, así que fuera de la ventana no se sabe si ya salió.
-  let reclamo: Reclamo = 'nueva';
-  // ANTES de reclamar y enviar: si todo lo demás se cae, queda esta fila abierta.
-  // Se reabre una «no enviada» (este intento también puede quedar sin confirmar). Si entretanto se cerró, no se envía.
-  const abierto = desenlace(await deps.anotarEnvio(admin, clave, 'valoracion-sin-confirmar'));
-  if (abierto !== null) return abierto;
-  // Solo quien abrió la fila puede darla por no enviada: si venía abierta, un intento anterior pudo salir.
-  const abiertaAqui = anotado !== 'valoracion-sin-confirmar';
-  if (a.solicitudId) reclamo = await deps.reclamarEnvioCorreo(admin, a.solicitudId, tanda);
-  else if (Date.now() - Date.parse(tanda) >= VENTANA_REENVIO_MS) return aConciliar();
+  let reclamo: 'nueva' | 'retomada' | 'incierta' | 'no_toca' = 'nueva';
+  if (a.solicitudId) {
+    if (!await deps.reclamarEnvioCorreo(admin, a.solicitudId, tanda)) reclamo = await deps.situacionEnvioCorreo(admin, a.solicitudId, tanda);
+  } else if (Date.now() - Date.parse(tanda) >= VENTANA_REENVIO_MS) reclamo = 'incierta';
+  // Lo ÚLTIMO antes de enviar: la supresión o la oposición pueden haber llegado desde la primera lectura. Una
+  // supresión posterior a abrir la fila se ve aquí; una anterior a la purga la borra la propia purga.
+  const [ficha, opuestas] = await Promise.all([leerFicha(), deps.sociasOpuestas(admin, studioId, [a.socio_id])]);
+  if (!ficha) { await deps.purgarEnvios(admin, [a.socio_id]); return NO_ENVIADO; }
+  // Deja la fila como no enviada y suelta el reclamo, solo si consta que este intento es el único.
+  const descartar = async (): Promise<boolean> => {
+    if (reclamo !== 'nueva' || !marca || !await deps.cerrarNoEnviada(admin, clave, marca)) return false;
+    if (a.solicitudId) await deps.liberarEnvioCorreo(admin, a.solicitudId);
+    return true;
+  };
   if (reclamo === 'no_toca') {
-    if (abiertaAqui) await deps.anotarEnvio(admin, clave, 'valoracion-no-enviada');
+    if (marca) await deps.cerrarNoEnviada(admin, clave, marca);
     return NO_ENVIADO;
   }
+  if (!ficha.email || opuestas.has(a.socio_id)) return await descartar() ? NO_ENVIADO : aConciliar();
   if (reclamo === 'incierta') return aConciliar();
   // Con la hora de la tanda el enlace sale idéntico al reintentar: la clave de idempotencia exige el mismo contenido.
   const token = firmarTokenValoracion(studioId, a.socio_id, c.id, Date.parse(tanda));
@@ -121,15 +146,12 @@ export async function enviarCorreoValoracionAlumna(
   }
   // `skipped` (Resend sin configurar) no se reintenta.
   if (r.skipped) {
-    if (abiertaAqui) await deps.anotarEnvio(admin, clave, 'valoracion-no-enviada').catch(() => {});
+    if (marca) await deps.cerrarNoEnviada(admin, clave, marca).catch(() => false);
     return NO_ENVIADO;
   }
   if (r.yaUsada) return aConciliar();
-  // Solo se suelta si consta que no se aceptó Y era el primer intento: si no, el reclamo se queda y decide la tanda.
-  if (r.rechazado && reclamo === 'nueva' && abiertaAqui) {
-    if (a.solicitudId) await deps.liberarEnvioCorreo(admin, a.solicitudId);
-    await deps.anotarEnvio(admin, clave, 'valoracion-no-enviada').catch(() => {});
-  }
+  // Solo se suelta si consta que no se aceptó: si no, el reclamo se queda y decide la tanda.
+  if (r.rechazado) await descartar();
   // Lanzando, para que se reintente solo este paso.
   throw new Error(`enviarEmailPedirValoracion: ${r.error ?? 'fallo desconocido'}`);
 }

@@ -202,6 +202,22 @@ export const DEFINICIONES: Definicion[] = [
       .lte('reclamado_en', menos(ahora, 60)),
   },
   {
+    id: 'valoraciones-envios-por-conciliar',
+    que: 'Correos para pedir valoración de hace más de 24 horas sin saber si salieron.',
+    impacto:
+      'Cada uno puede ser un cliente que no recibió la petición. Nada se reenvía solo: se comprueba en Resend y se anota ' +
+      'con scripts/conciliar-valoraciones.ts (docs/valoraciones-envio.md).',
+    umbralAviso: 1,
+    umbralFallo: 25,
+    // Solo el número: la clave de cada fila lleva el id de la clienta y no sale de aquí.
+    contar: (admin, ahora) => admin
+      .from('webhook_events')
+      .select('id', { count: 'exact', head: true })
+      .in('tipo', ['valoracion-sin-confirmar', 'valoracion-por-conciliar'])
+      .eq('estado', 'fallido')
+      .lte('recibido_en', menos(ahora, 24 * 60)),
+  },
+  {
     id: 'penalizaciones-atascadas',
     que: 'Penalizaciones detectadas hace más de 1 hora que siguen sin procesarse.',
     impacto:

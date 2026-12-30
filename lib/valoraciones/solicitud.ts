@@ -59,21 +59,26 @@ export async function reclamarPeticion(admin: Admin, p: Combinacion & { sesionId
 
 /** Resend recuerda una clave de idempotencia 24 h: pasado esto, repetir ya no está protegido. */
 export const VENTANA_REENVIO_MS = 23 * 3600_000;
-export type Reclamo = 'nueva' | 'retomada' | 'incierta' | 'no_toca';
 
 /**
- * Reclama el ENVÍO del correo de esa petición, solo si sigue pendiente y la distribuye el correo. Se llama justo antes.
- *  · `nueva`: nadie lo había intentado.
- *  · `retomada`: lo reclamó ESTA tanda y no llegó a confirmar; se repite con la misma clave, dentro de la ventana.
- *  · `incierta`: reclamado y sin poder saber si salió (otra tanda, o fuera de la ventana). No se envía: se concilia.
- *  · `no_toca`: ya valorada, descartada o de la app.
+ * Reclama el ENVÍO del correo de esa petición, solo si sigue pendiente y la distribuye el correo. Se llama justo antes;
+ * `true` = esta llamada se lo quedó.
  */
-export async function reclamarEnvioCorreo(admin: Admin, solicitudId: string, tanda: string = new Date().toISOString()): Promise<Reclamo> {
+export async function reclamarEnvioCorreo(admin: Admin, solicitudId: string, tanda: string = new Date().toISOString()): Promise<boolean> {
   const { data, error } = await admin.from('valoraciones_solicitudes')
     .update({ correo_enviado_en: tanda })
     .eq('id', solicitudId).eq('estado', 'PENDIENTE').eq('canal', 'CORREO').is('correo_enviado_en', null).select('id');
   if (error) throw new Error(error.message);
-  if (data && data.length > 0) return 'nueva';
+  return !!data && data.length > 0;
+}
+
+/**
+ * Por qué no se pudo reclamar:
+ *  · `retomada`: lo reclamó ESTA tanda y no llegó a confirmar; se repite con la misma clave, dentro de la ventana.
+ *  · `incierta`: reclamado y sin poder saber si salió (otra tanda, o fuera de la ventana). No se envía: se concilia.
+ *  · `no_toca`: ya valorada, descartada o de la app.
+ */
+export async function situacionEnvioCorreo(admin: Admin, solicitudId: string, tanda: string): Promise<'retomada' | 'incierta' | 'no_toca'> {
   const pendiente = () => admin.from('valoraciones_solicitudes')
     .select('id').eq('id', solicitudId).eq('estado', 'PENDIENTE').eq('canal', 'CORREO');
   const viva = await pendiente();

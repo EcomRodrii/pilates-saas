@@ -16,6 +16,13 @@ Se exigen en el propio UPDATE. `enviada` y las resueltas a mano no cambian; lo q
 por conciliar solo lo cierra una confirmación de Resend o una persona. Resend: 4xx
 (incluido 429) es rechazo; 408, 409, 5xx y sin respuesta, incierto.
 
+La fila la «posee» quien la abre (`reclamado_en`) hasta que otro se suma; solo con esa
+posesión, comprobada en el `UPDATE`, se puede dar por no enviada. Justo antes de enviar se
+vuelven a leer ficha y oposición. Entre esa lectura y la llamada a Resend queda una
+ventana que no se puede cerrar.
+
+Salud (`valoraciones-envios-por-conciliar`) cuenta las abiertas de más de 24 h, sin ids.
+
 ## Supresión y conservación
 
 La clave lleva el id de la clienta: al suprimirla (panel o purga de un estudio vencido)
