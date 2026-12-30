@@ -34,7 +34,11 @@ function r2Ficticio(responde: (url: string) => Response | null): string[] {
 function baseFicticia(ids: string[], falloAlBorrar = false) {
   const filas = new Map(ids.map((id) => [id, fila(id)]));
   const admin = { from: () => ({
-    select: () => ({ eq: () => ({ eq: () => ({ order: async () => ({ data: [...filas.values()] }) }) }) }),
+    // Primera consulta, las copias confirmadas; la segunda (subidas a medias), aquí siempre vacía.
+    select: () => ({ eq: () => ({
+      eq: () => ({ or: () => ({ order: async () => ({ data: [...filas.values()] }) }) }),
+      not: () => ({ not: () => ({ lt: async () => ({ data: [] }) }) }),
+    }) }),
     delete: () => ({ in: async (_: string, v: string[]) => {
       if (falloAlBorrar) return { error: { message: 'x' } };
       for (const id of v) filas.delete(id);

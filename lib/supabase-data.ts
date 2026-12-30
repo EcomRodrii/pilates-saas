@@ -6463,7 +6463,7 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     db.from('achievement_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('challenge_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('notas_progreso').select('*').eq('studio_id', sid),
-    db.from('backups').select('id, studio_id, tipo, creado_en').eq('studio_id', sid).order('creado_en', { ascending: false }),
+    db.from('backups').select('id, studio_id, tipo, creado_en').eq('studio_id', sid).or('storage_key.is.null,datos.is.null').order('creado_en', { ascending: false }),
     // Sprint 1 (auditoría #4) quitó esto de fetchCriticalStudioData para no
     // bloquear el primer pintado — pero nunca se le dio ningún sitio nuevo
     // (el comentario decía "on-demand from their respective pages", pero
