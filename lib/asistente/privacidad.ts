@@ -2,7 +2,8 @@
 //
 // Dos límites, leídos en el servidor en cada pregunta:
 //   · «Redactar con IA» apagado (o la política del estudio sin IA).
-//   · Alguien se ha opuesto al perfilado (art. 21 RGPD, `socios.excluir_de_perfilado`).
+//   · Alguien se ha opuesto al perfilado o ha limitado el uso de sus datos
+//     (arts. 21 y 18 RGPD, lib/privacidad/sin-marketing.ts).
 // En los dos casos NO se llama: ningún filtro garantiza que un texto escrito a
 // mano, o un nombre que el estudio configura (clase, sala, plan, estudio), no
 // señale a una persona. Se responde aquí con las tarjetas del panel, que sí

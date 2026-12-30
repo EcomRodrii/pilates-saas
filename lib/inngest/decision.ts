@@ -27,6 +27,7 @@ import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
@@ -535,6 +536,27 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   return codigo;
 }
 
+/** Deuda o tarjeta que caduca son gestión del cobro: salen aunque se haya opuesto. Predecir que un cobro fallará, no. */
+const esAvisoDeCobro = (r: Recomendacion): boolean => {
+  const motivo = r.tipo === 'COBRAR_PENDIENTE' ? motivoDeCobro(r.datosUsados) : null;
+  return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
+};
+
+/** El bono que ya compró caduca con clases sin usar: aviso de servicio. La propuesta de renovarlo no lo es. */
+const esAvisoDeCaducidad = (r: Recomendacion): boolean => r.tipo === 'PROPONER_RENOVACION_BONO'
+  && typeof r.datosUsados.diasParaCaducar === 'number'
+  && typeof r.datosUsados.sesionesRestantes === 'number' && r.datosUsados.sesionesRestantes >= 2;
+
+/** Los avisos de cobro y de caducidad ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
+  if (esAvisoDeCobro(r) || esAvisoDeCaducidad(r)) return null;
+  try {
+    return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
+  } catch {
+    return 'OPOSICION_SIN_COMPROBAR';
+  }
+}
+
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
@@ -553,6 +575,8 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
@@ -692,6 +716,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
   // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
   let datos = r.datosUsados;

@@ -1,6 +1,8 @@
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { resolverDestinatariasCampana, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
 import { cargarEstadosClientas } from '@/lib/clientas/estado-servidor';
+import { segmentoPerfila } from '@/lib/privacidad/oposicion';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { emitirPostComunidadNuevo } from '@/lib/notifications/emit';
 import type { DestinatariosCampana, Socio, Suscripcion, Recibo } from '@/lib/types';
 
@@ -39,7 +41,12 @@ export async function avisarPostComunidad(p: {
       ? await cargarEstadosClientas(adminAfter, studioId, { ahora })
       : null;
     if (segmentoNecesitaEstado(audiencia) && !estados) return;
-    const destinatarias = resolverDestinatariasCampana(audiencia, { socios, suscripciones, recibos, estados }, ahora);
+    let destinatarias = resolverDestinatariasCampana(audiencia, { socios, suscripciones, recibos, estados }, ahora);
+    // Con audiencia por comportamiento, fuera quien se opuso o limitó. Si no se puede leer, lanza y no se avisa.
+    if (segmentoPerfila(audiencia)) {
+      const sin = await leerSinMarketing(adminAfter, studioId);
+      destinatarias = destinatarias.filter(s => !sin.has(s.id));
+    }
     if (destinatarias.length === 0) return;
     await emitirPostComunidadNuevo(adminAfter, {
       studioId, postId, autorNombre: p.autorNombre,
