@@ -74,17 +74,24 @@ test('fallo: el registro queda pendiente, el aviso no lleva datos y repetir lo t
   assert.deepEqual(base.quedan(), []);
 });
 
-test('objeto ya ausente: cuenta como borrado; un bucket que no existe, no', async () => {
+test('ausente: solo NoSuchKey explícito; un 404 cualquiera o un 200 no prueban nada', async () => {
   const ausente = () => new Response('<Error><Code>NoSuchKey</Code></Error>', { status: 404 });
   r2Ficticio(ausente);
   const base = baseFicticia(['a']);
   assert.deepEqual(await podar(base.admin), []);
   assert.deepEqual(base.quedan(), []);
 
-  r2Ficticio(() => new Response('<Error><Code>NoSuchBucket</Code></Error>', { status: 404 }));
-  const otra = baseFicticia(['a']);
-  assert.deepEqual(await podar(otra.admin), [{ motivo: 'r2', cuantas: 1 }]);
-  assert.deepEqual(otra.quedan(), ['a']);
+  for (const respuesta of [
+    () => new Response('<Error><Code>NoSuchBucket</Code></Error>', { status: 404 }),
+    () => new Response(null, { status: 404 }),
+    () => new Response('Not Found', { status: 404 }),
+    () => new Response('', { status: 200 }),
+  ]) {
+    r2Ficticio(respuesta);
+    const otra = baseFicticia(['a']);
+    assert.deepEqual(await podar(otra.admin), [{ motivo: 'r2', cuantas: 1 }]);
+    assert.deepEqual(otra.quedan(), ['a']);
+  }
 });
 
 test('si falla borrar el registro se avisa y la siguiente pasada lo encuentra ya ausente', async () => {

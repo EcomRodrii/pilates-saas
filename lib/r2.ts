@@ -130,14 +130,14 @@ async function leer(key: string): Promise<{ bytes: Uint8Array; tipo: string; deU
 }
 
 /**
- * `true` solo si consta que el objeto ya no está: borrado ahora o ausente de antes (R2 contesta 204 en ambos casos).
- * Un 404 vale salvo que sea del BUCKET: con el nombre mal puesto el objeto puede seguir en otro sitio. No lanza.
+ * `true` solo si consta que el objeto ya no está: 204 (R2 lo da al borrar y si ya no estaba) o un 404 que diga
+ * expresamente `NoSuchKey`. Un 404 cualquiera (bucket mal puesto, proxy) no prueba nada. No lanza.
  */
 async function borrarEn(b: Bucket, key: string): Promise<boolean> {
   try {
     const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
-    if (res.status === 404) return !(await res.text()).includes('NoSuchBucket');
-    return res.ok;
+    if (res.status === 204) return true;
+    return res.status === 404 && (await res.text()).includes('<Code>NoSuchKey</Code>');
   } catch {
     return false;
   }
@@ -194,15 +194,14 @@ export async function inventarioR2(prefijo: string): Promise<{ etiqueta: string;
 
 /**
  * Borra EXACTAMENTE estas claves del bucket con esa etiqueta (la de `inventarioR2`).
- * A diferencia de `borrarPrefijoR2`, no es best-effort: lanza si R2 rechaza algo
- * (404 cuenta como ya borrado) y no toca nada que no esté en la lista.
+ * Lanza si no consta el borrado de alguna (mismo criterio que la poda) y no toca
+ * nada que no esté en la lista.
  */
 export async function borrarClavesExactasR2(etiqueta: string, claves: readonly string[]): Promise<void> {
   const b = bucketsDondeBorrar().find(x => x.base.replace('https://', '') === etiqueta);
   if (!b) throw new Error('El bucket del inventario ya no es uno de los configurados');
   for (const key of claves) {
-    const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
-    if (!res.ok && res.status !== 404) throw new Error(`R2 DELETE falló (${res.status})`);
+    if (!await borrarEn(b, key)) throw new Error('R2 DELETE sin confirmar');
   }
 }
 
