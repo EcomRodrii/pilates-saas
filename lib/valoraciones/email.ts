@@ -19,7 +19,13 @@ export async function enviarEmailPedirValoracion(params: {
   url: string;
   // Para que la alumna conteste a SU estudio y no al buzón de la plataforma.
   replyTo?: string;
-}): Promise<{ ok: true; id?: string } | { ok: false; skipped: true } | { ok: false; error: string }> {
+  // La misma al reintentar: Resend no vuelve a entregar.
+  idempotencyKey?: string;
+}): Promise<
+  | { ok: true; id?: string } | { ok: false; skipped: true }
+  // `rechazado`: Resend dijo que no lo aceptó. `yaUsada`: esa clave ya se aceptó con otro contenido. Sin ninguno, no se sabe.
+  | { ok: false; error: string; rechazado?: boolean; yaUsada?: boolean }
+> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
   if (!params.to) return { ok: false, error: 'Sin destinatario' };
@@ -36,8 +42,16 @@ export async function enviarEmailPedirValoracion(params: {
       to: [params.to],
       subject: `¿Qué tal tu clase de ${claseNombre}? · ${estudioNombre}`,
       html,
-    });
-    if (error) { console.error('[valoraciones/email]', error); return { ok: false, error: error.message }; }
+    }, params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : undefined);
+    if (error) {
+      console.error('[valoraciones/email]', error);
+      const estado = (error as { statusCode?: number | null }).statusCode;
+      return {
+        ok: false, error: error.message,
+        rechazado: !!estado && estado >= 400 && estado < 500 && estado !== 409,
+        yaUsada: (error.name as string) === 'invalid_idempotent_request',
+      };
+    }
     return { ok: true, id: data?.id };
   } catch (err) {
     console.error('[valoraciones/email]', err);
