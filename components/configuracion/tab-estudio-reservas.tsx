@@ -381,7 +381,7 @@ export function FormReservar({ excepciones, ...props }: PropsCajonRegla) {
         />
         <InterruptorCampo
           titulo="Aprobar cada reserva a mano"
-          detalle="Queda pendiente hasta que la apruebes, desde Resumen o desde la clase."
+          detalle="Queda pendiente hasta que la apruebes, desde Resumen o desde la clase. De la lista de espera tampoco sube nadie solo."
           on={form.requiereAprobacion}
           onChange={v => cambiar('requiereAprobacion', v)}
         />
@@ -564,7 +564,7 @@ const OPCIONES_LISTA: { modo: ModoListaEspera; titulo: (minutos: number | null) 
   {
     modo: 'con-plazo',
     titulo: minutos => (minutos ? `Se le ofrece durante ${minutos} minutos` : 'Se le ofrece durante unos minutos'),
-    detalle: 'Si no la acepta a tiempo, pierde su turno y pasa a la siguiente.',
+    detalle: 'Si no la acepta a tiempo, pierde la plaza y su puesto en la lista.',
   },
 ];
 
@@ -619,13 +619,13 @@ export function FormListaEspera({ excepciones, ...props }: PropsCajonRegla) {
         {form.listaEspera.modo === 'con-plazo' && (
           <InterruptorCampo
             titulo="Guardar la plaza ofrecida mientras corre el plazo"
-            detalle="Activado: quien reserva en ese momento no se la quita a quien la tiene ofrecida, y pasa a la lista de espera. Desactivado: la toma la primera persona que reserve (como hasta ahora)."
+            detalle="Activado: quien reserva en ese momento no se la quita a quien la tiene ofrecida, y pasa a la lista de espera. Desactivado: la toma la primera persona que reserve (como hasta ahora). Al aprobar tú una reserva pendiente, la ofrecida se respeta siempre."
             on={form.listaEsperaReservaPlazaOfrecida}
             onChange={v => cambiar('listaEsperaReservaPlazaOfrecida', v)}
           />
         )}
         {lista.ok && <Consecuencia texto={consecuenciaRegla('lista-de-espera', r.enPantalla)} />}
-        <NotaDeSerie>la plaza que se libera va a la primera de la lista, por orden de llegada.</NotaDeSerie>
+        <NotaDeSerie>la plaza que se libera va a la primera de la lista.</NotaDeSerie>
         <TiposDeClaseQueLaCambian tipos={excepciones} />
       </div>
       <Barra tarjeta="lista-de-espera" r={r} />

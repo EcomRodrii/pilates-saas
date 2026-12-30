@@ -142,7 +142,7 @@ export async function emitirReservaCancelada(
       : p.motivo === 'expirada'
         ? ' No se aprobó a tiempo: la clase ya ha empezado.'
         : p.motivo === 'oferta_caducada'
-          ? ' No aceptaste la plaza a tiempo y se ha ofrecido a la siguiente en la lista.'
+          ? ' No aceptaste la plaza a tiempo y has salido de la lista de espera.'
           // Aceptó dentro de plazo, pero la plaza ya no estaba: mientras su
           // oferta seguía viva, otra persona reservó el hueco por la vía normal
           // (una reserva en LISTA_ESPERA no ocupa aforo). No es culpa suya, así
@@ -387,7 +387,11 @@ export async function emitirReservaPagadaSinPlaza(
       dedupKey: dedupKeyPagadaSinPlaza(situacion, p),
     });
   } catch (e) {
-    console.error('[notifications] emitirReservaPagadaSinPlaza:', e instanceof Error ? e.message : e);
+    // Es el único aviso de un dinero cobrado sin plaza y nadie lo reintenta: que conste donde se mira.
+    capturarMensaje('[notifications] el aviso de «cobrado sin plaza» no salió', 'error', {
+      tags: { area: 'cobros' },
+      extra: { studioId: p.studioId, sesionId: p.sesionId, situacion: p.situacion ?? 'sin-reserva', detalle: e instanceof Error ? e.message : String(e) },
+    });
   }
 }
 

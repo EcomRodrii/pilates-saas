@@ -32,6 +32,7 @@ import { nombreEnLista } from '@/lib/equipo';
 import { cn } from '@/lib/utils';
 import type { AusenciaInstructora } from '@/lib/api-client';
 import type { Instructor, Sala, Studio, TipoClase } from '@/lib/types';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 export interface DatosEdicionClase {
   tipoClaseId: string;
@@ -88,6 +89,7 @@ export function FormularioEditarClase({
   onGuardarTodaLaSerie?: () => void;
   onCerrar: () => void;
 }) {
+  const sinCambios = useSinCambios(form);
   const uid = useId();
   const tipo = tiposClase.find(t => t.id === form.tipoClaseId) ?? null;
   const duracion = minutosEntre(form.horaInicio, form.horaFin);
@@ -311,6 +313,7 @@ export function FormularioEditarClase({
         <div className="px-6 py-5 border-t border-border flex flex-col gap-2 shrink-0">
           <button
             onClick={onGuardar}
+            data-sin-cambios={sinCambios}
             disabled={bloqueado}
             className="w-full py-3 rounded-2xl text-sm font-extrabold text-brand-foreground transition-opacity hover:opacity-90 bg-brand disabled:opacity-50 disabled:pointer-events-none"
           >
@@ -318,6 +321,7 @@ export function FormularioEditarClase({
           </button>
           <button
             onClick={onGuardarSerie}
+            data-sin-cambios={sinCambios}
             disabled={bloqueado}
             className="w-full py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
           >
@@ -326,6 +330,7 @@ export function FormularioEditarClase({
           {onGuardarTodaLaSerie && (
             <button
               onClick={onGuardarTodaLaSerie}
+              data-sin-cambios={sinCambios}
               disabled={bloqueado}
               className="w-full py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
             >
@@ -341,6 +346,7 @@ export function FormularioEditarClase({
             </button>
             <button
               onClick={onGuardar}
+              data-sin-cambios={sinCambios}
               disabled={bloqueado}
               className="flex-[2] py-3 rounded-2xl text-sm font-extrabold text-brand-foreground transition-opacity hover:opacity-90 bg-brand disabled:opacity-50 disabled:pointer-events-none"
             >

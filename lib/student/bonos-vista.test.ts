@@ -157,6 +157,13 @@ test('el payload trae lo que el héroe y la cuota necesitan: el bono que pagó c
   assert.deepEqual(proyectarReservas(d).map((r) => r.bonoCicloAnterior), [undefined, true]);
 });
 
+test('proyectarReservas distingue lo pendiente de confirmar de la lista de espera', () => {
+  const d = { socia: { reservas: ['PENDIENTE_APROBACION', 'LISTA_ESPERA', 'CONFIRMADA'].map((estado, i) => ({
+    id: `r${i}`, sesionId: `s${i}`, socioId: 'a1', estado, creadoEn: '2026-12-01T10:00:00Z',
+  })) } } as unknown as PayloadMin;
+  assert.deepEqual(proyectarReservas(d).map((r) => [r.estado, r.porAprobar]), [['en-espera', true], ['en-espera', undefined], ['confirmada', undefined]]);
+});
+
 test('proyectarReservas conserva «no-asistida» y marca «sin comprobar» solo si lo cerró el sistema', () => {
   const r = (id: string, asistenciaOrigen: string | null) => ({ id, sesionId: 's1', socioId: 'soc', estado: 'NO_ASISTIO', creadoEn: '2026-10-02T09:00:00Z', posicionEspera: null, asistenciaOrigen });
   const d = { socia: { socio: { id: 'soc' }, reservas: [r('a', 'SISTEMA'), r('b', 'PERSONA'), r('c', null)] } } as unknown as PayloadMin;

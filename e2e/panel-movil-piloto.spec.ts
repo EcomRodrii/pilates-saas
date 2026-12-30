@@ -122,15 +122,17 @@ test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', asyn
   await retratar(page, `${CAPTURAS}/calco-interesados-390.png`);
 });
 
-test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada', async ({ page, baseURL }) => {
+test('Hoy: la portada con lo de hoy y nada más, a 390 y 320, sin escribir nada', async ({ page, baseURL }) => {
   const escrituras = await abrir(page, PILOTO);
   // «Hoy» solo se abre entera con la marca del piloto: sin ella el servidor pinta la de Manager.
   await page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url: baseURL! }]);
   await ir(page, 'dashboard');
   await expect(page.getByRole('heading', { level: 1, name: /¿Qué sigue\?$/ })).toBeVisible({ timeout: 60_000 });
   for (const n of ['Ocupación hoy', 'Cobrado hoy', 'Este mes']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
-  for (const n of ['Clases de hoy', 'Atajos', 'Te deben']) await expect(page.getByRole('heading', { name: n, exact: true })).toBeAttached();
-  for (const n of ['Nuevo cliente', 'Crear clase', 'Cobrar', 'Escanear QR', 'Mensajes', 'Membresías', 'Tu app']) await expect(page.locator('.mv-atajos').getByRole('link', { name: n })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Clases de hoy', exact: true })).toBeAttached();
+  // Lo demás está en su sección (Cobros, Informes, Clientes): aquí no se repite.
+  for (const n of ['Atajos', 'Te deben', 'Ventas recientes', 'Lo último', 'Ingresos', 'Reservas', 'Nuevos clientes']) await expect(page.getByRole('heading', { name: n })).toHaveCount(0);
+  await expect(page.getByText('Añadir un gráfico personalizado')).toHaveCount(0);
   // Lo que se toca no se rodea de azul: el foco es gris.
   const foco = await page.locator('.panel-app').evaluate((el) => getComputedStyle(el).getPropertyValue('--ring').trim());
   expect(foco).not.toMatch(/blue|#0[0-9a-f]{2}[0-9a-f]*f/i);
@@ -144,12 +146,16 @@ test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada'
 
 test('Más: el menú entero, y Clientes abre la pantalla completa', async ({ page }) => {
   await montar(page);
-  await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await montarManager(page, { rol: 'PROPIETARIO', qrAcceso: true, sobreElPanel: { studioId: PILOTO } });
   await elMismoEstudio(page);
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
   await page.goto('/manager/mas');
   const menu = page.getByRole('navigation', { name: 'Secciones' });
   for (const n of ['Cobros', 'Mensajería', 'Informes', 'Configuración']) await expect(menu.getByRole('link', { name: n, exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  // Abajo: la configuración, escanear y cerrar.
+  await expect(page.locator('.gm-barra-fija').getByRole('link', { name: 'Configuración' })).toHaveAttribute('href', /\/configuracion/);
+  await expect(page.locator('.gm-barra-fija').getByRole('link', { name: 'Escanear QR' })).toBeVisible();
+  await expect(page.locator('.gm-barra-fija').getByRole('link', { name: 'Buscar' })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Vistas de Cobros' }).tap();
   await expect(menu.getByRole('link', { name: 'Facturas', exact: true })).toBeVisible();
   await retratar(page, `${CAPTURAS}/calco-mas-390.png`);

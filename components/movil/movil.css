@@ -167,9 +167,9 @@
 .mv-aviso { margin-bottom: 0.875rem; border-radius: 26px; padding: 1rem; background: #c9f8ff; color: #02455c; line-height: 1.4; }
 .mv-aviso b { font-weight: 600; color: #012c3b; }
 .mv-aviso .mv-boton { margin-top: 0.875rem; background: #9ef1ff; color: #012c3b; }
-.mv-aviso[data-tono='amarillo'] { background: #fff6a6; color: #4d4100; }
+.mv-aviso[data-tono='amarillo'] { background: #fff9d1; color: #4d4100; }
 .mv-aviso[data-tono='amarillo'] b { color: #2d2600; }
-.mv-aviso[data-tono='amarillo'] .mv-boton { background: #ffe95e; color: #2d2600; }
+.mv-aviso[data-tono='amarillo'] .mv-boton { background: var(--pn-superficie); color: #2d2600; box-shadow: 0 1px 3px rgb(77 65 0 / 0.14); }
 .mv-vacio { padding: 3rem 1.5rem; text-align: center; color: var(--mv-gris); }
 .mv-vacio b { display: block; margin-bottom: 0.25rem; color: var(--mv-tinta); font-size: 1.0625rem; font-weight: 550; }
 .mv [data-apagado] { opacity: 0.55; }
@@ -188,7 +188,7 @@
 .mv-fila[data-pasada] { opacity: 1; }
 .mv-fila[data-pasada] :is(.mv-hora, .mv-linea) { opacity: 0.55; }
 /* Las gráficas, con el azul de Shopify y no con los colores del panel. */
-.mv, .mv-graficas { --t-magenta-500: #0091ff; --t-blue-500: #0091ff; --cat-2: #0091ff; }
+.mv { --t-magenta-500: #0091ff; --t-blue-500: #0091ff; --cat-2: #0091ff; }
 .mv-enlace { border: 0; background: none; padding: 0; color: var(--mv-azul); font-size: 0.9375rem; font-weight: 500; cursor: pointer; }
 .mv-saldo { display: block; margin-top: 4px; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .mv-renglon[aria-expanded='true'] > svg[data-flecha] { transform: rotate(90deg); }
@@ -199,9 +199,9 @@
 .mv-recibo .mv-importe { flex: none; font-variant-numeric: tabular-nums; }
 .mv-recibo-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .mv-recibo-acciones:empty { display: none; }
-.mv-aviso[data-tono='rosa'] { background: #ffd9e0; color: #5b0b22; }
+.mv-aviso[data-tono='rosa'] { background: #ffe7ec; color: #5b0b22; }
 .mv-aviso[data-tono='rosa'] b { color: #3d0415; }
-.mv-aviso[data-tono='rosa'] .mv-boton { background: #ffb8c6; color: #3d0415; }
+.mv-aviso[data-tono='rosa'] .mv-boton { background: var(--pn-superficie); color: #3d0415; box-shadow: 0 1px 3px rgb(91 11 34 / 0.16); }
 .mv-aviso .mv-botones { margin-top: 0.875rem; }
 .mv-aviso .mv-botones > .mv-boton { margin-top: 0; }
 .mv-aviso > small { display: block; font-size: 0.875rem; opacity: 0.8; }
@@ -274,7 +274,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 
 /* ── Hojas ── */
 .mv-velo { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.24); }
-.mv-hoja { position: relative; display: flex; flex-direction: column; width: calc(100% - 12px); max-width: 34rem; max-height: 84dvh; margin-bottom: 6px; overflow: hidden; border-radius: 42px; outline: none; background: color-mix(in srgb, var(--pn-superficie-3) 88%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.9), 0 -10px 50px rgb(0 0 0 / 0.17); transition: translate 0.35s var(--mv-muelle); }
+.mv-hoja { position: relative; display: flex; flex-direction: column; width: calc(100% - 12px); max-width: 34rem; max-height: 84dvh; margin-bottom: 6px; overflow: hidden; border-radius: 42px; outline: none; background: color-mix(in srgb, var(--pn-superficie-3) 97%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.9), 0 -10px 50px rgb(0 0 0 / 0.17); transition: translate 0.35s var(--mv-muelle); }
 .mv-hoja::before { content: ''; position: absolute; z-index: 3; left: 50%; top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(0 0 0 / 0.24); }
 .mv-hoja-grande { width: 100%; height: calc(100dvh - var(--mv-arriba) - 6px); max-height: none; margin: 0; border-radius: 38px 38px 0 0; background: var(--pn-superficie); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .mv-agarre { flex: none; padding: 24px 20px 6px; touch-action: none; }
@@ -339,10 +339,8 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv-portada { min-height: 100dvh; padding-top: max(10px, env(safe-area-inset-top, 0px)); background: #000; }
 .mv-cima { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; height: 48px; padding: 0 14px; color: #fff; }
 .mv-cima-boton { position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; padding: 0; color: #fff; cursor: pointer; }
-.mv-atajos > a { position: relative; }
-.mv-atajos > a[data-n]::after { top: 12px; right: 12px; }
 .mv-cima-boton[data-n]::after { top: 2px; right: 0; }
-:is(.mv-cima-boton, .mv-atajos > a)[data-n]::after { content: attr(data-n); position: absolute; min-width: 19px; height: 19px; border-radius: 10px; padding: 0 5px; background: #d6002f; color: #fff; font-size: 0.75rem; font-weight: 600; line-height: 19px; text-align: center; }
+.mv-cima-boton[data-n]::after { content: attr(data-n); position: absolute; min-width: 19px; height: 19px; border-radius: 10px; padding: 0 5px; background: #d6002f; color: #fff; font-size: 0.75rem; font-weight: 600; line-height: 19px; text-align: center; }
 .mv-yo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #7a2ff0; font-size: 0.875rem; font-weight: 500; }
 .mv-cima-estudio { display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 44px; border: 0; background: none; padding: 0; color: #fff; font: inherit; font-weight: 600; }
 .mv-cima-estudio > i { display: grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 7px; background: #fff; color: #000; font-size: 0.875rem; font-style: normal; font-weight: 700; }
@@ -357,9 +355,6 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv-fecha::first-letter { text-transform: uppercase; }
 .mv-suelto { margin-top: 0.875rem; }
 .mv-suelto:empty, .mv-suelto:not(:has(*)) { display: none; }
-.mv-graficas { display: grid; gap: 0.875rem; margin-top: 1.375rem; }
-.mv-graficas:empty { display: none; }
-.mv-graficas > * { min-width: 0; }
 .mv-hora { display: grid; place-items: center; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .mv-hora b { font-size: 0.9375rem; font-weight: 600; }
 .mv-hora small { font-size: 0.75rem; color: var(--mv-gris); }
@@ -367,9 +362,6 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv-enlace { min-height: 36px; border: 0; background: none; padding: 0 2px; color: var(--mv-azul); font: inherit; cursor: pointer; }
 .mv-pastilla { display: inline-flex; align-items: center; min-height: 36px; border: 0; border-radius: 18px; padding: 0 0.875rem; background: var(--mv-boton); color: var(--mv-tinta); font-size: 0.9375rem; font-weight: 550; text-decoration: none; cursor: pointer; }
 .mv-pastilla[data-negra] { background: #101010; color: #fff; }
-.mv-atajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: 9px; }
-.mv-atajos > a { display: grid; justify-items: start; align-content: space-between; gap: 0.875rem; min-height: 84px; border: 1px solid var(--mv-borde); border-radius: 22px; padding: 13px; color: var(--mv-tinta); font-size: 0.9375rem; font-weight: 500; line-height: 1.2; text-decoration: none; }
-.mv-atajos > a:active { background: color-mix(in srgb, var(--mv-tinta) 5%, transparent); }
 /* Nada que decidir y nada que contar: ni el título. */
 .mv-bandeja[data-vacia]:not(:has([data-acciones-en-linea] > *, [data-nada])) [data-titulo] { display: none; }
 .mv-bandeja [data-acciones-en-linea] { display: grid; gap: 0.875rem; }
@@ -392,6 +384,47 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 .mv .animate-pulse { background: color-mix(in srgb, var(--mv-tinta) 7%, transparent) !important; }
 .mv-negro-n { min-width: 24px; border-radius: 12px; padding: 2px 8px; background: #d6002f; color: #fff; font-size: 0.8125rem; font-weight: 600; text-align: center; }
 .mv-tarjeta .mv-fuerte + .mv-boton, .mv-tarjeta .mv-gris + .mv-boton { margin-top: 0.75rem; }
+
+/* La barra del menú. La píldora de escanear lleva su insignia blanca, y un brillo suave cruza el cristal al abrir y, luego,
+   muy de vez en cuando. Solo se mueve `transform`: no repinta. */
+.mv-insignia { display: contents; }
+.gm-barra-fija[data-negro][data-nueva] > * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.gm-barra-fija[data-nueva] > .gm-barra-circulo { color: #fff; }
+.gm-barra-fija[data-nueva] .lucide-settings path { fill: currentColor; }
+.gm-barra-fija[data-nueva] .lucide-settings circle { fill: #1c1c1c; stroke: #1c1c1c; }
+.gm-barra-fija[data-nueva] > .gm-barra-texto { position: relative; isolation: isolate; overflow: hidden; gap: 0.625rem; padding: 0 1.25rem 0 0.75rem; font-size: 1.0625rem; }
+.gm-barra-fija[data-nueva] .mv-insignia { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #101010; animation: mv-insignia 0.7s cubic-bezier(0.3, 1.5, 0.5, 1) 0.12s backwards; }
+.gm-barra-fija[data-nueva] .mv-insignia svg { width: 18px; height: 18px; }
+.gm-barra-fija[data-nueva] > .gm-barra-texto::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: -1; width: 62%; pointer-events: none; background: linear-gradient(105deg, transparent, rgb(255 255 255 / 0.05) 25%, rgb(255 255 255 / 0.26) 50%, rgb(255 255 255 / 0.05) 75%, transparent); transform: translateX(-110%); animation: mv-brillo 6.5s cubic-bezier(0.45, 0, 0.3, 1) 0.35s infinite; }
+@keyframes mv-insignia { from { transform: scale(0.5) rotate(-35deg); } }
+@keyframes mv-brillo { 24%, 100% { transform: translateX(270%); } }
+@media (prefers-reduced-motion: reduce) { .gm-barra-fija[data-nueva] .mv-insignia, .gm-barra-fija[data-nueva] > .gm-barra-texto::before { animation: none; } }
+
+/* ── Festivos y Módulos ── */
+.mv-fila[data-pasado] { opacity: 0.5; }
+.mv-pie-texto { margin: 1rem 2px 0 !important; font-size: 0.875rem; }
+.mv-frase { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+@layer panel-movil {
+  .panel-app[data-panel-movil] .mv-cajon > header { align-items: center !important; border: 0 !important; padding: 1.5rem 1rem 0.5rem 1.125rem !important; }
+  .panel-app[data-panel-movil] .mv-cajon > header h2 { font-size: 1.375rem !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+  .panel-app[data-panel-movil] .mv-cajon > header button { width: 46px !important; height: 46px !important; background: var(--mv-boton) !important; color: var(--mv-tinta) !important; }
+  .panel-app[data-panel-movil] .mv-cajon form.border { border: 0 !important; border-radius: 0 !important; background: none !important; padding: 0 !important; }
+  .panel-app[data-panel-movil] .mv-cajon label span:has(> svg) > input { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; }
+  .panel-app[data-panel-movil] .mv-cajon span:has(> span[aria-hidden] + button) { padding: 0 !important; box-shadow: none !important; }
+  .panel-app[data-panel-movil] .mv-cajon span:has(> span[aria-hidden] + button) > span { display: none; }
+  .panel-app[data-panel-movil] .mv-cajon.cajon-modal.mv-hoja span > span[aria-hidden] + button.rounded-full { background: #121212 !important; color: #fff !important; }
+  .panel-app[data-panel-movil] .mv-cajon span > span[aria-hidden] + button svg { color: #fff !important; }
+  .panel-app[data-panel-movil] .mv-cajon.cajon-modal.mv-hoja [data-testid='festivos-comprobar'] button { padding-inline: 0.5rem !important; font-size: 0.9375rem !important; white-space: nowrap; }
+  .panel-app[data-panel-movil] .mv-cajon form label { margin-top: 0.875rem; }
+  .panel-app[data-panel-movil] .mv-cajon p[class*='bg-muted'] { border-radius: 20px !important; background: color-mix(in srgb, var(--mv-tinta) 4%, transparent) !important; padding: 0.875rem 1rem !important; }
+  .panel-app[data-panel-movil] [data-testid='dialogo-ocultar'] [data-slot='dialog-footer'] { border: 0 !important; background: none !important; }
+  .panel-app[data-panel-movil] [data-testid='dialogo-ocultar'] h3 { font-size: 1rem !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  .panel-app[data-panel-movil] [data-testid='dialogo-ocultar'] :is(h3, [data-slot='dialog-header']) span[aria-hidden] { background: var(--mv-elegido) !important; color: var(--mv-tinta) !important; }
+}
+.mv-fila[data-activo='no'] > .mv-mosaico { opacity: 0.45; }
+.mv-interruptor { display: grid; place-items: center; min-width: 52px; min-height: 48px; }
+.mv-esperando { display: grid; gap: 0.75rem; }
+.mv-esperando > i { height: 64px; border-radius: 20px; background: var(--mv-elegido); }
 
 /* ── Calendario ── */
 .mv-dias { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 0.75rem; }
@@ -484,6 +517,21 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .mv-adapta-lista > li > button span.min-h-9 { border: 0 !important; border-radius: 18px !important; background: var(--mv-boton) !important; }
 }
 
+/* Lo que se abre encima, en el iPhone de verdad: Safari ignora el alto de los desplegables y da a las fechas un ancho propio
+   (salían enanos o fuera de su tarjeta). Etiquetas sin mayúsculas, y el pie del diálogo siempre a la vista. */
+@layer panel-movil {
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(select, input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month']) { -webkit-appearance: none !important; appearance: none !important; min-width: 0 !important; max-width: 100%; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) select { padding-right: 2.5rem !important; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important; background-position: right 1.3rem center, right 0.95rem center !important; background-size: 0.36rem 0.36rem !important; background-repeat: no-repeat !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input::-webkit-date-and-time-value { min-height: 1.4em; text-align: left; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(.grid, .flex) > * { min-width: 0; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(label, h3, dt, legend).uppercase { font-size: 0.9375rem !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--mv-tinta) !important; }
+  .panel-app[data-panel-movil] [data-slot='dialog-content'] > [data-slot='dialog-footer'], .panel-app[data-panel-movil] [data-slot='dialog-content'] form > [data-slot='dialog-footer'] { position: sticky; bottom: 0; z-index: 2; background: var(--pn-superficie) !important; }
+  .panel-app[data-panel-movil] [data-slot='dialog-content']:has(> [data-slot='dialog-close']) [data-slot='dialog-description'] { padding-right: 2.75rem; }
+  /* Guardar sin nada que guardar: gris. Al cambiar algo, negro. */
+  .panel-app[data-panel-movil] button[data-sin-cambios][data-sin-cambios][data-sin-cambios][data-sin-cambios] { background: var(--mv-boton) !important; color: var(--mv-gris) !important; box-shadow: none !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) button:is(.bg-brand, .bg-primary, .bg-foreground) { transition: background-color 0.25s, color 0.25s; }
+}
+
 /* Los formularios de una clase: a pantalla casi completa, con la ✕ a la izquierda y el título en medio, como cualquier hoja. */
 @layer panel-movil {
   .panel-app[data-panel-movil] .mv-cubre { min-height: 0 !important; }
@@ -496,7 +544,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] .mv-formulario > div:is(:first-child, :last-child) { box-shadow: none !important; }
   .panel-app[data-panel-movil] .mv-formulario [data-slot='card'] { border: 1px solid var(--mv-borde) !important; border-radius: 26px !important; background: var(--pn-superficie) !important; box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.11) !important; }
   .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; font-size: 1rem !important; font-weight: 600 !important; box-shadow: none !important; }
-  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button:first-child { background: var(--mv-boton) !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button:first-child:not(.bg-brand, .bg-foreground, .bg-primary) { background: var(--mv-boton) !important; }
   .panel-app[data-panel-movil] .mv-formulario button.py-3 { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; background: var(--mv-boton) !important; box-shadow: none !important; font-size: 1rem !important; font-weight: 600 !important; }
   .panel-app[data-panel-movil] .mv-formulario button.py-3:is(.bg-brand, .bg-foreground) { background: #121212 !important; color: #fff !important; }
   .panel-app[data-panel-movil] .mv-adapta button.border.bg-foreground { background: #121212 !important; background-image: none !important; box-shadow: none !important; color: #fff !important; }
@@ -756,7 +804,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   /* El pie de un formulario: dos botones iguales que se reparten el ancho. */
   .panel-app[data-panel-movil] :is(.cajon-modal, [data-slot='dialog-content']) :is(.justify-end, .sm\:justify-end):has(> button + button) { gap: 8px !important; }
   .panel-app[data-panel-movil] :is(.cajon-modal, [data-slot='dialog-content']) :is(.justify-end, .sm\:justify-end) > button { flex: 1; justify-content: center; min-height: 46px !important; border-radius: 23px !important; font-size: 1rem !important; font-weight: 550 !important; }
-  .panel-app[data-panel-movil] :is(.cajon-modal, [data-slot='dialog-content']) :is(.justify-end, .sm\:justify-end) > button.border { border: 0 !important; background: var(--mv-boton) !important; }
+  .panel-app[data-panel-movil] :is(.cajon-modal, [data-slot='dialog-content']) :is(.justify-end, .sm\:justify-end) > button.border:not(.bg-primary) { border: 0 !important; background: var(--mv-boton) !important; }
   .panel-app[data-panel-movil] [data-slot='dialog-content'] .justify-between:has(> div:empty + .flex) > .flex { flex: 1; }
   .panel-app[data-panel-movil] [data-slot='dialog-content'] .justify-between:has(> div:empty) > div:empty { display: none; }
   .panel-app[data-panel-movil] [data-slot='dialog-content'] .justify-between > .flex > button:is(.border, .bg-primary) { flex: 1; min-height: 46px !important; border: 0 !important; border-radius: 23px !important; font-size: 1rem !important; font-weight: 550 !important; }

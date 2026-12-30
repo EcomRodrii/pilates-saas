@@ -9,6 +9,7 @@ const FABRICA: PoliticaEstudio = {
   cancelacionClaseDevuelveBono: true,
   permiteListaEspera: true,
   listaEsperaPlazoAceptacionMinutos: 0,
+  requiereAprobacion: false,
   avisarAlumnas: true,
 };
 
@@ -87,6 +88,14 @@ test('lista de espera: permitida × plazo de aceptación', () => {
   }
 });
 
+test('lista de espera donde se aprueba a mano: no sube nadie solo', () => {
+  const p = { ...FABRICA, requiereAprobacion: true };
+  assert.equal(frase(p, 'plaza-liberada')!.texto, 'Si se libera una plaza, no sube nadie solo: se la das tú desde el calendario.');
+  assert.equal(frase({ ...p, listaEsperaPlazoAceptacionMinutos: 60 }, 'plaza-liberada')!.texto,
+    'Si se libera una plaza, no sube nadie solo: se la das tú desde el calendario, con 1 h para aceptarla.');
+  assert.match(frase({ ...p, permiteListaEspera: false }, 'plaza-liberada')!.texto, /nadie más puede apuntarse/);
+});
+
 test('aviso a los clientes: encendido, apagado y sin leer', () => {
   assert.match(frase({ ...FABRICA, avisarAlumnas: true }, 'cambia-la-clase')!.texto, /avisa a sus clientes por email y en su app/);
   assert.match(frase({ ...FABRICA, avisarAlumnas: false }, 'cambia-la-clase')!.texto, /no avisa a sus clientes/);
@@ -104,6 +113,7 @@ const VARIANTES: { [K in keyof PoliticaEstudio]: PoliticaEstudio[K][] } = {
   cancelacionClaseDevuelveBono: [false, true],
   permiteListaEspera: [false, true],
   listaEsperaPlazoAceptacionMinutos: [0, 30],
+  requiereAprobacion: [false, true],
   avisarAlumnas: [null, false, true],
 };
 const CAMPOS = Object.keys(VARIANTES) as (keyof PoliticaEstudio)[];
@@ -118,7 +128,7 @@ function combinaciones(): PoliticaEstudio[] {
 
 test('cada combinación: toda frase tiene respaldo, y solo su respaldo la mueve', () => {
   const todas = combinaciones();
-  assert.equal(todas.length, 96);
+  assert.equal(todas.length, 192);
   for (const p of todas) {
     const frases = frasesPoliticaEstudio(p);
     assert.equal(new Set(frases.map(f => f.id)).size, frases.length, 'una frase por hecho');

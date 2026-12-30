@@ -10,7 +10,7 @@ import { Bell, BellOff, BellRing } from 'lucide-react';
 import { CATEGORIAS_POR_ROL, CATEGORIA_ETIQUETA, canalesDisponibles } from '@/lib/notifications/catalog';
 import type { NotificationRole } from '@/lib/notifications/types';
 import { fetchPreferencias, guardarPreferencia } from '@/lib/notifications/client';
-import { activarPush, contextoPushPanel, desactivarPush } from '@/lib/notifications/push-client';
+import { activarPush, contextoPushSinAlta, desactivarPush } from '@/lib/notifications/push-client';
 import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estado';
 import { Interruptor } from '@/components/ui/interruptor';
 
@@ -40,8 +40,8 @@ export function NotificationPreferences({ role, studioId, getHeaders }: {
   // en cliente) y mira TRES cosas, no una: permiso, suscripción del navegador y
   // fila en el servidor. «Permiso concedido» solo no es «activado».
   const leerEstado = useCallback(async () => {
-    setEstado(estadoPush(await contextoPushPanel(studioId, getHeaders)));
-  }, [studioId, getHeaders]);
+    setEstado(estadoPush(await contextoPushSinAlta(getHeaders)));
+  }, [getHeaders]);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void leerEstado(); }, [leerEstado]);
 

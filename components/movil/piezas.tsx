@@ -361,6 +361,9 @@ export function Hoja({ abierta, titulo, sub, alCerrar, grande, accion, etiqueta,
   );
 }
 
+/** Para un cajón del ordenador que trae su propia cabecera: en el teléfono sube desde abajo, como una hoja grande. */
+export const HOJA_MOVIL = { desdeAbajo: true, backdropClassName: 'mv mv-velo', sheetClassName: 'mv-hoja mv-hoja-grande cajon-modal mv-cajon' } as const;
+
 export function HojaAcciones({ abierta, titulo, sub, pie, acciones, alCerrar }: { abierta: boolean; titulo: string; sub?: ReactNode; pie?: ReactNode; acciones: readonly Accion[]; alCerrar: () => void }) {
   return (
     <Hoja abierta={abierta} titulo={titulo} sub={sub} alCerrar={alCerrar}>
@@ -373,7 +376,7 @@ export function HojaAcciones({ abierta, titulo, sub, pie, acciones, alCerrar }: 
               {href && externo
                 ? <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" role="menuitem" className="mv-accion" onClick={alCerrar}>{dentro}</a>
                 : href
-                ? <Link href={href} role="menuitem" className="mv-accion" onClick={alCerrar}>{dentro}</Link>
+                ? <Link href={href} role="menuitem" className="mv-accion" onClick={() => { alCerrar(); alElegir?.(); }}>{dentro}</Link>
                 : <button type="button" role="menuitem" className="mv-accion" data-peligro={peligro || undefined} disabled={apagada} onClick={() => { alCerrar(); alElegir?.(); }}>{dentro}</button>}
             </Fragment>
           );

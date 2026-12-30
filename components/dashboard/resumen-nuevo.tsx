@@ -180,12 +180,12 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
   ) : null;
 
   if (movil) {
-    // En el teléfono, la portada de Shopify con todo lo del Inicio. Lo que el Inicio adaptativo añade (la recomendación, lo que
+    // En el teléfono, la portada de Shopify, con lo de hoy. Lo que el Inicio adaptativo añade (la recomendación, lo que
     // falta por configurar, las oportunidades) entra como guía.
     const tuPlan = conPrimerosPasos && altaNueva === true ? <TuPlanTarjeta /> : null;
     const portada = (
       <InicioMovil
-        {...props} slug={slug} hoy={hoy} ocupacionHoy={ocupacionHoy} ocupacionSemana={ocupacionSemana} ingresosMes={alDia.actual} cobradoHoy={ingresosPorDia(recibos, hoy, 1)[0].valor}
+        {...props} ocupacionHoy={ocupacionHoy} ocupacionSemana={ocupacionSemana} ingresosMes={alDia.actual} cobradoHoy={ingresosPorDia(recibos, hoy, 1)[0].valor}
         guia={adaptativo === null ? null : adaptativo ? (
           <InicioAdaptativo
             soloGuia saludo={props.titulo} fecha={props.fecha} ahora={ahora} visible={visible} puedeIr={props.puedeIr} verPrimerosPasos={Boolean(conPrimerosPasos)}
@@ -194,9 +194,6 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
         ) : (
           <>{conPrimerosPasos && (altaNueva === true ? <EmpiezaTarjetas /> : altaNueva === false ? <PrimerosPasosTarjeta /> : null)}{tuPlan}</>
         )}
-        graficaIngresos={<GraficaIngresos recibos={recibos} hoy={hoy} alDia={alDia} href={props.puedeIr('/informes') ? '/informes' : null} />}
-        graficaAltas={<GraficaAltas socios={socios} hoy={hoy} href={props.puedeIr('/clientas') ? '/clientas' : null} />}
-        graficaReservas={<GraficaReservas reservas={reservas} hoy={hoy} href={props.puedeIr('/calendario') ? '/calendario' : null} />}
       />
     );
     // Con la guía de puesta en marcha a medias toca la misma pantalla que en el ordenador: los pasos que faltan.

@@ -44,3 +44,9 @@ test('Manager usa esas dos, no la que apunta sola', () => {
   assert.match(fuente, /contexto: \(\) => contextoPushSinAlta\(cabeceras\)/);
   assert.doesNotMatch(fuente, /contextoPushPanel/);
 });
+
+test('«Tipos de aviso» también solo pregunta', () => {
+  const fuente = readFileSync(new URL('../../components/notifications/notification-preferences.tsx', import.meta.url), 'utf8');
+  assert.match(fuente, /contextoPushSinAlta\(getHeaders\)/);
+  assert.doesNotMatch(fuente, /contextoPushPanel|confirmarSuscripcion/);
+});

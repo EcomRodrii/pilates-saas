@@ -6,7 +6,7 @@
 // Puro (sin `@/`): decidir.test.ts.
 
 import { ANCLA_DECIDIR, type LineaEstado } from '../estado-estudio.ts';
-import { pantallaDeDecidir, puedeAbrir, type QuienMira } from './destino-aviso.ts';
+import { pantallaDeDecidir, puedeAbrir, rutaDeManagerDelAviso, type QuienMira } from './destino-aviso.ts';
 
 /** En el panel, Sustituciones; en Manager, arriba de Equipo. */
 const EN_MANAGER: Partial<Record<string, string>> = { sustitucionesPorDecidir: '/manager/equipo' };
@@ -16,6 +16,7 @@ export const visibleEnLaApp = (l: Pick<LineaEstado, 'href'>): boolean => !l.href
 
 /** Su pantalla, o `null` si quien mira no puede abrirla. */
 export function destinoDecidir(l: Pick<LineaEstado, 'id' | 'href'>, quien: QuienMira, enApp = false): string | null {
-  const ruta = EN_MANAGER[l.id] ?? l.href ?? pantallaDeDecidir(ANCLA_DECIDIR[l.id] ?? '');
+  // La clase con la plaza libre se abre en Manager: ahí está «Ofrecer plaza».
+  const ruta = EN_MANAGER[l.id] ?? (l.id === 'plazasPorDar' ? rutaDeManagerDelAviso(l.href) : l.href) ?? pantallaDeDecidir(ANCLA_DECIDIR[l.id] ?? '');
   return ruta && puedeAbrir(ruta, quien, enApp) ? ruta : null;
 }

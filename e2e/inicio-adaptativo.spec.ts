@@ -120,6 +120,25 @@ test('en Calendario solo hay un aviso pequeño; las decisiones salen al pulsarlo
   await expect(page.getByRole('dialog', { name: 'Por decidir' }).getByTestId('bajas-por-revisar')).toBeVisible();
 });
 
+test('una plaza por dar: sale con lo pendiente del Calendario y abre su clase', async ({ page }) => {
+  await preparar(page);
+  await page.route((u) => u.pathname === '/api/estado-estudio', (r) => json(r, {
+    aplica: true, nDecidir: 1, titulo: 'Una cosa espera tu visto bueno', enMarcha: [], resuelto: [],
+    decidir: [{ id: 'plazasPorDar', n: 1, href: '/calendario?sesion=ses-3', sesionId: 'ses-3', texto: 'Una clase con plaza libre y gente en lista de espera: la plaza la das tú' }],
+  }));
+  await ir(page, 'calendario');
+  await page.locator('[data-decisiones="/calendario"]').click();
+  const lateral = page.getByRole('dialog', { name: 'Por decidir' });
+  await expect(lateral.getByTestId('plazas-por-dar')).toContainText('la plaza la das tú');
+  const saltaA = page.evaluate(() => new Promise<string>((listo) => {
+    window.addEventListener('tentare:calendario-saltar-a-clase', (e) => listo((e as CustomEvent<string>).detail), { once: true });
+  }));
+  await lateral.getByRole('button', { name: 'Ver la clase' }).click();
+  expect(await saltaA).toBe('ses-3');
+  await expect(lateral).toBeHidden();
+  await expect(page.getByTestId('ficha-clase-cabeza')).toBeVisible();
+});
+
 test('en Cobros, lo mismo con las de dinero', async ({ page }) => {
   await preparar(page);
   await sembrarPendiente(page, 'penalizacionesPorAprobar');

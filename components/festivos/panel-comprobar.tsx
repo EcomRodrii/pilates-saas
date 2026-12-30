@@ -22,6 +22,8 @@ import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
 import { Baldosa } from '@/components/dashboard/vivo';
+import { HOJA_MOVIL } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn } from '@/lib/utils';
 import { consecuenciasDelCierre } from '@/lib/cierres/dias-de-cierre';
 import { abrirFestivo, cerrarFestivo, listarFestivos, type ListaFestivos } from '@/lib/festivos/festivos-cliente';
@@ -35,12 +37,13 @@ export function PanelComprobarClases({ open, onClose, devuelveSesion, onDecidido
   onDecidido: (texto: string) => void;
   onError: (error: string) => void;
 }) {
+  const movil = usePanelMovil();
   return (
     <DashboardDrawer
       open={open}
       onClose={onClose}
       label="Clases en tus festivos"
-      sheetClassName="relative flex h-full w-full flex-col bg-card shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)] lg:w-[520px]"
+      {...(movil ? HOJA_MOVIL : { sheetClassName: 'relative flex h-full w-full flex-col bg-card shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)] lg:w-[520px]' })}
     >
       {open && <Contenido onClose={onClose} devuelveSesion={devuelveSesion} onDecidido={onDecidido} onError={onError} />}
     </DashboardDrawer>

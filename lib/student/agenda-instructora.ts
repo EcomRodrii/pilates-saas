@@ -113,6 +113,8 @@ export interface ClaseQueReserva {
   tipo: string;
   sala: string | null;
   enEspera: boolean;
+  /** No está en la cola: falta que el estudio la confirme. */
+  porAprobar?: boolean;
 }
 
 export type FilaAgenda =

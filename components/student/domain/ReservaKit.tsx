@@ -18,6 +18,8 @@ export type ClaseDeLaReserva = {
   quien?: Instructora | null;
   /** Minutos para aceptar una plaza que se libera; 0 = se entra sola. */
   plazoEsperaMin?: number;
+  /** El estudio aprueba cada reserva: de la lista de espera tampoco se entra solo. */
+  requiereAprobacion?: boolean;
 };
 
 /** Arriba, la clase: foto y nombre; debajo, cuándo y cuánto dura a la izquierda, con quién y dónde a la derecha. */

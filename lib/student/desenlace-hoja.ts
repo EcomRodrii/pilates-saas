@@ -38,10 +38,11 @@ export function desenlaceDeLaHoja(r: DesenlaceReserva, spotPedido: string | null
     return { state: r.state, mensaje: LLENA_SIN_ESPERA, acciones: r.acciones, ofreceEspera: false };
   }
   if (r.pendienteAprobacion) {
-    // Ni «lista de espera» ni «te avisamos si se libera una plaza»: la plaza está, falta que el estudio diga que sí.
+    // Ni «lista de espera» ni «plaza guardada»: pendiente NO ocupa plaza (`resolver_reserva_pendiente` vuelve a mirar el aforo
+    // al aprobar y, si se ha llenado, la pasa a la espera).
     return {
       state: r.state, titulo: 'Tu reserva está pendiente de aprobación',
-      mensaje: 'Tienes la plaza guardada mientras el estudio la revisa. Te avisamos en cuanto la confirmen.',
+      mensaje: 'Todavía no tienes la plaza: el estudio la revisa antes de confirmarla. Te avisamos en cuanto conteste.',
       acciones: r.acciones, ofreceEspera: false,
     };
   }

@@ -10,7 +10,7 @@ const TODO = {
   reservasPorAprobar: 1, clasesSinInstructora: 1, penalizacionesPorAprobar: 1, devolucionesPorRevisar: 1, canjesPorEntregar: 1, bajasPorRevisar: 1,
   festivosPorDecidir: 1, seriesPorRenovar: 1, plazasFijasPorDecidir: 1, reconciliacionesPorRevisar: 1, doblesCobrosPorRevisar: 1, alertasApertura: 1,
   denunciasPorRevisar: 1, recibosFallidos: 1, jornadasPorRevisar: 1, facturasSinNif: 1, margenGratisDias: 3, sustitucionesPorDecidir: 1,
-  renovacionesSinCobro: 1, automatizacionesEsperando: 1, seguimientosParaHoy: 1, clasesNoDadasPorRevisar: 1,
+  renovacionesSinCobro: 1, automatizacionesEsperando: 1, seguimientosParaHoy: 1, clasesNoDadasPorRevisar: 1, plazasPorDar: 1,
 };
 
 test('todo lo que espera a la propietaria se puede decidir desde el móvil, y lleva a donde se decide', () => {
@@ -36,6 +36,12 @@ test('lo que se decide en Manager, en Manager; lo demás, en su tarjeta del pane
   assert.equal(de('festivosPorDecidir'), '/calendario?decidir=1#decidir-festivos');
   assert.equal(de('canjesPorEntregar', 'RECEPCION'), '/cobros?decidir=1#decidir-canjes');
   assert.equal(de('recibosFallidos', 'PROPIETARIO', '/cobros?tab=deudas'), '/cobros?tab=deudas');
+});
+
+test('una plaza por dar abre su clase en Manager, que es donde se ofrece; también en recepción', () => {
+  const [linea] = construirEstadoEstudio({ plazasPorDar: 2, plazasPorDarSesionId: 'ses-1' }).decidir;
+  for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) assert.equal(destinoDecidir(linea, quien(rol)), '/manager/clase/ses-1');
+  assert.equal(destinoDecidir({ id: 'plazasPorDar', href: '/calendario' }, quien('PROPIETARIO')), '/manager/agenda');
 });
 
 test('a quien no puede abrir la pantalla no se le manda a ella', () => {

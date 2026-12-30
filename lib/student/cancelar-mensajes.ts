@@ -114,8 +114,10 @@ export interface RespuestaCancelar {
 /** `fechaCorta`: «vie 11 sep». Entra por parámetro para que esto no importe nada. */
 export function mensajeTrasCancelar(
   res: RespuestaCancelar,
-  opciones: { esClaseFija: boolean; fechaCorta: (iso: string) => string; pago?: PagoDeReserva },
+  opciones: { esClaseFija: boolean; fechaCorta: (iso: string) => string; pago?: PagoDeReserva; porAprobar?: boolean },
 ): string {
+  // Pendiente del visto bueno del estudio: tampoco era una plaza, pero no estaba en ninguna lista de espera.
+  if (!res.eraConfirmada && opciones.porAprobar) return 'Reserva cancelada ✓';
   if (!res.eraConfirmada) return 'Has salido de la lista de espera';
   const hasta = res.recuperacionCaducaEl ? ` hasta el ${opciones.fechaCorta(res.recuperacionCaducaEl)}` : '';
   const prefijo = opciones.esClaseFija ? 'Cancelada solo esta semana' : 'Cancelada';

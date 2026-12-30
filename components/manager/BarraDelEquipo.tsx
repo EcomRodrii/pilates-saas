@@ -5,10 +5,11 @@
 // pantallas del panel, que tampoco lo tenían.
 
 import { useEffect, type CSSProperties } from 'react';
-import { ChevronLeft, QrCode, Search, X } from 'lucide-react';
+import { ChevronLeft, QrCode, Search, Settings, X } from 'lucide-react';
 import type { SesionGestion } from '@/lib/gestion/cliente';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { direccionDe } from '@/lib/gestion/direcciones';
+import { puedeVer } from '@/lib/permisos-reglas';
 import Link, { useRouter } from './enlace';
 import { MENU_MANAGER, pestanasDe } from './pestanas';
 import { anotarPantalla, FUNDIDO, pestanaDe, volver } from './recorrido';
@@ -40,9 +41,12 @@ export function BarraDelEquipo({ ruta, rol, capacidades, qrAcceso, enElPanel = f
   );
   if (ruta === MENU_MANAGER) {
     return (
-      <div className="gm-barra-fija" data-negro="">
-        {buscar}
-        {qrAcceso && <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-barra-texto"><QrCode aria-hidden size={20} />Escanear QR</Link>}
+      <div className="gm-barra-fija" data-negro="" data-nueva={nueva || undefined}>
+        {/* Como en la app de Shopify: en el menú, a la izquierda va la configuración. Buscar está en la barra de siempre. */}
+        {nueva && puedeVer(rol, '/configuracion')
+          ? <Link href="/configuracion" transitionTypes={FUNDIDO} className="gm-barra-circulo" aria-label="Configuración"><Settings aria-hidden size={23} /></Link>
+          : buscar}
+        {qrAcceso && <Link href="/manager/escanear" transitionTypes={FUNDIDO} className="gm-barra-texto"><span className="mv-insignia"><QrCode aria-hidden size={20} /></span>Escanear QR</Link>}
         <button type="button" className="gm-barra-circulo" aria-label="Cerrar el menú" onClick={() => volver(router, 'fundido')}><X aria-hidden size={22} /></button>
       </div>
     );

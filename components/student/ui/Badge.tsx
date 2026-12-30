@@ -8,6 +8,7 @@ const MAP: Record<Disponibilidad, { cls: string; txt: (libres: number, total: nu
   completa: { cls: 'badge--full', txt: () => 'Completa · lista' },
   'no-disponible': { cls: 'badge--neutral', txt: () => 'Completa' },
   'lista-espera': { cls: 'badge--wait', txt: () => 'En lista de espera' },
+  'por-aprobar': { cls: 'badge--wait', txt: () => 'Pendiente de confirmar' },
   reservada: { cls: 'badge--booked', txt: () => 'Reservada' },
 };
 export function AvailabilityBadge({ estado, plazas, total }: { estado: Disponibilidad; plazas: number; total: number }) {
