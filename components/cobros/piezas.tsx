@@ -43,7 +43,7 @@ export function ChipFiltro({ children, activo, n, onClick }: { children: ReactNo
 
 export function Buscador({ valor, onCambio, texto, className }: { valor: string; onCambio: (v: string) => void; texto: string; className?: string }) {
   return (
-    <label className={cn('relative inline-flex min-h-9 items-center', className)}>
+    <label data-pm-buscar className={cn('relative inline-flex min-h-9 items-center', className)}>
       <Search size={15} className="pointer-events-none absolute left-3 text-muted-foreground" aria-hidden />
       <input
         type="search"

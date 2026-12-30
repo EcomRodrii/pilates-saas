@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { anfitrionPortal } from '@/lib/panel-portal';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { HojaAcciones } from '@/components/movil/piezas';
 
 // El menú ⋯ del panel: lo que no cabe a la vista, sin esconderlo.
 //
@@ -72,6 +74,9 @@ export function MenuAcciones({ acciones, arriba, boton, claseBoton, etiqueta = '
   const [pos, setPos] = useState<PosicionMenu | null>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // En el teléfono con la forma nueva, las mismas acciones suben en una hoja.
+  const enHoja = usePanelMovil();
+  const [hoja, setHoja] = useState(false);
   const abierto = pos !== null;
   const alto = altoAproximado(acciones, !!pie) + (titulo ? 28 : 0);
 
@@ -126,8 +131,8 @@ export function MenuAcciones({ acciones, arriba, boton, claseBoton, etiqueta = '
       <button
         ref={botonRef}
         type="button"
-        onClick={() => (abierto ? setPos(null) : abrir())}
-        aria-expanded={abierto}
+        onClick={() => (enHoja ? setHoja(true) : abierto ? setPos(null) : abrir())}
+        aria-expanded={enHoja ? hoja : abierto}
         aria-haspopup="menu"
         aria-label={etiqueta}
         title={etiqueta}
@@ -135,7 +140,13 @@ export function MenuAcciones({ acciones, arriba, boton, claseBoton, etiqueta = '
       >
         {boton ?? <MoreHorizontal size={18} />}
       </button>
-      {pos && createPortal(
+      {enHoja && (
+        <HojaAcciones
+          abierta={hoja} titulo={titulo ?? etiqueta} pie={pie} alCerrar={() => setHoja(false)}
+          acciones={acciones.map((a) => ({ texto: a.texto, nota: a.nota, icono: a.icono, peligro: a.peligro, apagada: a.desactivada, grupo: a.seccion, alElegir: a.onClick }))}
+        />
+      )}
+      {!enHoja && pos && createPortal(
         <div
           ref={menuRef}
           role="menu"

@@ -214,7 +214,7 @@ before(async () => {
 after(async () => {
   console.log(`Stripe simulado · llamadas sin modelar: ${sinModelar.join(' | ') || 'ninguna'}`);
   for (const s of fixtures) {
-    for (const tabla of ['reservas', 'pagos_clase', 'compras_plan_abiertas', 'recibos', 'suscripciones', 'planes_tarifa', 'sesiones', 'salas', 'tipos_clase', 'socios']) {
+    for (const tabla of ['reservas', 'pagos_clase', 'compras_plan_abiertas', 'facturas', 'recibos', 'suscripciones', 'planes_tarifa', 'sesiones', 'salas', 'tipos_clase', 'socios']) {
       await admin.from(tabla).delete().eq('studio_id', s.studioId);
     }
   }
@@ -275,11 +275,11 @@ const reservarBizum = (e: Estudio, planId: string, sesionId: string) =>
   pedir(hospedado, '/api/stripe/checkout', { ...datosDeReserva(e, planId, sesionId), bizum: true, totalMostradoCentimos: 7000 });
 
 /** El webhook de Stripe: firmado, por la ruta real, esperando a lo que procesa tras responder. */
-async function llegaWebhook(o: Obj) {
+async function llegaWebhook(o: Obj, eventoId?: string) {
   const esCobro = o.object === 'payment_intent';
   const { cuenta, deSesion: _d, ...objeto } = o;
   const payload = JSON.stringify({
-    id: `evt_Ens${process.pid}x${Date.now()}x${++serie}`, object: 'event', account: cuenta, created: Math.floor(Date.now() / 1000),
+    id: eventoId ?? `evt_Ens${process.pid}x${Date.now()}x${++serie}`, object: 'event', account: cuenta, created: Math.floor(Date.now() / 1000),
     type: esCobro ? 'payment_intent.succeeded' : 'checkout.session.completed', data: { object: objeto },
   });
   const firma = new Stripe('sk_test_ensayo_no_es_real').webhooks.generateTestHeaderString({ payload, secret: SECRETO_CONNECT });
@@ -416,3 +416,46 @@ test('F · app con sesión, sin ficha y sin clase: 403 sin cobro; la web vende u
   await pagarYEntregar(e, respuestas, () => web(e, planId, null));
   await conciliar(e, 1);
 });
+
+// Stripe entrega el mismo aviso más de una vez: la compra desde la app tiene que quedarse en una de cada cosa.
+for (const caso of [
+  { nombre: 'clase suelta', plan: { nombre: 'Clase suelta', precio: 15, tipo: 'PUNTUAL', sesiones: 1, validez_dias: 90 }, saldo: 0 },
+  { nombre: 'cuota', plan: { nombre: 'Mensual ilimitada', precio: 89, tipo: 'MENSUAL', sesiones: null }, saldo: null },
+]) {
+  test(`webhook repetido · ${caso.nombre} desde la app: una reserva, un recibo, una factura y el saldo exacto`, async () => {
+    const e = await estudio();
+    // Sin NIF válido no se emite factura; «facturas» sin cadena Veri*Factu.
+    const { error } = await admin.from('studios').update({ nif: 'B12345674', modo_facturacion: 'facturas' }).eq('id', e.id);
+    assert.ok(!error, error?.message);
+    const socio = await nacerFicha(e);
+    const planId = idUnico('plan');
+    await insertar('planes_tarifa', { id: planId, studio_id: e.id, activo: true, matricula: 0, ...caso.plan });
+    const sesionId = await clase(e);
+
+    const r = await pedir(embebido, '/api/public/checkout-embebido', { ...datosDeReserva(e, planId, sesionId), socioId: socio });
+    assert.equal(r.status, 200, JSON.stringify(r));
+    const [cobro, ...otros] = pagables(e.cuenta);
+    assert.ok(cobro && !otros.length, 'un solo cobro pagable');
+    pagar(cobro);
+    const evento = `evt_Ens${process.pid}xrepetido${Date.now()}x${++serie}`;
+    await llegaWebhook(cobro, evento);
+    await llegaWebhook(cobro, evento);
+    // Y el mismo pago anunciado con otro identificador de evento.
+    await llegaWebhook(cobro);
+
+    const filas = async (tabla: string, columnas: string) => {
+      const q = await admin.from(tabla).select(columnas).eq('studio_id', e.id);
+      assert.ok(!q.error, `${tabla}: ${q.error?.message}`);
+      return q.data as unknown as Obj[];
+    };
+    const recibos = await filas('recibos', 'id, estado, importe');
+    assert.deepEqual(recibos.map((x) => [x.estado, Number(x.importe)]), [['COBRADO', caso.plan.precio]]);
+    const facturas = await filas('facturas', 'recibo_id, total');
+    assert.deepEqual(facturas.map((x) => [x.recibo_id, Number(x.total)]), [[recibos[0].id, caso.plan.precio]]);
+    const suscripciones = await filas('suscripciones', 'sesiones_restantes');
+    assert.deepEqual(suscripciones.map((x) => x.sesiones_restantes), [caso.saldo]);
+    await reservas(e, ['CONFIRMADA']);
+    assert.deepEqual((await filas('pagos_clase', 'estado')).map((x) => x.estado), ['RESERVADA']);
+    assert.equal(cargos(e.cuenta).length, 1, 'un solo cargo');
+  });
+}

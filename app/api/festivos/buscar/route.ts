@@ -8,6 +8,7 @@ import { hoyEnEstudio } from '@/lib/utils';
 import { festivosEntre, NOMBRE_ZONA } from '@/lib/festivos/oficiales';
 import { festivosGuardadosEntre, ubicacionDelEstudio, zonaDeUbicacion } from '@/lib/festivos/estudio-servidor';
 import { buscarFestivosConIA } from '@/lib/festivos/buscar-ia';
+import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import {
   aniosConCalendario, limpiarLocalidad, limpiarPropuestosIA, oficialesDeBusqueda, rangoDeBusqueda, zonaDeBusqueda,
   TOPE_BUSQUEDAS_CUENTA_DIA, TOPE_BUSQUEDAS_ESTUDIO_DIA, TOPE_BUSQUEDAS_TOTAL_DIA, type FestivoPropuesto,
@@ -37,12 +38,13 @@ export const maxDuration = 120;
 // (es gasto de IA) → el modelo. No gasta consultas del asistente (mismo criterio
 // que «Leer el horario»).
 
-const SIN_IA = (motivo: 'tope_cuenta' | 'tope_estudio' | 'tope_total' | 'error' | 'tiempo' | 'sin_clave'): string => {
+const SIN_IA = (motivo: 'tope_cuenta' | 'tope_estudio' | 'tope_total' | 'error' | 'tiempo' | 'sin_clave' | 'apagada'): string => {
   switch (motivo) {
     case 'tope_cuenta': return `Hoy ya has buscado ${TOPE_BUSQUEDAS_CUENTA_DIA} veces las fiestas locales. Vuelve mañana, o añádelas a mano.`;
     case 'tope_estudio': return `Hoy ya se han buscado ${TOPE_BUSQUEDAS_ESTUDIO_DIA} veces las fiestas locales de tu estudio. Vuelve mañana, o añádelas a mano.`;
     case 'tope_total': return 'Ahora mismo no podemos buscar las fiestas locales. Inténtalo mañana, o añádelas a mano.';
     case 'tiempo': return 'La búsqueda de las fiestas locales ha tardado demasiado. Inténtalo otra vez en un rato, o añádelas a mano.';
+    case 'apagada': return 'Tienes «Redactar con IA» apagado, así que no buscamos las fiestas locales. Añádelas a mano.';
     case 'sin_clave': return 'La búsqueda de fiestas locales no está disponible ahora. Añádelas a mano.';
     default: return 'No hemos podido buscar las fiestas locales ahora. Inténtalo en un rato, o añádelas a mano.';
   }
@@ -99,6 +101,8 @@ export async function POST(req: NextRequest) {
     { headers: { 'Cache-Control': 'no-store' } },
   );
   const sinIA = (motivo: Parameters<typeof SIN_IA>[0]) => responder([], { ia: motivo.startsWith('tope') ? 'tope' : 'error', avisos: [SIN_IA(motivo)] });
+
+  if (!(await dbRedaccionIaActiva(studioId))) return sinIA('apagada');
 
   // Tope diario (día de Madrid), por cuenta, por estudio y total. Cerrado si el contador falla.
   const porCuenta = await topeEstricto(`festivos-ia-cuenta:${sesion.userId}:${hoy}`, { max: TOPE_BUSQUEDAS_CUENTA_DIA, windowSeconds: 36 * 3600 });

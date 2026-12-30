@@ -113,7 +113,7 @@ import { Segmentado } from '@/components/cuenta-widget/segmentado';
 import {
   UserRound, CheckCircle2, X, Calendar, CalendarPlus, ChevronLeft,
   FileText, Download, ExternalLink, Mail,
-  Loader2, AlertTriangle, Hourglass, List, CalendarRange,
+  Loader2, AlertTriangle, Hourglass,
 } from 'lucide-react';
 import { tiposActivos, tiposConVida } from '@/lib/tipos-clase/orden-y-archivo';
 
@@ -558,8 +558,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // widgets llevan ahí. No es un filtro ni apariencia, es cómo se lee el mismo
   // horario; sin el parámetro, la página es exactamente la de siempre.
   // El visitante puede cambiar de Lista a Semana; hasta que toca, manda el enlace.
-  const [vistaElegida, setVistaElegida] = useState<'lista' | 'semana' | null>(null);
-  const horarioEnSemana = (vistaElegida ?? leerPresentacion(searchParams)) === 'semana';
+  const horarioEnSemana = leerPresentacion(searchParams) === 'semana';
   // La semana a la vista del calendario semanal (`null` = la de siempre). Aquí
   // y no dentro del componente: el componente se desmonta mientras se ve la
   // ficha o el pago, y al volver la visitante tiene que seguir en su semana.
@@ -3604,7 +3603,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // la página cuando no (portada oculta desde el editor, o la ficha, el acceso,
   // los datos y el pago, donde la portada no se pinta). Es la misma pieza en
   // las dos caras: components/reservar/cabecera-reservar.tsx.
-  const portadaVisible = !enVistaReserva && seccionVisible('portada');
+  // En el horario (capa nueva) no hay foto de portada ni logo: se abre directamente en las clases.
+  const listadoLimpio = temaApp.kit && !enVistaReserva && tab === 'clases';
+  const portadaVisible = !enVistaReserva && !listadoLimpio && seccionVisible('portada');
   // La vuelta al horario desde una sección de la página suelta, ahora que no hay
   // barra de pestañas (F5). Con la portada a la vista no hace falta: su botón
   // «Ver el horario» está justo encima y hace eso mismo. Sin ella (oculta desde
@@ -3620,7 +3621,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       logoHorizontal={presentacionReservar.logoHorizontal}
       sobreFoto={sobreFoto}
       // En el listado no se repite logo y nombre (fundador, 29-dic-2026); quien puso su logo a lo ancho lo conserva.
-      titulo={temaApp.kit && !enVistaReserva && tab === 'clases' && !presentacionReservar.logoHorizontal ? 'Clases' : undefined}
+      titulo={listadoLimpio && !presentacionReservar.logoHorizontal ? '' : undefined}
       // Mientras se ve una reserva, ni el menú ni «Mis reservas»: lo de siempre
       // (e2e/reservar-p6-callejones-y-doble-alta.spec.ts, caso A).
       navegacion={enVistaReserva ? null : {
@@ -3770,6 +3771,22 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             fondoOscuro={esNoche}
           />
         ) : cabeceraPagina(false))}
+        {/* El horario no lleva portada, pero sí su encabezado: el titular y el subtítulo que haya escrito el
+            estudio se ven (sin foto); sin ellos queda solo para el lector de pantalla. */}
+        {!embedMode && listadoLimpio && (() => {
+          const propio = seccionVisible('portada') && !!(textosReservar.titular || textosReservar.subtitulo);
+          return (
+            <div data-editor-seccion="portada" className={propio ? undefined : 'sr-only'}
+              style={propio ? { maxWidth: COLUMNA_HORARIO, marginInline: 'auto', padding: `${cq(8, 1.2, 16)} ${cq(20, 3.8, 48)} 0` } : undefined}>
+              <h1 style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular('normal'), fontSize: cq(22, 2.6, 30), lineHeight: 1.15 }}>
+                {textosReservar.titular || 'Encuentra tu próxima clase'}
+              </h1>
+              {textosReservar.subtitulo && (
+                <p style={{ margin: '6px 0 0', fontSize: 14, lineHeight: 1.45, color: 'var(--portal-muted)' }}>{textosReservar.subtitulo}</p>
+              )}
+            </div>
+          );
+        })()}
 
         {/* ── CABECERA COMPACTA (embebido) ─────────────────────────────────
             Fase 4 del rediseño (docs/widget-reservas-fase4-brief-diseno.md):
@@ -3781,7 +3798,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         {embedMode && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: `${cq(18, 2, 24)} ${cq(20, 3.8, 48)} 0` }}>
             {/* En el listado (capa nueva) no se repite logo y nombre, como en la página suelta. */}
-            {temaApp.kit && tab === 'clases' && !enVistaReserva ? <span className="sr-only">{estudioNombre}</span> : (
+            {listadoLimpio ? <span className="sr-only">{estudioNombre}</span> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
               {estudioLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -3805,7 +3822,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             )}
             {/* El prototipo no lleva esta píldora en la cabecera de "El estudio".
                 Tampoco en el formulario de contacto: ahí no se reserva nada. */}
-            {tab !== 'estudio' && tab !== 'contacto' && (
+            {tab !== 'estudio' && tab !== 'contacto' && (!listadoLimpio || socia) && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, color: 'var(--portal-muted)', whiteSpace: 'nowrap' }}>
                 <span style={{ width: 6, height: 6, borderRadius: 999, background: 'var(--success)' }} />
                 {socia ? socia.email : 'Reserva sin registro'}
@@ -4092,24 +4109,6 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 oculto (`display: none`, fuera también del árbol accesible) —
                 recibe la orden de abrirla por `abrirSlotExterno`, igual que al
                 volver con Atrás. Sin el parámetro, nada de esto existe. */}
-            {temaApp.kit && bookingSesionId === null && !fichaCalendarioAbierta && !abriendoFichaSemana && (
-              <div role="group" aria-label="Ver el horario como" style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                {([['lista', 'Lista', List], ['semana', 'Semana', CalendarRange]] as const).map(([id, label, Icono]) => {
-                  const activa = horarioEnSemana === (id === 'semana');
-                  return (
-                    <button key={id} type="button" aria-pressed={activa} onClick={() => setVistaElegida(id)}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, padding: '0 14px',
-                        borderRadius: 'var(--reservar-radio-boton, 8px)', cursor: 'pointer', font: 'inherit', fontSize: 13.5, fontWeight: 600,
-                        border: `1px solid ${activa ? 'var(--portal-ink)' : 'var(--portal-line)'}`,
-                        background: activa ? 'var(--portal-surface)' : 'transparent', color: 'var(--portal-ink)',
-                      }}>
-                      <Icono size={16} aria-hidden />{label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             {verCalendarioSemanal && bookingSesionId === null && (
               <div style={{ marginTop: 20 }}>
                 <HorarioSemana
@@ -4933,8 +4932,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                       )}
                       {confirmacionPago === 'ya_tenia_plaza' && reservaPrevia === 'lista_espera' && (
                         <>Ya estabas en la lista de espera de esta clase, así que este pago no te
-                        da plaza: queda a tu favor. Si se libera un sitio, entras con tu lugar
-                        en la cola y te avisaremos a{' '}
+                        da plaza: queda a tu favor. Conservas tu lugar en la cola; si te toca
+                        un sitio, te avisaremos a{' '}
                         <span className="font-semibold">{loginForm.email}</span>. El estudio ya está avisado.</>
                       )}
                       {confirmacionPago === 'ya_tenia_plaza' && reservaPrevia === 'pendiente_aprobacion' && (
@@ -5464,7 +5463,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                     <p className="text-warning text-xs font-medium">
                       {/* Si el servidor dice que no puede, no se le invita a la espera encima del motivo. */}
                       {coberturaConfirm.fase === 'lista' && !coberturaConfirm.cobertura.puede ? 'Clase llena.'
-                        : `Clase llena: lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}`}
+                        : `Clase llena: lista de espera. ${avisoEsperaConfirm ?? textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos, bookingSesion.tipo?.requiereAprobacion ?? studio?.requiereAprobacion)}`}
                     </p>
                   )}
                   {(() => {

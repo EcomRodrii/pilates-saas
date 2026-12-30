@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { analizarArchivos, type ArchivoEntrada } from '@/lib/migracion/analizador';
+import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import { MENSAJE_IA_DESACTIVADA } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { puedeGestionarClientas, puedeGestionarEquipo } from '@/lib/permisos-reglas';
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
       salas: nombres(salas),
       servicios: nombres(servicios),
       crearInstructoras: puedeGestionarEquipo(sesion.rol),
+      // «Redactar con IA» apagado: se importa igual, solo con el reconocimiento de serie.
+      sinIA: !(await dbRedaccionIaActiva(sesion.studioId)),
     });
     return NextResponse.json(plan);
   } catch (err) {

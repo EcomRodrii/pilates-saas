@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
@@ -57,10 +58,22 @@ export function backupsAPodar(filas: FilaBackupPoda[], tipo: TipoBackup, ahora: 
   return ordenadas.filter(f => porNumero.has(f) || (tipo === 'MANUAL' && !Number.isNaN(t(f)) && t(f) < corte));
 }
 
+/** Solo recuentos: ni estudio, ni copia, ni clave del objeto. */
+export type AvisoPoda = (aviso: { motivo: 'r2' | 'fila'; cuantas: number }) => void;
+
+const avisarEnSentry: AvisoPoda = ({ motivo, cuantas }) => {
+  Sentry.captureMessage(
+    motivo === 'r2' ? 'backups: R2 no confirmó el borrado; el registro queda pendiente' : 'backups: no se pudo borrar el registro de una copia ya borrada',
+    { level: 'error', tags: { area: 'backups' }, extra: { cuantas } },
+  );
+};
+
 // Evita que la tabla crezca sin límite: conserva solo los N backups más
 // recientes de cada tipo (14 diarios, 8 semanales, 12 mensuales, 100 manuales)
 // y ninguna manual de más de RETENCION_MANUAL_DIAS.
-export async function podarBackupsAntiguos(admin: SupabaseClient, studioId: string, tipo: TipoBackup): Promise<void> {
+export async function podarBackupsAntiguos(
+  admin: SupabaseClient, studioId: string, tipo: TipoBackup, avisar: AvisoPoda = avisarEnSentry,
+): Promise<void> {
   const { data } = await admin
     .from('backups')
     .select('id, creado_en, storage_key')
@@ -70,13 +83,16 @@ export async function podarBackupsAntiguos(admin: SupabaseClient, studioId: stri
   if (!data) return;
   const sobran = backupsAPodar(data as FilaBackupPoda[], tipo);
   if (sobran.length === 0) return;
-  const aBorrar = sobran.map(b => b.id);
-  // Primero R2 (best-effort), luego la fila. Si R2 fallara y la fila quedara,
-  // la siguiente poda lo reintenta; nunca dejamos un objeto R2 huérfano sin
-  // su metadata (que sería invisible para volver a purgarlo).
+  // Primero R2, luego la fila, y solo la de lo que consta borrado: la que queda es el pendiente que reintenta la
+  // siguiente poda. Sin fila, el objeto sería invisible para volver a purgarlo.
   const claves = sobran.map(b => b.storage_key).filter((k): k is string => !!k);
-  if (claves.length > 0) await borrarSnapshots(claves);
-  await admin.from('backups').delete().in('id', aBorrar);
+  const pendientes = new Set(claves.length > 0 ? await borrarSnapshots(claves) : []);
+  if (pendientes.size > 0) avisar({ motivo: 'r2', cuantas: pendientes.size });
+  const aBorrar = sobran.filter(b => !b.storage_key || !pendientes.has(b.storage_key)).map(b => b.id);
+  if (aBorrar.length === 0) return;
+  // Si esto falla, el objeto ya no está: la siguiente poda lo encuentra ausente y borra la fila.
+  const { error } = await admin.from('backups').delete().in('id', aBorrar);
+  if (error) avisar({ motivo: 'fila', cuantas: aBorrar.length });
 }
 
 export interface BackupSnapshot {
@@ -353,7 +369,7 @@ export async function guardarBackup(
     });
     if (error) {
       // Si la fila no entra, no dejamos el objeto huérfano en R2.
-      await borrarSnapshots([storageKey]);
+      if ((await borrarSnapshots([storageKey])).length > 0) avisarEnSentry({ motivo: 'r2', cuantas: 1 });
       throw new Error(error.message);
     }
   } else {

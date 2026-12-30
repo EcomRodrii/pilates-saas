@@ -505,7 +505,7 @@ interface StudioContextValue {
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
-  deleteSocio: (id: string) => Promise<void>;
+  deleteSocio: (id: string) => Promise<string | undefined>;
   /**
    * Dar de baja de verdad (app/api/socios/[id]/baja): su cuota deja de
    * renovarse, su plaza fija se quita y, si se pide, sus reservas futuras se
@@ -875,7 +875,8 @@ interface StudioContextValue {
   actualizarLog: (id: string, changes: Partial<Pick<AutomationLog, 'resultado' | 'detalle'>>) => void;
 
   // Studio management
-  resetDatosPilates: () => void;
+  /** Relee el estudio. Si algo no llega, no toca nada; y nunca vacía lo que se carga aparte. */
+  resetDatosPilates: () => Promise<void>;
   /**
    * Carga las tablas de gamificación, que NO vienen en el arranque.
    *
@@ -1750,7 +1751,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         if (snapshots.status === 'fulfilled') setDependencySnapshots(snapshots.value);
         if (plantillasSalud.status === 'fulfilled') { setPlantillasCuestionarioSalud(plantillasSalud.value); setCuestionarioSaludCargado(true); }
         if (respuestasSalud.status === 'fulfilled') setRespuestasCuestionarioSalud(respuestasSalud.value);
-        if (likes.status === 'fulfilled') content.setLikedPostIds(new Set(likes.value));
+        if (likes.status === 'fulfilled' && likes.value) content.setLikedPostIds(new Set(likes.value));
       });
 
       // 2ª ola (Fase C): historial/logs. No bloquea el primer pintado; estas
@@ -3062,7 +3063,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Se hace pesimista en vez de con rollback a propósito: dar de baja es una
     // acción rara y deliberada, y restaurar cinco trozos de estado a mano es
     // justo donde se cuelan los bugs.
-    const { error } = await dbDeleteSocio(id);
+    const { error, aviso } = await dbDeleteSocio(id);
     if (error) throw new Error(error);
 
     // A-3/A-4: baja lógica con anonimización. La socia sale del roster, sus
@@ -3075,6 +3076,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     setCondicionesSalud(prev => prev.filter(c => c.socioId !== id));
     setRespuestasSesion(prev => prev.filter(r => r.socioId !== id));
     if (socio) addActividadReciente('SOCIA_ELIMINADA', `${actorNombre ?? 'Alguien'} borró los datos de ${socio.nombre} ${socio.apellidos}`);
+    return aviso;
   }
 
   async function darDeBajaSocia(id: string, { cancelarReservas, motivo }: { cancelarReservas: boolean; motivo: MotivoBaja }): Promise<RespuestaBaja | { ok: false; error: string }> {
@@ -6594,8 +6596,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     authUserId, publicSlug, studioIdOverride,
   ]);
 
-  function resetDatosPilates() {
-    fetchAllStudioData().then(data => {
+  function resetDatosPilates(): Promise<void> {
+    return fetchAllStudioData().then(async data => {
+      // Una lectura que no llega viene como lista vacía: antes de vaciar la pantalla, se deja lo que había.
+      if (data.lecturaFallida || !data.studio) return;
+      // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
+      const ahora = await resolverEstudioDeLaSesion();
+      if (ahora.fallo || ahora.studioId !== data.studio.id) return;
+      // Lo que se pide aparte, al abrir su pantalla (`cargarUnaVez`: notas, respuestas, citas, gamificación, gráficos),
+      // no viene en esta lectura: ponerlo aquí lo vaciaba y ya no se volvía a pedir.
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
@@ -6613,38 +6622,22 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       setReservas(data.reservas);
       setRecibos(data.recibos);
       setFacturas(data.facturas);
-      setNotasInternas(data.notasInternas);
       setCondicionesSalud(data.condicionesSalud);
-      setRespuestasSesion(data.respuestasSesion);
       setCitas(data.citas);
-      setCitasServicios(data.citasServicios ?? []);
-      setCitasDisponibilidad(data.citasDisponibilidad ?? []);
       setProductosPOS(data.productosPOS);
       setVentasPOS(data.ventasPOS);
       setCampanas(data.campanas);
       setAutomatizaciones(data.automatizaciones);
       discountCodes.setCodigosDescuento(data.codigosDescuento);
       setActividadReciente(data.actividadReciente);
-      content.setVideosOnDemand(data.videosOnDemand);
       content.setPostsComunidad(data.postsComunidad);
-      dbMisLikesComunidad().then(ids => content.setLikedPostIds(new Set(ids)));
+      dbMisLikesComunidad().then(ids => { if (ids) content.setLikedPostIds(new Set(ids)); });
       integrationsStore.setIntegraciones(data.integraciones ?? []);
       integrationsStore.setActivasDelServidor(data.integracionesActivas ?? []);
-      setRewardRules(data.rewardRules ?? []);
-      setRewardActions(data.rewardActions ?? []);
       setRewardHistory(data.rewardHistory ?? []);
       setCreditTransactions(data.creditTransactions ?? []);
-      setMemberCredits(data.memberCredits ?? []);
-      setRewardCatalog(data.rewardCatalog ?? []);
-      setRewardRedemptions(data.rewardRedemptions ?? []);
-      setAchievementDefinitions(data.achievementDefinitions ?? []);
-      setAchievementProgress(data.achievementProgress ?? []);
       setAchievementHistory(data.achievementHistory ?? []);
-      setLevelDefinitions(data.levelDefinitions ?? []);
-      setChallengeDefinitions(data.challengeDefinitions ?? []);
-      setChallengeProgress(data.challengeProgress ?? []);
       setChallengeHistory(data.challengeHistory ?? []);
-      dashboardChartsStore.setDashboardCharts(data.dashboardCharts ?? []);
       setBackups(data.backups ?? []);
       setAutomationRules(data.automationRules);
       setAutomationLogs(data.automationLogs);

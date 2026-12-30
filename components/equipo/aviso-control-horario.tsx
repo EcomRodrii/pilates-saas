@@ -1,4 +1,8 @@
+'use client';
+
 import Link from 'next/link';
+import { ControlHorarioMovil } from '@/components/equipo/equipo-movil';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { Clock } from 'lucide-react';
 
 /**
@@ -14,10 +18,20 @@ export function AvisoControlHorario({ pendientes, enLiquidaciones = false }: {
   pendientes: { id: string; nombre: string }[];
   enLiquidaciones?: boolean;
 }) {
+  const movil = usePanelMovil();
   if (pendientes.length === 0) return null;
   const nombres = pendientes.length <= 3
     ? pendientes.map((p) => p.nombre).join(', ')
     : `${pendientes.slice(0, 3).map((p) => p.nombre).join(', ')} y ${pendientes.length - 3} más`;
+
+  if (movil) {
+    return (
+      <ControlHorarioMovil
+        elegir={!enLiquidaciones}
+        faltan={<>{enLiquidaciones ? 'Elige la relación en su tarjeta, aquí abajo. ' : ''}Falta decirlo de {pendientes.length === 1 ? 'un instructor' : `${pendientes.length} instructores`}: {nombres}.</>}
+      />
+    );
+  }
 
   return (
     <section data-testid="aviso-control-horario" aria-labelledby="aviso-control-horario-titulo"

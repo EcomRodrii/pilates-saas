@@ -4,9 +4,10 @@
 // próximas clases y las últimas.
 // ⚠️ Nombres y contactos NUNCA se guardan en el dispositivo (nada de `useLectura` con `guardar`).
 
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
-import { ChevronRight, Mail, Pencil, Phone, Plus } from 'lucide-react';
+import { ChevronRight, Mail, Pencil, Phone, Plus, SlidersHorizontal, Sparkles, Upload, Users } from 'lucide-react';
 import Link, { useRouter } from './enlace';
 import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
@@ -15,12 +16,23 @@ import { HojaCliente } from './HojaCliente';
 import { MiCliente, MisClientes } from './MisClientes';
 import { NotasCliente } from './NotasCliente';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import type { Pestana } from './pestanas';
 import { adelantar, EMPUJE, loSabido } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { puedeAbrir } from '@/lib/gestion/destino-aviso';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
+
+// Lo que la lista corta no trae, en el título: las pantallas del panel, cada una con su nombre (piloto).
+const VISTAS: Pestana[] = [
+  { href: '/manager/clientes', texto: 'Clientes', Icono: Users },
+  { href: '/clientas?completo=1', texto: 'Filtros y etiquetas', Icono: SlidersHorizontal },
+  { href: '/clientas?vista=interesadas', texto: 'Interesados y pruebas', Icono: Sparkles },
+  { href: '/clientas/importar', texto: 'Importar clientes', Icono: Upload },
+];
 
 /** El instructor ve solo a los clientes de sus clases, por su propia ruta. */
 export function Clientes() {
@@ -29,6 +41,11 @@ export function Clientes() {
 }
 
 function ClientesDelEquipo() {
+  const { sesion } = useManager();
+  const enApp = useAppManager();
+  const panelMovil = useInterruptor('panelMovil', sesion.studioId);
+  const conVistas = panelMovil && sesion.capacidades.equipo;
+  const vistas = conVistas ? VISTAS.filter((v, i) => i === 0 || puedeAbrir(v.href, sesion, enApp)) : undefined;
   const [texto, setTexto] = useRecordado('clientes', '');
   const [q, setQ] = useState(() => texto.trim());
   useEffect(() => {
@@ -47,6 +64,7 @@ function ClientesDelEquipo() {
     <Pantalla>
       <Cabecera
         titulo="Clientes"
+        secciones={vistas}
         accion={(
           <button type="button" className="gm-icono" onClick={() => setNuevo(true)}>
             <Plus aria-hidden size={22} />
@@ -81,7 +99,7 @@ function ClientesDelEquipo() {
         }}
         alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
       />
-      <TodasLasOpciones ruta="/clientas" texto="Importar, etiquetas y más" />
+      {!conVistas && <TodasLasOpciones ruta="/clientas" texto="Importar, etiquetas y más" />}
     </Pantalla>
   );
 }

@@ -4,6 +4,7 @@
 //
 // Puro (sin `@/`): menu-panel.test.ts.
 
+import type { ElementType } from 'react';
 import { seccionesDelMenu } from '../nav-panel-nuevo.ts';
 import { itemsDelMenu, type MenuDelEstudio } from '../modulos/items-del-menu.ts';
 import { submenuDe } from '../nav-submenus.ts';
@@ -38,6 +39,28 @@ export function gruposDelPanel(quien: QuienMira, menu: MenuDelEstudio, enApp = f
       return [propio, ...vistas].filter((e) => esDelPanel(e.href) && puedeAbrir(e.href, quien, enApp));
     }),
   })).filter((g) => g.enlaces.length > 0);
+}
+
+export interface ModuloMovil extends EnlacePanel { icono: ElementType; vistas: EnlacePanel[] }
+export interface SeccionMovil { titulo: string | null; modulos: ModuloMovil[] }
+
+/**
+ * El menú del ordenador, entero, para el teléfono con las pantallas del panel (piloto): cada módulo con su icono y sus vistas
+ * debajo. Mismas fuentes, módulos ocultos y permisos que el menú lateral.
+ */
+export function menuParaMovil(quien: QuienMira, menu: MenuDelEstudio, enApp = false): SeccionMovil[] {
+  const ver = (ruta: string) => puedeVer(quien.rol, ruta);
+  const abre = (e: EnlacePanel) => puedeAbrir(e.href, quien, enApp);
+  return seccionesDelMenu(menu.panelNuevo).map((s) => ({
+    titulo: s.label ?? null,
+    modulos: itemsDelMenu(s.items, ver, menu).map((item) => ({
+      href: item.href, texto: item.href === '/dashboard' ? 'Hoy' : item.label, icono: item.icon,
+      vistas: (item.href === '/configuracion'
+        ? gruposDeConfiguracion(quien, enApp).at(-1)?.enlaces ?? []
+        : submenuDe(item.href, quien.rol, ver).map((v) => ({ href: v.href, texto: v.label }))
+      ).filter(abre),
+    })).filter(abre),
+  })).filter((s) => s.modulos.length > 0);
 }
 
 /**

@@ -4,6 +4,7 @@
 
 import { diaLargo } from './definiciones.ts';
 import { campo } from '../recorte.ts';
+import { marcarPersonasEnPregunta } from '../referencias.ts';
 import { horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import type { ContextoHerramienta, ResultadoHerramienta } from '../tipos.ts';
 import { exigir, sinVacios } from './comun.ts';
@@ -26,7 +27,8 @@ export async function eventosProximos(_input: Record<string, never>, ctx: Contex
   const filas = eventos.map(e => {
     const fecha = e.evento_fecha ? new Date(e.evento_fecha) : null;
     return sinVacios({
-      evento: campo(e.texto) || 'Evento',
+      // Texto libre del estudio: puede nombrar a alguien.
+      evento: marcarPersonasEnPregunta(campo(e.texto) || 'Evento', ctx.personas, ctx.refs).texto,
       dia: fecha ? diaLargo(hoyEnEstudio(fecha)) : null,
       hora: fecha ? horaEstudio(fecha) : null,
       lugar: campo(e.evento_lugar),

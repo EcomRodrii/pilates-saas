@@ -1404,6 +1404,13 @@ html[data-teclado] .gm-perfil-foto label:focus-within { outline: 2px solid var(-
   .gm-menu:not([data-vuelve]) { animation: gm-aflora 280ms var(--pn-ease-out); }
 }
 
+/* «Ocultar cifras» (Más): el dinero se difumina donde está, sin mover nada, como en el panel. */
+.gm[data-cifras-ocultas] :is(.gm-importe, .gm-saldo-cifra, .gm-saldo .gm-tarjeta-nota, .gm-cifra-enlace, .gm-tarjeta-numero, .gm-comparado, .gm-barras-valor, .gm-grafica-eje text, .gm-grafica-dato, [data-dinero]) {
+  filter: blur(0.375rem);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gm *, .gm *::before, .gm *::after, .gm-hoja, .gm-hoja[open], .gm-hoja::backdrop { animation: none !important; transition: none !important; }
   .gm-resultado-cuenta { display: none; }

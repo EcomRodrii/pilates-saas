@@ -122,8 +122,8 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 .gm-barra-fija > * { pointer-events: auto; view-transition-class: gm-cristal; }
 .gm-barra-fija > .gm-barra { view-transition-name: gm-barra; }
 .gm-barra-fija > .gm-barra-texto { view-transition-name: gm-barra-escanear; }
-.gm-barra-fija > .gm-barra-circulo[aria-label='Buscar'] { view-transition-name: gm-barra-buscar; }
-.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar']) { view-transition-name: gm-barra-otra; }
+.gm-barra-fija > .gm-barra-circulo:is([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-buscar; }
+.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-otra; }
 .gm-barra, .gm-barra-circulo, .gm-barra-texto {
   background: var(--gm-vidrio);
   -webkit-backdrop-filter: var(--gm-vidrio-filtro);
@@ -201,36 +201,42 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 @keyframes gm-sale { to { transform: translateX(-30%); } }
 @keyframes gm-se-va { to { transform: translateX(100%); } }
 @keyframes gm-regresa { from { transform: translateX(-30%); } }
-@keyframes gm-aflora { from { opacity: 0; } }
+@keyframes gm-aflora { from { opacity: 0.35; } }
 /* Lo mismo con otro nombre: al cerrar el menú, Safari no arranca `gm-aflora` sobre la página entera y la pone de golpe. */
-@keyframes gm-aclara { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gm-aclara { from { opacity: 0.35; } to { opacity: 1; } }
 @keyframes gm-asoma { from { opacity: 0; transform: translateY(0.75rem); } }
 
 html:has(.gm)::view-transition { pointer-events: none; }
 @media (max-width: 767.98px) { html:has(.gm-marco)::view-transition { pointer-events: none; } }
 
 /* Entrar en una clase o una ficha: llega desde la derecha y la de antes se aparta (`EMPUJE`, recorrido.ts). */
-::view-transition-new(.gm-entra) { animation: gm-entra 380ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
-::view-transition-old(.gm-sale) { animation: gm-sale 380ms var(--gm-empuje) both; }
+::view-transition-new(.gm-entra) { animation: gm-entra 220ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
+::view-transition-old(.gm-sale) { animation: gm-sale 220ms var(--gm-empuje) both; }
 /* De una pestaña a otra (`FUNDIDO`): lo de antes se quita de golpe y lo nuevo aflora sobre su lienzo. Con las dos a la vista se
    leían las dos a la vez, mezcladas. Sin animación también: Safari la sigue contando aunque no se vea, y alarga el cambio. El
    menú, además, sube un poco. */
 ::view-transition-old(.gm-se-funde) { display: none; animation: none; }
-::view-transition-new(.gm-aflora) { animation: gm-aflora 140ms ease-out both; }
-::view-transition-new(.gm-asoma) { animation: gm-asoma 260ms var(--gm-empuje) both; }
+::view-transition-new(.gm-aflora) { animation: gm-aflora 200ms ease-out both; }
+::view-transition-new(.gm-asoma) { animation: gm-asoma 220ms var(--gm-empuje) both; }
+/* Lo mismo entre pantallas del panel en el teléfono (panel-page-transition.tsx). El grupo no se anima: estirar la foto de la
+   pantalla de antes hasta el alto de la nueva se veía como un salto. */
+::view-transition-group(.mv-cambio) { animation: none; }
+::view-transition-old(.mv-cambio) { display: none; animation: none; }
+::view-transition-new(.mv-cambio) { animation: gm-aflora 200ms ease-out both; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-new(.mv-cambio) { animation: none; } }
 /* El lienzo, igual: por defecto el navegador lo funde con el de antes y el negro y el blanco se mezclan en gris. */
 html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-new(root) { animation: gm-aflora 160ms linear both; mix-blend-mode: normal; }
+html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-new(root) { animation: gm-aflora 200ms linear both; mix-blend-mode: normal; }
 
 /* «Atrás» es lo mismo al revés, sobre la página entera (`volver`, recorrido.ts): la que dejas sale por la derecha, por
    encima, y la de antes vuelve a su sitio. Al cerrar el menú aflora sobre su propio lienzo. */
 html[data-gm-vuelta]::view-transition-image-pair(root) { isolation: auto; }
 html[data-gm-vuelta]::view-transition-old(root), html[data-gm-vuelta]::view-transition-new(root) { mix-blend-mode: normal; }
-html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 360ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
-html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 360ms var(--gm-empuje) both; }
+html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 220ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
+html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 220ms var(--gm-empuje) both; }
 html[data-gm-vuelta='fundido']::view-transition { background-color: inherit; }
 html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; animation: none; }
-html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 180ms ease-out both; }
+html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 200ms ease-out both; }
 
 /* La barra. Mientras dura, es una foto: el cristal se le pone a su hueco. La pieza que está antes y después no se funde
    consigo misma (se veía doble); la que solo está en una de las dos se quita de golpe o aflora. */
@@ -245,7 +251,7 @@ html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara
 @media (min-width: 768px) { .panel-app:not(.gm) .gm-marco { display: none; } }
 /* «Atrás», arriba y a la vista mientras se baja. No ocupa sitio a los lados: el título de la pantalla va debajo. */
 /* Si la pantalla del panel ya trae su «volver», no se pone otro encima. */
-.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '])) .gm-marco[data-atras] { display: none; }
+.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '], .mv-cabecera[data-dentro])) .gm-marco[data-atras] { display: none; }
 /* Creando o editando a pantalla completa mandan la cabecera de la pantalla y su botón: ni barra flotante encima de los
    campos ni un segundo «Atrás». La pantalla se marca con `data-pantalla-formulario`. */
 .panel-app:has(main [data-pantalla-formulario]) .gm-marco { display: none; }

@@ -4,6 +4,7 @@
 // Configuración del panel, lo de este dispositivo, la ayuda, lo legal y la cuenta. Para el instructor —y con el estudio cerrado, que de él
 // no se enseña nada— es «Ajustes»: lo mismo sin el estudio.
 
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useEffect, useState } from 'react';
 import { ChevronRight, FileText, LifeBuoy, LogOut, ShieldCheck, UserRoundX } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
@@ -23,6 +24,7 @@ import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { tarjetaVisible } from '@/lib/configuracion/secciones';
 import { EMPUJE } from './recorrido';
+import { hayMarcaPanelCompleto } from '@/lib/gestion/panel-completo';
 
 /** En el navegador, en otra pestaña. En la app se abren dentro, con su «Volver» (`VolverEnApp`). */
 const LEGAL = [
@@ -35,6 +37,9 @@ export function Ajustes() {
   const { sesion, cerrado } = useManager();
   const enApp = useAppManager();
   const delEquipo = sesion.capacidades.equipo && !cerrado;
+  const panelMovil = useInterruptor('panelMovil', sesion.studioId);
+  // El piloto tiene la Configuración del panel entera en el teléfono: aquí, solo lo que ella no tiene.
+  const soloTelefono = delEquipo && panelMovil && hayMarcaPanelCompleto();
   const fila = delEquipo ? 'gm-fila gm-fila-boton gm-fila-ajuste' : 'gm-fila gm-fila-boton';
   // `/configuracion#canjes` pide una sección que aquí no está, y el ancla no llega al servidor: se abre la del panel.
   useEffect(() => {
@@ -43,9 +48,9 @@ export function Ajustes() {
   }, [delEquipo]);
   return (
     <Pantalla>
-      {delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
-      {delEquipo && <TuEstudio />}
-      {delEquipo && <FilasDelPanel grupos={gruposDeConfiguracion(sesion, enApp)} />}
+      {soloTelefono ? <Cabecera atras titulo="Este teléfono y tu cuenta" /> : delEquipo ? <Cabecera titulo="Configuración" secciones={seccionesDelEstudio(sesion)} /> : <Cabecera atras titulo="Ajustes" />}
+      {delEquipo && !soloTelefono && <TuEstudio />}
+      {delEquipo && !soloTelefono && <FilasDelPanel grupos={gruposDeConfiguracion(sesion, enApp)} />}
       <EnEsteDispositivo studioId={sesion.studioId} tiposDeAviso={!enApp && delEquipo && tarjetaVisible('tus-avisos', sesion.rol)} />
       <Seccion titulo="Ayuda y legal" plana>
         {LEGAL.map(({ href, texto, Icono }) => (

@@ -73,10 +73,20 @@ export function decidirCierreDeEspera(compra: CompraDeLaEspera): CierreDeEspera 
 export const PREFIJO_RESERVA_WEB = 'res-web-';
 
 /**
- * `res-web-<base>` → `sus-web-<base>`. Los cuatro ids de una compra comparten
- * base (`idsDe` en lib/billing/entregar-plan-comprado.ts), así que la reserva
- * lleva dentro cómo encontrar el bono que se pagó por ella. Devuelve `null` si
- * la reserva no viene de ese camino — nadie más debe recibir este correo.
+ * `res-web-<base>` → `pi_<base>`: la reserva se llama siempre como su cobro de Stripe (`reservarPlazaTrasPagoPublico`), se
+ * pagara por donde se pagara. `null` si no viene de un pago.
+ */
+export function pagoDeReservaWeb(reservaId: string): string | null {
+  const base = reservaId.startsWith(PREFIJO_RESERVA_WEB) ? reservaId.slice(PREFIJO_RESERVA_WEB.length) : '';
+  return base ? `pi_${base}` : null;
+}
+
+/**
+ * `res-web-<base>` → `sus-web-<base>`. Pagando dentro de la web, los ids de una
+ * compra comparten base (`idsDe` en lib/billing/entregar-plan-comprado.ts). Con
+ * Bizum o el enlace de WhatsApp NO: por eso se mira antes el recibo del cobro
+ * (`pagoDeLaReserva`). Devuelve `null` si la reserva no viene de un pago —
+ * nadie más debe recibir este correo.
  */
 export function suscripcionDeReservaWeb(reservaId: string): string | null {
   if (!reservaId.startsWith(PREFIJO_RESERVA_WEB)) return null;

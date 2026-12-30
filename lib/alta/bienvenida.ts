@@ -56,7 +56,7 @@ export function tarjetaDePlan(plan: Plan, o: { gratis: boolean; porPagar?: boole
       'Reservas, cobros y app para tu gente',
     ],
     pie: o.gratis
-      ? `Si pasas de ${GRATIS_RESERVAS_MES} reservas te avisamos, y tienes ${GRATIS_MARGEN_DIAS} días para elegir el plan de ${alMes('BASE')}. Cambias de plan cuando quieras, en Configuración.`
+      ? `Si pasas de ${GRATIS_RESERVAS_MES} reservas te avisamos, y tienes ${GRATIS_MARGEN_DIAS} días para elegir el plan de ${alMes('BASE')}. Puedes subir de plan cuando quieras, en Configuración; para bajar, escríbenos a soporte@tentare.app.`
       : `Después, ${alMes('BASE')}. ${SIN_PERMANENCIA}`,
   };
 }

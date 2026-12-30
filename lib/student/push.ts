@@ -13,9 +13,9 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { altaSeguida, antesDelAlta, confirmarSuscripcion, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
+import { altaSeguida, antesDelAlta, esIOS, esStandalone, estadoPermiso, pushSoportado, soltarDispositivoEnServidor, suscripcionRegistradaEnServidor, urlBase64ToUint8Array } from '@/lib/notifications/push-client';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
-import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe, sesionDeCabeceras } from '@/lib/notifications/push-dueno';
+import { anotarDueno, anular, duenoDe, entraAhora, reconciliarPush, usuarioDe, sesionDeCabeceras, soltadaPor } from '@/lib/notifications/push-dueno';
 import { registroDelEstudio, scopeDe } from '@/lib/student/sw-registro';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { activarPushNativo, contextoPushNativo, desactivarPushNativo, cortarPushNativoAjeno, renovarPushNativo, soltarPushNativo } from '@/lib/student/push-nativo';
@@ -58,8 +58,8 @@ async function registroActivo(slug: string): Promise<ServiceWorkerRegistration |
 
 /**
  * Lo que sabemos de los avisos en ESTE dispositivo: el navegador Y el servidor.
- * `suscrita` solo es true si las dos cosas son ciertas (si el servidor no tiene la
- * fila se intenta repararla al momento; ver `confirmarSuscripcion`).
+ * `suscrita` solo es true si las dos cosas son ciertas. En la web SOLO pregunta:
+ * pintar una pantalla no da de alta a nadie.
  */
 export async function contextoPushStudent(slug: string, studioId?: string): Promise<ContextoPush> {
   // Dentro de la app de iOS no hay service worker: el aparato va por APNs.
@@ -69,7 +69,8 @@ export async function contextoPushStudent(slug: string, studioId?: string): Prom
   if (permiso === 'granted') {
     try {
       const reg = await registroDelEstudio(navigator.serviceWorker, slug);
-      suscrita = await confirmarSuscripcion(reg, studioId ?? null, portalAuthHeader);
+      const sub = await reg?.pushManager.getSubscription();
+      suscrita = !!sub && (await suscripcionRegistradaEnServidor(sub.endpoint, portalAuthHeader)) === true;
     } catch {
       suscrita = false;
     }
@@ -241,7 +242,9 @@ function ultimaRenovacion(slug: string, usuario: string | null): number | null {
 
 /**
  * Al abrir la app, vuelve a mandar al servidor la suscripción de ESTE
- * dispositivo, como mucho una vez al día. El servidor, al recibirla, retira
+ * dispositivo, como mucho una vez al día, y SOLO si esta cuenta ya la tenía
+ * (apuntada aquí, soltada por ella al salir o registrada en el servidor): que el
+ * navegador esté suscrito no da de alta a quien no lo ha pedido. El servidor, al recibirla, retira
  * las viejas del mismo dispositivo.
  *
  * Solo con el permiso YA concedido: aquí nunca se pregunta nada. Y nunca se
@@ -266,22 +269,27 @@ export async function renovarSuscripcionPush(studioId: string, slug: string): Pr
     // Antes de mirar la marca diaria: al cambiar de cuenta no se espera a mañana.
     // La de este estudio sin dueño apuntado se reasigna abajo; las de otros
     // estudios que no sean suyas se anulan.
-    if (usuario) await soltarLoAjeno(usuario, auth, (await reg?.pushManager.getSubscription())?.endpoint);
-    if (!reg || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
+    // Con los avisos apagados no se va a renovar, pero lo de otra cuenta se suelta igual.
+    const apagados = avisosApagadosAposta(slug);
+    if (usuario) await soltarLoAjeno(usuario, auth, apagados ? undefined : (await reg?.pushManager.getSubscription())?.endpoint);
+    if (!reg || apagados || !tocaRenovarPush(ultimaRenovacion(slug, usuario), Date.now())) return;
     // Sin suscripción NO se rehace: con el permiso concedido, eso es que ella
     // apagó los avisos de este dispositivo, y volver a suscribirla sería
     // desobedecerla.
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
+    const teniaAqui = !!usuario && (duenoDe(reg) === usuario || soltadaPor(reg) === usuario);
+    const enServidor = teniaAqui || await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth);
+    if (enServidor !== true) {
+      // Sin dueño apuntado y el servidor dice que no es suya: puede ser de la cuenta anterior. Sin respuesta, no se toca.
+      if (enServidor === false && duenoDe(reg) === null) await anular(reg, sub);
+      return;
+    }
     const res = await altaSeguida(reg, sub, antes, usuario, portalAuthHeader, () => fetch('/api/notifications/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ studioId, subscription: sub.toJSON(), userAgent: navigator.userAgent }),
     })).catch(() => null);
-    // No se ha podido pasar a esta cuenta y no consta que sea suya: puede ser de la anterior.
-    if (!res?.ok && duenoDe(reg) === null && await suscripcionRegistradaEnServidor(sub.endpoint, async () => auth) !== true) {
-      await anular(reg, sub);
-    }
     if (res?.ok) {
       anotarDueno(reg, usuario, sesionDeCabeceras(auth));
       try { localStorage.setItem(claveRenovado(slug), `${usuario ?? ''}|${Date.now()}`); } catch { /* da igual */ }

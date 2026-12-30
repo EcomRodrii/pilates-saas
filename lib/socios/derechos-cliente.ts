@@ -4,6 +4,7 @@
 // sus solicitudes, y ejecutar la supresión. Cada función devuelve lo que dijo
 // el servidor; ninguna anuncia éxito por su cuenta.
 
+import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { authHeader } from '@/lib/api-client';
 import { descargarBlob, nombreDeDescarga } from '@/lib/descargar-blob';
 import type { SolicitudDerechosVista } from '@/lib/socios/solicitudes-derechos';
@@ -72,7 +73,7 @@ export async function cerrarSolicitudDerechos(id: string, accion: 'resolver' | '
 }
 
 /** La supresión real es la ruta de siempre; esto solo la llama y lee su respuesta. */
-export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado> {
+export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado & { aviso?: string }> {
   try {
     const res = await fetch('/api/socios/eliminar', {
       method: 'POST',
@@ -80,7 +81,9 @@ export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado
       body: JSON.stringify({ socioId }),
     });
     if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se han podido eliminar sus datos.') };
-    return { ok: true };
+    // Un 200 puede venir a medias (`completa: false`): entonces no se da por hecha.
+    const { error, aviso } = resultadoSupresion(await res.json().catch(() => null));
+    return error ? { ok: false, error } : { ok: true, aviso };
   } catch {
     return { ok: false, error: 'Error de conexión' };
   }

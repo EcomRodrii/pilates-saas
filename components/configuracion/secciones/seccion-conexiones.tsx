@@ -22,7 +22,7 @@ import { DetalleDatafono, FilaDatafono } from '@/components/configuracion/datafo
 import { ConectarDatafono } from '@/components/pos/conectar-datafono';
 import { useDatafono } from '@/components/pos/use-datafono';
 import {
-  DetalleGmail, DetalleWhatsapp, FilaGmail, FilaWhatsapp, useGmail, useWhatsapp,
+  DetalleGmail, DetalleWhatsapp, whatsappTieneCajon, FilaGmail, FilaWhatsapp, useGmail, useWhatsapp,
 } from '@/components/configuracion/canales-comunicacion';
 import { FilasPlataformas } from '@/components/configuracion/plataformas-externas';
 
@@ -191,8 +191,8 @@ export function SeccionConexiones({ showToast }: { showToast: (m: string) => voi
           onCerrar={() => setConectandoDatafono(false)}
         />
       )}
-      {/* Sin conectar y con Meta, no hay nada que pegar: su acción es «Conectar» en la fila. */}
-      <CajonAjuste id="integracion-whatsapp" abierto={cajon === 'integracion-whatsapp' && (whatsapp.conectado || !whatsapp.conMeta)} onCerrar={cerrar}>
+      {/* Sin conectar, con Meta y sin coexistencia no hay nada que elegir: «Conectar» de la fila abre Meta. */}
+      <CajonAjuste id="integracion-whatsapp" abierto={cajon === 'integracion-whatsapp' && whatsappTieneCajon(whatsapp)} onCerrar={cerrar}>
         <DetalleWhatsapp w={whatsapp} {...props} />
       </CajonAjuste>
       <CajonAjuste id="integracion-gmail" abierto={cajon === 'integracion-gmail' && gmail.conectado} onCerrar={cerrar}>

@@ -36,4 +36,5 @@ test('el QR solo en las tres horas previas; recuperación y lista de espera', ()
   assert.deepEqual(elegirAvisos({ ...base, proxima: { claseId: 'c3', inicio: '2026-12-14T14:00:00Z' } }), []);
   assert.deepEqual(elegirAvisos({ ...base, recuperaciones: { disponibles: 1, proximaCaducidad: '2026-12-15' } }), [{ tipo: 'recuperacion', dias: 1, cuantas: 1 }]);
   assert.deepEqual(elegirAvisos({ ...base, reservas: [{ claseId: 'c1', estado: 'en-espera' }] }), [{ tipo: 'espera', claseId: 'c1' }]);
+  assert.deepEqual(elegirAvisos({ ...base, reservas: [{ claseId: 'c1', estado: 'en-espera', porAprobar: true }] }), [{ tipo: 'espera', claseId: 'c1', porAprobar: true }]);
 });

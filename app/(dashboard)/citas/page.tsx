@@ -10,6 +10,9 @@ import { useRol, puedeGestionarClientas, puedeMoverDinero } from '@/lib/permisos
 import { detectarConflictos, hayConflicto, type SlotSesion } from '@/lib/calendar-logic';
 import type { Cita, TipoCita, EstadoCita } from '@/lib/types';
 import { cn, formatEuro, formatFechaCorta, formatHoraCorta } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { CitasMovil } from '@/components/citas-movil';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/empty-state';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -133,6 +136,8 @@ function CitaCard({
   gestionaCitas,
 }: CitaCardProps) {
   const [hovered, setHovered] = useState(false);
+  // Con el dedo no hay «pasar por encima»: en la tableta los botones están siempre.
+  const conDedo = useCoincideMedio('(hover: none)');
   const tipoBadge = TIPO_BADGE[cita.tipo];
   const estadoBadge = ESTADO_BADGE[cita.estado];
   const isActive = cita.estado === 'PENDIENTE' || cita.estado === 'CONFIRMADA';
@@ -245,7 +250,7 @@ function CitaCard({
 
       {/* Status badge or action buttons */}
       <div className="flex items-center gap-2 shrink-0">
-        {isActive && hovered && gestionaCitas ? (
+        {isActive && (hovered || conDedo) && gestionaCitas ? (
           <>
             <button
               onClick={() => onCompletar(cita.id)}
@@ -303,6 +308,7 @@ export default function CitasPage() {
   // (incluía MANAGER) porque solo tocaba la fila `citas`, nunca `recibos`.
   const puedeCobrar = puedeMoverDinero(rol);
   const [tab, setTab] = useState<'proximas' | 'historial'>('proximas');
+  const formaMovil = usePanelMovil() && panelNuevo;
   const [filterInstructor, setFilterInstructor] = useState<string>('all');
   const [showModal, setShowModal] = useState(false);
   // Nada se pinta antes de estar guardado, así que hay que enseñar qué falló:
@@ -607,8 +613,34 @@ export default function CitasPage() {
     }
   }, []);
 
+  const abrirNueva = () => { setErrorModal(null); setShowModal(true); };
+  // "No se ha guardado" es falso cuando el cobro SÍ se registró y solo falló un
+  // paso posterior (sellado de factura / marcar la cita): decirlo igual sería
+  // justo el tipo de mensaje engañoso sobre dinero que hay que evitar.
+  const avisoError = errorLista && (
+    <><span className="font-medium">{avisoDineroMovido ? 'Atención.' : 'No se ha guardado.'}</span> {errorLista}</>
+  );
+
   return (
-    <div data-tour="citas-vista" className="space-y-6">
+    <div data-tour={formaMovil ? undefined : 'citas-vista'} className={formaMovil ? undefined : 'space-y-6'}>
+      {formaMovil ? (
+        <CitasMovil
+          citas={filtered.map((cita) => {
+            const socio = getSocio(cita.socioId);
+            return {
+              cita, clienteId: socio?.id ?? null, cliente: socio ? `${socio.nombre} ${socio.apellidos}` : 'Socio desconocido', correo: socio?.email ?? '',
+              instructor: getInstructor(cita.instructorId)?.nombre ?? 'Instructor desconocido', tipo: TIPO_BADGE[cita.tipo].label, estado: ESTADO_BADGE[cita.estado].label,
+              esNuevo: (sociosConVariasCitas.get(cita.socioId) ?? 0) <= 1, minutos: duracionMin(cita.inicio, cita.fin), yaGenerado: recibosGenerados.has(cita.id),
+            };
+          })}
+          hayCitas={citas.length > 0} resumen={`${upcoming.length} próximas · ${thisMonth.length} este mes`} metricas={metricas}
+          pestana={tab} onPestana={setTab} instructores={instructores} instructor={filterInstructor} onInstructor={setFilterInstructor}
+          gestiona={gestionaCitas} verPrecio={verPrecio} puedeCobrar={puedeCobrar} onNueva={abrirNueva}
+          onCompletar={handleCompletar} onCancelar={handleCancelar} onCobrar={(id) => { setCobrandoId(id); setErrorCobro(null); }} onToggleFisio={handleToggleFisio}
+          error={avisoError}
+        />
+      ) : (
+      <>
       <PageHeader
         title="Citas"
         description={`${upcoming.length} próximas · ${thisMonth.length} este mes`}
@@ -624,10 +656,10 @@ export default function CitasPage() {
               Importar
             </Link>
             {panelNuevo ? (
-              <BotonVivo label="Nueva cita" Icono={Plus} onClick={() => { setErrorModal(null); setShowModal(true); }} />
+              <BotonVivo label="Nueva cita" Icono={Plus} onClick={abrirNueva} />
             ) : (
             <button
-              onClick={() => { setErrorModal(null); setShowModal(true); }}
+              onClick={abrirNueva}
               className="inline-flex items-center gap-2 bg-brand text-brand-foreground rounded-lg px-4 py-2.5 text-sm font-medium hover:brightness-95 transition-colors shrink-0"
             >
               <Plus size={16} />
@@ -727,7 +759,7 @@ export default function CitasPage() {
               { accion: 'Sesión privada', cuando: 'para quien quiere ir a su ritmo' },
               { accion: 'Fisio o readaptación', cuando: 'con su hora, su instructor y lo que cuesta' },
             ]}
-            accion={gestionaCitas ? { label: 'Reservar una cita', Icono: Plus, onClick: () => { setErrorModal(null); setShowModal(true); } } : undefined}
+            accion={gestionaCitas ? { label: 'Reservar una cita', Icono: Plus, onClick: abrirNueva } : undefined}
             secundaria={gestionaCitas ? { label: 'Traerlas de mi programa anterior', href: '/citas/importar' } : undefined}
           />
         ) : filtered.length === 0 ? (
@@ -774,17 +806,16 @@ export default function CitasPage() {
 
       {errorLista && (
         <div role="alert" className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {/* "No se ha guardado" es falso cuando el cobro SÍ se registró y solo
-              falló un paso posterior (sellado de factura / marcar la cita) —
-              decirlo igual sería justo el tipo de mensaje engañoso sobre dinero
-              que este cambio intenta evitar. */}
-          <span className="font-medium">{avisoDineroMovido ? 'Atención.' : 'No se ha guardado.'}</span> {errorLista}
+          {avisoError}
         </div>
+      )}
+
+      </>
       )}
 
       {/* Nueva cita modal */}
       <Dialog open={showModal && gestionaCitas} onOpenChange={setShowModal}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg" data-pm-hoja>
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-foreground">Nueva cita</DialogTitle>
           </DialogHeader>
@@ -912,7 +943,7 @@ export default function CitasPage() {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div data-slot="dialog-footer" className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowModal(false)}

@@ -18,7 +18,7 @@
 //     alarga bonos y recuperaciones), con su confirmación.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarCheck2, CalendarDays, CalendarX2, Check, DoorOpen, ExternalLink, Landmark, MapPin, PartyPopper, Plus, Search, Sparkles, Trash2,
@@ -46,6 +46,8 @@ import { BotonBordeVivo, Chapa, ChapaAmbito, ChapaIA, HojaCalendario } from './p
 import { PanelAnadirFestivos } from './panel-anadir';
 import { PanelComprobarClases } from './panel-comprobar';
 import { FuegosArtificiales } from './fuegos-artificiales';
+import { FestivosMovil } from './festivos-movil';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 type Pestana = 'lista' | 'config';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -68,6 +70,7 @@ export function PantallaFestivos() {
   const [ocupado, setOcupado] = useState(false);
   const enVuelo = useRef(false);
   const toast = useToast();
+  const movil = usePanelMovil();
 
   const cargar = useCallback(async () => {
     const r = await leerFestivosDelEstudio();
@@ -97,6 +100,7 @@ export function PantallaFestivos() {
   const seleccionados = quitables.filter(f => f.id && seleccion.has(f.id));
   const localesGuardados = festivos.some(f => f.origen !== 'oficial' && f.fecha >= hoy);
   const devuelveSesion = studio?.cancelacionClaseDevuelveBono ?? true;
+  const configuracion = useFilasDeConfiguracion(datos, rol, devuelveSesion);
 
   function alGuardar(r: { creados: number; yaEstaban: number }) {
     if (r.creados > 0) setDisparo(n => n + 1);
@@ -145,6 +149,72 @@ export function PantallaFestivos() {
       enVuelo.current = false;
       setOcupado(false);
     }
+  }
+
+  // Lo que se abre encima: igual en el ordenador y en el teléfono.
+  const capas = (
+    <>
+      {datos && (
+        <PanelAnadirFestivos
+          open={panel !== null}
+          onClose={() => setPanel(null)}
+          modoInicial={panel ?? 'buscar'}
+          localidadInicial={datos.localidad}
+          hoy={hoy}
+          puedeVerCierres={tarjetaVisible('cerrar-el-centro', rol)}
+          onGuardados={alGuardar}
+        />
+      )}
+      {datos && (
+        <PanelComprobarClases
+          open={comprobar}
+          onClose={() => setComprobar(false)}
+          devuelveSesion={devuelveSesion}
+          onDecidido={(texto) => { toast.show(texto); invalidarEstadoEstudio(); void cargar(); }}
+          onError={(e) => toast.showError(e)}
+        />
+      )}
+
+      <ConfirmDialog
+        open={quitando !== null}
+        onOpenChange={v => { if (!v) setQuitando(null); }}
+        titulo={quitando?.length === 1 ? `¿Quitar «${quitando[0].nombre}» de tu lista?` : `¿Quitar ${quitando?.length ?? 0} festivos de tu lista?`}
+        descripcion="Deja de contar como festivo al repetir clases y en los avisos. No toca ninguna clase: si ese día ya lo cerraste, sigue cerrado."
+        textoConfirmar="Sí, quitar"
+        destructivo
+        onConfirm={() => { const l = quitando; setQuitando(null); if (l) void quitar(l); }}
+      />
+      <ConfirmDialog
+        open={cerrando !== null}
+        onOpenChange={v => { if (!v) setCerrando(null); }}
+        titulo={cerrando ? `¿Cerrar el ${fechaDelFestivo(cerrando.fecha, hoy)}?` : ''}
+        descripcion={cerrando ? `${consecuenciasDelCierre({ cuando: 'Ese día', dias: 1, devuelveSesion })} Quitar el cierre después no devuelve las clases.` : undefined}
+        textoConfirmar="Sí, cerrar ese día"
+        destructivo
+        onConfirm={() => { const f = cerrando; setCerrando(null); if (f) void decidir(f, 'cerrar'); }}
+      />
+
+      <FuegosArtificiales disparo={disparo} />
+      {toast.message && <Toast message={toast.message} variant={toast.variant} onDismiss={toast.dismiss} />}
+    </>
+  );
+
+  if (movil) {
+    return (
+      <>
+        <FestivosMovil
+          estado={estado} datos={datos} hoy={hoy} grupos={grupos} anios={anios} anio={anio} alElegirAnio={setAnio} cifras={cifras}
+          vista={pestana} alElegirVista={setPestana} busqueda={busqueda} alBuscar={setBusqueda}
+          ocultarPasados={ocultarPasados} alOcultarPasados={setOcultarPasados}
+          seleccion={seleccion} alSeleccionar={setSeleccion} seleccionados={seleccionados}
+          faltanLocales={!localesGuardados} ocupado={ocupado}
+          alAnadir={setPanel} alComprobar={() => setComprobar(true)} alReintentar={() => { setEstado('cargando'); void cargar(); }}
+          alAbrir={f => void decidir(f, 'abrir')} alCerrar={setCerrando} alQuitar={setQuitando}
+          configuracion={configuracion} cerrarElCentro={tarjetaVisible('cerrar-el-centro', rol) ? hrefDeTarjeta('cerrar-el-centro') : null}
+        />
+        {capas}
+      </>
+    );
   }
 
   const acciones = (
@@ -329,55 +399,14 @@ export function PantallaFestivos() {
                   </p>
                 </section>
               ) : (
-                <Configuracion datos={datos} rol={rol} devuelveSesion={devuelveSesion} />
+                <Configuracion filas={configuracion} rol={rol} />
               )}
             </>
           )}
         </>
       )}
 
-      {datos && (
-        <PanelAnadirFestivos
-          open={panel !== null}
-          onClose={() => setPanel(null)}
-          modoInicial={panel ?? 'buscar'}
-          localidadInicial={datos.localidad}
-          hoy={hoy}
-          puedeVerCierres={tarjetaVisible('cerrar-el-centro', rol)}
-          onGuardados={alGuardar}
-        />
-      )}
-      {datos && (
-        <PanelComprobarClases
-          open={comprobar}
-          onClose={() => setComprobar(false)}
-          devuelveSesion={devuelveSesion}
-          onDecidido={(texto) => { toast.show(texto); invalidarEstadoEstudio(); void cargar(); }}
-          onError={(e) => toast.showError(e)}
-        />
-      )}
-
-      <ConfirmDialog
-        open={quitando !== null}
-        onOpenChange={v => { if (!v) setQuitando(null); }}
-        titulo={quitando?.length === 1 ? `¿Quitar «${quitando[0].nombre}» de tu lista?` : `¿Quitar ${quitando?.length ?? 0} festivos de tu lista?`}
-        descripcion="Deja de contar como festivo al repetir clases y en los avisos. No toca ninguna clase: si ese día ya lo cerraste, sigue cerrado."
-        textoConfirmar="Sí, quitar"
-        destructivo
-        onConfirm={() => { const l = quitando; setQuitando(null); if (l) void quitar(l); }}
-      />
-      <ConfirmDialog
-        open={cerrando !== null}
-        onOpenChange={v => { if (!v) setCerrando(null); }}
-        titulo={cerrando ? `¿Cerrar el ${fechaDelFestivo(cerrando.fecha, hoy)}?` : ''}
-        descripcion={cerrando ? `${consecuenciasDelCierre({ cuando: 'Ese día', dias: 1, devuelveSesion })} Quitar el cierre después no devuelve las clases.` : undefined}
-        textoConfirmar="Sí, cerrar ese día"
-        destructivo
-        onConfirm={() => { const f = cerrando; setCerrando(null); if (f) void decidir(f, 'cerrar'); }}
-      />
-
-      <FuegosArtificiales disparo={disparo} />
-      {toast.message && <Toast message={toast.message} variant={toast.variant} onDismiss={toast.dismiss} />}
+      {capas}
     </div>
   );
 }
@@ -445,36 +474,40 @@ function FilaFestivo({ f, hoy, seleccionado, onSeleccionar, ocupado, onAbrir, on
   );
 }
 
-/** Configuración: qué pasa si cierras un festivo, con el estado de verdad y el enlace al ajuste que lo decide. */
-function Configuracion({ datos, rol, devuelveSesion }: { datos: ListaDelEstudio; rol: string; devuelveSesion: boolean }) {
+interface FilaDeConfiguracion { titulo: string; texto: string; valor: string; tono?: 'si' | 'no'; href: string | null }
+
+/** Qué pasa si cierras un festivo, con el estado de verdad y la dirección del ajuste que lo decide (si este rol lo abre). */
+function useFilasDeConfiguracion(datos: ListaDelEstudio | null, rol: string, devuelveSesion: boolean): FilaDeConfiguracion[] {
   const { plantillasEmail, plantillasEmailCargadas } = useStudio();
   const correo = plantillasEmailCargadas ? plantillasEmail.find(p => p.tipo === 'cancelacion')?.enviar !== false : null;
-  const enlace = (id: Parameters<typeof hrefDeTarjeta>[0]) => (tarjetaVisible(id, rol)
-    ? <Link href={hrefDeTarjeta(id)} className="shrink-0 text-[13px] font-semibold" style={{ color: 'var(--t-text-link)' }}>Cambiar</Link>
-    : null);
-  const filas: { titulo: string; texto: string; valor: string; tono?: 'si' | 'no'; accion?: ReactNode }[] = [
+  const enlace = (id: Parameters<typeof hrefDeTarjeta>[0]) => (tarjetaVisible(id, rol) ? hrefDeTarjeta(id) : null);
+  if (!datos) return [];
+  return [
     {
       titulo: 'Tu localidad',
       texto: datos.comunidad ? `Los festivos oficiales son los de ${datos.comunidad}.` : 'No sabemos tu comunidad: añade tus festivos buscándolos o a mano.',
       valor: datos.localidad || 'Sin ciudad en la dirección',
-      accion: enlace('nombre-y-direccion'),
+      href: enlace('nombre-y-direccion'),
     },
-    { titulo: 'Las clases de ese día se cancelan', texto: 'Al cerrar un festivo nadie puede reservar ese día y las clases que hay se cancelan.', valor: 'Siempre' },
+    { titulo: 'Las clases de ese día se cancelan', texto: 'Al cerrar un festivo nadie puede reservar ese día y las clases que hay se cancelan.', valor: 'Siempre', href: null },
     {
       titulo: 'Tus clientes recuperan la sesión del bono',
       texto: 'La de cada reserva cancelada vuelve a su bono.',
       valor: devuelveSesion ? 'Sí' : 'No', tono: devuelveSesion ? 'si' : 'no',
-      accion: enlace('si-se-cancela-una-clase'),
+      href: enlace('si-se-cancela-una-clase'),
     },
     {
       titulo: 'Les llega un correo avisando',
       texto: 'Y un aviso en su app, si lo tienen activado.',
       valor: correo === null ? '…' : correo ? 'Encendido' : 'Apagado', tono: correo === null ? undefined : correo ? 'si' : 'no',
-      accion: enlace('correos-automaticos'),
+      href: enlace('correos-automaticos'),
     },
-    { titulo: 'Sus bonos y recuperaciones duran un día más', texto: 'A todas tus clientes, una vez por día cerrado.', valor: 'Siempre' },
-    { titulo: 'Las clases que se repiten se saltan los festivos', texto: 'Al repetir un mes en el Calendario, los días de tu lista vienen sin marcar.', valor: 'Siempre' },
+    { titulo: 'Sus bonos y recuperaciones duran un día más', texto: 'A todas tus clientes, una vez por día cerrado.', valor: 'Siempre', href: null },
+    { titulo: 'Las clases que se repiten se saltan los festivos', texto: 'Al repetir un mes en el Calendario, los días de tu lista vienen sin marcar.', valor: 'Siempre', href: null },
   ];
+}
+
+function Configuracion({ filas, rol }: { filas: readonly FilaDeConfiguracion[]; rol: string }) {
   return (
     <section aria-label="Configuración de festivos" className="space-y-4">
       <div className="rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5">
@@ -492,7 +525,7 @@ function Configuracion({ datos, rol, devuelveSesion }: { datos: ListaDelEstudio;
               >
                 {f.titulo === 'Tu localidad' && <MapPin size={14} aria-hidden />}{f.valor}
               </span>
-              {f.accion}
+              {f.href && <Link href={f.href} className="shrink-0 text-[13px] font-semibold" style={{ color: 'var(--t-text-link)' }}>Cambiar</Link>}
             </li>
           ))}
         </ul>

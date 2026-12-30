@@ -800,7 +800,7 @@ export function PantallaReserva({
                   </div>
                 </div>
 
-                <FilaConfianza />
+                <FilaConfianza ventanaCancelacionHoras={ventanaCancelacionHoras ?? pago?.ventanaCancelacionHoras ?? null} />
               </div>
             )}
 
@@ -965,14 +965,17 @@ function AvatarInstructora({ nombre, fotoUrl }: { nombre: string; fotoUrl: strin
 /** Fila de confianza al pie de la tarjeta — mismo trío que ya enseñan
  *  Momence/Bsport en su checkout (seguridad del pago, cancelación,
  *  confirmación instantánea), con los iconos de este kit. */
-function FilaConfianza() {
+function FilaConfianza({ ventanaCancelacionHoras }: { ventanaCancelacionHoras: number | null }) {
   const item: CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: 'var(--portal-muted)',
   };
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 18px', justifyContent: 'center', paddingTop: 2 }}>
       <span style={item}><Lock size={12} strokeWidth={2.2} aria-hidden />Pago seguro por Stripe</span>
-      <span style={item}><RotateCcw size={12} strokeWidth={2.2} aria-hidden />Cancela cuando quieras</span>
+      {/* La política del estudio, la misma cifra que la fila «Cancelación». Sin ventana no se promete nada. */}
+      {!!ventanaCancelacionHoras && ventanaCancelacionHoras > 0 && (
+        <span style={item}><RotateCcw size={12} strokeWidth={2.2} aria-hidden />Cancelación gratis hasta {ventanaCancelacionHoras} h antes</span>
+      )}
       <span style={item}><ShieldCheck size={12} strokeWidth={2.2} aria-hidden />Confirmación al instante</span>
     </div>
   );

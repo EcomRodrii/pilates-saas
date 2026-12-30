@@ -15,6 +15,7 @@
 //   · si la clienta se ha opuesto al perfilado (lo decide ella en su app);
 //   · «Descargar sus datos» (JSON; la salud solo con permiso clínico).
 
+import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import type { MostrarToast } from '@/components/ui/toast';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
@@ -25,6 +26,8 @@ import {
 } from '@/lib/socios/derechos-cliente';
 import { etiquetaTipoSolicitud, NOTA_MAX, textoPlazo } from '@/lib/socios/solicitudes-derechos';
 import { fechaCortaEstudio } from '@/lib/utils';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Aviso, Boton, Renglon, Tarjeta } from '@/components/movil/piezas';
 
 type Accion = { tipo: 'suprimir' | 'resolver' | 'rechazar'; solicitud: SolicitudConSocia };
 
@@ -36,6 +39,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
   // Ejecutar la supresión borra sus datos para siempre: solo la propietaria
   // (`puedeBorrarDatosClienta`, que la ruta vuelve a comprobar). El resto del
   // equipo ve la solicitud y puede rechazarla con motivo.
+  const movil = usePanelMovil();
   const rol = useRol();
   const borraDatos = puedeBorrarDatosClienta(rol);
   const [datos, setDatos] = useState<{ solicitudes: SolicitudConSocia[]; excluirDePerfilado: boolean | null } | null>(null);
@@ -83,6 +87,13 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
       if (accion.tipo === 'suprimir') {
         const sup = await ejecutarSupresionSocia(socioId);
         if (!sup.ok) { onToast(sup.error, { variant: 'error' }); return; }
+        if (sup.aviso) {
+          // Supresión a medias: la solicitud no se cierra, queda abierta y se dice.
+          sessionStorage.setItem(CLAVE_AVISO_SUPRESION, `${sup.aviso} La solicitud sigue abierta.`);
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: la ficha ya está anonimizada.
+          window.location.href = '/clientas';
+          return;
+        }
         const cierre = await cerrarSolicitudDerechos(accion.solicitud.id, 'resolver');
         if (!cierre.ok) {
           // La supresión SÍ se hizo: se dice tal cual, sin fingir que todo fue bien.
@@ -111,6 +122,78 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
   const pendientes = todas.filter(s => s.estado === 'pendiente');
   const cerradas = todas.filter(s => s.estado !== 'pendiente').slice(0, 3);
   const btn = 'inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold border border-border hover:bg-muted transition-colors disabled:opacity-50';
+
+  const dialogo = (
+      <Dialog open={accion !== null} onOpenChange={open => { if (!open && !ocupado) setAccion(null); }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {accion?.tipo === 'suprimir' ? 'Ejecutar la supresión' : accion?.tipo === 'rechazar' ? 'Rechazar la solicitud' : 'Marcar como atendida'}
+            </DialogTitle>
+          </DialogHeader>
+          {accion?.tipo === 'suprimir' ? (
+            <p className="text-sm text-muted-foreground">
+              Se anonimizan los datos personales de {nombreSocia} y se elimina su ficha de salud; su suscripción queda
+              cancelada. Las facturas y recibos se conservan por obligación fiscal. La solicitud quedará como atendida.
+              Esta acción no se puede deshacer.
+            </p>
+          ) : (
+            <label className="block">
+              <span className="text-xs font-semibold text-muted-foreground mb-1.5 block">
+                {accion?.tipo === 'rechazar' ? 'Motivo (se guarda y lo verá el cliente en sus datos)' : 'Qué se ha hecho (opcional)'}
+              </span>
+              <textarea
+                value={nota}
+                onChange={e => setNota(e.target.value.slice(0, NOTA_MAX))}
+                rows={3}
+                placeholder={accion?.tipo === 'rechazar' ? 'Por ejemplo: la ley obliga a conservar sus facturas' : ''}
+                className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </label>
+          )}
+          <div className="flex gap-3 mt-2">
+            <button onClick={() => setAccion(null)} disabled={ocupado} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-border text-muted-foreground hover:bg-muted disabled:opacity-50">
+              Cancelar
+            </button>
+            <button
+              onClick={() => void confirmar()}
+              disabled={ocupado || (accion?.tipo === 'rechazar' && !nota.trim())}
+              className={`flex-1 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50 transition-colors ${accion?.tipo === 'suprimir' ? 'text-white bg-red-500 hover:bg-red-600' : 'text-primary-foreground bg-primary hover:brightness-95'}`}
+            >
+              {ocupado ? 'Guardando…' : accion?.tipo === 'suprimir' ? 'Eliminar sus datos' : accion?.tipo === 'rechazar' ? 'Rechazar' : 'Confirmar'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+  );
+
+  if (movil) return (
+    <Apartado titulo="Datos personales">
+      {error && <Aviso tono="amarillo"><b>No se han podido cargar sus solicitudes de datos.</b></Aviso>}
+      {pendientes.map(s => (
+        <div key={s.id} role="alert" className="mv-aviso" data-tono="amarillo">
+          <b>Ha pedido: {etiquetaTipoSolicitud(s.tipo).toLowerCase()}</b>
+          <p>Desde su app, el {fechaCortaEstudio(s.solicitadaEn)}. {textoPlazo(s.plazoHasta, ahora)}.</p>
+          {s.tipo === 'supresion' && !borraDatos && <p>La supresión la ejecuta el propietario del estudio.</p>}
+          <div className="mv-botones" data-par="">
+            {s.tipo !== 'supresion' ? <Boton onClick={() => abrir('resolver', s)}>Marcar como atendida</Boton> : borraDatos && <Boton onClick={() => abrir('suprimir', s)}>Ejecutar supresión</Boton>}
+            <Boton onClick={() => abrir('rechazar', s)}>Rechazar</Boton>
+          </div>
+        </div>
+      ))}
+      <Tarjeta rayas>
+        <Renglon
+          texto="Recomendaciones automáticas" nota={datos?.excluirDePerfilado ? 'Lo decidió desde su app: Tentare no lo señala.' : undefined}
+          valor={datos?.excluirDePerfilado == null ? '—' : datos.excluirDePerfilado ? 'Se ha opuesto' : 'Permitidas'}
+        />
+        {cerradas.map(s => (
+          <Renglon key={s.id} texto={etiquetaTipoSolicitud(s.tipo)} nota={`${ESTADO_TEXTO[s.estado]}${s.resueltaEn ? ` el ${fechaCortaEstudio(s.resueltaEn)}` : ''}${s.nota ? ` · ${s.nota}` : ''}`} />
+        ))}
+        <Renglon Icono={Download} texto={descargando ? 'Preparando…' : 'Descargar sus datos'} flecha={false} alPulsar={() => void descargar()} />
+      </Tarjeta>
+      {dialogo}
+    </Apartado>
+  );
 
   return (
     <div className="bg-card border border-border rounded-xl p-5">
@@ -171,47 +254,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
         {descargando ? 'Preparando…' : 'Descargar sus datos'}
       </button>
 
-      <Dialog open={accion !== null} onOpenChange={open => { if (!open && !ocupado) setAccion(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {accion?.tipo === 'suprimir' ? 'Ejecutar la supresión' : accion?.tipo === 'rechazar' ? 'Rechazar la solicitud' : 'Marcar como atendida'}
-            </DialogTitle>
-          </DialogHeader>
-          {accion?.tipo === 'suprimir' ? (
-            <p className="text-sm text-muted-foreground">
-              Se anonimizan los datos personales de {nombreSocia} y se elimina su ficha de salud; su suscripción queda
-              cancelada. Las facturas y recibos se conservan por obligación fiscal. La solicitud quedará como atendida.
-              Esta acción no se puede deshacer.
-            </p>
-          ) : (
-            <label className="block">
-              <span className="text-xs font-semibold text-muted-foreground mb-1.5 block">
-                {accion?.tipo === 'rechazar' ? 'Motivo (se guarda y lo verá el cliente en sus datos)' : 'Qué se ha hecho (opcional)'}
-              </span>
-              <textarea
-                value={nota}
-                onChange={e => setNota(e.target.value.slice(0, NOTA_MAX))}
-                rows={3}
-                placeholder={accion?.tipo === 'rechazar' ? 'Por ejemplo: la ley obliga a conservar sus facturas' : ''}
-                className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </label>
-          )}
-          <div className="flex gap-3 mt-2">
-            <button onClick={() => setAccion(null)} disabled={ocupado} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-border text-muted-foreground hover:bg-muted disabled:opacity-50">
-              Cancelar
-            </button>
-            <button
-              onClick={() => void confirmar()}
-              disabled={ocupado || (accion?.tipo === 'rechazar' && !nota.trim())}
-              className={`flex-1 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50 transition-colors ${accion?.tipo === 'suprimir' ? 'text-white bg-red-500 hover:bg-red-600' : 'text-primary-foreground bg-primary hover:brightness-95'}`}
-            >
-              {ocupado ? 'Guardando…' : accion?.tipo === 'suprimir' ? 'Eliminar sus datos' : accion?.tipo === 'rechazar' ? 'Rechazar' : 'Confirmar'}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {dialogo}
     </div>
   );
 }

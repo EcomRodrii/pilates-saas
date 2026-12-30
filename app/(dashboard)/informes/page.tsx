@@ -27,7 +27,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { VistaDeLaUrl } from '@/components/layout/vista-de-la-url';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { ChevronDown, Download, FileText, Loader2, Printer } from 'lucide-react';
@@ -69,6 +69,9 @@ import { DIAS_SIN_VENIR } from '@/lib/clientas/estado';
 import { enTelefono } from '@/lib/gestion/direcciones';
 import { BloqueBonos } from '@/components/informes/bloque-bonos';
 import { BloqueRiesgo } from '@/components/informes/bloque-riesgo';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
+import { InformesMovil, TitularMovil } from '@/components/informes/informes-movil';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
 
 // Las pestañas del panel nuevo. La que se ve vive en la URL (?pestana=bonos):
@@ -81,6 +84,9 @@ const PESTANAS: { id: PestanaInforme; nombre: string }[] = [
   { id: 'clientas', nombre: 'Clientes' },
   { id: 'bonos', nombre: 'Bonos' },
 ];
+
+// Los gráficos personalizados: solo en el teléfono, que no los tiene en el Inicio.
+const CustomChartsSection = dynamic(() => import('@/components/dashboard/custom-charts').then(m => m.CustomChartsSection), { ssr: false });
 
 // El mapa de «€ por plaza» (pieza E) entra APAGADO (interruptor
 // `INFORMES_EURO_PLAZA`): solo se descarga si el servidor dice que sí. Apagado,
@@ -100,6 +106,7 @@ export default function Informes() {
   const toast = useToast();
   const panelNuevo = usePanelNuevo();
   const shell = useShellNuevo();
+  const movil = usePanelMovil() && panelNuevo;
   const avisos: AvisosCobros = useMemo(() => ({ ok: toast.show, error: toast.showError }), [toast.show, toast.showError]);
   const descargas = useDescargaCobrado(avisos);
 
@@ -114,8 +121,11 @@ export default function Informes() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Guarda de hidratación: la URL solo existe en el navegador.
     if (p && PESTANAS.some(x => x.id === p)) setPestana(p as PestanaInforme);
   }, [panelNuevo]);
+  // La primera pasada no escribe: aún se está leyendo la pestaña de la URL, y pisarla la dejaría saltando entre las dos.
+  const urlLeida = useRef(false);
   useEffect(() => {
     if (!panelNuevo) return;
+    if (!urlLeida.current) { urlLeida.current = true; return; }
     const url = new URL(window.location.href);
     // En el móvil se queda: sin ella, al recargar saldrían los de Manager.
     if (pestana === 'resumen' && !enTelefono()) url.searchParams.delete('pestana');
@@ -334,7 +344,30 @@ export default function Informes() {
 
   const frente = frenteA(comparacion ?? 'el periodo anterior');
 
-  const titular = panelNuevo ? (
+  const nuevasAhora = nuevasEnTramo(empezaron, visible);
+  const difNuevas = tramos.anterior ? nuevasAhora - nuevasEnTramo(empezaron, tramos.anterior) : null;
+  const titular = movil ? (
+    <TitularMovil
+      hechos={[
+        {
+          que: 'Cobrado', cuanto: <CifraPrivada inline>{formatEuro(dinero.actual.neto)}</CifraPrivada>,
+          dif: difCobrado, difTexto: difCobrado == null ? undefined : <CifraPrivada inline>{conSignoEuros(difCobrado)}</CifraPrivada>,
+          nota: difCobrado == null ? `${dinero.actual.nCobros} ${dinero.actual.nCobros === 1 ? 'cobro' : 'cobros'}` : frente,
+        },
+        {
+          que: 'Ocupación', cuanto: clases.actual.pct == null ? '—' : `${clases.actual.pct} %`, dif: puntos, difTexto: puntos == null ? undefined : conSigno(puntos, ' puntos'),
+          nota: clases.actual.pct == null ? 'No hubo clases en este periodo'
+            : `${clases.actual.ocupadas} de ${clases.actual.aforo} plazas en ${clases.actual.nClases} ${clases.actual.nClases === 1 ? 'clase' : 'clases'}`,
+        },
+        {
+          que: 'Vinieron', cuanto: clases.actual.sinPasarLista ? '—' : String(clientas.actual.vinieron),
+          dif: clases.actual.sinPasarLista ? null : difVinieron, difTexto: difVinieron == null ? undefined : conSigno(difVinieron),
+          nota: clases.actual.sinPasarLista ? 'Sin pasar lista no sabemos quién vino' : difVinieron == null ? 'clientes distintas' : frente,
+        },
+        { que: 'Nuevos clientes', cuanto: String(nuevasAhora), dif: difNuevas, difTexto: difNuevas == null ? undefined : conSigno(difNuevas), nota: difNuevas == null ? 'empezaron en este periodo' : frente },
+      ]}
+    />
+  ) : panelNuevo ? (
     // Panel nuevo: las cifras del periodo como las de la home, cada una con su color.
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4" data-testid="informe-titular">
       <TarjetaCifra
@@ -446,6 +479,49 @@ export default function Informes() {
     />
   );
 
+  const accionesDescargar = [
+    {
+      texto: 'Lo cobrado (para Excel)', icono: Download, desactivada: descargas.ocupado,
+      nota: 'El mismo fichero que Cobros, con los cobros del periodo que ves.',
+      onClick: () => void descargas.descargar(visible),
+    },
+    { texto: 'Imprimir / guardar PDF', icono: Printer, onClick: () => { setTimeout(() => window.print(), 50); } },
+  ];
+
+  if (movil) {
+    return (
+      <InformesMovil
+        vistas={PESTANAS} vista={pestana} alElegir={(id) => setPestana(id as PestanaInforme)}
+        actualizado={horaDeCarga} descargando={descarga}
+        acciones={[
+          ...accionesDescargar.map((a) => ({ texto: a.texto, icono: a.icono, nota: a.nota, apagada: a.desactivada, alElegir: a.onClick })),
+          { texto: 'Cierre para la gestoría', icono: FileText, href: '/cierre' },
+        ]}
+        periodo={pestana !== 'bonos' && <SelectorPeriodo periodo={periodo} referencia={ref} hoy={hoy} haySiguiente={tramos.haySiguiente} onPeriodo={elegirPeriodo} onMover={mover} />}
+        incompletos={datosIncompletos.some(t => ['recibos', 'sesiones', 'reservas', 'suscripciones'].includes(t))}
+      >
+        <Suspense fallback={null}><VistaDeLaUrl nombre="pestana" onValor={v => { if (!panelNuevo) return; const p = v ?? 'resumen'; if (PESTANAS.some(x => x.id === p)) setPestana(p as PestanaInforme); }} /></Suspense>
+        <PanelInforme id="resumen" visible={pestana}>
+          {titular}
+          {dinero && <ResumenCobrado periodo={periodo} puntos={dinero.puntos} actual={dinero.actual} comparacion={comparacion} onIrADinero={() => setPestana('dinero')} />}
+          <HoyEnElEstudio riesgo={riesgo} bonos={bonos} onIr={setPestana} />
+          {/* En el teléfono no están en el Inicio, como en el ordenador. */}
+          <div className="mv-fuera-del-papel mv-hueco"><CustomChartsSection /></div>
+        </PanelInforme>
+        <PanelInforme id="dinero" visible={pestana}>{bloqueDinero}</PanelInforme>
+        <PanelInforme id="clases" visible={pestana}>{bloqueClases}</PanelInforme>
+        <PanelInforme id="clientas" visible={pestana}>
+          {riesgo !== undefined && <BloqueRiesgo riesgo={riesgo} hoy={hoy} nombreDe={nombreCompleto} />}
+          {bloqueClientas}
+        </PanelInforme>
+        <PanelInforme id="bonos" visible={pestana}>
+          {bonos !== undefined && <BloqueBonos estado={bonos} hoy={hoy} nombreDe={nombreCompleto} nombrePlan={id => planesPorId.get(id) ?? 'Bono'} />}
+        </PanelInforme>
+        {toast.message && <Toast key={toast.message} message={toast.message} variant={toast.variant} action={toast.action} onDismiss={toast.dismiss} />}
+      </InformesMovil>
+    );
+  }
+
   return (
     <div data-tour="informes-vista" className="space-y-5 pb-24">
       <Suspense fallback={null}><VistaDeLaUrl nombre="pestana" onValor={v => { if (!panelNuevo) return; const p = v ?? 'resumen'; if (PESTANAS.some(x => x.id === p)) setPestana(p as PestanaInforme); }} /></Suspense>
@@ -469,14 +545,7 @@ export default function Informes() {
                   <ChevronDown size={14} aria-hidden />
                 </>
               )}
-              acciones={[
-                {
-                  texto: 'Lo cobrado (para Excel)', icono: Download, desactivada: descargas.ocupado,
-                  nota: 'El mismo fichero que Cobros, con los cobros del periodo que ves.',
-                  onClick: () => void descargas.descargar(visible),
-                },
-                { texto: 'Imprimir / guardar PDF', icono: Printer, onClick: () => setTimeout(() => window.print(), 50) },
-              ]}
+              acciones={accionesDescargar}
             />
           </div>
         )}
@@ -597,6 +666,22 @@ function HoyEnElEstudio({ riesgo, bonos, onIr }: {
   const ir = (p: PestanaInforme) => (e: { preventDefault: () => void }) => { e.preventDefault(); onIr(p); };
   const sinDato = (x: null | undefined) => (x === null ? 'No se ha podido cargar' : 'Cargando…');
   const caducan = bonos?.sesionesQueCaducan ?? 0;
+  const movil = usePanelMovil();
+  if (movil) {
+    return (
+      <div data-testid="informe-hoy">
+        <Seccion titulo="Hoy, sin depender del periodo" />
+        <Tarjeta rayas>
+          <Renglon texto="Sin renovar" nota={riesgo ? 'se les acabó el plan y no han vuelto a comprar' : sinDato(riesgo)} valor={riesgo ? riesgo.sinRenovar.length : '—'} fuerte alPulsar={() => onIr('clientas')} />
+          <Renglon texto="Activas sin venir" nota={riesgo ? `más de ${DIAS_SIN_VENIR} días sin venir a clase` : sinDato(riesgo)} valor={riesgo ? riesgo.activasSinVenir.length : '—'} fuerte alPulsar={() => onIr('clientas')} />
+          <Renglon
+            texto="Bonos por caducar" fuerte valor={bonos ? bonos.caducanPronto.length : '—'} alPulsar={() => onIr('bonos')}
+            nota={!bonos ? sinDato(bonos) : caducan === 0 ? `en los próximos ${DIAS_CADUCAN_PRONTO} días con sesiones sin usar` : `con ${caducan} ${caducan === 1 ? 'sesión' : 'sesiones'} sin usar, en ${DIAS_CADUCAN_PRONTO} días`}
+          />
+        </Tarjeta>
+      </div>
+    );
+  }
   return (
     <section aria-labelledby="informe-hoy" className="space-y-3" data-testid="informe-hoy">
       <h2 id="informe-hoy" className="text-[13px] font-semibold text-muted-foreground">Hoy, sin depender del periodo</h2>

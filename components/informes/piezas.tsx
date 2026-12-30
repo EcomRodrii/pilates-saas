@@ -4,14 +4,16 @@
 // pantalla nueva de Cobros: el selector de periodo con flechas, el titular de
 // tres hechos y la diferencia frente al mismo tramo del periodo anterior.
 
-import type { ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { textoDelPeriodo, type Periodo } from '@/lib/cobros/lo-cobrado';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { BarChart3, CalendarCheck, Euro, Ticket, UserX, Users } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Baldosa, type Tono } from '@/components/dashboard/vivo';
+import { Periodo as PeriodoMovil } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 /** Panel nuevo: el color y el icono de cada bloque de Informes. */
 const ICONO_DE_BLOQUE: Record<string, { tono: Tono; Icono: React.ElementType }> = {
@@ -25,7 +27,10 @@ const ICONO_DE_BLOQUE: Record<string, { tono: Tono; Icono: React.ElementType }> 
 
 /** La forma de la tarjeta de cada bloque: la de siempre o, con el panel nuevo, la de la home. */
 export function useClaseBloque(): string {
-  return usePanelNuevo()
+  const nuevo = usePanelNuevo();
+  // En el teléfono las tarjetas están dentro: el bloque no lleva otra alrededor.
+  if (usePanelMovil()) return '';
+  return nuevo
     ? 'rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5'
     : 'rounded-2xl border border-border bg-card p-4 sm:p-5';
 }
@@ -48,6 +53,24 @@ export function SelectorPeriodo({ periodo, referencia, hoy, haySiguiente, onPeri
   onPeriodo: (p: PeriodoInforme) => void;
   onMover: (paso: -1 | 1) => void;
 }) {
+  const formaMovil = usePanelMovil();
+  const elegido = PERIODOS.find(p => p.id === periodo) ?? PERIODOS[1];
+  // En el teléfono, una línea: el tramo con sus flechas y, al lado, de cuánto es (con la semana también, que cabe).
+  if (formaMovil) {
+    return (
+      <PeriodoMovil
+        texto={<span data-testid="informe-periodo">{textoDelPeriodo(periodo, referencia, hoy)}</span>}
+        alAnterior={() => onMover(-1)} alSiguiente={haySiguiente ? () => onMover(1) : undefined}
+      >
+        <label className="mv-pastilla mv-selector">
+          {elegido.texto}<ChevronDown size={16} aria-hidden />
+          <select aria-label="Periodo" value={periodo} onChange={(e) => onPeriodo(e.target.value as PeriodoInforme)}>
+            {PERIODOS.map((p) => <option key={p.id} value={p.id}>{p.texto}</option>)}
+          </select>
+        </label>
+      </PeriodoMovil>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div data-vivo="pildoras" className="inline-flex items-center gap-0.5 rounded-xl bg-muted p-1" role="group" aria-label="Periodo">
@@ -122,7 +145,25 @@ export function Hecho({ titulo, valor, comparacion, nota, testId }: {
 /** Cabecera de cada bloque: un nombre y, debajo, qué cuenta. */
 export function CabeceraBloque({ id, titulo, children, acciones }: { id: string; titulo: string; children?: ReactNode; acciones?: ReactNode }) {
   const nueva = usePanelNuevo();
-  const icono = nueva ? ICONO_DE_BLOQUE[id] : undefined;
+  const formaMovil = usePanelMovil();
+  const [explicado, setExplicado] = useState(false);
+  const idTexto = useId();
+  const icono = nueva && !formaMovil ? ICONO_DE_BLOQUE[id] : undefined;
+  // En el teléfono, qué cuenta cada bloque está a un toque del título y no siempre delante.
+  if (formaMovil) {
+    return (
+      <div className="mv-bloque-cabeza">
+        <h2 id={id}>{titulo}</h2>
+        {children && (
+          <button type="button" className="pm-info" aria-label={`Qué cuenta «${titulo}»`} aria-expanded={explicado} aria-controls={idTexto} onClick={() => setExplicado(v => !v)}>
+            <Info size={18} aria-hidden />
+          </button>
+        )}
+        {acciones && <div>{acciones}</div>}
+        {children && <p id={idTexto} hidden={!explicado} className="mv-nota">{children}</p>}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex min-w-0 items-start gap-3">

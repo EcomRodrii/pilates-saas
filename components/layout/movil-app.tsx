@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Bell } from 'lucide-react';
 import { useCore } from '@/lib/core-context';
 import { useAuth } from '@/lib/auth-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn } from '@/lib/utils';
 
 // El Inicio del panel en una ventana estrecha (< 768 px). En un teléfono el Inicio es el de Tentare Manager
@@ -16,7 +17,9 @@ export function CabeceraInicioMovil() {
   const pathname = usePathname();
   const { studio } = useCore();
   const { user } = useAuth();
-  if (pathname !== '/dashboard') return null;
+  const movil = usePanelMovil();
+  // Con la forma nueva la cabecera es de la propia pantalla (`InicioMovil`).
+  if (pathname !== '/dashboard' || movil) return null;
   const nombre = studio?.nombre?.trim() || 'Mi estudio';
   const metaNombre = user?.user_metadata?.nombre as string | undefined;
   const inicial = (metaNombre || user?.email || 'T').trim().slice(0, 1).toUpperCase();

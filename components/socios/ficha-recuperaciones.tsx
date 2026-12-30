@@ -6,6 +6,8 @@
 import type { MostrarToast } from '@/components/ui/toast';
 import { useMemo, useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, RenglonMas, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
@@ -35,6 +37,7 @@ const inputCls = 'w-full text-sm rounded-lg border border-border bg-background p
 const labelCls = 'text-xs font-semibold text-muted-foreground mb-1.5 block';
 
 export function FichaRecuperaciones({ socioId, onToast }: { socioId: string; onToast: MostrarToast }) {
+  const movil = usePanelMovil();
   // Anular una recuperación le quita a la alumna una clase que ya tenía
   // ganada, y no se puede deshacer. Antes se ejecutaba con un solo clic en un
   // icono de papelera, sin preguntar nada.
@@ -78,52 +81,9 @@ export function FichaRecuperaciones({ socioId, onToast }: { socioId: string; onT
     setDialogOpen(false);
   }
 
-  return (
-    <div className="border border-border rounded-xl p-5">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <Ticket size={15} className="text-muted-foreground shrink-0" /> Recuperaciones
-          </p>
-          <p className="text-xs text-muted-foreground">Clases a recuperar que le has concedido. {vivas} viva(s).</p>
-        </div>
-        {puedeTocar && (
-        <button
-          onClick={() => { setMotivo(''); setCaducaEl(''); setAviso(null); setDialogOpen(true); }}
-          className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-primary-foreground bg-primary hover:brightness-95 transition-colors shrink-0"
-        >
-          <Plus size={14} /> Dar recuperación
-        </button>
-        )}
-      </div>
-
-      {mias.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-2">Sin recuperaciones. Concédele una si un día no pudo venir.</p>
-      ) : (
-        <div className="space-y-2">
-          {mias.map(r => {
-            const st = estadoRecup(r, hoy);
-            return (
-              <div key={r.id} className={cn('flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5', st.viva ? 'border-border bg-card' : 'border-dashed border-border bg-muted/30')}>
-                <div className="min-w-0">
-                  <p className={cn('text-sm font-semibold', st.viva ? 'text-foreground' : 'text-muted-foreground')}>{st.label}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{r.motivo || 'Sin motivo'} · concedida {fechaCorta(r.creadaEn)}</p>
-                </div>
-                {puedeTocar && st.viva && (
-                  <button
-                    onClick={() => setAnulando(r.id)}
-                    title="Anular recuperación"
-                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted shrink-0"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
+  const abrir = () => { setMotivo(''); setCaducaEl(''); setAviso(null); setDialogOpen(true); };
+  const dialogos = (
+    <>
       <Dialog open={dialogOpen} onOpenChange={o => !o && setDialogOpen(false)}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Dar recuperación</DialogTitle></DialogHeader>
@@ -174,6 +134,73 @@ export function FichaRecuperaciones({ socioId, onToast }: { socioId: string; onT
           if (!res.ok) onToast(res.error, { variant: 'error' });
         }}
       />
+    </>
+  );
+
+  if (movil) return (
+    <Apartado titulo="Recuperaciones" n={vivas || undefined} accion={puedeTocar ? { texto: 'Dar una', etiqueta: 'Dar recuperación', alPulsar: abrir } : null} nota="Clases a recuperar que le has concedido.">
+      <Tarjeta rayas>
+        {mias.length === 0 ? <Vacio titulo="Sin recuperaciones">Concédele una si un día no pudo venir.</Vacio> : mias.map(r => {
+          const st = estadoRecup(r, hoy);
+          return (
+            <RenglonMas
+              key={r.id} de={st.label} texto={<span className={st.viva ? undefined : 'mv-gris'}>{st.label}</span>} nota={`${r.motivo || 'Sin motivo'} · concedida ${fechaCorta(r.creadaEn)}`}
+              acciones={puedeTocar && st.viva ? [{ texto: 'Anular recuperación', icono: X, peligro: true, alElegir: () => setAnulando(r.id) }] : []}
+            />
+          );
+        })}
+      </Tarjeta>
+      {dialogos}
+    </Apartado>
+  );
+
+  return (
+    <div className="border border-border rounded-xl p-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <Ticket size={15} className="text-muted-foreground shrink-0" /> Recuperaciones
+          </p>
+          <p className="text-xs text-muted-foreground">Clases a recuperar que le has concedido. {vivas} viva(s).</p>
+        </div>
+        {puedeTocar && (
+        <button
+          onClick={abrir}
+          className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-primary-foreground bg-primary hover:brightness-95 transition-colors shrink-0"
+        >
+          <Plus size={14} /> Dar recuperación
+        </button>
+        )}
+      </div>
+
+      {mias.length === 0 ? (
+        <p className="text-xs text-muted-foreground py-2">Sin recuperaciones. Concédele una si un día no pudo venir.</p>
+      ) : (
+        <div className="space-y-2">
+          {mias.map(r => {
+            const st = estadoRecup(r, hoy);
+            return (
+              <div key={r.id} className={cn('flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5', st.viva ? 'border-border bg-card' : 'border-dashed border-border bg-muted/30')}>
+                <div className="min-w-0">
+                  <p className={cn('text-sm font-semibold', st.viva ? 'text-foreground' : 'text-muted-foreground')}>{st.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{r.motivo || 'Sin motivo'} · concedida {fechaCorta(r.creadaEn)}</p>
+                </div>
+                {puedeTocar && st.viva && (
+                  <button
+                    onClick={() => setAnulando(r.id)}
+                    title="Anular recuperación"
+                    className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted shrink-0"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {dialogos}
     </div>
   );
 }

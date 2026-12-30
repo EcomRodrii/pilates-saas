@@ -28,6 +28,7 @@ export interface RespuestaAvisoHueco {
   /** El tope real de esta clase, que depende del aforo EFECTIVO. */
   tope?: number;
   saltadasPorExcepcion?: number;
+  saltadasPorOposicion?: number;
 }
 
 const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -61,6 +62,7 @@ export function resumenAvisoHueco(r: RespuestaAvisoHueco): string {
     partes.push(`${n(r.saltadasPorTope)} sin avisar${cual}`);
   }
 
+  if (n(r.saltadasPorOposicion)) partes.push(`${n(r.saltadasPorOposicion)} no quiere${n(r.saltadasPorOposicion) === 1 ? '' : 'n'} recomendaciones automáticas`);
   if (n(r.sinContacto)) partes.push(`${n(r.sinContacto)} sin teléfono ni email`);
   if (n(r.sinConsentimiento)) partes.push(`${n(r.sinConsentimiento)} sin consentimiento de marketing`);
 

@@ -10,6 +10,7 @@ import type { PropsTarjetaClase } from '@/components/reserva/reserva-calendario'
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { CalendarDays, Clock, MapPin } from 'lucide-react';
 import { fmtLong, fmtTime } from '@/lib/reservar/formato';
+import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { alFallarImagenServida, fotoPropia, imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
 import './tarjeta-clase-lista.css';
@@ -22,6 +23,9 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
   const lleno = libres <= 0;
   const yaMia = slot.miEstado === 'CONFIRMADA' || slot.miEstado === 'LISTA_ESPERA';
   const hora = fmtTime(slot.inicio);
+  // «Miércoles, 30 de diciembre de 2026», como la referencia.
+  const larga = fmtLong(new Date(slot.inicio));
+  const fecha = `${larga[0].toUpperCase()}${larga.slice(1)} de ${diaEnEstudio(slot.inicio).slice(0, 4)}`;
   const nombre = slot.instructorNombre;
   const minutos = Math.round((new Date(slot.fin).getTime() - new Date(slot.inicio).getTime()) / 60000);
   const precio = slot.precio != null && !ocultarPrecio && !yaMia ? `${slot.precio} €` : null;
@@ -29,7 +33,7 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
     : slot.miEstado === 'LISTA_ESPERA' ? 'En espera'
     : slot.abreEl ? 'Ver clase'
     : lleno ? 'Lista de espera'
-    : 'Reservar';
+    : 'Reservar ahora';
   const plazas = slot.miEstado === 'CONFIRMADA' ? 'Tu plaza'
     : slot.abreEl ? etiquetaSeAbre(slot.abreEl)
     : lleno || slot.miEstado === 'LISTA_ESPERA' ? 'Completa'
@@ -79,8 +83,8 @@ export function TarjetaClaseLista({ t, slot, onOpen, ocultarPrecio, origenTentar
           </div>
         )}
         <ul className="tarjeta-lista__datos">
-          <li><CalendarDays size={16} aria-hidden />{fmtLong(new Date(slot.inicio))}</li>
-          <li><Clock size={16} aria-hidden /><strong>{hora} · {minutos} min</strong></li>
+          <li><CalendarDays size={16} aria-hidden /><span>{fecha}</span></li>
+          <li><Clock size={16} aria-hidden /><span>{hora} - {fmtTime(slot.fin)} • {minutos} min</span></li>
           <li><MapPin size={16} aria-hidden /><span>{slot.salaNombre ? `${slot.salaNombre} · ` : ''}{plazas}</span></li>
         </ul>
         <div className="tarjeta-lista__accion">

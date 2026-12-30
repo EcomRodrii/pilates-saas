@@ -11,6 +11,8 @@ const fija = { esClaseFija: true, fechaCorta };
 test('salir de la lista de espera no es cancelar una clase, sea fija o no', () => {
   assert.equal(mensajeTrasCancelar({ eraConfirmada: false }, normal), 'Has salido de la lista de espera');
   assert.equal(mensajeTrasCancelar({ eraConfirmada: false }, fija), 'Has salido de la lista de espera');
+  // Pendiente del visto bueno del estudio: no estaba en la lista de espera.
+  assert.equal(mensajeTrasCancelar({ eraConfirmada: false }, { ...normal, porAprobar: true }), 'Reserva cancelada ✓');
 });
 
 test('una clase normal: dice lo que hizo el servidor con la sesión, como siempre', () => {
