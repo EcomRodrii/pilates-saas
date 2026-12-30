@@ -838,7 +838,7 @@ html:has(.mv-tirar), html:has(.mv-tirar) body { overscroll-behavior-y: none; }
 
 /* Tentare Payments: la cifra nunca se parte, y en sus dos listas la cabecera ya trae el «Atrás». */
 .mv-cifra-entera { display: block; white-space: nowrap; }
-.mv-renglon.mv-saldo { flex-wrap: wrap; justify-content: space-between; }
-.mv-renglon.mv-saldo > [data-centro] { flex: 1 1 9rem; }
-.mv-renglon.mv-saldo > [data-valor] { max-width: none; margin-left: auto; }
-div:has(> [data-pagos-movil]) > a { display: none; }
+.mv-renglon.mv-saldo-stripe { flex-wrap: wrap; justify-content: space-between; }
+.mv-renglon.mv-saldo-stripe > [data-centro] { flex: 1 1 9rem; }
+.mv-renglon.mv-saldo-stripe > [data-valor] { max-width: none; margin-left: auto; }
+div:has(> [data-pagos-movil]) > a[data-volver-a-cobros] { display: none; }

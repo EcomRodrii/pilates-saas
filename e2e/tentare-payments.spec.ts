@@ -654,6 +654,9 @@ for (const ancho of [390, 320])
     await page.getByRole("button", { name: "Atrás" }).tap();
     await page.getByRole("button", { name: "Ingresos al banco" }).tap();
     await expect(page.getByRole("button", { name: /98\.765,43/ })).toBeVisible();
+    // La tarjeta de saldo lleva sus reglas, no las de las cifras sueltas (`.mv-saldo`).
+    await expect(page.locator(".mv-saldo-stripe").first()).toHaveCSS("flex-wrap", "wrap");
+    await expect(page.locator(".mv-saldo-stripe").first()).not.toHaveCSS("font-size", "24px");
     await enteras();
     await captura(page, { path: `${prefijo}-ingresos.png`, fullPage: true });
     await page.getByRole("radiogroup", { name: "Mostrar" }).getByRole("radio", { name: "Fallidos" }).tap();
