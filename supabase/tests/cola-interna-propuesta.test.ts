@@ -24,10 +24,17 @@ before(async () => {
   // Precalentadas: la conexión ya está abierta cuando empieza la carrera.
   await Promise.all(conexiones.map(c => c.unsafe('select 1')));
 });
+// Cada paso limpia aunque falle el anterior: sin cerrar las conexiones, el job de CI se queda colgado.
 after(async () => {
-  await quitarTrabajos();
-  await sql.unsafe(`drop schema if exists ${ESQUEMA} cascade`);
-  await Promise.all([...conexiones, puerta].map(c => c.end()));
+  try {
+    await quitarTrabajos();
+  } finally {
+    try {
+      await sql.unsafe(`drop schema if exists ${ESQUEMA} cascade`);
+    } finally {
+      await Promise.all([...conexiones, puerta].map(c => c.end({ timeout: 5 })));
+    }
+  }
 });
 
 const encolarDia = async (c: typeof sql, clave: string) =>
@@ -55,6 +62,7 @@ test('8 conexiones retenidas en una barrera y soltadas a la vez: una sola tarea 
     `with barrera as materialized (select pg_advisory_xact_lock_shared(${BARRERA}))
      select pg_backend_pid() as pid, ${ESQUEMA}.cola_encolar_dia($1, $2, '{}'::jsonb) as ok from barrera`,
     [TIPO, 'st-a@2027-01-01']))[0] as unknown as { pid: number; ok: boolean }));
+  carrera.catch(() => {});
   try {
     await hasta(async () => (await puerta`select count(*)::int as n from pg_locks
       where locktype = 'advisory' and objid = ${BARRERA} and not granted`)[0].n === 8, 10_000, () => 'no llegaron las 8 a la barrera');
@@ -126,14 +134,19 @@ test('caducada: la misma tarea muerta no se reabre', async () => {
 });
 
 async function quitarTrabajos() {
-  await sql`select cron.unschedule(jobid) from cron.job where jobname in ${sql(TRABAJOS)}`;
+  const ids = (await sql`select jobid from cron.job where jobname in ${sql(TRABAJOS)}`).map(f => f.jobid);
+  if (!ids.length) return;
+  await sql`select cron.unschedule(jobid) from cron.job where jobid in ${sql(ids)}`;
+  // Su historial guarda la orden y el resultado: tampoco se queda.
+  await sql`delete from cron.job_run_details where jobid in ${sql(ids)}`;
 }
 
 test('cron propuesto: pg_cron ejecuta sus dos órdenes y cada una llama a su ruta (sin red)', async () => {
   await vaciar();
-  await sql.unsafe(`create table ${ESQUEMA}.llamadas (url text, body jsonb)`);
+  // Solo la dirección: ni cabeceras (llevan el secreto del cron) ni cuerpo.
+  await sql.unsafe(`create table ${ESQUEMA}.llamadas (url text)`);
   await sql.unsafe(`create function ${ESQUEMA}.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int)
-    returns bigint language sql as $$ insert into ${ESQUEMA}.llamadas values (url, body); select 1::bigint $$`);
+    returns bigint language sql as $$ insert into ${ESQUEMA}.llamadas values (url); select 1::bigint $$`);
   // Con una tarea lista, valoraciones llama aunque no haya clases elegibles.
   await sql.unsafe(`select ${ESQUEMA}.cola_encolar('valoraciones-estudio', 'st-f', '{}')`);
 
