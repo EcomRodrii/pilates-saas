@@ -30,7 +30,7 @@ import {
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { enColaElEstudio, primerDiaEnCola, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { enColaElEstudio, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
 import { encolarDia } from '@/lib/cola/supabase';
 import { hoyEnEstudio } from '@/lib/utils';
 import type { AutomationLog, ResultadoLog, TriggerRule } from '@/lib/types';
@@ -962,9 +962,12 @@ async function estudiosConTareaDe(dia: string): Promise<Set<string>> {
   return new Set(((data ?? []) as { clave: string }[]).map(f => f.clave.split('@')[0]));
 }
 
-async function corrioHoy(studioId: string, dia: string): Promise<boolean> {
+// Solo la pasada automática: todos sus registros llevan la hora de su cron (07:00 UTC). Así «Ejecutar
+// ahora», a otra hora, no cuenta como el día hecho.
+async function corrioHoyEnInngest(studioId: string, dia: string): Promise<boolean> {
   const { data, error } = await requireSupabaseAdmin().from('automation_logs')
-    .select('id').eq('studio_id', studioId).gte('ejecutado_en', `${dia}T00:00:00Z`).limit(1);
+    .select('id').eq('studio_id', studioId)
+    .gte('ejecutado_en', `${dia}T07:00:00Z`).lt('ejecutado_en', `${dia}T07:15:00Z`).limit(1);
   if (error) lecturaFallida('registro de hoy', error);
   return (data ?? []).length > 0;
 }
@@ -984,12 +987,19 @@ export async function encolarAutomatizacionesDelDia(ahora: Date = new Date()): P
     ? [...conTarea]
     : (await estudiosConAlgoActivo()).map(s => s.id).filter(id => enColaElEstudio(id, dia));
 
-  let creadas = 0;
+  let creadas = 0, fallidos = 0;
   for (const id of ids) {
-    // Primer día: si ya hay registro de hoy, corrió por la otra vía y no se repite.
-    if (!conTarea.has(id) && primerDiaEnCola(id) === dia && await corrioHoy(id, dia)) continue;
-    if (await encolarDia(requireSupabaseAdmin(), COLA_AUTOMATIZACIONES, `${id}@${dia}`, { studioId: id, dia })) creadas++;
+    // El fallo de un estudio no deja sin encolar a los siguientes.
+    try {
+      // Sin tarea y con la pasada de hoy ya hecha (primer día, o vuelta a `on`): no se repite.
+      if (!conTarea.has(id) && await corrioHoyEnInngest(id, dia)) continue;
+      if (await encolarDia(requireSupabaseAdmin(), COLA_AUTOMATIZACIONES, `${id}@${dia}`, { studioId: id, dia })) creadas++;
+    } catch (err) {
+      fallidos++;
+      Sentry.captureException(err, { tags: { area: 'cola' } });
+    }
   }
+  if (fallidos) throw new Error('cola_no_disponible');
   return creadas;
 }
 

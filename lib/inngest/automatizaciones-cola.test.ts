@@ -13,6 +13,7 @@ let encolado: Record<string, unknown>[] = [];
 let suspendido = false;
 let filasCola: { clave: string }[] = [];
 let logsHoy: unknown[] = [];
+let consultaLogs = '';
 const hoy = hoyEnEstudio(new Date());
 const ayer = hoyEnEstudio(new Date(Date.now() - 86_400_000));
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -27,7 +28,7 @@ globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = 
     filasCola.push({ clave: p.p_clave }); encolado.push(p); return json(true);
   }
   if (tabla === 'cola_tareas') return json(filasCola);
-  if (tabla === 'automation_logs') return json(logsHoy);
+  if (tabla === 'automation_logs') { consultaLogs = url.search; return json(logsHoy); }
   const filas: Record<string, unknown[]> = {
     studios: [{ id: 'st-mio', nombre: 'Ficticio', suspendido_en: null }, { id: 'st-otro', nombre: 'Otro', suspendido_en: null }],
     automatizaciones: [{ studio_id: 'st-mio' }, { studio_id: 'st-otro' }],
@@ -147,13 +148,14 @@ test('si el encolado falla, el siguiente intento del día lo crea, y no lo crea 
   assert.equal(await m.encolarAutomatizacionesDelDia(), 0);
 });
 
-test('primer día con registro de hoy: ya corrió por la otra vía, no se repite', async () => {
+test('con la pasada automática de hoy ya hecha no se repite, ni el primer día ni al volver a `on`', async () => {
   process.env.COLA_AUTOMATIZACIONES = 'on';
-  process.env.COLA_ESTUDIOS = `st-mio@${hoy}`;
   logsHoy = [{ id: 'log' }];
-  assert.equal(await m.encolarAutomatizacionesDelDia(), 0);
-  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
-  assert.equal(await m.encolarAutomatizacionesDelDia(), 1);
+  for (const desde of [hoy, ayer]) {
+    process.env.COLA_ESTUDIOS = `st-mio@${desde}`;
+    assert.equal(await m.encolarAutomatizacionesDelDia(), 0, desde);
+  }
+  assert.match(consultaLogs, /ejecutado_en=gte\.[^&]*T07%3A00.*ejecutado_en=lt\.[^&]*T07%3A15/);
 });
 
 test('drenar: quien tiene tarea de hoy no corre además en Inngest, y no se crean nuevas', async () => {

@@ -58,8 +58,9 @@ la de **mañana**). Sin comodín. El resto de estudios sigue por Inngest.
 
 - **No perder el día:** la tarea `id@día` la crea el cron de las 07:00 y, si falla, el de cada 10 min
   hasta las 18:53 UTC (propuesto, sin aplicar). Una muerta se reabre cada hora con sus pasos hechos.
-- **No repetir:** la clave del día es única para siempre. El primer día no se crea si ya hay registro
-  de hoy. Una tarea de un día pasado se cierra sin enviar.
+- **No repetir:** la clave del día es única para siempre. Sin tarea de hoy, no se crea si la pasada
+  automática de las 07:00 ya dejó registro (primer día o vuelta a `on`); «Ejecutar ahora» no cuenta
+  salvo entre las 07:00 y las 07:15 UTC. Cambiar de modo lejos de esa hora. Una tarea de un día pasado se cierra sin enviar.
 - **Volver atrás:** `drenar` (no apagar de golpe): quien ya tiene tarea de hoy la termina en la cola y
   no corre además en Inngest. Al día siguiente se puede quitar la variable.
 - Se incluye el recordatorio de pago que ya hacía este flujo; no toca cobros ni renovación.
@@ -69,7 +70,9 @@ la de **mañana**). Sin comodín. El resto de estudios sigue por Inngest.
 
 - Una supresión de cualquier ficha del estudio retira la ficha de la tarea en curso: si cae justo
   entre cancelar y guardar el paso, ese aviso de plaza liberada se pierde. Hay que probarlo con base.
-- Los disparadores, el cron y la caducidad del SQL propuesto solo cubren valoraciones.
+- La caducidad y las constancias del SQL propuesto solo cubren valoraciones.
+- El cron `cola-automatizaciones` tiene que estar aplicado: sin él no hay reintento del día.
+- `cola_encolar_dia`, su índice y la limpieza de claves compuestas **no se han ejecutado**.
 
 ## Antes de encender
 
@@ -114,7 +117,7 @@ El cron y los disparadores dependen de las funciones sin que la base lo registre
 las funciones antes haría fallar el cron de 10 min y **abortaría las supresiones de
 fichas**.
 
-1. Devolver `valoraciones-pedir` a su definición de la migración `20261122133456`.
+1. `cron.unschedule('cola-automatizaciones')` y devolver `valoraciones-pedir` a su definición de la migración `20261122133456`.
 2. Quitar `cola_olvidar_al_suprimir` y `cola_olvidar_al_borrar` de `socios`, y
    `cola_constancia_solo_de_vivas` de `webhook_events`.
 3. Solo entonces, las funciones. La tabla se conserva.
@@ -141,7 +144,7 @@ No pasar de `on` a sin definir: lo encolado quedaría parado.
 
 ## Lo que no se ha comprobado
 
-`cola-tareas.sql` y sus pruebas pasan en un PostgreSQL 16 local y desechable; el cron
+Una versión anterior de `cola-tareas.sql` y sus pruebas pasaron en un PostgreSQL 16 local; el cron
 propuesto no se ha ejecutado (necesita `pg_cron` y Vault).
 Los disparadores se han probado sobre una tabla `socios` mínima, y la respuesta de PostgREST
 ante la tabla ausente (`PGRST205`) solo se ha simulado. El almacén de Supabase sin llamadas reales; `cola-tick` sin ejecutar

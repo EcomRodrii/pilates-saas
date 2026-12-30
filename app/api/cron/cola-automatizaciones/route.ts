@@ -22,9 +22,14 @@ export async function POST(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   try {
-    const creadas = await encolarAutomatizacionesDelDia();
-    const n = await ticksPendientes(admin);
-    if (n > 0) await inngest.send(ticks(n));
+    // Se despierta la cola aunque falle el encolado de algún estudio.
+    let creadas: number;
+    try {
+      creadas = await encolarAutomatizacionesDelDia();
+    } finally {
+      const n = await ticksPendientes(admin);
+      if (n > 0) await inngest.send(ticks(n));
+    }
     return NextResponse.json({ creadas });
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'cola-automatizaciones' } });
