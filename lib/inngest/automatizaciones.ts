@@ -29,8 +29,9 @@ import {
 } from './lotes-automatizaciones';
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
-import { enColaElEstudio, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
-import { almacenSupabase } from '@/lib/cola/supabase';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { enColaElEstudio, primerDiaEnCola, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { encolarDia } from '@/lib/cola/supabase';
 import { hoyEnEstudio } from '@/lib/utils';
 import type { AutomationLog, ResultadoLog, TriggerRule } from '@/lib/types';
 import Anthropic from '@anthropic-ai/sdk';
@@ -584,7 +585,12 @@ export const automatizacionesDispatcher = inngest.createFunction(
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
       const nowISO = new Date().toISOString();
       const studios = await estudiosConAlgoActivo();
-      return { nowISO, studios: modo === 'on' ? studios.filter(s => !enColaElEstudio(s.id)) : studios };
+      if (modo === 'off') return { nowISO, studios };
+      const dia = hoyEnEstudio(new Date(nowISO));
+      if (modo === 'on') return { nowISO, studios: studios.filter(s => !enColaElEstudio(s.id, dia)) };
+      // `drenar`: quien ya tiene tarea de hoy la termina en la cola; no corre también aquí.
+      const conTarea = await estudiosConTareaDe(dia);
+      return { nowISO, studios: studios.filter(s => !conTarea.has(s.id)) };
     });
 
     await enviarFanOutEnLotes(
@@ -599,13 +605,9 @@ export const automatizacionesDispatcher = inngest.createFunction(
     if (modo === 'on') {
       enCola = await step.run('encolar-automatizaciones', async () => {
         try {
-          const almacen = almacenSupabase(requireSupabaseAdmin());
-          const mios = (await estudiosConAlgoActivo()).filter(s => enColaElEstudio(s.id));
-          // La carga solo dice el estudio; la hora la fija la primera ejecución.
-          let nuevas = 0;
-          for (const s of mios) if (await almacen.encolar(COLA_AUTOMATIZACIONES, s.id, { studioId: s.id })) nuevas++;
-          return nuevas;
+          return await encolarAutomatizacionesDelDia(new Date(nowISO));
         } catch (err) {
+          // El cron de 10 min lo vuelve a intentar durante todo el día.
           Sentry.captureException(err, { tags: { area: 'cola' } });
           throw new Error('cola_no_disponible');
         }
@@ -952,21 +954,58 @@ async function procesarAutomatizacionesDeEstudio(step: Paso, studioId: string, s
 
 // ═══ Transporte por la cola interna (apagado) ═══════════════════════════════
 
+/** Estudios con la tarea de ese día ya creada, esté como esté. */
+async function estudiosConTareaDe(dia: string): Promise<Set<string>> {
+  const { data, error } = await (requireSupabaseAdmin() as unknown as SupabaseClient).from('cola_tareas')
+    .select('clave').eq('tipo', COLA_AUTOMATIZACIONES).like('clave', `%@${dia}`);
+  if (error) lecturaFallida('tareas de la cola', error);
+  return new Set(((data ?? []) as { clave: string }[]).map(f => f.clave.split('@')[0]));
+}
+
+async function corrioHoy(studioId: string, dia: string): Promise<boolean> {
+  const { data, error } = await requireSupabaseAdmin().from('automation_logs')
+    .select('id').eq('studio_id', studioId).gte('ejecutado_en', `${dia}T00:00:00Z`).limit(1);
+  if (error) lecturaFallida('registro de hoy', error);
+  return (data ?? []).length > 0;
+}
+
+/**
+ * Deja creada la tarea de HOY de cada estudio que va por la cola. Se puede llamar cuantas veces haga
+ * falta (cron de 07:00 y cron de 10 min): la clave `estudio@día` no se repite nunca, así que un fallo al
+ * encolar no pierde el día y una tarea ya hecha no vuelve a correr.
+ */
+export async function encolarAutomatizacionesDelDia(ahora: Date = new Date()): Promise<number> {
+  const modo = modoColaAutomatizaciones();
+  if (modo === 'off') return 0;
+  const dia = hoyEnEstudio(ahora);
+  const conTarea = await estudiosConTareaDe(dia);
+  // En `drenar` no se crea ninguna: solo se reabre la de hoy que haya muerto.
+  const ids = modo === 'drenar'
+    ? [...conTarea]
+    : (await estudiosConAlgoActivo()).map(s => s.id).filter(id => enColaElEstudio(id, dia));
+
+  let creadas = 0;
+  for (const id of ids) {
+    // Primer día: si ya hay registro de hoy, corrió por la otra vía y no se repite.
+    if (!conTarea.has(id) && primerDiaEnCola(id) === dia && await corrioHoy(id, dia)) continue;
+    if (await encolarDia(requireSupabaseAdmin(), COLA_AUTOMATIZACIONES, `${id}@${dia}`, { studioId: id, dia })) creadas++;
+  }
+  return creadas;
+}
+
 export const manejadorAutomatizaciones: Manejador = {
   concurrencia: CONCURRENCIA, intentos: 4, arranqueMaxMs: 30_000,
   async ejecutar(carga, paso) {
-    const { studioId } = carga as { studioId: string };
+    const { studioId, dia } = carga as { studioId: string; dia: string };
+    // De otro día: enviaría con fecha atrasada. Hoy tiene su propia tarea.
+    if (dia !== hoyEnEstudio(new Date())) return { caducada: 1 };
     // Suspendido mientras esperaba: no se le manda nada.
     const { data, error } = await requireSupabaseAdmin().from('studios')
       .select('nombre, suspendido_en').eq('id', studioId).maybeSingle();
     if (error) lecturaFallida('estudio', error);
     if (!data || data.suspendido_en) return { omitido: 1 };
-    // La hora de la PRIMERA ejecución: de ella salen los ids de envío, así que no cambia al
-    // reintentar; y una tarea que quedó parada sin empezar no trabaja con la de ayer.
+    // La hora de la PRIMERA ejecución: de ella salen los ids de envío, así que no cambia al reintentar.
     const nowISO = await paso.run('inicio', async () => new Date().toISOString());
-    // Retomada muy tarde: mandaría con la fecha de ayer y taparía la pasada de hoy. Se cierra; lo que
-    // quede sin registrar vuelve a salir como candidato en la siguiente.
-    if (Date.now() - Date.parse(nowISO) > 12 * 3600_000) return { caducada: 1 };
     return procesarAutomatizacionesDeEstudio(paso, studioId, data.nombre as string, nowISO, false);
   },
 };

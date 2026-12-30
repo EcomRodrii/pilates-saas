@@ -74,7 +74,7 @@ cierra sola: si en A no queda nada abierto de ese estudio, **cerrarla**.
 
 ```sql
 -- conciliar:cerrar
-update public.cola_tareas set estado = 'hecha', carga = '{}', pasos = '{}', clave = id::text
+update public.cola_tareas set estado = 'hecha', carga = '{}', pasos = '{}', clave = case when position('@' in clave) > 0 then clave else id::text end
  where id = :id and estado = 'muerta';
 ```
 

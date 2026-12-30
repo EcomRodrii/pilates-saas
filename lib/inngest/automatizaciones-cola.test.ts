@@ -3,6 +3,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Paso } from '../cola/cola.ts';
+import { hoyEnEstudio } from '../utils.ts';
 
 Object.assign(process.env, {
   NEXT_PUBLIC_SUPABASE_URL: 'http://supabase.falso', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ficticia', SUPABASE_SERVICE_ROLE_KEY: 'ficticia',
@@ -10,12 +11,23 @@ Object.assign(process.env, {
 
 let encolado: Record<string, unknown>[] = [];
 let suspendido = false;
+let filasCola: { clave: string }[] = [];
+let logsHoy: unknown[] = [];
+const hoy = hoyEnEstudio(new Date());
+const ayer = hoyEnEstudio(new Date(Date.now() - 86_400_000));
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = (async (entrada: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(entrada instanceof Request ? entrada.url : String(entrada));
   assert.equal(url.host, 'supabase.falso', 'nada sale fuera');
   const tabla = url.pathname.split('/').pop()!;
-  if (tabla === 'cola_encolar') { encolado.push(JSON.parse(String(init.body))); return json(true); }
+  // Como la base: la clave del día no se repite nunca.
+  if (tabla === 'cola_encolar_dia') {
+    const p = JSON.parse(String(init.body));
+    if (filasCola.some(f => f.clave === p.p_clave)) return json(false);
+    filasCola.push({ clave: p.p_clave }); encolado.push(p); return json(true);
+  }
+  if (tabla === 'cola_tareas') return json(filasCola);
+  if (tabla === 'automation_logs') return json(logsHoy);
   const filas: Record<string, unknown[]> = {
     studios: [{ id: 'st-mio', nombre: 'Ficticio', suspendido_en: null }, { id: 'st-otro', nombre: 'Otro', suspendido_en: null }],
     automatizaciones: [{ studio_id: 'st-mio' }, { studio_id: 'st-otro' }],
@@ -45,12 +57,12 @@ function paso(memo: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  encolado = []; suspendido = false;
+  encolado = []; suspendido = false; filasCola = []; logsHoy = [];
   delete process.env.COLA_AUTOMATIZACIONES; delete process.env.COLA_ESTUDIOS;
 });
 
 test('apagada, aunque haya lista: un evento por estudio y nada en la cola', async () => {
-  process.env.COLA_ESTUDIOS = 'st-mio';
+  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
   const s = paso();
   await despachar({ step: s });
   assert.deepEqual(s.ids, ['list-studios-con-hora']);
@@ -68,12 +80,12 @@ test('encendida sin lista: nadie cambia de vía', async () => {
 
 test('encendida para un estudio: su id no llega a Inngest y el otro sigue igual', async () => {
   process.env.COLA_AUTOMATIZACIONES = 'on';
-  process.env.COLA_ESTUDIOS = ' st-mio ';
+  process.env.COLA_ESTUDIOS = ` st-mio@${hoy} `;
   const s = paso();
   const salida = await despachar({ step: s });
   assert.doesNotMatch(JSON.stringify([salida, s.memo, s.eventos]), /st-mio/);
   assert.deepEqual(s.eventos.filter(e => e.name !== 'cola/tick').map(e => e.data.studioId), ['st-otro']);
-  assert.deepEqual(encolado, [{ p_tipo: 'automatizaciones', p_clave: 'st-mio', p_carga: { studioId: 'st-mio' } }]);
+  assert.deepEqual(encolado, [{ p_tipo: 'automatizaciones', p_clave: `st-mio@${hoy}`, p_carga: { studioId: 'st-mio', dia: hoy } }]);
 });
 
 test('paridad: los mismos pasos, más la hora; repetido no ejecuta nada de nuevo', async () => {
@@ -82,24 +94,76 @@ test('paridad: los mismos pasos, más la hora; repetido no ejecuta nada de nuevo
     step: porInngest, event: { data: { studioId: 'st-mio', studioNombre: 'Ficticio', nowISO: new Date().toISOString(), dry: false } },
   });
   const porCola = paso();
-  await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio' }, porCola as unknown as Paso);
+  await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio', dia: hoy }, porCola as unknown as Paso);
   assert.deepEqual(porCola.ids, ['inicio', ...porInngest.ids]);
   const repetido = paso({ ...porCola.memo });
-  await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio' }, repetido as unknown as Paso);
+  await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio', dia: hoy }, repetido as unknown as Paso);
   assert.deepEqual(repetido.memo, porCola.memo, 'misma hora, mismos ids de envío');
 });
 
 test('estudio suspendido mientras esperaba: no se hace nada', async () => {
   suspendido = true;
   const s = paso();
-  assert.deepEqual(await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio' }, s as unknown as Paso), { omitido: 1 });
+  assert.deepEqual(await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio', dia: hoy }, s as unknown as Paso), { omitido: 1 });
   assert.deepEqual(s.ids, []);
 });
 
-test('retomada al día siguiente: no envía con la fecha de ayer', async () => {
-  const s = paso({ inicio: new Date(Date.now() - 20 * 3600_000).toISOString() });
-  assert.deepEqual(await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio' }, s as unknown as Paso), { caducada: 1 });
-  assert.deepEqual(s.ids, ['inicio']);
+test('tarea de un día pasado: se cierra sin enviar', async () => {
+  const s = paso();
+  assert.deepEqual(await m.manejadorAutomatizaciones.ejecutar({ studioId: 'st-mio', dia: ayer }, s as unknown as Paso), { caducada: 1 });
+  assert.deepEqual(s.ids, []);
+});
+
+test('apagada: misma salida y ninguna consulta a la cola', async () => {
+  const s = paso();
+  const salida = await despachar({ step: s });
+  assert.deepEqual(Object.keys(salida), ['estudios', 'ejecutadoEn']);
+  assert.equal(await m.encolarAutomatizacionesDelDia(), 0);
+  assert.deepEqual([encolado, s.eventos.filter(e => e.name === 'cola/tick')], [[], []]);
+});
+
+test('sin fecha o con comodín no entra nadie; antes de su primer día, tampoco', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'on';
+  for (const lista of ['*', '*@2020-01-01', 'st-mio', 'st-mio@2999-01-01']) {
+    process.env.COLA_ESTUDIOS = lista;
+    const s = paso();
+    await despachar({ step: s });
+    assert.equal(s.eventos.filter(e => e.name !== 'cola/tick').length, 2, lista);
+  }
+  assert.deepEqual(encolado, []);
+});
+
+test('si el encolado falla, el siguiente intento del día lo crea, y no lo crea dos veces', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'on';
+  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
+  const s = paso();
+  const run = s.run.bind(s);
+  s.run = (async (id: string, fn: () => Promise<unknown>) => {
+    if (id === 'encolar-automatizaciones') throw new Error('cola_no_disponible');
+    return run(id, fn);
+  }) as typeof s.run;
+  await assert.rejects(despachar({ step: s }), /cola_no_disponible/);
+  assert.equal(await m.encolarAutomatizacionesDelDia(), 1);
+  assert.equal(await m.encolarAutomatizacionesDelDia(), 0);
+});
+
+test('primer día con registro de hoy: ya corrió por la otra vía, no se repite', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'on';
+  process.env.COLA_ESTUDIOS = `st-mio@${hoy}`;
+  logsHoy = [{ id: 'log' }];
+  assert.equal(await m.encolarAutomatizacionesDelDia(), 0);
+  process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
+  assert.equal(await m.encolarAutomatizacionesDelDia(), 1);
+});
+
+test('drenar: quien tiene tarea de hoy no corre además en Inngest, y no se crean nuevas', async () => {
+  process.env.COLA_AUTOMATIZACIONES = 'drenar';
+  filasCola = [{ clave: `st-mio@${hoy}` }];
+  const s = paso();
+  await despachar({ step: s });
+  assert.deepEqual(s.eventos.filter(e => e.name !== 'cola/tick').map(e => e.data.studioId), ['st-otro']);
+  await m.encolarAutomatizacionesDelDia();
+  assert.deepEqual(encolado, []);
 });
 
 test('un lote no empieza al final de una invocación ya gastada', async () => {

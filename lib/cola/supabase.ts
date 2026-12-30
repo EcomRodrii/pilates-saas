@@ -23,3 +23,13 @@ export function almacenSupabase(admin: unknown): Almacen {
     proximoEnS: () => llamar('cola_proximo_en_s'),
   };
 }
+
+/**
+ * Una tarea por clave PARA SIEMPRE (`estudio@día`), no solo mientras vive. `true` si la crea, o si
+ * reabre una que murió (con sus pasos hechos).
+ */
+export async function encolarDia(admin: unknown, tipo: string, clave: string, carga: Record<string, unknown>): Promise<boolean> {
+  const { data, error } = await (admin as Rpc).rpc('cola_encolar_dia', { p_tipo: tipo, p_clave: clave, p_carga: carga });
+  if (error) throw new Error(error.message);
+  return data === true;
+}

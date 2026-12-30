@@ -17,7 +17,6 @@ select cron.schedule(
     timeout_milliseconds := 30000
   )
   where public.cola_hay_lista('valoraciones-estudio')
-  or public.cola_hay_lista('automatizaciones') -- una tarea cortada a medias se retoma aquí
   or exists (
     select 1 from public.sesiones s
     where s.cancelada = false
@@ -34,3 +33,21 @@ select cron.schedule(
 -- de prueba. Para activarla, decidir el plazo (mínimo 2) y programar a mano:
 -- select cron.schedule('cola-tareas-caducar', '40 3 * * *',
 --   $$ select public.cola_caducar('valoraciones-estudio', <días>); $$);
+
+-- Automatizaciones: crea la tarea de hoy si el cron de las 07:00 no pudo, reabre la que haya muerto y
+-- despierta la cola. Con `COLA_AUTOMATIZACIONES` apagada la ruta no consulta nada.
+select cron.schedule(
+  'cola-automatizaciones',
+  '3-53/10 7-18 * * *', -- UTC: acaba antes de las 21:00 de Madrid
+  $$
+  select net.http_post(
+    url := 'https://www.tentare.app/api/cron/cola-automatizaciones',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'supabase_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+  $$
+);

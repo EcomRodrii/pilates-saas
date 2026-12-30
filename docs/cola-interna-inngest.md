@@ -51,6 +51,20 @@ por estudio. La tarea solo dice el estudio y lee lo que toca al ejecutarse; reto
 empezada, no pide, recuerda ni libera (sí avisa de una plaza ya liberada). El aviso de plaza liberada lleva
 clave de idempotencia también con la cola apagada. `cola_recuento` solo sirve para valoraciones.
 
+## Automatizaciones por estudio
+
+`COLA_AUTOMATIZACIONES=on` y `COLA_ESTUDIOS=<id>@AAAA-MM-DD` (primer día por la cola, fecha de Madrid: poner
+la de **mañana**). Sin comodín. El resto de estudios sigue por Inngest.
+
+- **No perder el día:** la tarea `id@día` la crea el cron de las 07:00 y, si falla, el de cada 10 min
+  hasta las 18:53 UTC (propuesto, sin aplicar). Una muerta se reabre cada hora con sus pasos hechos.
+- **No repetir:** la clave del día es única para siempre. El primer día no se crea si ya hay registro
+  de hoy. Una tarea de un día pasado se cierra sin enviar.
+- **Volver atrás:** `drenar` (no apagar de golpe): quien ya tiene tarea de hoy la termina en la cola y
+  no corre además en Inngest. Al día siguiente se puede quitar la variable.
+- Se incluye el recordatorio de pago que ya hacía este flujo; no toca cobros ni renovación.
+- WhatsApp no tiene clave de envío: morir entre enviar y registrar puede repetirlo, como hoy.
+
 ## Pendiente antes de encender
 
 - Una supresión de cualquier ficha del estudio retira la ficha de la tarea en curso: si cae justo

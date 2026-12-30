@@ -26,12 +26,21 @@ export function modoColaAutomatizaciones(env: Record<string, string | undefined>
 }
 
 /**
- * Reparto por estudio: con el flujo en `on`, solo van por la cola los de `COLA_ESTUDIOS` (ids separados
- * por comas; `*` = todos). Sin definir = ninguno. Hoy lo usa solo automatizaciones.
+ * Reparto por estudio: `COLA_ESTUDIOS=<id>@AAAA-MM-DD`, separados por comas. La fecha (de Madrid) es el primer
+ * día que ese estudio va por la cola: se pone la de MAÑANA para que hoy no corra por las dos vías. Sin
+ * fecha o con otra forma, no cuenta; no hay comodín. Hoy lo usa solo automatizaciones.
  */
-export function enColaElEstudio(studioId: string, env: Record<string, string | undefined> = process.env): boolean {
-  const lista = (env.COLA_ESTUDIOS ?? '').split(',').map(x => x.trim()).filter(Boolean);
-  return lista.includes('*') || lista.includes(studioId);
+export function primerDiaEnCola(studioId: string, env: Record<string, string | undefined> = process.env): string | null {
+  for (const entrada of (env.COLA_ESTUDIOS ?? '').split(',')) {
+    const m = /^([^@*\s]+)@(\d{4}-\d{2}-\d{2})$/.exec(entrada.trim());
+    if (m && m[1] === studioId) return m[2];
+  }
+  return null;
+}
+
+export function enColaElEstudio(studioId: string, dia: string, env: Record<string, string | undefined> = process.env): boolean {
+  const desde = primerDiaEnCola(studioId, env);
+  return desde !== null && dia >= desde;
 }
 
 /** Lo que un flujo usa de `step` de Inngest. */
