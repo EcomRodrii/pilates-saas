@@ -80,19 +80,24 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       const pedir = async (tipo: string, finalidad: string | null, organismo: string | null) => (await tx`
         select public.solicitar_acceso_bloqueado(${a.studioId}, ${a.authUserId}::uuid, ${tipo}, ${finalidad}, ${organismo},
           'EXP-1', 'consentimientos_marketing_eventos', ${[consent.id]}) as id`)[0].id as string;
+      const version = async (tabla: string, id: string) => (await tx.unsafe(
+        `select public.conservacion_version(to_jsonb(t)) as v from public.${tabla} t where t.id = $1`, [id]))[0].v as string;
+      const aprobarAcceso = async (s: typeof tx, id: string, actor: string, v?: string) =>
+        s`select public.aprobar_acceso_bloqueado(${id}, ${actor}::uuid, ${v ?? await version('conservacion_autorizaciones', id)})`;
       const usar = (id: string) => (s: typeof tx) => s`select public.usar_acceso_bloqueado(${a.studioId}, ${id}, ${consent.id}, ${a.authUserId}::uuid) as fila`;
       await rechaza((s) => s`select public.solicitar_acceso_bloqueado(${a.studioId}, ${a.authUserId}::uuid, 'consulta', 'porque_si', 'x y z',
         'EXP-1', 'consentimientos_marketing_eventos', ${[consent.id]})`, /check/);
       const consulta = await pedir('consulta', 'juzgados_tribunales', 'Juzgado de prueba');
       await rechaza(usar(consulta), /SIN_AUTORIZACION/);
-      await rechaza((s) => s`select public.aprobar_acceso_bloqueado(${consulta}, ${a.authUserId}::uuid)`, /SOLO_EQUIPO/);
+      await rechaza((s) => aprobarAcceso(s, consulta, a.authUserId), /SOLO_EQUIPO/);
+      await rechaza((s) => aprobarAcceso(s, consulta, t1, 'otra'), /VERSION_CAMBIADA/);
       // Ni siendo del equipo aprueba quien lo pidió.
       await rechaza(async (x) => {
         await x`insert into public.plataforma_admin (auth_user_id, nombre) values (${a.authUserId}::uuid, 'Prueba')`;
         await x`insert into public.plataforma_permiso (auth_user_id, permiso) values (${a.authUserId}::uuid, 'admin.full')`;
-        await x`select public.aprobar_acceso_bloqueado(${consulta}, ${a.authUserId}::uuid)`;
+        await aprobarAcceso(x, consulta, a.authUserId);
       }, /NO_ENCONTRADA/);
-      await tx`select public.aprobar_acceso_bloqueado(${consulta}, ${t1}::uuid)`;
+      await aprobarAcceso(tx, consulta, t1);
       const [{ fila: vista }] = await usar(consulta)(tx);
       assert.equal(vista.id, consent.id);
       await rechaza(async (x) => {
@@ -100,9 +105,45 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
         await usar(consulta)(x);
       }, /SIN_AUTORIZACION/);
       const correccion = await pedir('correccion', null, null);
-      await tx`select public.aprobar_acceso_bloqueado(${correccion}, ${t1}::uuid)`;
+      await aprobarAcceso(tx, correccion, t1);
       await usar(correccion)(tx);
       assert.ok((await leidas(a.authUserId)).includes(consent.id));
+      // La corrección abre una ventana; al vencer, el bloqueo vuelve sin que nadie haga nada.
+      await tx`update public.conservacion_bloqueos set abierto_hasta = now() - interval '1 second' where fila_id = ${consent.id}`;
+      assert.ok(!(await leidas(a.authUserId)).includes(consent.id));
+      // Lo que llega después de segregar se trata igual; y si vuelve a quedar por cobrar, se suelta.
+      const bloqueado = async (tabla: string, fila: string) =>
+        (await tx`select clase from public.conservacion_bloqueos where tabla = ${tabla} and fila_id = ${fila}
+                     and not suelto and (abierto_hasta is null or abierto_hasta <= now())`)[0]?.clase ?? null;
+      const [nuevoCobro, nuevaFactura] = [`rec-n-${sello}`, `fac-n-${sello}`];
+      await tx`insert into public.recibos (id, studio_id, socio_id, concepto, importe, estado, fecha_vencimiento)
+               values (${nuevoCobro}, ${a.studioId}, ${socio}, 'Posterior', 10, 'PENDIENTE', '2026-02-01')`;
+      assert.equal(await bloqueado('recibos', nuevoCobro), null);
+      await tx`update public.recibos set estado = 'COBRADO', fecha_cobro = '2026-02-01' where id = ${nuevoCobro}`;
+      assert.equal(await bloqueado('recibos', nuevoCobro), 'fiscal');
+      await tx`insert into public.facturas (id, tipo, studio_id, recibo_id, numero_completo, fecha_emision, receptor_nombre, base_imponible, tipo_iva, cuota_iva, total)
+               values (${nuevaFactura}, 'F2', ${a.studioId}, ${nuevoCobro}, ${`B-${sello}`}, '2026-02-01', 'RLS Test', 8.26, 21, 1.74, 10)`;
+      assert.equal(await bloqueado('facturas', nuevaFactura), 'fiscal');
+      const [posterior] = await tx`insert into public.consentimientos_marketing_eventos (studio_id, socio_id, accion, origen, texto)
+        values (${a.studioId}, ${socio}, 'RETIRAR', 'MOSTRADOR', 'Prueba') returning id::text as id`;
+      assert.equal(await bloqueado('consentimientos_marketing_eventos', posterior.id), 'bloqueado');
+      // Rectificativa sin recibo: se reconoce por la original.
+      const rectificativa = `rect-n-${sello}`;
+      await tx`insert into public.facturas (id, tipo, studio_id, rectifica_a, serie, tipo_rectificativa, importe_rectificacion, numero_completo, fecha_emision, receptor_nombre, base_imponible, tipo_iva, cuota_iva, total)
+               values (${rectificativa}, 'R1', ${a.studioId}, ${nuevaFactura}, 'R', 'I', -10, ${`R-${sello}`}, '2026-02-02', 'RLS Test', -8.26, 21, -1.74, -10)`;
+      assert.equal(await bloqueado('facturas', rectificativa), 'fiscal');
+      // Devuelto por el banco: vuelve a poder cobrarse, se suelta.
+      await tx`update public.recibos set estado = 'DEVUELTO' where id = ${nuevoCobro}`;
+      assert.equal(await bloqueado('recibos', nuevoCobro), null);
+      assert.equal(await bloqueado('facturas', nuevaFactura), null);
+      await tx`update public.recibos set estado = 'COBRADO' where id = ${nuevoCobro}`;
+      assert.equal(await bloqueado('recibos', nuevoCobro), 'fiscal');
+      assert.equal(await bloqueado('facturas', nuevaFactura), 'fiscal');
+
+      // Reembolso total: ya no queda nada vivo, se queda bloqueado.
+      await tx`update public.recibos set estado = 'DEVUELTO', importe_devuelto = 10 where id = ${nuevoCobro}`;
+      assert.equal(await bloqueado('recibos', nuevoCobro), 'fiscal');
+
       const rastro = await tx`select accion from public.conservacion_accesos where studio_id = ${a.studioId}`;
       assert.deepEqual(rastro.map((r) => r.accion).sort(), ['consulta', 'levantamiento']);
 
@@ -142,8 +183,15 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       await rechaza(proponerExcepcion(a.authUserId, 'corta'), /check/);
       const [{ id: excepcion }] = await proponerExcepcion(a.authUserId, NOTA)(tx);
       await rechaza(cerrarOtra, /TERCEROS_PENDIENTES/);
-      await rechaza((x) => x`select public.aprobar_excepcion_terceros(${excepcion}, ${a.authUserId}::uuid)`, /SOLO_EQUIPO/);
-      await tx`select public.aprobar_excepcion_terceros(${excepcion}, ${t1}::uuid)`;
+      const aprobarExc = (actor: string, v: string) => (x: typeof tx) => x`select public.aprobar_excepcion_terceros(${excepcion}, ${actor}::uuid, ${v})`;
+      const vistaExc = await version('conservacion_excepciones_terceros', excepcion);
+      await rechaza(aprobarExc(a.authUserId, vistaExc), /SOLO_EQUIPO/);
+      await rechaza(aprobarExc(t1, 'otra'), /VERSION_CAMBIADA/);
+      await rechaza(async (x) => {
+        await x`update public.supresiones set terceros_pendientes = '[]'::jsonb where studio_id = ${a.studioId} and socio_id = ${socio}`;
+        await aprobarExc(t1, vistaExc)(x);
+      }, /VERSION_CAMBIADA/);
+      await aprobarExc(t1, vistaExc)(tx);
       const vigente = async (soloSinAcceso: boolean) =>
         (await tx`select public.excepcion_terceros_vigente(${a.studioId}, ${otra}, ${soloSinAcceso}) as en`)[0].en;
       assert.ok(await vigente(false));
@@ -170,7 +218,8 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       const proponer = (actor: string, refTerceros: string | null, nota: string, resultado = 'sin_referencia_justificada', detalle: string | null = EXCEPCION) =>
         (x: typeof tx) => x`select public.proponer_cierre_saas(${saas}, ${actor}::uuid,
           current_date - 1, 'r1', current_date - 1, 'r2', current_date - 1, ${refTerceros}, current_date - 1, 'r4', ${nota}, ${resultado}, ${detalle})`;
-      const aprobar = (actor: string) => (x: typeof tx) => x`select public.registrar_cierre_saas(${saas}, ${actor}::uuid)`;
+      const aprobar = (actor: string, v?: string) => async (x: typeof tx) => x`select public.registrar_cierre_saas(${saas}, ${actor}::uuid,
+        ${v ?? await version('conservacion_solicitudes_saas', saas)})`;
       await rechaza(aprobar(t2), /SIN_PROPUESTA/);
       await rechaza(proponer(a.authUserId, 'r3', NOTA), /SOLO_EQUIPO/);
       await rechaza(proponer(t1, null, NOTA), /SIN_EVIDENCIA/);
@@ -181,6 +230,7 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       await proponer(t1, 'r3', NOTA)(tx);
       await rechaza(aprobar(t1), /MISMA_PERSONA/);
       await rechaza(aprobar(a.authUserId), /SOLO_EQUIPO/);
+      await rechaza(aprobar(t2, 'otra'), /VERSION_CAMBIADA/);
       await rechaza(async (x) => { await x.unsafe('set local role service_role'); await x`update public.conservacion_solicitudes_saas set cierre_efectivo = current_date where id = ${saas}`; }, /permission denied/);
       await aprobar(t2)(tx);
       const circuitos = await tx`select circuito from public.conservacion_constancias where studio_id = ${a.studioId}`;

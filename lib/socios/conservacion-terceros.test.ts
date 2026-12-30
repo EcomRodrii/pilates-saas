@@ -29,6 +29,20 @@ test('cliente vivo, fallo de Stripe, pago desconocido o sin cuenta: no verificad
   ] as Partial<DepsVerificacion>[]) assert.equal(await stripeSigueBorrado(deps(c)), false);
 });
 
+test('excepción por falta de acceso: se pregunta igual, y solo perdona la cuenta que ya no nos deja mirar', async () => {
+  const sinPermiso = { code: 'account_invalid' };
+  const inaccesible: Partial<DepsVerificacion> = { clienteDelPago: async () => { throw sinPermiso; } };
+  assert.equal(await stripeSigueBorrado(deps(inaccesible)), false);
+  assert.equal(await stripeSigueBorrado(deps(inaccesible), true), true);
+  // En la cuenta accesible el cliente sigue vivo: no se perdona.
+  const mixto = deps({
+    clienteDelPago: async (_pi, cuenta) => { if (cuenta === 'acct_1') throw sinPermiso; return 'cus_1'; },
+    clienteBorrado: async () => false,
+  });
+  assert.equal(await stripeSigueBorrado(mixto, true), false);
+  assert.equal(await stripeSigueBorrado(deps({ clienteDelPago: async () => { throw new Error('red'); } }), true), false);
+});
+
 const IDS = { customer: 'cus_1', subscription: 'sub_1' };
 const NADA = { customer: null, subscription: null };
 const tentare = (c: Partial<DepsStripeTentare> = {}): DepsStripeTentare => ({

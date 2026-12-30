@@ -1,3 +1,4 @@
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
     const { data: recibo } = await admin.from('recibos')
       .select('concepto, importe, socio_id, fecha_cobro, estado')
       .eq('id', reciboId).eq('studio_id', sesion.studioId).maybeSingle();
-    if (!recibo) return json('Recibo no encontrado.', 404);
+    if (!recibo || !await conservacionPermite(admin, sesion.studioId, 'recibos', reciboId, sesion.rol)) return json('Recibo no encontrado.', 404);
     if (!socioIds.includes(recibo.socio_id as string)) return json('Ese recibo no es de ese cliente.', 403);
     if (recibo.estado !== 'COBRADO') return json('Ese recibo no está cobrado.', 409);
     // Puede no existir: la factura se sella aparte. El email sale sin número.

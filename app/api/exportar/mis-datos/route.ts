@@ -126,14 +126,14 @@ export async function GET(req: NextRequest) {
 
   if (tabla === 'recibos') {
     const [{ data: recibos, error: eRec }, { data: socios, error: eS }] = await Promise.all([
-      catalogo<{ socio_id: string | null; concepto: string; importe: number; estado: string; fecha_vencimiento: string; fecha_cobro: string | null }>(
-        (d, h) => admin.from('recibos').select('socio_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro').eq('studio_id', studioId).range(d, h)),
+      catalogo<{ id: string; socio_id: string | null; concepto: string; importe: number; estado: string; fecha_vencimiento: string; fecha_cobro: string | null }>(
+        (d, h) => admin.from('recibos').select('id, socio_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro').eq('studio_id', studioId).range(d, h)),
       catalogo<{ id: string; email: string }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', studioId).range(d, h)),
     ]);
     if (eRec || eS) return NextResponse.json({ error: 'No se pudo leer recibos' }, { status: 500 });
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
     return csvResponse('recibos.csv', ['Email del cliente', 'Concepto', 'Importe', 'Estado', 'Fecha de vencimiento', 'Fecha de cobro'],
-      (recibos ?? []).map(r => [
+      (await filtrarConservacion(admin, studioId, 'recibos', recibos ?? [], sesion.rol)).map(r => [
         r.socio_id ? emailPorSocio.get(r.socio_id) ?? '' : '',
         r.concepto, r.importe.toFixed(2), r.estado, r.fecha_vencimiento, r.fecha_cobro ?? '',
       ]));

@@ -13,7 +13,14 @@ export interface DepsVerificacion {
   clienteBorrado(cliente: string, cuenta: string): Promise<boolean>;
 }
 
-export async function stripeSigueBorrado(deps: DepsVerificacion): Promise<boolean> {
+/** Stripe contesta así cuando la plataforma ya no tiene acceso a la cuenta. */
+const sinAccesoALaCuenta = (e: unknown) => (e as { code?: string } | null)?.code === 'account_invalid';
+
+/**
+ * `sinAcceso` (excepción aprobada) solo perdona una cosa: un pago que no se encuentra porque alguna cuenta ya no nos
+ * deja mirar. A las cuentas que sí contestan se les sigue preguntando, y un cliente vivo lo para igual.
+ */
+export async function stripeSigueBorrado(deps: DepsVerificacion, sinAcceso = false): Promise<boolean> {
   try {
     const pagos = [...new Set((await deps.pagos()).filter(Boolean))];
     if (!pagos.length) return true;
@@ -21,10 +28,12 @@ export async function stripeSigueBorrado(deps: DepsVerificacion): Promise<boolea
     if (!cuentas.length) return false;
     for (const pago of pagos) {
       let encontrado = false;
+      let inaccesible = false;
       for (const cuenta of cuentas) {
         let cliente: string | null;
         try { cliente = await deps.clienteDelPago(pago, cuenta); } catch (e) {
           if (stripeYaNoExiste(e)) continue;
+          if (sinAcceso && sinAccesoALaCuenta(e)) { inaccesible = true; continue; }
           return false;
         }
         encontrado = true;
@@ -32,7 +41,7 @@ export async function stripeSigueBorrado(deps: DepsVerificacion): Promise<boolea
         break;
       }
       // Un pago que ninguna cuenta del estudio conoce no se puede dar por mirado.
-      if (!encontrado) return false;
+      if (!encontrado && !inaccesible) return false;
     }
     return true;
   } catch {

@@ -7,7 +7,7 @@ import { accionConservacion, accionInterna } from './conservacion-servidor.ts';
 
 function base(bloqueos: { fila_id: string; clase: string; roles: string[] }[] = [], error: string | null = null, cubierta: string | null = null) {
   const llamadas: [string, Record<string, unknown>][] = [];
-  const consulta = { select: () => consulta, eq: () => consulta, is: () => consulta,
+  const consulta = { select: () => consulta, eq: () => consulta, is: () => consulta, or: () => consulta,
     in: async () => (error ? { data: null, error: { message: error } } : { data: bloqueos, error: null }) };
   const admin = {
     from: () => { llamadas.push(['from', {}]); return consulta; },
@@ -103,15 +103,15 @@ test('circuito Tentare: proponer exige evidencias y justificación; cerrar, Stri
   }
   for (const verificar of [undefined, async () => false, async () => { throw new Error('Stripe'); }]) {
     const b = base();
-    assert.equal((await accionInterna(b.admin, interno, { accion: 'cerrar', id: 's1' }, true, verificar)).status, 409);
+    assert.equal((await accionInterna(b.admin, interno, { accion: 'cerrar', id: 's1', version: 'v1' }, true, verificar)).status, 409);
     assert.equal(b.llamadas.length, 0);
   }
   const b = base();
   assert.equal((await accionInterna(b.admin, interno, propone, true)).status, 200);
-  assert.equal((await accionInterna(b.admin, { userId: 'otra' }, { accion: 'cerrar', id: 's1', p_actor: 'x' }, true, async () => true)).status, 200);
-  assert.deepEqual([b.llamadas[0][0], b.llamadas[1]], ['proponer_cierre_saas', ['registrar_cierre_saas', { p_id: 's1', p_actor: 'otra' }]]);
+  assert.equal((await accionInterna(b.admin, { userId: 'otra' }, { accion: 'cerrar', id: 's1', version: 'v1', p_actor: 'x' }, true, async () => true)).status, 200);
+  assert.deepEqual([b.llamadas[0][0], b.llamadas[1]], ['proponer_cierre_saas', ['registrar_cierre_saas', { p_id: 's1', p_actor: 'otra', p_version: 'v1' }]]);
   for (const [clave, error] of [['MISMA_PERSONA', 'El cierre lo tiene que aprobar otra persona.'], ['SOLO_EQUIPO', 'Solo el equipo de Tentare.']]) {
-    const r = await accionInterna(base([], `ERROR: ${clave}`).admin, interno, { accion: 'cerrar', id: 's1' }, true, async () => true);
+    const r = await accionInterna(base([], `ERROR: ${clave}`).admin, interno, { accion: 'cerrar', id: 's1', version: 'v1' }, true, async () => true);
     assert.deepEqual([r.status, r.body.error], [409, error]);
   }
 });
@@ -123,7 +123,7 @@ test('alta del circuito Tentare: estudio y fecha, con el actor de la sesión int
   assert.deepEqual(b.llamadas[0], ['registrar_alta_saas', { p_studio_id: 'e1', p_actor: 'equipo', p_recibida: '2027-01-02' }]);
 });
 
-test('excepción de un tercero: con motivo de lista y detalle; solo sin acceso a la cuenta se deja de preguntar a Stripe', async () => {
+test('excepción de un tercero: con motivo de lista y detalle; Stripe se consulta siempre', async () => {
   const pedir = { accion: 'excepcion-terceros', solicitudId: 's', motivo: 'no_verificable', detalle: 'x'.repeat(30), revisarEl: '2027-06-01', refs: ['cus_x'] };
   assert.equal((await accionConservacion(base().admin, PROPIETARIA, { ...pedir, motivo: 'porque_si' }, true)).status, 400);
   assert.equal((await accionConservacion(base().admin, PROPIETARIA, { ...pedir, detalle: 'corto' }, true)).status, 400);
@@ -134,16 +134,19 @@ test('excepción de un tercero: con motivo de lista y detalle; solo sin acceso a
     p_motivo: 'no_verificable', p_detalle: 'x'.repeat(30), p_revisar_el: '2027-06-01' }]]);
 
   const cerrar = { accion: 'cerrar', solicitudId: 's', respuestaRef: 'm', respuestaEl: '2026-12-01T12:00:00Z', nota: 'x'.repeat(30) };
-  let preguntas = 0;
-  const noConfirma = async () => { preguntas += 1; return false; };
+  const preguntas: boolean[] = [];
+  const noConfirma = async (_e: string, _s: string, sinAcceso: boolean) => { preguntas.push(sinAcceso); return false; };
   assert.equal((await accionConservacion(base().admin, PROPIETARIA, cerrar, true, noConfirma)).status, 409);
-  assert.equal(preguntas, 1);
+  // Con excepción por falta de acceso Stripe se consulta igual, y su «no» sigue parando el cierre.
   const exceptuada = base([], null, '2026-12-01T00:00:00Z');
-  assert.equal((await accionConservacion(exceptuada.admin, PROPIETARIA, cerrar, true, noConfirma)).status, 200);
-  assert.equal(preguntas, 1);
+  assert.equal((await accionConservacion(exceptuada.admin, PROPIETARIA, cerrar, true, noConfirma)).status, 409);
+  assert.equal((await accionConservacion(exceptuada.admin, PROPIETARIA, cerrar, true, async () => true)).status, 200);
+  assert.deepEqual(preguntas, [false, true]);
   assert.equal(exceptuada.llamadas.at(-1)?.[0], 'registrar_cierre_solicitud');
 
   const interno = base();
   await accionInterna(interno.admin, { userId: 'i' }, { accion: 'aprobar-excepcion', excepcionId: 'e', p_actor: 'otro' }, true);
-  assert.deepEqual(interno.llamadas, [['aprobar_excepcion_terceros', { p_id: 'e', p_actor: 'i' }]]);
+  assert.equal(interno.llamadas.length, 0); // sin la versión vista no se aprueba nada
+  await accionInterna(interno.admin, { userId: 'i' }, { accion: 'aprobar-excepcion', excepcionId: 'e', version: 'v1', p_actor: 'otro' }, true);
+  assert.deepEqual(interno.llamadas, [['aprobar_excepcion_terceros', { p_id: 'e', p_actor: 'i', p_version: 'v1' }]]);
 });

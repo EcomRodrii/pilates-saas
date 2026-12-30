@@ -7,10 +7,10 @@ import { Input } from '@/components/ui/input';
 import { authHeader } from '@/lib/api-client';
 import { CONSERVACION_ACTIVA } from '@/lib/socios/conservacion-acceso';
 
-interface Solicitud { id: string; studio_id: string; recibida: string; propuesta: boolean; nota: string | null; stripe_resultado: string | null; stripe_detalle: string | null; sin_referencia: boolean }
-interface Autorizacion { id: string; studio_id: string; tipo: string; finalidad: string | null; organismo: string | null; expediente: string; tabla: string; filas: number }
+interface Solicitud { id: string; studio_id: string; recibida: string; propuesta: boolean; nota: string | null; stripe_resultado: string | null; stripe_detalle: string | null; sin_referencia: boolean; version: string; supresiones_el: string | null; supresiones_ref: string | null; retenciones_el: string | null; retenciones_ref: string | null; terceros_el: string | null; terceros_ref: string | null; respuesta_el: string | null; respuesta_ref: string | null }
+interface Autorizacion { id: string; studio_id: string; tipo: string; finalidad: string | null; organismo: string | null; expediente: string; tabla: string; filas: string[]; solicitada_en: string; version: string }
 
-interface Excepcion { id: string; studio_id: string; motivo: string; detalle: string; cubiertos: { tercero: string; ref: string; motivo: string }[]; revisar_el: string }
+interface Excepcion { id: string; studio_id: string; motivo: string; detalle: string; cubiertos: { tercero: string; ref: string; motivo: string }[]; revisar_el: string; solicitud_id: string; version: string }
 
 const PASOS = [['supresiones', 'Supresiones'], ['retenciones', 'Retenciones'], ['terceros', 'Terceros'], ['respuesta', 'Respuesta final']] as const;
 
@@ -66,8 +66,8 @@ export default function PaginaConservacion() {
         {autorizaciones.length === 0 && <p className="text-muted-foreground">Ninguno.</p>}
         {autorizaciones.map((a) => (
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
-            <span>{a.studio_id} · {a.tipo} · {a.organismo ?? 'bloqueo equivocado'} · {a.expediente} · {a.filas} de {a.tabla}</span>
-            <Button disabled={ocupado} onClick={() => void enviar({ accion: 'aprobar-acceso', autorizacionId: a.id })}>Aprobar</Button>
+            <span>{a.studio_id} · {a.tipo} · {a.organismo ?? 'bloqueo equivocado'} · {a.expediente} · {a.finalidad ?? 'corrección'} · pedida el {new Date(a.solicitada_en).toLocaleDateString('es-ES')} · {a.tabla}: {a.filas.join(', ')}</span>
+            <Button disabled={ocupado} onClick={() => void enviar({ accion: 'aprobar-acceso', autorizacionId: a.id, version: a.version })}>Aprobar</Button>
           </div>
         ))}
       </section>
@@ -78,12 +78,12 @@ export default function PaginaConservacion() {
         {excepciones.map((e) => (
           <div key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3">
             <div className="space-y-1">
-              <p>{e.studio_id} · {e.motivo} · revisar el {e.revisar_el} · {e.detalle}</p>
+              <p>{e.studio_id} · solicitud {e.solicitud_id} · {e.motivo} · revisar el {e.revisar_el} · {e.detalle}</p>
               <ul className="text-muted-foreground">
                 {e.cubiertos.map((c, i) => <li key={i}>{c.tercero} · {c.ref || 'sin referencia'} · {c.motivo}</li>)}
               </ul>
             </div>
-            <Button disabled={ocupado} onClick={() => void enviar({ accion: 'aprobar-excepcion', excepcionId: e.id })}>Aprobar</Button>
+            <Button disabled={ocupado} onClick={() => void enviar({ accion: 'aprobar-excepcion', excepcionId: e.id, version: e.version })}>Aprobar</Button>
           </div>
         ))}
       </section>
@@ -113,8 +113,14 @@ export default function PaginaConservacion() {
               {s.propuesta && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-muted-foreground">Propuesto: {s.nota} · {RESULTADO[s.stripe_resultado ?? '']}{s.stripe_detalle ? `: ${s.stripe_detalle}` : ''}</span>
-                  <Button disabled={ocupado} onClick={() => void enviar({ accion: 'cerrar', id: s.id })}>Aprobar y cerrar (otra persona)</Button>
+                  <Button disabled={ocupado} onClick={() => void enviar({ accion: 'cerrar', id: s.id, version: s.version })}>Aprobar y cerrar (otra persona)</Button>
                 </div>
+              )}
+              {/* Lo que se aprueba, tal como está guardado. */}
+              {s.propuesta && (
+                <ul className="text-muted-foreground">
+                  {PASOS.map(([p, nombre]) => <li key={p}>{nombre}: {s[`${p}_el`]} · {s[`${p}_ref`]}</li>)}
+                </ul>
               )}
               {PASOS.map(([p, nombre]) => (
                 <div key={p} className="flex flex-wrap items-center gap-2">

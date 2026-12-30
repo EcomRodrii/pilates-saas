@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Sin configurar' }, { status: 503 });
-  const r = await accionConservacion(admin, sesion, await req.json().catch(() => ({})), CONSERVACION_ACTIVA, async (studioId, solicitudId) => {
+  const r = await accionConservacion(admin, sesion, await req.json().catch(() => ({})), CONSERVACION_ACTIVA, async (studioId, solicitudId, sinAcceso) => {
     const clave = process.env.STRIPE_SECRET_KEY;
     if (!clave) return false;
     const stripe = new Stripe(clave, { apiVersion: '2026-06-24.dahlia' });
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         return typeof c === 'string' ? c : c?.id ?? null;
       },
       clienteBorrado: async (cliente, cuenta) => (await stripe.customers.retrieve(cliente, undefined, { stripeAccount: cuenta })).deleted === true,
-    });
+    }, sinAcceso);
   });
   return NextResponse.json(r.body, { status: r.status });
 }

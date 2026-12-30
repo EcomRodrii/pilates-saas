@@ -22,6 +22,7 @@ const MOTIVOS: Record<string, string> = {
   SOLO_EQUIPO: 'Solo el equipo de Tentare.',
   STRIPE_PENDIENTE: 'Faltan referencias de Stripe para ese resultado: queda pendiente de reconciliar.',
   SIN_PENDIENTES: 'No hay terceros pendientes que exceptuar.',
+  VERSION_CAMBIADA: 'Ha cambiado desde que lo abriste. Recarga y vuelve a revisarlo.',
   ROL_NO_AUTORIZADO: 'Tu rol no puede cerrar esta solicitud.',
   SIN_AUTORIZACION: 'No hay una autorización aprobada y en plazo para ese dato.',
 };
@@ -42,8 +43,11 @@ async function rpc(admin: SupabaseClient, nombre: string, args: Record<string, u
 export async function accionConservacion(
   admin: SupabaseClient, sesion: { rol: string; studioId: string; userId: string }, cuerpo: Record<string, unknown>,
   activa: boolean = CONSERVACION_ACTIVA,
-  /** Vuelve a preguntar a los terceros antes de cerrar. Sin ella no se cierra nada. */
-  verificarTerceros?: (studioId: string, solicitudId: string) => Promise<boolean>,
+  /**
+   * Vuelve a preguntar a Stripe antes de cerrar, SIEMPRE. `sinAcceso`: hay una excepción aprobada por no tener acceso
+   * a una cuenta, y solo eso se le puede perdonar. Sin esta función no se cierra nada.
+   */
+  verificarTerceros?: (studioId: string, solicitudId: string, sinAcceso: boolean) => Promise<boolean>,
 ): Promise<Respuesta> {
   if (!activa) return NO_DISPONIBLE;
   if (sesion.rol !== 'PROPIETARIO') return { status: 403, body: { error: 'Solo la propietaria' } };
@@ -59,8 +63,8 @@ export async function accionConservacion(
       const nota = txt(cuerpo.nota);
       if (!solicitud || !ref || !el) return faltan;
       if (!nota || nota.length < 30) return { status: 400, body: { error: MOTIVOS.SIN_JUSTIFICACION } };
-      if (!await sinAccesoExceptuado(admin, sesion.studioId, solicitud)
-          && (!verificarTerceros || !await verificarTerceros(sesion.studioId, solicitud).catch(() => false))) {
+      const sinAcceso = await sinAccesoExceptuado(admin, sesion.studioId, solicitud);
+      if (!verificarTerceros || !await verificarTerceros(sesion.studioId, solicitud, sinAcceso).catch(() => false)) {
         return { status: 409, body: { error: 'Stripe no confirma que no quede nada suyo. La solicitud sigue incompleta.' } };
       }
       return rpc(admin, 'registrar_cierre_solicitud', { ...base, p_solicitud_id: solicitud, p_respuesta_ref: ref, p_respuesta_el: el, p_nota: nota });
@@ -98,10 +102,7 @@ export async function accionConservacion(
   }
 }
 
-/**
- * Sin acceso a una cuenta del estudio, Stripe no puede confirmar nada: solo entonces, con lo que sigue pendiente
- * cubierto por una excepción aprobada de ese motivo, se deja de preguntar. Lo decide la base; ante un fallo, se pregunta.
- */
+/** Lo decide la base: lo pendiente, cubierto entero y con alguna excepción por falta de acceso. Ante un fallo, no. */
 async function sinAccesoExceptuado(admin: SupabaseClient, studioId: string, solicitudId: string): Promise<boolean> {
   const { data, error } = await admin.rpc('excepcion_terceros_vigente',
     { p_studio_id: studioId, p_solicitud_id: solicitudId, p_solo_sin_acceso: true });
@@ -125,11 +126,13 @@ export async function accionInterna(
       return rpc(admin, 'panel_conservacion_interno', {});
     case 'aprobar-acceso': {
       const autorizacion = txt(cuerpo.autorizacionId);
-      return autorizacion ? rpc(admin, 'aprobar_acceso_bloqueado', { p_id: autorizacion, p_actor: interno.userId }) : faltan;
+      const version = txt(cuerpo.version);
+      return autorizacion && version ? rpc(admin, 'aprobar_acceso_bloqueado', { p_id: autorizacion, p_actor: interno.userId, p_version: version }) : faltan;
     }
     case 'aprobar-excepcion': {
       const excepcion = txt(cuerpo.excepcionId);
-      return excepcion ? rpc(admin, 'aprobar_excepcion_terceros', { p_id: excepcion, p_actor: interno.userId }) : faltan;
+      const version = txt(cuerpo.version);
+      return excepcion && version ? rpc(admin, 'aprobar_excepcion_terceros', { p_id: excepcion, p_actor: interno.userId, p_version: version }) : faltan;
     }
     case 'alta': {
       const estudio = txt(cuerpo.studioId);
@@ -153,11 +156,12 @@ export async function accionInterna(
     }
     // Aprobar y cerrar: otra persona (lo exige la base), con Stripe comprobado en este momento.
     case 'cerrar': {
-      if (!id) return faltan;
+      const version = txt(cuerpo.version);
+      if (!id || !version) return faltan;
       if (!verificarStripe || !await verificarStripe(id).catch(() => false)) {
         return { status: 409, body: { error: 'Stripe no confirma el resultado declarado. La solicitud sigue abierta.' } };
       }
-      return rpc(admin, 'registrar_cierre_saas', { p_id: id, p_actor: interno.userId });
+      return rpc(admin, 'registrar_cierre_saas', { p_id: id, p_actor: interno.userId, p_version: version });
     }
     default:
       return { status: 400, body: { error: 'Acción desconocida' } };
