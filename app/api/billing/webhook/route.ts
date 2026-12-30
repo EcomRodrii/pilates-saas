@@ -22,6 +22,7 @@ import { acreditarPack, retirarPackPorPago } from '@/lib/asistente/packs-libro';
 import { apuntarEnElLibro, type ResultadoLibro } from '@/lib/billing/libro/servidor';
 import { atenderFalloDePago, avisarRecuperacion, leerIncidente } from '@/lib/billing/impagos/servidor';
 import { avisarRespaldoUnaVez } from '@/lib/billing/impagos/respaldo';
+import { avisarSepaDevuelto, esDisputa } from '@/lib/billing/sepa-devuelto';
 
 // Webhook de Stripe Billing (suscripción del estudio al SaaS). Distinto del
 // webhook de Connect (pagos de socias). Fuente de verdad del estado de la
@@ -231,6 +232,18 @@ export async function POST(req: NextRequest) {
       await avisarBajaDeSuscripcion(admin, stripe, (event.data.object as Stripe.Subscription).id);
     } catch (err) {
       Sentry.captureException(err, { tags: { area: 'billing', tipo: 'correo-baja' }, extra: { eventId: event.id } });
+      await fallarWebhookEvent(admin, claveEvento);
+      return NextResponse.json({ error: 'Error al procesar el webhook' }, { status: 500 });
+    }
+  }
+
+  // Un recibo SEPA devuelto después de cobrado: aviso interno, sin tocar estudio ni factura. Después del libro,
+  // que apunta el importe devuelto; si el aviso no sale, Stripe reintenta.
+  if (esDisputa(event.type)) {
+    try {
+      await avisarSepaDevuelto(admin, stripe, event.data.object as Stripe.Dispute);
+    } catch (err) {
+      Sentry.captureException(err, { tags: { area: 'billing', tipo: 'sepa-devuelto-sin-avisar' }, extra: { eventId: event.id } });
       await fallarWebhookEvent(admin, claveEvento);
       return NextResponse.json({ error: 'Error al procesar el webhook' }, { status: 500 });
     }
