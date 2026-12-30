@@ -57,11 +57,11 @@ export function CuotasDelMes({ hoy, onError }: { hoy: string; onError: (texto: s
         {visibles.length === 0 ? <Vacio titulo={soloPendientes ? 'Todas pagadas' : 'Sin cuotas'}>{soloPendientes ? 'Nadie tiene la cuota de este mes sin pagar.' : 'Ninguna cuota mensual en este mes.'}</Vacio> : (
           <Tarjeta rayas>
           {visibles.map((f) => (
-          <div key={f.socioId} className="mv-fila">
+          <div key={f.socioId} className="mv-fila mv-cuota">
             <Mosaico nombre={f.nombre} />
             <span className="mv-texto">
               <b><Link href={`/clientas/${f.socioId}`} className="mv-cubre">{f.nombre}</Link></b>
-              <span className="mv-datos"><span>{f.estado === 'SIN_RECIBO' ? 'Sin recibo este mes' : formatEuro(f.importe)}</span></span>
+              <span className="mv-datos"><span>{f.estado === 'SIN_RECIBO' ? 'Sin recibo este mes' : <span className="mv-cuota-importe">{formatEuro(f.importe)}</span>}</span></span>
             </span>
             {f.estado === 'PAGADA' && <Sello tono="verde">Pagada</Sello>}
             {f.estado === 'PENDIENTE' && (

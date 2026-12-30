@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, RECIBOS, SOCIOS, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // Dinero en el teléfono (piloto): Cobros, Facturas, Membresías, Clientes con plan y Tarjeta regalo. Los demás estudios, como
@@ -12,8 +12,9 @@ test.use({
   viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
 });
 
-async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO') {
+async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO', tablas: Record<string, unknown[]> = {}) {
   await montar(page);
+  for (const [tabla, filas] of Object.entries(tablas)) await page.route(`**/rest/v1/${tabla}**`, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(filas) }));
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true }) }));
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
@@ -106,6 +107,48 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
   await fotos(page, 'f2-despues-regalo');
   expect(escrituras).toEqual([]);
+});
+
+test('mes a mes a 320: la cifra y «Marcar pagado» enteros, con un importe grande y un nombre largo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await abrir(page, 'studio-1', 'cobros?tab=mes', 'PROPIETARIO', {
+    socios: SOCIOS.map((s) => (s.id === 'soc-2' ? { ...s, nombre: 'María de los Ángeles', apellidos: 'Fernández-Villaverde Echevarría' } : s)),
+    recibos: RECIBOS.map((r) => (r.id === 'rec-2' ? { ...r, importe: 12345.67 } : r)),
+  });
+  const seccion = page.getByRole('region', { name: 'Cuotas mes a mes' });
+  const importe = seccion.locator('.mv-cuota-importe').filter({ hasText: '12.345,67' });
+  await expect(importe).toBeVisible({ timeout: 60_000 });
+  const boton = seccion.getByRole('button', { name: /^Marcar pagado a María/ });
+  await expect(boton).toBeVisible();
+  // Ni la cifra, ni el nombre, ni el botón se salen de su sitio, se parten o quedan recortados.
+  const medidas = await seccion.locator('.mv-cuota').filter({ has: importe }).evaluate((fila) => {
+    const caja = (e: Element) => e.getBoundingClientRect();
+    const cifra = fila.querySelector('.mv-cuota-importe')!;
+    const texto = fila.querySelector<HTMLElement>('.mv-texto')!;
+    const nombre = texto.querySelector<HTMLElement>(':scope > b')!;
+    const boton = fila.querySelector<HTMLElement>('button')!;
+    const c = caja(cifra), t = caja(texto), b = caja(boton), f = caja(fila);
+    return {
+      lineasCifra: cifra.getClientRects().length,
+      cifraDentro: c.left >= t.left - 0.5 && c.right <= t.right + 0.5,
+      nombreEntero: nombre.scrollWidth <= nombre.clientWidth,
+      botonEntero: boton.scrollWidth <= boton.clientWidth && b.right <= f.right + 0.5,
+      sinPisarse: b.left >= t.right - 0.5 || b.top >= t.bottom - 0.5,
+    };
+  });
+  expect(medidas).toEqual({ lineasCifra: 1, cifraDentro: true, nombreEntero: true, botonEntero: true, sinPisarse: true });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await retratar(page, `${CAPTURAS}/f2-mes-a-mes-largo-320.png`);
+});
+
+test('sin cobros ni cuotas, a 320: las dos vistas lo dicen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await abrir(page, 'studio-1', 'cobros?tab=mes', 'PROPIETARIO', { recibos: [], suscripciones: [] });
+  await expect(page.getByText('Ninguna cuota mensual en este mes.')).toBeVisible({ timeout: 60_000 });
+  await retratar(page, `${CAPTURAS}/f2-mes-a-mes-vacio-320.png`);
+  await ir(page, 'cobros?tab=cobrado');
+  await expect(page.getByText('No hay cobros en este periodo.')).toBeVisible({ timeout: 60_000 });
+  await retratar(page, `${CAPTURAS}/f2-cobrado-vacio-320.png`);
 });
 
 test('facturas: tocar la fila, PDF y exportar, a 390 y 320', async ({ page }) => {
