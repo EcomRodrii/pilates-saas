@@ -3,7 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
-import { COPIA_SUBIENDO, FILTRO_COPIA_SUBIENDO, esCopiaSubiendo } from '../backups/marca-subida.ts';
+import { COPIA_SUBIENDO, FILTRO_COPIA_SUBIENDO, copiasCompletas, esCopiaSubiendo } from '../backups/marca-subida.ts';
 import { r2Configurado, claveBackup, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
 import { leerCatalogoCompleto } from '../migracion/catalogo.ts';
 import { uid } from '../utils.ts';
@@ -81,26 +81,22 @@ const avisarEnSentry: AvisoPoda = ({ motivo, cuantas }) => {
 export async function podarBackupsAntiguos(
   admin: SupabaseClient, studioId: string, tipo: TipoBackup, avisar: AvisoPoda = avisarEnSentry,
 ): Promise<void> {
-  const { data } = await admin
-    .from('backups')
-    .select('id, creado_en, storage_key')
-    .eq('studio_id', studioId)
+  const { data } = await copiasCompletas(admin, studioId, 'id, creado_en, storage_key')
     .eq('tipo', tipo)
     .order('creado_en', { ascending: false });
   if (!data) return;
-  // Subidas a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los estudios). Si no se pueden
-  // leer no se poda: contarlas como copias podría expulsar una de verdad.
+  // Subidas a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los estudios). Solo las de más
+  // de 24 h: ninguna subida viva llega ahí, así que confirmar y retirar la misma fila no pueden cruzarse.
   const { data: marcadas } = await admin
     .from('backups')
     .select('id, creado_en, storage_key')
     .eq('studio_id', studioId)
     .eq('datos', FILTRO_COPIA_SUBIENDO);
   if (!marcadas) return;
-  const subiendo = new Set((marcadas as FilaBackupPoda[]).map(f => f.id));
   const limite = Date.now() - MARGEN_SUBIDA_MS;
   // Las antiguas siguen el mismo camino que las que sobran: primero R2 y luego la fila.
   const cortadas = (marcadas as FilaBackupPoda[]).filter(f => Date.parse(f.creado_en) < limite);
-  const sobran = [...backupsAPodar((data as FilaBackupPoda[]).filter(f => !subiendo.has(f.id)), tipo), ...cortadas];
+  const sobran = [...backupsAPodar(data as unknown as FilaBackupPoda[], tipo), ...cortadas];
   if (sobran.length === 0) return;
   // Primero R2, luego la fila, y solo la de lo que consta borrado: la que queda es el pendiente que reintenta la
   // siguiente poda. Sin fila, el objeto sería invisible para volver a purgarlo.

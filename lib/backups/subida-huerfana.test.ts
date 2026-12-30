@@ -11,7 +11,7 @@ process.env.R2_BUCKET_UE = 'bucket-ue';
 delete process.env.R2_BUCKET;
 
 const { guardarBackup, podarBackupsAntiguos, cargarSnapshot, MARGEN_SUBIDA_MS } = await import('../engines/backup-engine.ts');
-const { esCopiaSubiendo, COPIA_SUBIENDO } = await import('./marca-subida.ts');
+const { esCopiaSubiendo, COPIA_SUBIENDO, FILTRO_COPIA_COMPLETA } = await import('./marca-subida.ts');
 const fetchReal = globalThis.fetch;
 after(() => { globalThis.fetch = fetchReal; });
 
@@ -66,6 +66,8 @@ function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borr
       delete: () => { op = 'delete'; return q; },
       select: () => q,
       order: () => q,
+      // El doble solo entiende el filtro de la app; cómo lo interpreta PostgREST se prueba en supabase/tests.
+      or: (e: string) => { assert.equal(e, FILTRO_COPIA_COMPLETA); filtros.push((f) => f.datos === null || JSON.stringify(f.datos) !== JSON.stringify(COPIA_SUBIENDO)); return q; },
       eq: (c: keyof Fila, v: unknown) => {
         if (c === 'id' || c === 'tipo') filtros.push((f) => f[c] === v);
         // Igualdad de jsonb, como PostgREST.
