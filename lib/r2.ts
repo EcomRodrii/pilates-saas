@@ -171,6 +171,8 @@ async function listarTodasEn(b: Bucket, prefijo: string): Promise<string[]> {
     const res = await client().fetch(url, { method: 'GET', signal: AbortSignal.timeout(TIMEOUT_TRANSFERENCIA_MS) });
     if (!res.ok) throw new Error(`R2 LIST falló (${res.status})`);
     const xml = await res.text();
+    // Un 200 que no es un listado no prueba que no haya nada.
+    if (!xml.includes('<ListBucketResult')) throw new Error('R2 LIST ilegible');
     for (const m of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) claves.push(m[1].replace(/&amp;/g, '&'));
     if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
     // Truncada pero sin por dónde seguir (o volviendo atrás): la lista estaría incompleta o no acabaría nunca.
@@ -279,14 +281,20 @@ export async function descargarObjetoR2(key: string): Promise<Uint8Array | null>
 }
 
 /** Borra TODOS los objetos bajo un prefijo (un tema importado, las copias de un
- *  estudio). R2/S3 no tiene "borrar por prefijo" nativo sin listar antes; para
- *  ese volumen (decenas o cientos) listar+borrar es sobrado. Best-effort. */
+ *  estudio). R2/S3 no tiene "borrar por prefijo" nativo sin listar antes.
+ *  Intenta todos los buckets y LANZA si alguno no se pudo listar o no consta el
+ *  borrado de alguna clave; repetirlo es seguro. */
 export async function borrarPrefijoR2(prefix: string): Promise<void> {
+  let sinConfirmar = 0;
   for (const b of bucketsDondeBorrar()) {
-    const claves = await listar(b, prefix).catch(() => null);
-    if (!claves) continue;
-    await Promise.all(claves.map(key => borrarEn(b, key)));
+    const claves = await listarTodasEn(b, prefix).catch(() => null);
+    if (!claves) { sinConfirmar++; continue; }
+    for (let i = 0; i < claves.length; i += 50) {
+      const hechas = await Promise.all(claves.slice(i, i + 50).map(key => borrarEn(b, key)));
+      sinConfirmar += hechas.filter(h => !h).length;
+    }
   }
+  if (sinConfirmar > 0) throw new Error(`R2: borrado sin confirmar (${sinConfirmar})`);
 }
 
 // ── Traslado del bucket viejo al de la UE ───────────────────────────────────
