@@ -45,6 +45,9 @@ export async function purgarConstanciaAnotando(
   return { envios: await purgarConstancia(admin, socioId), anotado: lista !== null };
 }
 
+/** La que añade `anonimizar_socio_con_pendientes`: los pagos de esa supresión están sin terminar de comprobar. */
+const MARCA_SIN_REVISAR = { tercero: 'stripe_customer', ref: '' };
+
 /** Barrido: repite las purgas que quedaron anotadas y quita la anotación solo cuando el borrado se confirma. */
 export async function reintentarPurgasConstancia(admin: SupabaseClient): Promise<{ cerradas: number; siguen: number }> {
   const { data, error } = await admin
@@ -66,22 +69,25 @@ export async function reintentarPurgasConstancia(admin: SupabaseClient): Promise
     if (lista) cerradas++; else siguen++;
   }
   // Pasada cortada (la base la dejó sin revisar): si fallaron a la vez la purga y su anotación no hay constancia que
-  // reintentar. Se purga igualmente; solo se anota si vuelve a fallar. No la da por verificada.
+  // reintentar. Se purga igualmente. La que sale bien se señala en su marca para no volver a ocupar el cupo y dejar
+  // otras sin turno; la marca sigue pendiente y nada se da por revisado ni verificado. La que falla queda con su
+  // constancia, que ya reintenta el primer barrido.
   const cortadas = await admin
     .from('supresiones')
-    .select('studio_id, socio_id, terceros_pendientes')
+    .select('studio_id, socio_id')
     .is('terceros_revisados_en', null)
-    .contains('terceros_pendientes', JSON.stringify([{ tercero: 'stripe_customer', ref: '' }]))
-    .order('ejecutada_en', { ascending: false })
+    .contains('terceros_pendientes', JSON.stringify([MARCA_SIN_REVISAR]))
+    .not('terceros_pendientes', 'cs', JSON.stringify([{ ...MARCA_SIN_REVISAR, envios_purgados: true }]))
+    .not('terceros_pendientes', 'cs', JSON.stringify([{ tercero: 'constancia_envios' }]))
+    .order('ejecutada_en', { ascending: true })
     .limit(100);
   if (cortadas.error) throw new Error(cortadas.error.message);
   for (const fila of cortadas.data ?? []) {
-    if ((fila.terceros_pendientes as TerceroPendiente[]).some(esConstancia)) continue;
     const envios = await purgarConstancia(admin, fila.socio_id as string);
-    if (!envios) continue;
-    siguen++;
-    await escribirPendientes(admin, fila.studio_id as string, fila.socio_id as string,
-      actual => [...actual.filter(p => !esConstancia(p)), envios]);
+    if (envios) siguen++;
+    await escribirPendientes(admin, fila.studio_id as string, fila.socio_id as string, actual => (envios
+      ? [...actual.filter(p => !esConstancia(p)), envios]
+      : actual.map(p => (p.tercero === 'stripe_customer' && p.ref === '' ? { ...p, envios_purgados: true } : p))));
   }
   return { cerradas, siguen };
 }
