@@ -20,7 +20,7 @@ import { sincronizarReembolsoVentaPos } from '@/lib/billing/reembolso-venta-pos'
 import { esReciboDePagoOnline, reembolsoTotalDelCargo, reembolsosDelCargoConfirmados, revertirCompraDeClaseDelRecibo } from '@/lib/billing/revertir-compra-de-clase';
 import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunning-server';
 import { confirmarCobroRecibo, consumirCodigoDescuentoSiAplica } from '@/lib/billing/confirmar-cobro';
-import { reservarClasePagada } from '@/lib/billing/reservar-clase-pagada';
+import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, reservarClaseSiElCobroSigue } from '@/lib/billing/pago-de-clase-sesion';
 import { selloDelCobro } from '@/lib/billing/sello-del-cobro';
 import { resolverSesionCaducada } from '@/lib/billing/sesion-caducada';
 import { tipoDePlanDelReciboEstricto } from '@/lib/billing/tipo-plan-de-recibo';
@@ -411,6 +411,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, duplicate: true });
   }
 
+  // La compra de una clase se anota ANTES de responder: después ya no hay reintento de Stripe, y sin fila una
+  // caída entre entregar y reservar dejaría el cobro sin clase. Si no se puede, 500 (dentro de `after()` no llega).
+  if (adminDedup && !await anotarPagoDeClaseAntesDeResponder(adminDedup, event)) {
+    if (event.account) await guardarCuentaStripeWebhook(adminDedup, claveEvento, event.account);
+    await fallarWebhookEvent(adminDedup, claveEvento);
+    return NextResponse.json({ error: 'Fallo al anotar el pago de la clase' }, { status: 500 });
+  }
+
   // ⚠️ **Se responde 200 ANTES de procesar, y no es una optimización: es el
   // arreglo de un fallo medido.** Este handler encadena varias llamadas a la
   // API de Stripe antes de contestar, y a Stripe se le agotaba la espera:
@@ -459,6 +467,26 @@ export async function POST(req: NextRequest) {
     }
   });
   return NextResponse.json({ received: true });
+}
+
+/** `false`: es el pago de una clase y no ha quedado anotado (ni se sabe de qué estudio es, o la base falla). */
+async function anotarPagoDeClaseAntesDeResponder(admin: AdminClient, event: Stripe.Event): Promise<boolean> {
+  if (event.type !== 'checkout.session.completed') return true;
+  const session = event.data.object as Stripe.Checkout.Session;
+  const studioId = session.metadata?.studioId;
+  if (!session.metadata?.sesionId || !studioId) return true;
+  try {
+    const studioDeCuenta = await studioDeCuentaConnect(admin, event.account);
+    if (!studioDeCuenta) return false;
+    // Metadata que no es de quien firma: no se escribe nada; lo rechaza y lo cuenta `procesarEvento`.
+    if (!tenantAutorizado(studioDeCuenta, studioId)) return true;
+    return (await abrirPagoDeClaseDeSesion(admin, studioId, session)).ok;
+  } catch (e) {
+    Sentry.captureException(e instanceof Error ? e : new Error('anotar el pago de clase'), {
+      level: 'error', tags: { area: 'cobros', tipo: 'pago-clase-sin-registro' }, extra: { studioId, sessionId: session.id },
+    });
+    return false;
+  }
 }
 
 // Los manejadores de reembolso/disputa necesitan el PaymentIntent porque la
@@ -807,6 +835,11 @@ async function procesarEvento(
         }
         const { entregarPlanComprado } = await import('@/lib/billing/entregar-plan-comprado');
         const esInvitada = !socioId;
+        // La fila del desenlace de la clase, antes de entregar (mismo id que usa el conciliador).
+        // Ya anotada antes de responder; el reproceso no pasa por ahí. Sin fila no se entrega: queda `fallido`.
+        const registro = await abrirPagoDeClaseDeSesion(admin, studioId, session);
+        if (!registro.ok) return NextResponse.json({ error: 'Fallo al anotar el pago de la clase' }, { status: 500 });
+        const pagoClaseId = registro.id;
         const entrega = await entregarPlanComprado(admin, {
           sessionId: session.id,
           studioId,
@@ -867,6 +900,7 @@ async function procesarEvento(
             level: 'error',
             extra: { planId, studioId, sessionId: session.id, motivo: entrega.motivo, detalle: entrega.detalle },
           });
+          if (pagoClaseId && entrega.motivo !== 'error') await cerrarPagoDeClaseSinReserva(admin, studioId, pagoClaseId, 'sin-entrega');
           // 'sin-socia' no se arregla reintentando (no hay email al que entregar):
           // se responde 200 para no encolar reintentos eternos, pero queda en
           // Sentry como cobro pendiente de resolver a mano.
@@ -933,7 +967,8 @@ async function procesarEvento(
         // redirect). El bloque es el mismo que el del checkout embebido y el
         // conciliador, compartido en `reservarClasePagada`.
         if (session.metadata?.sesionId) {
-          await reservarClasePagada(admin, {
+          await reservarClaseSiElCobroSigue(admin, stripe, event.account, {
+            reciboId: entrega.reciboId, reciboMatriculaId: entrega.reciboMatriculaId,
             studioId, sesionId: session.metadata.sesionId, socioId: entrega.socioId,
             paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
             spotId: session.metadata?.spotId ?? null,
@@ -941,6 +976,7 @@ async function procesarEvento(
             // Lo que este pago entregó: así se sabe si la plaza la pagó él (P06).
             suscripcionEntregadaId: entrega.suscripcionId,
             whatsappPagoId: session.metadata?.whatsappPagoId ?? null,
+            pagoClaseId, pagadoEn: new Date(event.created * 1000).toISOString(),
           });
         }
 
@@ -1249,7 +1285,8 @@ async function procesarEvento(
       // reserva debe gastar lo que este pago entregó (`suscripcionEntregadaId`).
       // `pagadoEn` = cuándo cobró Stripe: decide la prioridad en la cola si se llenó.
       if (pi.metadata.sesionId) {
-        await reservarClasePagada(admin, {
+        await reservarClaseSiElCobroSigue(admin, stripe, event.account, {
+          reciboId: entrega.reciboId, reciboMatriculaId: entrega.reciboMatriculaId,
           studioId, sesionId: pi.metadata.sesionId, socioId: entrega.socioId,
           paymentIntentId: pi.id, spotId: pi.metadata.spotId ?? null,
           via: 'embebido', referencia: { paymentIntentId: pi.id },
