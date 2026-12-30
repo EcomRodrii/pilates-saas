@@ -28,7 +28,7 @@ test('todo terminado: no hay nada vivo', async () => {
 test('cualquier cosa que aún pueda moverse bloquea', async () => {
   for (const l of [
     { subs: [{ status: 'active' }] }, { pagos: [{ status: 'processing' }] }, { calendarios: [{ status: 'not_started' }] },
-    { cargos: [cargo('card', 200, { disputed: true })] }, { cargos: [cargo('sepa_debit', 20)] }, { cargos: [cargo('sepa_debit', 390)] },
+    { cargos: [cargo('card', 200, { disputed: true })] }, { cargos: [cargo('sepa_debit', 900, { disputed: true })] }, { cargos: [cargo('sepa_debit', 20)] }, { cargos: [cargo('sepa_debit', 390)] },
     { facturas: [{ status: 'uncollectible' }] }, { facturas: [{ status: 'open' }] }, { checkouts: [{ id: 'cs_1' }] },
   ] as Listas[]) assert.equal(await vivos(l), true, JSON.stringify(Object.keys(l)));
 });

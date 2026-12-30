@@ -6,7 +6,11 @@ import type { TerceroPendiente } from './terceros-supresion.ts';
 
 // `DEVUELTO` también: un recibo devuelto se puede volver a cobrar.
 const VIVOS = ['PENDIENTE', 'EN_CURSO', 'FALLIDO', 'DEVUELTO'];
-/** Un adeudo SEPA no autorizado se puede reclamar hasta 13 meses después; con margen, porque se cuenta desde el cargo. */
+/**
+ * SEPA: 8 semanas en general y 13 meses si el adeudo no estaba autorizado
+ * (https://docs.stripe.com/payments/sepa-debit#disputes). Los 425 días son un margen nuestro contado desde el cargo,
+ * no una garantía de que no pueda llegar nada más. Un cargo disputado bloquea siempre, tenga la edad que tenga.
+ */
 const PLAZO_DEVOLUCION_SEPA_MS = 425 * 24 * 60 * 60 * 1000;
 
 /** Las lecturas y escrituras reales. La única escritura en la base es la lista de pendientes de ESA fila. */
