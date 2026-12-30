@@ -46,3 +46,11 @@ test('al enviar, el aviso de servicio de quien se opuso tampoco se reescribe con
   assert.equal((motor.match(/personalizarMensajeSocia\(base/g) ?? []).length, 2);
   assert.equal((motor.match(/&& await admiteIA\(r, r\.socioId\),/g) ?? []).length, 2);
 });
+
+test('«clientas en riesgo» tampoco analiza a quien pidió oposición o limitación', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('lib/crecimiento/clientas-riesgo-servidor.ts', 'utf8');
+  assert.match(src, /leerSinMarketing\(admin, studioId\),/);
+  assert.match(src, /if \(sin\.has\(f\.id\)\) continue;/);
+  assert.doesNotMatch(src, /excluir_de_perfilado/);
+});
