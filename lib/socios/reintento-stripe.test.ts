@@ -17,6 +17,7 @@ function mundo(cambios: Partial<DepsReintento> = {}, pendientes = [p('cus_1'), p
     enOtraFicha: async () => false,
     cliente: async (id) => (estado.borrados.has(id) ? { borrado: true, socioId: null, studioId: null } : { borrado: false, socioId: 'u', studioId: 's' }),
     clienteConCobrosVivos: async () => false,
+    anotarIntento: async () => true,
     borrar: async (id) => { estado.llamadasBorrar++; estado.borrados.add(id); },
     guardar: async (_antes, despues) => { estado.guardados++; estado.pendientes = despues; return true; },
     ...cambios,
@@ -133,4 +134,12 @@ test('solo se quita el pendiente de la misma cuenta y cliente', async () => {
   const { deps, estado } = mundo({}, [p('cus_1'), p('cus_1', { cuenta: 'acct_ajena' })]);
   assert.deepEqual(await resultados(deps), ['borrado', 'sin_acceso']);
   assert.deepEqual(estado.pendientes.map((x) => x.cuenta), ['acct_ajena']);
+});
+
+test('sin la constancia guardada no se pide el borrado', async () => {
+  for (const anotarIntento of [async () => false, async () => { throw new Error('red'); }]) {
+    const { deps, estado } = mundo({ anotarIntento });
+    assert.deepEqual(await resultados(deps), ['sin_auditoria']);
+    assert.equal(estado.llamadasBorrar + estado.guardados, 0);
+  }
 });

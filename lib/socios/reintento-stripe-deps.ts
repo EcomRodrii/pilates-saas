@@ -10,7 +10,7 @@ const VIVOS = ['PENDIENTE', 'EN_CURSO', 'FALLIDO', 'DEVUELTO'];
 const PLAZO_DEVOLUCION_SEPA_MS = 56 * 24 * 60 * 60 * 1000;
 
 /** Las lecturas y escrituras reales. La única escritura en la base es la lista de pendientes de ESA fila. */
-export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId: string): DepsReintento {
+export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId: string): Omit<DepsReintento, 'anotarIntento'> {
   const exigir = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw new Error('lectura'); return r.data; };
   return {
     async leer() {

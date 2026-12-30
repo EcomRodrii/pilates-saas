@@ -11,6 +11,8 @@ export const REINTENTO_SUPRESION_ACTIVO = false;
 export type ResultadoReintento =
   | 'borrado' | 'borraria' | 'ya_borrado'
   | 'cobro_vivo' | 'revision_manual' | 'sin_acceso' | 'sin_confirmar' | 'error'
+  /** No se pudo dejar constancia guardada: no se ha pedido el borrado. */
+  | 'sin_auditoria'
   /** Se pidió el borrado y no se sabe cómo acabó: puede estar borrado. */
   | 'incierto';
 
@@ -28,6 +30,8 @@ export interface DepsReintento {
   cliente(id: string, cuenta: string): Promise<ClienteLeido>;
   /** Suscripciones, pagos, facturas o checkouts de Stripe de ese cliente que aún pueden cobrar. Con más de una página, `true`. */
   clienteConCobrosVivos(id: string, cuenta: string): Promise<boolean>;
+  /** Deja constancia del intento. `true` solo si ha quedado guardada; sin eso no se borra. */
+  anotarIntento(id: string, cuenta: string): Promise<boolean>;
   borrar(id: string, cuenta: string): Promise<void>;
   /** Escribe la lista nueva SOLO si la fila sigue como se leyó. */
   guardar(antes: TerceroPendiente[], despues: TerceroPendiente[]): Promise<boolean>;
@@ -69,6 +73,7 @@ async function tratar(deps: DepsReintento, p: TerceroPendiente, studioId: string
       if (c.socioId !== socioId || c.studioId !== studioId) return linea('revision_manual', cuenta);
       if (await deps.clienteConCobrosVivos(p.ref, cuenta)) return linea('cobro_vivo', cuenta);
       if (!ejecutar) return linea('borraria', cuenta);
+      if (!await deps.anotarIntento(p.ref, cuenta).catch(() => false)) return linea('sin_auditoria', cuenta);
       // Justo antes de borrar se vuelve a mirar todo: la ficha, la cuenta, la identidad y los cobros.
       const s = await deps.leer();
       if (!s?.fichaBorrada || !s.cuentas.includes(cuenta)) return linea('revision_manual', cuenta);
