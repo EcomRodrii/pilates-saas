@@ -6,6 +6,7 @@
 
 import type { BloqueAsistente, ContextoHerramienta, Herramienta, NombreHerramienta, ResultadoHerramienta } from '../tipos.ts';
 import { recortarResultado } from '../recorte.ts';
+import { filtrarParaModelo } from '../privacidad.ts';
 import { TIMEOUT_HERRAMIENTA_MS } from '../limites.ts';
 import { DEFINICIONES } from './definiciones.ts';
 import { alumnasSinVenir, bonosPorCaducar, contarAlumnas } from './clientas.ts';
@@ -102,7 +103,7 @@ export async function ejecutarHerramienta(
   }
   try {
     const r = await conTope(h.ejecutar(entrada.data, ctx), TIMEOUT_HERRAMIENTA_MS);
-    return { contenido: recortarResultado(r.paraModelo), esError: r.esError === true, bloques: r.bloques, codigo: r.esError ? 'SIN_RESPUESTA' : 'OK' };
+    return { contenido: recortarResultado(filtrarParaModelo(r.paraModelo, ctx.vetado)), esError: r.esError === true, bloques: r.bloques, codigo: r.esError ? 'SIN_RESPUESTA' : 'OK' };
   } catch (e) {
     if (e instanceof LecturaFallida) return salidaDeError('LECTURA_FALLIDA', 'No he podido leer ese dato ahora. No digas que no hay: di que ahora no se ha podido mirar.');
     if (e instanceof Error && e.message === 'TIEMPO') return salidaDeError('TIEMPO', 'Esa consulta ha tardado demasiado. Di que ahora no se ha podido mirar.');

@@ -17,6 +17,8 @@ import { ejecutarHerramienta } from '@/lib/asistente/herramientas';
 import { COSTE_MAX_PREGUNTA_USD, MAX_CONTEXTO_TOKENS } from '@/lib/asistente/limites';
 import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
+import { avisoPrivacidad, historialSinVetados, leerPrivacidad, preguntaVetada, vetador } from '@/lib/asistente/privacidad';
+import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
 import {
@@ -76,18 +78,22 @@ export async function POST(req: NextRequest) {
   const sesion: SesionAsistente = { studioId: sesionStaff.studioId, userId: sesionStaff.userId, rol: sesionStaff.rol };
 
   let conversacionId = cuerpo.conversacionId;
-  const [personas, cargada, studioR] = await Promise.all([
+  const [personas, cargada, studioR, privacidad] = await Promise.all([
     personasDelEstudio(admin, sesion),
     conversacionId ? cargarConversacion(admin, sesion, conversacionId) : Promise.resolve(null),
     admin.from('studios').select(`nombre, ciudad, subscription_id, ${COLUMNAS_PLAN}`).eq('id', sesion.studioId).maybeSingle(),
+    leerPrivacidad(sesion.studioId, { iaActiva: dbRedaccionIaActiva, opuestas: dbListSociasExcluidasDePerfilado }),
   ]);
   // Sin la lista de personas no se puede quitar un nombre de la pregunta: no se pregunta.
-  if (studioR.error || !studioR.data || !personas) return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
+  if (studioR.error || !studioR.data || !personas || !privacidad) return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
   const fila = studioR.data as { nombre: string | null; ciudad: string | null; plan: string | null; subscription_status: string | null; subscription_id: string | null; regimen_addons: boolean | null; addons: string[] | null };
   const decisiones = tieneFeature(planDeFila(fila), 'decisiones');
   // La prueba LOCAL (sin tarjeta): el mismo criterio que ia_saldo_consultas.
   const estudio = { nombre: fila.nombre, ciudad: fila.ciudad, plan: fila.plan, enPrueba: fila.subscription_status === 'trialing' && !fila.subscription_id };
   tiempos.marcar('carga');
+
+  // Antes de tomar turno, reservar o guardar nada: ni se cobra ni sale de aquí.
+  if (preguntaVetada(cuerpo.pregunta, personas, privacidad)) return json({ error: 'No puedo enviar datos de ese cliente a la IA', codigo: 'DATOS_PROTEGIDOS' }, 422);
 
   // ── La conversación ──
   let historial: ConversacionCargada | null = null;
@@ -101,6 +107,7 @@ export async function POST(req: NextRequest) {
   const refs = tablaReferencias(historial ? historial.referencias : {});
   // Antes de marcar la pregunta: así quien escribe tiene la misma referencia desde el primer turno.
   const quienEscribe = refDeQuienEscribe(personas, refs);
+  const vetado = vetador(privacidad, refs);
   const marcada = marcarPersonasEnPregunta(cuerpo.pregunta, personas, refs);
 
   // ── El libro (fail-closed) ──
@@ -128,7 +135,7 @@ export async function POST(req: NextRequest) {
   const hoy = hoyEnEstudio(ahora);
   const corte = new AbortController();
   req.signal.addEventListener('abort', () => corte.abort(), { once: true });
-  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, plan: { decisiones }, conversacionId: conversacion };
+  const ctx: ContextoHerramienta = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy, refs, personas, vetado, plan: { decisiones }, conversacionId: conversacion };
   const codificador = new TextEncoder();
 
   const cuerpoStream = new ReadableStream<Uint8Array>({
@@ -189,7 +196,7 @@ export async function POST(req: NextRequest) {
           emitir,
           avisar: (codigo, nivel, detalle) => { Sentry.captureMessage(codigo, { level: nivel, tags: { area: 'asistente' }, extra: { consumoId, ...detalle } }); },
         }, {
-          historial: historial ? historial.historial : [],
+          historial: historial ? historialSinVetados(historial.historial, vetado) : [],
           pregunta: marcada.texto,
           // El mismo juego para todos los roles (una sola caché); la puerta por rol es ejecutarHerramienta.
           herramientas: [...HERRAMIENTAS_DEL_ASISTENTE],
@@ -200,7 +207,7 @@ export async function POST(req: NextRequest) {
             // exige la API (los TTL largos primero).
             { type: 'text', text: PROMPT_SISTEMA, cache_control: { type: 'ephemeral', ttl: '1h' } },
             // El estudio y quien escribe, aquí y no en el prefijo: el prefijo es el mismo para todos.
-            { type: 'text', text: contextoDelDia({ hoy, rol: sesion.rol, estudio, quienEscribe }) },
+            { type: 'text', text: contextoDelDia({ hoy, rol: sesion.rol, estudio, quienEscribe }) + avisoPrivacidad(privacidad) },
           ],
           signal: corte.signal,
         });

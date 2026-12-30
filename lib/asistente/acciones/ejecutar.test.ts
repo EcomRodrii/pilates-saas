@@ -172,7 +172,7 @@ test('sala y evento: ids derivados; el evento avisa a los clientes solo tras cre
 
 // ── El modelo PROPONE: sus herramientas no escriben nada del estudio ──
 const ctx = (admin: unknown, o: Partial<ContextoHerramienta> = {}): ContextoHerramienta => ({
-  admin: admin as ContextoHerramienta['admin'], studioId: 'est-1', userId: 'user-1', rol: 'PROPIETARIO', ahora: AHORA, hoy: '2026-10-06',
+  admin: admin as ContextoHerramienta['admin'], studioId: 'est-1', userId: 'user-1', rol: 'PROPIETARIO', ahora: AHORA, hoy: '2026-10-06', vetado: () => false,
   refs: tablaReferencias({ EQUIPO_1: { tipo: 'instructora', id: 'i1' }, ALUMNA_1: { tipo: 'socia', id: 'soc-1' }, ALUMNA_2: { tipo: 'socia', id: 'soc-de-otro-estudio' } }),
   personas: [], plan: { decisiones: true }, conversacionId: null, ...o,
 });

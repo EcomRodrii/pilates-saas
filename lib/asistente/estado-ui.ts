@@ -13,7 +13,7 @@ import type { BloqueAsistente } from './tipos.ts';
 export type MomentoAsistente = 'listo' | 'esperando' | 'consultando' | 'respondiendo' | 'terminado' | 'aclarando' | 'fallo';
 
 export type CodigoErrorUI =
-  | 'SIN_SALDO' | 'TOPE_DIA' | 'RAFAGA' | 'NO_DISPONIBLE' | 'IA' | 'RED' | 'LLENA' | 'OTRA_EN_CURSO' | 'PLAN' | 'INTERNO';
+  | 'SIN_SALDO' | 'TOPE_DIA' | 'RAFAGA' | 'NO_DISPONIBLE' | 'IA' | 'RED' | 'LLENA' | 'OTRA_EN_CURSO' | 'PLAN' | 'INTERNO' | 'PRIVACIDAD';
 
 export interface ErrorUI {
   codigo: CodigoErrorUI;
@@ -158,6 +158,7 @@ export const TEXTOS = {
   OTRA_EN_CURSO: 'Ya estoy respondiendo otra pregunta en otra pestaña.',
   PLAN: 'Tu plan no incluye el asistente.',
   NO_DISPONIBLE: 'El asistente no está disponible ahora mismo.',
+  PRIVACIDAD: 'Con los ajustes de privacidad no puedo enviar datos de ese cliente a la IA. Míralo en Clientes. No se ha descontado ninguna consulta.',
 } as const;
 
 /** «Vuelven el 1 de noviembre.»: el día 1 del mes siguiente al de `hoy` (YYYY-MM-DD, Madrid), o `renuevaEl` si llega. */
@@ -180,6 +181,7 @@ export function errorDeRespuesta(
     if (c === 'TOPE_DIARIO_ESTUDIO' || c === 'TOPE_DIARIO_GLOBAL') return { codigo: 'TOPE_DIA', mensaje: TEXTOS.TOPE_DIA, reintentar: false, nueva: false };
     return { codigo: 'RAFAGA', mensaje: TEXTOS.RAFAGA, reintentar: true, nueva: false };
   }
+  if (c === 'DATOS_PROTEGIDOS') return { codigo: 'PRIVACIDAD', mensaje: TEXTOS.PRIVACIDAD, reintentar: false, nueva: false };
   if (status === 409 && c === 'CONVERSACION_LLENA') return { codigo: 'LLENA', mensaje: TEXTOS.LLENA, reintentar: false, nueva: true };
   if (status === 409) return { codigo: 'OTRA_EN_CURSO', mensaje: TEXTOS.OTRA_EN_CURSO, reintentar: true, nueva: false };
   // Una conversación que ya no existe (purgada a los 90 días): se sigue en una nueva.
