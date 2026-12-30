@@ -253,7 +253,8 @@ async function rescatarRegalos(
   }
 }
 
-async function conciliarEstudio(
+/** Exportada para la prueba del webhook perdido. */
+export async function conciliarEstudio(
   admin: SupabaseClient,
   stripe: Stripe,
   studio: { id: string; stripe_account_id: string },
@@ -1099,6 +1100,29 @@ async function entregar(
     return;
   }
 
+  // "Pagar y reservar" (docs/reserva-sin-login-diseno.md §4.2): la plaza también es parte
+  // de lo pagado. JUSTO tras entregar, antes de remates que pueden fallar. Vale para los dos
+  // caminos: el checkout embebido (`pi`) y la sesión de Checkout (`sesion`: Bizum y enlace de
+  // WhatsApp) — el segundo se quedaba fuera y, sin webhook, entregaba el crédito sin reservar.
+  // Idempotente por `res-web-<pi>`, el mismo id que usa el webhook: si llega tarde no duplica.
+  // Con el retraso del conciliador la clase puede haber empezado o cerrado su ventana — ese
+  // fallo acaba en Sentry + aviso al mostrador, que es quien puede llamarla hoy.
+  const sesionClaseId = pi?.metadata?.sesionId ?? sesion?.metadata?.sesionId;
+  if (sesionClaseId) {
+    await reservarClasePagada(admin, {
+      studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId,
+      paymentIntentId: pi?.id ?? datos.paymentIntentId,
+      // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.
+      spotId: (pi?.metadata ?? sesion?.metadata)?.spotId ?? null,
+      via: 'conciliador',
+      referencia: (pi ? { paymentIntentId: pi.id } : { sessionId: p.sesionId }) as Record<string, string>,
+      suscripcionEntregadaId: entrega.suscripcionId,
+      // La fila del pago (P06), solo en el embebido: queda registrado en qué acabó. Sin
+      // `pagadoEn`: el conciliador llega tarde; la fila toma «ahora» (nunca da prioridad de más).
+      ...(pi ? { pagoClaseId: pi.metadata?.pagoClaseId ?? null } : { whatsappPagoId: sesion?.metadata?.whatsappPagoId ?? null }),
+    });
+  }
+
   // Auditoría 23ª pasada, P-3: mismo helper que las dos ramas del webhook
   // (app/api/stripe/webhook/route.ts) — este era el gemelo que faltaba. El
   // conciliador es la red de recuperación (F-12: el camino REAL en 4 de cada
@@ -1146,30 +1170,6 @@ async function entregar(
         { stripeAccount: cuenta },
       );
     } catch { /* el bono ya está entregado; esto es el remate, no el cobro */ }
-
-    // "Pagar y reservar sin login previo" (docs/reserva-sin-login-diseno.md
-    // §4.2): si la compra venía con una clase concreta, la plaza también es
-    // parte de lo pagado — la pantalla ya le dijo "reservada" a la socia.
-    // Con el retraso del conciliador la clase puede haber empezado o cerrado
-    // su ventana de reserva — ese fallo acaba en Sentry + aviso al mostrador,
-    // que es justo lo que toca: que alguien llame a la socia hoy. Mismo bloque
-    // que las dos ramas del webhook, compartido en `reservarClasePagada`
-    // (idempotente por `res-web-<pi>`: la carrera con el webhook acaba en
-    // YA_RESERVADA, no en plaza doble).
-    if (pi.metadata?.sesionId) {
-      await reservarClasePagada(admin, {
-        studioId: p.studioId, sesionId: pi.metadata.sesionId, socioId: entrega.socioId,
-        // Igual que el webhook: si la socia pagó por una CAMILLA/plaza
-        // concreta, el rescate tiene que darle ESA, no una cualquiera.
-        paymentIntentId: pi.id, spotId: pi.metadata.spotId ?? null,
-        via: 'conciliador', referencia: { paymentIntentId: pi.id },
-        // La fila del pago (P06): queda registrado en qué acabó. Sin `pagadoEn`: el
-        // conciliador llega tarde y no sabe cuándo cobró Stripe; la fila toma «ahora»
-        // y no da prioridad en la cola (nunca de más).
-        pagoClaseId: pi.metadata?.pagoClaseId ?? null,
-        suscripcionEntregadaId: entrega.suscripcionId,
-      });
-    }
   } else if (typeof sesion?.payment_intent === 'string') {
     // Sin esto, la compra es invisible a reembolsos y disputas: sus manejadores
     // leen `pi.metadata.reciboId`, y el PaymentIntent de una compra de plan
