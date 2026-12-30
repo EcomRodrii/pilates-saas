@@ -17,6 +17,7 @@ select cron.schedule(
     timeout_milliseconds := 30000
   )
   where public.cola_hay_lista('valoraciones-estudio')
+  or public.cola_hay_lista('automatizaciones') -- una tarea cortada a medias se retoma aquí
   or exists (
     select 1 from public.sesiones s
     where s.cancelada = false

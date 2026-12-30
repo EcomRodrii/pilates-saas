@@ -29,6 +29,8 @@ import {
 } from './lotes-automatizaciones';
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
+import { enColaElEstudio, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { almacenSupabase } from '@/lib/cola/supabase';
 import { hoyEnEstudio } from '@/lib/utils';
 import type { AutomationLog, ResultadoLog, TriggerRule } from '@/lib/types';
 import Anthropic from '@anthropic-ai/sdk';
@@ -524,17 +526,55 @@ export async function procesarCandidatoMkt(c: AutomatizacionMktCandidato, opts: 
   return log;
 }
 
+// Estudios no suspendidos con alguna regla o automatización que haga algo.
+async function estudiosConAlgoActivo() {
+  // `suspendido_en`: un estudio suspendido por impago/abuso no debe seguir
+  // recibiendo mensajes automáticos con IA a nombre del negocio.
+  // Paginado: sin él, PostgREST corta a 1.000 en silencio y pasado ese
+  // punto habría estudios que no reciben NINGUNA automatización, sin error.
+  const { data, error } = await fetchAllRows<{ id: string; nombre: string; color_primario: string | null; logo_url: string | null }>(
+    '(global)', 'studios',
+    (from, to) => requireSupabaseAdmin().from('studios')
+      .select('id, nombre, color_primario, logo_url').is('suspendido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error(error.message);
+
+  // Solo abre evento para los estudios con algo que ejecutar: alguna regla o
+  // automatización activa. Los dos motores descartan todo lo demás
+  // (`automationRules.filter(r => r.activa)` y `automatizaciones.filter(x =>
+  // x.activa …)`), así que un estudio sin ninguna activa gastaba su run y dos
+  // steps cada día —incluida la carga pesada del estudio— para no hacer nada.
+  const [reglas, automatizaciones] = await Promise.all([
+    fetchAllRows<{ studio_id: string; trigger: TriggerRule }>('(global)', 'automation_rules',
+      (from, to) => requireSupabaseAdmin().from('automation_rules').select('studio_id, trigger').eq('activa', true).order('id').range(from, to)),
+    fetchAllRows<{ studio_id: string }>('(global)', 'automatizaciones',
+      (from, to) => requireSupabaseAdmin().from('automatizaciones').select('studio_id').eq('activa', true).order('id').range(from, to)),
+  ]);
+  if (reglas.error) throw new Error(reglas.error.message);
+  if (automatizaciones.error) throw new Error(automatizaciones.error.message);
+  // Una regla opcional (P3.10) con su interruptor apagado para ese estudio
+  // no hace nada: el motor la salta. Sin esto, encenderla abriría un run
+  // diario para nada.
+  const reglasQueHacenAlgo = reglas.data.filter(r => reglaEjecutable(r.trigger, reglasOpcionalesEncendidas(r.studio_id)));
+  const conAlgoActivo = new Set([...reglasQueHacenAlgo, ...automatizaciones.data].map(r => r.studio_id));
+  return data.filter(s => conAlgoActivo.has(s.id));
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Función 1 · DISPATCHER (cron)
 // Reemplaza el Vercel Cron de /api/cron/automatizaciones. Lista los estudios y
 // hace fan-out: un evento por estudio. Así cada tenant se procesa aislado, con
 // reintentos propios, y un estudio que peta no arrastra a los demás (P0-8).
 // ═══════════════════════════════════════════════════════════════════════════
+export const COLA_AUTOMATIZACIONES = 'automatizaciones';
+const CONCURRENCIA = 5;
+
 export const automatizacionesDispatcher = inngest.createFunction(
   // misma hora que el Vercel Cron anterior (UTC). En v4 los triggers van
   // dentro de las options, y el handler es el 2º argumento.
   { id: 'automatizaciones-dispatcher', triggers: [{ cron: '0 7 * * *' }] },
   async ({ step }) => {
+    const modo = modoColaAutomatizaciones();
     // Service-role, igual que decisionDispatcher: este código corre sin sesión,
     // así que con el cliente anónimo RLS devolvería CERO estudios y el cron
     // "completaría" sin procesar a nadie — en silencio y para todos los tenants.
@@ -543,36 +583,8 @@ export const automatizacionesDispatcher = inngest.createFunction(
     // durante un despliegue recuperaría el array guardado y el fan-out fallaría.
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
       const nowISO = new Date().toISOString();
-      // `suspendido_en`: un estudio suspendido por impago/abuso no debe seguir
-      // recibiendo mensajes automáticos con IA a nombre del negocio.
-      // Paginado: sin él, PostgREST corta a 1.000 en silencio y pasado ese
-      // punto habría estudios que no reciben NINGUNA automatización, sin error.
-      const { data, error } = await fetchAllRows<{ id: string; nombre: string; color_primario: string | null; logo_url: string | null }>(
-        '(global)', 'studios',
-        (from, to) => requireSupabaseAdmin().from('studios')
-          .select('id, nombre, color_primario, logo_url').is('suspendido_en', null).order('id').range(from, to),
-      );
-      if (error) throw new Error(error.message);
-
-      // Solo abre evento para los estudios con algo que ejecutar: alguna regla o
-      // automatización activa. Los dos motores descartan todo lo demás
-      // (`automationRules.filter(r => r.activa)` y `automatizaciones.filter(x =>
-      // x.activa …)`), así que un estudio sin ninguna activa gastaba su run y dos
-      // steps cada día —incluida la carga pesada del estudio— para no hacer nada.
-      const [reglas, automatizaciones] = await Promise.all([
-        fetchAllRows<{ studio_id: string; trigger: TriggerRule }>('(global)', 'automation_rules',
-          (from, to) => requireSupabaseAdmin().from('automation_rules').select('studio_id, trigger').eq('activa', true).order('id').range(from, to)),
-        fetchAllRows<{ studio_id: string }>('(global)', 'automatizaciones',
-          (from, to) => requireSupabaseAdmin().from('automatizaciones').select('studio_id').eq('activa', true).order('id').range(from, to)),
-      ]);
-      if (reglas.error) throw new Error(reglas.error.message);
-      if (automatizaciones.error) throw new Error(automatizaciones.error.message);
-      // Una regla opcional (P3.10) con su interruptor apagado para ese estudio
-      // no hace nada: el motor la salta. Sin esto, encenderla abriría un run
-      // diario para nada.
-      const reglasQueHacenAlgo = reglas.data.filter(r => reglaEjecutable(r.trigger, reglasOpcionalesEncendidas(r.studio_id)));
-      const conAlgoActivo = new Set([...reglasQueHacenAlgo, ...automatizaciones.data].map(r => r.studio_id));
-      return { nowISO, studios: data.filter(s => conAlgoActivo.has(s.id)) };
+      const studios = await estudiosConAlgoActivo();
+      return { nowISO, studios: modo === 'on' ? studios.filter(s => !enColaElEstudio(s.id)) : studios };
     });
 
     await enviarFanOutEnLotes(
@@ -581,7 +593,26 @@ export const automatizacionesDispatcher = inngest.createFunction(
         ({ studioId: s.id, studioNombre: s.nombre, studioColor: s.color_primario, studioLogo: s.logo_url, nowISO, dry: false }),
     );
 
-    return { estudios: studios.length, ejecutadoEn: nowISO };
+    if (modo === 'off') return { estudios: studios.length, ejecutadoEn: nowISO };
+    // Los de la cola, en su paso y DESPUÉS del reparto: si la cola falla, los demás ya salieron.
+    let enCola = 0;
+    if (modo === 'on') {
+      enCola = await step.run('encolar-automatizaciones', async () => {
+        try {
+          const almacen = almacenSupabase(requireSupabaseAdmin());
+          const mios = (await estudiosConAlgoActivo()).filter(s => enColaElEstudio(s.id));
+          // La carga solo dice el estudio; la hora la fija la primera ejecución.
+          let nuevas = 0;
+          for (const s of mios) if (await almacen.encolar(COLA_AUTOMATIZACIONES, s.id, { studioId: s.id })) nuevas++;
+          return nuevas;
+        } catch (err) {
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          throw new Error('cola_no_disponible');
+        }
+      });
+    }
+    await step.sendEvent('despertar-cola', ticks(CONCURRENCIA));
+    return { estudios: studios.length, enCola, ejecutadoEn: nowISO };
   }
 );
 
@@ -760,13 +791,19 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     // Máximo del plan free de Inngest (5). Limita cuántos estudios se procesan
     // a la vez para no reventar Resend/Anthropic/PostgREST. Al subir de plan se
     // puede elevar.
-    concurrency: { limit: 5 },
+    concurrency: { limit: CONCURRENCIA },
     retries: 3,
   },
   async ({ event, step }) => {
     const { studioId, studioNombre, nowISO, dry } = event.data as {
       studioId: string; studioNombre: string; studioColor: string | null; studioLogo: string | null; nowISO: string; dry: boolean;
     };
+    return procesarAutomatizacionesDeEstudio(step as unknown as Paso, studioId, studioNombre, nowISO, dry);
+  }
+);
+
+// El trabajo de un estudio, igual para los dos transportes: solo cambia quién guarda cada paso.
+async function procesarAutomatizacionesDeEstudio(step: Paso, studioId: string, studioNombre: string, nowISO: string, dry: boolean) {
 
     const apiKey = process.env.RESEND_API_KEY;
     const resend = apiKey && !apiKey.startsWith('re_XXXX') ? new Resend(apiKey) : null;
@@ -911,5 +948,25 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
       emailsEnviados: total.ejecutados, fallidos: total.fallidos, cobrosPropuestos: total.cobrosPropuestos,
       mktEnviados: total.mktEnviados, mktFallidos: total.mktFallidos, quedan: total.quedan, topeAlcanzado,
     };
-  }
-);
+}
+
+// ═══ Transporte por la cola interna (apagado) ═══════════════════════════════
+
+export const manejadorAutomatizaciones: Manejador = {
+  concurrencia: CONCURRENCIA, intentos: 4, arranqueMaxMs: 30_000,
+  async ejecutar(carga, paso) {
+    const { studioId } = carga as { studioId: string };
+    // Suspendido mientras esperaba: no se le manda nada.
+    const { data, error } = await requireSupabaseAdmin().from('studios')
+      .select('nombre, suspendido_en').eq('id', studioId).maybeSingle();
+    if (error) lecturaFallida('estudio', error);
+    if (!data || data.suspendido_en) return { omitido: 1 };
+    // La hora de la PRIMERA ejecución: de ella salen los ids de envío, así que no cambia al
+    // reintentar; y una tarea que quedó parada sin empezar no trabaja con la de ayer.
+    const nowISO = await paso.run('inicio', async () => new Date().toISOString());
+    // Retomada muy tarde: mandaría con la fecha de ayer y taparía la pasada de hoy. Se cierra; lo que
+    // quede sin registrar vuelve a salir como candidato en la siguiente.
+    if (Date.now() - Date.parse(nowISO) > 12 * 3600_000) return { caducada: 1 };
+    return procesarAutomatizacionesDeEstudio(paso, studioId, data.nombre as string, nowISO, false);
+  },
+};

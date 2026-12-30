@@ -21,6 +21,19 @@ export function modoColaConfirmacion(env: Record<string, string | undefined> = p
   return modoDe(env.COLA_CONFIRMACION);
 }
 
+export function modoColaAutomatizaciones(env: Record<string, string | undefined> = process.env): ModoCola {
+  return modoDe(env.COLA_AUTOMATIZACIONES);
+}
+
+/**
+ * Reparto por estudio: con el flujo en `on`, solo van por la cola los de `COLA_ESTUDIOS` (ids separados
+ * por comas; `*` = todos). Sin definir = ninguno. Hoy lo usa solo automatizaciones.
+ */
+export function enColaElEstudio(studioId: string, env: Record<string, string | undefined> = process.env): boolean {
+  const lista = (env.COLA_ESTUDIOS ?? '').split(',').map(x => x.trim()).filter(Boolean);
+  return lista.includes('*') || lista.includes(studioId);
+}
+
 /** Lo que un flujo usa de `step` de Inngest. */
 export type Paso = { run<T>(id: string, fn: () => Promise<T>): Promise<T> };
 
@@ -56,6 +69,8 @@ export interface Manejador {
   concurrencia: number;
   /** El primer intento más los reintentos. */
   intentos: number;
+  /** Para pasos largos: pasado este tiempo de invocación, se dejan para la siguiente, que les da los 300 s enteros. */
+  arranqueMaxMs?: number;
   ejecutar(carga: Record<string, unknown>, paso: Paso): Promise<unknown>;
 }
 
@@ -81,7 +96,9 @@ export async function drenar(
   opciones: { ahora?: () => number; presupuestoMs?: number; alFallar?: (e: unknown, t: Trabajo, codigo: CodigoError) => void } = {},
 ): Promise<ResumenDrenado> {
   const ahora = opciones.ahora ?? Date.now;
-  const limite = ahora() + (opciones.presupuestoMs ?? PRESUPUESTO_MS);
+  const empieza = ahora();
+  const limite = empieza + (opciones.presupuestoMs ?? PRESUPUESTO_MS);
+  let hechosEnTotal = 0;
   const r: ResumenDrenado = { reclamados: 0, completados: 0, reintentos: 0, aplazados: 0, muertos: 0, perdidos: 0, porConciliar: 0, siguienteEnS: null };
 
   for (const [tipo, m] of Object.entries(manejadores)) {
@@ -105,12 +122,14 @@ export async function drenar(
           if (previo) return previo.v as T;
           // Al menos un paso nuevo por reclamación, para que siempre avance.
           if (hechosAhora > 0 && ahora() >= limite) throw new Corte('aplazar');
+          if (m.arranqueMaxMs !== undefined && hechosEnTotal > 0 && ahora() - empieza >= m.arranqueMaxMs) throw new Corte('aplazar');
           const v = await fn();
           // Ida y vuelta por JSON: un paso repetido devuelve lo mismo que la primera vez, como en Inngest.
           const guardado = { v: v === undefined ? undefined : JSON.parse(JSON.stringify(v)) };
           if (!(await almacen.guardarPaso(t.id, t.ficha, id, guardado, PLAZO_S))) throw new Corte('perdido');
           t.pasos[id] = guardado;
           hechosAhora++;
+          hechosEnTotal++;
           return guardado.v as T;
         },
       };

@@ -119,7 +119,11 @@ begin
     return (select coalesce(jsonb_agg(public.cola_sin(a.value, p_ids) order by a.ordinality), '[]'::jsonb)
               from jsonb_array_elements(p_v) with ordinality a
              where coalesce(a.value ->> 'socio_id', a.value #>> '{}') is null
-                or not (coalesce(a.value ->> 'socio_id', a.value #>> '{}') = any (p_ids)));
+                or not (coalesce(a.value ->> 'socio_id', a.value #>> '{}') = any (p_ids)
+                  -- claves compuestas de automatizaciones: `c:regla:socia:recibo:acción`
+                  or exists (select 1 from unnest(p_ids) i
+                              where jsonb_typeof(a.value) = 'string'
+                                and position(':' || i || ':' in ':' || (a.value #>> '{}') || ':') > 0)));
   end if;
   return p_v;
 end $$;

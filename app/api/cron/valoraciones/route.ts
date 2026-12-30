@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
 import { errorInterno } from '@/lib/errores-servidor';
-import { modoColaValoraciones } from '@/lib/cola/cola';
+import { modoColaAutomatizaciones, modoColaValoraciones } from '@/lib/cola/cola';
 import { encolarValoraciones, ticks, ticksPendientes } from '@/lib/inngest/valoraciones';
 
 export const dynamic = 'force-dynamic';
@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
       for (let i = 0; i < estudios.length; i += TAMANO_LOTE) {
         await inngest.send(estudios.slice(i, i + TAMANO_LOTE).map(s => ({ name: EVENTS.VALORACIONES_ESTUDIO, data: { studioId: s.id, nowISO } })));
       }
-      if (modo === 'drenar') {
+      // Este cron es también el despertador de las automatizaciones que vayan por la cola.
+      if (modo === 'drenar' || modoColaAutomatizaciones() !== 'off') {
         const n = await ticksPendientes(admin);
         if (n > 0) await inngest.send(ticks(n));
       }
