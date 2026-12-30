@@ -21,6 +21,8 @@
 
 import { useMemo, type ReactNode } from 'react';
 import { Clock, CreditCard, RefreshCw, UserPlus, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Cifra, Cifras } from '@/components/movil/piezas';
 import { useStudio } from '@/lib/studio-context';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { TarjetaCifra } from '@/components/dashboard/vivo';
@@ -37,7 +39,9 @@ export type CifraClientas = 'activas' | 'altas' | 'sin_venir' | 'sin_renovar';
 
 const diaDe = (instante: string) => hoyEnEstudio(new Date(instante));
 
-export function CifrasClientas({ estados, verFinanzas, irACobros, activa, onCifra }: {
+export function CifrasClientas({ estados, verFinanzas, irACobros, activa, onCifra, movil }: {
+  /** En la tira del teléfono. */
+  movil?: boolean;
   estados: EstadosClientas;
   /** Ve la facturación (propietaria y recepción): la cuarta es lo que le deben. */
   verFinanzas: boolean;
@@ -66,6 +70,23 @@ export function CifrasClientas({ estados, verFinanzas, irACobros, activa, onCifr
   }, [verFinanzas, recibosCompletos, socios, recibos]);
 
   const mesPasado = hoy ? MESES_LARGOS[(Number(hoy.slice(5, 7)) + 10) % 12].slice(0, 3) : '';
+
+  const router = useRouter();
+  if (movil) {
+    const dif = altas ? altas.total - altas.mesPasadoAlDia : 0;
+    return (
+      <div data-testid="cifras-clientas">
+        <Cifras>
+          <Cifra que="Activos" cuanto={conteos?.ACTIVA ?? '—'} variacion={nuevas ? `+${nuevas} en 30 días` : undefined} puesta={activa === 'activas'} alPulsar={() => onCifra('activas')} />
+          <Cifra que="Altas este mes" cuanto={altas?.total ?? '—'} variacion={dif ? `${dif > 0 ? '+' : ''}${dif}` : undefined} mal={dif < 0} puesta={activa === 'altas'} alPulsar={() => onCifra('altas')} />
+          <Cifra que="Sin venir 30 días" cuanto={sinVenir ?? '—'} puesta={activa === 'sin_venir'} alPulsar={() => onCifra('sin_venir')} />
+          {verFinanzas
+            ? <Cifra que="Pagos pendientes" cuanto={deuda?.clientas ?? '—'} variacion={deuda && deuda.clientas > 0 ? <CifraPrivada inline>{euros(deuda.importe)}</CifraPrivada> : undefined} mal alPulsar={irACobros ? () => router.push('/cobros?tab=deudas') : undefined} />
+            : <Cifra que="Sin renovar" cuanto={conteos?.SIN_RENOVAR ?? '—'} puesta={activa === 'sin_renovar'} alPulsar={() => onCifra('sin_renovar')} />}
+        </Cifras>
+      </div>
+    );
+  }
 
   return (
     // 2 × 2 hasta que caben cuatro con aire, como en la home.

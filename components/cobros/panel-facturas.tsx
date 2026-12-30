@@ -4,8 +4,8 @@ import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
-import { HojaMovil } from '@/components/ui/hoja-movil';
-import { Check, Search, Download, SlidersHorizontal, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Aviso, Boton, Buscador, Chips, Cifra, Cifras, Fila, Hoja, Mosaico, Renglon, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { Search, Download, FileText, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { nifEmisorValido } from '@/lib/nif';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
@@ -52,7 +52,6 @@ export function PanelFacturas() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<string | null>(null);
   const movil = usePanelMovil();
-  const [opciones, setOpciones] = useState(false);
 
   // Abrir directamente una factura cuando se llega con ?ver=<id> (p.ej. desde el
   // botón "Ver factura" de Pagos, que antes no hacía nada).
@@ -224,10 +223,116 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
   // ── render ────────────────────────────────────────────────────────────────────
 
+  if (movil) {
+    const nombreMes = MESES[Number(hoy.slice(5, 7)) - 1];
+    return (
+      <>
+        {emite && (
+          <div data-testid="facturado-mes" role="group" aria-label={`Facturado en ${nombreMes}`}>
+            <Cifras>
+              <Cifra que={`Facturado en ${nombreMes}`} cuanto={<CifraPrivada inline>{kpi(mes.facturado.total)} €</CifraPrivada>} />
+              <Cifra que="Base" cuanto={<CifraPrivada inline>{kpi(mes.facturado.base)} €</CifraPrivada>} />
+              {mes.facturado.porIva.map(l => <Cifra key={l.tipoIva} que={`IVA ${l.tipoIva} %`} cuanto={<CifraPrivada inline>{kpi(l.cuota)} €</CifraPrivada>} />)}
+              <Cifra que="Facturas" cuanto={mes.facturado.nFacturas} />
+            </Cifras>
+          </div>
+        )}
+        {emite && faltaNif && (
+          <Aviso tono="amarillo" accion={esPropietaria ? { texto: 'Poner mi NIF ahora', href: '/configuracion?tab=cobros#datos-fiscales' } : undefined}>
+            <b>No se está emitiendo ninguna factura.</b> Falta tu NIF, así que los cobros se registran pero se quedan sin factura. En cuanto lo pongas, las facturas se emiten solas al cobrar.
+          </Aviso>
+        )}
+        <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por número, receptor o NIF" />
+        <Chips etiqueta="Agrupar" chips={[{ id: 'mes', texto: 'Por mes' }, { id: 'cliente', texto: 'Por cliente' }]} activo={agrupador} alElegir={id => { setAgrupador(id as typeof agrupador); setExpanded(new Set()); }} />
+        {grupos.length === 0 ? <Vacio titulo={busqueda ? 'Sin resultados' : 'Sin facturas'}>No se encontraron facturas.</Vacio> : grupos.map(grupo => {
+          const abierto = grupo === grupos[0] ? !expanded.has(grupo.key) : expanded.has(grupo.key);
+          return (
+            <section key={grupo.key} aria-label={grupo.label}>
+              <button type="button" className="mv-renglon mv-grupo-lista" aria-expanded={abierto} onClick={() => toggleGrupo(grupo.key)}>
+                <span data-centro><b>{grupo.label.charAt(0).toUpperCase() + grupo.label.slice(1)}</b><small>{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</small></span>
+                <span data-valor="fuerte"><CifraPrivada inline>{kpi(grupo.total)} €</CifraPrivada></span>
+                <ChevronDown size={20} data-flecha aria-hidden />
+              </button>
+              {abierto && (
+                <>
+                  {grupo.items.map(f => (
+                    <div key={f.id} data-testid="fila-factura-movil">
+                      <Fila
+                        alPulsar={() => setPreview(f.id)} aria-label={`Ver la factura ${f.numeroCompleto} de ${f.receptorNombre}`}
+                        mosaico={<Mosaico><FileText size={24} strokeWidth={1.7} /></Mosaico>} titulo={f.receptorNombre}
+                        datos={[f.numeroCompleto, fecha(f.fechaEmision), f.verifactuEstado && <EstadoAeat key="aeat" estado={f.verifactuEstado} csv={f.verifactuCsv} />]}
+                        derecha={<span className="mv-importe"><CifraPrivada inline>{kpi(f.total)} €</CifraPrivada></span>}
+                      />
+                    </div>
+                  ))}
+                  <button type="button" className="mv-enlace mv-hueco-abajo" onClick={() => exportarCSV(grupo.items)}>Exportar {agrupador === 'mes' ? 'este mes' : 'las de este cliente'} en CSV</button>
+                </>
+              )}
+            </section>
+          );
+        })}
+        {filtradas.length > 0 && (
+          <>
+            <Seccion titulo="Total" n={filtradas.length} />
+            <Tarjeta>
+              <Renglon texto="Base" valor={<CifraPrivada inline>{kpi(baseTotal)} €</CifraPrivada>} />
+              <Renglon texto="IVA" valor={<CifraPrivada inline>{kpi(ivaTotal)} €</CifraPrivada>} />
+              <Renglon texto="Total" fuerte valor={<CifraPrivada inline>{kpi(totalGeneral)} €</CifraPrivada>} />
+            </Tarjeta>
+            <Boton onClick={() => exportarCSV()}><Download size={18} aria-hidden />Exportar CSV</Boton>
+          </>
+        )}
+        {emite && (
+          <div className="mv-hueco">
+            <p className="mv-nota">{mes.facturado.nAnuladas > 0 && `${mes.facturado.nAnuladas} anulada${mes.facturado.nAnuladas === 1 ? '' : 's'} este mes, que no suman. `}
+              {mes.sinFactura.enEfectivo.n > 0 && <>{mes.sinFactura.enEfectivo.n} {mes.sinFactura.enEfectivo.n === 1 ? 'cobro' : 'cobros'} en efectivo sin factura (<CifraPrivada inline>{kpi(mes.sinFactura.enEfectivo.importe)} €</CifraPrivada>). </>}
+              {!faltaNif && fraseVerifactu({ nifEstudioValido: true, pendientesDeSellar: mes.sinFactura.pendientesDeSellar.n, conVerifactu })}</p>
+            {studio && !conVerifactu && <p data-testid="aviso-verifactu-apagado" className="mv-nota mv-hueco">{AVISO_VERIFACTU_APAGADO}</p>}
+          </div>
+        )}
+        <Hoja grande abierta={!!previewFactura} titulo={previewFactura?.numeroCompleto ?? 'Factura'} etiqueta={previewFactura ? `Factura ${previewFactura.numeroCompleto}` : 'Factura'} alCerrar={() => setPreview(null)}>
+          {previewFactura && (
+            <div className="mv-doc">
+              <p className="mv-grande"><strong>{kpi(previewFactura.total)} €</strong><span>{fecha(previewFactura.fechaEmision)}</span></p>
+              <div className="mv-botones">
+                <Boton tono="negro" onClick={() => descargarPDF(previewFactura, previewSocio)}><Download size={18} aria-hidden />Descargar PDF</Boton>
+              </div>
+              <Seccion titulo="Factura" />
+              <Tarjeta>
+                <Renglon texto={conceptoDeFactura(previewFactura)} />
+                <Renglon texto="Base imponible" valor={`${kpi(previewFactura.baseImponible)} €`} />
+                <Renglon texto={`IVA (${previewFactura.tipoIVA} %)`} valor={`${kpi(previewFactura.cuotaIVA)} €`} />
+                <Renglon texto="Total" fuerte valor={`${kpi(previewFactura.total)} €`} />
+              </Tarjeta>
+              <Tarjeta rayas>
+                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
+                <Renglon texto={emisorNombre} nota={[emisorNif, emisorDireccion].filter(Boolean).join(' · ') || 'Emisor'} />
+              </Tarjeta>
+              {previewFactura.verifactuHash && (
+                <Tarjeta dentro etiqueta="Veri*Factu">
+                  <div className="mv-junto">
+                    {urlCotejo(previewFactura) && <div className="mv-qr" dangerouslySetInnerHTML={{ __html: qrSvgMarkup(urlCotejo(previewFactura)!) }} />}
+                    <div>
+                      <b>Sistema de facturación verificable (Veri*Factu)</b>
+                      {urlCotejo(previewFactura) && <p><a className="mv-enlace" href={urlCotejo(previewFactura)!} target="_blank" rel="noopener noreferrer">Comprobar esta factura en la AEAT</a></p>}
+                      {!entornoProduccion && <p className="mv-nota">Entorno de PRUEBAS: pendiente de validación con la AEAT y asesor fiscal.</p>}
+                    </div>
+                  </div>
+                  <p className="mv-nota mv-hueco">Huella: {previewFactura.verifactuHash}</p>
+                </Tarjeta>
+              )}
+              <Boton onClick={() => exportarCSV([previewFactura])}><Download size={18} aria-hidden />Exportar en CSV</Boton>
+            </div>
+          )}
+        </Hoja>
+      </>
+    );
+  }
+
   return (
     <div className="space-y-6">
 
-      {!movil && <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             onClick={() => exportarCSV()}
             title="Un archivo que se abre en Excel o Google Sheets"
@@ -236,31 +341,10 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
             <Download size={14} />
             Exportar CSV
           </button>
-      </div>}
+      </div>
 
       {/* Lo facturado en el mes, en una línea */}
-      {emite && movil && (
-        <div>
-          <div data-pm-tira data-testid="facturado-mes" role="group" aria-label={`Facturado en ${MESES[Number(hoy.slice(5, 7)) - 1]}`}>
-            {[
-              { etiqueta: `Facturado en ${MESES[Number(hoy.slice(5, 7)) - 1]}`, valor: mes.facturado.total },
-              { etiqueta: 'Base', valor: mes.facturado.base },
-              ...mes.facturado.porIva.map(l => ({ etiqueta: `IVA ${l.tipoIva} %`, valor: l.cuota })),
-            ].map(c => (
-              <div key={c.etiqueta}>
-                <span>{c.etiqueta}</span>
-                <b className="tabular-nums"><CifraPrivada inline>{kpi(c.valor)} €</CifraPrivada></b>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2 px-1 text-[13px] text-muted-foreground">
-            {mes.facturado.nFacturas} {mes.facturado.nFacturas === 1 ? 'factura' : 'facturas'}
-            {mes.facturado.nAnuladas > 0 && ` (y ${mes.facturado.nAnuladas} anulada${mes.facturado.nAnuladas === 1 ? '' : 's'}, que no suman)`}
-            {mes.sinFactura.enEfectivo.n > 0 && <> · {mes.sinFactura.enEfectivo.n} {mes.sinFactura.enEfectivo.n === 1 ? 'cobro' : 'cobros'} en efectivo sin factura (<CifraPrivada inline>{kpi(mes.sinFactura.enEfectivo.importe)} €</CifraPrivada>)</>}
-          </p>
-        </div>
-      )}
-      {emite && !movil && (
+      {emite && (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[14px] text-foreground" data-testid="facturado-mes">
           <span>Facturado en {MESES[Number(hoy.slice(5, 7)) - 1]}:</span>
           <span>base <b className="font-semibold tabular-nums"><CifraPrivada inline>{kpi(mes.facturado.base)} €</CifraPrivada></b></span>
@@ -317,7 +401,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div data-pm-buscar className={cn('relative flex-1', movil ? 'min-w-0' : 'min-w-[200px]')}>
+        <div data-pm-buscar className="relative min-w-[200px] flex-1">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
@@ -327,12 +411,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
             className="w-full pl-10 pr-4 py-2.5 text-sm bg-card rounded-xl border border-border focus:outline-none focus:border-foreground placeholder:text-muted-foreground text-foreground transition-colors"
           />
         </div>
-        {movil && (
-          <button type="button" onClick={() => setOpciones(true)} aria-haspopup="dialog" aria-label="Agrupar y exportar" className="pm-redondo">
-            <SlidersHorizontal size={18} aria-hidden />
-          </button>
-        )}
-        {!movil && <div className="flex bg-card border border-border rounded-xl overflow-hidden">
+        <div className="flex bg-card border border-border rounded-xl overflow-hidden">
           {(['mes', 'cliente'] as const).map(opt => (
             <button
               key={opt}
@@ -345,29 +424,14 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               Por {opt === 'mes' ? 'mes' : 'cliente'}
             </button>
           ))}
-        </div>}
+        </div>
       </div>
-      {movil && (
-        <HojaMovil abierta={opciones} titulo="Agrupar y exportar" alCerrar={() => setOpciones(false)}>
-          <div className="pm-ajustes" role="radiogroup" aria-label="Agrupar">
-            {(['mes', 'cliente'] as const).map(opt => (
-              <button key={opt} type="button" role="radio" aria-checked={agrupador === opt} onClick={() => { setAgrupador(opt); setExpanded(new Set()); setOpciones(false); }}>
-                <span>Por {opt}</span>{agrupador === opt && <Check size={18} aria-hidden />}
-              </button>
-            ))}
-          </div>
-          <div className="pm-ajustes mt-4">
-            <button type="button" onClick={() => { exportarCSV(); setOpciones(false); }}><span>Exportar CSV</span><Download size={18} aria-hidden /></button>
-          </div>
-        </HojaMovil>
-      )}
-
       {/* Table grouped */}
-      <div className={movil ? 'pm-lista' : 'bg-card rounded-xl border border-border overflow-hidden'}>
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         {grupos.length === 0 ? (
           <div className="text-center py-16 text-sm text-muted-foreground">No se encontraron facturas.</div>
         ) : grupos.map(grupo => {
-          const isOpen = movil && grupo === grupos[0] ? !expanded.has(grupo.key) : expanded.has(grupo.key);
+          const isOpen = expanded.has(grupo.key);
           return (
             <div key={grupo.key} className="border-b border-border last:border-b-0">
               {/* Group header */}
@@ -377,10 +441,8 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               >
                 <div className="flex min-w-0 items-center gap-3">
                   {isOpen ? <ChevronDown size={14} className="text-muted-foreground" /> : <ChevronRight size={14} className="text-muted-foreground" />}
-                  <span className={movil ? 'grid min-w-0' : 'contents'}>
-                    <span className={movil ? 'truncate text-sm font-bold text-foreground first-letter:uppercase' : 'text-sm font-bold text-foreground capitalize'}>{grupo.label}</span>
-                    <span className="text-xs font-semibold text-muted-foreground">{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</span>
-                  </span>
+                  <span className="text-sm font-bold text-foreground capitalize">{grupo.label}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-4 whitespace-nowrap" onClick={e => e.stopPropagation()}>
                   <button
@@ -400,24 +462,6 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 <div className="lg:hidden divide-y divide-muted border-t border-muted">
                   {grupo.items.map(f => {
                     const socio = socioParaFactura(f.reciboId);
-                    if (movil) return (
-                      <div key={f.id} className="flex items-center gap-1 pr-2" data-testid="fila-factura-movil">
-                        <button type="button" onClick={() => setPreview(f.id)} aria-label={`Ver la factura ${f.numeroCompleto} de ${f.receptorNombre}`} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 text-left active:bg-muted">
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[15px] font-semibold text-foreground">{f.receptorNombre}</span>
-                            <span className="mt-0.5 block text-[12.5px] text-muted-foreground">{f.numeroCompleto} · {fecha(f.fechaEmision)}</span>
-                            <EstadoAeat estado={f.verifactuEstado} csv={f.verifactuCsv} />
-                          </span>
-                          <span className="shrink-0 text-right">
-                            <span className="block whitespace-nowrap text-[15px] font-semibold tabular-nums text-foreground"><CifraPrivada inline>{kpi(f.total)} €</CifraPrivada></span>
-                            <span className="block whitespace-nowrap text-[12px] text-muted-foreground">base <CifraPrivada inline>{kpi(f.baseImponible)} €</CifraPrivada> · {f.tipoIVA} %</span>
-                          </span>
-                        </button>
-                        <button type="button" onClick={() => descargarPDF(f, socio)} aria-label={`PDF de la factura ${f.numeroCompleto}`} className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-muted">
-                          <Download size={18} aria-hidden />
-                        </button>
-                      </div>
-                    );
                     return (
                       <div key={f.id} className="px-4 py-3.5 flex items-start gap-3">
                         <div className="flex-1 min-w-0">
@@ -532,7 +576,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
       {/* Invoice preview modal */}
       {previewFactura && (
         <div
-          className={cn('fixed inset-0 z-50 flex items-center justify-center', !movil && 'p-4')}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
           onClick={() => setPreview(null)}
         >
@@ -542,10 +586,10 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               factura con Veri*Factu la ventana se veía cortada a mitad del QR y
               para descargar el PDF había que adivinar que había que bajar. */}
           <div
-            className={cn('bg-card w-full flex flex-col shadow-2xl overflow-hidden', movil ? 'h-dvh pt-[env(safe-area-inset-top,0px)]' : 'rounded-2xl max-w-lg max-h-[90vh]')}
+            className="bg-card w-full flex flex-col shadow-2xl overflow-hidden rounded-2xl max-w-lg max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={cn('shrink-0 flex items-start justify-between gap-4 border-b border-border', movil ? 'px-4 py-3' : 'px-8 pt-7 pb-5')}>
+            <div className="shrink-0 flex items-start justify-between gap-4 border-b border-border px-8 pt-7 pb-5">
               <div className="min-w-0">
                 <p className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">Factura</p>
                 <p className="text-xl font-mono font-bold text-foreground mt-0.5 truncate">{previewFactura.numeroCompleto}</p>
@@ -553,15 +597,15 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               <button
                 onClick={() => setPreview(null)}
                 aria-label="Cerrar vista previa"
-                className={cn('shrink-0 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors', movil ? 'size-11' : 'w-9 h-9')}
+                className="shrink-0 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors w-9 h-9"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className={cn('flex-1 overflow-y-auto overscroll-contain', movil ? 'px-4 py-4' : 'px-8 py-6')}>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-8 py-6">
 
-              <div className={cn('grid text-sm', movil ? 'grid-cols-1 gap-4 mb-4 break-words' : 'grid-cols-2 gap-6 mb-8')}>
+              <div className="grid text-sm grid-cols-2 gap-6 mb-8">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Emisor</p>
                   <p className="font-bold text-foreground">{emisorNombre}</p>
@@ -656,7 +700,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 Y UNA sola acción principal. Había dos botones de marca idénticos
                 pegados —«Descargar PDF» y «Cerrar»— que a un vistazo se leen como
                 la misma cosa; cerrar ya está en la X de la cabecera y en el fondo. */}
-            <div className={cn('shrink-0 flex gap-3 border-t border-border bg-card', movil ? 'px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]' : 'px-8 py-5')}>
+            <div className="shrink-0 flex gap-3 border-t border-border bg-card px-8 py-5">
               <button
                 onClick={() => exportarCSV([previewFactura])}
                 className="flex items-center justify-center gap-2 px-4 h-11 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:bg-muted transition-colors"

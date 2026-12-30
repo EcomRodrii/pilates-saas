@@ -8,6 +8,8 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ChevronDown, Copy, MoreHorizontal, Pencil, CirclePlus, UserRound, X } from 'lucide-react';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useStudio } from '@/lib/studio-context';
 import { cn, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { fechaCorta } from '@/lib/clientas/textos';
@@ -309,6 +311,37 @@ export interface LateralFichaProps {
 }
 
 export function LateralFicha({ contacto, grupos, onGrupos, facturacion, etiquetas, onAnadirEtiqueta, onQuitarEtiqueta, notas, extra, onCopiado }: LateralFichaProps) {
+  const movil = usePanelMovil();
+  if (movil) return (
+    <>
+      <Tarjeta rayas>
+        {contacto.email
+          ? <Renglon texto={contacto.email} nota="Tocar para copiar" flecha={false} derecha={<Copy size={17} aria-hidden />} alPulsar={() => { void navigator.clipboard.writeText(contacto.email!).then(() => onCopiado('Correo copiado'), () => onCopiado('No se ha podido copiar', { variant: 'error' })); }} />
+          : <Renglon texto="No tiene correo electrónico" />}
+        <Renglon texto={contacto.telefono ?? 'No tiene teléfono'} />
+        {facturacion && <Renglon texto={`NIF: ${facturacion.nif || 'no proporcionado'}`} derecha={facturacion.onEditar && <Pencil size={17} aria-label="Editar los datos de facturación" />} flecha={false} alPulsar={facturacion.onEditar ?? undefined} />}
+        {extra.map(x => <Renglon key={x.etiqueta} texto={x.etiqueta} valor={x.valor} />)}
+      </Tarjeta>
+      {contacto.lineas.map((l, i) => <p key={i} className="mv-texto-largo">{l}</p>)}
+      <Seccion titulo="Grupos" />
+        <Tarjeta rayas>{grupos.length === 0 ? <Renglon texto="No tiene ninguna plaza fija" alPulsar={onGrupos} /> : grupos.map(g => <Renglon key={g.id} texto={g.texto} alPulsar={onGrupos} />)}</Tarjeta>
+      <Seccion titulo="Etiquetas" />
+        <Tarjeta rayas>
+          {etiquetas.length === 0 && <Renglon texto="Sin etiquetas" />}
+          {etiquetas.map(e => <Renglon key={e.nombre} texto={e.nombre} derecha={onQuitarEtiqueta && <button type="button" className="mv-mas" aria-label={`Quitar la etiqueta ${e.nombre}`} onClick={() => onQuitarEtiqueta(e.nombre)}><X size={18} aria-hidden /></button>} />)}
+          {onAnadirEtiqueta && <Renglon Icono={CirclePlus} texto="Añadir etiqueta" alPulsar={onAnadirEtiqueta} />}
+        </Tarjeta>
+      {notas && (
+        <>
+        <Seccion titulo="Notas" />
+          <Tarjeta rayas>
+            {notas.lista.slice(0, 3).map(n => <Renglon key={n.id} texto={<span className="mv-nota">{n.texto}</span>} />)}
+            <Renglon Icono={Pencil} texto={notas.lista.length === 0 ? 'Escribir una nota' : 'Ver y editar las notas'} alPulsar={notas.onEditar} />
+          </Tarjeta>
+        </>
+      )}
+    </>
+  );
   return (
     <div className={cn(tarjetaCl, 'px-4 py-4 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none')}>
       <SeccionLateral

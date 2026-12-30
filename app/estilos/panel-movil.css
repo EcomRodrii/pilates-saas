@@ -182,7 +182,7 @@
 
     /* ── Menús de cristal ───────────────────────────────────────────────────── */
 
-    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']) {
+    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) {
       padding: 0.5rem 0 !important;
       border: 0 !important;
       border-radius: 1.75rem !important;
@@ -192,7 +192,7 @@
       backdrop-filter: blur(26px) saturate(190%) !important;
       transform-origin: top !important;
     }
-    .panel-app[data-panel-movil] [role='menu'] [role='menuitem'] {
+    .panel-app[data-panel-movil] [role='menu']:not(.mv *) [role='menuitem'] {
       min-height: 2.875rem !important;
       padding: 0.625rem 1.25rem !important;
       gap: 0.75rem !important;
@@ -202,7 +202,7 @@
       font-weight: var(--pn-peso-medio) !important;
       transform: none !important;
     }
-    .panel-app[data-panel-movil] [role='menu'] [role='menuitem'] > svg { width: 1.25rem !important; height: 1.25rem !important; }
+    .panel-app[data-panel-movil] [role='menu']:not(.mv *) [role='menuitem'] > svg { width: 1.25rem !important; height: 1.25rem !important; }
 
     /* ── Filtros ────────────────────────────────────────────────────────────── */
 
@@ -479,18 +479,18 @@
     .panel-app[data-panel-movil] .pm-hoja-cuerpo { overflow-y: auto !important; overscroll-behavior: contain !important; padding: 0.25rem 1rem 1rem !important; }
     .panel-app[data-panel-movil] .pm-hoja-pie { padding: 0.5rem 1rem calc(env(safe-area-inset-bottom, 0px) + 0.875rem) !important; }
     .panel-app[data-panel-movil] .pm-boton { display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; min-height: 3rem !important; border: 0 !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; font-size: 1rem !important; font-weight: var(--pn-peso-titulo) !important; }
-    /* Un formulario corto (nuevo cobro) sube desde abajo, como las demás hojas. */
-    .panel-app[data-panel-movil] [data-slot='dialog-content'][data-pm-hoja] {
-      top: auto !important;
-      bottom: 0 !important;
-      left: 0 !important;
-      translate: none !important;
-      width: 100% !important;
-      max-width: none !important;
-      max-height: 92dvh !important;
-      padding: 1.25rem 1rem calc(env(safe-area-inset-bottom, 0px) + 1rem) !important;
-      border-radius: 2rem 2rem 0 0 !important;
+    /* Todos los diálogos suben desde abajo, en su hoja; el velo oscurece y no desenfoca. */
+    .panel-app[data-panel-movil] .panel-velo { background: rgb(0 0 0 / 0.24) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] {
+      top: auto !important; bottom: 6px !important; left: 6px !important; translate: none !important; transform-origin: bottom !important;
+      width: calc(100% - 12px) !important; max-width: none !important; max-height: calc(100dvh - max(16px, env(safe-area-inset-top, 0px)) - 12px) !important;
+      padding: 1.5rem 1.125rem calc(max(14px, env(safe-area-inset-bottom, 0px)) + 4px) !important;
+      border: 0 !important; border-radius: 42px !important; background: var(--pn-superficie) !important; box-shadow: 0 -10px 50px rgb(0 0 0 / 0.17) !important; font-size: 1rem !important; scrollbar-width: none !important;
     }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] [data-slot='dialog-title'] { font-size: 1.0625rem !important; font-weight: 550 !important; padding-right: 3rem !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] > [data-slot='dialog-close'] { top: 1rem !important; right: 1rem !important; width: 2.75rem !important; height: 2.75rem !important; border-radius: 50% !important; background: var(--pm-gris) !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'][data-pm-hoja] { border-radius: 38px 38px 0 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-title'] { padding: 0 !important; }
     .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-header'] { align-items: center !important; min-height: 2.25rem !important; justify-content: center !important; }
     .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-close'] { top: 1rem !important; right: 1rem !important; width: 2.75rem !important; height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pm-gris) !important; }
     .panel-app[data-panel-movil] [data-pm-hoja] :is(input:not([type='checkbox'], [type='radio']), select, textarea) { min-height: 3rem !important; border-radius: 0.875rem !important; font-size: 1rem !important; }
@@ -529,7 +529,7 @@
   }
 
   @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
-    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']) { transition: opacity var(--pn-dur-150) var(--pn-ease), scale var(--pn-dur-200) var(--pn-ease-out) !important; }
-    @starting-style { .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']) { opacity: 0 !important; scale: 0.94 !important; } }
+    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { transition: opacity var(--pn-dur-150) var(--pn-ease), scale var(--pn-dur-200) var(--pn-ease-out) !important; }
+    @starting-style { .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { opacity: 0 !important; scale: 0.94 !important; } }
   }
 }

@@ -47,13 +47,14 @@ import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
+import type { Recibo } from '@/lib/types';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { normalizarEmail, motivoLegible } from '@/lib/emails/rebotes';
 import {
-  ArrowLeft, ChevronLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
+  ArrowLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
   AlertTriangle, Plus, Tag, Pause, Play, X, Clock, Megaphone,
   Send, CheckCircle2, Filter, ShieldCheck, FileSignature,
   Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
@@ -95,7 +96,8 @@ import type { AccionMenu } from '@/components/ui/menu-acciones';
 import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
 import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
-import { BarraFichaMovil, FichaMovil, VolverFicha, botonAtrasFicha } from '@/components/clientas/ficha/ficha-movil';
+import { Chips } from '@/components/movil/piezas';
+import { BarraFichaMovil, FichaMovil } from '@/components/clientas/ficha/ficha-movil';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
@@ -1475,6 +1477,106 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     </>
   );
 
+  // El estado y las acciones de un recibo: los mismos en la tabla y en las filas del teléfono.
+  const estadoDeRecibo = (r: Recibo) => {
+    // Una devolución en vuelo manda sobre el estado del recibo:
+    // mientras Stripe no confirma, el recibo sigue diciendo
+    // "Cobrado" y eso es justo lo que confundía.
+    const dev = estadoReembolso({
+      estado: r.estado,
+      // `enviadas` (este render) gana a la marca de fallo: acaba de
+      // reintentarse y vuelve a estar "devolviendo…".
+      reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
+      fechaDevolucion: r.fechaDevolucion,
+      reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
+      importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
+      stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
+      metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
+    }, ahoraDev);
+    if (dev && dev.fase !== 'DEVUELTA') {
+      return (
+        <span
+          title={dev.detalle}
+          className={cn('text-xs font-bold px-2.5 py-1 rounded-full',
+            // FALLIDA es un fallo de dinero (la clienta NO cobró la
+            // devolución) — nunca en el azul informativo.
+            dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
+              : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-info/10 text-info')}
+        >
+          {dev.etiqueta}
+        </span>
+      );
+    }
+    return (
+      <span title={dev?.detalle} className={cn('text-xs font-bold px-2.5 py-1 rounded-full', BADGE_RECIBO[r.estado])}>
+        {LABEL_RECIBO[r.estado]}
+      </span>
+    );
+  };
+  const accionesDeRecibo = (r: Recibo) => (
+    <>
+      {r.estado === 'PENDIENTE' && (
+        <BotonCobrarConMetodo
+          detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
+          onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+            // La renovación completándose sola es un aviso, no un fallo: en verde.
+            (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
+          })}
+          className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
+        />
+      )}
+      {/* Eliminar: solo lo que aún no es dinero (sin cobro, sin factura). La cerradura es la RPC. */}
+      {puedeCobrar && puedeEliminarRecibo(r, { tieneFactura: facturas.some(f => f.reciboId === r.id) }).ok && (
+        <button
+          type="button"
+          data-testid="eliminar-recibo-ficha"
+          onClick={() => accionesRecibo.ejecutar('ELIMINAR', r)}
+          disabled={accionesRecibo.enVuelo(r.id)}
+          className="ml-1.5 text-xs font-bold px-2.5 py-1 rounded-lg text-destructive bg-destructive/10 hover:bg-destructive/15 transition-colors disabled:opacity-50"
+        >
+          Eliminar
+        </button>
+      )}
+      {/* Devolver: mismo gate de rol que cobrar (`puedeMoverDinero`).
+          El componente se calla solo si la política del estudio está
+          apagada o el recibo no es de los que se devuelven. */}
+      {puedeCobrar && (
+        <BotonDevolverRecibo
+          recibo={{
+            id: r.id,
+            estado: r.estado,
+            importe: r.importe,
+            fechaCobro: r.fechaCobro,
+            sesionesAlEntregar: r.entregaSesionesDespues ?? null,
+            sesionesRestantesHoy: r.suscripcionId
+              ? (suscripciones.find(s => s.id === r.suscripcionId)?.sesionesRestantes ?? null)
+              : null,
+          }}
+          politica={politicaReembolso}
+          onHecho={setToast}
+          yaEnviada={enviadas.has(r.id) || (!!r.reembolsoSolicitadoEn && !r.reembolsoFallidoEn)}
+          bypassPolitica={!!r.reembolsoFallidoEn && !!r.reembolsoStripeId}
+          onEnviada={() => setEnviadas(prev => new Set(prev).add(r.id))}
+        />
+      )}
+      {/* Rectificativa (#769, Fase A): solo si se le DEVOLVIÓ el
+          dinero (todo, o parte de un cobro), con factura sellada —
+          el mismo criterio que el cierre. Lo que devolvió el BANCO
+          no: la venta sigue en pie y la clienta lo sigue debiendo. */}
+      {puedeCobrar && (situacionRecibo(r) === 'REEMBOLSADO'
+        || (r.estado === 'COBRADO' && (r.importeDevuelto ?? 0) > 0)) && (() => {
+        const facturaDelRecibo = facturas.find(f => f.reciboId === r.id);
+        if (!facturaDelRecibo) return null;
+        return (
+          <div className="mt-1.5">
+            <BotonRectificarFactura factura={facturaDelRecibo} facturas={facturas} onHecho={setToast} />
+          </div>
+        );
+      })()}
+    </>
+  );
+
   const resumenNuevo = (
     // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
     <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
@@ -1527,12 +1629,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
         {fichaMovil && (
           <BarraFichaMovil
-            titulo={activeTab === 'resumen' ? undefined : seccionesMovil.find(x => x.id === activeTab)?.nombre}
+            titulo={activeTab === 'resumen' ? nombreCompleto : seccionesMovil.find(x => x.id === activeTab)?.nombre ?? nombreCompleto}
             sub={activeTab === 'resumen' ? undefined : nombreCompleto}
             grupos={activeTab === 'resumen' ? gruposMovil : []}
-            volver={activeTab === 'resumen'
-              ? <Link href="/clientas" onClick={volverALista} aria-label="Volver a clientes" data-slot="page-header-back" className={botonAtrasFicha}><ChevronLeft size={22} aria-hidden /></Link>
-              : <VolverFicha etiqueta="Volver a su ficha" alPulsar={() => setActiveTab('resumen')} />}
+            volver={activeTab === 'resumen' ? (e => { volverALista(e); if (!e.defaultPrevented) router.push('/clientas'); }) : () => setActiveTab('resumen')}
           />
         )}
         {panelNuevo && !fichaMovil && (
@@ -1660,7 +1760,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   <ProfileAvatar avatarId={socio.avatar} nombre={socio.nombre} apellidos={socio.apellidos} size="lg" />
                 </button>
               }
-              nombre={nombreCompleto}
               pastillas={pastillasMovil}
               contactoLinea={[socio.telefono ? telefonoLegible(socio.telefono) : null, socio.email || null].filter(Boolean).join(' · ') || null}
               principal={principalMovil}
@@ -2102,6 +2201,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   {/* Filter row */}
+                  {fichaMovil ? (
+                    <div className="mv">
+                      <Chips
+                        etiqueta="Reservas" activo={reservaFilter} alElegir={f => { setReservaFilter(f as typeof reservaFilter); setReservasPage(20); }}
+                        chips={(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => ({ id: f, texto: f.charAt(0).toUpperCase() + f.slice(1), n: f === reservaFilter ? filteredReservas.length : undefined }))}
+                      />
+                    </div>
+                  ) : (
                   <div className="flex flex-wrap items-center gap-2 mb-4">
                     <Filter size={14} className="text-muted-foreground" />
                     {(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => (
@@ -2120,6 +2227,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {filteredReservas.length} reservas
                     </span>
                   </div>
+                  )}
 
                   {/* Table */}
                   {filteredReservas.length === 0 ? (
@@ -2128,6 +2236,23 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
+                      {fichaMovil ? (
+                        <div className="mv" role="list" aria-label="Reservas">
+                          {filteredReservas.slice(0, reservasPage).map(r => {
+                            const info = getReservaInfo(r);
+                            const badge = badgeReserva(r);
+                            return (
+                              <div key={r.id} role="listitem" className="mv-recibo">
+                                <div className="mv-linea">
+                                  <b><i className="mv-punto" style={{ background: info.color }} aria-hidden />{info.label}</b>
+                                  <span className="mv-sello" style={{ backgroundColor: badge.bg, color: badge.text }}>{badge.label}</span>
+                                </div>
+                                <span className="mv-datos">{[`${info.date} ${info.time}`, info.instructor, info.sala].filter(x => x && x !== '—').map(x => <span key={x}>{x}</span>)}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2171,6 +2296,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
+                      )}
                       {filteredReservas.length > reservasPage && (
                         <button
                           onClick={() => setReservasPage(p => p + 20)}
@@ -2373,6 +2499,17 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
+                      {fichaMovil ? (
+                        <div className="mv" role="list" aria-label="Recibos">
+                          {misRecibos.map(r => (
+                            <div key={r.id} role="listitem" className="mv-recibo">
+                              <div className="mv-linea"><b>{r.concepto}</b><b className="mv-importe">{formatEuro(r.importe)}</b></div>
+                              <div className="mv-linea"><span className="mv-gris">{fecha(r.fechaVencimiento)}</span>{estadoDeRecibo(r)}</div>
+                              <div className="mv-encima mv-recibo-acciones">{accionesDeRecibo(r)}</div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2386,41 +2523,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </thead>
                           <tbody className="divide-y divide-muted">
                             {misRecibos.map(r => {
-                              const etiquetaEstado = (() => {
-                                    // Una devolución en vuelo manda sobre el estado del recibo:
-                                    // mientras Stripe no confirma, el recibo sigue diciendo
-                                    // "Cobrado" y eso es justo lo que confundía.
-                                    const dev = estadoReembolso({
-                                      estado: r.estado,
-                                      // `enviadas` (este render) gana a la marca de fallo: acaba de
-                                      // reintentarse y vuelve a estar "devolviendo…".
-                                      reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
-                                      fechaDevolucion: r.fechaDevolucion,
-                                      reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
-                                      importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
-                                      stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
-                                      metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
-                                    }, ahoraDev);
-                                    if (dev && dev.fase !== 'DEVUELTA') {
-                                      return (
-                                        <span
-                                          title={dev.detalle}
-                                          className={cn('text-xs font-bold px-2.5 py-1 rounded-full',
-                                            // FALLIDA es un fallo de dinero (la clienta NO cobró la
-                                            // devolución) — nunca en el azul informativo.
-                                            dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
-                                              : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-info/10 text-info')}
-                                        >
-                                          {dev.etiqueta}
-                                        </span>
-                                      );
-                                    }
-                                    return (
-                                      <span title={dev?.detalle} className={cn('text-xs font-bold px-2.5 py-1 rounded-full', BADGE_RECIBO[r.estado])}>
-                                        {LABEL_RECIBO[r.estado]}
-                                      </span>
-                                    );
-                                  })();
+                              const etiquetaEstado = estadoDeRecibo(r);
                               return (
                               <tr key={r.id} className="hover:bg-muted transition-colors">
                                 <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
@@ -2440,65 +2543,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                   {etiquetaEstado}
                                 </td>
                                 <td className="px-4 py-3 text-right">
-                                  {r.estado === 'PENDIENTE' && (
-                                    <BotonCobrarConMetodo
-                                      detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
-                                      onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                                        // La renovación completándose sola es un aviso, no un fallo: en verde.
-                                        (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
-                                      })}
-                                      className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
-                                      style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
-                                    />
-                                  )}
-                                  {/* Eliminar: solo lo que aún no es dinero (sin cobro, sin factura). La cerradura es la RPC. */}
-                                  {puedeCobrar && puedeEliminarRecibo(r, { tieneFactura: facturas.some(f => f.reciboId === r.id) }).ok && (
-                                    <button
-                                      type="button"
-                                      data-testid="eliminar-recibo-ficha"
-                                      onClick={() => accionesRecibo.ejecutar('ELIMINAR', r)}
-                                      disabled={accionesRecibo.enVuelo(r.id)}
-                                      className="ml-1.5 text-xs font-bold px-2.5 py-1 rounded-lg text-destructive bg-destructive/10 hover:bg-destructive/15 transition-colors disabled:opacity-50"
-                                    >
-                                      Eliminar
-                                    </button>
-                                  )}
-                                  {/* Devolver: mismo gate de rol que cobrar (`puedeMoverDinero`).
-                                      El componente se calla solo si la política del estudio está
-                                      apagada o el recibo no es de los que se devuelven. */}
-                                  {puedeCobrar && (
-                                    <BotonDevolverRecibo
-                                      recibo={{
-                                        id: r.id,
-                                        estado: r.estado,
-                                        importe: r.importe,
-                                        fechaCobro: r.fechaCobro,
-                                        sesionesAlEntregar: r.entregaSesionesDespues ?? null,
-                                        sesionesRestantesHoy: r.suscripcionId
-                                          ? (suscripciones.find(s => s.id === r.suscripcionId)?.sesionesRestantes ?? null)
-                                          : null,
-                                      }}
-                                      politica={politicaReembolso}
-                                      onHecho={setToast}
-                                      yaEnviada={enviadas.has(r.id) || (!!r.reembolsoSolicitadoEn && !r.reembolsoFallidoEn)}
-                                      bypassPolitica={!!r.reembolsoFallidoEn && !!r.reembolsoStripeId}
-                                      onEnviada={() => setEnviadas(prev => new Set(prev).add(r.id))}
-                                    />
-                                  )}
-                                  {/* Rectificativa (#769, Fase A): solo si se le DEVOLVIÓ el
-                                      dinero (todo, o parte de un cobro), con factura sellada —
-                                      el mismo criterio que el cierre. Lo que devolvió el BANCO
-                                      no: la venta sigue en pie y la clienta lo sigue debiendo. */}
-                                  {puedeCobrar && (situacionRecibo(r) === 'REEMBOLSADO'
-                                    || (r.estado === 'COBRADO' && (r.importeDevuelto ?? 0) > 0)) && (() => {
-                                    const facturaDelRecibo = facturas.find(f => f.reciboId === r.id);
-                                    if (!facturaDelRecibo) return null;
-                                    return (
-                                      <div className="mt-1.5">
-                                        <BotonRectificarFactura factura={facturaDelRecibo} facturas={facturas} onHecho={setToast} />
-                                      </div>
-                                    );
-                                  })()}
+                                  {accionesDeRecibo(r)}
                                 </td>
                               </tr>
                               );
@@ -2506,6 +2551,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
+                      )}
                       {/* El estado de una devolución, en texto y no solo en un
                           tooltip: el panel se usa en el iPad del mostrador, donde
                           pasar el ratón por encima no existe. */}
@@ -2551,6 +2597,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                         Pagos históricos (importados)
                       </p>
+                      {fichaMovil ? (
+                        <div className="mv">
+                          {pagosHistoricos.map(p => (
+                            <div key={p.id} className="mv-recibo">
+                              <div className="mv-linea"><b>{p.concepto ?? '—'}</b><b className="mv-importe">{formatEuro(p.importe)}</b></div>
+                              <span className="mv-gris">{fecha(p.fecha)} · {p.medioPago ?? '—'}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
                       <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
@@ -2573,6 +2629,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </tbody>
                         </table>
                       </div>
+                      )}
                       <p className="text-[11px] text-muted-foreground mt-2">
                         Importados de la plataforma anterior: no son recibos de Tentare y no entran en el cierre fiscal.
                       </p>
