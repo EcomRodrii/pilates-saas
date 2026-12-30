@@ -1,6 +1,7 @@
 -- Deshace, juntas, las cuatro migraciones de «Aprobar cada reserva a mano»: 20261230093000, …093100, …093200 y …093300. Las ocho funciones
--- vuelven a su texto EXACTO de antes y la nueva desaparece. O todo o nada: es una sola orden, y si alguna no queda idéntica (porque otra
--- migración posterior la haya cambiado), se para y no deshace nada. También vale si solo se llegó a aplicar alguna. NO es una migración del repo.
+-- vuelven a su texto de antes, con los comentarios que tuvieran, y la nueva desaparece. O todo o nada: es una sola orden, y si alguna no
+-- queda como estaba (porque otra migración posterior la haya cambiado) u otra función usa la nueva, se para y no deshace nada. También
+-- vale si solo se llegó a aplicar alguna, o si se guardaron sin sus comentarios. NO es una migración del repo.
 --
 -- No toca ninguna fila: reservas, puestos en la cola, ofertas y pagos se quedan como estén. Lo que vuelve es el comportamiento:
 --   · Donde se aprueba a mano, al liberarse una plaza la primera de la espera sube otra vez SOLA, también sin haber pagado si no hay nada
@@ -8,19 +9,20 @@
 --   · Aprobar una pendiente puede confirmar encima de una plaza ofrecida, y «Ofrecer plaza» puede ofrecerla dos veces.
 --   · Una reserva pagada que se aprueba sin plaza vuelve a esperar por orden de llegada. Su pago no cambia.
 --
--- ORDEN: 1) `estado.sql`, para saber por dónde va y cuántas clases tienen gente esperando; 2) esto; 3) `estado.sql`: NINGUNA APLICADA;
--- 4) revertir el código, cuyos textos prometen lo que hacían las migraciones (funciona sin ellas: el aviso de plazas por dar no sale).
--- Después, las cuatro se pueden volver a aplicar.
+-- ORDEN: 1) `estado.sql`, para saber por dónde va y cuántas clases tienen gente esperando; 2) esto; 3) `estado.sql`: NINGUNA APLICADA, y
+-- los mismos md5 que antes de aplicarlas; 4) revertir el código, cuyos textos prometen lo que hacían las migraciones (funciona sin ellas:
+-- el aviso de plazas por dar no sale). El registro de migraciones las seguirá dando por aplicadas: para ponerlas otra vez, a mano.
 set lock_timeout = '5s';
 
 do $rev$
 declare
   c record;
   v_def text;
+  v_ahora text;
   v_desde int;
   v_mal text;
 begin
-  -- Del último cambio al primero. El que no esté, no estaba aplicado.
+  -- Del último cambio al primero. El que no esté, no estaba aplicado. Se busca con sus comentarios y, si no, sin ellos.
   for c in
     select * from (values
       (1, 'public.resolver_reserva_pendiente(text,text,boolean)',
@@ -87,33 +89,45 @@ $x$from public.promocionar_siguiente_espera($x$)
     ) as t(n, firma, ahora, antes) order by t.n
   loop
     v_def := pg_get_functiondef(c.firma::regprocedure);
-    if strpos(v_def, c.ahora) > 0 then
-      execute replace(v_def, c.ahora, c.antes);
-    end if;
+    foreach v_ahora in array array[c.ahora, regexp_replace(c.ahora, '^[ \t]*--[^\n]*\n', '', 'gn')] loop
+      if strpos(v_def, v_ahora) > 0 then
+        execute replace(v_def, v_ahora, c.antes);
+        exit;
+      end if;
+    end loop;
   end loop;
 
-  -- El recuento de plazas por dar es un bloque entero: desde su comentario hasta el final de la función.
+  -- El recuento de plazas por dar es un bloque entero: desde su primera línea hasta el final de la función.
   v_def := pg_get_functiondef('public.estado_estudio_conteos(text,uuid,timestamptz,text[],text[],text[],integer)'::regprocedure);
-  v_desde := strpos(v_def, E'\n  -- Clases con plaza libre y gente en espera donde se aprueba a mano: la plaza la da el estudio (20261230093100).\n');
+  v_desde := coalesce(
+    nullif(strpos(v_def, E'\n  -- Clases con plaza libre y gente en espera donde se aprueba a mano: la plaza la da el estudio (20261230093100).\n'), 0),
+    strpos(v_def, E'\n  if ''plazasPorDar'' = any(p_fuentes) then\n'));
   if v_desde > 0 then
     execute left(v_def, v_desde - 1) || substr(v_def, strpos(v_def, E'\n  return v_res;\n'));
   end if;
 
+  -- La base no sabe qué funciones llaman a otra: si queda alguna que use la nueva, borrarla la rompería al ejecutarse.
+  select string_agg(p.oid::regprocedure::text, ', ') into v_mal
+    from pg_proc p
+   where p.prosrc like '%promocionar\_espera\_automatica(%' and p.oid is distinct from to_regprocedure('public.promocionar_espera_automatica(text,text,integer)')::oid;
+  if v_mal is not null then
+    raise exception 'LA_USA_OTRA_FUNCION: %', v_mal;
+  end if;
   drop function if exists public.promocionar_espera_automatica(text,text,integer);
 
-  -- Idénticas a como estaban, o no se deshace nada.
+  -- Como estaban (las huellas de `estado.sql`), o no se deshace nada.
   select string_agg(t.firma, ', ') into v_mal
     from (values
-      ('public.cancelar_reserva_plaza(text,text,text,boolean)', 'c4a4979c35579c230df5611e323973c1'),
-      ('public.expirar_oferta_lista_espera(text,text)', '04a708ab4a1534f98250217ac409a07e'),
-      ('public.promocionar_espera_de_sesion(text,text)', 'f5706a3e9777b6734e55c44e2d249083'),
-      ('public.revertir_compra_de_clase(text,text)', '68f55c27de3323118c7d1934ce548294'),
-      ('public.estado_estudio_conteos(text,uuid,timestamptz,text[],text[],text[],integer)', '2395be34c1cfbb8581b9abc252e8dae2'),
-      ('public.promocionar_siguiente_espera(text,text,integer)', 'cfc5a7bdfca536de6d3be6d37a28741f'),
-      ('public.resolver_reserva_pendiente(text,text,boolean)', 'd299ce9f5a0308760692deb96adfb082'),
-      ('public.renumerar_lista_espera(text)', 'f261328a0d666adb80ba1ffa28e0331d')
+      ('public.cancelar_reserva_plaza(text,text,text,boolean)', 'e9e9522496abbb472bb2ef9d992c08ec'),
+      ('public.expirar_oferta_lista_espera(text,text)', '939e6a82ab45cbc503ed74058a3bb432'),
+      ('public.promocionar_espera_de_sesion(text,text)', '9f35ee45d5528bc0756e5eea499197a1'),
+      ('public.revertir_compra_de_clase(text,text)', '3d71080f76e8f748555fa048edbe0019'),
+      ('public.estado_estudio_conteos(text,uuid,timestamptz,text[],text[],text[],integer)', 'df978375109412d39d2e0df7d797e098'),
+      ('public.promocionar_siguiente_espera(text,text,integer)', 'ba415b0b6553b24fc396c0c24ea1b931'),
+      ('public.resolver_reserva_pendiente(text,text,boolean)', '6e8a101ea286ffeecefd0531afb345de'),
+      ('public.renumerar_lista_espera(text)', '4a951781b0b9fc503bf137a8ae9a2fac')
     ) as t(firma, huella)
-   where md5(pg_get_functiondef(t.firma::regprocedure)) <> t.huella;
+   where md5(btrim(regexp_replace(regexp_replace(pg_get_functiondef(t.firma::regprocedure), '--[^\n]*', '', 'g'), '\s+', ' ', 'g'))) <> t.huella;
   if v_mal is not null then
     raise exception 'REVERSION_NO_EXACTA: %', v_mal;
   end if;

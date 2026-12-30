@@ -239,7 +239,37 @@ for (const caso of [
       assert.equal(await confirmadas(), 2);
     });
   });
+
+  // La última plaza, con quien la tiene ofrecida aceptándola y otra persona reservándola en el mismo instante.
+  for (const primero of ['acepta', 'reserva']) {
+    test(`aceptar la oferta y reservar a la vez, ${caso.nombre}: ${primero} antes`, async () => {
+      await montarDos(async (e, confirmadas) => {
+        const directa = await quienReserva(e, caso.aMano);
+        assert.equal((await e.ofrecer(30)).oferta_socio_id, e.socias.una);
+        const aceptarPor = async (c: typeof db) => (await c`select * from public.aceptar_oferta_lista_espera(${e.studioId}, ${e.r.una}, ${e.socias.una})`)[0].estado as string;
+        const { uno, dos } = primero === 'acepta' ? await aLaVez(aceptarPor, directa.por) : await aLaVez(directa.por, aceptarPor);
+        assert.equal(dos.error, null);
+        const [oferta, reserva] = primero === 'acepta' ? [uno, dos.valor] : [dos.valor, uno];
+        // Quien acepta primero se la queda siempre; si llega antes la reserva, depende de si la ofrecida está protegida.
+        assert.equal(oferta, primero === 'acepta' ? 'CONFIRMADA' : caso.aceptar);
+        assert.equal(reserva, caso.aMano ? 'PENDIENTE_APROBACION' : primero === 'acepta' ? 'LISTA_ESPERA' : caso.trasLaOferta);
+        assert.equal(await directa.saldo(), reserva === 'CONFIRMADA' ? 1 : 2);
+        assert.equal(await confirmadas(), 2);
+      });
+    });
+  }
 }
+
+test('una oferta ya caducada que nadie ha retirado aún no guarda la plaza: la toma quien reserva, y aceptarla llega tarde', async () => {
+  await con({ estudio: false, plazo: 30 }, async (e) => {
+    await e.ajustar({ lista_espera_reserva_plaza_ofrecida: true });
+    assert.equal((await e.liberar()).oferta_socio_id, e.socias.una);
+    const { error } = await admin.from('reservas').update({ oferta_expira_en: haceMin(1) }).eq('id', e.r.una);
+    assert.ok(!error, error?.message);
+    assert.equal(await (await quienReserva(e)).por(db), 'CONFIRMADA');
+    await assert.rejects(e.aceptar(e.r.una, e.socias.una), /OFERTA_CADUCADA/);
+  });
+});
 
 for (const plazo of [0, 30]) {
   test(`aprobando a mano (plazo ${plazo}): se libera la plaza y quien espera sigue esperando, hasta que el estudio la ofrece`, async () => {
