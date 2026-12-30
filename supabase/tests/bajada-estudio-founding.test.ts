@@ -8,12 +8,15 @@ import assert from 'node:assert/strict';
 import https from 'node:https';
 import Stripe from 'stripe';
 import { NextRequest } from 'next/server';
-import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+import {
+  clienteAdminLocal, crearInstructora, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
 import { entitlementsDe } from '../../lib/billing/entitlements.ts';
 
 const SECRETO = 'whsec_prueba_local';
 Object.assign(process.env, {
   NEXT_PUBLIC_SUPABASE_URL: process.env.SUPABASE_LOCAL_URL,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.SUPABASE_LOCAL_ANON_KEY,
   SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY,
   STRIPE_SECRET_KEY: 'sk_test_sin_red',
   STRIPE_BILLING_WEBHOOK_SECRET: SECRETO,
@@ -37,7 +40,11 @@ parchear(molde.subscriptions, {
   search: vacio,
   update: async () => { escriturasEnStripe++; },
 });
-parchear(molde.subscriptionItems, { del: async () => { escriturasEnStripe++; } });
+const lineasCreadas: string[] = [];
+parchear(molde.subscriptionItems, {
+  del: async () => { escriturasEnStripe++; },
+  create: async (p: { price: string }) => { escriturasEnStripe++; lineasCreadas.push(p.price); return {}; },
+});
 parchear(molde.customers, { search: vacio });
 // Cualquier otra llamada a Stripe que no esté arriba no sale a la red: falla.
 const peticionReal = https.request;
@@ -65,7 +72,7 @@ async function estudioEnEstudio(regimenAddons: boolean) {
     regimen_addons: regimenAddons, addons: [],
   }).eq('id', f.studioId);
   assert.ok(!error, error?.message);
-  return { id: f.studioId, sub };
+  return { id: f.studioId, sub, f };
 }
 
 /** Deja la suscripción en Stripe como la dejaría soporte y entrega el aviso, firmado. */
@@ -153,4 +160,41 @@ test('I-079: tras la bajada, una renovación impagada conserva plan y funciones;
   await avisar(e, { precios: ['price_prueba_founding'], estado: 'canceled' }, { tipo: 'customer.subscription.deleted' });
   const baja = await leer(e.id);
   assert.deepEqual([baja.plan, baja.subscription_status], ['BASE', 'canceled']);
+});
+
+test('I-079: solo la propietaria toca la suscripción; el complemento se rechaza en Estudio y se puede pedir tras la bajada', async () => {
+  const addons = await import('../../app/api/billing/addons/route.ts');
+  const cambiarPlan = await import('../../app/api/billing/cambiar-plan/route.ts');
+  const miSuscripcion = await import('../../app/api/billing/mi-suscripcion/route.ts');
+  const e = await estudioEnEstudio(true);
+  const token = async (c: StudioFixture['comoPropietaria']) => (await c.auth.getSession()).data.session!.access_token;
+  const peticion = (tk: string | null, cuerpo?: unknown) => new NextRequest('http://localhost/api/billing', {
+    method: cuerpo === undefined ? 'GET' : 'POST',
+    headers: { ...(tk ? { Authorization: `Bearer ${tk}` } : {}), 'Content-Type': 'application/json' },
+    ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
+  });
+  const activarIa = (tk: string | null) => addons.POST(peticion(tk, { addon: 'ia', activar: true }));
+  const bajarPorElPanel = (tk: string | null) => cambiarPlan.POST(peticion(tk, { plan: 'BASE' }));
+
+  for (const rol of ['INSTRUCTOR', 'RECEPCION', 'MANAGER'] as const) {
+    const tk = await token((await crearInstructora(admin, e.id, rol)).comoInstructora);
+    assert.deepEqual(
+      [(await activarIa(tk)).status, (await bajarPorElPanel(tk)).status, (await miSuscripcion.GET(peticion(tk))).status],
+      [403, 403, 403], rol,
+    );
+  }
+  assert.deepEqual([(await activarIa(null)).status, (await bajarPorElPanel(null)).status], [401, 401]);
+
+  const duena = await token(e.f.comoPropietaria);
+  // La app no baja de plan: ni a la propietaria.
+  assert.equal((await bajarPorElPanel(duena)).status, 409);
+  // Antes de la bajada (Estudio lo incluye todo) no hay complemento que comprar.
+  const antes = await activarIa(duena);
+  assert.deepEqual([antes.status, (await antes.json() as { codigo: string }).codigo], [409, 'no-hace-falta']);
+  assert.deepEqual(lineasCreadas, []);
+
+  // Después de la bajada, el complemento se pide con normalidad: llega a crearse su línea en Stripe.
+  await avisar(e, { precios: ['price_prueba_founding'], metadata: { regimen: 'addons' } });
+  await activarIa(duena);
+  assert.deepEqual(lineasCreadas, ['price_prueba_ia']);
 });
