@@ -8,6 +8,8 @@ const cambios = [
   [process.env.NEXT_PUBLIC_SUPABASE_URL_RELLENO, process.env.SUPABASE_LOCAL_URL],
   [process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY_RELLENO, process.env.SUPABASE_LOCAL_ANON_KEY],
 ];
+// Solo con Stripe TEST: el navegador necesita la clave publicable del mismo sandbox.
+if (process.env.STRIPE_TEST_PUBLICABLE) cambios.push([process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY, process.env.STRIPE_TEST_PUBLICABLE]);
 const hechos = cambios.map(() => 0);
 for (const f of readdirSync('.next', { recursive: true })) {
   if (!String(f).endsWith('.js')) continue;
