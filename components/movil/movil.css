@@ -824,3 +824,14 @@ html:has(.mv-tirar), html:has(.mv-tirar) body { overscroll-behavior-y: none; }
 .mv-tirar > svg[data-gira] { animation: mv-gira 0.8s steps(8) infinite; }
 @keyframes mv-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .mv-tirar > svg[data-gira] { animation: none; } .mv-tirar[data-suelto] { transition: none; } }
+
+/* Listas de dinero dentro de su tarjeta (Lo que he cobrado y Mes a mes). */
+.mv-lista-tarjeta .mv-fila { min-height: 68px; padding-inline: 0.875rem; }
+/* La cuota de cada mes: la cifra y la acción se leen enteras; si no caben al lado, la acción baja. */
+.mv-cuota { flex-wrap: wrap; row-gap: 0.5rem; }
+.mv-cuota > .mv-texto { flex-basis: 6.5rem; overflow-wrap: anywhere; }
+.mv-cuota > :is(.mv-encima, .mv-sello) { margin-left: auto; }
+.mv-cuota-importe { white-space: nowrap; }
+.mv-tarjeta[data-dentro] > .mv-grande { margin: 0 0 0.875rem !important; }
+.mv-selector { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 48px; margin-bottom: 0.75rem; border: 1px solid var(--mv-borde); border-radius: 20px; background: var(--pn-superficie); padding: 0 1rem; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mv-selector > b { flex: 1; font-size: 1.0625rem; font-weight: 550; }
