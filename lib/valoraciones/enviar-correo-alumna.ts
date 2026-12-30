@@ -53,7 +53,7 @@ export async function enviarCorreoValoracionAlumna(
   if (anotado === 'valoracion-enviada' || anotado === 'valoracion-resuelta-enviada') return ENVIADO;
   if (anotado === 'valoracion-resuelta-no-enviada') return NO_ENVIADO;
   if (anotado === 'valoracion-por-conciliar') return CONCILIAR;
-  const aConciliar = async () => { await deps.anotarEnvio(admin, clave, 'valoracion-por-conciliar'); return CONCILIAR; };
+  const aConciliar = async (): Promise<ResultadoCorreo> => { await deps.anotarEnvio(admin, clave, 'valoracion-por-conciliar'); return CONCILIAR; };
   // Puede haberse opuesto entre que se preparó la clase y este envío.
   if ((await deps.sociasOpuestas(admin, studioId, [a.socio_id])).has(a.socio_id)) return NO_ENVIADO;
 
