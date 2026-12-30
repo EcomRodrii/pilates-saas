@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
     toName?: string;
     data?: Record<string, unknown>;
     socioId?: string;
+    automationLogId?: string;
   } | null;
   if (!body || typeof body.to !== 'string' || !body.to.trim()) return json('Falta el destinatario.', 400);
   if (!(TIPOS_EMAIL_PANEL as readonly string[]).includes(body.tipo ?? '')) return json('Tipo de email desconocido', 400);
@@ -83,6 +84,21 @@ export async function POST(req: NextRequest) {
   const socioIds = ((socias ?? []) as { id: string }[]).map(s => s.id);
   if (socioIds.length === 0) {
     return json('Ese destinatario no es un cliente de tu estudio.', 403);
+  }
+
+  // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
+  // oposición se relee ahora. Un correo que escribe el estudio a mano no pasa por aquí.
+  if (body.automationLogId !== undefined) {
+    const { data: log, error: errorLog } = await admin.from('automation_logs').select('socio_id')
+      .eq('id', String(body.automationLogId)).eq('studio_id', sesion.studioId).maybeSingle();
+    const socioId = (log as { socio_id?: string | null } | null)?.socio_id;
+    if (errorLog || !socioId || !socioIds.includes(socioId)) return json('No se ha podido comprobar la propuesta: no se ha enviado nada.', 409);
+    const { data: ficha, error: errorFicha } = await admin.from('socios').select('excluir_de_perfilado')
+      .eq('id', socioId).eq('studio_id', sesion.studioId).maybeSingle();
+    if (errorFicha || !ficha) return json('No se ha podido comprobar la propuesta: no se ha enviado nada.', 409);
+    if ((ficha as { excluir_de_perfilado?: boolean | null }).excluir_de_perfilado) {
+      return json('Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú.', 409);
+    }
   }
 
   // Red de seguridad de volumen: generoso a propósito (la mensajería masiva ya

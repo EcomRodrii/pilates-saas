@@ -535,8 +535,11 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   return codigo;
 }
 
-/** Reclamar lo que se debe es gestión del cobro, no perfilado: sale aunque se haya opuesto. */
-const esAvisoDeCobro = (r: Recomendacion): boolean => r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(r.datosUsados) === 'DEUDA';
+/** Deuda o tarjeta que caduca son gestión del cobro: salen aunque se haya opuesto. Predecir que un cobro fallará, no. */
+const esAvisoDeCobro = (r: Recomendacion): boolean => {
+  const motivo = r.tipo === 'COBRAR_PENDIENTE' ? motivoDeCobro(r.datosUsados) : null;
+  return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
+};
 
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la

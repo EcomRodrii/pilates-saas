@@ -37,3 +37,10 @@ test('todos los envíos revalidan antes de salir', () => {
   assert.ok(ruta.indexOf("body.tipo !== 'CLASE_LLENA' &&") > 0);
   assert.ok(ruta.indexOf('excluir_de_perfilado') < ruta.indexOf('client.messages.create'));
 });
+
+test('aprobar una propuesta ya creada relee la oposición; la tarjeta que caduca sigue avisando', () => {
+  const envio = leer('app/api/emails/send/route.ts');
+  assert.ok(envio.indexOf('excluir_de_perfilado') > 0 && envio.indexOf('excluir_de_perfilado') < envio.indexOf('resend.emails.send'));
+  assert.match(leer('components/automatizaciones/pantalla-automatizaciones.tsx'), /automationLogId: log\.id/);
+  assert.match(leer('lib/inngest/decision.ts'), /motivo === 'DEUDA' \|\| motivo === 'TARJETA_CADUCA'/);
+});
