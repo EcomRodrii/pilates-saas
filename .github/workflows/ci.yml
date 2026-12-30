@@ -411,9 +411,10 @@ jobs:
             nextjs-${{ runner.os }}-
 
       - name: Build de producción
-        # La comprobación de tipos de `next build` roza el límite de memoria por defecto de Node y aborta a ratos.
+        # La comprobación de tipos de `next build` no cabe en el límite por defecto de Node (ni en 4 GB). Mismo
+        # margen que el script `typecheck` de package.json.
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run build
 
       # El artefacto NO incluye .next/cache (solo sirve para recompilar, y son
