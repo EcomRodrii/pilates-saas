@@ -69,3 +69,10 @@ test('los avisos de cobro y de caducidad del bono contratado no preguntan por la
   assert.match(leer('lib/decision/mensajes-socia.ts'), /dias !== null && restantes !== null && restantes >= 2/);
   assert.match(decision, /typeof r\.datosUsados\.diasParaCaducar === 'number'[\s\S]{0,120}sesionesRestantes >= 2/);
 });
+
+test('las automatizaciones tampoco mandan «clase llena» a la IA con oposición o sin poder leerla', () => {
+  const motor = leer('lib/inngest/automatizaciones.ts');
+  assert.match(motor, /opts\.conIA && opts\.sinOposicion === true/);
+  assert.match(motor, /sinOposicion: opuestas\?\.size === 0/);
+  assert.match(leer('app/api/automatizaciones/run/route.ts'), /sinOposicion: opuestas\?\.size === 0/);
+});

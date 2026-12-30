@@ -125,6 +125,8 @@ interface ProcesarOpts {
   studioNombre: string;
   /** Interruptor «Redactar con IA» del estudio (`dbRedaccionIaActiva`, falla cerrado). */
   conIA: boolean;
+  /** Se ha leído la oposición y nadie del estudio se opuso ni limitó. Sin decirlo, se entiende que no. */
+  sinOposicion?: boolean;
   /**
    * La marca del estudio para el correo, resuelta dentro del paso
    * `procesar-lote-N` (una consulta por lote, ninguna por alumna). Ver lib/emails/color-marca.ts: el color ya no sale de
@@ -260,7 +262,8 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
       ? await redactarConIA(
           { tipo: 'CLASE_LLENA', tipoClase: String(c.contextoIA.tipoClase), diaSemana: String(c.contextoIA.diaSemana), hora: String(c.contextoIA.hora), semanas: Number(c.contextoIA.semanas) },
           c.notaInterna ?? c.titulo,
-          opts.conIA,
+          // Lleva nombres que configura el estudio: con alguien que se opuso o limitó, o sin saberlo, no sale.
+          opts.conIA && opts.sinOposicion === true,
         )
       : (c.notaInterna ?? c.titulo);
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle, mensajeCliente: null };
@@ -740,7 +743,7 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
   for (const item of lote) {
     out.claves.push(item.clave);
     if (item.tipo === 'c') {
-      const l = await procesarCandidato(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
+      const l = await procesarCandidato(item.c, { studioId, studioNombre, conIA, sinOposicion: opuestas?.size === 0, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
       anotarClasico(out, { ruleId: item.c.rule.id, accion: item.c.accion }, l.resultado);
     } else {
       const l = await procesarCandidatoMkt(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt });

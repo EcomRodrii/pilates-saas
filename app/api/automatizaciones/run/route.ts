@@ -157,7 +157,8 @@ export async function POST(req: NextRequest) {
       },
       new Date(nowISO),
     );
-    const candidatos = sinOpuestas(calculados, c => c.rule.trigger, await leerSinMarketing(getSupabaseAdmin()!, sesion.studioId).catch(() => null));
+    const opuestas = await leerSinMarketing(getSupabaseAdmin()!, sesion.studioId).catch(() => null);
+    const candidatos = sinOpuestas(calculados, c => c.rule.trigger, opuestas);
 
     // Las credenciales de WhatsApp del estudio, para que este botón mande por
     // el mismo sitio que el cron: son de cada estudio (Meta Cloud API), ya no un
@@ -181,7 +182,7 @@ export async function POST(req: NextRequest) {
     const logs: AutomationLog[] = await mapLimit(
       candidatos,
       6,
-      (c) => procesarCandidato(c, { studioId: sesion.studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos }),
+      (c) => procesarCandidato(c, { studioId: sesion.studioId, studioNombre, conIA, sinOposicion: opuestas?.size === 0, marca, nowISO, dry, resend, whatsapp, emailsRotos }),
     );
 
     // En seco no se toca el contador: no ha disparado nada.
