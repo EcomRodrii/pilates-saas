@@ -68,6 +68,29 @@ la de **mañana**). Sin comodín. El resto de estudios sigue por Inngest.
 - Se incluye el recordatorio de pago que ya hacía este flujo; no toca cobros ni renovación.
 - WhatsApp no tiene clave de envío: morir entre enviar y registrar puede repetirlo, como hoy.
 
+### Transición de un estudio sin solape
+
+D es el primer día por la cola. Ningún despliegue ni cambio de variable entre las 06:30 y las 07:30 UTC.
+
+0. **Requisitos:** código fusionado, SQL y los dos crons aplicados, CI de base en verde. Si falta
+   uno, no se empieza y el estudio sigue entero por Inngest.
+1. **D-1, pasadas las 07:30 UTC:** `COLA_AUTOMATIZACIONES=on`, `COLA_ESTUDIOS=<id>@D` y
+   redesplegar. Ese día no cambia nada (D aún no ha llegado). Nadie pulsa «Ejecutar ahora» en D
+   entre las 07:00 y las 07:15 UTC.
+2. **D, antes de las 06:30 UTC:** en el panel de Inngest, cero ejecuciones de
+   `automatizaciones-estudio` de ese estudio en cola, en curso o reintentando. Si queda alguna,
+   mover D al día siguiente (cambiar la fecha y redesplegar antes de las 06:30).
+3. **D, pasadas las 07:15 UTC:** una sola tarea y ninguna ejecución de ese estudio en Inngest.
+   ```sql
+   select clave, estado, codigo_error from public.cola_tareas
+    where tipo = 'automatizaciones' and clave like '<id>@%' order by clave;
+   ```
+
+**Drenar (la única vuelta atrás):** `drenar` sin quitar `COLA_ESTUDIOS`, y redesplegar fuera de
+la franja. La tarea de hoy acaba en la cola; los demás días vuelven a Inngest. Se quita la variable
+al día siguiente, pasadas las 07:30 UTC y con cero filas de ese estudio en `pendiente` o `en_curso`.
+Nunca de `on` a apagado. Volver a `on` exige una D nueva, desde el paso 1.
+
 ## Pendiente antes de encender
 
 - Una supresión de cualquier ficha del estudio retira la ficha de la tarea en curso: si cae justo
