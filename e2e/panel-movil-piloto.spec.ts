@@ -261,9 +261,13 @@ test.describe('otro estudio, en el ordenador', () => {
   });
 });
 
-test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer los datos sin escribir nada', async ({ page }) => {
+/** Las pantallas del panel solo salen enteras con la marca del teléfono: sin ella el servidor pinta la de Manager. */
+const conMarca = (page: Page, url: string) => page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url }]);
+
+test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer los datos sin escribir nada', async ({ page, baseURL }) => {
   const escrituras = await abrir(page, PILOTO);
-  await page.goto('/dashboard');
+  await conMarca(page, baseURL!);
+  await ir(page, 'dashboard');
   const hueco = page.getByTestId('tirar-para-actualizar');
   await expect(page.locator('.mv-cima')).toBeVisible({ timeout: 60_000 });
   await expect(hueco).toHaveCSS('height', '0px');
@@ -283,9 +287,10 @@ test('tirar hacia abajo en Inicio abre el hueco bajo la cabecera y vuelve a leer
   expect(escrituras).toEqual([]);
 });
 
-test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pantalla', async ({ page }) => {
+test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pantalla', async ({ page, baseURL }) => {
   await abrir(page, PILOTO);
-  await page.goto('/clientas');
+  await conMarca(page, baseURL!);
+  await ir(page, 'clientas');
   const hueco = page.getByTestId('tirar-para-actualizar');
   const filas = page.locator('main');
   await expect(hueco).toHaveCount(1, { timeout: 60_000 });
@@ -307,9 +312,10 @@ test('tirar: un gesto anulado no relee y una lectura que falla no vacía la pant
   await expect(filas).toHaveText(antes, { useInnerText: true });
 });
 
-test('tirar: si la sede activa ya es otra al acabar de leer, la pantalla no cambia', async ({ page }) => {
+test('tirar: si la sede activa ya es otra al acabar de leer, la pantalla no cambia', async ({ page, baseURL }) => {
   await abrir(page, PILOTO);
-  await page.goto('/clientas');
+  await conMarca(page, baseURL!);
+  await ir(page, 'clientas');
   const hueco = page.getByTestId('tirar-para-actualizar');
   await expect(hueco).toHaveCount(1, { timeout: 60_000 });
   await page.waitForLoadState('networkidle');
