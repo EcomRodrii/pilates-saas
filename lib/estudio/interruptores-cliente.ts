@@ -98,7 +98,8 @@ function useSuscripcion(studioId: string | null | undefined) {
     oyentes.add(alCambiar);
     if (studioId) {
       const g = leerGuardado(studioId);
-      if (!g || Date.now() - g.t >= VIGENCIA_MS) preguntar(studioId);
+      // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar.
+      if (!g || Date.now() - g.t >= VIGENCIA_MS || (!('panelMovil' in g.d) && !respondidos.has(studioId))) preguntar(studioId);
     }
     return () => { oyentes.delete(alCambiar); };
   }, [studioId]);
@@ -131,6 +132,13 @@ export function useInterruptorConEspera(nombre: Interruptor, studioId: string | 
   const leer = useCallback(() => {
     if (!studioId) return null;
     const g = leerGuardado(studioId);
+    // `panelMovil` cambia la pantalla entera del teléfono: ni la nueva ni la de antes hasta que se sepa. Si la pregunta
+    // termina sin respuesta manda la nueva, que es la vigente; la de antes solo sale con un «no» del servidor.
+    if (nombre === 'panelMovil') {
+      if (typeof g?.d.panelMovil === 'boolean') return g.d.panelMovil;
+      if (!respondidos.has(studioId)) return null;
+      return !g;
+    }
     if (g) return valorDe(g, nombre);
     if (enSuTelefono(nombre)) return true;
     return respondidos.has(studioId) ? DISENO_VIGENTE.has(nombre) : null;

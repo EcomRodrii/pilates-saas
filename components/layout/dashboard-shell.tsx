@@ -17,7 +17,9 @@ import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos, nombreAppPorRol } from '@/lib/permisos';
 import { PanelThemeProvider } from '@/lib/panel-theme';
-import { PanelMovilContext } from '@/lib/panel/panel-movil';
+import { MEDIO_PANEL_MOVIL, PanelMovilContext } from '@/lib/panel/panel-movil';
+import { EsqueletoMovil } from '@/components/movil/esqueleto';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { hayMarcaPanelCompleto, usePanelCompleto } from '@/lib/gestion/panel-completo';
 import { CONFIGURACION_DEL_TELEFONO, enTelefono } from '@/lib/gestion/direcciones';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
@@ -118,6 +120,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   // Un teléfono que se quedó con la marca del piloto y abre otro estudio vuelve a sus pantallas de Manager.
   const panelMovil = useInterruptorConEspera('panelMovil', studio?.id);
+  const estrecho = useCoincideMedio(MEDIO_PANEL_MOVIL);
   usePanelCompleto(studio && panelMovil === false ? false : null);
 
   useEffect(() => {
@@ -463,6 +466,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // Aún no se sabe si este estudio ve el panel nuevo: ni el antiguo ni el nuevo, un fondo neutro (la pregunta tarda unas décimas y solo
   // pasa la primera vez; después se pinta con lo recordado). Sin esto se enseñaba un instante el panel antiguo.
+  if (estrecho && studio && panelMovil === null) return <EsqueletoMovil />;
   if (shellNuevoEspera === null) {
     return <div aria-hidden className="panel-app min-h-dvh bg-background" />;
   }

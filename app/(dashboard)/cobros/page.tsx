@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { AlertTriangle, CirclePlus, CreditCard, Ellipsis, FileText, Landmark, Plus, Store } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
-import { useRol, puedeVerAuditoriaFinanciera } from '@/lib/permisos';
+import { useRol, puedeVer, puedeVerAuditoriaFinanciera, puedeVerFinanzas } from '@/lib/permisos';
 import { agruparDeudas } from '@/lib/cobros/deudas';
 import { ResumenCobrosMovil, useResumenCobros } from '@/components/cobros/resumen-cobros';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
@@ -60,6 +60,8 @@ export default function Cobros() {
   const { studio, recibos, suscripciones, dataLoaded, resetDatosPilates } = useStudio();
   const rol = useRol();
   const verHistorial = puedeVerAuditoriaFinanciera(rol);
+  // Las cifras del negocio, en el teléfono, solo a quien las ve en Manager (`lib/gestion/actor-reglas.ts`): recepción cobra sin ellas.
+  const sinCifras = !(puedeVerFinanzas(rol) && puedeVer(rol, '/informes'));
   const datos = useDatosCobros();
   // Un solo canal de avisos para toda la pantalla, con el error en su color.
   const avisos: AvisosCobros = useMemo(() => ({ ok: toast.show, error: toast.showError }), [toast.show, toast.showError]);
@@ -74,6 +76,12 @@ export default function Cobros() {
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
+
+  // En el teléfono, `?tab=cobrado` no abre los totales a quien no los ve.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- el rol llega después que la URL
+    if (formaMovil && sinCifras && tab === 'cobrado') setTab('deudas');
+  }, [formaMovil, sinCifras, tab]);
 
   const secciones = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -181,11 +189,11 @@ export default function Cobros() {
     return (
       <Pantalla data-tour="cobros-vista">
         {escuchaUrl}
-        <Cabecera titulo={tab === 'deudas' ? 'Cobros' : etiquetas[tab]} vista={tab} vistas={tabs.map(t => ({ id: t, texto: etiquetas[t], n: t === 'deudas' ? nDeudas : undefined, alElegir: () => irA(t) }))}>
+        <Cabecera titulo={tab === 'deudas' ? 'Cobros' : etiquetas[tab]} vista={tab} vistas={tabs.filter(t => !(sinCifras && t === 'cobrado')).map(t => ({ id: t, texto: etiquetas[t], n: t === 'deudas' ? nDeudas : undefined, alElegir: () => irA(t) }))}>
           <BotonCabecera etiqueta="Nuevo cobro" Icono={CirclePlus} data-tour="cobros-nuevo" onClick={() => setNuevoCobro(true)} />
           <BotonCabecera etiqueta="Más acciones de Cobros" Icono={Ellipsis} aria-haspopup="menu" onClick={() => setMas(true)} />
         </Cabecera>
-        {tab === 'deudas' && <CifrasCobros datos={datos} onIr={irDesdeCifra} movil />}
+        {tab === 'deudas' && !sinCifras && <CifrasCobros datos={datos} onIr={irDesdeCifra} movil />}
         {datos.cobroDelEstudio === 'NO_PUEDE' && (
           <Aviso tono="amarillo" accion={rol === 'PROPIETARIO' ? { texto: 'Ver qué pasa', href: '/configuracion/payments' } : undefined}>
             <b>Stripe no deja cobrar a la cuenta del estudio.</b> Nada se cobrará solo hasta que se resuelva; lo que te paguen en mano sí puedes apuntarlo.
@@ -201,11 +209,11 @@ export default function Cobros() {
         {tab === 'deudas' && (estrenando ? vacia : (
           <>
             <QuienMeDebe key={pedido.n} datos={datos} acciones={acciones} avisos={avisos} nueva filtroInicial={pedido.filtro} />
-            <ProximasCuotasNueva key={`p${pedido.n}`} datos={datos} diasIniciales={pedido.dias} movil />
+            {!sinCifras && <ProximasCuotasNueva key={`p${pedido.n}`} datos={datos} diasIniciales={pedido.dias} movil />}
           </>
         ))}
         {tab === 'mes' && <CuotasDelMes hoy={datos.hoy} onError={toast.showError} />}
-        {tab === 'cobrado' && <LoQueHeCobrado datos={datos} acciones={acciones} avisos={avisos} nueva arriba={<GraficaCobros datos={datos} />} />}
+        {tab === 'cobrado' && !sinCifras && <LoQueHeCobrado datos={datos} acciones={acciones} avisos={avisos} nueva arriba={<GraficaCobros datos={datos} />} />}
         {tab === 'facturas' && (sinFacturacion ? <ParaTuGestoria hoy={datos.hoy} avisos={avisos} /> : <PanelFacturas />)}
         {tab === 'historial' && verHistorial && studio && <HistorialDinero studioId={studio.id} />}
         <HojaAcciones

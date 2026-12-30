@@ -20,7 +20,8 @@ import { callarSinSesion } from '@/lib/app-manager/avisos';
 import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
 import { dudarDeLaSesion, leerSesionGestion, leerSesionGuardada, resolverDuda, sesionEnDuda, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
-import { pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { enTelefono, esPantallaCompleta, pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { EsqueletoMovil } from '@/components/movil/esqueleto';
 import { useRutaDeManager } from '@/lib/gestion/ruta-pintada';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
@@ -375,6 +376,12 @@ export function ShellManager({ children }: { children: ReactNode }) {
       </div>
     );
   }
+
+  // Esta pantalla de Manager la va a sustituir la del panel (o aún no se sabe): no se monta. Sin red o sin cookies, la de Manager.
+  const esperaAlPanel = contexto.sesion.capacidades.equipo && !enKiosco && !cerrado && !contexto.sinRed && enTelefono() && navigator.cookieEnabled
+    && esPantallaCompleta(window.location.pathname) && !new URLSearchParams(window.location.search).has('telefono')
+    && (shellNuevo === null || panelMovil === null || conPanel);
+  if (esperaAlPanel) return <EsqueletoMovil />;
 
   return (
     <Contexto.Provider value={contexto}>
