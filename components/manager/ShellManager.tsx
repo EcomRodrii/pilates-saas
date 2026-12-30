@@ -31,7 +31,7 @@ import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
-import { hayMarcaPanelCompleto, usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { usePanelCompleto } from '@/lib/gestion/panel-completo';
 import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { BarraDelEquipo } from './BarraDelEquipo';
 import { direccion } from './enlace';
@@ -102,18 +102,6 @@ function irAlSegundoPaso(activar: boolean) {
 
 /** La portada del día y el menú van sobre negro: el lienzo, el arranque y la barra de estado del iPhone también. */
 const SOBRE_NEGRO: readonly string[] = [INICIO_MANAGER, MENU_MANAGER];
-
-/** `true` la primera vez que se pide recargar esta pantalla (en 30 s): sin poder apuntarlo, no se recarga. */
-function primeraRecarga(ruta: string): boolean {
-  try {
-    const antes = JSON.parse(sessionStorage.getItem('tentare-recarga-panel') ?? 'null') as { ruta?: string; t?: number } | null;
-    if (antes?.ruta === ruta && Date.now() - (antes.t ?? 0) < 30_000) return false;
-    sessionStorage.setItem('tentare-recarga-panel', JSON.stringify({ ruta, t: Date.now() }));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function ShellManager({ children }: { children: ReactNode }) {
   useEscalaTexto();
@@ -236,12 +224,13 @@ export function ShellManager({ children }: { children: ReactNode }) {
   const kiosco = useKiosco(sesion?.userId ?? null);
   // Al salir de él se vuelve a preguntar todo: el segundo paso o un acceso que falte se habían quedado sin pedir.
   const enKiosco = kiosco !== null;
+  const ruta = useRutaDeManager();
   // En el teléfono, las pantallas del panel (interruptor `panelMovil`). Solo el equipo, con la sesión confirmada y
   // sin kiosco; en cuanto algo de eso falla, vuelve a Manager.
   const shellNuevo = useInterruptorConEspera('shellNuevo', sesion?.studioId);
   const panelMovil = useInterruptorConEspera('panelMovil', sesion?.studioId);
   const conPanel = !!sesion && sesion.capacidades.equipo && shellNuevo === true && panelMovil === true;
-  usePanelCompleto(!sesion || deCopia || porComprobar || shellNuevo === null || panelMovil === null ? null : conPanel && !enKiosco && !cerrado);
+  const sinPanel = usePanelCompleto(!sesion || deCopia || porComprobar || shellNuevo === null || panelMovil === null ? null : conPanel && !enKiosco && !cerrado, { ruta });
   const estaba = useRef(false);
   useEffect(() => {
     if (estaba.current && !enKiosco) void arrancar();
@@ -257,18 +246,6 @@ export function ShellManager({ children }: { children: ReactNode }) {
   useEffect(() => { if (avisarDe && !sinCerrar) void reanudarAvisos(avisarDe); }, [avisarDe, sinCerrar]);
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
-  const ruta = useRutaDeManager();
-  // Con el panel ya decidido y Manager todavía en una pantalla del panel: el navegador la traía de antes (precargada sin
-  // la marca). Se pide otra vez, una sola; si no hay marca o ya se ha pedido, se pinta la de Manager en vez de esperar.
-  const [sinPanel, setSinPanel] = useState<string | null>(null);
-  useEffect(() => {
-    if (!conPanel || deCopia || porComprobar || enKiosco || cerrado || !enTelefono()) return;
-    const aqui = window.location.pathname;
-    if (!esPantallaCompleta(aqui) || new URLSearchParams(window.location.search).has('telefono')) return;
-    if (hayMarcaPanelCompleto() && primeraRecarga(aqui)) window.location.reload();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de la cookie, que solo existe en el navegador
-    else setSinPanel(aqui);
-  }, [ruta, conPanel, deCopia, porComprobar, enKiosco, cerrado]);
   const enNegro = SOBRE_NEGRO.includes(ruta);
   const negro = kiosco !== null || (enNegro && !cerrado);
   useEffect(() => {

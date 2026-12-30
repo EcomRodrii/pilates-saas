@@ -162,6 +162,24 @@ test('si el navegador no guarda la marca, sale la pantalla de Manager y no un es
   await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
 });
 
+test('con el servidor caído al comprobar la sesión, sale Manager con lo guardado y no un esqueleto', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/clientas', false);
+  let panelMovil = false;
+  await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil })));
+  await page.goto('/clientas');
+  await expect(antiguo(page)).toContainText('Clientes', { timeout: 60_000 });
+
+  // Segunda visita: hay copia de la sesión, el interruptor ya dice que sí y el servidor falla.
+  panelMovil = true;
+  await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => r.fulfill(json({ error: 'No disponible' }, 500)));
+  await page.evaluate((k) => { localStorage.removeItem(k); sessionStorage.removeItem(k); }, CLAVE);
+  const fallo = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/gestion/sesion');
+  await page.goto('/clientas');
+  await fallo;
+  await expect(antiguo(page)).toContainText('Clientes', { timeout: 60_000 });
+  await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
+});
+
 test('entrando por «Más» mientras se pregunta, luego «Cobros» abre el panel', async ({ page }) => {
   await abrir(page, 'PROPIETARIO', '/manager/mas', false);
   let soltar = () => {};
