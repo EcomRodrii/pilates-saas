@@ -99,6 +99,42 @@ test('punto 2: una socia suprimida después de la copia no resucita al restaurar
   } finally { await limpiarFixtures(admin, [s]); }
 });
 
+// La copia ANTERIOR a la supresión trae la ficha con su cuenta. El acceso a una ficha se resuelve por `auth_user_id`:
+// la supresión tiene que estar reaplicada en la misma transacción que restaura, sin ningún estado intermedio.
+test('punto 2 bis: restaurar una copia anterior a la supresión no devuelve el acceso, ni antes de confirmar', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  let cuenta: string | undefined;
+  try {
+    const socia = await crearSocia(admin, s.studioId);
+    const alta = await admin.auth.admin.createUser({ email: `${idNuevo('acceso')}@rls-test.invalid`, password: 'rls-test-password-1234', email_confirm: true });
+    assert.ok(!alta.error, alta.error?.message);
+    cuenta = alta.data.user!.id;
+    const vinculo = await admin.from('socios').update({ auth_user_id: cuenta }).eq('id', socia);
+    assert.ok(!vinculo.error, vinculo.error?.message);
+    const conAcceso = async () => (await sql`select 1 from public.socios where studio_id = ${s.studioId} and auth_user_id = ${cuenta!}`).length;
+
+    const copia = { socios: await leer('socios', s.studioId) };
+    assert.equal(copia.socios.find(f => f.id === socia)!.auth_user_id, cuenta, 'la copia la trae con cuenta');
+    assert.equal(await conAcceso(), 1);
+    const sup = await admin.rpc('anonimizar_socio', { p_studio_id: s.studioId, p_socio_id: socia });
+    assert.ok(!sup.error, sup.error?.message);
+    assert.equal(await conAcceso(), 0);
+
+    // Dentro de la transacción de la restauración, antes de que nadie más pueda ver nada.
+    await sql.begin(async t => {
+      await t`select public.restaurar_backup(${s.studioId}, ${t.json(conMeta(s.studioId, copia) as never)})`;
+      const [f] = await t`select auth_user_id, borrado_en, email from public.socios where id = ${socia}`;
+      assert.equal(f.auth_user_id, null, 'sin cuenta antes de confirmar');
+      assert.ok(f.borrado_en);
+      assert.match(String(f.email), /@anon\.invalid$/);
+    });
+    assert.equal(await conAcceso(), 0, 'ni después');
+  } finally {
+    await limpiarFixtures(admin, [s]);
+    if (cuenta) await admin.auth.admin.deleteUser(cuenta).catch(() => {});
+  }
+});
+
 test('punto 1: lo fiscal no baja ni se revierte (recibos en modo insertar_faltantes)', async () => {
   const s = await crearStudioConPropietaria(admin);
   const hoy = hoyEnEstudio();
