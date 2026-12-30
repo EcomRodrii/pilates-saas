@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { borrarRastroDeAlumna } from '@/lib/billing/vinculos-gratis-servidor';
@@ -9,6 +10,7 @@ import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
 import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
+import { purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import {
   avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
   MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, MOTIVO_SIN_CONFIRMAR, MOTIVO_SIN_CUENTA,
@@ -103,6 +105,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo completar la supresión' }, { status: 500 });
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
+    await purgarEnvios(admin, socioId);
     const enBase = await leerPendientes(admin, sesion.studioId, socioId);
     if (!enBase) return errorAlReleer();
     const { pendientes, anotado } = await borrarTerceros(admin, sesion.studioId, socioId, unirPendientes(previos, enBase));
@@ -152,6 +155,7 @@ export async function POST(req: NextRequest) {
   }
   // Su rastro del plan gratis (HMAC de su correo y su móvil) se va con ella.
   await borrarRastroDeAlumna(admin, sesion.studioId, socioId);
+  await purgarEnvios(admin, socioId);
   const mandatoSepaRetenido = (resumen as { mandato_sepa_retenido?: unknown } | null)?.mandato_sepa_retenido === true;
 
   // 5) Terceros.
@@ -299,6 +303,14 @@ function stripeSiSePuede(): { cliente: Stripe | null; motivo: string } {
   const modo = comprobarModoStripe();
   if (!modo.puedeCobrar) return { cliente: null, motivo: modo.motivo ?? 'Modo de Stripe no permitido en este entorno' };
   return { cliente: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), motivo: '' };
+}
+
+// La supresión ya está hecha: si esto falla se avisa y «eliminar» otra vez lo completa.
+async function purgarEnvios(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioId: string) {
+  await purgarEnviosDeSocias(admin, [socioId]).catch(e => {
+    console.error('[socios/eliminar] no se pudo purgar la constancia de envíos', e);
+    Sentry.captureException(e, { tags: { area: 'rgpd', tipo: 'purga-constancia-envios' } });
+  });
 }
 
 /** `anotado`: si lo que queda (o que no queda nada) se ha podido guardar. Sin eso no se da por completa. */

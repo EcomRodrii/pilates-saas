@@ -15,6 +15,7 @@ import { resumirDia } from '@/lib/hoy-agenda';
 import { puedeVer, puedeVerFinanzas } from '@/lib/permisos-reglas';
 import type { ContextoHerramienta, Metrica, ResultadoHerramienta } from '../tipos.ts';
 import { marcarPersonasEnPregunta } from '../referencias.ts';
+import { puedeSugerirse } from '../privacidad.ts';
 import { diaLargo } from './definiciones.ts';
 import { clasesDelRango } from './agenda.ts';
 import { euros, exigir, tono, tramosDelPeriodo, variacion } from './comun.ts';
@@ -45,7 +46,7 @@ export async function queRevisarHoy(_input: unknown, ctx: ContextoHerramienta): 
   if (verMensaje) {
     if (mensaje?.tipo === 'MENSAJE' && mensaje.recomendacionId) {
       const reco = await dbGetRecomendacion(mensaje.recomendacionId, ctx.studioId);
-      if (reco) {
+      if (reco && puedeSugerirse(reco.socioId, ctx.opuestas)) {
         veredicto = {
           titulo: sinNombres(reco.titulo, ctx),
           motivo: sinNombres(reco.motivo, ctx),

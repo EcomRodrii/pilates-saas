@@ -92,11 +92,14 @@ export function useWhatsappEmbeddedSignup() {
   }, [inicializar]);
 
   /**
+   * `enApp`: el número ya se usa en WhatsApp Business y se pide la ventana de coexistencia. Sin él, la normal, para un número
+   * nuevo.
+   *
    * Abre el popup de Meta, captura el `code` + los IDs informativos del
    * `postMessage`, y los manda al backend para validar/guardar. Un solo
    * intento por llamada — quien llama decide si reintentar.
    */
-  const conectar = useCallback((): Promise<ResultadoConexion> => {
+  const conectar = useCallback((enApp = false): Promise<ResultadoConexion> => {
     return new Promise((resolve) => {
       if (!APP_ID || !CONFIG_ID) {
         resolve({ ok: false, error: 'Meta no está configurado en este entorno' });
@@ -165,7 +168,7 @@ export function useWhatsappEmbeddedSignup() {
             }
           })();
         },
-        { config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true, extras: { setup: {}, ...(COEXISTENCIA ? { featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } : {}) } },
+        { config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true, extras: { setup: {}, ...(COEXISTENCIA && enApp ? { featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } : {}) } },
       );
     });
   }, []);
