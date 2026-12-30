@@ -80,6 +80,7 @@ import { resumenSinCorreo } from '@/lib/clientas/sin-correo';
 import { opcionesParaPoner } from '@/lib/etiquetas/etiquetas';
 import { NuevoCliente } from '@/components/clientas/nuevo-cliente';
 import { puedeVerNotasInternas } from '@/lib/permisos';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 // La ficha de la clienta solo se pinta al abrir una (panel al lado de la lista, pantallas
 // anchas): ~65 KB gz que no hacen falta para ver la lista. `ssr: false` porque el panel solo
@@ -374,6 +375,7 @@ export default function Socios() {
   const [showForm, setShowForm] = useState<'nueva' | 'editar' | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [form, setForm] = useState<FormSocia>(emptyForm());
+  const sinCambios = useSinCambios(form, showForm === 'editar');
   // El alta se abrió desde una consulta de la web: al guardarse bien, esa
   // consulta pasa a atendida (y la tarjeta se recarga).
   const [consultaEnAlta, setConsultaEnAlta] = useState<string | null>(null);
@@ -1638,6 +1640,7 @@ export default function Socios() {
             <button
               type="button"
               onClick={showForm === 'nueva' ? handleCrear : handleEditar}
+              data-sin-cambios={sinCambios}
               disabled={guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))}
               className={cn(botonPrincipal, 'sm:flex-none')}
             >

@@ -205,7 +205,7 @@ export function PaginaEdicion({ etiqueta, seccion, miga, sucio, guardando, texto
           <button type="button" onClick={salir} disabled={guardando} className="zona-tactil min-h-9 rounded-[var(--pn-radio-interior,0.5rem)] bg-background/15 px-2.5 text-[13px] font-semibold hover:bg-background/25 disabled:opacity-40 max-md:min-h-11 max-md:flex-1 max-md:text-[15px] md:min-h-7">
             Descartar
           </button>
-          <button type="button" onClick={onGuardar} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 max-md:min-h-11 max-md:flex-[2] max-md:justify-center max-md:text-[15px] md:min-h-7">
+          <button type="button" onClick={onGuardar} data-sin-cambios={!sucio || undefined} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 max-md:min-h-11 max-md:flex-[2] max-md:justify-center max-md:text-[15px] md:min-h-7">
             {guardando && <Loader2 size={13} className="animate-spin" aria-hidden />}
             {guardando ? 'Guardando…' : textoGuardar}
           </button>

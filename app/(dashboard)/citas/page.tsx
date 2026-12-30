@@ -943,7 +943,7 @@ export default function CitasPage() {
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div data-slot="dialog-footer" className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setShowModal(false)}

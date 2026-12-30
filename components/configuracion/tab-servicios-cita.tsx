@@ -12,6 +12,7 @@ import type { ServicioCita, TipoCita } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Pencil, Plus, Trash2, Check } from 'lucide-react';
 import type { MostrarToast } from '@/components/ui/toast';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 const TIPOS: { id: TipoCita; label: string }[] = [
   { id: 'PRIVADA', label: 'Privada' },
@@ -66,6 +67,7 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
   const [modal, setModal] = useState<'nueva' | 'editar' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<ServicioForm>(emptyForm());
+  const sinCambios = useSinCambios(form, modal === 'editar');
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
 
   const openNueva = useCallback(() => {
@@ -278,9 +280,9 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
               <Toggle on={form.activo} onChange={v => setForm(f => ({ ...f, activo: v }))} ariaLabel="Activo" />
             </div>
           </div>
-          <div className="flex gap-2 mt-4">
+          <div data-slot="dialog-footer" className="flex gap-2 mt-4">
             <button className={cn(btnSecondary, 'flex-1 justify-center')} onClick={closeModal}>Cancelar</button>
-            <button className={cn(btnPrimary, 'flex-1 justify-center')} onClick={guardar} disabled={!canGuardar}>
+            <button className={cn(btnPrimary, 'flex-1 justify-center')} onClick={guardar} disabled={!canGuardar} data-sin-cambios={sinCambios}>
               {modal === 'nueva' ? 'Crear servicio' : 'Guardar cambios'}
             </button>
           </div>

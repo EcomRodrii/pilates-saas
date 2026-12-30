@@ -167,9 +167,9 @@
 .mv-aviso { margin-bottom: 0.875rem; border-radius: 26px; padding: 1rem; background: #c9f8ff; color: #02455c; line-height: 1.4; }
 .mv-aviso b { font-weight: 600; color: #012c3b; }
 .mv-aviso .mv-boton { margin-top: 0.875rem; background: #9ef1ff; color: #012c3b; }
-.mv-aviso[data-tono='amarillo'] { background: #fff6a6; color: #4d4100; }
+.mv-aviso[data-tono='amarillo'] { background: #fff9d1; color: #4d4100; }
 .mv-aviso[data-tono='amarillo'] b { color: #2d2600; }
-.mv-aviso[data-tono='amarillo'] .mv-boton { background: #ffe95e; color: #2d2600; }
+.mv-aviso[data-tono='amarillo'] .mv-boton { background: var(--pn-superficie); color: #2d2600; box-shadow: 0 1px 3px rgb(77 65 0 / 0.14); }
 .mv-vacio { padding: 3rem 1.5rem; text-align: center; color: var(--mv-gris); }
 .mv-vacio b { display: block; margin-bottom: 0.25rem; color: var(--mv-tinta); font-size: 1.0625rem; font-weight: 550; }
 .mv [data-apagado] { opacity: 0.55; }
@@ -199,9 +199,9 @@
 .mv-recibo .mv-importe { flex: none; font-variant-numeric: tabular-nums; }
 .mv-recibo-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .mv-recibo-acciones:empty { display: none; }
-.mv-aviso[data-tono='rosa'] { background: #ffd9e0; color: #5b0b22; }
+.mv-aviso[data-tono='rosa'] { background: #ffe7ec; color: #5b0b22; }
 .mv-aviso[data-tono='rosa'] b { color: #3d0415; }
-.mv-aviso[data-tono='rosa'] .mv-boton { background: #ffb8c6; color: #3d0415; }
+.mv-aviso[data-tono='rosa'] .mv-boton { background: var(--pn-superficie); color: #3d0415; box-shadow: 0 1px 3px rgb(91 11 34 / 0.16); }
 .mv-aviso .mv-botones { margin-top: 0.875rem; }
 .mv-aviso .mv-botones > .mv-boton { margin-top: 0; }
 .mv-aviso > small { display: block; font-size: 0.875rem; opacity: 0.8; }
@@ -274,7 +274,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
 
 /* ── Hojas ── */
 .mv-velo { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; background: rgb(0 0 0 / 0.24); }
-.mv-hoja { position: relative; display: flex; flex-direction: column; width: calc(100% - 12px); max-width: 34rem; max-height: 84dvh; margin-bottom: 6px; overflow: hidden; border-radius: 42px; outline: none; background: color-mix(in srgb, var(--pn-superficie-3) 88%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.9), 0 -10px 50px rgb(0 0 0 / 0.17); transition: translate 0.35s var(--mv-muelle); }
+.mv-hoja { position: relative; display: flex; flex-direction: column; width: calc(100% - 12px); max-width: 34rem; max-height: 84dvh; margin-bottom: 6px; overflow: hidden; border-radius: 42px; outline: none; background: color-mix(in srgb, var(--pn-superficie-3) 97%, transparent); -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.9), 0 -10px 50px rgb(0 0 0 / 0.17); transition: translate 0.35s var(--mv-muelle); }
 .mv-hoja::before { content: ''; position: absolute; z-index: 3; left: 50%; top: 8px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(0 0 0 / 0.24); }
 .mv-hoja-grande { width: 100%; height: calc(100dvh - var(--mv-arriba) - 6px); max-height: none; margin: 0; border-radius: 38px 38px 0 0; background: var(--pn-superficie); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .mv-agarre { flex: none; padding: 24px 20px 6px; touch-action: none; }
@@ -517,6 +517,21 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) .mv-adapta-lista > li > button span.min-h-9 { border: 0 !important; border-radius: 18px !important; background: var(--mv-boton) !important; }
 }
 
+/* Lo que se abre encima, en el iPhone de verdad: Safari ignora el alto de los desplegables y da a las fechas un ancho propio
+   (salían enanos o fuera de su tarjeta). Etiquetas sin mayúsculas, y el pie del diálogo siempre a la vista. */
+@layer panel-movil {
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(select, input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month']) { -webkit-appearance: none !important; appearance: none !important; min-width: 0 !important; max-width: 100%; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) select { padding-right: 2.5rem !important; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important; background-position: right 1.3rem center, right 0.95rem center !important; background-size: 0.36rem 0.36rem !important; background-repeat: no-repeat !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) input::-webkit-date-and-time-value { min-height: 1.4em; text-align: left; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(.grid, .flex) > * { min-width: 0; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) :is(label, h3, dt, legend).uppercase { font-size: 0.9375rem !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--mv-tinta) !important; }
+  .panel-app[data-panel-movil] [data-slot='dialog-content'] > [data-slot='dialog-footer'], .panel-app[data-panel-movil] [data-slot='dialog-content'] form > [data-slot='dialog-footer'] { position: sticky; bottom: 0; z-index: 2; background: var(--pn-superficie) !important; }
+  .panel-app[data-panel-movil] [data-slot='dialog-content']:has(> [data-slot='dialog-close']) [data-slot='dialog-description'] { padding-right: 2.75rem; }
+  /* Guardar sin nada que guardar: gris. Al cambiar algo, negro. */
+  .panel-app[data-panel-movil] button[data-sin-cambios][data-sin-cambios][data-sin-cambios][data-sin-cambios] { background: var(--mv-boton) !important; color: var(--mv-gris) !important; box-shadow: none !important; }
+  .panel-app[data-panel-movil] :is(.mv-adapta, .cajon-modal, [data-slot='dialog-content']) button:is(.bg-brand, .bg-primary, .bg-foreground) { transition: background-color 0.25s, color 0.25s; }
+}
+
 /* Los formularios de una clase: a pantalla casi completa, con la ✕ a la izquierda y el título en medio, como cualquier hoja. */
 @layer panel-movil {
   .panel-app[data-panel-movil] .mv-cubre { min-height: 0 !important; }
@@ -529,7 +544,7 @@ a.mv-redondo.mv-encima { display: grid; margin-top: 0; }
   .panel-app[data-panel-movil] .mv-formulario > div:is(:first-child, :last-child) { box-shadow: none !important; }
   .panel-app[data-panel-movil] .mv-formulario [data-slot='card'] { border: 1px solid var(--mv-borde) !important; border-radius: 26px !important; background: var(--pn-superficie) !important; box-shadow: 0 8px 22px -14px rgb(0 0 0 / 0.11) !important; }
   .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; font-size: 1rem !important; font-weight: 600 !important; box-shadow: none !important; }
-  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button:first-child { background: var(--mv-boton) !important; }
+  .panel-app[data-panel-movil] .mv-formulario > div:last-child:not(.overflow-y-auto) button:first-child:not(.bg-brand, .bg-foreground, .bg-primary) { background: var(--mv-boton) !important; }
   .panel-app[data-panel-movil] .mv-formulario button.py-3 { min-height: 50px !important; border: 0 !important; border-radius: 25px !important; background: var(--mv-boton) !important; box-shadow: none !important; font-size: 1rem !important; font-weight: 600 !important; }
   .panel-app[data-panel-movil] .mv-formulario button.py-3:is(.bg-brand, .bg-foreground) { background: #121212 !important; color: #fff !important; }
   .panel-app[data-panel-movil] .mv-adapta button.border.bg-foreground { background: #121212 !important; background-image: none !important; box-shadow: none !important; color: #fff !important; }
