@@ -65,7 +65,7 @@ export async function getClasesComoAlumna(slug: string, desde: string, hasta: st
     if (!c || c.fecha < desde || c.fecha > hasta) continue;
     filas.push({
       reservaId: r.id, claseId: c.id, inicio: c.inicio, fecha: c.fecha, hora: c.hora,
-      tipo: c.nombre, sala: c.sala || null, enEspera: r.estado === 'en-espera',
+      tipo: c.nombre, sala: c.sala || null, enEspera: r.estado === 'en-espera', ...(r.porAprobar ? { porAprobar: true } : {}),
     });
   }
   return filas;

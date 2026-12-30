@@ -47,7 +47,9 @@ const ETIQUETAS: Record<EstadoReserva, EtiquetaHistorial> = {
  * caer en silencio en la rama de otro — que es exactamente cómo apareció este
  * fallo.
  */
-export function etiquetaHistorial(estado: EstadoReserva, sinComprobar = false): EtiquetaHistorial {
+export function etiquetaHistorial(estado: EstadoReserva, sinComprobar = false, porAprobar = false): EtiquetaHistorial {
+  // El estudio no llegó a contestar: no estuvo en la lista de espera.
+  if (porAprobar && estado === 'en-espera') return { texto: 'Sin confirmar', tono: 'neutral' };
   // Nadie pasó lista: ni «No asistió» (no es una falta suya) ni «Reservada» (la clase ya pasó).
   if (sinComprobar && estado === 'no-asistida') return { texto: ETIQUETA_SIN_COMPROBAR, tono: 'neutral' };
   return ETIQUETAS[estado];

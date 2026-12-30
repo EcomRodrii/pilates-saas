@@ -86,3 +86,19 @@ test('la migración no cambia firmas ni el tipo de seguridad, y las cuatro sigue
     assert.ok(verificacion.includes(frag), frag);
   }
 });
+
+test('la pagada que se aprueba sin plaza también va delante: el cambio es el MISMO en las dos funciones que ordenan', () => {
+  const sql = readFileSync(join(DIR, '20261230093300_pagada_y_aprobada_sin_plaza_va_delante.sql'), 'utf8');
+  assert.match(sql, /cross join \(values \('public\.renumerar_lista_espera\(text\)'\), \('public\.promocionar_siguiente_espera\(text,text,integer\)'\)\)/);
+  assert.match(sql, /min\(coalesce\(pc\.prioridad_espera_desde, pc\.pagado_en\)\)/, 'entre pagadas, por orden de pago');
+  assert.match(sql, /pc\.prioridad_espera_desde is not null or pc\.motivo = 'PENDIENTE_APROBACION'/);
+  // Lo que se sustituye está exactamente una vez en cada función.
+  for (const fn of ['renumerar_lista_espera', 'promocionar_siguiente_espera']) {
+    const c = cuerpoVigente(fn);
+    for (const antes of ['select min(pc.prioridad_espera_desde) from public.pagos_clase as pc\n', 'and pc.prioridad_espera_desde is not null) asc nulls last']) {
+      assert.equal(c.split(antes).length, 2, `${fn}: ${antes.trim()}`);
+      assert.ok(sql.includes(`$a$${antes}$a$`), antes.trim());
+    }
+  }
+  assert.doesNotMatch(sql, /update (public\.)?pagos_clase|insert into/i, 'no escribe en ningún pago');
+});

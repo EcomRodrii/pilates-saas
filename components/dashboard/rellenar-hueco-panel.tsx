@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { authHeader } from '@/lib/api-client';
+import { invalidarEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { candidatasParaRellenar, TEXTO_MOTIVO_CANDIDATA, type ClaseDelDia } from '@/lib/hoy-agenda';
 import { AVISOS_HUECO_POR_PLAZA } from '@/lib/booking-logic';
@@ -130,6 +131,7 @@ export function RellenarHuecoPanel({
       onAviso(data.resultado === 'confirmada'
         ? 'Plaza confirmada a la siguiente en la lista'
         : 'Oferta de plaza enviada');
+      invalidarEstadoEstudio();
       onCambio();
       cerrar();
     } catch {
@@ -217,7 +219,7 @@ export function RellenarHuecoPanel({
               <section className="mb-5">
                 <h3 className="mb-2 text-[12px] font-semibold text-foreground">En lista de espera</h3>
                 <p className="mb-2.5 text-[11px] text-muted-foreground">
-                  Van por orden. Se ofrece a la primera y, si no acepta a tiempo, pasa a la siguiente.
+                  Van por orden. Se ofrece a la primera y, si no la acepta a tiempo, pierde su puesto.
                 </p>
                 <ul className="flex flex-col gap-1.5">
                   {enEspera.map((c, i) => {

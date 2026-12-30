@@ -35,3 +35,16 @@ test('con bono: con plazo se le ofrece; sin plazo entra sola', () => {
   assert.doesNotMatch(textoEsperaConBono(120), /entras sola/);
   assert.match(textoEsperaConBono(0), /entras sola/);
 });
+
+test('si el estudio aprueba cada reserva, nadie entra solo: la plaza la da él', () => {
+  for (const plazo of [0, null, 120]) {
+    for (const texto of [textoListaEspera(plazo, true), textoEsperaConBono(plazo, true)]) {
+      assert.match(texto, /el estudio aprueba cada reserva/);
+      assert.doesNotMatch(texto, /entras sola|se libera una plaza|siguiente persona/);
+      assert.equal(/para aceptarla/.test(texto), Boolean(plazo), texto);
+    }
+  }
+  // Sin el ajuste, los textos de siempre.
+  assert.equal(textoListaEspera(0, false), textoListaEspera(0));
+  assert.equal(textoEsperaConBono(120, null), textoEsperaConBono(120));
+});

@@ -111,6 +111,7 @@ import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, n
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 import { enTelefono } from '@/lib/gestion/direcciones';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -394,6 +395,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     nombre: string; apellidos: string; email: string; telefono: string; nif: string; genero: Genero | '';
     camposExtra: Record<string, string | number | boolean | null>;
   }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', genero: '', camposExtra: {} });
+  const sinCambios = useSinCambios(editForm, showEdit);
   // `esRenovacion` sin marcar por defecto: un cobro suelto es una venta, no una renovación del plan.
 
   // ── Historial real de comunicaciones (comunicaciones_socio) ─────────────────
@@ -3102,6 +3104,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </button>
             <button
               onClick={saveEdit}
+              data-sin-cambios={sinCambios}
               disabled={!editForm.nombre || !editForm.apellidos || (!editForm.email.trim() && !!socio.email)}
               className="flex-1 py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-40 transition-colors"
             >

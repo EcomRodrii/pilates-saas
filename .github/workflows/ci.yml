@@ -410,9 +410,9 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             nextjs-${{ runner.os }}-
 
+      # Next revisa los tipos dentro del build y con el montón por defecto de Node
+      # (~4 GB) se quedaba sin memoria a ratos. El runner tiene de sobra.
       - name: Build de producción
-        # La comprobación de tipos de `next build` no cabe en el límite por defecto de Node (ni en 4 GB). Mismo
-        # margen que el script `typecheck` de package.json.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: npm run build

@@ -14,6 +14,7 @@ import type { Simulacion } from '@/lib/membresias/simulacion';
 import { resumenPausa, type PausaMembresia } from '@/lib/pausas/reglas';
 import { fechaLargaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import type { MostrarToast } from '@/components/ui/toast';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 interface Datos { pausas: PausaMembresia[]; cuotaPorDefecto: number | null; conMetodo: boolean }
 
@@ -168,6 +169,7 @@ export function DialogoPausa({ socioId, nombre, pausas, maxDias, onCerrar, onCam
   const [error, setError] = useState<string | null>(null);
 
   const cuota = conCuota ? Number(importe.trim().replace(',', '.')) : null;
+  const sinCambios = useSinCambios([desde, vuelveEl, conCuota, importe, automatico], !!abierta);
 
   // Qué reservas cancela la pausa con ESTAS fechas, simulado por el servidor con la misma lectura que la ejecuta
   // (contrato §4). Se manda de vuelta al guardar: si ya no son esas, no se pausa y se enseña lo nuevo.
@@ -302,7 +304,7 @@ export function DialogoPausa({ socioId, nombre, pausas, maxDias, onCerrar, onCam
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onCerrar} disabled={guardando}>Volver</Button>
-            <Button type="submit" disabled={guardando}>
+            <Button type="submit" disabled={guardando} data-sin-cambios={sinCambios}>
               {guardando && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {abierta ? 'Guardar cambios' : 'Pausar'}
             </Button>

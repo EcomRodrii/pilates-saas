@@ -29,16 +29,19 @@ export function marcaReserva(
   return null;
 }
 
+const ENTRA_LA_SIGUIENTE = 'Si hay lista de espera, entra la siguiente persona, salvo que apruebes tú cada reserva.';
+
 /** El texto del «¿Quitar a …?» antes de confirmar. */
 export function avisoQuitarReserva(estado: EstadoReserva, marca: MarcaReserva): string {
-  if (estado === 'LISTA_ESPERA' || estado === 'PENDIENTE_APROBACION') return 'Perderá su sitio en la lista de espera.';
+  if (estado === 'LISTA_ESPERA') return 'Perderá su sitio en la lista de espera.';
+  if (estado === 'PENDIENTE_APROBACION') return 'Su reserva está pendiente de que la apruebes: se cancela.';
   if (marca === 'fija') {
-    return 'Sigue con su clase fija: solo se quita de esta clase. Si hay lista de espera, entra la siguiente persona.';
+    return `Sigue con su clase fija: solo se quita de esta clase. ${ENTRA_LA_SIGUIENTE}`;
   }
   if (marca === 'recuperacion') {
-    return 'Vuelve a tener su clase para recuperar, con la misma caducidad. Si hay lista de espera, entra la siguiente persona.';
+    return `Vuelve a tener su clase para recuperar, con la misma caducidad. ${ENTRA_LA_SIGUIENTE}`;
   }
-  return 'Se libera su plaza: si hay lista de espera, se promociona automáticamente a la siguiente persona.';
+  return `Se libera su plaza. ${ENTRA_LA_SIGUIENTE}`;
 }
 
 /**

@@ -528,7 +528,7 @@ export const OPCIONES_PLAZA_FIJA_SIN_CUOTA: readonly { valor: PoliticaPlazaFijaS
   {
     valor: 'LIBERAR',
     titulo: 'Liberar sus clases',
-    detalle: 'Se cancelan todas sus reservas futuras de clase fija, también las de dentro de tu plazo de cancelación, sin penalización. Si hay lista de espera, entra la siguiente.',
+    detalle: 'Se cancelan todas sus reservas futuras de clase fija, también las de dentro de tu plazo de cancelación, sin penalización. Si hay lista de espera, entra la siguiente, salvo que apruebes tú cada reserva.',
   },
 ];
 

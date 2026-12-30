@@ -148,7 +148,7 @@ export default function AgendaInstructoraPage() {
                   <p className="t-meta">{f.clase.hora}{f.clase.sala ? ` · ${f.clase.sala}` : ''}</p>
                   <p className="t-card-title trunc">{f.clase.tipo}</p>
                 </div>
-                <Badge tone={f.clase.enEspera ? 'wait' : 'booked'}>{f.clase.enEspera ? 'En lista de espera' : 'Vienes a clase'}</Badge>
+                <Badge tone={f.clase.enEspera ? 'wait' : 'booked'}>{f.clase.porAprobar ? 'Pendiente de confirmar' : f.clase.enEspera ? 'En lista de espera' : 'Vienes a clase'}</Badge>
               </Link>
             )))}
           </section>

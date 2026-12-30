@@ -24,7 +24,7 @@ const baja = (id: string, estado: string, dias: number) => ({
   creado_en: enDias(-1, 9), resuelto_en: estado === 'confirmada' ? enDias(-1, 10) : null,
 });
 
-async function abrir(page: Page, ruta: string, studioId = 'studio-1') {
+async function abrir(page: Page, ruta: string, studioId = 'studio-1', serie?: { id: string; inicio: string; cancelada?: boolean }[]) {
   await montar(page);
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
@@ -35,6 +35,13 @@ async function abrir(page: Page, ruta: string, studioId = 'studio-1') {
   await page.route((u) => u.pathname === '/api/sustituciones', (r) => r.fulfill(json({
     sustituciones: [baja('sus-a', 'contactando', 3), baja('sus-b', 'confirmada', 4)], avisarAlumnas: true, modoAutonomia: 'asistido', autonomiaDisponible: true, equipo: { total: 2, sinDisponibilidad: [] },
   })));
+  if (serie) {
+    const filas = serie.map((c) => ({
+      id: c.id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-reformer', sala_id: null, instructor_id: null, inicio: c.inicio,
+      fin: new Date(new Date(c.inicio).getTime() + 3_000_000).toISOString(), aforo_maximo: 8, cancelada: !!c.cancelada, notas: null, serie_id: 'serie-1',
+    }));
+    await page.route('**/rest/v1/sesiones**', (r) => r.fulfill(json(filas)));
+  }
   const escrituras: string[] = [];
   page.on('request', (r) => {
     const donde = new URL(r.url()).pathname;
@@ -116,6 +123,43 @@ test('calendario: vistas, fechas, filtros, herramientas y ficha de clase, a 390 
   await page.getByRole('button', { name: 'Crear clase' }).tap();
   await expect(page.getByRole('dialog', { name: /clase/i })).toBeVisible();
   await retratar(page, `${CAPTURAS}/f3-despues-calendario-nueva-320.png`);
+  expect(escrituras).toEqual([]);
+});
+
+// Cancelar una serie: se llega por la ficha o por el enlace de la clase, y siempre pasa por la misma pregunta. Aquí nunca se confirma.
+const SERIE = [{ id: 's-0', inicio: enDias(-7, 10) }, { id: 's-1', inicio: enDias(2, 10) }, { id: 's-2', inicio: enDias(9, 10) }, { id: 's-3', inicio: enDias(16, 10) }];
+const pregunta = (page: Page, n: number) => page.getByRole('dialog', { name: `¿Cancelar ${n} clases de esta serie?` });
+
+test('cancelar la serie desde la ficha: dice cuántas clases son y volver atrás no cancela nada', async ({ page }) => {
+  const escrituras = await abrir(page, 'calendario?sesion=s-2&completo=1', 'studio-1', SERIE);
+  const ficha = page.getByRole('dialog', { name: /^Clase: / });
+  await expect(ficha).toBeVisible({ timeout: 60_000 });
+  for (const [opcion, n] of [[/Cancelar esta y las siguientes/, 2], [/Cancelar toda la serie/, 3]] as const) {
+    await ficha.getByRole('button', { name: 'Más acciones de la clase' }).tap();
+    await page.getByRole('menuitem', { name: opcion }).tap();
+    await expect(pregunta(page, n)).toBeVisible();
+    await retratar(page, `${CAPTURAS}/f3-despues-serie-cancelar-${n}-390.png`);
+    await pregunta(page, n).getByRole('button', { name: 'Volver' }).tap();
+    await expect(pregunta(page, n)).toBeHidden();
+    await expect(ficha).toBeVisible();
+  }
+  expect(escrituras).toEqual([]);
+});
+
+for (const [alcance, n] of [['serie', 2], ['toda', 3]] as const) {
+  test(`cancelar la serie por el enlace de la clase (${alcance}): abre la misma pregunta`, async ({ page }) => {
+    const escrituras = await abrir(page, `calendario?sesion=s-2&completo=1&cancelar=${alcance}`, 'studio-1', SERIE);
+    await expect(pregunta(page, n)).toBeVisible({ timeout: 60_000 });
+    await pregunta(page, n).getByRole('button', { name: 'Volver' }).tap();
+    await expect(page.getByRole('dialog', { name: /^Clase: / })).toBeVisible();
+    expect(escrituras).toEqual([]);
+  });
+}
+
+test('cancelar la serie por el enlace, sin clases por dar en adelante: abre la ficha y no pregunta por cero', async ({ page }) => {
+  const escrituras = await abrir(page, 'calendario?sesion=s-3&completo=1&cancelar=serie', 'studio-1', SERIE.map((c) => ({ ...c, cancelada: c.id === 's-3' })));
+  await expect(page.getByRole('dialog', { name: /^Clase: / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('dialog', { name: /de esta serie\?/ })).toHaveCount(0);
   expect(escrituras).toEqual([]);
 });
 
