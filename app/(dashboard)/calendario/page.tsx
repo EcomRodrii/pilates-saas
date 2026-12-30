@@ -1529,8 +1529,9 @@ export default function Calendario() {
     if (sesionActual?.id !== p.sesion) return;
     cancelarPendiente.current = null;
     if (!sesionActual.serieId || esInstructorTop) return;
-    const desde = p.alcance === 'toda' ? primeraPorDarId : sesionActual.id;
-    if (desde && sesionesSerieRestantes.length + todaLaSerie.length > 0) setCancelarSerieDesdeId(desde);
+    // Sin clases por dar en lo pedido no hay nada que preguntar: queda la ficha abierta, con su menú.
+    const desde = p.alcance === 'toda' ? primeraPorDarId : sesionesSerieRestantes.length > 0 ? sesionActual.id : null;
+    if (desde) setCancelarSerieDesdeId(desde);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- manda la llegada de la clase; el resto se calcula con ella.
   }, [sesionId, sesionActual?.id, dataLoaded, sesiones]);
 
