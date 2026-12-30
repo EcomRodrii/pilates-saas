@@ -6530,7 +6530,7 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     notasProgreso: (notasProgresoRes.data ?? []).map(mapNotaProgreso),
     // La query de backups usa un select estrecho (excluye la columna 'datos'
     // pesada); afirmamos la fila para el mapper.
-    backups: (backupsRes.data ?? []).map(r => mapBackupMeta(r as RowBackups)),
+    backups: (backupsRes.data ?? []).map(r => mapBackupMeta(r as unknown as RowBackups)),
     condicionesSalud: (condicionesSaludRes.data ?? []).map(r => mapCondicionSalud(r as RowCondicionesSalud)),
     postsComunidad: (postsComunidadRes.data ?? []).map(r => mapPostComunidad(r as RowPostsComunidad)),
     bloqueosMaquina: (bloqueosMaquinaRes.data ?? []).map(r => mapBloqueoMaquina(r as RowBloqueosMaquina)),

@@ -2,6 +2,7 @@
 // R2 es ficticio (no sale nada) y los datos son sintéticos.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createClient } from '@supabase/supabase-js';
 import {
   clienteAdminLocal, clienteAnonLocal, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
@@ -63,12 +64,44 @@ test('la lista trae copias en tabla, confirmadas y dobles, y deja fuera solo la 
     ['con-clave-marca', 'confirmada', 'doble', 'en-tabla']);
 });
 
-test('si la lectura falla no hay lista y la poda no borra nada', async () => {
-  const sinSesion = clienteAnonLocal();
-  const r = await lista(sinSesion);
-  assert.ok(r.error, 'anon no puede leer backups');
+// Permisos, que no son un fallo de lectura: la RLS contesta 200 con [] a quien no es de ese estudio.
+test('otro estudio recibe una lista vacía y a anon se le niega; ninguna de las dos podas borra', async () => {
+  const B = await crearStudioConPropietaria(admin);
+  try {
+    const ajena = await lista(B.comoPropietaria);
+    assert.ifError(ajena.error);
+    assert.deepEqual(ajena.data, []);
+    const anon = clienteAnonLocal();
+    assert.ok((await lista(anon)).error, 'anon no tiene permiso sobre backups');
+    for (const cliente of [B.comoPropietaria, anon]) await podarBackupsAntiguos(cliente, A.studioId, 'DIARIO', () => {});
+    assert.equal(borrados.length, 0);
+    assert.equal((await quedan()).length, 6);
+  } finally {
+    await limpiarFixtures(admin, [B]);
+  }
+});
+
+/** Cliente con todos los permisos cuyas lecturas que casan con `cual` contestan 500. */
+function conFallo(cual: (url: string) => boolean) {
+  return createClient(process.env.SUPABASE_LOCAL_URL!, process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false },
+    global: {
+      fetch: async (entrada, init) => (cual(String(entrada))
+        ? new Response('{"message":"fallo inyectado"}', { status: 500, headers: { 'content-type': 'application/json' } })
+        : fetch(entrada, init)),
+    },
+  });
+}
+
+test('un 500 no es una lista vacía, y con cualquiera de las dos lecturas caída la poda no borra nada', async () => {
+  const rota = conFallo(url => url.includes('/rest/v1/backups'));
+  const r = await lista(rota);
+  assert.equal(r.error?.message, 'fallo inyectado');
   assert.equal(r.data, null);
-  await podarBackupsAntiguos(sinSesion, A.studioId, 'DIARIO', () => {});
+  // La primera lectura (copias) y, aparte, solo la de las marcadas.
+  for (const cliente of [rota, conFallo(url => url.includes('datos=eq.'))]) {
+    await podarBackupsAntiguos(cliente, A.studioId, 'DIARIO', () => {});
+  }
   assert.equal(borrados.length, 0);
   assert.equal((await quedan()).length, 6);
 });
