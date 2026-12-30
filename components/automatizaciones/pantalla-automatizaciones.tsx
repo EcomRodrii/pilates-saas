@@ -1206,8 +1206,6 @@ export function PantallaAutomatizaciones() {
         headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
         body: JSON.stringify({
           tipo: 'automatizacion',
-          // Para que el servidor mire la oposición de la persona de ESTA propuesta.
-          automationLogId: log.id,
           to: socio.email,
           toName: socio.nombre,
           data: { titulo: ASUNTO_POR_ACCION[log.accion] ?? 'Un mensaje de tu estudio', mensaje: log.mensajeCliente },

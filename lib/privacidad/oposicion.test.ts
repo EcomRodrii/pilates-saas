@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { segmentoPerfila, sinOpuestas } from './oposicion.ts';
+import { leerSinMarketing } from './sin-marketing.ts';
 
 const leer = (r: string) => readFileSync(r, 'utf8');
 const opuestas = new Set(['s-opuesta']);
@@ -28,19 +29,40 @@ test('todos los envíos revalidan antes de salir', () => {
   assert.equal((leer('lib/inngest/automatizaciones.ts').match(/sinOpuestas\(/g) ?? []).length, 2);
   assert.equal((leer('app/api/automatizaciones/run/route.ts').match(/sinOpuestas\(/g) ?? []).length, 1);
   const campanas = leer('lib/inngest/campanas.ts');
-  assert.match(campanas, /if \(segmentoPerfila\(campana\.destinatarios\)\) \{/);
-  assert.match(campanas, /excluir_de_perfilado === true/);
+  assert.match(campanas, /segmentoPerfila\(campana\.destinatarios\) && \(await leerSinMarketing\(admin, studioId, socioId\)\)\.has\(socioId\)/);
   assert.match(leer('lib/marketing/campana-seleccion.ts'), /if \(fila\.opuesta\) return omitir/);
   const decision = leer('lib/inngest/decision.ts');
-  assert.equal((decision.match(/return \{ ok: false, codigo: 'OPOSICION' \}/g) ?? []).length, 2);
+  assert.equal((decision.match(/const veto = await vetoDeMarketing\(r, r\.socioId\);\s+if \(veto\) return/g) ?? []).length, 2);
   const ruta = leer('app/api/ai/recomendacion/route.ts');
   assert.ok(ruta.indexOf("body.tipo !== 'CLASE_LLENA' &&") > 0);
-  assert.ok(ruta.indexOf('excluir_de_perfilado') < ruta.indexOf('client.messages.create'));
+  assert.ok(ruta.indexOf('puedePerfilarse(sesion.studioId') < ruta.indexOf('client.messages.create'));
+  const hueco = leer('app/api/marketing/hueco/avisar/route.ts');
+  assert.ok(hueco.indexOf('leerSinMarketing(admin') < hueco.indexOf('topeAvisosHueco(candidatas.length'));
+  assert.match(leer('lib/comunidad/avisar-post.ts'), /if \(segmentoPerfila\(audiencia\)\)/);
 });
 
-test('aprobar una propuesta ya creada relee la oposición; la tarjeta que caduca sigue avisando', () => {
-  const envio = leer('app/api/emails/send/route.ts');
-  assert.ok(envio.indexOf('excluir_de_perfilado') > 0 && envio.indexOf('excluir_de_perfilado') < envio.indexOf('resend.emails.send'));
-  assert.match(leer('components/automatizaciones/pantalla-automatizaciones.tsx'), /automationLogId: log\.id/);
-  assert.match(leer('lib/inngest/decision.ts'), /motivo === 'DEUDA' \|\| motivo === 'TARJETA_CADUCA'/);
+test('sin poder leer la oposición se aplaza lo comercial, no los avisos transaccionales', () => {
+  const lista = [c('AUSENCIA_DIAS', 's-otra'), c('PAGO_PENDIENTE_DIAS', 's-otra'), c('CLASE_MANANA', 's-otra'), c('SUSCRIPCION_EXPIRA_1D', 's-otra')];
+  assert.deepEqual(sinOpuestas(lista, x => x.trigger, null).map(x => x.trigger), ['PAGO_PENDIENTE_DIAS', 'CLASE_MANANA', 'SUSCRIPCION_EXPIRA_1D']);
+});
+
+test('la oposición y la limitación se leen por id, y un fallo lanza', async () => {
+  const base = (fallo?: string) => ({
+    from: (tabla: string) => {
+      const q: Record<string, unknown> = {};
+      for (const m of ['select', 'eq', 'in', 'order']) q[m] = () => q;
+      q.range = async () => tabla === fallo ? { data: null, error: { message: 'caído' } }
+        : { data: tabla === 'socios' ? [{ id: 's-opuesta' }] : [{ socio_id: 's-limitada' }], error: null };
+      return q;
+    },
+  }) as never;
+  assert.deepEqual([...await leerSinMarketing(base(), 'est-1')].sort(), ['s-limitada', 's-opuesta']);
+  await assert.rejects(leerSinMarketing(base('socios'), 'est-1'));
+  await assert.rejects(leerSinMarketing(base('solicitudes_derechos'), 'est-1'));
+});
+
+test('los avisos de cobro no preguntan por la oposición', () => {
+  const decision = leer('lib/inngest/decision.ts');
+  assert.match(decision, /motivo === 'DEUDA' \|\| motivo === 'TARJETA_CADUCA'/);
+  assert.match(decision, /if \(esAvisoDeCobro\(r\)\) return null;/);
 });

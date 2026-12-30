@@ -4,6 +4,7 @@ import { RECOMENDACION_SYSTEM_PROMPT, buildRecomendacionUserPrompt, type Recomen
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -14,8 +15,9 @@ const client = new Anthropic();
 async function puedePerfilarse(studioId: string, socioId: unknown): Promise<boolean> {
   const admin = getSupabaseAdmin();
   if (!admin || typeof socioId !== 'string' || !socioId) return false;
-  const { data, error } = await admin.from('socios').select('excluir_de_perfilado').eq('id', socioId).eq('studio_id', studioId).maybeSingle();
-  return !error && !!data && data.excluir_de_perfilado !== true;
+  const { data, error } = await admin.from('socios').select('id').eq('id', socioId).eq('studio_id', studioId).maybeSingle();
+  if (error || !data) return false;
+  return leerSinMarketing(admin, studioId, socioId).then(sin => !sin.has(socioId), () => false);
 }
 
 export async function POST(req: NextRequest) {

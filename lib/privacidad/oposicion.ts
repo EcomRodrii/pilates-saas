@@ -15,7 +15,9 @@ const DISPARADORES_QUE_PERFILAN: ReadonlySet<string> = new Set([
 ]);
 
 export function sinOpuestas<C extends { socio?: { id: string } }>(
-  candidatos: readonly C[], disparador: (c: C) => string, opuestas: ReadonlySet<string>,
+  candidatos: readonly C[], disparador: (c: C) => string,
+  /** `null` = no se ha podido leer: todo lo que perfila se deja para otra pasada. */
+  opuestas: ReadonlySet<string> | null,
 ): C[] {
-  return candidatos.filter(c => !(c.socio && opuestas.has(c.socio.id) && DISPARADORES_QUE_PERFILAN.has(disparador(c))));
+  return candidatos.filter(c => !(c.socio && DISPARADORES_QUE_PERFILAN.has(disparador(c)) && (!opuestas || opuestas.has(c.socio.id))));
 }

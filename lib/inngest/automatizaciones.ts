@@ -18,7 +18,8 @@ import { whatsappDelEstudio, type WhatsAppDelEstudio } from '@/lib/whatsapp-estu
 import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
-import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
+import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { sinOpuestas } from '@/lib/privacidad/oposicion';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
@@ -710,8 +711,9 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
     now,
   );
 
-  // Se lee ahora, justo antes de enviar. Si falla, lanza y no sale nada.
-  const opuestas = new Set(await dbListSociasExcluidasDePerfilado(studioId));
+  // Se lee ahora, justo antes de enviar. Si falla, el marketing por comportamiento
+  // espera a otra pasada y los avisos de cobros y clases salen igual.
+  const opuestas = await leerSinMarketing(requireSupabaseAdmin(), studioId).catch(e => { Sentry.captureException(e); return null; });
 
   // Intercalados (no clásicos y luego marketing): ver MAX_LOTES (inanición).
   const items: ItemLote[] = intercalar(

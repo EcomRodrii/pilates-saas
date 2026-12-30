@@ -91,7 +91,7 @@ export function intentoDeCobro(r: {
 export type CodigoEnvio =
   | 'EMAIL_ENVIADO' | 'EMAIL_SIN_CLIENTE' | 'EMAIL_SIN_FICHA' | 'EMAIL_SIN_DIRECCION' | 'EMAIL_SIN_MENSAJE'
   | 'EMAIL_NO_CONFIGURADO' | 'EMAIL_RECHAZADO' | 'EMAIL_INCIERTO'
-  | 'NO_LLEGA' | 'INVITACION_NO_SALE' | 'OPOSICION'
+  | 'NO_LLEGA' | 'INVITACION_NO_SALE' | 'OPOSICION' | 'OPOSICION_SIN_COMPROBAR'
   | 'CONTACTO_SIN_CLIENTE' | 'CONTACTO_SIN_MENSAJE' | 'CONTACTO_SIN_FICHA'
   | 'CONTACTO_DEUDA_SIN_COMPROBAR' | 'CONTACTO_DEUDA_SALDADA'
   | 'CONTACTO_WHATSAPP_ENVIADO' | 'CONTACTO_WHATSAPP_RECHAZADO' | 'CONTACTO_WHATSAPP_INCIERTO' | 'CONTACTO_EMAIL_ENVIADO';
@@ -182,6 +182,7 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
     case 'INVITACION_NO_SALE':
       return `No se le ha enviado la invitación${r.motivoInvitacion ? `. ${TEXTO_MOTIVO[r.motivoInvitacion]}` : ''}.`;
     case 'OPOSICION': return 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú.';
+    case 'OPOSICION_SIN_COMPROBAR': return 'No se ha podido comprobar si acepta recomendaciones: no se le ha enviado nada. Inténtalo más tarde.';
     case 'CONTACTO_SIN_CLIENTE': return 'Recomendación sin cliente: marcada como gestionada.';
     case 'CONTACTO_SIN_MENSAJE': return 'Sin mensaje automático para este tipo: marcada como gestionada.';
     case 'CONTACTO_SIN_FICHA': return 'No se ha encontrado su ficha: no se le ha enviado nada.';

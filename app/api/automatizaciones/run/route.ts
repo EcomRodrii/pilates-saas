@@ -9,7 +9,8 @@ import { exigirHistorialCompleto } from '@/lib/engines/senales-inactividad';
 import { computeAutomationCandidatos } from '@/lib/engines/automation-engine';
 import { reglasOpcionalesEncendidas } from '@/lib/engines/reglas-opcionales';
 import { procesarCandidato } from '@/lib/inngest/automatizaciones';
-import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
+import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { sinOpuestas } from '@/lib/privacidad/oposicion';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
       },
       new Date(nowISO),
     );
-    const candidatos = sinOpuestas(calculados, c => c.rule.trigger, new Set(await dbListSociasExcluidasDePerfilado(sesion.studioId)));
+    const candidatos = sinOpuestas(calculados, c => c.rule.trigger, await leerSinMarketing(getSupabaseAdmin()!, sesion.studioId).catch(() => null));
 
     // Las credenciales de WhatsApp del estudio, para que este botón mande por
     // el mismo sitio que el cron: son de cada estudio (Meta Cloud API), ya no un

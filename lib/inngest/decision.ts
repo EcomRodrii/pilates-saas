@@ -27,6 +27,7 @@ import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
@@ -541,6 +542,16 @@ const esAvisoDeCobro = (r: Recomendacion): boolean => {
   return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
 };
 
+/** Los avisos de cobro ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
+  if (esAvisoDeCobro(r)) return null;
+  try {
+    return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
+  } catch {
+    return 'OPOSICION_SIN_COMPROBAR';
+  }
+}
+
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
@@ -554,12 +565,13 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
   // La ficha, acotada a SU estudio: con service-role no hay RLS que lo haga, y
   // el `socio_id` de la fila no es de fiar por sí solo (la FK a socios es global).
   const [{ data: socio }, studio, conIA] = await Promise.all([
-    requireSupabaseAdmin().from('socios').select('nombre, email, consentimiento_marketing_texto, excluir_de_perfilado').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
+    requireSupabaseAdmin().from('socios').select('nombre, email, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
-  if (socio.excluir_de_perfilado && !esAvisoDeCobro(r)) return { ok: false, codigo: 'OPOSICION' };
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
@@ -695,11 +707,12 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
   if (!r.socioId) return { ok: true, codigo: 'CONTACTO_SIN_CLIENTE' };
   const [{ data: socio }, studio, conIA] = await Promise.all([
     // Acotada a SU estudio, como en `ejecutarEnvioEmail`.
-    requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto, excluir_de_perfilado').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
+    requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  if (socio?.excluir_de_perfilado && !esAvisoDeCobro(r)) return { ok: false, codigo: 'OPOSICION' };
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
   // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
   let datos = r.datosUsados;

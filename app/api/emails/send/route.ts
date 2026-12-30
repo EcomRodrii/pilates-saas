@@ -8,6 +8,7 @@ import { correoCambioClase } from '@/lib/emails/estudio/avisos';
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde, urlAppSocia } from '@/lib/emails/estudio/marca-correo';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizacion, resolverMarcaEstudio, generarEnlaceAccesoSocia } from '@/lib/emails/plantillas-server';
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
@@ -43,7 +44,6 @@ export async function POST(req: NextRequest) {
     toName?: string;
     data?: Record<string, unknown>;
     socioId?: string;
-    automationLogId?: string;
   } | null;
   if (!body || typeof body.to !== 'string' || !body.to.trim()) return json('Falta el destinatario.', 400);
   if (!(TIPOS_EMAIL_PANEL as readonly string[]).includes(body.tipo ?? '')) return json('Tipo de email desconocido', 400);
@@ -87,17 +87,20 @@ export async function POST(req: NextRequest) {
   }
 
   // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
-  // oposición se relee ahora. Un correo que escribe el estudio a mano no pasa por aquí.
-  if (body.automationLogId !== undefined) {
-    const { data: log, error: errorLog } = await admin.from('automation_logs').select('socio_id')
-      .eq('id', String(body.automationLogId)).eq('studio_id', sesion.studioId).maybeSingle();
-    const socioId = (log as { socio_id?: string | null } | null)?.socio_id;
-    if (errorLog || !socioId || !socioIds.includes(socioId)) return json('No se ha podido comprobar la propuesta: no se ha enviado nada.', 409);
-    const { data: ficha, error: errorFicha } = await admin.from('socios').select('excluir_de_perfilado')
-      .eq('id', socioId).eq('studio_id', sesion.studioId).maybeSingle();
-    if (errorFicha || !ficha) return json('No se ha podido comprobar la propuesta: no se ha enviado nada.', 409);
-    if ((ficha as { excluir_de_perfilado?: boolean | null }).excluir_de_perfilado) {
-      return json('Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú.', 409);
+  // oposición se relee aquí, reconociendo la propuesta por su destinataria y su
+  // texto (no depende de lo que mande la pantalla). Lo escrito a mano sigue saliendo.
+  if (tipo === 'automatizacion') {
+    const sin = await Promise.all(socioIds.map(id => leerSinMarketing(admin, sesion.studioId, id)))
+      .then(listas => new Set(listas.flatMap(l => [...l])), () => null);
+    if (!sin || sin.size > 0) {
+      const { data: logs, error: errorLogs } = await admin.from('automation_logs').select('socio_id, mensaje_cliente')
+        .eq('studio_id', sesion.studioId).in('socio_id', socioIds).in('accion', ['OFRECER_DESCUENTO', 'PROPONER_PLAN']);
+      const esPropuesta = errorLogs || ((logs ?? []) as { socio_id: string; mensaje_cliente: string | null }[])
+        .some(l => l.mensaje_cliente === dataCliente.mensaje && (!sin || sin.has(l.socio_id)));
+      if (esPropuesta) {
+        return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú.'
+          : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
+      }
     }
   }
 
