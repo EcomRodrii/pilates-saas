@@ -66,6 +66,17 @@ test('con lo recordado de antes y sin red al preguntar, sale la forma nueva', as
 
 test.describe('en el ordenador', () => {
   test.use({ userAgent: UA_MAC, viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
+  test('con lo recordado de antes, al estrechar la ventana se pregunta y sale la forma del teléfono', async ({ page }) => {
+    await montarPanel(page);
+    await cacheVieja(page);
+    await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil: true })));
+    await page.goto('/clientas');
+    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
+  });
+
   test('lo recordado de antes no hace preguntar otra vez, ni trae la forma del teléfono', async ({ page }) => {
     await montarPanel(page);
     await cacheVieja(page);
@@ -104,15 +115,13 @@ async function tarifas(page: Page) {
   return { altas, cambios };
 }
 
-test('con lo recordado de antes, al estrechar la ventana se pregunta y sale la forma nueva', async ({ page }) => {
-  await montarPanel(page);
+test('con lo recordado de antes, un teléfono más ancho que la forma móvil también pregunta y no se queda esperando', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/clientas', false);
   await cacheVieja(page);
   await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil: true })));
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.goto('/clientas');
   await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
 });
 

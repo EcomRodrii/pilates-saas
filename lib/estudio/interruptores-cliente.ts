@@ -109,11 +109,11 @@ function useSuscripcion(studioId: string | null | undefined) {
     oyentes.add(alCambiar);
     if (!studioId) return () => { oyentes.delete(alCambiar); };
     const estrecho = window.matchMedia(MEDIO_PANEL_MOVIL);
-    // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar en cuanto la pantalla es
-    // estrecha, también si se estrecha (o se gira) con la página ya abierta.
+    // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar en un teléfono (a cualquier
+    // ancho: Manager lo espera) y en cuanto la pantalla es estrecha, también si se estrecha con la página ya abierta.
     const preguntarSiFalta = () => {
       const g = leerGuardado(studioId);
-      if (g && !('panelMovil' in g.d) && !respondidos.has(studioId) && estrecho.matches) preguntar(studioId);
+      if (g && !('panelMovil' in g.d) && !respondidos.has(studioId) && (estrecho.matches || enTelefono())) preguntar(studioId);
     };
     const g = leerGuardado(studioId);
     if (!g || Date.now() - g.t >= VIGENCIA_MS) preguntar(studioId);
