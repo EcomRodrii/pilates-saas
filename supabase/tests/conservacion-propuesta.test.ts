@@ -34,8 +34,12 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
     const recepcion = await crearInstructora(admin, a.studioId, 'RECEPCION'); equipo.push(recepcion);
     const { data: u } = await recepcion.comoInstructora.auth.getUser();
 
-    await sql.begin(async (tx) => {
+    // La propuesta cambia tablas que otros ficheros usan a la vez (40P01). Como `ddlSinBloquear`: aquí no se espera
+    // más de 250 ms por un bloqueo, así que cede siempre esta prueba, y repite entera (se deshace siempre).
+    const ensayo = () => sql.begin(async (tx) => {
+      await tx.unsafe(`set local lock_timeout = '250ms'`);
       await tx.unsafe(PROPUESTA);
+      await tx.unsafe('set local lock_timeout = 0');
       // Dos personas del equipo de Tentare, inventadas sobre usuarios de prueba.
       const t1 = b.authUserId;
       const t2 = u.user!.id;
@@ -236,7 +240,15 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       const circuitos = await tx`select circuito from public.conservacion_constancias where studio_id = ${a.studioId}`;
       assert.deepEqual(circuitos.map((c) => c.circuito).sort(), ['B2C_ESTUDIO', 'B2C_ESTUDIO', 'SAAS_TENTARE']);
       throw DESHACER;
-    }).catch((e) => { if (e !== DESHACER) throw e; });
+    });
+    for (let intento = 0; ; intento++) {
+      try { await ensayo(); break; } catch (e) {
+        if (e === DESHACER) break;
+        const code = (e as { code?: string }).code;
+        if ((code !== '55P03' && code !== '40P01') || intento >= 60) throw e;
+        await new Promise((r) => setTimeout(r, 50 + Math.random() * 150));
+      }
+    }
   } finally {
     for (const e of equipo) await limpiarInstructora(admin, e);
     await limpiarFixtures(admin, [a, b]);
