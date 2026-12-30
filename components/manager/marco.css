@@ -122,8 +122,8 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 .gm-barra-fija > * { pointer-events: auto; view-transition-class: gm-cristal; }
 .gm-barra-fija > .gm-barra { view-transition-name: gm-barra; }
 .gm-barra-fija > .gm-barra-texto { view-transition-name: gm-barra-escanear; }
-.gm-barra-fija > .gm-barra-circulo[aria-label='Buscar'] { view-transition-name: gm-barra-buscar; }
-.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar']) { view-transition-name: gm-barra-otra; }
+.gm-barra-fija > .gm-barra-circulo:is([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-buscar; }
+.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-otra; }
 .gm-barra, .gm-barra-circulo, .gm-barra-texto {
   background: var(--gm-vidrio);
   -webkit-backdrop-filter: var(--gm-vidrio-filtro);

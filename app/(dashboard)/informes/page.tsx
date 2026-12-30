@@ -85,6 +85,9 @@ const PESTANAS: { id: PestanaInforme; nombre: string }[] = [
   { id: 'bonos', nombre: 'Bonos' },
 ];
 
+// Los gráficos personalizados: solo en el teléfono, que no los tiene en el Inicio.
+const CustomChartsSection = dynamic(() => import('@/components/dashboard/custom-charts').then(m => m.CustomChartsSection), { ssr: false });
+
 // El mapa de «€ por plaza» (pieza E) entra APAGADO (interruptor
 // `INFORMES_EURO_PLAZA`): solo se descarga si el servidor dice que sí. Apagado,
 // Informes es la de siempre, sin un byte más.
@@ -502,6 +505,8 @@ export default function Informes() {
           {titular}
           {dinero && <ResumenCobrado periodo={periodo} puntos={dinero.puntos} actual={dinero.actual} comparacion={comparacion} onIrADinero={() => setPestana('dinero')} />}
           <HoyEnElEstudio riesgo={riesgo} bonos={bonos} onIr={setPestana} />
+          {/* En el teléfono no están en el Inicio, como en el ordenador. */}
+          <div className="mv-fuera-del-papel mv-hueco"><CustomChartsSection /></div>
         </PanelInforme>
         <PanelInforme id="dinero" visible={pestana}>{bloqueDinero}</PanelInforme>
         <PanelInforme id="clases" visible={pestana}>{bloqueClases}</PanelInforme>
