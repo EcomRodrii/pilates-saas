@@ -152,7 +152,7 @@ test('Membresías: un alta se guarda desde el teléfono y sale en la lista', asy
   await page.getByLabel('Nombre', { exact: false }).first().fill('Bono 4 clases');
   await page.getByLabel('Precio', { exact: false }).first().fill('40,50');
   await page.getByLabel('Sesiones que incluye').fill('4');
-  await page.getByRole('button', { name: 'Crear tarifa', exact: true }).last().tap();
+  await page.getByRole('button', { name: 'Crear bono de sesiones', exact: true }).tap();
 
   await expect.poll(() => altas.length).toBe(1);
   expect(altas[0]).toMatchObject({ studio_id: STUDIO_ID, nombre: 'Bono 4 clases', tipo: 'BONO', precio: 40.5, sesiones: 4 });
@@ -237,7 +237,8 @@ test('navegar y girar el teléfono: la misma forma, sin desbordes', async ({ pag
   for (const talla of [{ width: 844, height: 390 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
     await page.setViewportSize(talla);
     await expect(panel(page)).toBeVisible();
-    await expect(barra).toBeVisible();
+    // Desde 768 de ancho (el teléfono tumbado) se navega con el menú lateral, como la tableta de pie.
+    await expect(talla.width < 768 ? barra : page.locator('[data-panel-menu]').first()).toBeVisible();
     await expect(antiguo(page)).toHaveCount(0);
     await sinDesborde(page);
   }
