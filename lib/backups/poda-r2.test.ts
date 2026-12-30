@@ -34,11 +34,10 @@ function r2Ficticio(responde: (url: string) => Response | null): string[] {
 function baseFicticia(ids: string[], falloAlBorrar = false) {
   const filas = new Map(ids.map((id) => [id, fila(id)]));
   const admin = { from: () => ({
-    // Primera consulta, las copias confirmadas; la segunda (subidas a medias), aquí siempre vacía.
-    select: () => ({ eq: () => ({
-      eq: () => ({ or: () => ({ order: async () => ({ data: [...filas.values()] }) }) }),
-      not: () => ({ not: () => ({ lt: async () => ({ data: [] }) }) }),
-    }) }),
+    // La consulta de subidas a medias (filtra por `datos`), aquí siempre vacía.
+    select: () => ({ eq: () => ({ eq: (c: string) => c === 'datos'
+      ? Promise.resolve({ data: [] })
+      : { order: async () => ({ data: [...filas.values()] }) } }) }),
     delete: () => ({ in: async (_: string, v: string[]) => {
       if (falloAlBorrar) return { error: { message: 'x' } };
       for (const id of v) filas.delete(id);

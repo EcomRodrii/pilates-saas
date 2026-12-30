@@ -10,12 +10,13 @@ process.env.R2_SECRET_ACCESS_KEY = 'secreto-ficticio';
 process.env.R2_BUCKET_UE = 'bucket-ue';
 delete process.env.R2_BUCKET;
 
-const { guardarBackup, podarBackupsAntiguos, MARGEN_SUBIDA_MS } = await import('../engines/backup-engine.ts');
+const { guardarBackup, podarBackupsAntiguos, cargarSnapshot, MARGEN_SUBIDA_MS } = await import('../engines/backup-engine.ts');
+const { esCopiaSubiendo, COPIA_SUBIENDO } = await import('./marca-subida.ts');
 const fetchReal = globalThis.fetch;
 after(() => { globalThis.fetch = fetchReal; });
 
 interface Fila { id: string; storage_key: string | null; datos: unknown; creado_en: string; tipo: string }
-type Fallos = Partial<Record<'insert' | 'update' | 'delete', 'no-entra' | 'sin-respuesta'>>;
+type Fallos = Partial<Record<'insert' | 'update' | 'delete', 'no-entra' | 'sin-respuesta' | 'cae'>>;
 
 /** Tabla `backups` en memoria; el resto de tablas del snapshot, vacías. */
 function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borrar?: boolean } = {}) {
@@ -46,6 +47,7 @@ function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borr
     const ejecutar = () => {
       const casan = () => [...filas.values()].filter((f) => filtros.every((x) => x(f)));
       const fallo = op === 'select' ? undefined : fallos[op];
+      if (fallo === 'cae') throw new Error(`se corta en ${op}`);
       if (fallo === 'no-entra') return { data: null, error: { message: `${op} falla` } };
       const tocadas = op === 'insert' ? [cambio as Fila] : casan();
       for (const f of tocadas) {
@@ -62,12 +64,14 @@ function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borr
       delete: () => { op = 'delete'; return q; },
       select: () => q,
       order: () => q,
-      eq: (c: keyof Fila, v: unknown) => { if (c === 'id' || c === 'tipo') filtros.push((f) => f[c] === v); return q; },
-      or: (e: string) => { assert.equal(e, 'storage_key.is.null,datos.is.null'); filtros.push((f) => f.storage_key === null || f.datos === null); return q; },
-      not: (c: keyof Fila) => { filtros.push((f) => f[c] !== null); return q; },
-      lt: (c: 'creado_en', v: string) => { filtros.push((f) => f[c] < v); return q; },
+      eq: (c: keyof Fila, v: unknown) => {
+        if (c === 'id' || c === 'tipo') filtros.push((f) => f[c] === v);
+        // Igualdad de jsonb, como PostgREST.
+        if (c === 'datos') filtros.push((f) => JSON.stringify(f.datos) === v);
+        return q;
+      },
       in: (_: string, ids: string[]) => { filtros.push((f) => ids.includes(f.id)); return q; },
-      then: (bien: (r: unknown) => unknown) => Promise.resolve(ejecutar()).then(bien),
+      then: (bien: (r: unknown) => unknown, mal?: (e: unknown) => unknown) => new Promise((ok) => ok(ejecutar())).then(bien, mal),
     };
     return q;
   }
@@ -147,4 +151,43 @@ test('la fila entra pero se pierde la respuesta: no se sube nada y la poda la re
   assert.equal(m.objetos.size, 0);
   await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
   assert.equal(m.filas.size, 0);
+});
+
+test('la confirmación se cae: la fila sigue marcada y la poda la retira', async () => {
+  const m = mundo({ update: 'cae' });
+  await assert.rejects(guardar(m.admin, antigua()), /se corta en update/);
+  assert.ok(esCopiaSubiendo(m.filas.get('bak-1')?.datos));
+  sinHuerfanos(m);
+  await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
+  assert.equal(m.objetos.size + m.filas.size, 0);
+});
+
+test('la confirmación entra pero se pierde la respuesta: es una copia válida y no se retira', async () => {
+  const m = mundo({ update: 'sin-respuesta' });
+  await assert.rejects(guardar(m.admin, antigua()));
+  await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
+  assert.equal(m.filas.get('bak-1')?.datos, null);
+  assert.equal(m.objetos.size, 1);
+});
+
+test('copia doble válida (objeto y snapshot en la fila): no es una subida a medias', async () => {
+  // Incluye un snapshot que, además, trae la clave de la marca: solo la marca EXACTA cuenta.
+  for (const datos of [{ socios: [{ id: 's1' }] }, { subiendo: true, socios: [] }, {}]) {
+    const m = mundo();
+    const clave = 'backups/estudio-x/doble.json';
+    m.filas.set('doble', { id: 'doble', tipo: 'DIARIO', storage_key: clave, datos, creado_en: antigua() });
+    m.objetos.add(clave);
+    assert.equal(esCopiaSubiendo(datos), false);
+    await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
+    assert.equal(m.filas.size, 1);
+    assert.equal(m.objetos.size, 1);
+  }
+});
+
+test('una marcada no se restaura y ni siquiera se pide a R2', async () => {
+  globalThis.fetch = (async () => { throw new Error('no debía salir'); }) as typeof fetch;
+  await assert.rejects(
+    cargarSnapshot({ id: 'bak-1', storage_key: 'backups/estudio-x/bak-1.json', datos: COPIA_SUBIENDO } as never),
+    /no terminó de subirse/,
+  );
 });

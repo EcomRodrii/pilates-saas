@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
+import { COPIA_SUBIENDO, FILTRO_COPIA_SUBIENDO, esCopiaSubiendo } from '../backups/marca-subida.ts';
 import { r2Configurado, claveBackup, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
 import { leerCatalogoCompleto } from '../migracion/catalogo.ts';
 import { uid } from '../utils.ts';
@@ -45,10 +46,9 @@ export const RETENCION_MANUAL_DIAS = 90;
 
 export interface FilaBackupPoda { id: string; creado_en: string; storage_key: string | null }
 
-// Con R2 la fila se apunta ANTES de subir, con esta marca en `datos`; al confirmar la subida queda a NULL. Así un
-// objeto nunca existe sin fila que lo nombre, ni si fallan a la vez el registro y el borrado, ni si la función se
-// corta a medias. Una marcada no es una copia: no se lista ni cuenta para la retención.
-const COPIA_SUBIENDO = { subiendo: true };
+// Con R2 la fila se apunta ANTES de subir, marcada (lib/backups/marca-subida.ts); al confirmar la subida `datos`
+// queda a NULL. Así el objeto no existe sin fila que lo nombre, ni si fallan a la vez el registro y el borrado, ni si
+// la función se corta a medias. Una marcada no es una copia: no se lista, no cuenta para la retención ni se restaura.
 /** Pasado esto, una marcada ya no está subiendo (la función vive minutos): la poda la retira. */
 export const MARGEN_SUBIDA_MS = 24 * 3_600_000;
 
@@ -86,19 +86,21 @@ export async function podarBackupsAntiguos(
     .select('id, creado_en, storage_key')
     .eq('studio_id', studioId)
     .eq('tipo', tipo)
-    .or('storage_key.is.null,datos.is.null')
     .order('creado_en', { ascending: false });
   if (!data) return;
-  // Subidas que se quedaron a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los
-  // estudios): mismo camino que las que sobran, primero R2 y luego la fila.
-  const { data: cortadas } = await admin
+  // Subidas a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los estudios). Si no se pueden
+  // leer no se poda: contarlas como copias podría expulsar una de verdad.
+  const { data: marcadas } = await admin
     .from('backups')
     .select('id, creado_en, storage_key')
     .eq('studio_id', studioId)
-    .not('storage_key', 'is', null)
-    .not('datos', 'is', null)
-    .lt('creado_en', new Date(Date.now() - MARGEN_SUBIDA_MS).toISOString());
-  const sobran = [...backupsAPodar(data as FilaBackupPoda[], tipo), ...((cortadas ?? []) as FilaBackupPoda[])];
+    .eq('datos', FILTRO_COPIA_SUBIENDO);
+  if (!marcadas) return;
+  const subiendo = new Set((marcadas as FilaBackupPoda[]).map(f => f.id));
+  const limite = Date.now() - MARGEN_SUBIDA_MS;
+  // Las antiguas siguen el mismo camino que las que sobran: primero R2 y luego la fila.
+  const cortadas = (marcadas as FilaBackupPoda[]).filter(f => Date.parse(f.creado_en) < limite);
+  const sobran = [...backupsAPodar((data as FilaBackupPoda[]).filter(f => !subiendo.has(f.id)), tipo), ...cortadas];
   if (sobran.length === 0) return;
   // Primero R2, luego la fila, y solo la de lo que consta borrado: la que queda es el pendiente que reintenta la
   // siguiente poda. Sin fila, el objeto sería invisible para volver a purgarlo.
@@ -368,6 +370,11 @@ export interface BackupRow {
 // configurado: sube el JSON a R2 y en la tabla deja solo metadata + clave. Si
 // no: cae al modo antiguo (snapshot inline en 'datos'), así nada se rompe
 // mientras R2 no esté puesto. Devuelve el id ya generado.
+//
+// ⚠️ Carrera con el borrado de un estudio, sin cerrar: la purga lista y borra el prefijo de R2 y luego las filas; una
+// subida que aterrice en medio deja un objeto cuya fila desaparece. Si esta función sigue viva, la confirmación no
+// encuentra la fila y borra el objeto; si muere antes o ese borrado falla, queda huérfano y solo lo encuentra
+// scripts/limpiar-copias-huerfanas-r2.ts.
 export async function guardarBackup(
   admin: SupabaseClient,
   opts: { studioId: string; tipo: TipoBackup; id?: string; creadoEn?: string }
@@ -415,6 +422,7 @@ export async function guardarBackup(
 // Obtiene el snapshot de un backup, venga de R2 (nuevo) o de la columna datos
 // (antiguo). Lo usa el restore.
 export async function cargarSnapshot(row: BackupRow): Promise<BackupSnapshot> {
+  if (esCopiaSubiendo(row.datos)) throw new Error('La copia no terminó de subirse');
   if (row.storage_key) return descargarSnapshot(row.storage_key);
   if (row.datos) return row.datos;
   throw new Error('El backup no tiene datos ni objeto en R2');

@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { FILTRO_COPIA_SUBIENDO } from './backups/marca-subida.ts';
 import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
@@ -6463,7 +6464,14 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     db.from('achievement_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('challenge_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('notas_progreso').select('*').eq('studio_id', sid),
-    db.from('backups').select('id, studio_id, tipo, creado_en').eq('studio_id', sid).or('storage_key.is.null,datos.is.null').order('creado_en', { ascending: false }),
+    // Sin las que no terminaron de subirse (lib/backups/marca-subida.ts).
+    Promise.all([
+      db.from('backups').select('id, studio_id, tipo, creado_en').eq('studio_id', sid).order('creado_en', { ascending: false }),
+      db.from('backups').select('id').eq('studio_id', sid).eq('datos', FILTRO_COPIA_SUBIENDO),
+    ]).then(([copias, subiendo]) => {
+      const fuera = new Set((subiendo.data ?? []).map(f => f.id));
+      return { ...copias, data: copias.data?.filter(f => !fuera.has(f.id)) ?? null };
+    }),
     // Sprint 1 (auditoría #4) quitó esto de fetchCriticalStudioData para no
     // bloquear el primer pintado — pero nunca se le dio ningún sitio nuevo
     // (el comentario decía "on-demand from their respective pages", pero
