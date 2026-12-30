@@ -8,6 +8,7 @@ import { puedeBorrarDatosClienta } from '@/lib/permisos-reglas';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
+import { clavePendiente, conservarAjenos, escribirPendientes } from '@/lib/socios/pendientes-supresion';
 import { esConstancia, purgarConstanciaAnotando } from '@/lib/socios/purga-constancia-supresion';
 import {
   avisoPendientes, conReintentos, stripeYaNoExiste, type TerceroPendiente,
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
   // función); lo único pendiente pueden ser terceros que fallaron.
   if (socia.borrado_en) {
     const { data: supresion, error: errPrevios } = await admin
-      .from('supresiones').select('terceros_pendientes')
+      .from('supresiones').select('terceros_pendientes, ejecutada_en')
       .eq('studio_id', sesion.studioId).eq('socio_id', socioId).maybeSingle();
     // Sin leer lo anotado no se sigue: al guardar se pisaría.
     if (errPrevios) return NextResponse.json({ error: 'No se pudo leer el estado de la supresión. Vuelve a intentarlo.' }, { status: 500 });
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
     const resto = previos.filter(p => !esConstancia(p));
-    const envios = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, resto);
+    const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, resto);
 
     const pendientes: TerceroPendiente[] = envios ? [envios] : [];
     for (const p of resto) {
@@ -110,9 +111,11 @@ export async function POST(req: NextRequest) {
         : (await borrarCuentaSiQuedaSuelta(admin, p.ref)).pendiente;
       if (r) pendientes.push(r);
     }
-    const anotado = await guardarPendientes(admin, sesion.studioId, socioId, pendientes);
-    if (envios && !anotado) return sinAnotar();
-    return respuesta(pendientes, { yaEstaba: true });
+    const quedan = await guardarPendientes(admin, sesion.studioId, socioId, resto, pendientes);
+    if (!apuntado || !quedan) return sinAnotar();
+    // Recién ejecutada y sin nada anotado: la otra petición puede no haber apuntado aún lo que le falta.
+    if (quedan.length === 0 && recienEjecutada(supresion?.ejecutada_en)) return enCurso();
+    return respuesta(quedan, { yaEstaba: true });
   }
 
   // 1) Documentos: objetos de Storage primero. Las filas las borra la función.
@@ -169,7 +172,7 @@ export async function POST(req: NextRequest) {
   const porBorrar: TerceroPendiente[] = [];
   if (socia.stripe_customer_id) porBorrar.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
   if (socia.auth_user_id) porBorrar.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
-  const envios = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, porBorrar);
+  const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, porBorrar);
   const mandatoSepaRetenido = (resumen as { mandato_sepa_retenido?: unknown } | null)?.mandato_sepa_retenido === true;
 
   // 5) Terceros.
@@ -184,10 +187,10 @@ export async function POST(req: NextRequest) {
     if (r.pendiente) pendientes.push(r.pendiente);
     cuentaConservada = r.conservada;
   }
-  const anotado = await guardarPendientes(admin, sesion.studioId, socioId, pendientes);
-  if (envios && !anotado) return sinAnotar();
+  const quedan = await guardarPendientes(admin, sesion.studioId, socioId, porBorrar, pendientes);
+  if (!apuntado || !quedan) return sinAnotar();
 
-  return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido });
+  return respuesta(quedan, { cuentaConservada, mandatoSepaRetenido });
 }
 
 // Sin constancia de lo pendiente no se responde como hecho: el panel no cierra la solicitud.
@@ -197,28 +200,32 @@ function sinAnotar() {
   }, { status: 500 });
 }
 
+const recienEjecutada = (cuando: unknown) => typeof cuando === 'string' && Date.now() - Date.parse(cuando) < 60_000;
+
+function enCurso() {
+  return NextResponse.json({
+    ok: true, yaEstaba: true, completa: false, anotado: true, pendientes: [],
+    aviso: 'Puede que otra eliminación de este cliente siga en curso. Repítela en un minuto para confirmar que ha terminado.',
+  });
+}
+
 function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown>) {
   return NextResponse.json({
     ok: true,
     ...extra,
     completa: pendientes.length === 0,
+    anotado: true,
     pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo })),
     aviso: avisoPendientes(pendientes),
   });
 }
 
-async function guardarPendientes(admin: SupabaseClient, studioId: string, socioId: string, pendientes: TerceroPendiente[]) {
-  const { data, error } = await admin
-    .from('supresiones')
-    .update({ terceros_pendientes: pendientes })
-    .eq('studio_id', studioId)
-    .eq('socio_id', socioId)
-    .select('socio_id');
-  // No se oculta al panel: la respuesta ya lleva los pendientes. Pero sin la
-  // fila actualizada nadie los reintentará, así que va a los logs.
-  if (error) console.error('[socios/eliminar] no se pudieron registrar los terceros pendientes', socioId, error);
-  // Sin fila actualizada no ha quedado anotado, aunque no haya error.
-  return !error && !!data?.length;
+/** Guarda el resultado de esta pasada sin borrar lo que otra haya anotado mientras. `null` si no se pudo. */
+function guardarPendientes(
+  admin: SupabaseClient, studioId: string, socioId: string, tratados: TerceroPendiente[], quedan: TerceroPendiente[],
+) {
+  const claves = new Set([...tratados.map(clavePendiente), `constancia_envios:${socioId}`]);
+  return escribirPendientes(admin, studioId, socioId, actual => conservarAjenos(actual, claves, quedan));
 }
 
 async function borrarClienteStripe(

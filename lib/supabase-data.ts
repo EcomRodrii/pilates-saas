@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
@@ -2116,7 +2117,7 @@ export async function dbUpdateSocio(id: string, changes: Partial<Socio>): Promis
 // quien llamaba no podía distinguir "borrada" de "el servidor dijo que no", y la
 // UI pintaba la baja igualmente: la clienta desaparecía de la lista y reaparecía
 // al recargar. Una instructora (que no tiene permiso) veía exactamente eso.
-export async function dbDeleteSocio(id: string): Promise<{ error: string | null }> {
+export async function dbDeleteSocio(id: string): Promise<{ error: string | null; aviso?: string }> {
   try {
     const res = await fetch('/api/socios/eliminar', {
       method: 'POST',
@@ -2130,7 +2131,7 @@ export async function dbDeleteSocio(id: string): Promise<{ error: string | null 
       if (res.status >= 500) reportDbError('[dbDeleteSocio]', cuerpo);
       return { error: (cuerpo as { error?: string }).error || 'No se han podido borrar los datos del cliente.' };
     }
-    return { error: null };
+    return resultadoSupresion(await res.json().catch(() => null));
   } catch (e) {
     reportDbError('[dbDeleteSocio]', e);
     return { error: 'No se han podido borrar los datos del cliente. Revisa tu conexión.' };

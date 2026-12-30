@@ -15,6 +15,7 @@
 //   · si la clienta se ha opuesto al perfilado (lo decide ella en su app);
 //   · «Descargar sus datos» (JSON; la salud solo con permiso clínico).
 
+import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import type { MostrarToast } from '@/components/ui/toast';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2 } from 'lucide-react';
@@ -86,6 +87,13 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
       if (accion.tipo === 'suprimir') {
         const sup = await ejecutarSupresionSocia(socioId);
         if (!sup.ok) { onToast(sup.error, { variant: 'error' }); return; }
+        if (sup.aviso) {
+          // Supresión a medias: la solicitud no se cierra, queda abierta y se dice.
+          sessionStorage.setItem(CLAVE_AVISO_SUPRESION, `${sup.aviso} La solicitud sigue abierta.`);
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: la ficha ya está anonimizada.
+          window.location.href = '/clientas';
+          return;
+        }
         const cierre = await cerrarSolicitudDerechos(accion.solicitud.id, 'resolver');
         if (!cierre.ok) {
           // La supresión SÍ se hizo: se dice tal cual, sin fingir que todo fue bien.

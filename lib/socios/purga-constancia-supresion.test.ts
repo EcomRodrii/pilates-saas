@@ -23,6 +23,11 @@ let fallaAnotar = false;
 let fallaLeerAnotado = false;
 let cerrada = false;
 let cliente: string | null = null;
+const hacePoco = () => new Date().toISOString();
+let ejecutadaEn = '2026-01-01T00:00:00Z';
+// Lo que «otra petición» hace justo antes de que esta purgue o guarde.
+let alPurgar: (() => Promise<void> | void) | null = null;
+let alGuardar: ((lista: Pendiente[]) => void) | null = null;
 const listas: Pendiente[][] = [];
 const hechos: string[] = [];
 
@@ -41,12 +46,18 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   const objeto = new Headers(init.headers).get('accept')?.includes('pgrst.object');
   const uno = (filas: unknown[]) => responder(objeto ? filas[0] ?? null : filas);
   if (tabla === 'webhook_events' && metodo === 'DELETE') {
+    const otra = alPurgar; alPurgar = null;
+    await otra?.();
     if (fallaPurga) return fallo();
     hechos.push('purga'); return responder([]);
   }
   if (tabla === 'supresiones' && metodo === 'PATCH') {
     if (fallaAnotar) return fallo();
     const cambio = JSON.parse(String(init.body));
+    alGuardar?.(cambio.terceros_pendientes);
+    // El guardado es condicional: si la lista ya no es la leída, no toca ninguna fila.
+    const leida = url.searchParams.get('terceros_pendientes');
+    if (leida && leida !== `eq.${JSON.stringify(pendientes)}`) return responder([]);
     pendientes = cambio.terceros_pendientes;
     listas.push(pendientes);
     fila = { ...fila, ...cambio };
@@ -55,7 +66,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   }
   if (tabla === 'supresiones') {
     if (fallaLeerAnotado) return fallo();
-    const leida = { ...fila, studio_id: ESTUDIO, socio_id: 'socia-1', terceros_pendientes: pendientes, ejecutada_en: '2027-01-01T00:00:00Z' };
+    const leida = { ...fila, studio_id: ESTUDIO, socio_id: 'socia-1', terceros_pendientes: pendientes, ejecutada_en: ejecutadaEn };
     const filtro = url.searchParams.get('terceros_pendientes')?.startsWith('cs.');
     return uno(filtro && !pendientes.some(p => p.tercero === 'constancia_envios') ? [] : [leida]);
   }
@@ -77,7 +88,7 @@ const peticion = (cuerpo: unknown) => new NextRequest('http://x/api', { method: 
 const eliminar = async () => { const r = await POST(peticion({ socioId: 'socia-1' })); return { status: r.status, cuerpo: await r.json() }; };
 const resolver = async () => (await PATCH(peticion({ id: 'sol-1', accion: 'resolver' }))).status;
 const constancia = () => pendientes.filter(p => p.tercero === 'constancia_envios').length;
-function reiniciar() { pendientes = []; fila = {}; suprimida = false; fallaPurga = false; fallaAnotar = false; fallaLeerAnotado = false; cerrada = false; cliente = null; listas.length = 0; hechos.length = 0; }
+function reiniciar() { pendientes = []; fila = {}; suprimida = false; fallaPurga = false; fallaAnotar = false; fallaLeerAnotado = false; cerrada = false; cliente = null; ejecutadaEn = '2026-01-01T00:00:00Z'; alPurgar = null; alGuardar = null; listas.length = 0; hechos.length = 0; }
 
 test('purga fallida: queda anotada, no es completa, no se cierra; al reintentar se cierra', async () => {
   reiniciar(); fallaPurga = true;
@@ -143,4 +154,43 @@ test('el primer apunte lleva también sus terceros: otra petición no los pierde
   await eliminar();
   assert.deepEqual(listas[0].map(p => p.tercero), ['stripe_customer', 'constancia_envios']);
   assert.deepEqual(pendientes.map(p => p.ref), ['cus_prueba']);
+});
+
+test('A/B: B leyó la lista vacía y A falla en Stripe mientras; B no borra lo de A ni da la supresión por hecha', async () => {
+  reiniciar(); suprimida = true;
+  delete process.env.STRIPE_SECRET_KEY;
+  let deA: { cuerpo: { completa?: boolean } } | undefined;
+  // B ya ha leído []: antes de que guarde, A (la primera supresión) corre entera y se le queda el cliente sin borrar.
+  alPurgar = async () => { suprimida = false; cliente = 'cus_prueba'; deA = await eliminar(); };
+  const deB = await eliminar();
+  assert.equal(deA?.cuerpo.completa, false);
+  assert.equal(deB.cuerpo.completa, false);
+  assert.deepEqual(pendientes.map(p => p.ref), ['cus_prueba']);
+});
+
+test('si la lista cambia entre leer y guardar, se relee y se conserva lo ajeno', async () => {
+  reiniciar(); suprimida = true;
+  const ajeno = { tercero: 'cuenta_acceso', ref: 'cuenta-de-otra-peticion' };
+  let guardados = 0;
+  alGuardar = () => { if (++guardados === 2) pendientes = [...pendientes, ajeno]; };
+  const r = await eliminar();
+  assert.equal(r.cuerpo.completa, false);
+  assert.deepEqual(pendientes, [ajeno]);
+});
+
+test('si nunca se consigue guardar, no se certifica ni se dice registrado', async () => {
+  reiniciar(); suprimida = true;
+  let n = 0;
+  alGuardar = () => { pendientes = [{ tercero: 'cuenta_acceso', ref: `cambia-${n++}` }]; };
+  const r = await eliminar();
+  assert.equal(r.status, 500);
+  assert.match(r.cuerpo.error, /no se ha podido registrar/);
+});
+
+test('recién ejecutada y sin nada anotado: la repetición no la certifica todavía', async () => {
+  reiniciar(); suprimida = true; ejecutadaEn = hacePoco();
+  const r = await eliminar();
+  assert.equal(r.cuerpo.completa, false);
+  assert.equal(r.cuerpo.anotado, true);
+  assert.ok(r.cuerpo.aviso);
 });
