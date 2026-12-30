@@ -2,6 +2,8 @@ import { test, expect, type Locator, type Route } from '@playwright/test';
 import { SLUG, sembrarSociaCompleta } from './socia-completa';
 import { montar, ir } from './panel-sembrado';
 import { DEFAULT_THEME } from '../lib/theme-schema';
+import { fixtureSociaLista } from './socia-lista';
+import { tokenDeSesion } from './enlace-de-correo';
 import { resolveBloquesPantalla } from '../lib/portal-home-bloques';
 
 // Capturas de la app completa con el tema PUBLICADO que pinta el servidor (el `<style>` del layout, como en
@@ -224,3 +226,32 @@ test.describe('editor', () => {
     });
   }
 });
+
+// Evidencia de la entrada (correo, código y «Tus datos»), con y sin logo del estudio. Datos inventados.
+const ENTRADAS = [['sinlogo', SLUG], ['logo', 'tentare-logo']] as const;
+for (const [nombre, slug] of ENTRADAS) {
+  test(`entrada · ${nombre}`, async ({ page }) => {
+    const ok = (r: Route, cuerpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(cuerpo) });
+    await page.route('**/rest/v1/**', (r) => ok(r, { id: 'studio-test' }));
+    await page.route('**/api/public/studio-data', (r) => ok(r, fixtureSociaLista()));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => ok(r, { error: 'sin ficha' }, 404));
+    await page.route('**/auth/v1/otp*', (r) => ok(r, {}));
+    await page.route('**/auth/v1/user*', (r) => ok(r, { id: 'auth-nueva', email: 'nueva@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-09-24T10:00:00Z' }));
+    await page.route('**/api/auth/otp/verificar', (r) => ok(r, { ok: true, session: { access_token: tokenDeSesion('auth-nueva'), refresh_token: 'e2e-refresh' } }));
+    const foto = async (paso: string) => { await page.waitForTimeout(1_500); await page.screenshot({ path: `${process.env.CAPTURAS}/entrada-${nombre}-${paso}.png`, fullPage: true }); };
+
+    await page.goto(`/portal/${slug}/acceso/login?next=${encodeURIComponent(`/portal/${slug}/perfil`)}`);
+    const codigo = page.getByTestId('codigo-correo');
+    await expect(page.getByLabel('Tu correo')).toBeVisible({ timeout: 90_000 });
+    await foto('1-correo');
+    await expect(async () => {
+      await page.getByLabel('Tu correo').fill('nueva@example.com');
+      await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+      await expect(codigo).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await foto('2-codigo');
+    await codigo.fill('482913');
+    await expect(page.getByLabel('Nombre')).toBeVisible({ timeout: 60_000 });
+    await foto('3-datos');
+  });
+}

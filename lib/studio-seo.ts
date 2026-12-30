@@ -246,7 +246,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // `page.route` no puede llegar a él y sin esta palanca el camino «el
       // estudio SÍ tiene logo» no es alcanzable por ningún test. Ausente =
       // sin logo, como siempre.
-      logoUrl: process.env.E2E_LOGO_URL ?? null,
+      logoUrl: process.env.E2E_LOGO_URL ?? (slug === 'tentare-logo' ? '/icon-192.png' : null),
       faviconUrl: process.env.E2E_FAVICON_URL ?? null,
       slug,
       telefono: '+34 600 000 000', email: 'hola@studio-test.es',
@@ -291,7 +291,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       appMuestraProgreso: process.env.E2E_APP_SIN_PROGRESO !== '1',
       appPideValoracion: process.env.E2E_APP_SIN_VALORACION !== '1',
       normasTexto: process.env.E2E_NORMAS ?? null,
-      imagenBienvenidaUrl: slug === 'tentare-marca' ? '/hero-video-poster.jpg' : process.env.E2E_PORTADA_URL ?? null,
+      imagenBienvenidaUrl: slug === 'tentare-marca' || slug === 'tentare-logo' ? '/hero-video-poster.jpg' : process.env.E2E_PORTADA_URL ?? null,
       // Configurable para que el gate de página oculta se pueda ejercitar
       // alguna vez desde la suite: se decide en el SERVIDOR, así que
       // `page.route` no puede llegar a él y sin esto el camino de "oculta" no
