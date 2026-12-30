@@ -122,6 +122,11 @@ test.describe('teléfono', () => {
     test(`Más: «Ocultar cifras» difumina el dinero y se recuerda (${rol})`, async ({ page }) => {
       await montar(page);
       await montarManager(page, { rol, sobreElPanel: { studioId: PILOTO } });
+      // El panel y Manager, el mismo estudio: con dos distintos se devuelven la pantalla el uno al otro.
+      const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
+      await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(PILOTO)));
+      await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: PILOTO })));
+      await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, filtrosClientas: true })));
       await page.goto('/manager/mas');
       await page.getByRole('button', { name: 'Ocultar cifras' }).tap({ timeout: 60_000 });
       // Cerrar sesión y borrar la cuenta, para cualquier rol: también quien no abre Configuración.
@@ -130,8 +135,8 @@ test.describe('teléfono', () => {
       await retratar(page, `${CAPTURAS}/f4-despues-mas-${rol}-390.png`);
       expect(await page.evaluate(() => localStorage.getItem('panel-privacidad'))).toBe('1');
       if (rol === 'PROPIETARIO') {
-        await page.goto('/manager/cobros');
-        const cobrado = page.locator('.gm-saldo-cifra');
+        await page.goto('/cobros');
+        const cobrado = page.locator('.mv-cifras strong > span').first();
         await expect(cobrado).toHaveCSS('filter', /blur/, { timeout: 60_000 });
         await retratar(page, `${CAPTURAS}/f4-despues-cifras-ocultas-390.png`);
       }
@@ -150,35 +155,36 @@ test.describe('teléfono', () => {
   });
 });
 
-test.describe('tableta', () => {
-  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+// Cada postura con su ventana desde el principio: `setViewportSize` a mitad deja al Chromium del CI sin puntero táctil.
+const PANTALLAS_TABLETA = [
+    ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['con-plan', 'productos?tab=contratadas'], ['regalo', 'productos?tab=regalo'], ['caja', 'productos?tab=pos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
+    ['mensajeria', 'mensajeria'], ['informes', 'informes'], ['configuracion', 'configuracion'], ['configuracion-reservas', 'configuracion?tab=reservas'],
+];
+for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
+  test.describe(`tableta a ${ancho}`, () => {
+    test.use({ viewport: { width: ancho, height: alto }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
 
-  test('de pie y tumbada: las pantallas del panel enteras, sin desbordar', async ({ page }) => {
-    test.setTimeout(420_000);
-    const escrituras = await abrir(page, 'clientas');
-    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    for (const [nombre, ruta] of [
-      ['clientes', 'clientas'], ['cobros', 'cobros'], ['productos', 'productos'], ['con-plan', 'productos?tab=contratadas'], ['regalo', 'productos?tab=regalo'], ['caja', 'productos?tab=pos'], ['calendario', 'calendario'], ['equipo', 'equipo'], ['citas', 'citas'],
-      ['mensajeria', 'mensajeria'], ['informes', 'informes'], ['configuracion', 'configuracion'], ['configuracion-reservas', 'configuracion?tab=reservas'],
-    ]) {
-      await page.setViewportSize({ width: 768, height: 1024 });
-      await ir(page, ruta);
-      await expect.soft(page.locator('main h1').first(), nombre).toBeAttached({ timeout: 60_000 });
-      for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
-        await page.setViewportSize({ width: ancho, height: alto });
+    test('las pantallas del panel enteras, sin desbordar', async ({ page }) => {
+      test.setTimeout(300_000);
+      const escrituras = await abrir(page, 'clientas');
+      for (const [nombre, ruta] of PANTALLAS_TABLETA) {
+        await ir(page, ruta);
+        await expect.soft(page.locator('main h1').first(), nombre).toBeAttached({ timeout: 60_000 });
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), `${nombre}: con el dedo`).toBe(true);
         await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 8_000 });
         await retratar(page, `${CAPTURAS}/f4-tableta-${nombre}-${ancho}.png`);
       }
-    }
-    // De pie, las tarifas van en lista: con su precio y sus acciones a la vista, no cortados por la derecha.
-    await page.setViewportSize({ width: 768, height: 1024 });
-    await ir(page, 'productos');
-    const tarifa = page.getByTestId('fila-plan-movil').first();
-    await expect(tarifa).toBeVisible({ timeout: 60_000 });
-    await expect(tarifa.getByRole('button', { name: /^Acciones de/ })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByTestId('fila-plan').first()).toBeHidden();
-    // El menú lateral trae el ojo de las cifras, de pie y tumbada.
-    await expect(page.getByRole('button', { name: /Ocultar cifras/ }).filter({ visible: true }).first()).toBeVisible();
-    expect(escrituras).toEqual([]);
+      // El menú lateral trae el ojo de las cifras, de pie y tumbada.
+      await expect(page.getByRole('button', { name: /Ocultar cifras/ }).filter({ visible: true }).first()).toBeVisible();
+      if (ancho === 768) {
+        // De pie, las tarifas van en lista: con su precio y sus acciones a la vista, no cortados por la derecha.
+        await ir(page, 'productos');
+        const tarifa = page.getByTestId('fila-plan-movil').first();
+        await expect(tarifa).toBeVisible({ timeout: 60_000 });
+        await expect(tarifa.getByRole('button', { name: /^Acciones de/ })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByTestId('fila-plan').first()).toBeHidden();
+      }
+      expect(escrituras).toEqual([]);
+    });
   });
-});
+}

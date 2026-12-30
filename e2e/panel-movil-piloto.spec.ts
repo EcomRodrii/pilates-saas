@@ -200,7 +200,8 @@ test('primera visita sin la marca: la misma dirección acaba en la pantalla comp
     cargas = 0;
     await page.goto(ruta);
     await expect(page.locator('main h1').first(), ruta).toContainText(titulo, { timeout: 60_000 });
-    await expect(page.locator('.gm-arranque, .gm-marco'), ruta).toHaveCount(0);
+    // La pantalla de Manager no; la barra de abajo sí es la suya (`.gm-marco`).
+    await expect(page.locator('.panel-app.gm'), ruta).toHaveCount(0);
     expect(cargas, ruta).toBe(1);
   }
   // La clase que Manager abría en su pantalla, en el calendario entero.
@@ -220,27 +221,25 @@ test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bu
   await expect(page.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
 });
 
-// La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador.
-test.describe('tableta', () => {
-  // `isMobile`: sin él, el Chromium de Linux no se anuncia como táctil y aquí se probaba la tabla del ordenador.
-  test.use({ userAgent: UA_MAC, isMobile: true, hasTouch: true });
-  test('a 768 y 1024: con su menú lateral y sin desbordar', async ({ page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Una vez basta.');
-    test.setTimeout(300_000);
-    const escrituras = await abrir(page, PILOTO);
-    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    for (const [nombre, ruta] of PANTALLAS) {
-      await page.setViewportSize({ width: 768, height: 1024 });
-      await ir(page, ruta);
-      await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
-      for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
-        await page.setViewportSize({ width: ancho, height: alto });
+// La tableta de pie usa la forma del teléfono junto a su menú lateral; tumbada, la del ordenador. Cada postura con su ventana
+// desde el principio: `setViewportSize` a mitad deja al Chromium del CI sin puntero táctil y se comprobaba otra pantalla.
+for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
+  test.describe(`tableta a ${ancho}`, () => {
+    test.use({ userAgent: UA_MAC, viewport: { width: ancho, height: alto }, isMobile: true, hasTouch: true });
+    test('con su menú lateral y sin desbordar', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Una vez basta.');
+      test.setTimeout(240_000);
+      const escrituras = await abrir(page, PILOTO);
+      for (const [nombre, ruta] of PANTALLAS) {
+        await ir(page, ruta);
+        await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), `${nombre}: con el dedo`).toBe(true);
         await expect.soft(page.locator('[data-titulo-vistas], [data-atras-titulo]'), `${nombre} a ${ancho}`).toHaveCount(0);
         await expect.soft(page.locator('[data-panel-menu]').first(), `${nombre} a ${ancho}: menú`).toBeVisible();
         await expect.soft(async () => cabeDeLado(page, `${nombre} a ${ancho}`)).toPass({ timeout: 5_000 });
         await retratar(page, `${CAPTURAS}/f1-tableta-${nombre}-${ancho}.png`);
       }
-    }
-    expect(escrituras).toEqual([]);
+      expect(escrituras).toEqual([]);
+    });
   });
-});
+}

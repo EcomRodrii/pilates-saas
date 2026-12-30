@@ -415,7 +415,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return (
       <PanelPrivacyProvider>
         <PanelThemeProvider className="panel-app min-h-dvh bg-background">
-          <Sidebar />
+          {/* El menú pregunta por la visita guiada: sin su proveedor se rompía la pantalla entera durante la redirección. */}
+          <TourProvider><Sidebar /></TourProvider>
           <main className="lg:pl-[var(--sidebar-w)] min-h-dvh transition-[padding] duration-200" />
         </PanelThemeProvider>
       </PanelPrivacyProvider>
