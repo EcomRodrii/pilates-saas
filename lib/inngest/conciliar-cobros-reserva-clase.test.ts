@@ -1,24 +1,48 @@
-import { test } from 'node:test';
+import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as modulo from 'node:module';
+import { idsDe } from '../billing/ids-compra.ts';
 
-// Webhook perdido: el conciliador es el único que entrega. Stripe y la base son de mentira; la detección y la
-// entrega del conciliador son las reales. Solo se sustituyen las dos puertas que escriben: entregar y reservar.
-const llamadas = { entregas: [] as string[], reservas: [] as Record<string, unknown>[] };
-const recibos = new Set<string>();
-(globalThis as Record<string, unknown>).__conciliador = { llamadas, recibos };
+// Webhook perdido en una compra de clase por sesión de Checkout (Bizum o enlace de WhatsApp). Son reales el
+// conciliador, el barrido, `reservarClasePagada` y la fila del pago; se sustituyen la entrega, la RPC de plaza
+// y los avisos. La base es de memoria y su RPC copia las transiciones de `registrar_resultado_pago_clase`.
+type Fila = Record<string, unknown> & { id: string };
+const t = {
+  tablas: {} as Record<string, Fila[]>,
+  entregas: 0, intentos: 0, avisos: 0, sellados: [] as string[],
+  plaza: 'ok' as 'ok' | 'error' | 'llena', caerTrasEntregar: false, retener: false, devuelto: false,
+  idsDe,
+};
+(globalThis as Record<string, unknown>).__pago = t;
 
 const SUSTITUTOS: Record<string, string> = {
   '/lib/billing/entregar-plan-comprado.ts': `
-    export async function entregarPlanComprado(_admin, c) {
-      const t = globalThis.__conciliador;
-      t.llamadas.entregas.push(c.sessionId);
-      t.recibos.add('rec-web-' + c.sessionId);
-      return { ok: true, reciboId: 'rec-web-' + c.sessionId, socioId: 'socia-1', suscripcionId: 'sus-web-' + c.sessionId, fichaCreada: false };
-    }
-    export const idsDe = (id) => ({ reciboId: 'rec-web-' + id });`,
-  '/lib/billing/reservar-clase-pagada.ts': `
-    export async function reservarClasePagada(_admin, p) { globalThis.__conciliador.llamadas.reservas.push(p); return null; }`,
+    export * from 'REAL';
+    export async function entregarPlanComprado(_a, c) {
+      const t = globalThis.__pago, ids = t.idsDe(c.sessionId);
+      t.entregas++;
+      const poner = (tabla, f) => { if (!t.tablas[tabla].some(x => x.id === f.id)) t.tablas[tabla].push(f); };
+      poner('recibos', { id: ids.reciboId, studio_id: c.studioId, socio_id: c.socioId, estado: 'COBRADO', suscripcion_id: t.retener ? null : ids.suscripcionId });
+      poner('suscripciones', { id: ids.suscripcionId, studio_id: c.studioId, sesiones_restantes: 1 });
+      if (t.caerTrasEntregar) throw new Error('el proceso muere');
+      return { ok: true, reciboId: ids.reciboId, socioId: c.socioId, suscripcionId: ids.suscripcionId, fichaCreada: false };
+    }`,
+  '/lib/db/supabase-data-admin.ts': `
+    export * from 'REAL';
+    export async function reservarPlazaTrasPagoPublico(p) {
+      const t = globalThis.__pago, id = t.idsDe(p.paymentIntentId).reservaId;
+      const ya = t.tablas.reservas.find(r => r.id === id);
+      if (ya) return { ok: true, estado: ya.estado, reservaId: id };
+      t.intentos++;
+      if (t.plaza === 'error') return { ok: false, motivo: 'error', detalle: 'base caída' };
+      if (t.plaza === 'llena') return { ok: false, motivo: 'sesion-invalida', detalle: 'clase completa' };
+      t.tablas.reservas.push({ id, studio_id: p.studioId, estado: 'CONFIRMADA', bono_suscripcion_id: p.suscripcionEntregadaId });
+      return { ok: true, estado: 'CONFIRMADA', reservaId: id };
+    }`,
+  '/lib/notifications/emit.ts': `export async function emitirReservaPagadaSinPlaza() { globalThis.__pago.avisos++; }`,
+  '/lib/whatsapp-chat/enlace-pago-servidor.ts': `export async function resolverEnlacePorPago() { return null; }`,
+  '/lib/whatsapp-chat/pago-resultado-servidor.ts': `export async function notificarResultadoPagoWhatsApp() {}`,
 };
 
 // `registerHooks` existe en Node, pero los tipos instalados aún no lo declaran.
@@ -37,73 +61,167 @@ type Ganchos = {
   load(url, context, nextLoad) {
     if (!url.startsWith('sustituto:')) return nextLoad(url, context);
     const [clave, real] = url.slice('sustituto:'.length).split('|');
-    // Los nombres propios ganan al `export *`: el resto del módulo sigue siendo el de verdad.
-    return { format: 'module', shortCircuit: true, source: `export * from '${real}?real';\n${SUSTITUTOS[clave]}` };
+    return { format: 'module', shortCircuit: true, source: SUSTITUTOS[clave].replace('REAL', `${real}?real`) };
   },
 });
 
-/** Cualquier consulta contesta vacío, salvo los recibos: los que la entrega de mentira haya creado. */
-function baseDeMentira() {
-  const consulta = (tabla: string): unknown => {
-    let ids: string[] = [];
-    const p: unknown = new Proxy(function () {}, {
-      get(_t, k) {
-        if (k === 'then') {
-          const data = tabla === 'recibos' ? ids.filter(i => recibos.has(i)).map(id => ({ id })) : [];
-          return (ok: (v: unknown) => void) => ok({ data, error: null, count: 0 });
+function rpc(nombre: string, a: Record<string, unknown>) {
+  if (nombre !== 'registrar_resultado_pago_clase') return Promise.resolve({ data: [], error: null });
+  const f = t.tablas.pagos_clase.find(x => x.id === a.p_id);
+  if (!f) return Promise.resolve({ data: [], error: null });
+  const de: Record<string, string[]> = {
+    ABIERTO: ['PAGADO', 'CANCELADO', 'RESERVADA', 'COMPENSADA'],
+    PAGADO: ['PAGADO', 'RESERVADA', 'COMPENSADA'], COMPENSADA: ['RESERVADA', 'CERRADA'],
+  };
+  const ok = de[f.estado as string]?.includes(a.p_estado as string) ?? false;
+  if (ok) {
+    if (f.estado === 'PAGADO' && a.p_estado === 'PAGADO') f.intentos_reserva = (f.intentos_reserva as number) + 1;
+    f.estado = a.p_estado;
+    if (a.p_motivo) f.motivo = a.p_motivo;
+    f.actualizado_en = new Date().toISOString();
+  }
+  return Promise.resolve({ data: [{ estado: f.estado, motivo: f.motivo ?? null, cambiado: ok }], error: null });
+}
+
+function consulta(tabla: string) {
+  const filtros: ((f: Fila) => boolean)[] = [];
+  let cambio: Record<string, unknown> | null = null;
+  let una = false;
+  const q: Record<string | symbol, unknown> = new Proxy({}, {
+    get(_o, k) {
+      if (k === 'then') {
+        const filas = (t.tablas[tabla] ?? []).filter(f => filtros.every(x => x(f)));
+        if (cambio) filas.forEach(f => Object.assign(f, cambio));
+        return (ok: (v: unknown) => void) => ok({ data: una ? filas[0] ?? null : filas.map(f => ({ ...f })), error: null });
+      }
+      return (...a: unknown[]) => {
+        const col = a[0] as string;
+        if (k === 'eq') filtros.push(f => !(col in f) || f[col] === a[1]);
+        if (k === 'in') filtros.push(f => (a[1] as unknown[]).includes(f[col]));
+        if (k === 'lt') filtros.push(f => String(f[col]) < String(a[1]));
+        if (k === 'update') cambio = a[0] as Record<string, unknown>;
+        if (k === 'maybeSingle') una = true;
+        if (k === 'insert') {
+          const fila = a[0] as Fila;
+          if (t.tablas[tabla].some(x => x.id === fila.id)) return Promise.resolve({ error: { code: '23505' } });
+          const ahora = new Date().toISOString();
+          t.tablas[tabla].push({ intentos_reserva: 0, creado_en: ahora, actualizado_en: ahora, ...fila });
+          return Promise.resolve({ error: null });
         }
-        return (...a: unknown[]) => { if (k === 'in' && a[0] === 'id') ids = a[1] as string[]; return p; };
-      },
-    });
-    return p;
-  };
-  return { from: consulta, rpc: () => consulta('rpc') };
-}
-
-/** Sesión pagada con Bizum desde un enlace de WhatsApp para una clase concreta. */
-const sesion = (id: string, metadata: Record<string, string>) => ({
-  id, status: 'complete', payment_status: 'paid', created: Math.floor(Date.now() / 1000) - 600,
-  amount_total: 1500, payment_intent: `pi_de_${id}`, customer: null,
-  customer_details: { email: 'socia@example.test', name: 'Socia de prueba' },
-  metadata: { studioId: 'studio-t', planId: 'plan-t', socioId: 'socia-1', ...metadata },
-});
-
-function stripeDeMentira(sesiones: unknown[]) {
-  const lista = (items: unknown[]) => () => (async function* () { yield* items; })();
-  return {
-    checkout: { sessions: { list: lista(sesiones), retrieve: async () => { throw new Error('sin red'); } } },
-    paymentIntents: {
-      list: lista([]),
-      retrieve: async () => ({ payment_method: { type: 'bizum' }, latest_charge: null }),
-      update: async () => ({}),
+        return q;
+      };
     },
-  };
-}
-
-async function conciliar(sesiones: unknown[]) {
-  const { conciliarEstudio } = await import('./conciliar-cobros.ts');
-  await conciliarEstudio(baseDeMentira() as never, stripeDeMentira(sesiones) as never,
-    { id: 'studio-t', stripe_account_id: 'acct_test' });
-}
-
-test('webhook perdido (Bizum o enlace de WhatsApp): el conciliador entrega Y reserva la clase, una sola vez', async () => {
-  const s = sesion('cs_test_clase', { sesionId: 'ses-9', spotId: 'camilla-3', whatsappPagoId: 'wa-1' });
-  await conciliar([s]);
-  await conciliar([s]); // segundo barrido: ya está entregado, no se repite nada
-
-  assert.deepEqual(llamadas.entregas, ['cs_test_clase']);
-  assert.equal(llamadas.reservas.length, 1, 'se entregó el crédito sin reservar la clase pagada');
-  assert.deepEqual(llamadas.reservas[0], {
-    studioId: 'studio-t', sesionId: 'ses-9', socioId: 'socia-1',
-    // El mismo pago que usa el webhook: la reserva es `res-web-<pi>` en los dos, así que si llega tarde no duplica.
-    paymentIntentId: 'pi_de_cs_test_clase', spotId: 'camilla-3', via: 'conciliador',
-    referencia: { sessionId: 'cs_test_clase' }, suscripcionEntregadaId: 'sus-web-cs_test_clase', whatsappPagoId: 'wa-1',
   });
+  return q;
+}
+const admin = { from: consulta, rpc } as never;
+
+const sesion = {
+  id: 'cs_test_clase', status: 'complete', payment_status: 'paid', created: Math.floor(Date.now() / 1000) - 600,
+  amount_total: 1500, payment_intent: 'pi_test_clase', customer: null,
+  customer_details: { email: 'socia@example.test', name: 'Socia de prueba' },
+  metadata: { studioId: 'studio-t', planId: 'plan-t', socioId: 'socia-1', sesionId: 'ses-9', whatsappPagoId: 'wa-1' },
+};
+const lista = (items: unknown[]) => () => (async function* () { yield* items; })();
+const stripe = {
+  checkout: { sessions: { list: lista([sesion]), retrieve: async () => sesion } },
+  paymentIntents: {
+    list: lista([]),
+    retrieve: async () => ({ id: 'pi_test_clase', status: 'succeeded', latest_charge: { refunded: t.devuelto, amount_refunded: 0, disputed: false } }),
+    update: async (id: string) => { t.sellados.push(id); return {}; },
+  },
+} as never;
+
+const fila = () => t.tablas.pagos_clase[0];
+const conciliar = async () => {
+  const { conciliarEstudio } = await import('./conciliar-cobros.ts');
+  await conciliarEstudio(admin, stripe, { id: 'studio-t', stripe_account_id: 'acct_test' });
+};
+/** Pasa el rato de espera del barrido y vuelve a conciliar. */
+const horaDespues = async () => {
+  for (const f of t.tablas.pagos_clase) f.creado_en = f.actualizado_en = new Date(Date.now() - 3_600_000).toISOString();
+  await conciliar();
+};
+const morirTrasEntregar = async () => {
+  t.caerTrasEntregar = true;
+  await assert.rejects(conciliar(), /el proceso muere/);
+  t.caerTrasEntregar = false;
+  assert.equal(t.tablas.reservas.length, 0);
+};
+
+beforeEach(() => {
+  t.tablas = { pagos_clase: [], recibos: [], suscripciones: [], reservas: [] };
+  Object.assign(t, { entregas: 0, intentos: 0, avisos: 0, sellados: [], plaza: 'ok', caerTrasEntregar: false, devuelto: false, retener: false });
 });
 
-test('compra sin clase: se entrega y no se reserva nada', async () => {
-  llamadas.entregas.length = 0; llamadas.reservas.length = 0;
-  await conciliar([sesion('cs_test_bono', {})]);
-  assert.deepEqual(llamadas.entregas, ['cs_test_bono']);
-  assert.equal(llamadas.reservas.length, 0);
+test('webhook perdido: entrega y reserva una sola vez, y queda el desenlace', async () => {
+  await conciliar();
+  await horaDespues();
+  assert.deepEqual([t.entregas, t.intentos, t.tablas.reservas.length, fila().estado], [1, 1, 1, 'RESERVADA']);
+});
+
+test('muere tras entregar: el barrido reserva aunque el recibo ya excluya la sesión', async () => {
+  await morirTrasEntregar();
+  await horaDespues();
+  assert.deepEqual([t.entregas, t.tablas.reservas.length, fila().estado], [1, 1, 'RESERVADA']);
+});
+
+test('si reservar falla, se sella igual y se reintenta tres veces como mucho', async () => {
+  t.plaza = 'error';
+  await conciliar();
+  assert.deepEqual(t.sellados, ['pi_test_clase']);
+  for (let i = 0; i < 6; i++) await horaDespues();
+  assert.deepEqual([t.intentos, fila().estado, fila().motivo, t.avisos], [3, 'COMPENSADA', 'ERROR', 1]);
+});
+
+test('clase llena: desenlace terminal; si luego se libera plaza no se reserva sola', async () => {
+  t.plaza = 'llena';
+  await conciliar();
+  t.plaza = 'ok';
+  await horaDespues();
+  assert.deepEqual([t.tablas.reservas.length, fila().estado, fila().motivo, t.avisos], [0, 'COMPENSADA', 'SIN_PLAZA', 1]);
+});
+
+test('reserva cancelada antes de anotarse el desenlace: no se reabre', async () => {
+  await morirTrasEntregar();
+  t.tablas.reservas.push({ id: idsDe('pi_test_clase').reservaId, studio_id: 'studio-t', estado: 'CANCELADA' });
+  await horaDespues();
+  assert.deepEqual([t.intentos, t.tablas.reservas[0].estado, fila().estado, t.avisos], [0, 'CANCELADA', 'COMPENSADA', 0]);
+});
+
+test('cobro devuelto antes de reservar: no se reserva y la fila se cierra', async () => {
+  await morirTrasEntregar();
+  t.devuelto = true;
+  await horaDespues();
+  assert.deepEqual([t.intentos, t.tablas.reservas.length, fila().estado], [0, 0, 'CANCELADO']);
+});
+
+test('cobro retenido «para revisar» y caída antes de cerrar la fila: no se da plaza sin entrega', async () => {
+  t.retener = true;
+  await morirTrasEntregar();
+  await horaDespues();
+  assert.deepEqual([t.intentos, fila().estado, fila().motivo], [0, 'COMPENSADA', 'ERROR']);
+});
+
+test('webhook y conciliador a la vez: una fila y una reserva', async () => {
+  const { abrirPagoDeClaseDeSesion } = await import('../billing/pago-de-clase-sesion.ts');
+  const { reservarClasePagada } = await import('../billing/reservar-clase-pagada.ts');
+  const webhook = async () => {
+    const pagoClaseId = await abrirPagoDeClaseDeSesion(admin, 'studio-t', sesion as never);
+    await reservarClasePagada(admin, {
+      studioId: 'studio-t', sesionId: 'ses-9', socioId: 'socia-1', paymentIntentId: 'pi_test_clase', spotId: null,
+      via: 'checkout', referencia: {}, pagoClaseId,
+    });
+  };
+  await Promise.all([conciliar(), webhook()]);
+  await horaDespues();
+  await webhook(); // reentrega tardía
+  assert.deepEqual([t.tablas.pagos_clase.length, t.tablas.reservas.length, fila().estado, t.avisos], [1, 1, 'RESERVADA', 0]);
+});
+
+test('el webhook abre la fila antes de entregar y se la pasa a la reserva', () => {
+  const ruta = readFileSync(new URL('../../app/api/stripe/webhook/route.ts', import.meta.url), 'utf8');
+  const abre = ruta.indexOf('await abrirPagoDeClaseDeSesion(');
+  assert.ok(abre > 0 && abre < ruta.indexOf('sessionId: session.id,', abre));
+  assert.ok(ruta.includes('pagoClaseId, pagadoEn: new Date(event.created * 1000).toISOString(),'));
 });

@@ -20,6 +20,7 @@ import { sincronizarReembolsoVentaPos } from '@/lib/billing/reembolso-venta-pos'
 import { esReciboDePagoOnline, reembolsoTotalDelCargo, reembolsosDelCargoConfirmados, revertirCompraDeClaseDelRecibo } from '@/lib/billing/revertir-compra-de-clase';
 import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunning-server';
 import { confirmarCobroRecibo, consumirCodigoDescuentoSiAplica } from '@/lib/billing/confirmar-cobro';
+import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva } from '@/lib/billing/pago-de-clase-sesion';
 import { reservarClasePagada } from '@/lib/billing/reservar-clase-pagada';
 import { selloDelCobro } from '@/lib/billing/sello-del-cobro';
 import { resolverSesionCaducada } from '@/lib/billing/sesion-caducada';
@@ -807,6 +808,9 @@ async function procesarEvento(
         }
         const { entregarPlanComprado } = await import('@/lib/billing/entregar-plan-comprado');
         const esInvitada = !socioId;
+        // La fila del desenlace de la clase, antes de entregar (mismo id que usa el conciliador).
+        const pagoClaseId = session.metadata?.sesionId
+          ? await abrirPagoDeClaseDeSesion(admin, studioId, session) : null;
         const entrega = await entregarPlanComprado(admin, {
           sessionId: session.id,
           studioId,
@@ -867,6 +871,7 @@ async function procesarEvento(
             level: 'error',
             extra: { planId, studioId, sessionId: session.id, motivo: entrega.motivo, detalle: entrega.detalle },
           });
+          if (pagoClaseId && entrega.motivo !== 'error') await cerrarPagoDeClaseSinReserva(admin, studioId, pagoClaseId, 'sin-entrega');
           // 'sin-socia' no se arregla reintentando (no hay email al que entregar):
           // se responde 200 para no encolar reintentos eternos, pero queda en
           // Sentry como cobro pendiente de resolver a mano.
@@ -941,6 +946,7 @@ async function procesarEvento(
             // Lo que este pago entregó: así se sabe si la plaza la pagó él (P06).
             suscripcionEntregadaId: entrega.suscripcionId,
             whatsappPagoId: session.metadata?.whatsappPagoId ?? null,
+            pagoClaseId, pagadoEn: new Date(event.created * 1000).toISOString(),
           });
         }
 

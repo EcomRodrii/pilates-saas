@@ -46,6 +46,7 @@ import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
 import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
 import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-pagos-clase.ts';
+import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, cobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
@@ -1078,6 +1079,10 @@ async function entregar(
     inicioServicioISO: sesion?.metadata?.inicioServicio ?? pi?.metadata?.inicioServicio ?? null,
     cuotaTexto: sesion?.metadata?.cuotaTexto ?? pi?.metadata?.cuotaTexto ?? null,
   };
+  // La fila del desenlace, ANTES de entregar: si el proceso muere entre entregar y reservar, el barrido de pagos
+  // de clase lo retoma. El embebido ya la trae de cuando se abrió el cobro.
+  const pagoClaseId = pi ? pi.metadata?.pagoClaseId ?? null
+    : sesion ? await abrirPagoDeClaseDeSesion(admin, p.studioId, sesion) : null;
   const entrega = await entregarPlanComprado(admin, compra);
 
   if (!entrega.ok) {
@@ -1086,6 +1091,8 @@ async function entregar(
       tags: { area: 'cobros', tipo: 'conciliado-fallido' },
       extra: { sesionId: p.sesionId, studioId: p.studioId, motivo: entrega.motivo, detalle: entrega.detalle },
     });
+    // Un no definitivo tampoco se reserva después: la fila se cierra (el aviso ya sale por la entrega).
+    if (sesion && pagoClaseId && entrega.motivo !== 'error') await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'sin-entrega');
     // Los definitivos ya avisan dentro de la entrega; aquí, el que sigue sin entregarse horas después.
     if (entrega.motivo === 'error' && falloDeEntregaPersistente(sesion?.created ?? pi?.created)) {
       await avisarCobroSinEntregar(admin, compra, entrega);
@@ -1098,29 +1105,6 @@ async function entregar(
       if (!enlazado) Sentry.captureMessage('[conciliador] cargo retenido sin enlazar a su recibo', { level: 'error', extra: { reciboId: entrega.reciboId, studioId: p.studioId } });
     }
     return;
-  }
-
-  // "Pagar y reservar" (docs/reserva-sin-login-diseno.md §4.2): la plaza también es parte
-  // de lo pagado. JUSTO tras entregar, antes de remates que pueden fallar. Vale para los dos
-  // caminos: el checkout embebido (`pi`) y la sesión de Checkout (`sesion`: Bizum y enlace de
-  // WhatsApp) — el segundo se quedaba fuera y, sin webhook, entregaba el crédito sin reservar.
-  // Idempotente por `res-web-<pi>`, el mismo id que usa el webhook: si llega tarde no duplica.
-  // Con el retraso del conciliador la clase puede haber empezado o cerrado su ventana — ese
-  // fallo acaba en Sentry + aviso al mostrador, que es quien puede llamarla hoy.
-  const sesionClaseId = pi?.metadata?.sesionId ?? sesion?.metadata?.sesionId;
-  if (sesionClaseId) {
-    await reservarClasePagada(admin, {
-      studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId,
-      paymentIntentId: pi?.id ?? datos.paymentIntentId,
-      // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.
-      spotId: (pi?.metadata ?? sesion?.metadata)?.spotId ?? null,
-      via: 'conciliador',
-      referencia: (pi ? { paymentIntentId: pi.id } : { sessionId: p.sesionId }) as Record<string, string>,
-      suscripcionEntregadaId: entrega.suscripcionId,
-      // La fila del pago (P06), solo en el embebido: queda registrado en qué acabó. Sin
-      // `pagadoEn`: el conciliador llega tarde; la fila toma «ahora» (nunca da prioridad de más).
-      ...(pi ? { pagoClaseId: pi.metadata?.pagoClaseId ?? null } : { whatsappPagoId: sesion?.metadata?.whatsappPagoId ?? null }),
-    });
   }
 
   // Auditoría 23ª pasada, P-3: mismo helper que las dos ramas del webhook
@@ -1182,6 +1166,38 @@ async function entregar(
         { stripeAccount: cuenta },
       );
     } catch { /* el bono ya está entregado; esto es el remate, no el cobro */ }
+  }
+
+  // "Pagar y reservar" (docs/reserva-sin-login-diseno.md §4.2): la plaza también es parte de lo pagado, en los dos
+  // caminos (embebido y sesión de Checkout: Bizum y enlace de WhatsApp). Lo ÚLTIMO y sin poder tumbar nada: el
+  // recibo, el código y el cobro ya quedan sellados, y lo que falle aquí lo retoma el barrido con la fila.
+  // Idempotente por `res-web-<pi>`, el mismo id que usa el webhook: si llega tarde no duplica.
+  const sesionClaseId = pi?.metadata?.sesionId ?? sesion?.metadata?.sesionId;
+  const pagoId = pi?.id ?? datos.paymentIntentId;
+  if (sesionClaseId) {
+    try {
+      // El conciliador llega tarde: pudo devolverse entre medias.
+      const devuelto = pagoId ? await cobroDevuelto(stripe, cuenta, pagoId) : 'no';
+      if (devuelto === 'si' && pagoClaseId) await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto');
+      // Sin poder saberlo y con fila, se deja al barrido; sin fila no habría otra ocasión.
+      if (devuelto === 'no' || (devuelto === 'no-se-sabe' && !pagoClaseId)) {
+        await reservarClasePagada(admin, {
+          studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId,
+          // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.
+          spotId: (pi?.metadata ?? sesion?.metadata)?.spotId ?? null,
+          via: 'conciliador',
+          referencia: (pi ? { paymentIntentId: pi.id } : { sessionId: p.sesionId }) as Record<string, string>,
+          suscripcionEntregadaId: entrega.suscripcionId,
+          // Sin `pagadoEn`: no se sabe cuándo cobró Stripe; la fila toma «ahora» (nunca da prioridad de más).
+          pagoClaseId,
+          ...(pi ? {} : { whatsappPagoId: sesion?.metadata?.whatsappPagoId ?? null }),
+        });
+      }
+    } catch (e) {
+      Sentry.captureException(e instanceof Error ? e : new Error('reservar la clase pagada'), {
+        level: 'error', tags: { area: 'cobros', tipo: 'conciliado-sin-plaza' }, extra: { studioId: p.studioId, sesionId: p.sesionId },
+      });
+    }
   }
 
   // El aviso y el email de justificante los pide `entregarPlanComprado` (vía

@@ -37,6 +37,7 @@ import { liberarCupoMatriculaUnaVez } from './matricula-online.ts';
 import { liberarPlazaPorRef } from '../opening/cupo.ts';
 import { ABANDONO_PI_SEGUNDOS, claveMatriculaDePagoClase } from './cupo-matricula-abandonado.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
+import { cerrarPagoDeClaseSinReserva, cobroDevuelto, origenDeLaEntrega } from './pago-de-clase-sesion.ts';
 
 /** Un PAGADO se reintenta pasado este rato (el webhook está terminando, o murió). */
 export const MINUTOS_REINTENTO_PAGADO = 10;
@@ -58,6 +59,7 @@ export interface FilaBarrido {
   creado_en: string;
   actualizado_en: string;
   plan_id?: string;
+  referencia_stripe?: string | null;
   cupo_matricula?: boolean;
 }
 
@@ -108,7 +110,7 @@ export async function barrerPagosDeClase(
 ): Promise<{ reservados: number; cancelados: number }> {
   const hace = new Date(Date.now() - MINUTOS_REINTENTO_PAGADO * 60_000).toISOString();
   const { data, error } = await admin.from('pagos_clase')
-    .select('id, estado, socio_id, sesion_id, spot_id, payment_intent_id, creado_en, actualizado_en, plan_id, cupo_matricula')
+    .select('id, estado, socio_id, sesion_id, spot_id, payment_intent_id, referencia_stripe, creado_en, actualizado_en, plan_id, cupo_matricula')
     .eq('studio_id', studio.id).in('estado', ['ABIERTO', 'PAGADO']).lt('creado_en', hace)
     .order('actualizado_en', { ascending: true }).limit(50);
   if (error) {
@@ -132,14 +134,23 @@ export async function barrerPagosDeClase(
       }
       let socioEntregado: string | null = null;
       if (f.payment_intent_id) {
-        const { data: rec } = await admin.from('recibos').select('socio_id')
-          .eq('id', idsDe(f.payment_intent_id).reciboId).eq('studio_id', studio.id).maybeSingle();
+        const { data: rec } = await admin.from('recibos').select('socio_id, suscripcion_id')
+          .eq('id', idsDe(origenDeLaEntrega(f)!).reciboId).eq('studio_id', studio.id).maybeSingle();
         socioEntregado = (rec?.socio_id as string | null | undefined) ?? null;
+        // Sesión hospedada retenida «para revisar» (recibo sin suscripción): no hay nada entregado que gastar.
+        if (rec && !rec.suscripcion_id && f.referencia_stripe?.startsWith('cs_')) {
+          await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'sin-entrega');
+          continue;
+        }
       }
       const accion = queHacerEnElBarrido(f, Date.now(), estadoPI, !!socioEntregado);
       if (accion === 'reservar' && socioEntregado && f.payment_intent_id) {
         const { data: sus } = await admin.from('suscripciones').select('id')
-          .eq('id', idsDe(f.payment_intent_id).suscripcionId).eq('studio_id', studio.id).maybeSingle();
+          .eq('id', idsDe(origenDeLaEntrega(f)!).suscripcionId).eq('studio_id', studio.id).maybeSingle();
+        // Devuelto o disputado desde que se cobró: no se reserva nada. Sin poder saberlo, a la siguiente pasada.
+        const devuelto = await cobroDevuelto(stripe, studio.stripe_account_id, f.payment_intent_id);
+        if (devuelto === 'si') await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto');
+        if (devuelto !== 'no') continue;
         await reservarClasePagada(admin, {
           studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id,
           spotId: f.spot_id, via: 'conciliador', referencia: { paymentIntentId: f.payment_intent_id },
