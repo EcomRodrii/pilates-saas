@@ -4,6 +4,8 @@ import type { RefObject } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { HerramientaConfiguracion, SeccionConfiguracion } from '@/lib/configuracion/secciones';
 import { hrefDeLugar } from '@/lib/configuracion/destino';
+import { CabeceraDentro } from './cabecera-dentro';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { BotonTutorial } from '@/components/tutorial/boton-tutorial';
 
 // La cabecera de una herramienta abierta: volver a su sección, su nombre y una
@@ -26,6 +28,14 @@ export function CabeceraHerramienta({
   tituloRef: RefObject<HTMLHeadingElement | null>;
   onVolver: () => void;
 }) {
+  if (usePanelMovil()) {
+    return (
+      <CabeceraDentro
+        atras={onVolver} volverA={seccion.titulo} idTitulo="herramienta-titulo" tituloRef={tituloRef} ruta={hrefDeLugar({ tab: seccion.id, abrir: herramienta.id })}
+        titulo={herramienta.titulo} data-cabecera-herramienta=""
+      />
+    );
+  }
   return (
     <>
       <div data-cabecera-herramienta className="sticky top-12 z-20 -mx-4 flex h-14 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur md:static md:mx-0 md:h-auto md:flex-col md:items-start md:gap-1 md:border-0 md:bg-transparent md:px-0 md:backdrop-blur-none">

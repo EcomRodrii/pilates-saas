@@ -48,15 +48,17 @@ test.describe('teléfono', () => {
     await fotos(page, 'f4-despues-informes');
 
     // Los cuatro tramos del ordenador, también la semana.
-    await page.getByRole('button', { name: 'Periodo: Mes' }).tap();
-    for (const n of ['Semana', 'Mes', 'Trimestre', 'Año']) await expect(page.getByRole('menuitem', { name: n, exact: true })).toBeVisible();
-    await page.getByRole('menuitem', { name: 'Trimestre', exact: true }).tap();
-    await expect(page.getByRole('button', { name: 'Periodo: Trimestre' })).toBeVisible();
+    const cada = page.getByRole('combobox', { name: 'Periodo' });
+    await expect(cada.locator('option')).toHaveText(['Semana', 'Mes', 'Trimestre', 'Año']);
+    await cada.selectOption({ label: 'Trimestre' });
+    await expect(tramo).not.toHaveText(esteMes!);
 
-    await page.getByRole('button', { name: 'Descargar' }).tap();
-    for (const n of [/Lo cobrado \(para Excel\)/, /Imprimir/]) await expect(page.getByRole('menuitem', { name: n })).toBeVisible();
+    // Lo que se descarga y el cierre, en «⋯».
+    await page.getByRole('button', { name: 'Más acciones' }).tap();
+    const mas = page.getByRole('dialog');
+    for (const n of [/Lo cobrado \(para Excel\)/, /Imprimir/, /Cierre para la gestoría/]) await expect(mas.getByText(n)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('link', { name: 'Cierre para la gestoría' })).toBeVisible();
+    await expect(mas).toBeHidden();
 
     for (const [vista, bloque] of [['dinero', 'informe-dinero'], ['clases', 'informe-clases'], ['clientas', 'informe-clientas'], ['bonos', 'informe-bonos']]) {
       await ir(page, `informes?pestana=${vista}`);
@@ -75,6 +77,8 @@ test.describe('teléfono', () => {
     const buscar = page.getByRole('searchbox', { name: 'Buscar un ajuste' });
     await expect(buscar).toBeVisible({ timeout: 60_000 });
     await fotos(page, 'f4-despues-configuracion');
+    // Lo de este aparato y la cuenta (sesión, borrarla) solo lo tiene Manager: la Configuración entera lleva ahí.
+    await expect(page.getByRole('link', { name: /^Este teléfono/ })).toHaveAttribute('href', '/configuracion?telefono=1');
     await buscar.fill('IVA');
     await expect(page.getByRole('list', { name: 'Resultados de la búsqueda' }).getByRole('link').first()).toBeVisible();
 
@@ -95,6 +99,11 @@ test.describe('teléfono', () => {
 
     await ir(page, 'configuracion?tab=clases&abrir=tipos-de-clase');
     await expect(page.locator('#herramienta-titulo')).toBeVisible({ timeout: 60_000 });
+    // Cada tipo se edita tocándolo; lo demás que se le hace, en «⋯».
+    await expect(page.getByRole('button', { name: /^Editar / }).first()).toBeVisible();
+    await page.getByRole('button', { name: /^Más acciones de / }).first().tap();
+    for (const n of ['Editar', 'Duplicar', 'Archivar', 'Eliminar']) await expect(page.getByRole('menuitem', { name: n, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     await fotos(page, 'f4-despues-configuracion-herramienta');
     expect(escrituras).toEqual([]);
   });
@@ -115,6 +124,8 @@ test.describe('teléfono', () => {
       await montarManager(page, { rol, sobreElPanel: { studioId: PILOTO } });
       await page.goto('/manager/mas');
       await page.getByRole('button', { name: 'Ocultar cifras' }).tap({ timeout: 60_000 });
+      // Cerrar sesión y borrar la cuenta, para cualquier rol: también quien no abre Configuración.
+      await expect(page.getByRole('link', { name: 'Este teléfono y tu cuenta' })).toHaveAttribute('href', '/configuracion?telefono=1');
       await expect(page.getByRole('button', { name: 'Mostrar cifras' })).toBeVisible();
       await retratar(page, `${CAPTURAS}/f4-despues-mas-${rol}-390.png`);
       expect(await page.evaluate(() => localStorage.getItem('panel-privacidad'))).toBe('1');

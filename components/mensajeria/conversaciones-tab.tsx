@@ -26,9 +26,12 @@ import { useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { anadirMensaje, tieneSinLeer } from '@/lib/mensajeria/presentacion';
 import { sociasConRelacion } from '@/lib/mensajeria-portal';
 import {
+  FilaConversacionMovil,
   BandejaVacia, FilaConversacion, HiloVista, NuevaConversacion, SinHiloElegido, SkeletonLista,
   identidadDe, type ContextoAncla,
 } from './piezas';
+import type { PonerCabecera } from '@/components/mensajeria/mensajeria-movil';
+import { Boton, Buscador, Chips, Hoja, Vacio } from '@/components/movil/piezas';
 import type { RowMensajes } from '@/lib/db-types';
 import type { ConversacionStaff } from '@/lib/mensajeria/tipos';
 
@@ -282,7 +285,11 @@ function Hilo({
  * pudo nacer después de cargarla) y, si sigue sin estar (otro estudio, o un hilo
  * que no ve), se queda la bandeja, sin hilo vacío.
  */
-export function ConversacionesTab({ conversacionPedida = null }: { conversacionPedida?: { id: string } | null } = {}) {
+export function ConversacionesTab({ conversacionPedida = null, cabeceraMovil }: {
+  conversacionPedida?: { id: string } | null;
+  /** En el teléfono, la cabecera la pone Mensajería y esta vista le da su «+». */
+  cabeceraMovil?: PonerCabecera;
+} = {}) {
   const { socios, instructores, reservas, sesiones } = useStudio();
   const { user } = useAuth();
   const authUserId = user?.id ?? null;
@@ -306,7 +313,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
   const [abiertaId, setAbiertaId] = useState<string | null>(null);
   const [mostrarNueva, setMostrarNueva] = useState(false);
   const sangre = useShellNuevo();
-  // En el teléfono con la forma nueva: la bandeja sin caja y el hilo a pantalla completa.
+  // En el teléfono con la forma nueva: su propia bandeja, y el hilo a pantalla completa.
   const formaMovil = usePanelMovil();
   const [errorNueva, setErrorNueva] = useState<string | null>(null);
   const [filtro, setFiltro] = useState('');
@@ -383,7 +390,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
     setAbiertaId(resultado.data.id);
   }
 
-  if (error && !conversaciones) {
+  if (error && !conversaciones && !formaMovil) {
     return (
       <div className="bg-card rounded-2xl border border-border p-8 text-center space-y-3">
         <p role="alert" className="text-sm text-destructive">{error}</p>
@@ -408,12 +415,73 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
     />
   );
 
+  if (formaMovil) {
+    const cambiarAmbito = (valor: string) => {
+      if (ambito === valor) return;
+      setAmbito(valor as 'bandeja' | 'supervision'); setAbiertaId(null); setConversaciones(null); setFiltro(''); setMostrarNueva(false);
+    };
+    return (
+      <>
+        {cabeceraMovil?.({ crear: ambito === 'bandeja' ? { etiqueta: 'Nueva conversación', alPulsar: () => setMostrarNueva(true) } : undefined })}
+        {(conversaciones?.length ?? 0) > 6 && <Buscador valor={filtro} alCambiar={setFiltro} etiqueta="Filtrar conversaciones" />}
+        {esPropietaria && (
+          <Chips
+            etiqueta="Qué conversaciones ver" activo={ambito} alElegir={cambiarAmbito}
+            chips={[{ id: 'bandeja', texto: 'Tus conversaciones' }, { id: 'supervision', texto: 'Equipo con clientes' }]}
+          />
+        )}
+        {error && !conversaciones ? (
+          <Vacio titulo="No han cargado" accion={<Boton onClick={() => void cargarLista()}>Reintentar</Boton>}><span role="alert">{error}</span></Vacio>
+        ) : conversaciones === null ? (
+          <SkeletonLista />
+        ) : conversaciones.length === 0 ? (
+          ambito === 'supervision'
+            ? <Vacio titulo="Tu equipo aún no ha escrito a ningún cliente">Cuando un instructor escriba a un cliente desde la app, lo verás aquí en solo lectura.</Vacio>
+            : <Vacio titulo="Aquí aparecerán tus conversaciones" accion={<Boton tono="negro" onClick={() => setMostrarNueva(true)}>Nueva conversación</Boton>}>Escribe a un cliente desde el mostrador o deja que empiece desde su app: todo llega a esta bandeja.</Vacio>
+        ) : filas.length === 0 ? (
+          <Vacio titulo="Ninguna coincide">Nada con «{filtro.trim()}».</Vacio>
+        ) : (
+          <>
+            {sinLeerTotal > 0 && <p className="mv-gris">{sinLeerTotal} sin leer</p>}
+            <ul data-pm-bandeja>
+              {filas.map(({ c, identidad }) => (
+                <li key={c.id}>
+                  <FilaConversacionMovil
+                    row={c} identidad={identidad} sinLeer={tieneSinLeer(c, authUserId, 'equipo')}
+                    esMio={Boolean(c.ultimo_remitente_auth_user_id && c.ultimo_remitente_auth_user_id === authUserId)}
+                    onClick={() => setAbiertaId(c.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <Hoja abierta={mostrarNueva} grande titulo="Nueva conversación" alCerrar={() => { setMostrarNueva(false); setErrorNueva(null); }}>
+          <NuevaConversacion
+            socios={sociasParaNueva} instructores={instructores} puedeMostrador={puedeMostrador} verContacto={puedeMostrador} error={errorNueva}
+            onCerrar={() => { setMostrarNueva(false); setErrorNueva(null); }} onAbrir={abrirConversacion}
+          />
+        </Hoja>
+        <DashboardDrawer
+          open={!!abierta}
+          onClose={() => setAbiertaId(null)}
+          label={abierta ? `Conversación con ${identidadDe(abierta, socios, instructores).nombre}` : 'Conversación'}
+          desdeAbajo
+          backdropClassName="fixed inset-0 z-50 flex flex-col"
+          sheetClassName="mv mv-hilo pm-hilo relative flex h-dvh w-full flex-col bg-card text-foreground"
+        >
+          {hilo}
+        </DashboardDrawer>
+      </>
+    );
+  }
+
   return (
-    <div className={formaMovil ? '-mx-4' : 'bg-card rounded-2xl border border-border overflow-hidden'}>
+    <div className="bg-card rounded-2xl border border-border overflow-hidden">
       {/* Con la invitación sola, el alto lo pone ella: en el móvil, con el alto fijo, el botón quedaba escondido dentro de la caja. */}
-      <div className={formaMovil ? 'flex' : `flex min-h-[440px] ${soloInvitacion ? '' : 'h-[70vh] max-h-[720px]'}`}>
+      <div className={`flex min-h-[440px] ${soloInvitacion ? '' : 'h-[70vh] max-h-[720px]'}`}>
         {/* Lista */}
-        <div data-pm-bandeja={formaMovil || undefined} className={`${abiertaId && !formaMovil ? 'hidden md:flex' : 'flex'} w-full flex-col shrink-0 ${soloInvitacion ? '' : 'md:w-[340px] md:border-r md:border-border'}`}>
+        <div className={`${abiertaId ? 'hidden md:flex' : 'flex'} w-full flex-col shrink-0 ${soloInvitacion ? '' : 'md:w-[340px] md:border-r md:border-border'}`}>
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <p className="text-sm font-bold text-foreground">Conversaciones</p>
@@ -469,7 +537,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
 
           {(conversaciones?.length ?? 0) > 6 && (
             <div className="px-3 py-2 border-b border-border shrink-0">
-              <div data-pm-buscar-caja className="flex items-center gap-2 bg-muted border border-border rounded-xl px-2.5 py-1.5 focus-within:border-brand transition-colors">
+              <div className="flex items-center gap-2 bg-muted border border-border rounded-xl px-2.5 py-1.5 focus-within:border-brand transition-colors">
                 <Search size={13} className="text-muted-foreground shrink-0" aria-hidden="true" />
                 <input
                   value={filtro}
@@ -519,22 +587,9 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
         </div>
 
         {/* Hilo */}
-        {formaMovil ? (
-          <DashboardDrawer
-            open={!!abierta}
-            onClose={() => setAbiertaId(null)}
-            label={abierta ? `Conversación con ${identidadDe(abierta, socios, instructores).nombre}` : 'Conversación'}
-            desdeAbajo
-            backdropClassName="fixed inset-0 z-50 flex flex-col"
-            sheetClassName="pm-hilo relative flex h-dvh w-full flex-col bg-card text-foreground"
-          >
-            {hilo}
-          </DashboardDrawer>
-        ) : (
         <div className={`${abiertaId ? 'flex' : soloInvitacion ? 'hidden' : 'hidden md:flex'} flex-1 flex-col min-w-0`}>
           {hilo ?? <SinHiloElegido />}
         </div>
-        )}
       </div>
     </div>
   );

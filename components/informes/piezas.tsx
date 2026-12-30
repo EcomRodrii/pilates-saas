@@ -5,14 +5,14 @@
 // tres hechos y la diferencia frente al mismo tramo del periodo anterior.
 
 import { useId, useState, type ReactNode } from 'react';
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { textoDelPeriodo, type Periodo } from '@/lib/cobros/lo-cobrado';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { BarChart3, CalendarCheck, Euro, Ticket, UserX, Users } from 'lucide-react';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Baldosa, type Tono } from '@/components/dashboard/vivo';
-import { MenuAcciones } from '@/components/ui/menu-acciones';
+import { Periodo as PeriodoMovil } from '@/components/movil/piezas';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 /** Panel nuevo: el color y el icono de cada bloque de Informes. */
@@ -27,7 +27,10 @@ const ICONO_DE_BLOQUE: Record<string, { tono: Tono; Icono: React.ElementType }> 
 
 /** La forma de la tarjeta de cada bloque: la de siempre o, con el panel nuevo, la de la home. */
 export function useClaseBloque(): string {
-  return usePanelNuevo()
+  const nuevo = usePanelNuevo();
+  // En el teléfono las tarjetas están dentro: el bloque no lleva otra alrededor.
+  if (usePanelMovil()) return '';
+  return nuevo
     ? 'rounded-t-card border border-border bg-card p-4 shadow-t-card sm:p-5'
     : 'rounded-2xl border border-border bg-card p-4 sm:p-5';
 }
@@ -55,19 +58,17 @@ export function SelectorPeriodo({ periodo, referencia, hoy, haySiguiente, onPeri
   // En el teléfono, una línea: el tramo con sus flechas y, al lado, de cuánto es (con la semana también, que cabe).
   if (formaMovil) {
     return (
-      <div className="flex items-center gap-2" data-pm-periodo>
-        <div className="pm-periodo">
-          <button type="button" onClick={() => onMover(-1)} aria-label="Periodo anterior"><ChevronLeft size={20} aria-hidden /></button>
-          <span aria-live="polite" data-testid="informe-periodo">{textoDelPeriodo(periodo, referencia, hoy)}</span>
-          <button type="button" onClick={() => onMover(1)} disabled={!haySiguiente} aria-label="Periodo siguiente"><ChevronRight size={20} aria-hidden /></button>
-        </div>
-        <MenuAcciones
-          etiqueta={`Periodo: ${elegido.texto}`}
-          claseBoton="pm-pildora inline-flex items-center gap-1"
-          boton={<>{elegido.texto}<ChevronDown size={16} aria-hidden /></>}
-          acciones={PERIODOS.map(p => ({ texto: p.texto, icono: p.id === periodo ? Check : Calendar, onClick: () => onPeriodo(p.id) }))}
-        />
-      </div>
+      <PeriodoMovil
+        texto={<span data-testid="informe-periodo">{textoDelPeriodo(periodo, referencia, hoy)}</span>}
+        alAnterior={() => onMover(-1)} alSiguiente={haySiguiente ? () => onMover(1) : undefined}
+      >
+        <label className="mv-pastilla mv-selector">
+          {elegido.texto}<ChevronDown size={16} aria-hidden />
+          <select aria-label="Periodo" value={periodo} onChange={(e) => onPeriodo(e.target.value as PeriodoInforme)}>
+            {PERIODOS.map((p) => <option key={p.id} value={p.id}>{p.texto}</option>)}
+          </select>
+        </label>
+      </PeriodoMovil>
     );
   }
   return (
@@ -151,15 +152,15 @@ export function CabeceraBloque({ id, titulo, children, acciones }: { id: string;
   // En el teléfono, qué cuenta cada bloque está a un toque del título y no siempre delante.
   if (formaMovil) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id={id} className="min-w-0 text-foreground">{titulo}</h2>
+      <div className="mv-bloque-cabeza">
+        <h2 id={id}>{titulo}</h2>
         {children && (
           <button type="button" className="pm-info" aria-label={`Qué cuenta «${titulo}»`} aria-expanded={explicado} aria-controls={idTexto} onClick={() => setExplicado(v => !v)}>
             <Info size={18} aria-hidden />
           </button>
         )}
-        {acciones && <div className="ml-auto">{acciones}</div>}
-        {children && <p id={idTexto} hidden={!explicado} className="w-full text-[13px] text-muted-foreground text-pretty">{children}</p>}
+        {acciones && <div>{acciones}</div>}
+        {children && <p id={idTexto} hidden={!explicado} className="mv-nota">{children}</p>}
       </div>
     );
   }

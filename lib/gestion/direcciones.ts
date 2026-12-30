@@ -38,7 +38,10 @@ export const conDemo = (ruta: string): string => {
  * qué pantalla se pinta. Con el kiosco puesto no se apunta nunca (`panel-completo.ts`).
  */
 export const COOKIE_PANEL_COMPLETO = 'tentare_panel_movil';
-const YA_COMPLETAS = new Set(['/dashboard', '/calendario', '/citas', '/clientas', '/cobros', '/equipo']);
+const YA_COMPLETAS = new Set(['/dashboard', '/calendario', '/citas', '/clientas', '/cobros', '/equipo', '/informes', '/configuracion']);
+/** Lo de este aparato y la cuenta (avisos, bloqueo, kiosco, sesión, borrarla) solo lo tiene Manager: la Configuración del panel lleva ahí. */
+export const CONFIGURACION_DEL_TELEFONO = '/configuracion?telefono=1';
+const esLaDelTelefono = (pathname: string, consulta: URLSearchParams): boolean => pathname === '/configuracion' && consulta.has('telefono');
 /** ¿En el teléfono del piloto esta dirección es la del panel? Las que ya tienen su forma nueva y las fichas. */
 export const esPantallaCompleta = (pathname: string): boolean => YA_COMPLETAS.has(pathname) || fichaDe(pathname) !== null;
 
@@ -54,7 +57,7 @@ const PARES: ReadonlyArray<{ panel: string; manager: string; atiende: readonly s
   { panel: '/informes', manager: '/manager/informes', atiende: [] },
   { panel: '/productos', manager: '/manager/membresias', atiende: [] },
   // La Configuración corta. Una sección concreta (`?tab=`), la del panel; con un ancla, que el servidor no ve, la lleva ella.
-  { panel: '/configuracion', manager: '/manager/ajustes', atiende: [] },
+  { panel: '/configuracion', manager: '/manager/ajustes', atiende: ['telefono'] },
 ];
 
 /** Lo que hay bajo `/clientas/` y no es una ficha. */
@@ -81,7 +84,7 @@ export type EnMovil = { tipo: 'pintar'; ruta: string } | { tipo: 'ir'; ruta: str
  */
 export function pantallaEnMovil(pathname: string, consulta: URLSearchParams, completo = false): EnMovil {
   if (consulta.has(CONSULTA_DEMO)) return null;
-  if (completo && esPantallaCompleta(pathname)) return null;
+  if (completo && esPantallaCompleta(pathname) && !esLaDelTelefono(pathname, consulta)) return null;
   // Una clase, ahí, es su ficha dentro del calendario del panel, como en el ordenador.
   const clase = completo ? claseEnOrdenador(pathname) : null;
   if (clase) return { tipo: 'ir', ruta: clase };

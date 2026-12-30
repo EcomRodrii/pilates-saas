@@ -18,7 +18,8 @@ import { usePermisos, nombreAppPorRol } from '@/lib/permisos';
 import { PanelThemeProvider } from '@/lib/panel-theme';
 import { PanelMovilContext } from '@/lib/panel/panel-movil';
 import { esPilotoPanelMovil } from '@/lib/pilotos';
-import { usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { hayMarcaPanelCompleto, usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { CONFIGURACION_DEL_TELEFONO, enTelefono } from '@/lib/gestion/direcciones';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
 import { TourProvider, useTour } from '@/lib/tour-context';
 import { TutorialProvider } from '@/lib/tutorial-context';
@@ -282,8 +283,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // excepción, con la lista blanca vacía, rebotaría a /dashboard en bucle.
   const esInstructora = rolResuelto && rol === 'INSTRUCTOR';
   useEffect(() => {
-    if (!loading && session && rolResuelto && !autorizado && !esInstructora) router.replace('/dashboard');
-  }, [loading, session, rolResuelto, autorizado, esInstructora, router]);
+    if (!loading && session && rolResuelto && !autorizado && !esInstructora) {
+      // En el teléfono del piloto, quien no abre Configuración sí tiene la de su aparato y su cuenta.
+      router.replace(pathname === '/configuracion' && enTelefono() && hayMarcaPanelCompleto() ? CONFIGURACION_DEL_TELEFONO : '/dashboard');
+    }
+  }, [loading, session, rolResuelto, autorizado, esInstructora, router, pathname]);
 
   // Quien acaba de crear su estudio llega con el dibujo de la entrada puesto (lib/alta/entrada-panel.ts): se retira cuando
   // debajo ya hay algo que ver, sea el panel, la carga lenta o el rebote al login. En cualquier otra visita no hace nada.

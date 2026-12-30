@@ -16,6 +16,7 @@ import {
   type HerramientaId, type SeccionId, type TarjetaId,
 } from '@/lib/configuracion/secciones';
 import { ContextoNavegacionConfig, type NavegacionConfig } from './contexto';
+import { Cabecera } from '@/components/movil/piezas';
 import { ListaSecciones } from './lista-secciones';
 import { CabeceraSeccion } from './cabecera-seccion';
 import { TONO_SECCION_CONFIG, TonoConfigContext } from './tono-config';
@@ -24,6 +25,8 @@ import { useMiWebNueva, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente'
 import { CabeceraHerramienta } from './cabecera-herramienta';
 import { idFilaHerramienta } from './fila-herramienta';
 import { InicioConfiguracion } from './inicio-configuracion';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import '@/components/movil/movil.css';
 import { escucharEnlacesAConfiguracion } from './ir-a-configuracion';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -127,6 +130,7 @@ export function ConfigShell() {
     setHostMenu(shellNuevo ? document.getElementById('host-menu-configuracion') : null);
   }, [shellNuevo]);
   const railEnMenu = shellNuevo && hostMenu !== null;
+  const movil = usePanelMovil();
   const { message: toastMsg, variant: toastVariant, show, showError, dismiss: dismissToast } = useToast();
   // Auditoría 15-sep (C-4): las secciones ya podían avisar de un fallo, pero el
   // toast no distinguía color/aria de un éxito — este wrapper es lo único que
@@ -499,15 +503,16 @@ export function ConfigShell() {
         data-sangre={shellNuevo ? '' : undefined}
         data-buscador-en-menu={railEnMenu ? '' : undefined}
         data-vista={herramienta ? 'herramienta' : permitida ? 'detalle' : 'inicio'}
-        className="group/config config-tactil space-y-6"
+        className={cn('group/config config-tactil', movil ? 'mv mv-pantalla mv-adapta mv-config' : 'space-y-6')}
       >
-        <PageHeader
+        {movil && (mostrada ? <h1 className="sr-only">Configuración</h1> : <Cabecera titulo="Configuración" />)}
+        {!movil && <PageHeader
           title="Configuración"
           description="Cómo está tu estudio y dónde se cambia cada cosa."
           data-config-cabecera
           // Marco a sangre: como Shopify, con una sección abierta el título es el de la sección (el <h1> se queda para lectores de pantalla).
           className={cn('max-md:group-data-[vista=detalle]/config:sr-only max-md:group-data-[vista=herramienta]/config:sr-only', railEnMenu && 'md:group-data-[vista=detalle]/config:sr-only md:group-data-[vista=herramienta]/config:sr-only')}
-        />
+        />}
 
         {tab !== null && !permitida && (
           <p role="status" className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">

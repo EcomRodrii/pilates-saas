@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../proxy.ts';
-import { COOKIE_PANEL_COMPLETO, CABECERA_DEMO, claseEnOrdenador, conDemo, direccionDe, esMovilDelEquipo, pantallaEnMovil } from './direcciones.ts';
+import { COOKIE_PANEL_COMPLETO, CABECERA_DEMO, CONFIGURACION_DEL_TELEFONO, claseEnOrdenador, conDemo, direccionDe, esMovilDelEquipo, pantallaEnMovil } from './direcciones.ts';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36';
@@ -101,15 +101,15 @@ test('la demo pide sus pantallas del panel sin perder lo que llevaba la direcciÃ
 
 test('el estudio piloto ve en el telÃ©fono las pantallas del panel que ya tienen su forma, y el resto sigue en Manager', () => {
   const completo = (d: string) => { const u = new URL(d, 'https://admin.tentare.app'); return pantallaEnMovil(u.pathname, u.searchParams, true); };
-  for (const d of ['/dashboard', '/calendario', '/calendario?nueva=1', '/calendario?sesion=ses_1', '/clientas', '/clientas/so-1', '/clientas?nuevo=1', '/cobros', '/equipo']) {
+  for (const d of ['/dashboard', '/calendario', '/calendario?nueva=1', '/calendario?sesion=ses_1', '/clientas', '/clientas/so-1', '/clientas?nuevo=1', '/cobros', '/equipo', '/informes', '/configuracion']) {
     assert.equal(completo(d), null, d);
     assert.notEqual(enMovil(d), null, d);
   }
   assert.equal(completo('/citas'), null);
   assert.deepEqual(completo('/calendario/clase/ses_1'), { tipo: 'ir', ruta: '/calendario?sesion=ses_1' });
   assert.deepEqual(completo('/calendario/pase'), enMovil('/calendario/pase'));
-  assert.deepEqual(completo('/informes'), enMovil('/informes'));
-  assert.deepEqual(completo('/configuracion'), enMovil('/configuracion'));
+  // Lo de este aparato y la cuenta solo lo tiene Manager: esa sigue siendo la suya.
+  assert.deepEqual(completo(CONFIGURACION_DEL_TELEFONO), { tipo: 'pintar', ruta: '/manager/ajustes' });
   assert.deepEqual(completo('/manager/clientes'), enMovil('/manager/clientes'));
 });
 

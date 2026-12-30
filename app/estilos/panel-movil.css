@@ -390,47 +390,11 @@
 
     /* ── Informes ───────────────────────────────────────────────────────────── */
 
-    /* Una sola tinta: los bloques van uno debajo de otro con una raya, no en tarjetas con tarjetas dentro. */
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] :is(section[aria-labelledby^='informe-']:not([data-testid='informe-hoy']), [data-testid='resumen-cobrado'] > section) { padding: 1.25rem 0 0 !important; border: 0 !important; border-top: 1px solid var(--pn-borde) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] section[aria-labelledby^='informe-'] .rounded-xl.border.p-4 { border: 0 !important; border-radius: 1rem !important; background: var(--pn-superficie-2) !important; }
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] [data-testid='resumen-cobrado'] h3 { border: 0 !important; font-size: 1.0625rem !important; }
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] [data-testid='resumen-cobrado'] li { min-height: 2.75rem !important; padding: 0.625rem 0 !important; border-radius: 0 !important; background: none !important; font-size: 0.9375rem !important; }
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] [data-testid='resumen-cobrado'] li + li { border-top: 1px solid var(--pn-borde) !important; }
-    .panel-app[data-panel-movil] [data-tour='informes-vista'] [data-testid='resumen-cobrado'] li > button { align-self: stretch !important; min-height: 2.75rem !important; margin-block: -0.625rem !important; color: var(--pn-texto) !important; }
-    .panel-app[data-panel-movil] .pm-periodo { display: flex !important; flex: 1 1 0% !important; min-width: 0 !important; align-items: center !important; height: 2.5rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pm-gris) !important; }
-    .panel-app[data-panel-movil] .pm-periodo > button { position: relative !important; display: grid !important; place-items: center !important; flex-shrink: 0 !important; width: 2.75rem !important; height: 2.5rem !important; color: var(--pn-texto) !important; }
-    .panel-app[data-panel-movil] .pm-periodo > button::after { content: '' !important; position: absolute !important; inset: -0.125rem 0 !important; }
-    .panel-app[data-panel-movil] .pm-periodo > button:disabled { opacity: 0.3 !important; }
-    .panel-app[data-panel-movil] .pm-periodo > span { flex: 1 1 0% !important; min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; text-align: center !important; font-size: 0.9375rem !important; font-weight: var(--pn-peso-boton) !important; }
     .panel-app[data-panel-movil] .pm-info { position: relative !important; display: grid !important; place-items: center !important; width: 1.75rem !important; height: 1.75rem !important; color: var(--pn-texto-3) !important; }
     .panel-app[data-panel-movil] .pm-info::after { content: '' !important; position: absolute !important; inset: -0.5rem !important; }
 
     /* ── Configuración ──────────────────────────────────────────────────────── */
 
-    /* Con una sección abierta manda su cabecera: la de la pantalla queda solo para quien la oye, sin ocupar sitio. */
-    .panel-app[data-panel-movil] [data-config-raiz]:is([data-vista='detalle'], [data-vista='herramienta']) [data-slot='page-header'] { position: absolute !important; min-height: 0 !important; }
-    .panel-app[data-panel-movil] :is([data-cabecera-seccion], [data-cabecera-herramienta]) { position: sticky !important; top: 0 !important; height: auto !important; gap: 0.75rem !important; margin-inline: -1rem !important; padding: var(--pm-arriba) 1rem 0.5rem !important; border: 0 !important; background: linear-gradient(to bottom, var(--pn-superficie) 78%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-    .panel-app[data-panel-movil] :is([data-cabecera-seccion], [data-cabecera-herramienta]) > button:first-child { display: inline-grid !important; place-items: center !important; flex-shrink: 0 !important; width: 2.75rem !important; height: 2.75rem !important; min-height: 2.75rem !important; padding: 0 !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-superficie) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pn-texto) 4%, transparent), var(--pn-sombra-menu) !important; }
-    .panel-app[data-panel-movil] [data-cabecera-seccion] > button:first-child + span, .panel-app[data-panel-movil] [data-cabecera-herramienta] > div { flex: 1 1 0% !important; min-width: 0 !important; }
-    .panel-app[data-panel-movil] [data-frase-herramienta] { display: none !important; }
-
-    .panel-app[data-panel-movil] [data-config-inicio] section { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
-    .panel-app[data-panel-movil] [data-config-inicio] section > div:has(> h2) { padding: 0 0 0.25rem !important; border: 0 !important; }
-    .panel-app[data-panel-movil] [data-config-inicio] section h2 { padding-inline: 0 !important; }
-
-    /* Las filas de ajustes llegan a los bordes, con la raya desde el texto; lo que era tarjeta deja de serlo. */
-    .panel-app[data-panel-movil] [data-config-raiz] ul[data-tarjeta-ajuste] { max-width: none !important; margin-inline: -1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
-    .panel-app[data-panel-movil] [data-config-raiz] ul[data-tarjeta-ajuste] > li:not([data-fila-informativa]) > :is(a, button):not([role='switch']) { min-height: 3.75rem !important; padding: 0.75rem 1rem !important; }
-    .panel-app[data-panel-movil] [data-config-raiz] ul[data-tarjeta-ajuste] > li > :is(a, button):active { background: var(--pn-superficie-2) !important; }
-    .panel-app[data-panel-movil] [data-config-raiz]:not([data-vista='inicio']) ul[data-tarjeta-ajuste] > li .text-\[13px\].text-foreground,
-    .panel-app[data-panel-movil] [data-config-raiz]:not([data-vista='inicio']) ul[data-tarjeta-ajuste] > li > span > .text-\[15px\] { font-size: 1rem !important; line-height: 1.35 !important; }
-    .panel-app[data-panel-movil] [data-config-raiz] section[data-tarjeta-ajuste] { max-width: none !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
-    .panel-app[data-panel-movil] [data-config-raiz] section[data-tarjeta-ajuste] + section[data-tarjeta-ajuste] { padding-top: 1.25rem !important; border-top: 1px solid var(--pn-borde) !important; }
-    .panel-app[data-panel-movil] [data-config-raiz] h3 { font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
-
-    /* Escribir y elegir: campos altos, sin raya fina. */
-    .panel-app[data-panel-movil] :is([data-config-raiz], .cajon-modal) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [data-config-buscador] *), select) { min-height: 2.875rem !important; border-radius: 0.875rem !important; font-size: 1rem !important; }
-    .panel-app[data-panel-movil] :is([data-config-raiz], .cajon-modal) textarea { border-radius: 0.875rem !important; font-size: 1rem !important; }
     .panel-app[data-panel-movil] [data-barra-guardar] button { min-height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; font-size: 0.9375rem !important; }
 
     /* Lo que se edita: a pantalla completa, volver a la izquierda y el nombre en medio. */
