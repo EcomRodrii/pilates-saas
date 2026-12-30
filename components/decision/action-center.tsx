@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ArrowRight, Compass, Zap } from 'lucide-react';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { BOTON_VIVO, Baldosa } from '@/components/dashboard/vivo';
 import { useDecisiones } from '@/components/decision/use-decisiones';
 import { SEVERIDAD_INFO } from '@/lib/decision/severidad';
@@ -26,6 +28,7 @@ import {
  */
 export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
   const { data, loading } = useDecisiones();
+  const movil = usePanelMovil();
   if (loading || !data) return null;
 
   // ⚠️ Sin dar por hecha la forma de la respuesta. Esto vive en el DASHBOARD, la
@@ -45,6 +48,28 @@ export function ActionCenter({ nueva = false }: { nueva?: boolean } = {}) {
   const eurRiesgo = fraseEuros(r.eurMesEnRiesgo, r.eurPuntualEnRiesgo);
   const eurGanancia = fraseEuros(r.eurMesOportunidad, r.eurPuntualOportunidad);
 
+  if (movil) {
+    const destino = '/rendimiento?tab=oportunidades&detalle=1';
+    const detalleMovil = [
+      nAtencion > 0 && eurRiesgo && `${eurRiesgo} en juego.`,
+      nAtencion > 0 && nOportunidades > 0 && `Y ${nOportunidades === 1 ? 'una oportunidad' : `${nOportunidades} oportunidades`}.`,
+      nOportunidades > 0 && eurGanancia && `+${eurGanancia} posibles.`,
+      r.nUnToque > 0 && (r.nUnToque === 1 ? 'Una la hago yo con un toque.' : `${r.nUnToque} las hago yo con un toque.`),
+    ].filter(Boolean).join(' ');
+    return (
+      <>
+        <Seccion titulo="Tentare lo ha visto en tus datos" />
+        <Tarjeta dentro>
+          <p className="mv-fuerte">{nAtencion > 0 ? tituloAtencion(nAtencion) : tituloOportunidades(nOportunidades)}</p>
+          {detalleMovil && <p className="mv-gris">{detalleMovil}</p>}
+          {nAtencion > 0 && r.atencion.map(item => (
+            <Renglon key={item.id} texto={<><span className="sr-only">{SEVERIDAD_INFO[item.severidad].label}: </span>{item.titulo}</>} />
+          ))}
+          <Link href={destino} className="mv-boton">Ver y decidir</Link>
+        </Tarjeta>
+      </>
+    );
+  }
   if (nueva) {
     return (
       <Link

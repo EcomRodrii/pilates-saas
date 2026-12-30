@@ -18,6 +18,7 @@ import { usePermisos, nombreAppPorRol } from '@/lib/permisos';
 import { PanelThemeProvider } from '@/lib/panel-theme';
 import { PanelMovilContext } from '@/lib/panel/panel-movil';
 import { esPilotoPanelMovil } from '@/lib/pilotos';
+import { usePanelCompleto } from '@/lib/gestion/panel-completo';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
 import { TourProvider, useTour } from '@/lib/tour-context';
 import { TutorialProvider } from '@/lib/tutorial-context';
@@ -114,6 +115,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { rol, puedeVer } = usePermisos();
   const router = useRouter();
   const pathname = usePathname();
+  // Un teléfono que se quedó con la marca del piloto y abre otro estudio vuelve a sus pantallas de Manager.
+  usePanelCompleto(studio && !esPilotoPanelMovil(studio.id) ? false : null);
 
   useEffect(() => {
     if (!loading && !session) router.replace('/login');

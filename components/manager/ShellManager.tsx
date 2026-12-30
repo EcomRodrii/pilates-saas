@@ -30,6 +30,9 @@ import { CLAVE_CAMBIO_GLOBAL } from '@/lib/cambio-de-sede';
 import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
+import { usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { esPilotoPanelMovil } from '@/lib/pilotos';
+import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { BarraDelEquipo } from './BarraDelEquipo';
 import { direccion } from './enlace';
 import { AJUSTES_MANAGER, MENU_MANAGER } from './pestanas';
@@ -221,6 +224,11 @@ export function ShellManager({ children }: { children: ReactNode }) {
   const kiosco = useKiosco(sesion?.userId ?? null);
   // Al salir de él se vuelve a preguntar todo: el segundo paso o un acceso que falte se habían quedado sin pedir.
   const enKiosco = kiosco !== null;
+  // El estudio piloto ve en el teléfono las pantallas del panel (lib/pilotos.ts). Solo el equipo, con la sesión confirmada y
+  // sin kiosco; en cuanto algo de eso falla, vuelve a Manager.
+  const shellNuevo = useInterruptorConEspera('shellNuevo', sesion?.studioId);
+  const piloto = !!sesion && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId) && shellNuevo === true;
+  usePanelCompleto(!sesion || deCopia || porComprobar || (shellNuevo === null && esPilotoPanelMovil(sesion.studioId)) ? null : piloto && !enKiosco && !cerrado);
   const estaba = useRef(false);
   useEffect(() => {
     if (estaba.current && !enKiosco) void arrancar();
@@ -379,7 +387,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
             : (
               <>
                 <Fragment key={`${contexto.sesion.studioId}:${contexto.sesion.rol}:${relectura}`}>{children}</Fragment>
-                <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} />
+                <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} nueva={piloto} />
               </>
             )}
         {hojaSinCerrar}

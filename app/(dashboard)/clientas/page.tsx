@@ -2302,7 +2302,7 @@ export default function Socios() {
         {vigilaUrl}
         <Cabecera
           titulo={vista === 'clientas' ? 'Clientes' : 'Interesadas'} vista={vista}
-          vistas={[{ id: 'clientas', texto: 'Clientes', n: conteos?.TOTAL, alElegir: irAVista('clientas') }, { id: 'interesadas', texto: 'Interesadas y pruebas', n: nInteresadas, alElegir: irAVista('interesadas') }]}
+          vistas={[{ id: 'clientas', texto: 'Clientes', n: conteos?.TOTAL, alElegir: irAVista('clientas') }, { id: 'interesadas', texto: 'Interesados y pruebas', n: nInteresadas, alElegir: irAVista('interesadas') }]}
         >
           {gestionaClientas && (
             <>

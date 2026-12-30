@@ -13,6 +13,7 @@ import { Iniciales, Pantalla } from './piezas';
 import { MenuDelPanel } from './DelPanel';
 import { useMenuDelEstudio } from './use-menu-del-estudio';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { MenuCompleto } from './MenuCompleto';
 import { gruposDelPanel } from '@/lib/gestion/menu-panel';
 import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
@@ -47,6 +48,30 @@ export function Mas() {
   const { menu, cambiarModo } = useMenuDelEstudio(sesion.studioId);
   // De dónde se viene: al abrir el menú, marcada.
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
+
+  // El piloto lleva el menú del ordenador entero, con sus iconos: sus pantallas en el teléfono son ya las del panel.
+  const entero = menu && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId);
+  if (entero) return (
+    <Pantalla clase="gm-menu mv-negro">
+      <h1 className="sr-only">Más</h1>
+      <MenuCompleto menu={menu} estaba={estaba}>
+        {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
+        <li>
+          <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>
+            {ocultas ? <Eye aria-hidden size={20} /> : <EyeOff aria-hidden size={20} />}<span className="gm-menu-texto">{ocultas ? 'Mostrar cifras' : 'Ocultar cifras'}</span>
+          </button>
+        </li>
+        {!menu.panelNuevo && (
+          <li>
+            <button type="button" className="gm-menu-fila" aria-pressed={menu.modo === 'avanzado'} onClick={() => cambiarModo(menu.modo === 'avanzado' ? 'esencial' : 'avanzado')}>
+              <LayoutGrid aria-hidden size={20} /><span className="gm-menu-texto">{menu.modo === 'avanzado' ? 'Solo lo esencial' : 'Ver el menú entero'}</span>
+            </button>
+          </li>
+        )}
+      </MenuCompleto>
+      <Ayuda />
+    </Pantalla>
+  );
 
   return (
     <Pantalla clase="gm-menu">

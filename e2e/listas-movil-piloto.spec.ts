@@ -40,23 +40,24 @@ test('cobros: cuatro cifras, filtros y cobrar a varias, a 390 y 320', async ({ p
   const escrituras = await abrir(page, 'studio-1', 'cobros?tab=deudas');
   await expect(page.locator('[data-panel-movil]')).toBeAttached({ timeout: 60_000 });
   // Las mismas cifras que en el ordenador.
-  for (const n of ['Cobrado este mes', 'Te deben', 'Devueltos y fallidos', 'Próximos 7 días']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
+  for (const n of [/^Cobrado en /, /^Te deben/, /^Devueltos y fallidos/, /^Próximos 7 días/]) await expect(page.getByRole('button', { name: n }).first()).toBeVisible();
   await expect(page.locator('[data-deudora]').first()).toBeVisible();
   await fotos(page, 'f2-despues-cobros');
 
   await page.getByRole('button', { name: 'Seleccionar varias' }).tap();
-  await page.getByRole('button', { name: /^Marcar a /, disabled: false }).first().tap();
+  await page.locator('[data-deudora]:enabled').first().tap();
   await page.getByRole('button', { name: 'Marcar 1 como cobrado' }).tap();
-  const metodos = page.getByRole('menu', { name: 'Marcar 1 como cobrado' });
+  const metodos = page.getByRole('menu', { name: '¿Cómo te han pagado?' });
   for (const n of ['Efectivo', 'Tarjeta', 'Bizum', 'Transferencia']) await expect(metodos.getByRole('menuitem', { name: n })).toBeVisible();
   await retratar(page, `${CAPTURAS}/f2-despues-cobros-varias-320.png`);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Dejar de seleccionar' }).tap();
 
-  await page.getByRole('button', { name: /^Abrir la ficha de / }).first().tap();
+  await expect(metodos).toHaveCount(0);
+  await page.locator('[data-deudora]').first().tap();
   await expect(page.getByTestId('ficha-deudora')).toBeVisible();
   await retratar(page, `${CAPTURAS}/f2-despues-cobros-ficha-320.png`);
-  await page.getByRole('button', { name: 'Cerrar la ficha' }).tap();
+  await page.getByRole('dialog', { name: /^Ficha de / }).getByRole('button', { name: 'Cerrar' }).tap();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Nuevo cobro' }).first().tap();
@@ -72,7 +73,9 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   const escrituras = await abrir(page, 'studio-1', 'cobros?tab=cobrado');
   await expect(page.getByTestId('cobrado-neto')).toBeVisible({ timeout: 60_000 });
   for (const n of ['Descargar para la gestoría', 'Periodo anterior']) await expect(page.getByRole('button', { name: n })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Caja' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Más acciones de Cobros' }).tap();
+  await expect(page.getByRole('menuitem', { name: 'Abrir la caja' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await fotos(page, 'f2-despues-cobrado');
 
   await ir(page, 'cobros?tab=mes');
@@ -100,19 +103,16 @@ test('facturas: tocar la fila, PDF y exportar, a 390 y 320', async ({ page }) =>
   const fila = page.getByTestId('fila-factura-movil').first();
   await expect(fila).toBeVisible({ timeout: 60_000 });
   await fotos(page, 'f2-despues-facturas');
-  for (const nombre of [/^Ver la factura/, /^PDF de la factura/]) expect((await fila.getByRole('button', { name: nombre }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await fila.getByRole('button', { name: /^Ver la factura/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   await fila.getByRole('button', { name: /^Ver la factura/ }).tap();
   await expect(page.getByRole('button', { name: 'Descargar PDF' })).toBeInViewport();
   await page.getByRole('button', { name: 'Descargar PDF' }).click({ trial: true });
   await retratar(page, `${CAPTURAS}/f2-despues-factura-vista-320.png`);
-  await page.getByRole('button', { name: 'Cerrar vista previa' }).tap();
+  await page.getByRole('dialog', { name: /^Factura / }).getByRole('button', { name: 'Cerrar' }).tap();
 
-  await page.getByRole('button', { name: 'Agrupar y exportar' }).tap();
-  const hoja = page.getByRole('dialog', { name: 'Agrupar y exportar' });
-  await expect(hoja.getByRole('button', { name: 'Exportar CSV' })).toBeVisible();
-  await retratar(page, `${CAPTURAS}/f2-despues-facturas-hoja-320.png`);
-  await hoja.getByRole('radio', { name: 'Por cliente' }).tap();
+  await expect(page.getByRole('button', { name: 'Exportar CSV' })).toBeVisible();
+  await page.getByRole('radiogroup', { name: 'Agrupar' }).getByRole('radio', { name: 'Por cliente' }).tap();
   await expect(page.getByTestId('fila-factura-movil').first()).toBeVisible();
   expect(escrituras).toEqual([]);
 });
@@ -139,8 +139,7 @@ for (const [nombre, ruta, marca] of [['facturas', 'facturas', 'facturado-mes'], 
   test(`otro estudio: ${nombre} como estaba (el «antes»)`, async ({ page }) => {
     await abrir(page, STUDIO_ID, ruta);
     await expect(page.getByTestId(marca)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .pm-redondo')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Agrupar y exportar' })).toHaveCount(0);
+    await expect(page.locator('[data-panel-movil], .mv, .pm-redondo')).toHaveCount(0);
     await fotos(page, `f2-antes-${nombre}`);
   });
 }

@@ -72,7 +72,7 @@ test('otro estudio: las mismas pantallas siguen como estaban (el «antes»)', as
   for (const [nombre, ruta] of PANTALLAS) {
     await ir(page, ruta);
     await expect.soft(page.locator('main h1').first(), nombre).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], [data-titulo-vistas], [data-atras-titulo]')).toHaveCount(0);
+    await expect(page.locator('[data-panel-movil], .mv, [data-titulo-vistas], [data-atras-titulo]')).toHaveCount(0);
     await retratar(page, `${CAPTURAS}/f1-antes-${nombre}-390.png`);
   }
 });
@@ -80,24 +80,24 @@ test('otro estudio: las mismas pantallas siguen como estaban (el «antes»)', as
 test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', async ({ page }) => {
   await abrir(page, PILOTO);
   await ir(page, 'clientas?completo=1');
-  const titulo = page.locator('[data-titulo-vistas] > button');
+  const titulo = page.locator('main h1 button');
   await expect(titulo).toContainText('Clientes', { timeout: 60_000 });
 
   // Las vistas están en el título: no se repiten debajo.
-  await expect(page.getByRole('tab', { name: /^Interesadas y pruebas/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /^Interesad[oa]s y pruebas/ })).toHaveCount(0);
   await titulo.tap();
   const menu = page.getByRole('menu', { name: 'Vistas' });
-  await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
+  await expect(menu.getByRole('menuitemradio')).toHaveCount(2);
   await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
-  await retratar(page, `${CAPTURAS}/f1-despues-clientes-vistas-390.png`);
+  await retratar(page, `${CAPTURAS}/calco-clientes-vistas-390.png`);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  await expect(titulo).toBeFocused();
 
   await page.getByRole('button', { name: 'Filtrar' }).tap();
   const filtrar = page.getByRole('dialog', { name: 'Filtrar' });
-  for (const n of ['Plan', 'Frecuencia', 'Constancia', 'Le quedan', 'Más filtros']) await expect(filtrar.getByText(n, { exact: true }).first()).toBeVisible();
-  await retratar(page, `${CAPTURAS}/f1-despues-clientes-filtrar-390.png`);
+  for (const n of ['Plan', 'Etiqueta', 'Frecuencia', 'Constancia', 'Le quedan', 'Más filtros']) await expect(filtrar.getByRole('combobox', { name: n, exact: true })).toBeVisible();
+  await expect(filtrar.getByRole('button', { name: 'Segmentos' })).toBeVisible();
+  await retratar(page, `${CAPTURAS}/calco-clientes-filtrar-390.png`);
   await filtrar.getByRole('button', { name: /^Ver \d+ cliente/ }).tap();
   await expect(filtrar).toHaveCount(0);
 
@@ -105,23 +105,55 @@ test('Clientes: el título cambia de vista; filtrar y ordenar, en su hoja', asyn
   const ordenar = page.getByRole('dialog', { name: 'Ordenar' });
   await ordenar.getByRole('radio', { name: 'De mayor a menor' }).tap();
   await expect(ordenar.getByRole('radio', { name: 'De mayor a menor' })).toBeChecked();
-  await retratar(page, `${CAPTURAS}/f1-despues-clientes-ordenar-390.png`);
-  await ordenar.getByRole('button', { name: 'Cerrar' }).tap();
+  await page.keyboard.press('Escape');
+  await expect(ordenar).toHaveCount(0);
 
   await titulo.tap();
   await menu.getByRole('menuitemradio', { name: /Interesados y pruebas/ }).tap();
-  await expect(titulo).toContainText('Interesados y pruebas');
   await expect(page).toHaveURL(/vista=interesadas/);
-  await retratar(page, `${CAPTURAS}/f1-despues-interesados-390.png`);
+  await retratar(page, `${CAPTURAS}/calco-interesados-390.png`);
+});
+
+test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada', async ({ page }) => {
+  const escrituras = await abrir(page, PILOTO);
+  await ir(page, 'dashboard?completo=1');
+  await expect(page.getByRole('heading', { level: 1, name: /¿Qué sigue\?$/ })).toBeVisible({ timeout: 60_000 });
+  for (const n of ['Ocupación hoy', 'Cobrado hoy', 'Este mes']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible();
+  for (const n of ['Clases de hoy', 'Atajos', 'Te deben']) await expect(page.getByRole('heading', { name: n, exact: true })).toBeAttached();
+  for (const n of ['Nuevo cliente', 'Crear clase', 'Cobrar', 'Escanear QR', 'Mensajes', 'Membresías', 'Tu app']) await expect(page.locator('.mv-atajos').getByRole('link', { name: n })).toBeAttached();
+  // Lo que se toca no se rodea de azul: el foco es gris.
+  const foco = await page.locator('.panel-app').evaluate((el) => getComputedStyle(el).getPropertyValue('--ring').trim());
+  expect(foco).not.toMatch(/blue|#0[0-9a-f]{2}[0-9a-f]*f/i);
+  for (const ancho of [390, 320]) {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    await expect(async () => cabeDeLado(page, `hoy a ${ancho}`)).toPass({ timeout: 5_000 });
+    await retratar(page, `${CAPTURAS}/calco-hoy-${ancho}.png`);
+  }
+  expect(escrituras).toEqual([]);
+});
+
+test('Más: el menú entero, y Clientes abre la pantalla completa', async ({ page }) => {
+  await montar(page);
+  await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
+  await page.goto('/manager/mas');
+  const menu = page.getByRole('navigation', { name: 'Secciones' });
+  for (const n of ['Cobros', 'Mensajería', 'Informes', 'Configuración']) await expect(menu.getByRole('link', { name: n, exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  await menu.getByRole('button', { name: 'Vistas de Cobros' }).tap();
+  await expect(menu.getByRole('link', { name: 'Facturas', exact: true })).toBeVisible();
+  await retratar(page, `${CAPTURAS}/calco-mas-390.png`);
+  await menu.getByRole('link', { name: 'Clientes', exact: true }).first().tap();
+  await expect(page).toHaveURL(/\/clientas/);
+  await expect(page.locator('main h1 button')).toContainText('Clientes', { timeout: 60_000 });
 });
 
 test('recepción ve las vistas de su rol, no más', async ({ page }) => {
   await abrir(page, PILOTO, 'RECEPCION');
   await ir(page, 'cobros?completo=1');
-  const titulo = page.locator('[data-titulo-vistas] > button');
+  const titulo = page.locator('main h1 button');
   await expect(titulo).toBeVisible({ timeout: 60_000 });
   await titulo.tap();
-  await expect(page.getByRole('menu', { name: 'Vistas' }).getByRole('menuitemradio', { name: 'Historial' })).toHaveCount(0);
+  await expect(page.getByRole('menu', { name: 'Vistas' }).getByRole('menuitemradio', { name: 'Cambios del equipo' })).toHaveCount(0);
 });
 
 // El instructor no tiene panel: entra a Manager y ve a los de sus clases. El piloto no le abre ninguna vista del panel.

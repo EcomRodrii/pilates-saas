@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { proxy } from '../../proxy.ts';
-import { CABECERA_DEMO, claseEnOrdenador, conDemo, direccionDe, esMovilDelEquipo, pantallaEnMovil } from './direcciones.ts';
+import { COOKIE_PANEL_COMPLETO, CABECERA_DEMO, claseEnOrdenador, conDemo, direccionDe, esMovilDelEquipo, pantallaEnMovil } from './direcciones.ts';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Mobile Safari/537.36';
@@ -97,4 +97,23 @@ test('la demo pide sus pantallas del panel sin perder lo que llevaba la direcci�
   assert.equal(conDemo('/dashboard'), '/dashboard?demo=1');
   assert.equal(conDemo('/clientas/a?pestana=pagos#bono'), '/clientas/a?pestana=pagos&demo=1#bono');
   assert.equal(pantallaEnMovil('/clientas', new URL(conDemo('/clientas'), 'https://x.es').searchParams), null);
+});
+
+test('el estudio piloto ve en el teléfono las pantallas del panel que ya tienen su forma, y el resto sigue en Manager', () => {
+  const completo = (d: string) => { const u = new URL(d, 'https://admin.tentare.app'); return pantallaEnMovil(u.pathname, u.searchParams, true); };
+  for (const d of ['/dashboard', '/clientas', '/clientas/so-1', '/clientas?nuevo=1', '/cobros']) {
+    assert.equal(completo(d), null, d);
+    assert.notEqual(enMovil(d), null, d);
+  }
+  assert.deepEqual(completo('/calendario'), { tipo: 'pintar', ruta: '/manager/agenda' });
+  assert.deepEqual(completo('/configuracion'), enMovil('/configuracion'));
+  assert.deepEqual(completo('/manager/clientes'), enMovil('/manager/clientes'));
+});
+
+test('el proxy mira la marca del piloto solo si vale 1, y solo en un teléfono', async () => {
+  const pedir = (cookie: string, ua = IPHONE) => proxy(new NextRequest('https://admin.tentare.app/clientas', { headers: { 'user-agent': ua, cookie } }));
+  const reescrita = async (r: ReturnType<typeof proxy>) => ((await r) as Response).headers.get('x-middleware-rewrite');
+  assert.equal(await reescrita(pedir(`${COOKIE_PANEL_COMPLETO}=1`)), null);
+  assert.match(String(await reescrita(pedir(`${COOKIE_PANEL_COMPLETO}=0`))), /\/manager\/clientes/);
+  assert.match(String(await reescrita(pedir(''))), /\/manager\/clientes/);
 });

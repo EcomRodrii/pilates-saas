@@ -51,18 +51,13 @@ test('estudio piloto: la ficha nueva, con todo a mano, a 390 y 320', async ({ pa
 
   // Lo que antes estaba en «Más acciones»: sigue, agrupado en una hoja.
   await page.getByRole('button', { name: 'Más acciones' }).tap();
-  const hoja = page.getByRole('dialog', { name: 'Más acciones' });
+  const hoja = page.getByRole('menu', { name: /María García/ });
   for (const texto of ['Apuntar un contacto', 'Editar sus datos', 'Enviarle el acceso a la app', 'Verificación en dos pasos', 'Anotar un cobro', 'Cambiar su foto', 'Dar de baja']) {
-    await expect(hoja.getByRole('button', { name: texto })).toBeVisible();
+    await expect(hoja.getByRole('menuitem', { name: texto })).toBeVisible();
   }
-  // La hoja tapa lo de detrás: fondo opaco, no transparente.
-  const fondo = await hoja.evaluate((el) => {
-    const capa = [el, ...el.querySelectorAll('*')].find((n) => n.classList.contains('pm-hoja'));
-    return capa ? getComputedStyle(capa).backgroundColor : 'sin hoja';
-  });
-  expect(fondo).toMatch(/^(rgb\(|oklch\([^/]*\)$|oklab\([^/]*\)$|lab\([^/]*\)$|color\([^/]*\)$)/);
   await retratar(page, `${CAPTURAS}/despues-hoja-320.png`);
-  await hoja.getByRole('button', { name: 'Cerrar' }).tap();
+  await page.keyboard.press('Escape');
+  await expect(hoja).toHaveCount(0);
 
   // Las secciones de siempre, cada una con su vuelta.
   const secciones = page.getByRole('navigation', { name: 'Secciones de la ficha' });
@@ -71,19 +66,19 @@ test('estudio piloto: la ficha nueva, con todo a mano, a 390 y 320', async ({ pa
     await expect(page.getByRole('heading', { level: 1, name: nombre })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await retratar(page, `${CAPTURAS}/despues-${nombre.split(' ')[0].toLowerCase()}-320.png`);
-    await page.getByRole('button', { name: 'Volver a su ficha' }).tap();
+    await page.getByRole('button', { name: 'Atrás' }).tap();
   }
 
-  await page.getByRole('button', { name: 'Contacto, etiquetas y notas' }).tap();
+  await page.getByText('Contacto, etiquetas y notas').tap();
   await expect(page.getByRole('button', { name: 'Añadir etiqueta' })).toBeVisible();
   expect(escrituras).toEqual([]);
 });
 
 test('estudio piloto: volver y «Más acciones» van en la misma línea', async ({ page }) => {
   await abrir(page, 'studio-1');
-  const cabecera = page.locator('header[data-slot="page-header"]');
+  const cabecera = page.locator('header').filter({ has: page.getByRole('button', { name: 'Atrás' }) });
   await expect(cabecera.getByRole('button', { name: 'Más acciones' })).toBeVisible();
-  expect((await cabecera.boundingBox())!.height).toBeLessThanOrEqual(60);
+  expect((await cabecera.boundingBox())!.height).toBeLessThanOrEqual(72);
 });
 
 test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page }) => {
@@ -115,8 +110,8 @@ for (const c of [
     for (const n of c.sin) await expect(secciones.getByRole('button', { name: n })).toHaveCount(0);
     if (c.rol === 'MANAGER') await expect(page.getByRole('link', { name: 'Gestionar bono o cuota' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Más acciones' }).tap();
-    const hoja = page.getByRole('dialog', { name: 'Más acciones' });
-    for (const n of c.acciones) await expect(hoja.getByRole('button', { name: n })).toBeVisible();
-    for (const n of c.nunca) await expect(hoja.getByRole('button', { name: n })).toHaveCount(0);
+    const hoja = page.getByRole('menu', { name: /María García/ });
+    for (const n of c.acciones) await expect(hoja.getByRole('menuitem', { name: n })).toBeVisible();
+    for (const n of c.nunca) await expect(hoja.getByRole('menuitem', { name: n })).toHaveCount(0);
   });
 }

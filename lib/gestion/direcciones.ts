@@ -32,6 +32,16 @@ export const conDemo = (ruta: string): string => {
   return `${direccion}${direccion.includes('?') ? '&' : '?'}${CONSULTA_DEMO}=1${ancla === undefined ? '' : `#${ancla}`}`;
 };
 
+/**
+ * El estudio que estrena las pantallas del panel en el teléfono (piloto, `lib/pilotos.ts`): el navegador lo apunta aquí y el
+ * proxy deja pasar el panel en las que ya están hechas, en vez de pintar la corta de Manager. No da permiso a nada: solo elige
+ * qué pantalla se pinta. Con el kiosco puesto no se apunta nunca (`panel-completo.ts`).
+ */
+export const COOKIE_PANEL_COMPLETO = 'tentare_panel_movil';
+const YA_COMPLETAS = new Set(['/dashboard', '/clientas', '/cobros']);
+/** ¿En el teléfono del piloto esta dirección es la del panel? Las que ya tienen su forma nueva y las fichas. */
+export const esPantallaCompleta = (pathname: string): boolean => YA_COMPLETAS.has(pathname) || fichaDe(pathname) !== null;
+
 /** Cada pantalla de Manager que es una del panel, y los parámetros del panel que sabe atender. */
 const PARES: ReadonlyArray<{ panel: string; manager: string; atiende: readonly string[] | 'todo' }> = [
   // El Inicio de antes no se abre en el móvil con nada: lo que pedía cada enlace (`#decidir-…`) lo lleva «Hoy» a su sitio.
@@ -52,6 +62,11 @@ const NO_SON_FICHAS = new Set(['importar', 'respuestas']);
 /** Una clase concreta. El panel la abre con `/calendario?sesion=<id>`: en el ordenador se va ahí. */
 const CLASE = '/calendario/clase/';
 
+const fichaDe = (pathname: string): string | null => {
+  const id = /^\/clientas\/([\w-]+)$/.exec(pathname)?.[1];
+  return id && !NO_SON_FICHAS.has(id) ? id : null;
+};
+
 const ID = /^[\w-]+$/;
 /** Lo que añaden un correo, un anuncio o el propio Next: no pide nada a la pantalla. */
 const DE_PASO = /^(utm_|_|gclid$|fbclid$)/;
@@ -64,8 +79,9 @@ export type EnMovil = { tipo: 'pintar'; ruta: string } | { tipo: 'ir'; ruta: str
  * En el móvil, qué se hace con una dirección del panel: pintar ahí una pantalla de Manager, ir a otra dirección (la de una
  * clase, o la buena de una de `/manager/…`) o nada (`null`): el panel, con el marco del móvil.
  */
-export function pantallaEnMovil(pathname: string, consulta: URLSearchParams): EnMovil {
+export function pantallaEnMovil(pathname: string, consulta: URLSearchParams, completo = false): EnMovil {
   if (consulta.has(CONSULTA_DEMO)) return null;
+  if (completo && esPantallaCompleta(pathname)) return null;
   if (pathname.startsWith('/manager/')) {
     const direccion = direccionDe(pathname);
     return direccion === pathname ? null : { tipo: 'ir', ruta: direccion };
@@ -81,8 +97,8 @@ export function pantallaEnMovil(pathname: string, consulta: URLSearchParams): En
   }
   const par = PARES.find((p) => p.panel === pathname);
   if (par) return par.atiende === 'todo' || pide.every((k) => par.atiende.includes(k)) ? { tipo: 'pintar', ruta: par.manager } : null;
-  const ficha = /^\/clientas\/([\w-]+)$/.exec(pathname)?.[1];
-  return ficha && !NO_SON_FICHAS.has(ficha) && pide.length === 0 ? { tipo: 'pintar', ruta: `/manager/clientes/${ficha}` } : null;
+  const ficha = fichaDe(pathname);
+  return ficha && pide.length === 0 ? { tipo: 'pintar', ruta: `/manager/clientes/${ficha}` } : null;
 }
 
 /** En el ordenador no hay página para la dirección de una clase: su calendario, con ella abierta. */
