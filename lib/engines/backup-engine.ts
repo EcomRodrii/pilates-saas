@@ -371,10 +371,11 @@ export interface BackupRow {
 // no: cae al modo antiguo (snapshot inline en 'datos'), así nada se rompe
 // mientras R2 no esté puesto. Devuelve el id ya generado.
 //
-// ⚠️ Carrera con el borrado de un estudio, sin cerrar: la purga lista y borra el prefijo de R2 y luego las filas; una
-// subida que aterrice en medio deja un objeto cuya fila desaparece. Si esta función sigue viva, la confirmación no
-// encuentra la fila y borra el objeto; si muere antes o ese borrado falla, queda huérfano y solo lo encuentra
-// scripts/limpiar-copias-huerfanas-r2.ts.
+// ⚠️ Carrera con el borrado de un estudio, sin cerrar: la purga borra primero el prefijo de R2 y más tarde las filas
+// (lib/retencion/avanzar-ciclo-estudios-vencidos.ts). Una subida que aterrice entre las dos puede confirmarse con
+// normalidad y quedarse sin fila después, aunque esta función siga viva. Si la fila ya no está al confirmar, se borra
+// el objeto. Ese huérfano lo detecta scripts/conciliar-copias-r2.ts (solo bucket principal, no borra);
+// limpiar-copias-huerfanas-r2.ts no, porque solo trata carpetas de estudios que ya no existen.
 export async function guardarBackup(
   admin: SupabaseClient,
   opts: { studioId: string; tipo: TipoBackup; id?: string; creadoEn?: string }
@@ -392,14 +393,9 @@ export async function guardarBackup(
     // Sin fila no se sube nada. Si la fila entró y se perdió la respuesta, la retira la poda.
     if (error) throw new Error(error.message);
 
-    try {
-      cifrada = (await subirSnapshot(opts.studioId, id, snapshot)).cifrada;
-    } catch (e) {
-      // La subida pudo llegar (corte tras el PUT): la fila solo se quita si R2 confirma que no queda objeto.
-      if ((await borrarSnapshots([storageKey])).length === 0) await admin.from('backups').delete().eq('id', id);
-      else avisarEnSentry({ motivo: 'r2', cuantas: 1 });
-      throw e;
-    }
+    // Si la subida falla, la marcada se queda y la retira la poda. Borrarla ya no es seguro: tras un corte por tiempo,
+    // R2 podría aplicar el PUT después de un DELETE.
+    cifrada = (await subirSnapshot(opts.studioId, id, snapshot)).cifrada;
 
     // Si no se puede confirmar, la marcada se queda: nombra el objeto hasta que la poda retire los dos.
     const confirmada = await admin.from('backups').update({ datos: null }).eq('id', id).select('id');

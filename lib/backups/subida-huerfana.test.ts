@@ -16,7 +16,7 @@ const fetchReal = globalThis.fetch;
 after(() => { globalThis.fetch = fetchReal; });
 
 interface Fila { id: string; storage_key: string | null; datos: unknown; creado_en: string; tipo: string }
-type Fallos = Partial<Record<'insert' | 'update' | 'delete', 'no-entra' | 'sin-respuesta' | 'cae'>>;
+type Fallos = Partial<Record<'insert' | 'update' | 'delete' | 'marcadas', 'no-entra' | 'sin-respuesta' | 'cae'>>;
 
 /** Tabla `backups` en memoria; el resto de tablas del snapshot, vacías. */
 function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borrar?: boolean } = {}) {
@@ -44,7 +44,9 @@ function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borr
     let op: 'select' | 'insert' | 'update' | 'delete' = 'select';
     let cambio: Partial<Fila> = {};
     const filtros: ((f: Fila) => boolean)[] = [];
+    let porMarca = false;
     const ejecutar = () => {
+      if (porMarca && fallos.marcadas) return { data: null, error: { message: 'no se leen las marcadas' } };
       const casan = () => [...filas.values()].filter((f) => filtros.every((x) => x(f)));
       const fallo = op === 'select' ? undefined : fallos[op];
       if (fallo === 'cae') throw new Error(`se corta en ${op}`);
@@ -67,7 +69,7 @@ function mundo(fallos: Fallos = {}, r2: { put?: 'ok' | 'corte' | 'rechaza'; borr
       eq: (c: keyof Fila, v: unknown) => {
         if (c === 'id' || c === 'tipo') filtros.push((f) => f[c] === v);
         // Igualdad de jsonb, como PostgREST.
-        if (c === 'datos') filtros.push((f) => JSON.stringify(f.datos) === v);
+        if (c === 'datos') { porMarca = true; filtros.push((f) => JSON.stringify(f.datos) === v); }
         return q;
       },
       in: (_: string, ids: string[]) => { filtros.push((f) => ids.includes(f.id)); return q; },
@@ -139,10 +141,15 @@ test('la poda con R2 caído no suelta la fila de una marcada', async () => {
   sinHuerfanos(m);
 });
 
-test('falla la subida y R2 confirma que no hay objeto: se quita la fila', async () => {
-  const m = mundo({}, { put: 'rechaza' });
-  await assert.rejects(guardar(m.admin));
-  assert.equal(m.filas.size, 0);
+test('falla la subida: la fila se queda marcada, sin pedir borrado, hasta la poda', async () => {
+  for (const put of ['rechaza', 'corte'] as const) {
+    const m = mundo({}, { put });
+    await assert.rejects(guardar(m.admin, antigua()));
+    assert.ok(esCopiaSubiendo(m.filas.get('bak-1')?.datos));
+    sinHuerfanos(m);
+    await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
+    assert.equal(m.objetos.size + m.filas.size, 0);
+  }
 });
 
 test('la fila entra pero se pierde la respuesta: no se sube nada y la poda la retira', async () => {
@@ -190,4 +197,17 @@ test('una marcada no se restaura y ni siquiera se pide a R2', async () => {
     cargarSnapshot({ id: 'bak-1', storage_key: 'backups/estudio-x/bak-1.json', datos: COPIA_SUBIENDO } as never),
     /no terminó de subirse/,
   );
+});
+
+test('una marcada no cuenta para la retención: no expulsa ninguna copia de verdad', async () => {
+  for (const fallos of [{}, { marcadas: 'no-entra' }] as const) {
+    const m = mundo(fallos);
+    // El tope de diarias (14) lleno de copias buenas y una marcada reciente, la más nueva.
+    for (let i = 0; i < 14; i++) {
+      m.filas.set(`b${i}`, { id: `b${i}`, tipo: 'DIARIO', storage_key: null, datos: { socios: [] }, creado_en: new Date(Date.now() - (i + 2) * 60_000).toISOString() });
+    }
+    m.filas.set('a-medias', { id: 'a-medias', tipo: 'DIARIO', storage_key: 'backups/estudio-x/a-medias.json', datos: { ...COPIA_SUBIENDO }, creado_en: new Date().toISOString() });
+    await podarBackupsAntiguos(m.admin, 'estudio-x', 'DIARIO', () => {});
+    assert.equal(m.filas.size, 15);
+  }
 });
