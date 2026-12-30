@@ -4,6 +4,7 @@
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
+import { clavePendiente, escribirPendientes } from './pendientes-supresion.ts';
 import type { TerceroPendiente } from './terceros-supresion.ts';
 
 export const esConstancia = (p: { tercero?: unknown }) => p.tercero === 'constancia_envios';
@@ -26,17 +27,22 @@ export async function purgarConstancia(admin: SupabaseClient, socioId: string): 
 }
 
 /**
- * Anota el pendiente ANTES de purgar, junto a lo que ya había (`resto`): si se corta a medias o la purga falla, no se
- * pierde. Solo escribe la lista; quien llama guarda el resultado final. Devuelve lo que devuelva la purga.
+ * Anota el pendiente ANTES de purgar, junto a lo que se va a borrar fuera (`resto`): si se corta a medias o la purga
+ * falla, no se pierde. Nunca quita nada de lo anotado. `anotado: false` = no se puede dar por hecha.
  */
 export async function purgarConstanciaAnotando(
   admin: SupabaseClient, studioId: string, socioId: string, resto: TerceroPendiente[],
-): Promise<TerceroPendiente | null> {
-  const { error } = await admin.from('supresiones')
-    .update({ terceros_pendientes: [...resto.filter(p => !esConstancia(p)), pendienteConstancia(socioId)] })
-    .eq('studio_id', studioId).eq('socio_id', socioId);
-  if (error) console.error('[supresion] no se pudo anotar la purga pendiente', error);
-  return purgarConstancia(admin, socioId);
+): Promise<{ envios: TerceroPendiente | null; anotado: boolean }> {
+  const marca = pendienteConstancia(socioId);
+  const lista = await escribirPendientes(admin, studioId, socioId, actual => {
+    const ya = new Set(actual.map(clavePendiente));
+    return [
+      ...actual.filter(p => !esConstancia(p)),
+      ...resto.filter(p => !esConstancia(p) && !ya.has(clavePendiente(p))),
+      marca,
+    ];
+  });
+  return { envios: await purgarConstancia(admin, socioId), anotado: lista !== null };
 }
 
 /** Barrido: repite las purgas que quedaron anotadas y quita la anotación solo cuando el borrado se confirma. */
@@ -52,21 +58,12 @@ export async function reintentarPurgasConstancia(admin: SupabaseClient): Promise
   let siguen = 0;
   for (const fila of data ?? []) {
     if (await purgarConstancia(admin, fila.socio_id as string)) { siguen++; continue; }
-    const antes = fila.terceros_pendientes as TerceroPendiente[];
-    const resto = antes.filter(p => !esConstancia(p));
-    // Solo si la lista sigue como se leyó: una pasada de la ruta a la vez no se pisa.
-    const { data: guardada, error: errGuardar } = await admin
-      .from('supresiones')
-      // Sin nada más pendiente tras una pasada completa, queda comprobada y la solicitud se puede cerrar.
-      .update({
-        terceros_pendientes: resto,
-        ...(resto.length === 0 && fila.terceros_revisados_en ? { terceros_verificados_en: new Date().toISOString() } : {}),
-      })
-      .eq('studio_id', fila.studio_id as string)
-      .eq('socio_id', fila.socio_id as string)
-      .eq('terceros_pendientes', JSON.stringify(antes))
-      .select('socio_id');
-    if (!errGuardar && guardada?.length) cerradas++; else siguen++;
+    // Sobre lo que haya al guardar: una pasada de la ruta a la vez no se pisa. Sin nada más pendiente tras una
+    // pasada completa queda comprobada y la solicitud se puede cerrar.
+    const lista = await escribirPendientes(admin, fila.studio_id as string, fila.socio_id as string,
+      actual => actual.filter(p => !esConstancia(p)),
+      queda => (queda.length === 0 && fila.terceros_revisados_en ? { terceros_verificados_en: new Date().toISOString() } : {}));
+    if (lista) cerradas++; else siguen++;
   }
   return { cerradas, siguen };
 }

@@ -9,6 +9,7 @@ import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
 import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
+import { clavePendiente, conservarAjenos, escribirPendientes } from '@/lib/socios/pendientes-supresion';
 import { esConstancia, purgarConstanciaAnotando } from '@/lib/socios/purga-constancia-supresion';
 import {
   avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
@@ -210,7 +211,7 @@ const errorAlReleer = () => NextResponse.json(
 
 async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: string, anotados: TerceroPendiente[]) {
   // La constancia de sus envíos: anotada antes de purgar (junto a todo lo demás) y pendiente si no se confirma.
-  const envios = await purgarConstanciaAnotando(admin, studioId, socioId, anotados.filter(p => !esConstancia(p)));
+  const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, studioId, socioId, anotados.filter(p => !esConstancia(p)));
   const pendientes: TerceroPendiente[] = [];
   const marca = (motivo: string): TerceroPendiente => ({ tercero: 'stripe_customer', ref: '', cuenta: null, motivo, en: new Date().toISOString() });
   const clientes = new Map<string, string | null>();
@@ -292,8 +293,15 @@ async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: 
   const foto = await borrarFotos(admin, socioId);
   if (foto) quedan.push(foto);
   if (envios) quedan.push(envios);
-  const anotado = await guardarPendientes(admin, studioId, socioId, quedan);
-  return { pendientes: quedan, cuentaConservada, anotado };
+  // Lo que esta pasada ha tratado; lo demás que haya anotado otra petición se conserva.
+  const tratados = new Set([
+    ...anotados.map(clavePendiente),
+    ...[...clientes.keys()].map(ref => clavePendiente({ tercero: 'stripe_customer', ref })),
+    clavePendiente({ tercero: 'stripe_customer', ref: '' }),
+    `constancia_envios:${socioId}`, `foto_avatar:${socioId}`,
+  ]);
+  const lista = await guardarPendientes(admin, studioId, socioId, tratados, quedan);
+  return { pendientes: lista ?? quedan, cuentaConservada, anotado: apuntado && lista !== null };
 }
 
 /** Las mismas puertas que para borrar un cliente: sin clave, o con una live fuera de producción, no se llama. */
@@ -320,22 +328,14 @@ function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown
   });
 }
 
-async function guardarPendientes(admin: SupabaseClient, studioId: string, socioId: string, pendientes: TerceroPendiente[]) {
-  const { data, error } = await admin
-    .from('supresiones')
-    .update({
-      terceros_pendientes: pendientes,
-      terceros_revisados_en: new Date().toISOString(),
-      terceros_verificados_en: pendientes.length === 0 ? new Date().toISOString() : null,
-    })
-    .eq('studio_id', studioId)
-    .eq('socio_id', socioId)
-    .select('socio_id');
-  // No se oculta al panel: la respuesta ya lleva los pendientes. Pero sin la
-  // fila actualizada nadie los reintentará, así que va a los logs.
-  if (error) console.error('[socios/eliminar] no se pudieron registrar los terceros pendientes', socioId, error);
-  // Sin fila actualizada no ha quedado anotado, aunque no haya error.
-  return !error && !!data?.length;
+/** Guarda el resultado de esta pasada sin borrar lo que otra haya anotado mientras. `null` si no se pudo. */
+function guardarPendientes(
+  admin: SupabaseClient, studioId: string, socioId: string, tratados: ReadonlySet<string>, quedan: TerceroPendiente[],
+) {
+  return escribirPendientes(admin, studioId, socioId, actual => conservarAjenos(actual, tratados, quedan), lista => ({
+    terceros_revisados_en: new Date().toISOString(),
+    terceros_verificados_en: lista.length === 0 ? new Date().toISOString() : null,
+  }));
 }
 
 async function borrarClienteStripe(
