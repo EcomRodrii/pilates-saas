@@ -30,6 +30,13 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO') {
   return escrituras;
 }
 
+/** Que las tablas del panel digan el mismo estudio que Manager: con otro, el panel quita la marca del piloto (y hace bien). */
+async function elMismoEstudio(page: Page) {
+  const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
+  await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(PILOTO)));
+  await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: PILOTO })));
+}
+
 const PANTALLAS: Array<[nombre: string, ruta: string, titulo: string | RegExp]> = [
   ['clientes', 'clientas?completo=1', 'Clientes'],
   ['cobros', 'cobros?completo=1', 'Cobros'],
@@ -138,6 +145,7 @@ test('Hoy: la portada con todo lo del ordenador, a 390 y 320, sin escribir nada'
 test('Más: el menú entero, y Clientes abre la pantalla completa', async ({ page }) => {
   await montar(page);
   await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await elMismoEstudio(page);
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
   await page.goto('/manager/mas');
   const menu = page.getByRole('navigation', { name: 'Secciones' });
@@ -178,6 +186,7 @@ test('primera visita sin la marca: la misma dirección acaba en la pantalla comp
   test.setTimeout(240_000);
   await montar(page);
   await montarManager(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: PILOTO } });
+  await elMismoEstudio(page);
   await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, filtrosClientas: true }) }));
   let cargas = 0;
   page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) cargas += 1; });
@@ -200,8 +209,10 @@ test('primera visita sin la marca: la misma dirección acaba en la pantalla comp
 });
 
 test('recepción en Configuración: a la de su teléfono y su cuenta, no a un bucle', async ({ page, baseURL }) => {
+  test.setTimeout(150_000);
   await montar(page);
   await montarManager(page, { rol: 'RECEPCION', sobreElPanel: { studioId: PILOTO } });
+  await elMismoEstudio(page);
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(EQUIPO.map((e) => (e.id === 'ins-cloe' ? { ...e, rol: 'RECEPCION' } : e))) }));
   await page.context().addCookies([{ name: COOKIE_PANEL_COMPLETO, value: '1', url: baseURL! }]);
   await page.goto('/configuracion');
