@@ -164,7 +164,12 @@ export async function POST(req: NextRequest) {
   }
   // Su rastro del plan gratis (HMAC de su correo y su móvil) se va con ella.
   await borrarRastroDeAlumna(admin, sesion.studioId, socioId);
-  const envios = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, []);
+  // Sus terceros se anotan a la vez: la función ya puso a NULL las referencias y otra petición no debe perderlas.
+  const marca = { motivo: 'Borrado sin terminar', en: new Date().toISOString() };
+  const porBorrar: TerceroPendiente[] = [];
+  if (socia.stripe_customer_id) porBorrar.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
+  if (socia.auth_user_id) porBorrar.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
+  const envios = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, porBorrar);
   const mandatoSepaRetenido = (resumen as { mandato_sepa_retenido?: unknown } | null)?.mandato_sepa_retenido === true;
 
   // 5) Terceros.

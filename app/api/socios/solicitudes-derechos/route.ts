@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { mapSolicitudDerechos, validarCierreSolicitud } from '@/lib/socios/solicitudes-derechos';
-import { esConstancia } from '@/lib/socios/purga-constancia-supresion';
+import { esConstancia, purgarConstancia } from '@/lib/socios/purga-constancia-supresion';
 
 // Solicitudes de derechos RGPD, lado ESTUDIO (responsable del tratamiento).
 //   GET ?socioId=  → las de esa socia + si se ha opuesto al perfilado (ficha).
@@ -101,6 +101,10 @@ export async function PATCH(req: NextRequest) {
     if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
     if (Array.isArray(supresion?.terceros_pendientes) && (supresion.terceros_pendientes as { tercero?: unknown }[]).some(esConstancia)) {
       return NextResponse.json({ error: 'Su supresión no ha terminado: se está reintentando. Vuelve a cerrarla más tarde.' }, { status: 409 });
+    }
+    // Que no conste pendiente no prueba nada (un corte, o una baja anterior): se repite el borrado antes de cerrar.
+    if (await purgarConstancia(admin, solicitud.socioId)) {
+      return NextResponse.json({ error: 'No se ha podido confirmar que su supresión haya terminado. Vuelve a intentarlo.' }, { status: 409 });
     }
   }
 
