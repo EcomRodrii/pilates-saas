@@ -5,6 +5,7 @@ import { RECOMENDACION_SYSTEM_PROMPT, buildRecomendacionUserPrompt, type Recomen
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { datosLigadosAlId } from '@/lib/privacidad/datos-recomendacion';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -42,16 +43,26 @@ export async function POST(req: NextRequest) {
     if (body.tipo !== 'REACTIVACION' && body.tipo !== 'CLASE_LLENA' && body.tipo !== 'CROSS_SELL') {
       return NextResponse.json({ error: 'tipo inválido' }, { status: 400 });
     }
-    // Estos dos llevan el nombre de una persona: sin saber QUIÉN es (por id) no se puede mirar su oposición.
-    if (body.tipo !== 'CLASE_LLENA' && !(await puedePerfilarse(sesion.studioId, (body as { socioId?: unknown }).socioId))) {
-      return NextResponse.json({ error: 'No se puede redactar con los datos de esta persona.', codigo: 'OPOSICION' }, { status: 403 });
+    // Estos dos hablan de una persona: su oposición se mira por id y sus datos salen de ese id,
+    // no de la petición (podrían ser de otra).
+    let entrada: RecomendacionInput = body;
+    if (body.tipo !== 'CLASE_LLENA') {
+      const socioId = (body as { socioId?: unknown }).socioId;
+      const admin = getSupabaseAdmin();
+      const ligados = admin && typeof socioId === 'string' && (await puedePerfilarse(sesion.studioId, socioId))
+        ? await datosLigadosAlId(admin, sesion.studioId, socioId, body as unknown as Record<string, unknown>)
+        : null;
+      if (!ligados) {
+        return NextResponse.json({ error: 'No se puede redactar con los datos de esta persona.', codigo: 'OPOSICION' }, { status: 403 });
+      }
+      entrada = ligados;
     }
 
     const message = await client.messages.create({
       model: 'claude-haiku-4-5-20251001',
       max_tokens: 400,
       system: RECOMENDACION_SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: buildRecomendacionUserPrompt(body) }],
+      messages: [{ role: 'user', content: buildRecomendacionUserPrompt(entrada) }],
     });
 
     const raw = message.content[0].type === 'text' ? message.content[0].text : '';

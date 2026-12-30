@@ -9,6 +9,7 @@ import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde, urlAppSocia } from '@/lib/emails/estudio/marca-correo';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esAsuntoDePropuesta } from '@/lib/privacidad/oposicion';
 import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizacion, resolverMarcaEstudio, generarEnlaceAccesoSocia } from '@/lib/emails/plantillas-server';
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
@@ -87,20 +88,15 @@ export async function POST(req: NextRequest) {
   }
 
   // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
-  // oposición se relee aquí, reconociendo la propuesta por su destinataria y su
-  // texto (no depende de lo que mande la pantalla). Lo escrito a mano sigue saliendo.
-  if (tipo === 'automatizacion') {
+  // oposición se relee aquí. Se reconoce por el asunto con el que la manda el panel
+  // (también uno abierto antes del cambio), no por el texto ni por el registro.
+  // Lo que el estudio escribe con su propio asunto sigue saliendo.
+  if (tipo === 'automatizacion' && esAsuntoDePropuesta(dataCliente.titulo)) {
     const sin = await Promise.all(socioIds.map(id => leerSinMarketing(admin, sesion.studioId, id)))
-      .then(listas => new Set(listas.flatMap(l => [...l])), () => null);
-    if (!sin || sin.size > 0) {
-      const { data: logs, error: errorLogs } = await admin.from('automation_logs').select('socio_id, mensaje_cliente')
-        .eq('studio_id', sesion.studioId).in('socio_id', socioIds).in('accion', ['OFRECER_DESCUENTO', 'PROPONER_PLAN']);
-      const esPropuesta = errorLogs || ((logs ?? []) as { socio_id: string; mensaje_cliente: string | null }[])
-        .some(l => l.mensaje_cliente === dataCliente.mensaje && (!sin || sin.has(l.socio_id)));
-      if (esPropuesta) {
-        return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú.'
-          : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
-      }
+      .then(listas => listas.some(l => l.size > 0), () => null);
+    if (sin !== false) {
+      return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú desde Mensajería.'
+        : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
     }
   }
 

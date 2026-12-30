@@ -21,3 +21,12 @@ export function sinOpuestas<C extends { socio?: { id: string } }>(
 ): C[] {
   return candidatos.filter(c => !(c.socio && DISPARADORES_QUE_PERFILAN.has(disparador(c)) && (!opuestas || opuestas.has(c.socio.id))));
 }
+
+/** Asuntos con los que el panel aprueba una propuesta automática. El servidor los reconoce sin mirar el texto. */
+export const ASUNTOS_DE_PROPUESTA = {
+  OFRECER_DESCUENTO: 'Te guardamos un hueco 💛',
+  PROPONER_PLAN: 'Una idea para tu plan 💡',
+} as const;
+
+export const esAsuntoDePropuesta = (titulo: unknown): boolean =>
+  typeof titulo === 'string' && (Object.values(ASUNTOS_DE_PROPUESTA) as string[]).includes(titulo.trim());

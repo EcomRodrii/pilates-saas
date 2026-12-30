@@ -14,8 +14,10 @@ const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 const TOKEN = [b64({ alg: 'HS256', typ: 'JWT' }), b64({ sub: USUARIA, role: 'authenticated', aud: 'authenticated', aal: 'aal1', session_id: 'sesion-1', email: 'duena@estudio-prueba.es', exp: Math.floor(Date.now() / 1000) + 3600 }), 'firma'].join('.');
 
 const PROPUESTA = 'Te guardamos un hueco con descuento.';
+const ASUNTO = 'Te guardamos un hueco 💛';
 let opuesta = true;
 let caida = false;
+let limitada = false;
 const entregas: string[] = [];
 const responder = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { 'content-type': 'application/json' } });
 
@@ -32,37 +34,44 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
     return caida ? responder({ message: 'caído' }, 500) : responder(opuesta ? [{ id: 'socia-1' }] : []);
   }
   if (tabla === 'socios') return responder([{ id: 'socia-1' }]);
-  if (tabla === 'automation_logs') return responder([{ socio_id: 'socia-1', mensaje_cliente: PROPUESTA }]);
+  // La limitación pendiente cuenta igual que la oposición.
+  if (tabla === 'solicitudes_derechos') return responder(limitada ? [{ socio_id: 'socia-1' }] : []);
   return responder([]);
 }) as typeof fetch;
 
-async function enviar(mensaje: string): Promise<number> {
+async function enviar(mensaje: string, titulo = ASUNTO): Promise<number> {
   const { POST } = await import('@/app/api/emails/send/route');
   const { NextRequest } = await import('next/server');
   const res = await POST(new NextRequest('https://tentare.test/api/emails/send', {
     method: 'POST',
     headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ tipo: 'automatizacion', to: 'clienta@estudio-prueba.es', toName: 'Clienta', data: { titulo: 'Aviso', mensaje } }),
+    body: JSON.stringify({ tipo: 'automatizacion', to: 'clienta@estudio-prueba.es', toName: 'Clienta', data: { titulo, mensaje } }),
   }));
   return res.status;
 }
 
-test('un panel antiguo no puede aprobar una propuesta para quien se opuso', async () => {
+test('un panel antiguo no puede aprobar una propuesta, aunque el texto ya no coincida con el registro', async () => {
   assert.equal(await enviar(PROPUESTA), 409);
+  assert.equal(await enviar('Texto retocado después.'), 409);
+  opuesta = false;
+  limitada = true;
+  assert.equal(await enviar(PROPUESTA), 409);
+  limitada = false;
+  opuesta = true;
   assert.equal(entregas.length, 0);
 });
 
 test('lo escrito a mano sale, y la propuesta a quien no se opuso también', async () => {
-  assert.equal(await enviar('Mañana abrimos a las diez.'), 200);
+  assert.equal(await enviar('Mañana abrimos a las diez.', 'Horario'), 200);
   opuesta = false;
   assert.equal(await enviar(PROPUESTA), 200);
   assert.equal(entregas.length, 2);
 });
 
-test('sin poder leer la oposición, la propuesta espera y el resto sale', async () => {
+test('sin poder leer la oposición, la propuesta espera y lo escrito a mano sale', async () => {
   caida = true;
   const antes = entregas.length;
   assert.equal(await enviar(PROPUESTA), 409);
-  assert.equal(await enviar('Cambio de sala esta tarde.'), 200);
+  assert.equal(await enviar('Cambio de sala esta tarde.', 'Cambio de sala'), 200);
   assert.equal(entregas.length, antes + 1);
 });
