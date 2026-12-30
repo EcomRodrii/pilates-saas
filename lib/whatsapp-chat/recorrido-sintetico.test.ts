@@ -90,7 +90,7 @@ async function llega(telefono: string, value: Record<string, unknown>) {
   return res.status;
 }
 const entregado = (id: string) => ({ statuses: [{ id, status: 'delivered' }] });
-const toca = (boton: string, id: string) => ({ messages: [{ id, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: boton } } }] });
+const toca = (boton: string, id: string) => ({ contacts: [{ wa_id: '34600000001', user_id: 'ES.ficticia' }], messages: [{ id, from: '34600000001', type: 'interactive', interactive: { button_reply: { id: boton } } }] });
 const salud = () => filas.map((f) => !!f.ultimo_ok_en);
 const PERSONALES = ['socios', 'reservas', 'suscripciones'];
 

@@ -8,6 +8,7 @@ type Estado = 'comprobando' | 'sin-sesion' | 'listo' | 'enviando' | 'hecho' | 'e
 export function VincularForm({ token, estudio, rutaApp }: { token: string; estudio: string; rutaApp: string | null }) {
   const [estado, setEstado] = useState<Estado>('comprobando');
   const [error, setError] = useState<string | null>(null);
+  const [acepto, setAcepto] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -20,7 +21,7 @@ export function VincularForm({ token, estudio, rutaApp }: { token: string; estud
     setError(null);
     try {
       const res = await fetch('/api/public/whatsapp/vincular', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) }, body: JSON.stringify({ token }),
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) }, body: JSON.stringify({ token, acepto }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (res.ok) { setEstado('hecho'); return; }
@@ -45,7 +46,11 @@ export function VincularForm({ token, estudio, rutaApp }: { token: string; estud
         ) : (
           <>
             <p className="mt-2 text-sm text-slate-500 text-pretty">Vincularemos este WhatsApp con tu ficha para que puedas reservar desde el chat. Solo funciona una vez.</p>
-            <button type="button" onClick={() => { void vincular(); }} disabled={estado === 'comprobando' || estado === 'enviando'}
+            <label className="mt-4 flex gap-3 text-left text-sm text-slate-600">
+              <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
+              <span>Quiero que el asistente de {estudio} me muestre y gestione mis reservas en este WhatsApp. Puedo retirarlo escribiendo «baja» en el chat.</span>
+            </label>
+            <button type="button" onClick={() => { void vincular(); }} disabled={!acepto || estado === 'comprobando' || estado === 'enviando'}
               className="mt-5 min-h-11 w-full rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50">
               {estado === 'enviando' ? 'Vinculando…' : 'Sí, soy yo'}
             </button>

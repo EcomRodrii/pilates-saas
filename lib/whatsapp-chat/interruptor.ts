@@ -37,3 +37,11 @@ export function controlesWhatsapp(env: Record<string, string | undefined>, studi
 export function altaWhatsappAutorizada(studioId: string): boolean {
   return reservasWhatsappAutorizadas(process.env.NEXT_PUBLIC_WHATSAPP_ALTA_ESTUDIOS, studioId);
 }
+
+/**
+ * Qué fichas pueden unir su WhatsApp: solo las que el estudio ha verificado, una a una (ids separados por comas en
+ * `WHATSAPP_VINCULACION_FICHAS`). Sin la variable, ninguna. El teléfono de una ficha puede no ser de su titular, así que
+ * coincidir con él no basta.
+ */
+export const fichaVerificada = (valor: string | undefined, socioId: string): boolean =>
+  !!socioId && (valor ?? '').split(',').some((v) => v.trim() === socioId);
