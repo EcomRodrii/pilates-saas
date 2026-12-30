@@ -9,6 +9,8 @@ import { useRol } from '@/lib/permisos';
 import { puedeVer } from '@/lib/permisos-reglas';
 import { authHeader } from '@/lib/api-client';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
+import { Fila, Mosaico, Seccion, Sello } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { BarraPlazas } from './barra-plazas';
 import { EVENTO_AGENDA } from '@/lib/agenda-panel';
 import { claseEnCurso, construirAgendaDelDia, type ClaseDelDia, type SesionAgenda } from '@/lib/hoy-agenda';
@@ -69,6 +71,7 @@ const VACIO: DatosRango = { sesiones: [], reservas: [], salas: [], instructores:
 export function ProximasClases({ nueva = false }: { nueva?: boolean } = {}) {
   const { tiposClase } = useStudio();
   const rol = useRol();
+  const movil = usePanelMovil();
 
   // Guarda de hidratación: el servidor no sabe qué hora es en el estudio. Un
   // minuto de cadencia, igual que la agenda: nada de lo que se decide aquí
@@ -150,7 +153,7 @@ export function ProximasClases({ nueva = false }: { nueva?: boolean } = {}) {
   const puedeCalendario = puedeVer(rol, '/calendario');
   const cargando = !ahora || datos === null;
 
-  if (cargando) return <Esqueleto />;
+  if (cargando) return movil ? null : <Esqueleto />;
   // Ni clase en curso ni nada a la vista en una semana: no se ocupa sitio para
   // decirlo. La agenda de arriba ya cuenta que el día está tranquilo.
   if (!enVivo && proximas.length === 0) return null;
@@ -162,6 +165,34 @@ export function ProximasClases({ nueva = false }: { nueva?: boolean } = {}) {
     sala: salaById.get(c.salaId)?.nombre ?? null,
     instructor: instructorById.get(c.instructorId) ?? null,
   });
+
+  if (movil) {
+    const hoy = hoyEnEstudio();
+    const fila = (c: ClaseDelDia, viva: boolean) => {
+      const d = datosDe(c);
+      const dia = hoyEnEstudio(new Date(c.inicio));
+      const minutos = Math.max(0, Math.ceil((new Date(c.fin).getTime() - ahora.getTime()) / 60_000));
+      return (
+        <Fila key={c.sesionId} href={puedeCalendario ? `/calendario?sesion=${encodeURIComponent(c.sesionId)}` : undefined}
+          mosaico={<Mosaico>{/* eslint-disable-next-line @next/next/no-img-element -- foto subida por el estudio o de catálogo */}
+            <img src={imagenDeClase({ fotoUrl: d.fotoUrl, nombre: d.nombre })} alt="" onError={alFallarImagen(IMAGENES_CLASE.generica)} /></Mosaico>}
+          titulo={d.nombre}
+          datos={[
+            viva ? `${horaEstudio(c.inicio)} – ${horaEstudio(c.fin)}` : `${dia === hoy ? '' : `${tituloDia(dia, hoy)} · `}${horaEstudio(c.inicio)}`,
+            c.estado === 'SIN_INSTRUCTORA' ? 'Sin instructor' : d.instructor?.nombre ?? 'Sin asignar', d.sala, `${c.ocupadas} de ${c.aforo} plazas`,
+            viva && (minutos > 0 ? `Faltan ${minutos} min` : 'Termina ya'),
+          ]}
+          derecha={viva ? <Sello tono="verde">Ahora</Sello> : undefined} />
+      );
+    };
+    return (
+      <section aria-label="Próximas clases">
+        <Seccion titulo={enVivo ? 'Ahora y después' : 'Próximas clases'}>{puedeCalendario && <Link href="/calendario">Ver todas</Link>}</Seccion>
+        {enVivo && fila(enVivo, true)}
+        {proximas.map((c) => fila(c, false))}
+      </section>
+    );
+  }
 
   return (
     <section aria-label="Próximas clases">

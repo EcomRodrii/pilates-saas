@@ -227,17 +227,18 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   // hasta entonces no hay id que poner en el código. Si falla, el código de
   // siempre (y no se reintenta en esta visita: no se cambia el código a medias).
   const [creando, setCreando] = useState<string | null>(null);
-  const creacionFallida = useRef(new Set<string>());
+  const [fallidas, setFallidas] = useState<ReadonlySet<string>>(() => new Set());
+  /** A este widget aún le falta su código por id y se puede crear (no lo tiene, y no falló ya en esta visita). */
+  const puedeCrearCodigo = (id: string) => rol === 'PROPIETARIO' && publicacion.estado === 'listo' && !publicacion.publicadas[id] && !fallidas.has(id);
   function prepararCodigo(id: string) {
-    if (rol !== 'PROPIETARIO' || publicacion.estado !== 'listo' || creando) return;
-    if (publicacion.publicadas[id] || creacionFallida.current.has(id)) return;
+    if (!puedeCrearCodigo(id) || creando) return;
     const otro = widgetPorId(id);
     if (!esDisponible(otro)) return;
     const c = sinHuerfanos(configs[id] ?? CONFIG_POR_DEFECTO, vigentes);
     if (otro.contenido.includes('sesion') && !c.sesion) return;
     setCreando(id);
     void publicacion.publicar(id, c).then(r => {
-      if (!r.ok) creacionFallida.current.add(id);
+      if (!r.ok) setFallidas(f => new Set(f).add(id));
       setCreando(null);
     });
   }
@@ -639,7 +640,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
     studio, rol, origen, origenPanel, slug, showToast, estiloWeb, publicacion,
     activoId, setActivoId, w, configs, copiados, web, config, publicada, configEfectiva, entrada,
     guardado, cambiar, guardarWeb, plataforma, colorEstudio, receta, metodo, elegirMetodo,
-    veResultados, resultadosMes, paginaOculta, sinAplicar, creando, prepararCodigo, aplicando, aplicarPieza, aplicarContenido,
+    veResultados, resultadosMes, paginaOculta, sinAplicar, creando, prepararCodigo, puedeCrearCodigo, aplicando, aplicarPieza, aplicarContenido,
     registrarCopia, ahora, datos, guardarDominios, dominiosAutorizados, direccionWeb,
     copias, filasTienes, configsCopiadas, copia, desfase, porId, conCopias, filaActiva, etiquetaActiva, resultadoActivo,
     faltaPrevia, paginaCompleta, urlPrevia, urlReal, letraDeSuWeb, contenido, anchoWidget, botonPropio, noSigueElEstilo, forma, suWeb, piezas, avisos,

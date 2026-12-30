@@ -9,8 +9,10 @@
 
 import { useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Boton, Campo, Hoja, Renglon, RenglonMas, Tarjeta } from '@/components/movil/piezas';
 import { validarIBAN } from '@/lib/sepa-19-14';
-import { Landmark } from 'lucide-react';
+import { Landmark, Pencil, Trash2 } from 'lucide-react';
 
 const inputCls = 'w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring';
 const labelCls = 'text-xs font-semibold text-muted-foreground mb-1.5 block';
@@ -21,6 +23,7 @@ function isoHoy(): string {
 }
 
 export function FichaMandatoSepa({ socioId }: { socioId: string }) {
+  const movil = usePanelMovil();
   const { mandatosSepa, ponerMandato, quitarMandato } = useStudio();
   const mandato = mandatosSepa.find(m => m.socioId === socioId && m.estado === 'VIGENTE');
   const [editando, setEditando] = useState(false);
@@ -63,6 +66,39 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
     const res = await quitarMandato(mandato.id);
     if (!res.ok) setErr(res.error);
   }
+
+  if (movil) return (
+    <Apartado titulo="Domiciliación SEPA">
+      <Tarjeta>
+        {mandato ? (
+          <RenglonMas
+            de="Mandato SEPA" texto={`IBAN ····${mandato.ibanUltimos4}`}
+            nota={<>Mandato {mandato.refMandato} · firmado {mandato.fechaFirma.slice(0, 10).split('-').reverse().join('/')}<br />Entra en la remesa del banco (cuaderno 19.14).</>}
+            acciones={[{ texto: 'Editar', icono: Pencil, alElegir: abrir }, { texto: 'Quitar', icono: Trash2, peligro: true, alElegir: () => void quitar() }]}
+          />
+        ) : <Renglon Icono={Landmark} texto="Añadir mandato SEPA" nota="Para domiciliar sus cobros por remesa bancaria" alPulsar={abrir} />}
+      </Tarjeta>
+      {err && !editando && <p role="alert" className="mv-texto-largo mv-mal">{err}</p>}
+      <Hoja
+        abierta={editando} grande titulo="Mandato SEPA" alCerrar={() => { if (!guardando) setEditando(false); }}
+        accion={<Boton className="mv-boton mv-listo" onClick={() => void guardar()} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>}
+      >
+        <Campo etiqueta="IBAN del cliente" ayuda={mandato ? `El guardado acaba en ${mandato.ibanUltimos4}: déjalo vacío para conservarlo.` : undefined}>
+          <input value={iban} onChange={e => setIban(e.target.value)} autoComplete="off" placeholder="ES00 0000 0000 0000 0000 0000" />
+        </Campo>
+        <Campo etiqueta="Referencia del mandato"><input value={ref} onChange={e => setRef(e.target.value)} placeholder="MND-001" /></Campo>
+        <Campo etiqueta="Fecha de firma"><input type="date" value={firma} onChange={e => setFirma(e.target.value)} /></Campo>
+        <Campo etiqueta="Mandato firmado">
+          <select value={evTipo} onChange={e => setEvTipo(e.target.value as typeof evTipo)}>
+            <option value="PAPEL_FIRMADO_ARCHIVADO">En papel, archivado</option>
+            <option value="ELECTRONICO_CONSERVADO">Electrónico, conservado</option>
+          </select>
+        </Campo>
+        <Campo etiqueta="Dónde lo conservas (recomendado)"><input value={evRef} onChange={e => setEvRef(e.target.value)} placeholder="Archivador 2026 / carpeta / id de firma" maxLength={300} /></Campo>
+        {err && <p role="alert" className="mv-texto-largo mv-mal">{err}</p>}
+      </Hoja>
+    </Apartado>
+  );
 
   return (
     <div className="border border-border rounded-xl p-5">

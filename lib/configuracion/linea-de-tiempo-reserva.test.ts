@@ -22,6 +22,7 @@ test('con las reglas de fábrica: sin límite para reservar y cancela gratis has
   assert.equal(paso(pasos, 'cancela-a-tiempo').detalle, 'Si cancela con más de 12 h de antelación, recupera la sesión.');
   assert.equal(paso(pasos, 'cancela-tarde').detalle, 'Si cancela con menos de 12 h, no recupera la sesión.');
   assert.equal(paso(pasos, 'llena').que, 'Entra en la lista de espera');
+  assert.equal(paso(lineaDeTiempoReserva({ ...estudio, requiereAprobacion: true }, JUEVES_18), 'llena').que, 'Espera tu visto bueno');
 });
 
 test('pedir plan o bono se resuelve como en el servidor: sin nada a la venta no se exige', () => {

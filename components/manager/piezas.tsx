@@ -95,18 +95,20 @@ export function AvisoLectura({ error, leidoEn, sinRed, alReintentar }: {
 }
 
 /** Un grupo de filas: en tarjeta o, si es la lista de la pantalla, sueltas (`plana`). */
-export function Seccion({ titulo, children, etiqueta, contador, accion, plana }: {
+export function Seccion({ titulo, children, etiqueta, contador, accion, plana, dinero }: {
   titulo?: string; children: ReactNode; etiqueta?: string;
   /** Cuántas hay, junto al título. */
   contador?: string | number;
   accion?: ReactNode;
   plana?: boolean;
+  /** El título es un importe: se difumina con «Ocultar cifras». */
+  dinero?: boolean;
 }) {
   return (
     <section className="gm-seccion" aria-label={titulo ?? etiqueta}>
       {titulo && (
         <div className="gm-seccion-cabecera" data-plana={plana || undefined}>
-          <h2 className="gm-seccion-titulo">{titulo}</h2>
+          <h2 className="gm-seccion-titulo" data-dinero={dinero || undefined}>{titulo}</h2>
           {contador != null && <span className="gm-contador">{contador}</span>}
           {accion}
         </div>

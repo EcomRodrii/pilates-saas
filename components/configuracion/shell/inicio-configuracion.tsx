@@ -5,7 +5,7 @@ import { useMiWebNueva, usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente'
 import { gruposConMiWeb, grupoEsLaSeccion } from '@/lib/configuracion/mi-web-nueva';
 import { useEffect, useId, useState, type ElementType, type MouseEvent } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ChevronRight, Clock, Search } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Clock, Search, Smartphone } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { usePanelTheme } from '@/lib/panel-theme';
 import { cn } from '@/lib/utils';
@@ -27,6 +27,8 @@ import { calcularProgresoGuia } from '@/lib/guia/progreso';
 import { EstadoAjuste } from './estado-ajuste';
 import { ICONOS_EXTERNAS, ICONOS_SECCION } from './lista-secciones';
 import { esClicNormal } from './contexto';
+import { CONFIGURACION_DEL_TELEFONO } from '@/lib/gestion/direcciones';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
 import { TONOS, type Tono } from '@/components/dashboard/vivo';
 import { TONO_SECCION_CONFIG } from './tono-config';
@@ -165,6 +167,7 @@ export function InicioConfiguracion({
   // Con el panel nuevo, la guía de inicio es UNA: «Pon en marcha tu estudio» del
   // Resumen. Aquí no se repite (eran tres guías diciendo cosas distintas).
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil();
   const miWebNueva = useMiWebNueva();
   const aPunto = !panelNuevo && rol === 'PROPIETARIO' && progreso && progreso.esencialTotal > 0
     && progreso.esencialHechos < progreso.esencialTotal ? progreso : null;
@@ -352,6 +355,23 @@ export function InicioConfiguracion({
               </section>
             );
           })}
+          {movil && (
+            <section aria-labelledby="inicio-grupo-telefono">
+              <div><h2 id="inicio-grupo-telefono">Este teléfono y tu cuenta</h2></div>
+              <ul data-tarjeta-ajuste="">
+                <li>
+                  <Link id="inicio-telefono" href={CONFIGURACION_DEL_TELEFONO} className={FILA}>
+                    <CajaIcono Icono={Smartphone} tono="azul" nuevo />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold">Este teléfono</span>
+                      <span data-resumen="descripcion" className="block text-sm text-muted-foreground">Avisos, bloqueo, ayuda, cerrar sesión y borrar tu cuenta.</span>
+                    </span>
+                    <Flechita />
+                  </Link>
+                </li>
+              </ul>
+            </section>
+          )}
           </div>
         </>
       )}

@@ -14,6 +14,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { Aviso, Boton, Chips, RenglonInterruptor, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useStudio } from '@/lib/studio-context';
 import { cn } from '@/lib/utils';
 import { cargarAuditoriaEstudio } from '@/lib/db/auditoria-estudio';
@@ -31,6 +33,7 @@ export function HistorialDinero({ studioId, socioId }: { studioId: string; socio
   const [verRutina, setVerRutina] = useState(false);
   // Sube al reintentar: relanza la carga inicial sin duplicar la lógica.
   const [intento, setIntento] = useState(0);
+  const movil = usePanelMovil();
 
   useEffect(() => {
     let vivo = true;
@@ -70,6 +73,56 @@ export function HistorialDinero({ studioId, socioId }: { studioId: string; socio
   );
   const ocultas = entradas.length - filas.length;
 
+  const queSeRegistra = (
+    <>
+      Cada vez que alguien de tu equipo crea, cambia o borra un recibo, una cuota o bono, un plan o un ingreso
+      manual, pide un reembolso, le devuelve a mano el dinero de un cobro, marca un recibo como devuelto por el banco,
+      como cobrado a mano o como cobrado por el banco, lo vuelve a pasar por el banco, vende una clase suelta en el
+      calendario, lanza un cobro con el método de pago guardado («Cobrar con su tarjeta» o aprobar una propuesta en
+      Automatizaciones), devuelve una venta de la caja, emite una factura rectificativa o aprueba cobrar una
+      penalización, queda aquí: quién, cuándo y qué valor había antes.
+      No incluye los cobros automáticos ni lo que confirma Stripe, ni un intento de cobro que el banco rechaza
+      (no cambia ningún dato). Las ventas de la caja y sus entradas y salidas de efectivo llevan su propio
+      registro, con quién las hizo, en Caja. Todavía no recoge lo que se importa desde otra plataforma.
+      {' '}{AVISO_DE_CONSERVACION}
+    </>
+  );
+  const tipos: { id: string | null; etiqueta: string }[] = [{ id: null, etiqueta: 'Todo' }, ...Object.entries(TABLAS_AUDITADAS).filter(([, t]) => t.desdeElPanel).map(([id, t]) => ({ id, etiqueta: t.etiqueta }))];
+
+  if (movil) {
+    return (
+      <div className="mv" data-testid="historial-dinero">
+        {!socioId && <Chips etiqueta="Filtrar por tipo" chips={tipos.map(t => ({ id: t.id ?? '', texto: t.etiqueta }))} activo={tabla ?? ''} alElegir={id => setTabla(id || null)} />}
+        {cargando ? <p role="status" className="mv-texto-largo mv-hueco">Cargando el historial…</p>
+          : error ? <><Aviso tono="amarillo"><b>{error}</b></Aviso><Boton onClick={() => setIntento(n => n + 1)}>Reintentar</Boton></>
+          : entradas.length === 0 ? <Vacio titulo="No hay cambios registrados">Desde hoy, lo que haga tu equipo con el dinero quedará aquí con quién lo hizo y el valor de antes.</Vacio> : (
+            <>
+              {filas.length > 0 ? (
+                <Tarjeta rayas etiqueta="Cambios de dinero, del más reciente al más antiguo">
+                  {filas.map(d => {
+                    const clienta = !socioId && d.socioId ? clientaPorId.get(d.socioId) : null;
+                    return (
+                      <div key={d.id} className="mv-renglon" data-testid="cambio-de-dinero">
+                        <span data-centro>
+                          <b>{d.titulo}{d.objeto && ` · ${d.objeto}`}</b>
+                          <small>{d.quien}{clienta && ` · ${clienta}`} · {d.cuando}</small>
+                          {d.motivo && <small>Motivo: {d.motivo}</small>}
+                          {d.lineas.map(l => <small key={l.campo}>{l.campo}: {l.antes !== undefined && l.despues !== undefined ? <>{l.antes} <ArrowRight size={13} aria-label="pasa a" className="mv-en-linea" /> <strong>{l.despues}</strong></> : l.antes ?? l.despues}</small>)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </Tarjeta>
+              ) : <p className="mv-texto-largo">Solo hay descuentos de sesión de bonos en esta página.</p>}
+              <Tarjeta><RenglonInterruptor texto="Descuentos de sesión de los bonos" nota={!verRutina && ocultas > 0 ? `${ocultas} ocultos` : undefined} valor={verRutina} alCambiar={setVerRutina} /></Tarjeta>
+              {hayMas && <Boton onClick={cargarMas} disabled={cargandoMas}>{cargandoMas ? 'Cargando…' : 'Ver más antiguos'}</Boton>}
+            </>
+          )}
+        <details className="mv-plegado mv-hueco"><summary>Qué se registra</summary><p>Solo lo ves tú. {queSeRegistra}</p></details>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4" data-testid="historial-dinero">
       {/* Una línea y, desplegado, el detalle de lo que entra y lo que no (rediseño de
@@ -79,23 +132,14 @@ export function HistorialDinero({ studioId, socioId }: { studioId: string; socio
         <details className="group">
           <summary className="cursor-pointer select-none text-[13px] font-medium text-brand-medio hover:underline">Qué se registra</summary>
           <p className="mt-1.5 text-xs">
-            Cada vez que alguien de tu equipo crea, cambia o borra un recibo, una cuota o bono, un plan o un ingreso
-            manual, pide un reembolso, le devuelve a mano el dinero de un cobro, marca un recibo como devuelto por el banco,
-            como cobrado a mano o como cobrado por el banco, lo vuelve a pasar por el banco, vende una clase suelta en el
-            calendario, lanza un cobro con el método de pago guardado («Cobrar con su tarjeta» o aprobar una propuesta en
-            Automatizaciones), devuelve una venta de la caja, emite una factura rectificativa o aprueba cobrar una
-            penalización, queda aquí: quién, cuándo y qué valor había antes.
-            No incluye los cobros automáticos ni lo que confirma Stripe, ni un intento de cobro que el banco rechaza
-            (no cambia ningún dato). Las ventas de la caja y sus entradas y salidas de efectivo llevan su propio
-            registro, con quién las hizo, en Caja. Todavía no recoge lo que se importa desde otra plataforma.
-            {' '}{AVISO_DE_CONSERVACION}
+            {queSeRegistra}
           </p>
         </details>
       </div>
 
       {!socioId && (
         <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Filtrar por tipo">
-          {[{ id: null, etiqueta: 'Todo' }, ...Object.entries(TABLAS_AUDITADAS).filter(([, t]) => t.desdeElPanel).map(([id, t]) => ({ id, etiqueta: t.etiqueta }))].map(f => (
+          {tipos.map(f => (
             <button
               key={f.id ?? 'todo'}
               type="button"

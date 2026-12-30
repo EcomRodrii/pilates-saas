@@ -47,6 +47,7 @@ import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
+import type { Recibo } from '@/lib/types';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -59,6 +60,7 @@ import {
   Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
   CircleDollarSign, CalendarCheck, CalendarPlus, HeartPulse, Gift, Smartphone, Image as ImageIcon,
   MessageCircle, ChevronRight, UserRound, Users, Sparkles, Coins, ListChecks, MessagesSquare, Check, Pin, Bell, type LucideIcon,
+  NotebookPen,
 } from 'lucide-react';
 import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
@@ -95,6 +97,8 @@ import type { AccionMenu } from '@/components/ui/menu-acciones';
 import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
 import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
+import { Apartado, Aviso, Boton, Chips, Cifra, Cifras, Renglon, RenglonMas, Seccion, Sello, Tarjeta, Vacio, type Tono } from '@/components/movil/piezas';
+import { BarraFichaMovil, FichaMovil } from '@/components/clientas/ficha/ficha-movil';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
@@ -105,9 +109,16 @@ import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-com
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 import { enTelefono } from '@/lib/gestion/direcciones';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+// En el teléfono, el estado va en uno de los cuatro colores de la maqueta; sin color, en gris.
+const TONO_MOVIL: Record<string, Tono | undefined> = {
+  COBRADO: 'verde', PENDIENTE: 'amarillo', DEVUELTO: undefined, EN_CURSO: 'azul', FALLIDO: 'rosa',
+  CONFIRMADA: 'azul', ASISTIDA: 'verde', LISTA_ESPERA: 'amarillo', NO_ASISTIO: 'rosa',
+};
 const BADGE_RECIBO: Record<string, string> = {
   COBRADO: 'bg-success/10 text-success',
   PENDIENTE: 'bg-warning/10 text-warning',
@@ -128,6 +139,7 @@ const BADGE_RESERVA: Record<string, { bg: string; text: string; label: string }>
   // Asistencia segura: NO_ASISTIO que cerró el sistema sin que nadie pasara lista. No es una falta.
   SIN_COMPROBAR: { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: ETIQUETA_SIN_COMPROBAR },
 };
+const tonoReserva = (r: { estado: string; asistenciaOrigen?: string | null }) => (esSinComprobar(r.estado, r.asistenciaOrigen) ? undefined : TONO_MOVIL[r.estado]);
 const badgeReserva = (r: { estado: string; asistenciaOrigen?: string | null }) =>
   BADGE_RESERVA[esSinComprobar(r.estado, r.asistenciaOrigen) ? 'SIN_COMPROBAR' : r.estado] ?? BADGE_RESERVA.CANCELADA;
 
@@ -218,6 +230,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 }) {
   const rol = useRol();
   const panelNuevo = usePanelNuevo();
+  // La misma condición que la hoja de estilos del teléfono: sin el marco nuevo, la ficha de siempre (nunca a medias).
+  const formaMovil = usePanelMovil();
   const [mesesAsistencia, setMesesAsistencia] = useState<6 | 12>(6);
   // Sin esto, una instructora veía «Cobrar» y «Cancelar suscripción»: botones que
   // desde la 0112 la base de datos rechaza. Enseñar un botón que no funciona es
@@ -380,6 +394,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     nombre: string; apellidos: string; email: string; telefono: string; nif: string; genero: Genero | '';
     camposExtra: Record<string, string | number | boolean | null>;
   }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', genero: '', camposExtra: {} });
+  const sinCambios = useSinCambios(editForm, showEdit);
   // `esRenovacion` sin marcar por defecto: un cobro suelto es una venta, no una renovación del plan.
 
   // ── Historial real de comunicaciones (comunicaciones_socio) ─────────────────
@@ -1224,39 +1239,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   );
   const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
   const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  const resumenNuevo = (
-    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
-    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
-      <div className="min-w-0 space-y-5">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
-            <NivelGlobal socioId={socio.id} />
-            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
-            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-            {plazaFijaViva && (
-              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
-                {etiquetaFija(socio.genero)}
-              </span>
-            )}
-          </div>
-          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
-        </div>
-        {alertas.length > 0 && (
-          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
-            {alertas.map((a, i) => (
-              <li key={i} className="text-[13px] md:text-[12px]">
-                {a.onClick
-                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
-                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        <PlanYProximaClase
-          plan={planNuevo}
-          acciones={accionesPlanNuevo}
-          proximas={proximasReservas.slice(0, 3).map(r => {
+  const proximasFicha = proximasReservas.slice(0, 3).map(r => {
             const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
             return {
               id: r.id,
@@ -1265,8 +1248,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               enEspera: r.estado === 'LISTA_ESPERA',
               extra: r.estado === 'CONFIRMADA' ? <BotonBajaRecuperacion reserva={r} socio={socio} /> : null,
             };
-          })}
-        >
+          });
+  const seguimiento = gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
+          <TarjetaSeguimiento
+            seguimientos={seguimientos}
+            error={errorSeguimientos}
+            hoyISO={hoyTxt}
+            uid={user?.id ?? null}
+            equipo={equipoSeguimientos}
+            puedeBorrarTodo={rol === 'PROPIETARIO'}
+            ella={t.ella}
+            lo={t.lo}
+            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
+            onCambio={() => void recargarSeguimientos()}
+            onToast={setToast}
+          />
+        );
+  const avisosPlan = (
+    <>
           {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
               {suscripcion.esCortesia
@@ -1286,24 +1285,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             onCambio={() => refrescarTrasPausa(id)}
             onAviso={setToast}
           />
-        </PlanYProximaClase>
-        {gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
-          <TarjetaSeguimiento
-            seguimientos={seguimientos}
-            error={errorSeguimientos}
-            hoyISO={hoyTxt}
-            uid={user?.id ?? null}
-            equipo={equipoSeguimientos}
-            puedeBorrarTodo={rol === 'PROPIETARIO'}
-            ella={t.ella}
-            lo={t.lo}
-            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
-            onCambio={() => void recargarSeguimientos()}
-            onToast={setToast}
-          />
-        )}
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+    </>
+  );
+  const lateral = (
         <LateralFicha
           onCopiado={setToast}
           contacto={{
@@ -1346,8 +1330,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             return [{ etiqueta: c.etiqueta, valor: c.tipo === 'booleano' ? (v ? 'Sí' : 'No') : String(v) }];
           })}
         />
-      </div>
-      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+  );
+  const actividad = (
         <ActividadFicha
           socioId={id}
           iniciales={inicialesMias}
@@ -1370,6 +1354,338 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             );
           }}
         />
+  );
+
+  // ── Teléfono, estudio piloto (solo cambia cómo se ve) ──
+  // Los mismos datos, acciones y permisos de arriba; nada de aquí decide quién puede qué.
+  const fichaMovil = formaMovil && modo === 'pagina';
+  const principalMovil = socio.activo === false
+    ? (gestionaClientas ? { texto: dandoDeAlta ? 'Dando de alta…' : `Volver a dar${t.lo} de alta`, icono: UserCheck, alPulsar: () => void handleVolverADarDeAlta() } : null)
+    : verFinanzas && adeudado > 0 ? { texto: `Ver lo pendiente · ${formatEuro(adeudado)}`, icono: CreditCard, alPulsar: () => setActiveTab('pagos') }
+    : !planNuevo && membresia.puede.asignar ? { texto: 'Asignar un plan', icono: CircleDollarSign, alPulsar: membresia.abrirAsignar }
+    : reservaPermitida ? { texto: 'Reservar clase', icono: CalendarPlus, alPulsar: () => setShowReservar(true) }
+    : null;
+  const contactosMovil = [
+    ...(waHref ? [{ nombre: 'WhatsApp', icono: MessageCircle, href: waHref, externo: true, alPulsar: () => setContactoEnCurso('WHATSAPP') }] : []),
+    ...(telefonoLimpio ? [{ nombre: 'Llamar', icono: Phone, href: `tel:${telefonoLimpio}`, alPulsar: () => setContactoEnCurso('LLAMADA') }] : []),
+    ...(gestionaClientas && socio.email ? [{ nombre: 'Correo', icono: Mail, alPulsar: () => setShowSendMessage(true) }] : []),
+  ];
+  // Las mismas entradas de `menu` (ya filtradas por rol), repartidas en grupos; lo que ya está a la vista no se repite.
+  const aLaVista = new Set([principalMovil?.texto, ...(socio.email ? ['Escribirle un correo'] : [])]);
+  const deContacto: LucideIcon[] = [MessagesSquare, Bell, Smartphone, ShieldCheck];
+  const deDinero: LucideIcon[] = [CircleDollarSign, Plus];
+  // Si asignar plan ya es el botón principal, no se repite en la hoja ni con «Gestionar».
+  const asignarArriba = principalMovil?.icono === CircleDollarSign;
+  const restoMenu = menu.filter(a => !aLaVista.has(a.texto) && !(asignarArriba && a.icono === CircleDollarSign));
+  const gruposMovil = [
+    { titulo: 'Clases', acciones: reservaPermitida && socio.activo !== false && principalMovil?.icono !== CalendarPlus
+      ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : [] },
+    { titulo: 'Contacto y seguimiento', acciones: restoMenu.filter(a => deContacto.includes(a.icono)) },
+    { titulo: 'Plan y cobros', acciones: restoMenu.filter(a => deDinero.includes(a.icono)) },
+    { titulo: 'Su ficha', acciones: restoMenu.filter(a => !deContacto.includes(a.icono) && !deDinero.includes(a.icono)) },
+  ].filter(g => g.acciones.length > 0);
+  const seccionesMovil = pestanas.filter(p => p.id !== 'resumen').map(p => ({
+    id: p.id,
+    nombre: p.id === 'historia' ? 'Historial y notas' : p.id === 'reservas' ? 'Reservas y asistencia' : p.nombre,
+    icono: p.id === 'historia' ? Clock : iconoDePestana[p.id] ?? ChevronRight,
+    detalle: p.id === 'reservas' ? `${estesMes} ${estesMes === 1 ? 'clase' : 'clases'} este mes`
+      : p.id === 'pagos' && adeudado > 0 ? `${formatEuro(adeudado)} pendiente` : null,
+    alAbrir: () => { setActiveTab(p.id); window.scrollTo(0, 0); },
+  }));
+  // Los avisos de la ficha: arriba en el panel; en el teléfono, debajo del nombre y las acciones.
+  const avisos = (
+    <>
+        {reboteCorreo && (
+          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
+              {reboteCorreo && (
+                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
+                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
+                  <div className="text-[11px] leading-snug text-destructive">
+                    <p>
+                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
+                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
+                      recibir recordatorios, facturas y accesos.
+                    </p>
+                    {/* I-8: si la dirección ya es correcta (typo corregido, o
+                        confirmado con ella que su buzón funciona), esto es lo
+                        único que la desatasca — sin webhook posible que lo
+                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
+                    {gestionaClientas && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
+                            reactivarBuzon();
+                          }
+                        }}
+                        disabled={reactivandoBuzon}
+                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
+                      >
+                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+          </div>
+        )}
+
+        {aviso && (!seccionNueva || fichaMovil) && (
+          <PorQueTeAviso
+            aviso={aviso}
+            atendido={avisoAtendido && ultimoContactoSuyo
+              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
+              : null}
+            contexto={
+              <>
+                {!avisoAtendido && (ultimoContactoSuyo
+                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
+                  : ultimoCorreoDelEquipo
+                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
+                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
+                {aviso.origen === 'CENTRO_DE_CONTROL' && (
+                  // Directo a SU situación, no a la lista entera.
+                  <Link
+                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
+                    className="font-semibold text-foreground underline-offset-2 hover:underline"
+                  >
+                    Ver en Rendimiento
+                  </Link>
+                )}
+              </>
+            }
+            acciones={aviso.dinero ? (
+              <>
+                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
+                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
+              </>
+            ) : (
+              <>
+                {!avisoAtendido && (
+                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
+                )}
+                {gestionaClientas && (
+                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
+                )}
+              </>
+            )}
+          />
+        )}
+    </>
+  );
+  const pastillasMovil = (
+    <>
+      <NivelGlobal socioId={socio.id} />
+      {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+      {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+      {plazaFijaViva && <span data-testid="etiqueta-clienta-fija" className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{etiquetaFija(socio.genero)}</span>}
+    </>
+  );
+
+  // El estado y las acciones de un recibo: los mismos en la tabla y en las filas del teléfono.
+  const estadoDeRecibo = (r: Recibo) => {
+    // Una devolución en vuelo manda sobre el estado del recibo:
+    // mientras Stripe no confirma, el recibo sigue diciendo
+    // "Cobrado" y eso es justo lo que confundía.
+    const dev = estadoReembolso({
+      estado: r.estado,
+      // `enviadas` (este render) gana a la marca de fallo: acaba de
+      // reintentarse y vuelve a estar "devolviendo…".
+      reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
+      fechaDevolucion: r.fechaDevolucion,
+      reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
+      importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
+      stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
+      metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
+    }, ahoraDev);
+    if (dev && dev.fase !== 'DEVUELTA') {
+      if (fichaMovil) return <Sello tono={dev.fase === 'FALLIDA' ? 'rosa' : dev.fase === 'ATASCADA' ? 'amarillo' : 'azul'}>{dev.etiqueta}</Sello>;
+      return (
+        <span
+          title={dev.detalle}
+          className={cn('text-xs font-bold px-2.5 py-1 rounded-full',
+            // FALLIDA es un fallo de dinero (la clienta NO cobró la
+            // devolución) — nunca en el azul informativo.
+            dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
+              : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-info/10 text-info')}
+        >
+          {dev.etiqueta}
+        </span>
+      );
+    }
+    if (fichaMovil) return <Sello tono={TONO_MOVIL[r.estado]}>{LABEL_RECIBO[r.estado]}</Sello>;
+    return (
+      <span title={dev?.detalle} className={cn('text-xs font-bold px-2.5 py-1 rounded-full', BADGE_RECIBO[r.estado])}>
+        {LABEL_RECIBO[r.estado]}
+      </span>
+    );
+  };
+  const accionesDeRecibo = (r: Recibo) => (
+    <>
+      {r.estado === 'PENDIENTE' && (
+        <BotonCobrarConMetodo
+          detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
+          onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+            // La renovación completándose sola es un aviso, no un fallo: en verde.
+            (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
+          })}
+          className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
+          style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
+        />
+      )}
+      {/* Eliminar: solo lo que aún no es dinero (sin cobro, sin factura). La cerradura es la RPC. */}
+      {puedeCobrar && puedeEliminarRecibo(r, { tieneFactura: facturas.some(f => f.reciboId === r.id) }).ok && (
+        <button
+          type="button"
+          data-testid="eliminar-recibo-ficha"
+          data-peligro=""
+          onClick={() => accionesRecibo.ejecutar('ELIMINAR', r)}
+          disabled={accionesRecibo.enVuelo(r.id)}
+          className="ml-1.5 text-xs font-bold px-2.5 py-1 rounded-lg text-destructive bg-destructive/10 hover:bg-destructive/15 transition-colors disabled:opacity-50"
+        >
+          Eliminar
+        </button>
+      )}
+      {/* Devolver: mismo gate de rol que cobrar (`puedeMoverDinero`).
+          El componente se calla solo si la política del estudio está
+          apagada o el recibo no es de los que se devuelven. */}
+      {puedeCobrar && (
+        <BotonDevolverRecibo
+          recibo={{
+            id: r.id,
+            estado: r.estado,
+            importe: r.importe,
+            fechaCobro: r.fechaCobro,
+            sesionesAlEntregar: r.entregaSesionesDespues ?? null,
+            sesionesRestantesHoy: r.suscripcionId
+              ? (suscripciones.find(s => s.id === r.suscripcionId)?.sesionesRestantes ?? null)
+              : null,
+          }}
+          politica={politicaReembolso}
+          onHecho={setToast}
+          yaEnviada={enviadas.has(r.id) || (!!r.reembolsoSolicitadoEn && !r.reembolsoFallidoEn)}
+          bypassPolitica={!!r.reembolsoFallidoEn && !!r.reembolsoStripeId}
+          onEnviada={() => setEnviadas(prev => new Set(prev).add(r.id))}
+        />
+      )}
+      {/* Rectificativa (#769, Fase A): solo si se le DEVOLVIÓ el
+          dinero (todo, o parte de un cobro), con factura sellada —
+          el mismo criterio que el cierre. Lo que devolvió el BANCO
+          no: la venta sigue en pie y la clienta lo sigue debiendo. */}
+      {puedeCobrar && (situacionRecibo(r) === 'REEMBOLSADO'
+        || (r.estado === 'COBRADO' && (r.importeDevuelto ?? 0) > 0)) && (() => {
+        const facturaDelRecibo = facturas.find(f => f.reciboId === r.id);
+        if (!facturaDelRecibo) return null;
+        return (
+          <div className="mt-1.5">
+            <BotonRectificarFactura factura={facturaDelRecibo} facturas={facturas} onHecho={setToast} />
+          </div>
+        );
+      })()}
+    </>
+  );
+
+  const graficaAsistencia = (
+                      <GraficaArea
+                        titulo="Clases a las que vino cada mes"
+                        alto={180}
+                        enteros
+                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
+                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
+                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
+                          valor: m.valor,
+                        }))}
+                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
+                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
+                      />
+  );
+  const historialReservas = (
+                  <HistorialEventosReservas
+                    socioId={id}
+                    rotulo={e => {
+                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
+                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      return `${info.label} · ${info.date} ${info.time}`;
+                    }}
+                  />
+  );
+
+  const avisosDevolucion = misRecibos.map(r => {
+                        const dev = estadoReembolso({
+                          estado: r.estado,
+                          reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
+                          fechaDevolucion: r.fechaDevolucion,
+                          reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
+                          importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
+                          stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
+                          metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
+                        }, ahoraDev);
+                        // La nota del plazo del banco solo se enseña mientras sea
+                        // reciente: en un recibo devuelto hace meses es ruido.
+                        const reciente = dev?.fase !== 'DEVUELTA'
+                          || (r.fechaDevolucion != null
+                              && ahoraDev.getTime() - new Date(r.fechaDevolucion).getTime() < 15 * 24 * 3600 * 1000);
+                        if (!dev || !reciente) return null;
+                        if (fichaMovil) return <Aviso key={`dev-${r.id}`} tono={dev.fase === 'FALLIDA' || dev.fase === 'ATASCADA' ? 'amarillo' : undefined}><b>{r.concepto} · {formatEuro(r.importe)}</b> {dev.detalle}</Aviso>;
+                        return (
+                          <div
+                            key={`dev-${r.id}`}
+                            className={cn('mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug',
+                              dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
+                                : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
+                          >
+                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong>: {dev.detalle}
+                          </div>
+                        );
+                      });
+
+  const resumenNuevo = (
+    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
+    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
+      <div className="min-w-0 space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
+            <NivelGlobal socioId={socio.id} />
+            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+            {plazaFijaViva && (
+              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {etiquetaFija(socio.genero)}
+              </span>
+            )}
+          </div>
+          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
+        </div>
+        {alertas.length > 0 && (
+          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
+            {alertas.map((a, i) => (
+              <li key={i} className="text-[13px] md:text-[12px]">
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
+                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <PlanYProximaClase
+          plan={planNuevo}
+          acciones={accionesPlanNuevo}
+          proximas={proximasFicha}
+        >
+          {avisosPlan}
+        </PlanYProximaClase>
+        {seguimiento}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+        {lateral}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+        {actividad}
       </div>
     </div>
   );
@@ -1377,17 +1693,25 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   return (
     <div data-tour="ficha-clienta" data-testid={panelNuevo ? 'ficha-cliente' : undefined} className={cn(modo === 'pagina' && 'min-h-dvh pb-24', panelNuevo && LIENZO_CLIENTE)} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
       <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
-        {panelNuevo && (
+        {fichaMovil && (
+          <BarraFichaMovil
+            titulo={activeTab === 'resumen' ? nombreCompleto : seccionesMovil.find(x => x.id === activeTab)?.nombre ?? nombreCompleto}
+            sub={activeTab === 'resumen' ? undefined : nombreCompleto}
+            grupos={activeTab === 'resumen' ? gruposMovil : []}
+            volver={activeTab === 'resumen' ? (e => { volverALista(e); if (!e.defaultPrevented) router.push('/clientas'); }) : () => setActiveTab('resumen')}
+          />
+        )}
+        {panelNuevo && !fichaMovil && (
           <BarraFicha nombre={nombreCompleto} seccion={seccionNueva} menu={menuNuevo} conVolver={modo === 'pagina'} onVolver={volverALista} onResumen={() => setActiveTab('resumen')} />
         )}
-        {modo === 'pagina' && !panelNuevo && (
+        {modo === 'pagina' && !panelNuevo && !fichaMovil && (
           <Link href="/clientas" onClick={volverALista} className="zona-tactil inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-2 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft size={16} aria-hidden />
             Clientes
           </Link>
         )}
 
-        {!panelNuevo && <CabeceraFicha
+        {!panelNuevo && !fichaMovil && <CabeceraFicha
           estrecha={estrecha}
           avatar={
             <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -1435,7 +1759,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           alertas={alertas}
         />}
 
-        {panelNuevo && puedeVerNotasInternas(rol) && (
+        {(panelNuevo || fichaMovil) && puedeVerNotasInternas(rol) && (
           <Dialog open={verNotasEquipo} onOpenChange={setVerNotasEquipo}>
             <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
               <DialogHeader><DialogTitle className="sr-only">Notas</DialogTitle></DialogHeader>
@@ -1459,89 +1783,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {reboteCorreo && (
-          <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
-              {reboteCorreo && (
-                <div className="flex items-start gap-2 rounded-lg bg-destructive/10 px-2.5 py-2">
-                  <AlertTriangle size={13} className="text-destructive shrink-0 mt-0.5" />
-                  <div className="text-[11px] leading-snug text-destructive">
-                    <p>
-                      <span className="font-semibold">No le está llegando el correo.</span>{' '}
-                      {motivoLegible(reboteCorreo)}. Corrige la dirección en «Editar» y volverá a
-                      recibir recordatorios, facturas y accesos.
-                    </p>
-                    {/* I-8: si la dirección ya es correcta (typo corregido, o
-                        confirmado con ella que su buzón funciona), esto es lo
-                        único que la desatasca — sin webhook posible que lo
-                        haga solo, ver lib/emails/reactivar-buzon.ts. */}
-                    {gestionaClientas && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Reactivar ${socio.email}? Solo hazlo si ya has confirmado que este buzón funciona.`)) {
-                            reactivarBuzon();
-                          }
-                        }}
-                        disabled={reactivandoBuzon}
-                        className="mt-1 font-semibold underline underline-offset-2 disabled:opacity-50"
-                      >
-                        {reactivandoBuzon ? 'Reactivando…' : 'Ya funciona: reactivar'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-          </div>
-        )}
-
-        {aviso && !seccionNueva && (
-          <PorQueTeAviso
-            aviso={aviso}
-            atendido={avisoAtendido && ultimoContactoSuyo
-              ? <>{mayuscula(textoContacto(ultimoContactoSuyo))} Tentare lo retira solo en su próxima revisión.</>
-              : null}
-            contexto={
-              <>
-                {!avisoAtendido && (ultimoContactoSuyo
-                  ? `Último contacto: ${textoContacto(ultimoContactoSuyo)} `
-                  : ultimoCorreoDelEquipo
-                    ? `Último correo del equipo: ${fechaCorta(hoyEnEstudio(new Date(ultimoCorreoDelEquipo.creadoEn)), hoyTxt)}${ultimoCorreoDelEquipo.creadoPorNombre ? ` (${ultimoCorreoDelEquipo.creadoPorNombre})` : ''}. `
-                    : comunicacionesCargadas ? 'Nadie del equipo le ha escrito todavía. ' : '')}
-                {aviso.origen === 'CENTRO_DE_CONTROL' && (
-                  // Directo a SU situación, no a la lista entera.
-                  <Link
-                    href={aviso.recomendacionId ? `/rendimiento?tab=oportunidades&rec=${encodeURIComponent(aviso.recomendacionId)}` : '/rendimiento?tab=oportunidades&detalle=1'}
-                    className="font-semibold text-foreground underline-offset-2 hover:underline"
-                  >
-                    Ver en Rendimiento
-                  </Link>
-                )}
-              </>
-            }
-            acciones={aviso.dinero ? (
-              <>
-                <AccionGrande icono={CreditCard} primaria onClick={() => setActiveTab('pagos')}>Ver sus pagos</AccionGrande>
-                {gestionaClientas && <AccionGrande icono={MessagesSquare} onClick={() => setApuntando({ canal: null })}>Ya hablé con {t.ella}</AccionGrande>}
-              </>
-            ) : (
-              <>
-                {!avisoAtendido && (
-                  <AccionGrande icono={MessageCircle} primaria href={waHref} externo disabled={!waHref} onClick={() => setContactoEnCurso('WHATSAPP')}>Escribirle por WhatsApp</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Check} onClick={() => setApuntando({ canal: null })}>{avisoAtendido ? 'Apuntar otro contacto' : `Ya hablé con ${t.ella}`}</AccionGrande>
-                )}
-                {gestionaClientas && (
-                  <AccionGrande icono={Bell} onClick={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso.etiqueta), recomendacionId: aviso.recomendacionId ?? null })}>Recuérdamelo</AccionGrande>
-                )}
-              </>
-            )}
-          />
-        )}
+        {!fichaMovil && avisos}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
-        {!panelNuevo && <div
+        {!panelNuevo && !fichaMovil && <div
           role="tablist"
           aria-label="Secciones de la ficha"
           // Panel nuevo: en píldora, como las pestañas del resto del panel.
@@ -1571,8 +1816,38 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </div>}
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
-          {enResumenNuevo && resumenNuevo}
-          {activeTab === 'resumen' && !panelNuevo && (
+          {enResumenNuevo && !fichaMovil && resumenNuevo}
+          {fichaMovil && activeTab !== 'resumen' && avisos}
+          {fichaMovil && panelNuevo && activeTab === 'historia' && (
+            <div className="mv">
+              {puedeVerNotasInternas(rol) && <Tarjeta><Renglon Icono={NotebookPen} texto="Notas del equipo" nota="Verlas, fijarlas, editarlas o borrarlas" valor={misNotas.length || undefined} alPulsar={() => setVerNotasEquipo(true)} /></Tarjeta>}
+              {actividad}
+            </div>
+          )}
+          {fichaMovil && activeTab === 'resumen' && (
+            <FichaMovil
+              avatar={
+                <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <ProfileAvatar avatarId={socio.avatar} nombre={socio.nombre} apellidos={socio.apellidos} size="lg" />
+                </button>
+              }
+              pastillas={pastillasMovil}
+              contactoLinea={[socio.telefono ? telefonoLegible(socio.telefono) : null, socio.email || null].filter(Boolean).join(' · ') || null}
+              principal={principalMovil}
+              contactos={contactosMovil}
+              avisos={avisos}
+              alertas={alertas}
+              resumen={celdasNuevas}
+              plan={planNuevo}
+              gestionar={puedeCobrar && !asignarArriba ? `/clientas/${id}?vista=bonos` : null}
+              avisosPlan={avisosPlan}
+              proximas={proximasFicha}
+              secciones={seccionesMovil}
+              seguimiento={seguimiento}
+              datos={lateral}
+            />
+          )}
+          {activeTab === 'resumen' && !panelNuevo && !fichaMovil && (
             <div className={cn('grid items-start gap-4', !estrecha && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
               <div className="min-w-0 space-y-4">
                 {/* La valoración va PRIMERO: lo que la define es qué busca y de
@@ -1966,7 +2241,40 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           )}
 
               {/* ═══ TAB: RESERVAS ══════════════════════════════════════════ */}
-              {activeTab === 'reservas' && (
+              {activeTab === 'reservas' && fichaMovil && (
+                <div className="mv">
+                  <Chips
+                    etiqueta="Reservas" activo={reservaFilter} alElegir={f => { setReservaFilter(f as typeof reservaFilter); setReservasPage(20); }}
+                    chips={(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => ({ id: f, texto: f.charAt(0).toUpperCase() + f.slice(1), n: f === reservaFilter ? filteredReservas.length : undefined }))}
+                  />
+                  {/* Las seis primeras: debajo están su clase fija y sus recuperaciones. */}
+                  <Tarjeta rayas etiqueta="Reservas">
+                    {filteredReservas.length === 0 ? <Vacio titulo="Sin reservas">{reservaFilter === 'todas' ? 'Lo que reserve saldrá aquí.' : 'No hay ninguna de este tipo.'}</Vacio>
+                      : filteredReservas.slice(0, reservasPage - 14).map(r => {
+                        const info = getReservaInfo(r);
+                        return (
+                          <Renglon
+                            key={r.id} texto={info.label} nota={[`${info.date} ${info.time}`, info.instructor, info.sala].filter(x => x && x !== '—').join(' · ')}
+                            derecha={<Sello tono={tonoReserva(r)}>{badgeReserva(r).label}</Sello>}
+                          />
+                        );
+                      })}
+                  </Tarjeta>
+                  {filteredReservas.length > reservasPage - 14 && <Boton onClick={() => setReservasPage(p => p + 20)}>Ver más ({filteredReservas.length - reservasPage + 14})</Boton>}
+                  <FichaPlazaFija socioId={id} onToast={setToast} />
+                  <FichaRecuperaciones socioId={id} onToast={setToast} />
+                  {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
+                  {panelNuevo && (
+                    <Apartado titulo="Asistencia" accion={{ texto: mesesAsistencia === 6 ? 'Ver un año' : 'Ver 6 meses', alPulsar: () => setMesesAsistencia(mesesAsistencia === 6 ? 12 : 6) }}>
+                      <Tarjeta dentro>{graficaAsistencia}</Tarjeta>
+                    </Apartado>
+                  )}
+                  {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
+                  {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
+                  {historialReservas}
+                </div>
+              )}
+              {activeTab === 'reservas' && !fichaMovil && (
                 <div className="space-y-4">
                   {/* Panel nuevo: su valoración y su asistencia viven aquí, con sus clases. */}
                   {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
@@ -1976,18 +2284,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       icono={<CalendarClock size={16} />}
                       accion={<Pildoras opciones={[{ valor: 6, label: '6 meses' }, { valor: 12, label: '1 año' }]} valor={mesesAsistencia} onCambio={setMesesAsistencia} />}
                     >
-                      <GraficaArea
-                        titulo="Clases a las que vino cada mes"
-                        alto={180}
-                        enteros
-                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
-                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
-                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
-                          valor: m.valor,
-                        }))}
-                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
-                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
-                      />
+                      {graficaAsistencia}
                     </TarjetaFicha>
                   )}
                   {/* Plaza fija (F2 · B2.2), recuperaciones (F2 · B2.3) y niveles: todo lo
@@ -2082,14 +2379,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {puedeGestionarCalendario(rol) && <AccesosDeLaClienta socioId={id} />}
                 </div>
                   {/* Cuándo se reservó, se canceló o se pasó lista, y quién lo hizo. Estaba en «Pagos»: nadie lo encontraba. */}
-                  <HistorialEventosReservas
-                    socioId={id}
-                    rotulo={e => {
-                      if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
-                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
-                      return `${info.label} · ${info.date} ${info.time}`;
-                    }}
-                  />
+                  {historialReservas}
                 </div>
               )}
 
@@ -2107,8 +2397,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       clientas". Antes se veía en el resumen general sin mirar
                       el rol — RECEPCIÓN podía leer y crear notas clínicas. */}
                   {verFichaClinica && (
-                  <div className="rounded-2xl border border-border bg-card shadow-xs p-5">
-                    <div className="flex items-center gap-2 mb-4">
+                  <div className={fichaMovil ? 'mv mv-adapta mv-nota-ia' : 'rounded-2xl border border-border bg-card shadow-xs p-5'}>
+                    {fichaMovil && <Seccion titulo="Nota de sesión con IA"><Sello>Beta</Sello></Seccion>}
+                    <div className={cn('flex items-center gap-2 mb-4', fichaMovil && 'hidden')}>
                       <Bot size={15} className="text-muted-foreground" />
                       <SectionTitle>Nota de sesión IA</SectionTitle>
                       <span className="ml-auto text-[10px] bg-brand/10 text-brand-secondary px-2 py-0.5 rounded-full font-semibold">Beta</span>
@@ -2234,7 +2525,54 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
 
               {/* ═══ TAB: PAGOS ═════════════════════════════════════════════ */}
-              {activeTab === 'pagos' && verFinanzas && (
+              {activeTab === 'pagos' && verFinanzas && fichaMovil && (
+                <div className="mv">
+                  <Cifras>
+                    <Cifra que="Total cobrado" cuanto={formatEuro(totalGastado)} />
+                    <Cifra que="Pendiente" cuanto={formatEuro(adeudado)} mal={adeudado > 0} />
+                  </Cifras>
+                  <div className="mv-botones">
+                    {pendientesDeGolpe(pendientes).length > 0 && (
+                        <BotonCobrarConMetodo
+                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
+                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
+                          onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
+                            // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+                            (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
+                          })}
+                          className="mv-boton"
+                        >
+                          <CheckCircle2 size={18} aria-hidden />Cobrar pendientes ({pendientesDeGolpe(pendientes).length})
+                        </BotonCobrarConMetodo>
+                    )}
+                    <Boton tono="negro" onClick={() => setShowAddRecibo(true)}><Plus size={18} aria-hidden />Nuevo cobro</Boton>
+                  </div>
+                  <Seccion titulo="Recibos" n={misRecibos.length || undefined} />
+                  {avisosDevolucion}
+                  <Tarjeta rayas etiqueta="Recibos">
+                    {misRecibos.length === 0 && <Vacio titulo="Sin recibos todavía">Lo que le cobres saldrá aquí.</Vacio>}
+                    {misRecibos.map(r => (
+                      <div key={r.id} className="mv-renglon">
+                        <span data-centro>
+                          <span className="mv-linea"><b>{r.concepto}</b><b className="mv-importe">{formatEuro(r.importe)}</b></span>
+                          <span className="mv-linea mv-hueco-poco"><span className="mv-gris">{fecha(r.fechaVencimiento)}</span>{estadoDeRecibo(r)}</span>
+                          <span className="mv-recibo-acciones">{accionesDeRecibo(r)}</span>
+                        </span>
+                      </div>
+                    ))}
+                  </Tarjeta>
+                  {pagosHistoricos.length > 0 && (
+                    <Apartado titulo="Pagos de antes" n={pagosHistoricos.length} nota="Importados de la plataforma anterior: no son recibos de Tentare y no entran en el cierre fiscal.">
+                      <Tarjeta rayas>{pagosHistoricos.map(p => <Renglon key={p.id} texto={p.concepto ?? '—'} nota={`${fecha(p.fecha)} · ${p.medioPago ?? '—'}`} valor={formatEuro(p.importe)} fuerte />)}</Tarjeta>
+                    </Apartado>
+                  )}
+                  {/* Es el medio de cobro: quien no mueve dinero no lo da de alta ni lo quita. */}
+                  {puedeCobrar && <FichaMandatoSepa socioId={id} />}
+                  {/* Solo la propietaria: quién tocó el dinero de esta clienta. */}
+                  {studio && puedeVerAuditoriaFinanciera(rol) && <Apartado titulo="Cambios de dinero en esta ficha"><HistorialDinero studioId={studio.id} socioId={id} /></Apartado>}
+                </div>
+              )}
+              {activeTab === 'pagos' && verFinanzas && !fichaMovil && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   <div className="flex items-center justify-between mb-4">
@@ -2281,41 +2619,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </thead>
                           <tbody className="divide-y divide-muted">
                             {misRecibos.map(r => {
-                              const etiquetaEstado = (() => {
-                                    // Una devolución en vuelo manda sobre el estado del recibo:
-                                    // mientras Stripe no confirma, el recibo sigue diciendo
-                                    // "Cobrado" y eso es justo lo que confundía.
-                                    const dev = estadoReembolso({
-                                      estado: r.estado,
-                                      // `enviadas` (este render) gana a la marca de fallo: acaba de
-                                      // reintentarse y vuelve a estar "devolviendo…".
-                                      reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
-                                      fechaDevolucion: r.fechaDevolucion,
-                                      reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
-                                      importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
-                                      stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
-                                      metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
-                                    }, ahoraDev);
-                                    if (dev && dev.fase !== 'DEVUELTA') {
-                                      return (
-                                        <span
-                                          title={dev.detalle}
-                                          className={cn('text-xs font-bold px-2.5 py-1 rounded-full',
-                                            // FALLIDA es un fallo de dinero (la clienta NO cobró la
-                                            // devolución) — nunca en el azul informativo.
-                                            dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
-                                              : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-info/10 text-info')}
-                                        >
-                                          {dev.etiqueta}
-                                        </span>
-                                      );
-                                    }
-                                    return (
-                                      <span title={dev?.detalle} className={cn('text-xs font-bold px-2.5 py-1 rounded-full', BADGE_RECIBO[r.estado])}>
-                                        {LABEL_RECIBO[r.estado]}
-                                      </span>
-                                    );
-                                  })();
+                              const etiquetaEstado = estadoDeRecibo(r);
                               return (
                               <tr key={r.id} className="hover:bg-muted transition-colors">
                                 <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
@@ -2335,65 +2639,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                   {etiquetaEstado}
                                 </td>
                                 <td className="px-4 py-3 text-right">
-                                  {r.estado === 'PENDIENTE' && (
-                                    <BotonCobrarConMetodo
-                                      detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
-                                      onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                                        // La renovación completándose sola es un aviso, no un fallo: en verde.
-                                        (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
-                                      })}
-                                      className="text-xs font-bold px-2.5 py-1 rounded-lg transition-colors"
-                                      style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--card))', color: 'var(--success)' }}
-                                    />
-                                  )}
-                                  {/* Eliminar: solo lo que aún no es dinero (sin cobro, sin factura). La cerradura es la RPC. */}
-                                  {puedeCobrar && puedeEliminarRecibo(r, { tieneFactura: facturas.some(f => f.reciboId === r.id) }).ok && (
-                                    <button
-                                      type="button"
-                                      data-testid="eliminar-recibo-ficha"
-                                      onClick={() => accionesRecibo.ejecutar('ELIMINAR', r)}
-                                      disabled={accionesRecibo.enVuelo(r.id)}
-                                      className="ml-1.5 text-xs font-bold px-2.5 py-1 rounded-lg text-destructive bg-destructive/10 hover:bg-destructive/15 transition-colors disabled:opacity-50"
-                                    >
-                                      Eliminar
-                                    </button>
-                                  )}
-                                  {/* Devolver: mismo gate de rol que cobrar (`puedeMoverDinero`).
-                                      El componente se calla solo si la política del estudio está
-                                      apagada o el recibo no es de los que se devuelven. */}
-                                  {puedeCobrar && (
-                                    <BotonDevolverRecibo
-                                      recibo={{
-                                        id: r.id,
-                                        estado: r.estado,
-                                        importe: r.importe,
-                                        fechaCobro: r.fechaCobro,
-                                        sesionesAlEntregar: r.entregaSesionesDespues ?? null,
-                                        sesionesRestantesHoy: r.suscripcionId
-                                          ? (suscripciones.find(s => s.id === r.suscripcionId)?.sesionesRestantes ?? null)
-                                          : null,
-                                      }}
-                                      politica={politicaReembolso}
-                                      onHecho={setToast}
-                                      yaEnviada={enviadas.has(r.id) || (!!r.reembolsoSolicitadoEn && !r.reembolsoFallidoEn)}
-                                      bypassPolitica={!!r.reembolsoFallidoEn && !!r.reembolsoStripeId}
-                                      onEnviada={() => setEnviadas(prev => new Set(prev).add(r.id))}
-                                    />
-                                  )}
-                                  {/* Rectificativa (#769, Fase A): solo si se le DEVOLVIÓ el
-                                      dinero (todo, o parte de un cobro), con factura sellada —
-                                      el mismo criterio que el cierre. Lo que devolvió el BANCO
-                                      no: la venta sigue en pie y la clienta lo sigue debiendo. */}
-                                  {puedeCobrar && (situacionRecibo(r) === 'REEMBOLSADO'
-                                    || (r.estado === 'COBRADO' && (r.importeDevuelto ?? 0) > 0)) && (() => {
-                                    const facturaDelRecibo = facturas.find(f => f.reciboId === r.id);
-                                    if (!facturaDelRecibo) return null;
-                                    return (
-                                      <div className="mt-1.5">
-                                        <BotonRectificarFactura factura={facturaDelRecibo} facturas={facturas} onHecho={setToast} />
-                                      </div>
-                                    );
-                                  })()}
+                                  {accionesDeRecibo(r)}
                                 </td>
                               </tr>
                               );
@@ -2404,33 +2650,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {/* El estado de una devolución, en texto y no solo en un
                           tooltip: el panel se usa en el iPad del mostrador, donde
                           pasar el ratón por encima no existe. */}
-                      {misRecibos.map(r => {
-                        const dev = estadoReembolso({
-                          estado: r.estado,
-                          reembolsoSolicitadoEn: enviadas.has(r.id) ? new Date().toISOString() : r.reembolsoSolicitadoEn,
-                          fechaDevolucion: r.fechaDevolucion,
-                          reembolsoFallidoEn: enviadas.has(r.id) ? null : r.reembolsoFallidoEn,
-                          importe: r.importe, importeDevuelto: r.importeDevuelto ?? 0,
-                          stripePaymentIntentId: r.stripePaymentIntentId, reembolsoStripeId: r.reembolsoStripeId,
-                          metodoCobro: r.metodoCobro, sepaEstado: r.sepaEstado,
-                        }, ahoraDev);
-                        // La nota del plazo del banco solo se enseña mientras sea
-                        // reciente: en un recibo devuelto hace meses es ruido.
-                        const reciente = dev?.fase !== 'DEVUELTA'
-                          || (r.fechaDevolucion != null
-                              && ahoraDev.getTime() - new Date(r.fechaDevolucion).getTime() < 15 * 24 * 3600 * 1000);
-                        if (!dev || !reciente) return null;
-                        return (
-                          <div
-                            key={`dev-${r.id}`}
-                            className={cn('mt-3 rounded-lg px-3 py-2 text-[12px] leading-snug',
-                              dev.fase === 'FALLIDA' ? 'bg-destructive/10 text-destructive'
-                                : dev.fase === 'ATASCADA' ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground')}
-                          >
-                            <strong className="font-semibold">{r.concepto} · {formatEuro(r.importe)}</strong>: {dev.detalle}
-                          </div>
-                        );
-                      })}
+                      {avisosDevolucion}
 
                       <div className="flex justify-end mt-3 pt-3 border-t border-muted">
                         <div className="text-right">
@@ -2493,12 +2713,43 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {activeTab === 'documentos' && gestionaClientas && (
                 <div className="space-y-4">
                   <FichaAcuerdos socioId={id} />
-                  <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                  {fichaMovil ? <FichaDocumentos socioId={id} onToast={setToast} /> : <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>}
                 </div>
               )}
 
 
-          {activeTab === 'datos' && gestionaClientas && (
+          {activeTab === 'datos' && gestionaClientas && fichaMovil && (
+            <div className="mv">
+              <Tarjeta rayas>
+                <RenglonMas
+                  de="Contrato" texto="Contrato" sello={<Sello tono={socio.aceptacionContrato ? 'verde' : 'amarillo'}>{socio.aceptacionContrato ? 'Aceptado' : 'Pendiente de firma'}</Sello>}
+                  nota={!socio.aceptacionContrato ? 'Se le pedirá aceptarlo la primera vez que entre a reservar.' : (
+                    <>
+                      {veDatosPrivados && socio.aceptacionContrato.firma && <>{socio.aceptacionContrato.firma} · </>}{fecha(socio.aceptacionContrato.fecha)}
+                      {socio.aceptacionContrato.origen === 'MOSTRADOR' && <><br />Recogida en el estudio{socio.aceptacionContrato.introducidaPor ? ` por ${socio.aceptacionContrato.introducidaPor}` : ''} (no se firmó desde su portal).</>}
+                      {socio.aceptacionContrato.origen === 'PORTAL' && <><br />Firmada desde su portal.</>}
+                    </>
+                  )}
+                />
+                <RenglonMas
+                  de="Marketing" texto="Marketing por email" sello={<Sello tono={socio.consentimientoMarketing ? 'verde' : undefined}>{socio.consentimientoMarketing ? 'Consiente' : 'Sin consentimiento'}</Sello>}
+                  nota={socio.consentimientoMarketing ? fecha(socio.consentimientoMarketing.fecha) : (
+                    <>
+                      No recibirá campañas ni automatizaciones de marketing hasta que dé su consentimiento explícito.
+                      {retiroMkt && <span className="mv-mal" data-testid="retiro-marketing"><br />{textoRetiro(retiroMkt, fecha(retiroMkt.retiradoEn))}</span>}
+                    </>
+                  )}
+                >
+                  <button type="button" className="mv-pastilla mv-hueco" onClick={() => (socio.consentimientoMarketing ? setConfirmarRetiroMkt(true) : setConfirmarConsentimientoMkt(true))}>
+                    {socio.consentimientoMarketing ? 'Retirar consentimiento' : 'Registrar consentimiento'}
+                  </button>
+                </RenglonMas>
+              </Tarjeta>
+              <FichaExcepciones socioId={id} onToast={setToast} />
+              <DerechosRgpdFicha socioId={id} nombreSocia={nombreCompleto} onToast={setToast} />
+            </div>
+          )}
+          {activeTab === 'datos' && gestionaClientas && !fichaMovil && (
             <div className="grid items-start gap-4 md:grid-cols-2">
           {/* Contract acceptance */}
           <Card>
@@ -2851,6 +3102,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </button>
             <button
               onClick={saveEdit}
+              data-sin-cambios={sinCambios}
               disabled={!editForm.nombre || !editForm.apellidos || (!editForm.email.trim() && !!socio.email)}
               className="flex-1 py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-40 transition-colors"
             >

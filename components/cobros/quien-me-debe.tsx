@@ -21,12 +21,14 @@ import {
 } from '@/lib/cobros/deudas';
 import { useEsAncho } from '@/lib/hooks/use-es-ancho';
 import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { EmptyState } from '@/components/ui/empty-state';
 import { BOTON_VIVO, CabeceraTarjeta, VacioPositivo } from '@/components/dashboard/vivo';
 import { MenuAcciones } from '@/components/ui/menu-acciones';
+import { BarraSeleccion, Boton, Buscador as BuscadorMovil, Chips, Fila, Hoja, HojaAcciones, Mosaico, Vacio } from '@/components/movil/piezas';
 import { FichaDeudora } from './ficha-deudora';
 import { EnElBanco } from './en-el-banco';
 import { ProximasCuotas } from './proximas-cuotas';
@@ -55,7 +57,9 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
 }) {
   const { recibos } = useStudio();
   const esAncho = useEsAncho();
-  const enMovil = useCoincideMedio('(max-width: 767.98px)');
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
+  const formaMovil = usePanelMovil() && nueva;
 
   const [chip, setChip] = useState<Chip | null>(null);
   // «Devueltos y fallidos» (la cifra de arriba del panel nuevo): los dos estados a la vez.
@@ -77,6 +81,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [metodoLote, setMetodoLote] = useState<MetodoCobro | null>(null);
   const [cobrandoLote, setCobrandoLote] = useState(false);
+  const [eligiendoMetodo, setEligiendoMetodo] = useState(false);
 
   const grupos = useMemo(() => agruparDeudas(recibos, id => !!datos.socioDe(id)), [recibos, datos]);
   const seReintentaSolo = useCallback((r: Recibo) => datos.reintentoDe(r)?.tipo === 'SE_COBRA_SOLO', [datos]);
@@ -116,8 +121,8 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
     setMetodoLote(null);
   }
 
-  const barra = (
-    <div className="flex flex-wrap items-center gap-2">
+  const chipsDeEstado = (
+    <>
       <ChipFiltro activo={chip === null && !atencion} n={grupos.length} onClick={() => { setChip(null); setAtencion(false); }}>Todas</ChipFiltro>
       {atencion && (
         <ChipFiltro activo n={grupos.filter(grupoRequiereAtencion).length} onClick={() => setAtencion(false)}>
@@ -132,8 +137,14 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           <RefreshCw size={12} aria-hidden />Se reintenta solo
         </ChipFiltro>
       )}
+    </>
+  );
+  const buscar = (v: string) => { setBusqueda(v); setCuantas(POR_PAGINA); };
+  const barra = (
+    <div className="flex flex-wrap items-center gap-2">
+      {chipsDeEstado}
       <span className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-        <Buscador valor={busqueda} onCambio={v => { setBusqueda(v); setCuantas(POR_PAGINA); }} texto="Buscar cliente o concepto" className="flex-1 sm:w-[250px] sm:flex-none" />
+        <Buscador valor={busqueda} onCambio={buscar} texto="Buscar cliente o concepto" className="flex-1 sm:w-[250px] sm:flex-none" />
         {grupos.length > 0 && !nueva && (
           <button
             type="button"
@@ -205,12 +216,93 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           Ver {Math.min(POR_PAGINA, filtrados.length - visibles.length)} más
         </button>
       )}
-      <div className="flex items-center justify-between border-t border-border bg-muted/40 px-4 py-2.5 text-[12.5px] text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/40 px-4 py-2.5 text-[12.5px] text-muted-foreground">
         <span>{filtrados.length} {filtrados.length === 1 ? 'cliente' : 'clientes'} · {nRecibos} {nRecibos === 1 ? 'recibo' : 'recibos'} · la deuda más antigua primero</span>
         <span className="whitespace-nowrap font-semibold tabular-nums text-foreground"><CifraPrivada inline>{formatEuro(total)}</CifraPrivada></span>
       </div>
     </>
   );
+
+  const loteDialogo = metodoLote && (
+    <DialogoCobroEnLote
+      ids={idsLote}
+      metodo={metodoLote}
+      abierto={cobrandoLote}
+      avisos={avisos}
+      onCerrar={cobrado => { setCobrandoLote(false); if (cobrado) salirDeSeleccion(); else if (nueva) setMetodoLote(null); }}
+    />
+  );
+
+  // En el teléfono con la forma nueva: la lista suelta, y la ficha en una hoja. Los datos, los filtros y los cobros, los de siempre.
+  if (formaMovil) {
+    const activo = atencion ? 'ATENCION' : chip ?? 'TODAS';
+    const opciones = [
+      { id: 'TODAS', texto: 'Todas' },
+      ...(atencion ? [{ id: 'ATENCION', texto: 'Devueltos y fallidos', n: grupos.filter(grupoRequiereAtencion).length }] : []),
+      ...(['DEVUELTO_BANCO', 'NO_SE_PUDO', 'SIN_COBRAR'] as const).filter(e => chips[e] > 0).map(e => ({ id: e as string, texto: TEXTO_ESTADO[e], n: chips[e] })),
+      ...(chips.SE_REINTENTA_SOLO > 0 ? [{ id: 'SE_REINTENTA_SOLO', texto: 'Se reintenta solo', n: chips.SE_REINTENTA_SOLO }] : []),
+    ];
+    return (
+      <>
+        {grupos.length === 0 ? <Vacio titulo="Nadie te debe nada">Cuando un cliente tenga un recibo sin cobrar, saldrá aquí con lo que debe y cómo se le puede cobrar.</Vacio> : (
+          <>
+            <BuscadorMovil
+              valor={busqueda} alCambiar={buscar} etiqueta="Buscar cliente o concepto" seleccionando={seleccionando}
+              alSeleccionar={marcables.length > 0 || seleccionando ? () => (seleccionando ? salirDeSeleccion() : setSeleccionando(true)) : undefined}
+            />
+            {opciones.length > 2 && <Chips etiqueta="Filtrar por estado" chips={opciones} activo={activo} alElegir={id => { setAtencion(id === 'ATENCION'); setChip(id === 'TODAS' || id === 'ATENCION' ? null : id as Chip); }} />}
+            {seleccionando && (
+              <div className="mv-pie-lista">
+                <span>Lo que se cobra solo no entra.</span>
+                <button type="button" className="mv-enlace" onClick={() => setMarcadas(todasMarcadas ? new Set() : new Set(marcables.map(g => g.clave)))}>{todasMarcadas ? 'Desmarcar todas' : `Marcar todas (${marcables.length})`}</button>
+              </div>
+            )}
+            {filtrados.length === 0 ? <Vacio titulo="Sin resultados">Nadie coincide con «{coincidencia}».</Vacio> : (
+              <section aria-label="Quién me debe">
+                {visibles.map(g => {
+                  const nombre = datos.nombreDe(g.socioId);
+                  const solo = g.recibos.map(r => datos.seCobraSoloEl(r)).find(Boolean);
+                  const dias = diasDebiendo(g, datos.hoy);
+                  const sinLote = loteDe(g).length === 0;
+                  const marcada = marcadas.has(g.clave);
+                  return (
+                    <Fila
+                      key={g.clave} data-deudora={g.clave} titulo={nombre} mosaico={<Mosaico nombre={nombre} marcado={marcada} />}
+                      aria-pressed={seleccionando ? marcada : undefined} disabled={seleccionando && sinLote}
+                      datos={[
+                        g.recibos.length === 1 ? g.recibos[0].concepto : `${g.recibos.length} recibos`,
+                        <span key="d" data-mal={dias >= 30 || undefined}>{dias >= 30 ? `${dias} días` : `desde el ${fechaCorta(g.desde, datos.hoy)}`}</span>,
+                        g.peor !== 'SIN_COBRAR' && <span key="e" data-mal>{TEXTO_ESTADO[g.peor]}</span>,
+                        solo && `Se reintenta sola ${solo}`,
+                      ]}
+                      derecha={<span className="mv-importe"><CifraPrivada inline>{formatEuro(g.total)}</CifraPrivada></span>}
+                      alPulsar={() => (seleccionando ? alternar(g.clave) : setAbierta(g.clave))}
+                    />
+                  );
+                })}
+                {filtrados.length > visibles.length && <Boton onClick={() => setCuantas(c => c + POR_PAGINA)}>Ver {Math.min(POR_PAGINA, filtrados.length - visibles.length)} más</Boton>}
+                <div className="mv-pie-lista"><span>{filtrados.length} {filtrados.length === 1 ? 'cliente' : 'clientes'} · {nRecibos} {nRecibos === 1 ? 'recibo' : 'recibos'}</span><b><CifraPrivada inline>{formatEuro(total)}</CifraPrivada></b></div>
+              </section>
+            )}
+          </>
+        )}
+        <EnElBanco recibos={enElBanco} datos={datos} acciones={acciones} movil />
+        <Hoja grande abierta={!!grupoAbierto} titulo={grupoAbierto ? datos.nombreDe(grupoAbierto.socioId) : ''} etiqueta={grupoAbierto ? `Ficha de ${datos.nombreDe(grupoAbierto.socioId)}` : 'Ficha'} alCerrar={() => setAbierta(null)}>
+          {grupoAbierto && <FichaDeudora key={grupoAbierto.clave} grupo={grupoAbierto} datos={datos} acciones={acciones} avisos={avisos} onCerrar={() => setAbierta(null)} movil />}
+        </Hoja>
+        {seleccionando && marcadas.size > 0 && (
+          <BarraSeleccion etiqueta="Cobrar las seleccionadas" texto={<>{marcadas.size} {marcadas.size === 1 ? 'seleccionada' : 'seleccionadas'} · <CifraPrivada inline>{formatEuro(importeLote)}</CifraPrivada></>}>
+            <button type="button" aria-label={`Marcar ${marcadas.size} como cobrado`} disabled={idsLote.length === 0} onClick={() => setEligiendoMetodo(true)}>Cobrar</button>
+          </BarraSeleccion>
+        )}
+        <HojaAcciones
+          abierta={eligiendoMetodo} titulo="¿Cómo te han pagado?" alCerrar={() => setEligiendoMetodo(false)}
+          acciones={METODOS.map(m => ({ texto: m.texto, icono: m.icono, alElegir: () => { setMetodoLote(m.metodo); setCobrandoLote(true); } }))}
+        />
+        {loteDialogo}
+      </>
+    );
+  }
 
   return (
     <div className={cn('flex items-start gap-5', lateral && 'min-h-[60vh]')}>
@@ -330,15 +422,7 @@ export function QuienMeDebe({ datos, acciones, avisos, nueva = false, filtroInic
           </div>
         </div>
       )}
-      {metodoLote && (
-        <DialogoCobroEnLote
-          ids={idsLote}
-          metodo={metodoLote}
-          abierto={cobrandoLote}
-          avisos={avisos}
-          onCerrar={cobrado => { setCobrandoLote(false); if (cobrado) salirDeSeleccion(); else if (nueva) setMetodoLote(null); }}
-        />
-      )}
+      {loteDialogo}
     </div>
   );
 }

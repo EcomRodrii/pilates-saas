@@ -122,8 +122,8 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 .gm-barra-fija > * { pointer-events: auto; view-transition-class: gm-cristal; }
 .gm-barra-fija > .gm-barra { view-transition-name: gm-barra; }
 .gm-barra-fija > .gm-barra-texto { view-transition-name: gm-barra-escanear; }
-.gm-barra-fija > .gm-barra-circulo[aria-label='Buscar'] { view-transition-name: gm-barra-buscar; }
-.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar']) { view-transition-name: gm-barra-otra; }
+.gm-barra-fija > .gm-barra-circulo:is([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-buscar; }
+.gm-barra-fija > .gm-barra-circulo:not([aria-label='Buscar'], [aria-label='Configuración']) { view-transition-name: gm-barra-otra; }
 .gm-barra, .gm-barra-circulo, .gm-barra-texto {
   background: var(--gm-vidrio);
   -webkit-backdrop-filter: var(--gm-vidrio-filtro);
@@ -245,7 +245,7 @@ html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara
 @media (min-width: 768px) { .panel-app:not(.gm) .gm-marco { display: none; } }
 /* «Atrás», arriba y a la vista mientras se baja. No ocupa sitio a los lados: el título de la pantalla va debajo. */
 /* Si la pantalla del panel ya trae su «volver», no se pone otro encima. */
-.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '])) .gm-marco[data-atras] { display: none; }
+.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '], .mv-cabecera[data-dentro])) .gm-marco[data-atras] { display: none; }
 /* Creando o editando a pantalla completa mandan la cabecera de la pantalla y su botón: ni barra flotante encima de los
    campos ni un segundo «Atrás». La pantalla se marca con `data-pantalla-formulario`. */
 .panel-app:has(main [data-pantalla-formulario]) .gm-marco { display: none; }

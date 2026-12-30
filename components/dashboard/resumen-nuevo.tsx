@@ -33,6 +33,8 @@ import {
 import { useStudio } from '@/lib/studio-context';
 import { useInicioAdaptativo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { InicioAdaptativo } from '@/components/dashboard/inicio/inicio-adaptativo';
+import { InicioMovil, PuestaEnMarchaMovil } from '@/components/dashboard/inicio-movil';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { HoyEnElEstudio } from '@/components/dashboard/hoy-en-el-estudio';
@@ -51,6 +53,7 @@ import { GraficaAltas } from '@/components/dashboard/grafica-altas';
 import {
   MESES_LARGOS, ingresosAlDia, ocupacionEntre, ocupadasPorSesion,
   reservasPorDia, semanaDe, semanaISO,
+  ingresosPorDia,
 } from '@/lib/inicio/cifras';
 import { GraficaIngresos, formatoEuros, ladoIngresos } from '@/components/dashboard/ingresos-nuevo';
 import { cn, hoyEnEstudio } from '@/lib/utils';
@@ -138,6 +141,8 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
   const altaNueva = useAltaNuevaPropia().activo;
   const conPrimerosPasos = props.verPrimerosPasos && visible('onboarding');
   const shell = useShellNuevo();
+  const movil = usePanelMovil();
+  const adaptativo = useInicioAdaptativo();
 
   const kpis = visible('kpis') ? (
         <div data-resumen-kpis className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
@@ -174,6 +179,26 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
         </div>
   ) : null;
 
+  if (movil) {
+    // En el teléfono, la portada de Shopify, con lo de hoy. Lo que el Inicio adaptativo añade (la recomendación, lo que
+    // falta por configurar, las oportunidades) entra como guía.
+    const tuPlan = conPrimerosPasos && altaNueva === true ? <TuPlanTarjeta /> : null;
+    const portada = (
+      <InicioMovil
+        {...props} ocupacionHoy={ocupacionHoy} ocupacionSemana={ocupacionSemana} ingresosMes={alDia.actual} cobradoHoy={ingresosPorDia(recibos, hoy, 1)[0].valor}
+        guia={adaptativo === null ? null : adaptativo ? (
+          <InicioAdaptativo
+            soloGuia saludo={props.titulo} fecha={props.fecha} ahora={ahora} visible={visible} puedeIr={props.puedeIr} verPrimerosPasos={Boolean(conPrimerosPasos)}
+            gestionaClientas={props.gestionaClientas} sinVenir30d={props.sinVenir30d} avisos={null} verFinanzas={verFinanzas} centroDeControl={props.centroDeControl} tuPlan={tuPlan} masDetalle={null}
+          />
+        ) : (
+          <>{conPrimerosPasos && (altaNueva === true ? <EmpiezaTarjetas /> : altaNueva === false ? <PrimerosPasosTarjeta /> : null)}{tuPlan}</>
+        )}
+      />
+    );
+    // Con la guía de puesta en marcha a medias toca la misma pantalla que en el ordenador: los pasos que faltan.
+    return adaptativo === false && conPrimerosPasos ? <PuestaEnMarchaOPortada>{portada}</PuestaEnMarchaOPortada> : portada;
+  }
   if (shell) return <ResumenLimpio {...props} kpis={kpis} altaNueva={altaNueva} conPrimerosPasos={Boolean(conPrimerosPasos)} slug={slug} hoy={hoy} alDia={alDia} recibos={recibos} socios={socios} reservas={reservas} />;
 
   return (
@@ -560,4 +585,10 @@ function ResumenLimpio(props: ResumenNuevoProps & {
       {masDetalle}
     </div>
   );
+}
+
+function PuestaEnMarchaOPortada({ children }: { children: ReactNode }) {
+  const guia = useGuiaPasoAPaso();
+  if (guia.activo !== true || !guia.ruta || guia.ruta.terminada) return children;
+  return <PuestaEnMarchaMovil><InicioConfiguracion ruta={guia.ruta} saltar={guia.saltar} estado={guia.estado} bienvenida={false} /></PuestaEnMarchaMovil>;
 }

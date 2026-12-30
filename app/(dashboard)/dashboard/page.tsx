@@ -731,6 +731,41 @@ function Dashboard() {
     />
   );
 
+  // Pregunta cómo se ha cobrado, y eso es también la confirmación (2-oct-2026): antes un toque cobraba TODO lo pendiente del
+  // estudio —no solo los 5 que se ven— sin método, así que nada entraba en la caja ni en el desglose. Mismo botón que la ficha.
+  const botonCobrarTodos = (
+    <BotonCobrarConMetodo
+        sinEspecificar={false}
+        detalle={<>Todo lo pendiente del estudio: {cobrarTodos.n} {cobrarTodos.n === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(cobrarTodos.importe)}</span></>}
+        onCobrar={metodo => {
+          if (cobrandoTodos) return;
+          setCobrandoTodos(true);
+          return cobrarTodosPendientes(undefined, metodo)
+            .then(res => {
+              // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
+              if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
+              else showToast(res.error, { variant: 'error' });
+            })
+            .finally(() => setCobrandoTodos(false));
+        }}
+        className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/10 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        <Zap size={11} /> {cobrandoTodos ? 'Cobrando…' : 'Cobrar todos'}
+      </BotonCobrarConMetodo>
+  );
+  const botonCobrar = (r: (typeof pendientes)[number]) => (
+    <BotonCobrarConMetodo
+        detalle={<>{r.socio!.nombre} {r.socio!.apellidos} · <span className="font-semibold text-foreground">{r.importe} €</span></>}
+        onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+          if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
+          // La renovación completándose sola es un aviso, no un fallo: en verde.
+          else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });
+        })}
+        className={panelNuevo
+        ? 'zona-tactil rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted'
+        : 'text-[11px] font-bold px-3 py-1.5 rounded-lg bg-brand text-brand-foreground hover:brightness-95 transition-colors'}
+      />
+  );
   const pagosPendientes = verFinanzas && pendientes.length > 0 ? (
     // En la home nueva, con la forma de sus tarjetas; la de siempre no cambia.
     <div className={panelNuevo ? 'overflow-hidden rounded-t-card border border-border bg-card shadow-t-card' : 'bg-card rounded-xl border border-border'}>
@@ -744,30 +779,7 @@ function Dashboard() {
             {pendientesTotal}
           </span>
         </div>
-        {pendientes.length > 1 && cobrarTodos.n > 0 && (
-          // Pregunta cómo se ha cobrado, y eso es también la confirmación
-          // (2-oct-2026): antes un toque cobraba TODO lo pendiente del
-          // estudio —no solo los 5 que se ven— sin método, así que nada
-          // entraba en la caja ni en el desglose. Mismo botón que la ficha.
-          <BotonCobrarConMetodo
-            sinEspecificar={false}
-            detalle={<>Todo lo pendiente del estudio: {cobrarTodos.n} {cobrarTodos.n === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(cobrarTodos.importe)}</span></>}
-            onCobrar={metodo => {
-              if (cobrandoTodos) return;
-              setCobrandoTodos(true);
-              return cobrarTodosPendientes(undefined, metodo)
-                .then(res => {
-                  // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
-                  if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
-                  else showToast(res.error, { variant: 'error' });
-                })
-                .finally(() => setCobrandoTodos(false));
-            }}
-            className="flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-success/10 text-success hover:bg-success/10 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            <Zap size={11} /> {cobrandoTodos ? 'Cobrando…' : 'Cobrar todos'}
-          </BotonCobrarConMetodo>
-        )}
+        {pendientes.length > 1 && cobrarTodos.n > 0 && botonCobrarTodos}
       </div>
       <div className="divide-y divide-muted">
         {pendientes.map(r => (
@@ -789,17 +801,7 @@ function Dashboard() {
               <CifraPrivada inline className="text-[13px] font-bold text-foreground">
                 {r.importe} €
               </CifraPrivada>
-              <BotonCobrarConMetodo
-                detalle={<>{r.socio!.nombre} {r.socio!.apellidos} · <span className="font-semibold text-foreground">{r.importe} €</span></>}
-                onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
-                  if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
-                  // La renovación completándose sola es un aviso, no un fallo: en verde.
-                  else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });
-                })}
-                className={panelNuevo
-                ? 'zona-tactil rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted'
-                : 'text-[11px] font-bold px-3 py-1.5 rounded-lg bg-brand text-brand-foreground hover:brightness-95 transition-colors'}
-              />
+              {botonCobrar(r)}
             </div>
           </div>
         ))}

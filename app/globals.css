@@ -5,6 +5,7 @@
 @import "../brand/tailwind-theme.css";
 @import "../brand/legacy-bridge.css";
 @import "./estilos/panel-sistema.css";
+@import "./estilos/panel-movil.css";
 
 @custom-variant dark (&:is(.dark *));
 /* Un ordenador con poca pantalla de alto: los portátiles de 768 a 900 px (1366×768
@@ -2413,8 +2414,8 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-slot='page-header-actions'] [data-vivo-boton][data-mas] svg { width: 26px; height: 26px; }
 
   /* Una pantalla = una cosa: las cifras de arriba (Clientes, Equipo) se quedan para escritorio. */
-  .panel-app[data-shell-nuevo] [data-testid='cifras-clientas'],
-  .panel-app[data-shell-nuevo] [data-testid='cifras-equipo'],
+  .panel-app[data-shell-nuevo] [data-testid='cifras-clientas']:not(.mv *),
+  .panel-app[data-shell-nuevo] [data-testid='cifras-equipo']:not(.mv *),
   .panel-app[data-shell-nuevo] [data-cifras-movil] { display: none; }
 
   /* Configuración: listas agrupadas de filas grandes (icono · nombre · chevron), sin tarjetas ni descripciones; buscador en píldora. */

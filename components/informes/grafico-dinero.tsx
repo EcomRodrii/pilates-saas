@@ -12,6 +12,7 @@ import { formatEuro } from '@/lib/utils';
 import type { PuntoDelGrafico } from '@/lib/informes/dinero';
 import { etiquetaEuros, marcasDelEje, techoDelEje } from '@/lib/informes/eje-euros';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 
 const ALTO = 160;
@@ -44,7 +45,9 @@ export function GraficoDinero({ periodo, puntos, textoAnterior }: { periodo: Per
   const { ref, ancho: disponible } = useAncho();
   // Panel nuevo: las barras con el degradado del logo y el periodo anterior en magenta, como las gráficas de la home.
   const nueva = usePanelNuevo();
-  const paso = Math.max(PASO_MINIMO[periodo], (disponible - IZQ) / Math.max(1, puntos.length));
+  // En el teléfono cabe entero: las barras se estrechan en vez de deslizarse.
+  const movil = usePanelMovil();
+  const paso = Math.max(movil ? 6 : PASO_MINIMO[periodo], (disponible - IZQ) / Math.max(1, puntos.length));
   const barra = Math.min(40, Math.max(5, Math.round(paso * 0.62)));
   const ancho = IZQ + puntos.length * paso;
   const techo = techoDelEje(puntos.flatMap(p => [p.actual ?? 0, p.anterior ?? 0]), MARCAS);

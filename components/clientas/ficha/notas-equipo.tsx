@@ -11,6 +11,8 @@ import {
 } from '@/lib/clientas/notas';
 import { TarjetaFicha } from '@/components/clientas/piezas';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Boton, Chips, RenglonMas, Tarjeta, Vacio } from '@/components/movil/piezas';
 import type { NotaInterna, Rol } from '@/lib/types';
 
 // «Notas del equipo»: lo que el mostrador sabe de ella y no cabe en un campo
@@ -40,6 +42,7 @@ export function NotasDelEquipo({ socioId, notas, rol, autoras, hoyISO, ella = 'e
   hoyISO: string;
   onToast: MostrarToast;
 }) {
+  const movil = usePanelMovil();
   const { addNota, updateNota, deleteNota } = useStudio();
   const [texto, setTexto] = useState('');
   const [visibilidad, setVisibilidad] = useState<VisibilidadNota>('EQUIPO');
@@ -93,6 +96,65 @@ export function NotasDelEquipo({ socioId, notas, rol, autoras, hoyISO, ella = 'e
     // Si no se guarda, lo escrito sigue en el cuadro: no se pierde.
     if (await cambiar(nota, { texto: limpio }, 'Nota cambiada')) setEditando(null);
   }
+
+  const confirmacion = (
+      <ConfirmDialog
+        open={borrando !== null}
+        onOpenChange={o => { if (!o && !ocupada) setBorrando(null); }}
+        titulo="¿Borrar esta nota?"
+        descripcion="Deja de verla todo el equipo, y no se puede deshacer."
+        textoConfirmar={ocupada ? 'Borrando…' : 'Borrar'}
+        destructivo
+        onConfirm={() => { if (borrando) void borrar(borrando); }}
+      />
+  );
+
+  if (movil) return (
+    <section className="mv mv-notas" aria-label="Notas del equipo">
+      <h2>Notas del equipo</h2>
+      <textarea className="mv-control" rows={3} value={texto} onChange={e => setTexto(e.target.value.slice(0, 4000))} placeholder="Escribe una nota…" aria-label={`Nueva nota sobre ${ella}`} />
+      {texto.trim() && (
+        <>
+          <Chips etiqueta="Quién la lee" activo={visibilidad} alElegir={v => setVisibilidad(v as VisibilidadNota)} chips={(['EQUIPO', 'PRIVADA'] as const).map(v => ({ id: v, texto: textoVisibilidad(v, rol) }))} />
+          <Boton tono="negro" onClick={() => void guardar()} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+        </>
+      )}
+      <p className="mv-texto-largo mv-hueco-poco">Lesiones y salud, en su apartado Salud{visibilidad === 'EQUIPO' ? ': esto lo lee todo el equipo.' : '.'}</p>
+      {visibles.length === 0 ? <Vacio titulo="Sin notas">Nadie ha escrito nada sobre {ella} todavía.</Vacio> : (
+        <Tarjeta rayas>
+          {mostradas.map(nota => {
+            const editable = nota.tipo === 'NOTA' && puedeEditarNota(nota, rol, autoras.uid);
+            if (editando?.id === nota.id) return (
+              <div key={nota.id} className="mv-dentro mv-hueco">
+                <textarea className="mv-control" rows={3} autoFocus value={editando.texto} onChange={e => setEditando({ id: nota.id, texto: e.target.value.slice(0, 4000) })} aria-label="Editar la nota" />
+                <div className="mv-botones mv-hueco" data-par="">
+                  <Boton onClick={() => setEditando(null)}>Cancelar</Boton>
+                  <Boton tono="negro" onClick={() => void guardarEdicion()} disabled={ocupada === nota.id || !editando.texto.trim()}>{ocupada === nota.id ? 'Guardando…' : 'Guardar'}</Boton>
+                </div>
+              </div>
+            );
+            const paraEquipo = nota.visibilidad !== 'EQUIPO';
+            return (
+              <RenglonMas
+                key={nota.id} de="Nota" texto={<span className="mv-nota-entera">{nota.texto}</span>}
+                nota={[nota.fijada ? 'Fijada arriba' : null, nota.tipo === 'SISTEMA' ? 'Automática' : nombreAutora(nota.autorUid, autoras), fechaCorta(hoyEnEstudio(new Date(nota.creadoEn)), hoyISO), nota.editadaEn ? 'editada' : null, nota.visibilidad === 'PRIVADA' && nota.tipo === 'NOTA' ? 'privada' : null].filter(Boolean).join(' · ')}
+                acciones={[
+                  ...(editable ? [
+                    { texto: 'Editar', icono: Pencil, apagada: ocupada === nota.id, alElegir: () => setEditando({ id: nota.id, texto: nota.texto }) },
+                    { texto: nota.fijada ? 'Quitar de arriba' : 'Fijar arriba', icono: nota.fijada ? PinOff : Pin, apagada: ocupada === nota.id, alElegir: () => void cambiar(nota, { fijada: !nota.fijada }, nota.fijada ? 'Ya no está fijada' : 'Fijada arriba de su ficha') },
+                    { texto: paraEquipo ? 'Para todo el equipo' : 'Hacerla privada', icono: paraEquipo ? Users : Lock, apagada: ocupada === nota.id, alElegir: () => void cambiar(nota, { visibilidad: paraEquipo ? 'EQUIPO' : 'PRIVADA' }, paraEquipo ? 'Ahora la lee todo el equipo' : 'Ahora es privada') },
+                  ] : []),
+                  ...(puedeBorrarNota(nota, rol, autoras.uid) ? [{ texto: 'Borrar', icono: Trash2, peligro: true, apagada: ocupada === nota.id, alElegir: () => setBorrando(nota) }] : []),
+                ]}
+              />
+            );
+          })}
+        </Tarjeta>
+      )}
+      {visibles.length > MAX_VISIBLES && <Boton onClick={() => setTodas(v => !v)}>{todas ? 'Ver menos' : `Ver las ${visibles.length} notas`}</Boton>}
+      {confirmacion}
+    </section>
+  );
 
   return (
     <TarjetaFicha titulo="Notas del equipo" icono={<StickyNote size={16} />}>
@@ -219,15 +281,7 @@ export function NotasDelEquipo({ socioId, notas, rol, autoras, hoyISO, ella = 'e
           {todas ? 'Ver menos' : `Ver las ${visibles.length} notas`}
         </button>
       )}
-      <ConfirmDialog
-        open={borrando !== null}
-        onOpenChange={o => { if (!o && !ocupada) setBorrando(null); }}
-        titulo="¿Borrar esta nota?"
-        descripcion="Deja de verla todo el equipo, y no se puede deshacer."
-        textoConfirmar={ocupada ? 'Borrando…' : 'Borrar'}
-        destructivo
-        onConfirm={() => { if (borrando) void borrar(borrando); }}
-      />
+      {confirmacion}
     </TarjetaFicha>
   );
 }

@@ -72,6 +72,8 @@ export interface InicioAdaptativoProps {
   centroDeControl: ReactNode;
   tuPlan: ReactNode;
   masDetalle: ReactNode;
+  /** En el teléfono: solo lo que guía (recomendación, lo que falta, lo listo, oportunidades). La portada la pone `InicioMovil`. */
+  soloGuia?: boolean;
 }
 
 export function InicioAdaptativo(p: InicioAdaptativoProps) {
@@ -81,14 +83,17 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   const [compartir, setCompartir] = useState(false);
   const router = useRouter();
   // Los avisos y correos ya enviados apuntan a `/dashboard#decidir-…`: se llevan a la pantalla donde ahora se decide.
+  const { soloGuia = false } = p;
   useEffect(() => {
+    // En el teléfono la bandeja está en la misma pantalla: el ancla ya acierta.
+    if (soloGuia) return;
     const llevar = (ancla: string, peticion: string | null) => {
       const pantalla = pantallaDeAncla(ancla);
       if (pantalla) router.replace(`${pantalla}${peticion ? `?peticion=${encodeURIComponent(peticion)}` : ''}#${ancla}`);
     };
     llevar(window.location.hash.slice(1), new URLSearchParams(window.location.search).get('peticion'));
     return escucharAncla(llevar);
-  }, [router]);
+  }, [router, soloGuia]);
   const rol = useRol();
   // Aparcar una tarjeta es cosa de quien dirige el estudio (el servidor lo comprueba igual).
   const dirige = rol === 'PROPIETARIO' || rol === 'MANAGER';
@@ -168,9 +173,18 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8 pb-12 pt-1" data-testid="resumen-nuevo" data-inicio-adaptativo data-momento={momento ?? 'cargando'}>
+    <div className={cn('mx-auto flex w-full max-w-[880px] flex-col', soloGuia ? 'gap-5 empty:hidden' : 'gap-8 pb-12 pt-1')} data-testid={soloGuia ? undefined : 'resumen-nuevo'} data-inicio-adaptativo data-momento={momento ?? 'cargando'}>
       <style>{ESTILOS_ILUSTRACION}</style>
 
+      {soloGuia ? momento && (
+        <div className="flex flex-col gap-4 rounded-[26px] border border-border bg-card p-4">
+          {preparando && studio?.slug && <VistaDeTuApp oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={abierta} />}
+          {momento === 'en-marcha' || momento === 'abierta'
+            ? <FranjaCifras hoy={hoy} verFinanzas={p.verFinanzas} verClientes={p.gestionaClientas} estado={pastilla} />
+            : pastilla}
+          {principal}
+        </div>
+      ) : (<>
       {momento === 'en-marcha' || momento === 'abierta'
         ? <FranjaCifras hoy={hoy} verFinanzas={p.verFinanzas} verClientes={p.gestionaClientas} estado={pastilla} />
         : pastilla}
@@ -193,6 +207,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
         </div>
         <div className="w-full empty:hidden"><CompositorTenti /></div>
       </header>
+      </>)}
 
       {p.avisos}
 
@@ -204,7 +219,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
 
       {/* Mientras se prepara no hay datos de los que sacar oportunidades ni resumen: solo lo que falta. */}
       <div className="flex flex-col gap-4 empty:hidden">
-        {!preparando && p.visible('accion') && p.centroDeControl}
+        {!soloGuia && !preparando && p.visible('accion') && p.centroDeControl}
         <Contextuales titulo="Oportunidades para tu negocio" tarjetas={oportunidades} onAparcar={dirige ? aparcar : null} onCompartir={() => setCompartir(true)} />
       </div>
 

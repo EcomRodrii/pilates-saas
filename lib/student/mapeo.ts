@@ -90,7 +90,7 @@ const ESTADO_RESERVA: Record<string, EstadoReserva> = {
   NO_ASISTIO: 'no-asistida',
   LISTA_ESPERA: 'en-espera',
   // El backend tiene un sexto estado que el diseño no contempla. Se enseña como
-  // «en-espera» porque es lo que la alumna ve: todavía no tiene plaza.
+  // «en-espera» porque todavía no tiene plaza, y `porAprobar` dice que no está en la cola.
   PENDIENTE_APROBACION: 'en-espera',
 };
 
@@ -836,6 +836,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     claseId: r.sesionId,
     alumnaId: r.socioId,
     estado: estadoReservaDe(r.estado),
+    ...(r.estado === 'PENDIENTE_APROBACION' ? { porAprobar: true } : {}),
     ...(esSinComprobar(r.estado, r.asistenciaOrigen) ? { sinComprobar: true } : {}),
     creadaEn: r.creadoEn,
     // NO hay `pagadaCon` deducido. Lo que había era una suposición —«¿tiene bono activo HOY?»— que etiquetaba como

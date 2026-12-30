@@ -6,6 +6,10 @@ import { adquirirBloqueoScroll } from '@/lib/bloqueo-scroll';
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Los que están abiertos, en orden: con uno encima de otro (el menú de una clase sobre su ficha), el teclado es del de arriba.
+// Sin esto, un Escape los cerraba todos a la vez.
+const abiertos: symbol[] = [];
+
 // Mecánica de accesibilidad para diálogos hechos a mano (los que no pueden
 // usar components/ui/dialog — Base UI — porque necesitan su propio shell
 // visual: hoja pública con hex fijos, o modal del dashboard con bg-card).
@@ -70,6 +74,8 @@ export function useDialogA11y({
 
   useEffect(() => {
     if (!open) return;
+    const yo = Symbol('dialogo');
+    abiertos.push(yo);
     const sheet = sheetRef.current;
     // Si el contenido ya se autoenfocó a sí mismo (autoFocus), se respeta —
     // solo se mueve el foco cuando nada dentro del diálogo lo tiene todavía.
@@ -79,6 +85,7 @@ export function useDialogA11y({
     }
 
     function onKeyDown(e: KeyboardEvent) {
+      if (abiertos.at(-1) !== yo) return;
       if (e.key === 'Escape') {
         onCloseRef.current();
         return;
@@ -102,6 +109,7 @@ export function useDialogA11y({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      abiertos.splice(abiertos.indexOf(yo), 1);
       disparador?.focus();
     };
   }, [open, disparador]);

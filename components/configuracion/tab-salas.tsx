@@ -14,6 +14,7 @@ import type { Sala } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AlertTriangle, DoorOpen, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
 import type { MostrarToast } from '@/components/ui/toast';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 type SalaForm = {
   nombre: string;
@@ -58,6 +59,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
   const [modal, setModal] = useState<'nueva' | 'editar' | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState<SalaForm>(() => emptySalaForm(COLORES_SALA[0]));
+  const sinCambios = useSinCambios(form, modal === 'editar');
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   // Sala que la dueña intentó borrar pero tiene clases: no se puede borrar hasta
   // reasignarlas o eliminarlas (FK `sesiones.sala_id`, NO ACTION). Se lo decimos
@@ -440,6 +442,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
             <button
               className={cn(botonPrincipal, 'sm:flex-none')}
               onClick={() => guardar()}
+              data-sin-cambios={sinCambios}
               disabled={!canGuardar || guardando}
             >
               {guardando ? 'Guardando…' : modal === 'nueva' ? 'Crear sala' : 'Guardar cambios'}

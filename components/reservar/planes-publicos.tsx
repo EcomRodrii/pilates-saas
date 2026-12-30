@@ -110,7 +110,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                   {p.agotada ? <CuotaAgotada conEspera={p.conEspera} onAvisar={onAvisar ? () => onAvisar(p) : undefined} /> : (
                   <button type="button" onClick={() => onContratar(p)} disabled={cargandoId === p.id}
                     style={{
-                      height: 36, padding: '0 16px', borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca,
+                      minHeight: 44, padding: '0 16px', borderRadius: 'var(--reservar-radio-boton, 999px)', border: 0, background: marca, color: sobreMarca,
                       fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
                       opacity: cargandoId === p.id ? 0.7 : 1,
                     }}>

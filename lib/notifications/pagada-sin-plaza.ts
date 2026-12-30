@@ -13,6 +13,10 @@
 //    Desde el panel es indistinguible de quien se apuntó a la cola por gusto,
 //    y aquí hay dinero cobrado: el mostrador tiene que saberlo HOY.
 //  · 'cerrada'          — la clase pasó y nunca se liberó sitio (barrido diario).
+//  · 'sin-aprobar'      — quedó pendiente de aprobar y la clase empezó sin que nadie la aprobara.
+//  · 'oferta-caducada'  — se le ofreció la plaza que esperaba y no la aceptó a tiempo: sale de la lista.
+//    En estas dos el dinero no se devuelve ni se vuelve a cobrar solo (decisión del fundador, 30-dic-2026): lo resuelve el estudio a
+//    mano, y para eso tiene que enterarse.
 //  · 'ya-tenia-reserva' — la socia YA tenía plaza en esa clase (con su bono, o
 //    de otro pago): este pago no se ha usado para reservar. Hasta el 5-oct-2026
 //    salía como «confirmada» y no avisaba a nadie.
@@ -34,7 +38,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type SituacionPagadaSinPlaza =
-  | 'sin-reserva' | 'en-espera' | 'cerrada' | 'ya-tenia-reserva' | 'ya-en-espera' | 'ya-pendiente-aprobacion';
+  | 'sin-reserva' | 'en-espera' | 'cerrada' | 'sin-aprobar' | 'oferta-caducada' | 'ya-tenia-reserva' | 'ya-en-espera' | 'ya-pendiente-aprobacion';
 
 export const SITUACION_PAGADA_SIN_PLAZA: Record<SituacionPagadaSinPlaza, { texto: string; dedup: string; porPago: boolean }> = {
   'sin-reserva': {
@@ -48,9 +52,19 @@ export const SITUACION_PAGADA_SIN_PLAZA: Record<SituacionPagadaSinPlaza, { texto
     porPago: false,
   },
   cerrada: {
-    texto: ' y nunca llegó a liberarse sitio. Su pago sigue en su cuenta sin usar.',
+    texto: ' y la clase pasó sin que tuviera plaza. Su pago sigue en su cuenta sin usar.',
     dedup: 'espera-sin-plaza-cerrada',
     porPago: false,
+  },
+  'sin-aprobar': {
+    texto: ' y la clase empezó sin que se aprobara su reserva. Su crédito está intacto y el pago no se devuelve solo.',
+    dedup: 'reserva-pagada-sin-aprobar',
+    porPago: true,
+  },
+  'oferta-caducada': {
+    texto: ' y no aceptó a tiempo la plaza que se le ofreció: ya no está en la lista de espera. Su crédito está intacto y el pago no se devuelve solo.',
+    dedup: 'reserva-pagada-oferta-caducada',
+    porPago: true,
   },
   'ya-tenia-reserva': {
     texto: ' pero ya tenía plaza en esa clase: este pago no se ha usado para reservar y su crédito está intacto.',
@@ -58,7 +72,7 @@ export const SITUACION_PAGADA_SIN_PLAZA: Record<SituacionPagadaSinPlaza, { texto
     porPago: true,
   },
   'ya-en-espera': {
-    texto: ' pero ya estaba en la lista de espera de esa clase: este pago no le da plaza y su crédito está intacto. Si se libera sitio, entra con su lugar en la cola.',
+    texto: ' pero ya estaba en la lista de espera de esa clase: este pago no le da plaza y su crédito está intacto. Conserva su lugar en la cola.',
     dedup: 'reserva-pagada-ya-en-espera',
     porPago: true,
   },
@@ -99,9 +113,9 @@ export function dedupKeyPagadaSinPlaza(
 
 /**
  * A dónde lleva el aviso: a la ficha cuando lo que toca es devolver o dejar el pago
- * a su favor (la clase pasó, o ya tenía plaza). Si está en la cola o pendiente de
+ * a su favor (la clase pasó, se le pasó el plazo, o ya tenía plaza). Si está en la cola o pendiente de
  * aprobar, lo útil es el calendario de la clase: ahí se la ubica o se aprueba.
  */
 export function avisoLlevaALaFicha(situacion: SituacionPagadaSinPlaza): boolean {
-  return situacion === 'cerrada' || situacion === 'ya-tenia-reserva';
+  return situacion === 'cerrada' || situacion === 'sin-aprobar' || situacion === 'oferta-caducada' || situacion === 'ya-tenia-reserva';
 }

@@ -410,7 +410,11 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             nextjs-${{ runner.os }}-
 
+      # Next revisa los tipos dentro del build y con el montón por defecto de Node
+      # (~4 GB) se quedaba sin memoria a ratos. El runner tiene de sobra.
       - name: Build de producción
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run build
 
       # El artefacto NO incluye .next/cache (solo sirve para recompilar, y son

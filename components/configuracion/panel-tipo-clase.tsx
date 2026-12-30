@@ -37,6 +37,7 @@ import {
   areaCls, botonPrincipal, botonSecundario, campoCls, type FichaResumen,
 } from '@/components/configuracion/tipo-clase/piezas';
 import { VistaPrevia } from '@/components/configuracion/tipo-clase/vista-previa';
+import { useSinCambios } from '@/lib/panel/sin-cambios';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El formulario de un tipo de clase, con el diseño del «Agregar producto» de Shopify (2-dic-2026).
@@ -167,6 +168,8 @@ export function PanelTipoClase({
   // a partir de ahí, se corrigen en vivo. Un "Ponle un nombre" en rojo antes de
   // haber podido teclear la primera letra es ruido, no ayuda.
   const [intentado, setIntentado] = useState(false);
+  // La foto se toma al abrirse para editar.
+  const sinCambios = useSinCambios(form, modo === 'editar');
   const plataformasActivas = usePlataformasActivas();
   const refImagenes = useRef<HTMLDivElement>(null);
   const llevarAImagenes = () => refImagenes.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -234,7 +237,7 @@ export function PanelTipoClase({
               Crear y añadir otra
             </button>
           )}
-          <button className={cn(botonPrincipal, 'sm:flex-none', esNueva && 'col-span-2 sm:col-span-1')} onClick={() => intentarGuardar()} disabled={guardando}>
+          <button className={cn(botonPrincipal, 'sm:flex-none', esNueva && 'col-span-2 sm:col-span-1')} onClick={() => intentarGuardar()} disabled={guardando} data-sin-cambios={sinCambios}>
             {guardando ? 'Guardando…' : esNueva ? 'Crear tipo de clase' : 'Guardar cambios'}
           </button>
         </>
@@ -635,7 +638,7 @@ export function PanelTipoClase({
 
                 <CampoHeredado
                   label="¿Apruebas tú cada reserva?"
-                  ayuda="La reserva queda pendiente hasta que la aceptas o la rechazas desde el calendario."
+                  ayuda="La reserva queda pendiente hasta que la aceptas o la rechazas desde el calendario. De la lista de espera tampoco sube nadie solo: la plaza la das tú."
                   heredado={form.requiereAprobacion === 'hereda'}
                   onHeredar={() => setForm(f => ({ ...f, requiereAprobacion: 'hereda' }))}
                   onPersonalizar={() => setForm(f => ({ ...f, requiereAprobacion: studio?.requiereAprobacion ? 'si' : 'no' }))}
@@ -690,7 +693,7 @@ export function PanelTipoClase({
                 {form.permiteListaEspera !== 'no' && (
                   <CampoHeredado
                     label="¿Cuánto tiempo le das para aceptar una plaza libre?"
-                    ayuda="Cuando se libera un sitio, la primera de la cola tiene ese rato para confirmar antes de que pase a la siguiente."
+                    ayuda="Cuando se libera un sitio, la primera de la cola tiene ese rato para confirmar. Si no, pierde la plaza y su puesto."
                     heredado={form.listaEsperaPlazoAceptacionMinutos.trim() === ''}
                     onHeredar={() => setForm(f => ({ ...f, listaEsperaPlazoAceptacionMinutos: '' }))}
                     onPersonalizar={() =>

@@ -18,6 +18,8 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { FileText, Plus, Trash2, AlertTriangle, RotateCcw, ExternalLink, Loader2 } from 'lucide-react';
 import { listarDocumentosSocio, crearDocumentoSocio, borrarDocumentoSocio, abrirDocumentoSocio } from '@/lib/api-client';
 import { subirDocumentoSocioArchivo } from '@/lib/documentos-socio-storage';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Aviso, RenglonMas, Sello, Tarjeta, Vacio } from '@/components/movil/piezas';
 import type { RowDocumentosSocio } from '@/lib/db-types';
 
 const CATEGORIAS: { v: RowDocumentosSocio['categoria']; l: string }[] = [
@@ -55,6 +57,7 @@ function formVacio(): FormSubida {
 export function FichaDocumentos({ socioId, onToast }: { socioId: string; onToast: MostrarToast }) {
   const { studio } = useStudio();
   const uid = useId();
+  const movil = usePanelMovil();
 
   const [documentos, setDocumentos] = useState<RowDocumentosSocio[] | null>(null);
   const [error, setError] = useState(false);
@@ -138,6 +141,110 @@ export function FichaDocumentos({ socioId, onToast }: { socioId: string; onToast
     setABorrar(null);
   }
 
+  const dialogos = (
+    <>
+      <Dialog open={dialogOpen} onOpenChange={o => !subiendo && setDialogOpen(o)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Subir documento</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label htmlFor={`${uid}-titulo`} className={labelCls}>Título</label>
+              <input
+                id={`${uid}-titulo`}
+                className={inputCls}
+                value={f.titulo}
+                maxLength={200}
+                onChange={e => setF(p => ({ ...p, titulo: e.target.value }))}
+                placeholder="Ej: Contrato firmado 2026"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor={`${uid}-cat`} className={labelCls}>Categoría</label>
+                <select
+                  id={`${uid}-cat`}
+                  className={inputCls}
+                  value={f.categoria}
+                  onChange={e => setF(p => ({ ...p, categoria: e.target.value as RowDocumentosSocio['categoria'] }))}
+                >
+                  {CATEGORIAS.map(c => <option key={c.v} value={c.v}>{c.l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor={`${uid}-caduca`} className={labelCls}>Caduca el (opcional)</label>
+                <input
+                  id={`${uid}-caduca`}
+                  type="date"
+                  className={inputCls}
+                  value={f.caducaEn}
+                  onChange={e => setF(p => ({ ...p, caducaEn: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div>
+              <label htmlFor={`${uid}-archivo`} className={labelCls}>Archivo (PDF, PNG o JPG · máx. 10 MB)</label>
+              <input
+                id={`${uid}-archivo`}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                className={inputCls}
+                onChange={e => setF(p => ({ ...p, archivo: e.target.files?.[0] ?? null }))}
+              />
+            </div>
+            {errorSubida && <p className="text-xs font-medium text-destructive">{errorSubida}</p>}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button onClick={() => setDialogOpen(false)} disabled={subiendo} className="text-xs font-semibold px-4 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground disabled:opacity-40">
+              Cancelar
+            </button>
+            <button
+              disabled={!puedeGuardar}
+              onClick={guardar}
+              className="text-xs font-bold px-4 py-2 rounded-lg text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {subiendo ? 'Subiendo…' : 'Subir documento'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={aBorrar !== null}
+        onOpenChange={o => { if (!o) setABorrar(null); }}
+        titulo={aBorrar ? `¿Borrar "${aBorrar.titulo}"?` : ''}
+        descripcion="El cliente dejará de poder verlo o descargarlo en su portal."
+        textoConfirmar={borrando ? 'Borrando…' : 'Borrar'}
+        destructivo
+        onConfirm={() => void confirmarBorrado()}
+      />
+    </>
+  );
+
+  if (movil) return (
+    <Apartado titulo="Documentos" accion={{ texto: 'Subir', etiqueta: 'Subir documento', alPulsar: abrir }} nota="Plan, facturas, contratos u otros archivos compartidos con este cliente.">
+      {error ? <Aviso tono="amarillo" accion={{ texto: 'Reintentar', alPulsar: () => void cargar() }}><b>No se han podido cargar los documentos.</b></Aviso>
+        : documentos === null ? <p role="status" className="mv-texto-largo">Cargando…</p>
+        : (
+          <Tarjeta rayas>
+            {documentos.length === 0 ? <Vacio titulo="Todavía no hay documentos">Sube el primero: lo verá en su app.</Vacio> : documentos.map(d => {
+              const caducado = d.caduca_en ? new Date(d.caduca_en).getTime() < nowMs : false;
+              return (
+                <RenglonMas
+                  key={d.id} de={d.titulo} texto={<span className="mv-doc">{d.titulo}</span>} sello={<Sello tono={d.categoria === 'FACTURA' ? 'verde' : d.categoria === 'PLAN' ? 'azul' : undefined}>{CATEGORIA_LABEL.get(d.categoria)}</Sello>}
+                  nota={<>{fechaCorta(d.creado_en)}{d.caduca_en && <span className={caducado ? 'mv-mal' : undefined}> · {caducado ? 'Caducado' : 'Caduca'} {fechaCorta(d.caduca_en)}</span>}</>}
+                  acciones={[
+                    { texto: abriendoId === d.id ? 'Abriendo…' : 'Ver documento', icono: ExternalLink, apagada: abriendoId === d.id, alElegir: () => void ver(d) },
+                    { texto: 'Borrar documento', icono: Trash2, peligro: true, alElegir: () => setABorrar(d) },
+                  ]}
+                />
+              );
+            })}
+          </Tarjeta>
+        )}
+      {dialogos}
+    </Apartado>
+  );
+
   return (
     <div className="border border-border rounded-xl p-5">
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -219,80 +326,7 @@ export function FichaDocumentos({ socioId, onToast }: { socioId: string; onToast
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={o => !subiendo && setDialogOpen(o)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Subir documento</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <label htmlFor={`${uid}-titulo`} className={labelCls}>Título</label>
-              <input
-                id={`${uid}-titulo`}
-                className={inputCls}
-                value={f.titulo}
-                maxLength={200}
-                onChange={e => setF(p => ({ ...p, titulo: e.target.value }))}
-                placeholder="Ej: Contrato firmado 2026"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor={`${uid}-cat`} className={labelCls}>Categoría</label>
-                <select
-                  id={`${uid}-cat`}
-                  className={inputCls}
-                  value={f.categoria}
-                  onChange={e => setF(p => ({ ...p, categoria: e.target.value as RowDocumentosSocio['categoria'] }))}
-                >
-                  {CATEGORIAS.map(c => <option key={c.v} value={c.v}>{c.l}</option>)}
-                </select>
-              </div>
-              <div>
-                <label htmlFor={`${uid}-caduca`} className={labelCls}>Caduca el (opcional)</label>
-                <input
-                  id={`${uid}-caduca`}
-                  type="date"
-                  className={inputCls}
-                  value={f.caducaEn}
-                  onChange={e => setF(p => ({ ...p, caducaEn: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor={`${uid}-archivo`} className={labelCls}>Archivo (PDF, PNG o JPG · máx. 10 MB)</label>
-              <input
-                id={`${uid}-archivo`}
-                type="file"
-                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-                className={inputCls}
-                onChange={e => setF(p => ({ ...p, archivo: e.target.files?.[0] ?? null }))}
-              />
-            </div>
-            {errorSubida && <p className="text-xs font-medium text-destructive">{errorSubida}</p>}
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <button onClick={() => setDialogOpen(false)} disabled={subiendo} className="text-xs font-semibold px-4 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground disabled:opacity-40">
-              Cancelar
-            </button>
-            <button
-              disabled={!puedeGuardar}
-              onClick={guardar}
-              className="text-xs font-bold px-4 py-2 rounded-lg text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {subiendo ? 'Subiendo…' : 'Subir documento'}
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={aBorrar !== null}
-        onOpenChange={o => { if (!o) setABorrar(null); }}
-        titulo={aBorrar ? `¿Borrar "${aBorrar.titulo}"?` : ''}
-        descripcion="El cliente dejará de poder verlo o descargarlo en su portal."
-        textoConfirmar={borrando ? 'Borrando…' : 'Borrar'}
-        destructivo
-        onConfirm={() => void confirmarBorrado()}
-      />
+      {dialogos}
     </div>
   );
 }

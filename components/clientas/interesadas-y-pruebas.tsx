@@ -10,6 +10,8 @@ import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import { PantallaVacia } from '@/components/dashboard/vivo';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Boton, FilaConBoton, HojaAcciones, Mosaico, Seccion as SeccionMovil, Vacio, type Accion } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useStudio } from '@/lib/studio-context';
 import { useAuth } from '@/lib/auth-context';
 import { cn, hoyEnEstudio } from '@/lib/utils';
@@ -122,12 +124,14 @@ export function InteresadasYPruebas({
 
   const nada = !cargandoConsultas && !errorConsultas && consultas.length === 0 && interesadas.length === 0 && pruebas.length === 0;
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil();
   const aviso = avisoSinCargar(consultasSinCargar);
 
   return (
-    <div className="space-y-4">
+    <div className={movil ? undefined : 'space-y-4'}>
+      {movil && puedeGestionar && !nada && <div className="mv-botones mv-hueco"><Boton onClick={() => setApuntando(true)}><Plus size={18} aria-hidden />Apuntar interesada</Boton></div>}
       {conversion.length > 0 && (
-        <p className="text-[14px] text-foreground">
+        <p className={movil ? 'mv-texto-largo mv-hueco' : 'text-[14px] text-foreground'}>
           {conversion.map((c, i) => (
             <span key={c.mes}>
               {i === 0
@@ -147,7 +151,8 @@ export function InteresadasYPruebas({
       )}
 
       {/* Con el panel nuevo, el vacío que enseña (Bonsai A4): de dónde llegan y qué se hace con ellas. */}
-      {nada && panelNuevo && (
+      {nada && movil && <Vacio titulo="Que no se te escape ninguna interesada" accion={puedeGestionar && <Boton tono="negro" onClick={() => setApuntando(true)}>Apuntar mi primera interesada</Boton>}>Aquí aparece quien preguntó desde tu web, reservó su clase de prueba o te escribió, con su siguiente paso, hasta que la das de alta.</Vacio>}
+      {nada && panelNuevo && !movil && (
         <PantallaVacia
           imagen="clientes"
           tono="magenta"
@@ -217,13 +222,20 @@ export function InteresadasYPruebas({
                 canal={[ICONO_CANAL[c.canal], textoCanal]}
                 cuando={c.creadaEn && hoyISO ? haceCuanto(hoyEnEstudio(new Date(c.creadaEn)), hoyISO) : ''}
                 detalle={c.mensaje}
+                movil={{ wa, acciones: [
+                  ...(puedeGestionar ? [{ texto: 'Dar de alta', nota: 'Con lo que ya te dijo', icono: UserPlus, apagada: ocupada !== null, alElegir: () => onDarDeAlta(c) }] : []),
+                  ...(wa ? [{ texto: 'WhatsApp', icono: MessageCircle, href: wa, externo: true }] : []),
+                  ...(correo ? [{ texto: 'Responder por correo', icono: Mail, href: correo, externo: true }] : []),
+                  ...(tel ? [{ texto: 'Llamar', icono: Phone, href: `tel:${tel}`, externo: true }] : []),
+                  ...(puedeGestionar ? mas.filter(a => a.texto !== 'Responder por correo' && a.texto !== 'Llamar').map(({ texto, icono, onClick, peligro }) => ({ texto, icono: icono as LucideIcon, peligro, apagada: ocupada !== null, alElegir: onClick })) : []),
+                ] }}
               >
                 {ocupada === c.id && <span role="status" className="text-[12.5px] text-muted-foreground">Guardando…</span>}
                 {wa
-                  ? <Accion href={wa} externo icono={MessageCircle}>WhatsApp</Accion>
-                  : correo ? <Accion href={correo} icono={Mail}>Responder</Accion> : null}
+                  ? <BotonAccion href={wa} externo icono={MessageCircle}>WhatsApp</BotonAccion>
+                  : correo ? <BotonAccion href={correo} icono={Mail}>Responder</BotonAccion> : null}
                 {puedeGestionar && (
-                  <Accion onClick={() => onDarDeAlta(c)} icono={UserPlus} disabled={ocupada !== null}>Dar de alta</Accion>
+                  <BotonAccion onClick={() => onDarDeAlta(c)} icono={UserPlus} disabled={ocupada !== null}>Dar de alta</BotonAccion>
                 )}
                 {puedeGestionar && (
                   <MenuAcciones
@@ -244,9 +256,13 @@ export function InteresadasYPruebas({
                 avatar={{ id: s.avatar, apellidos: s.apellidos }}
                 canal={[Smartphone, 'Tiene ficha, sin venir ni comprar']}
                 cuando={r?.desde && hoyISO ? `desde ${fechaCorta(r.desde, hoyISO)}` : ''}
+                movil={{ wa, acciones: [
+                  { texto: 'Ver su ficha', icono: CalendarCheck, alElegir: () => onAbrirClienta(s.id) },
+                  ...(wa ? [{ texto: 'WhatsApp', icono: MessageCircle, href: wa, externo: true }] : []),
+                ] }}
               >
-                {wa && <Accion href={wa} externo icono={MessageCircle}>WhatsApp</Accion>}
-                <Accion onClick={() => onAbrirClienta(s.id)} icono={CalendarCheck}>Ver su ficha</Accion>
+                {wa && <BotonAccion href={wa} externo icono={MessageCircle}>WhatsApp</BotonAccion>}
+                <BotonAccion onClick={() => onAbrirClienta(s.id)} icono={CalendarCheck}>Ver su ficha</BotonAccion>
               </Fila>
             );
           })}
@@ -265,9 +281,13 @@ export function InteresadasYPruebas({
                 avatar={{ id: s.avatar, apellidos: s.apellidos }}
                 canal={[Sparkles, 'Clase de prueba']}
                 cuando={desde && hoyISO ? `el ${fechaCorta(desde, hoyISO)}` : ''}
+                movil={{ wa, acciones: [
+                  { texto: 'Ver su ficha', icono: CalendarCheck, alElegir: () => onAbrirClienta(s.id) },
+                  ...(wa ? [{ texto: 'WhatsApp', icono: MessageCircle, href: wa, externo: true }] : []),
+                ] }}
               >
-                {wa && <Accion href={wa} externo icono={MessageCircle}>WhatsApp</Accion>}
-                <Accion onClick={() => onAbrirClienta(s.id)} icono={CalendarCheck}>Ver su ficha</Accion>
+                {wa && <BotonAccion href={wa} externo icono={MessageCircle}>WhatsApp</BotonAccion>}
+                <BotonAccion onClick={() => onAbrirClienta(s.id)} icono={CalendarCheck}>Ver su ficha</BotonAccion>
               </Fila>
             );
           })}
@@ -286,9 +306,13 @@ export function InteresadasYPruebas({
                 avatar={{ id: s.avatar, apellidos: s.apellidos }}
                 canal={[Sparkles, 'Clase de prueba']}
                 cuando={desde && hoyISO ? `vino el ${fechaCorta(desde, hoyISO)}` : ''}
+                movil={{ wa, acciones: [
+                  { texto: 'Venderle un plan', icono: UserPlus, alElegir: () => onAbrirClienta(s.id) },
+                  ...(wa ? [{ texto: 'WhatsApp', icono: MessageCircle, href: wa, externo: true }] : []),
+                ] }}
               >
-                {wa && <Accion href={wa} externo icono={MessageCircle}>WhatsApp</Accion>}
-                <Accion onClick={() => onAbrirClienta(s.id)} icono={UserPlus}>Venderle un plan</Accion>
+                {wa && <BotonAccion href={wa} externo icono={MessageCircle}>WhatsApp</BotonAccion>}
+                <BotonAccion onClick={() => onAbrirClienta(s.id)} icono={UserPlus}>Venderle un plan</BotonAccion>
               </Fila>
             );
           })}
@@ -317,6 +341,8 @@ export function InteresadasYPruebas({
 }
 
 function Bloque({ titulo, cuantas, nota, accion, children }: { titulo: string; cuantas: number; nota: string; accion?: React.ReactNode; children: React.ReactNode }) {
+  const movil = usePanelMovil();
+  if (movil) return <section aria-label={titulo}><SeccionMovil titulo={titulo} n={cuantas} /><p className="mv-texto-largo">{nota}</p>{children}</section>;
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
       <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
@@ -331,7 +357,9 @@ function Bloque({ titulo, cuantas, nota, accion, children }: { titulo: string; c
   );
 }
 
-function Fila({ nombre, avatar, canal, cuando, detalle, children }: {
+function Fila({ nombre, avatar, canal, cuando, detalle, movil, children }: {
+  /** En el teléfono: la fila entera abre estas acciones; WhatsApp, además, a la vista. */
+  movil: { acciones: Accion[]; wa?: string | null };
   nombre: string;
   avatar?: { id?: string | null; apellidos?: string | null };
   canal: [LucideIcon, string];
@@ -341,6 +369,16 @@ function Fila({ nombre, avatar, canal, cuando, detalle, children }: {
 }) {
   const [Icono, textoCanal] = canal;
   const [abierto, setAbierto] = useState(false);
+  if (usePanelMovil()) return (
+    <>
+      <FilaConBoton
+        mosaico={<Mosaico nombre={nombre} />} titulo={nombre} datos={[textoCanal, cuando]} alPulsar={() => setAbierto(true)} lee={`Acciones de ${nombre}`}
+        abajo={detalle && <span className="mv-cita">«{detalle}»</span>}
+        derecha={movil.wa && <a href={movil.wa} target="_blank" rel="noopener noreferrer" className="mv-redondo mv-encima mv-gris-boton" aria-label={`WhatsApp a ${nombre}`}><MessageCircle size={21} aria-hidden /></a>}
+      />
+      <HojaAcciones abierta={abierto} titulo={nombre} sub={detalle || undefined} acciones={movil.acciones} alCerrar={() => setAbierto(false)} />
+    </>
+  );
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-5">
       <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -363,7 +401,7 @@ function Fila({ nombre, avatar, canal, cuando, detalle, children }: {
   );
 }
 
-function Accion({ children, icono: Icono, href, externo, onClick, disabled }: {
+function BotonAccion({ children, icono: Icono, href, externo, onClick, disabled }: {
   children: React.ReactNode; icono: LucideIcon; href?: string; externo?: boolean; onClick?: () => void; disabled?: boolean;
 }) {
   const cls = 'inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-[13px] font-medium text-foreground hover:bg-muted disabled:opacity-50 [@media(pointer:fine)]:min-h-9';

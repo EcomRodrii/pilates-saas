@@ -145,30 +145,21 @@ test.describe('Student PWA · avisos push en este dispositivo', () => {
     await expect(tarjeta(page)).toHaveAttribute('data-estado', 'granted-off');
   });
 
-  test('el navegador está suscrito pero el servidor NO lo tiene: se repara solo y dice «activado»', async ({ page }) => {
-    // El estado que antes se pintaba como activado sin serlo: permiso concedido,
-    // PushSubscription viva, fila borrada en el servidor.
+  test('el navegador está suscrito pero el servidor NO lo tiene: NO dice «activado» ni se apunta sola', async ({ page }) => {
+    // Que el navegador conserve una suscripción no es que ella la haya pedido con esta cuenta: se apunta al pulsar.
     await fingirNavegador(page, 'granted', { suscrita: true });
     const peticiones = await montarPreferencias(page);
     peticiones.registrada.valor = false;
     await page.goto(PREFS);
 
-    await expect(tarjeta(page)).toHaveAttribute('data-estado', 'granted-on', { timeout: 30_000 });
-    expect(peticiones.consultas.length).toBeGreaterThan(0);
-    const posts = peticiones.filter((p) => p.method === 'POST');
-    expect(posts.length).toBeGreaterThan(0); // contador: no es verdad «por no haber intentado nada»
-    expect((posts[0].body.subscription as { endpoint: string }).endpoint).toBe('https://push.e2e.test/inicial');
-  });
-
-  test('el navegador está suscrito, el servidor NO lo tiene y no se puede reparar: NO dice «activado»', async ({ page }) => {
-    await fingirNavegador(page, 'granted', { suscrita: true });
-    const peticiones = await montarPreferencias(page, 500);
-    peticiones.registrada.valor = false;
-    await page.goto(PREFS);
-
     await expect(tarjeta(page)).toHaveAttribute('data-estado', 'granted-off', { timeout: 30_000 });
-    expect(peticiones.filter((p) => p.method === 'POST').length).toBeGreaterThan(0);
     await expect(interruptor(page)).toHaveAttribute('aria-checked', 'false');
+    expect(peticiones.filter((p) => p.method === 'POST')).toHaveLength(0);
+
+    peticiones.registrada.valor = true; // a partir del alta, el servidor ya la tiene
+    await interruptor(page).click();
+    await expect(tarjeta(page)).toHaveAttribute('data-estado', 'granted-on');
+    expect(peticiones.filter((p) => p.method === 'POST')).toHaveLength(1);
   });
 
   test('permiso rechazado al pedirlo → sigue apagado y no se manda nada', async ({ page }) => {

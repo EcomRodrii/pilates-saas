@@ -3,7 +3,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
-import { Search, Download, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Aviso, Boton, Buscador, Chips, Cifra, Cifras, Fila, Hoja, Mosaico, Renglon, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { Search, Download, FileText, ChevronDown, ChevronRight, X, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { nifEmisorValido } from '@/lib/nif';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
@@ -49,6 +51,7 @@ export function PanelFacturas() {
   const [agrupador, setAgrupador] = useState<AgrupadorFact>('mes');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<string | null>(null);
+  const movil = usePanelMovil();
 
   // Abrir directamente una factura cuando se llega con ?ver=<id> (p.ej. desde el
   // botón "Ver factura" de Pagos, que antes no hacía nada).
@@ -206,9 +209,9 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
   };
   const p = PINTA[estado] ?? { txt: `AEAT: ${estado}`, cls: 'text-muted-foreground' };
   return (
-    <p className={`text-[11px] font-semibold mt-0.5 ${p.cls}`} title={csv ? `CSV: ${csv}` : undefined}>
+    <span className={`block text-[11px] font-semibold mt-0.5 ${p.cls}`} title={csv ? `CSV: ${csv}` : undefined}>
       {p.txt}
-    </p>
+    </span>
   );
 }
 
@@ -219,6 +222,112 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
   const faltaNif = !nifEmisorValido(studio?.nif);
 
   // ── render ────────────────────────────────────────────────────────────────────
+
+  if (movil) {
+    const nombreMes = MESES[Number(hoy.slice(5, 7)) - 1];
+    return (
+      <>
+        {emite && (
+          <div data-testid="facturado-mes" role="group" aria-label={`Facturado en ${nombreMes}`}>
+            <Cifras>
+              <Cifra que={`Facturado en ${nombreMes}`} cuanto={<CifraPrivada inline>{kpi(mes.facturado.total)} €</CifraPrivada>} />
+              <Cifra que="Base" cuanto={<CifraPrivada inline>{kpi(mes.facturado.base)} €</CifraPrivada>} />
+              {mes.facturado.porIva.map(l => <Cifra key={l.tipoIva} que={`IVA ${l.tipoIva} %`} cuanto={<CifraPrivada inline>{kpi(l.cuota)} €</CifraPrivada>} />)}
+              <Cifra que="Facturas" cuanto={mes.facturado.nFacturas} />
+            </Cifras>
+          </div>
+        )}
+        {emite && faltaNif && (
+          <Aviso tono="amarillo" accion={esPropietaria ? { texto: 'Poner mi NIF ahora', href: '/configuracion?tab=cobros#datos-fiscales' } : undefined}>
+            <b>No se está emitiendo ninguna factura.</b> Falta tu NIF, así que los cobros se registran pero se quedan sin factura. En cuanto lo pongas, las facturas se emiten solas al cobrar.
+          </Aviso>
+        )}
+        <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar por número, receptor o NIF" />
+        <Chips etiqueta="Agrupar" chips={[{ id: 'mes', texto: 'Por mes' }, { id: 'cliente', texto: 'Por cliente' }]} activo={agrupador} alElegir={id => { setAgrupador(id as typeof agrupador); setExpanded(new Set()); }} />
+        {grupos.length === 0 ? <Vacio titulo={busqueda ? 'Sin resultados' : 'Sin facturas'}>No se encontraron facturas.</Vacio> : grupos.map(grupo => {
+          const abierto = grupo === grupos[0] ? !expanded.has(grupo.key) : expanded.has(grupo.key);
+          return (
+            <section key={grupo.key} aria-label={grupo.label}>
+              <button type="button" className="mv-renglon mv-grupo-lista" aria-expanded={abierto} onClick={() => toggleGrupo(grupo.key)}>
+                <span data-centro><b>{grupo.label.charAt(0).toUpperCase() + grupo.label.slice(1)}</b><small>{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</small></span>
+                <span data-valor="fuerte"><CifraPrivada inline>{kpi(grupo.total)} €</CifraPrivada></span>
+                <ChevronDown size={20} data-flecha aria-hidden />
+              </button>
+              {abierto && (
+                <>
+                  {grupo.items.map(f => (
+                    <div key={f.id} data-testid="fila-factura-movil">
+                      <Fila
+                        alPulsar={() => setPreview(f.id)} aria-label={`Ver la factura ${f.numeroCompleto} de ${f.receptorNombre}`}
+                        mosaico={<Mosaico><FileText size={24} strokeWidth={1.7} /></Mosaico>} titulo={f.receptorNombre}
+                        datos={[f.numeroCompleto, fecha(f.fechaEmision), f.verifactuEstado && <EstadoAeat key="aeat" estado={f.verifactuEstado} csv={f.verifactuCsv} />]}
+                        derecha={<span className="mv-importe"><CifraPrivada inline>{kpi(f.total)} €</CifraPrivada></span>}
+                      />
+                    </div>
+                  ))}
+                  <button type="button" className="mv-enlace mv-hueco-abajo" onClick={() => exportarCSV(grupo.items)}>Exportar {agrupador === 'mes' ? 'este mes' : 'las de este cliente'} en CSV</button>
+                </>
+              )}
+            </section>
+          );
+        })}
+        {filtradas.length > 0 && (
+          <>
+            <Seccion titulo="Total" n={filtradas.length} />
+            <Tarjeta>
+              <Renglon texto="Base" valor={<CifraPrivada inline>{kpi(baseTotal)} €</CifraPrivada>} />
+              <Renglon texto="IVA" valor={<CifraPrivada inline>{kpi(ivaTotal)} €</CifraPrivada>} />
+              <Renglon texto="Total" fuerte valor={<CifraPrivada inline>{kpi(totalGeneral)} €</CifraPrivada>} />
+            </Tarjeta>
+            <Boton onClick={() => exportarCSV()}><Download size={18} aria-hidden />Exportar CSV</Boton>
+          </>
+        )}
+        {emite && (
+          <div className="mv-hueco">
+            <p className="mv-nota">{mes.facturado.nAnuladas > 0 && `${mes.facturado.nAnuladas} anulada${mes.facturado.nAnuladas === 1 ? '' : 's'} este mes, que no suman. `}
+              {mes.sinFactura.enEfectivo.n > 0 && <>{mes.sinFactura.enEfectivo.n} {mes.sinFactura.enEfectivo.n === 1 ? 'cobro' : 'cobros'} en efectivo sin factura (<CifraPrivada inline>{kpi(mes.sinFactura.enEfectivo.importe)} €</CifraPrivada>). </>}
+              {!faltaNif && fraseVerifactu({ nifEstudioValido: true, pendientesDeSellar: mes.sinFactura.pendientesDeSellar.n, conVerifactu })}</p>
+            {studio && !conVerifactu && <p data-testid="aviso-verifactu-apagado" className="mv-nota mv-hueco">{AVISO_VERIFACTU_APAGADO}</p>}
+          </div>
+        )}
+        <Hoja grande abierta={!!previewFactura} titulo={previewFactura?.numeroCompleto ?? 'Factura'} etiqueta={previewFactura ? `Factura ${previewFactura.numeroCompleto}` : 'Factura'} alCerrar={() => setPreview(null)}>
+          {previewFactura && (
+            <div className="mv-doc">
+              <p className="mv-grande"><strong>{kpi(previewFactura.total)} €</strong><span>{fecha(previewFactura.fechaEmision)}</span></p>
+              <div className="mv-botones">
+                <Boton tono="negro" onClick={() => descargarPDF(previewFactura, previewSocio)}><Download size={18} aria-hidden />Descargar PDF</Boton>
+              </div>
+              <Seccion titulo="Factura" />
+              <Tarjeta>
+                <Renglon texto={conceptoDeFactura(previewFactura)} />
+                <Renglon texto="Base imponible" valor={`${kpi(previewFactura.baseImponible)} €`} />
+                <Renglon texto={`IVA (${previewFactura.tipoIVA} %)`} valor={`${kpi(previewFactura.cuotaIVA)} €`} />
+                <Renglon texto="Total" fuerte valor={`${kpi(previewFactura.total)} €`} />
+              </Tarjeta>
+              <Tarjeta rayas>
+                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
+                <Renglon texto={emisorNombre} nota={[emisorNif, emisorDireccion].filter(Boolean).join(' · ') || 'Emisor'} />
+              </Tarjeta>
+              {previewFactura.verifactuHash && (
+                <Tarjeta dentro etiqueta="Veri*Factu">
+                  <div className="mv-junto">
+                    {urlCotejo(previewFactura) && <div className="mv-qr" dangerouslySetInnerHTML={{ __html: qrSvgMarkup(urlCotejo(previewFactura)!) }} />}
+                    <div>
+                      <b>Sistema de facturación verificable (Veri*Factu)</b>
+                      {urlCotejo(previewFactura) && <p><a className="mv-enlace" href={urlCotejo(previewFactura)!} target="_blank" rel="noopener noreferrer">Comprobar esta factura en la AEAT</a></p>}
+                      {!entornoProduccion && <p className="mv-nota">Entorno de PRUEBAS: pendiente de validación con la AEAT y asesor fiscal.</p>}
+                    </div>
+                  </div>
+                  <p className="mv-nota mv-hueco">Huella: {previewFactura.verifactuHash}</p>
+                </Tarjeta>
+              )}
+              <Boton onClick={() => exportarCSV([previewFactura])}><Download size={18} aria-hidden />Exportar en CSV</Boton>
+            </div>
+          )}
+        </Hoja>
+      </>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -292,7 +401,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[200px]">
+        <div data-pm-buscar className="relative min-w-[200px] flex-1">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
@@ -317,7 +426,6 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
           ))}
         </div>
       </div>
-
       {/* Table grouped */}
       <div className="bg-card rounded-xl border border-border overflow-hidden">
         {grupos.length === 0 ? (
@@ -331,12 +439,12 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 onClick={() => toggleGrupo(grupo.key)}
                 className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-muted transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   {isOpen ? <ChevronDown size={14} className="text-muted-foreground" /> : <ChevronRight size={14} className="text-muted-foreground" />}
                   <span className="text-sm font-bold text-foreground capitalize">{grupo.label}</span>
                   <span className="text-xs font-semibold text-muted-foreground">{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</span>
                 </div>
-                <div className="flex items-center gap-4" onClick={e => e.stopPropagation()}>
+                <div className="flex shrink-0 items-center gap-4 whitespace-nowrap" onClick={e => e.stopPropagation()}>
                   <button
                     onClick={() => exportarCSV(grupo.items)}
                     className="text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
@@ -478,10 +586,10 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               factura con Veri*Factu la ventana se veía cortada a mitad del QR y
               para descargar el PDF había que adivinar que había que bajar. */}
           <div
-            className="bg-card rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+            className="bg-card w-full flex flex-col shadow-2xl overflow-hidden rounded-2xl max-w-lg max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 flex items-start justify-between gap-4 px-8 pt-7 pb-5 border-b border-border">
+            <div className="shrink-0 flex items-start justify-between gap-4 border-b border-border px-8 pt-7 pb-5">
               <div className="min-w-0">
                 <p className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">Factura</p>
                 <p className="text-xl font-mono font-bold text-foreground mt-0.5 truncate">{previewFactura.numeroCompleto}</p>
@@ -489,15 +597,15 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
               <button
                 onClick={() => setPreview(null)}
                 aria-label="Cerrar vista previa"
-                className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors"
+                className="shrink-0 flex items-center justify-center rounded-lg hover:bg-muted text-muted-foreground transition-colors w-9 h-9"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-8 py-6">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-8 py-6">
 
-              <div className="grid grid-cols-2 gap-6 mb-8 text-sm">
+              <div className="grid text-sm grid-cols-2 gap-6 mb-8">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Emisor</p>
                   <p className="font-bold text-foreground">{emisorNombre}</p>
@@ -592,7 +700,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 Y UNA sola acción principal. Había dos botones de marca idénticos
                 pegados —«Descargar PDF» y «Cerrar»— que a un vistazo se leen como
                 la misma cosa; cerrar ya está en la X de la cabecera y en el fondo. */}
-            <div className="shrink-0 flex gap-3 px-8 py-5 border-t border-border bg-card">
+            <div className="shrink-0 flex gap-3 border-t border-border bg-card px-8 py-5">
               <button
                 onClick={() => exportarCSV([previewFactura])}
                 className="flex items-center justify-center gap-2 px-4 h-11 rounded-xl border border-border text-sm font-semibold text-muted-foreground hover:bg-muted transition-colors"

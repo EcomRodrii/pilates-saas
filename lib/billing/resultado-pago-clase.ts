@@ -32,7 +32,7 @@ export type DestinoPagoClase =
 /** Tras cuántos intentos fallidos (el webhook + el barrido) se da por perdido y se compensa con ERROR. */
 export const MAX_INTENTOS_RESERVA = 3;
 
-/** La prioridad en la cola solo la tiene quien pagó poco después de comprobar la plaza (pregunta 7 del diseño). */
+/** Al entrar en la espera pagando, la prioridad solo la tiene quien pagó poco después de comprobar la plaza (pregunta 7 del diseño). */
 export const MINUTOS_PRIORIDAD = 20;
 
 export function destinoDelPago(r: ReservaTrasPago, p: {
@@ -71,7 +71,11 @@ export function destinoDelPago(r: ReservaTrasPago, p: {
   }
 }
 
-/** ¿Va con prioridad en la cola? Solo en espera, y si pagó como mucho `MINUTOS_PRIORIDAD` después de comprobar la plaza. */
+/**
+ * ¿Va con prioridad en la cola? Solo en espera, y si pagó como mucho `MINUTOS_PRIORIDAD` después de comprobar la plaza.
+ * La que quedó pendiente de aprobar no la lleva aquí: si se aprueba con la clase llena, la propia cola la pone delante por la
+ * hora de su pago (migr 20261230093300).
+ */
 export function conPrioridadEnLaCola(motivo: MotivoCompensacion, plazaComprobadaEn: string | null, pagadoEn: string | null): boolean {
   if (motivo !== 'EN_ESPERA' || !plazaComprobadaEn || !pagadoEn) return false;
   const delta = new Date(pagadoEn).getTime() - new Date(plazaComprobadaEn).getTime();

@@ -9,3 +9,12 @@ const PILOTO_METODO_DE_PAGO = new Set([
 export function esPilotoMetodoDePago(studioId: string | null | undefined): boolean {
   return !!studioId && PILOTO_METODO_DE_PAGO.has(studioId);
 }
+
+const PILOTO_PANEL_MOVIL = new Set([
+  'studio-1',
+]);
+
+/** En el teléfono, las pantallas del panel con la forma de la app de Shopify (`app/estilos/panel-movil.css`). */
+export function esPilotoPanelMovil(studioId: string | null | undefined): boolean {
+  return !!studioId && PILOTO_PANEL_MOVIL.has(studioId);
+}
