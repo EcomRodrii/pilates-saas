@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { mapSolicitudDerechos, validarCierreSolicitud } from '@/lib/socios/solicitudes-derechos';
+import { esConstancia } from '@/lib/socios/purga-constancia-supresion';
 
 // Solicitudes de derechos RGPD, lado ESTUDIO (responsable del tratamiento).
 //   GET ?socioId=  → las de esa socia + si se ha opuesto al perfilado (ficha).
@@ -92,6 +93,16 @@ export async function PATCH(req: NextRequest) {
 
   const cierre = validarCierreSolicitud(body, solicitud, !!socia?.borrado_en);
   if (!cierre.ok) return NextResponse.json({ error: cierre.error }, { status: cierre.status });
+
+  // Una supresión con su constancia de envíos sin borrar no está atendida.
+  if (cierre.estado === 'resuelta' && solicitud.tipo === 'supresion') {
+    const { data: supresion, error: eSupresion } = await admin.from('supresiones').select('terceros_pendientes')
+      .eq('studio_id', sesion.studioId).eq('socio_id', solicitud.socioId).maybeSingle();
+    if (eSupresion) return errorInterno('socios/solicitudes-derechos:PATCH:supresion', eSupresion);
+    if (Array.isArray(supresion?.terceros_pendientes) && (supresion.terceros_pendientes as { tercero?: unknown }[]).some(esConstancia)) {
+      return NextResponse.json({ error: 'Su supresión no ha terminado: se está reintentando. Vuelve a cerrarla más tarde.' }, { status: 409 });
+    }
+  }
 
   // Compare-and-set sobre `estado = 'pendiente'`: si otra persona la cerró a la
   // vez, no se pisa su decisión.

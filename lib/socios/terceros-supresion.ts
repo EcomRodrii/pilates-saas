@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 // `foto_avatar`: la foto de una persona del EQUIPO en el bucket público `avatars` (`app/api/equipo/eliminar`).
-export type TerceroSupresion = 'stripe_customer' | 'cuenta_acceso' | 'foto_avatar';
+export type TerceroSupresion = 'stripe_customer' | 'cuenta_acceso' | 'foto_avatar' | 'constancia_envios';
 
 export interface TerceroPendiente {
   tercero: TerceroSupresion;
@@ -76,7 +76,8 @@ export function cuentaYaNoExiste(e: unknown): boolean {
 export function avisoPendientes(pendientes: readonly Pick<TerceroPendiente, 'tercero'>[]): string | null {
   if (pendientes.length === 0) return null;
   const partes = new Set(pendientes.map(p =>
-    p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe' : 'su cuenta de acceso'));
+    p.tercero === 'stripe_customer' ? 'su ficha de cliente en Stripe'
+      : p.tercero === 'constancia_envios' ? 'el registro de sus envíos' : 'su cuenta de acceso'));
   return `Los datos del cliente se han borrado del estudio, pero ${[...partes].join(' y ')} `
     + 'no se ha podido borrar todavía. Queda registrado para completarlo; si persiste, escríbenos a soporte.';
 }
