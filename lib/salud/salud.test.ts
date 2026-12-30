@@ -48,7 +48,7 @@ function adminFalso(porTabla: Record<string, { count: number | null; error: { me
   const encadenable = (tabla: string) => {
     const r = respuesta(tabla);
     const self: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) self[m] = () => self;
+    for (const m of ['select', 'eq', 'in', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) self[m] = () => self;
     // `then` lo hace awaitable: es lo que consume `contar`.
     self.then = (res: (v: typeof r) => unknown) => Promise.resolve(r).then(res);
     return self;
@@ -106,7 +106,7 @@ test('cada comprobación explica su impacto en lenguaje de negocio', () => {
 function adminQueGraba(resultado: { count: number | null; error: { message: string } | null }) {
   const llamadas: Array<[string, ...unknown[]]> = [];
   const self: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) {
+  for (const m of ['select', 'eq', 'in', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) {
     self[m] = (...args: unknown[]) => { llamadas.push([m, ...args]); return self; };
   }
   self.then = (res: (v: typeof resultado) => unknown) => Promise.resolve(resultado).then(res);

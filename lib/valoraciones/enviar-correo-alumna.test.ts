@@ -30,6 +30,13 @@ function deps(over: Partial<DepsCorreoValoracion> = {}) {
     solicitudDeCombinacion: async () => ({ estado: 'PENDIENTE', canal: 'CORREO' }),
     reclamarEnvioCorreo: async () => { log.reclamos++; return true; },
     liberarEnvioCorreo: async () => { log.liberados++; },
+    sociasOpuestas: async () => new Set<string>(),
+    leerEnvio: async () => null,
+    anotarEnvio: async (_a, _c, t) => t,
+    abrirEnvio: async () => ({ tipo: 'valoracion-sin-confirmar' as const, marca: 'm' }),
+    cerrarNoEnviada: async () => true,
+    purgarEnvios: async () => {},
+    situacionEnvioCorreo: async () => 'no_toca' as const,
     enviar: async p => { log.enviados.push(p.to); return { ok: true }; },
     ...over,
   };
@@ -42,11 +49,12 @@ const tablasOk = (extra: Record<string, Res> = {}) => ({
   ...extra,
 });
 const alumna = { socio_id: 's1', solicitudId: 'sol-1' };
+const tanda = '2026-12-20T12:00:00.000Z';
 
 test('envía una vez y reclama antes de enviar', async () => {
   const { admin, filtros } = adminFalso(tablasOk());
   const { d, log } = deps();
-  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, d), true);
+  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, d), 1);
   assert.deepEqual(log.enviados, ['ana@example.test']);
   assert.equal(log.reclamos, 1);
   assert.ok(filtros.socios.includes('is:borrado_en:null'), 'solo fichas no borradas');
@@ -56,12 +64,12 @@ test('envía una vez y reclama antes de enviar', async () => {
 test('lectura de la ficha fallida: lanza SIN consumir el reclamo (el reintento sí podrá enviar)', async () => {
   const { admin } = adminFalso(tablasOk({ socios: { data: null, error: { message: 'timeout' } } }));
   const { d, log } = deps();
-  await assert.rejects(enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, d), /socios: timeout/);
+  await assert.rejects(enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, d), /socios: timeout/);
   assert.equal(log.reclamos, 0);
   assert.equal(log.enviados.length, 0);
   // Reintento con la lectura ya sana: envía.
   const sano = adminFalso(tablasOk());
-  assert.equal(await enviarCorreoValoracionAlumna(sano.admin, { studioId: 'st', clase, alumna, datos }, d), true);
+  assert.equal(await enviarCorreoValoracionAlumna(sano.admin, { studioId: 'st', clase, alumna, datos, tanda }, d), 1);
   assert.equal(log.enviados.length, 1);
 });
 
@@ -69,7 +77,7 @@ test('ficha borrada o sin email: no envía ni consume el reclamo', async () => {
   for (const socios of [OK(null), OK({ nombre: 'Ana', apellidos: null, email: null })]) {
     const { admin } = adminFalso(tablasOk({ socios }));
     const { d, log } = deps();
-    assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, d), false);
+    assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, d), 0);
     assert.equal(log.reclamos, 0);
     assert.equal(log.enviados.length, 0);
   }
@@ -78,33 +86,36 @@ test('ficha borrada o sin email: no envía ni consume el reclamo', async () => {
 test('reclamo ya tomado (envío previo o carrera): no vuelve a enviar', async () => {
   const { admin } = adminFalso(tablasOk());
   const { d, log } = deps({ reclamarEnvioCorreo: async () => false });
-  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, d), false);
+  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, d), 0);
   assert.equal(log.enviados.length, 0);
 });
 
 test('solicitud ya valorada/descartada o correo apagado: no envía ni relee ni reclama', async () => {
   const { admin } = adminFalso(tablasOk());
   const a = deps({ solicitudDeCombinacion: async () => ({ estado: 'VALORADA', canal: 'CORREO' }) });
-  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, a.d), false);
+  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, a.d), 0);
   const apagado = adminFalso(tablasOk({ studios: OK({ pedir_valoracion_por_email: false, app_pide_valoracion: true }) }));
   const b = deps();
-  assert.equal(await enviarCorreoValoracionAlumna(apagado.admin, { studioId: 'st', clase, alumna, datos }, b.d), false);
+  assert.equal(await enviarCorreoValoracionAlumna(apagado.admin, { studioId: 'st', clase, alumna, datos, tanda }, b.d), 0);
   assert.equal(a.log.reclamos + b.log.reclamos + a.log.enviados.length + b.log.enviados.length, 0);
 });
 
-test('fallo del proveedor: libera el reclamo y lanza; si Resend no está configurado, no reintenta', async () => {
+test('fallo del proveedor: libera solo si consta el rechazo, y lanza; si Resend no está configurado, no reintenta', async () => {
   const { admin } = adminFalso(tablasOk());
-  const f = deps({ enviar: async () => ({ error: 'boom' }) as never });
-  await assert.rejects(enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, f.d), /boom/);
+  const incierto = deps({ enviar: async () => ({ error: 'boom' }) as never });
+  await assert.rejects(enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, incierto.d), /boom/);
+  assert.equal(incierto.log.liberados, 0, 'sin saber si salió, el reclamo se queda');
+  const f = deps({ enviar: async () => ({ error: 'boom', rechazado: true }) as never });
+  await assert.rejects(enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, f.d), /boom/);
   assert.equal(f.log.liberados, 1);
   const s = deps({ enviar: async () => ({ skipped: true }) as never });
-  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos }, s.d), false);
+  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna, datos, tanda }, s.d), 0);
   assert.equal(s.log.liberados, 0);
 });
 
 test('sin solicitudId (migración sin aplicar): envía sin reclamar', async () => {
   const { admin } = adminFalso(tablasOk());
   const { d, log } = deps();
-  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna: { socio_id: 's1' }, datos }, d), true);
+  assert.equal(await enviarCorreoValoracionAlumna(admin, { studioId: 'st', clase, alumna: { socio_id: 's1' }, datos, tanda: new Date().toISOString() }, d), 1);
   assert.equal(log.reclamos, 0);
 });

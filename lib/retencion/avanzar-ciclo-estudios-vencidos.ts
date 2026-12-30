@@ -21,6 +21,7 @@ import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
+import { purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import { emailDeLaPropietaria } from '@/lib/notifications/recipients';
 import { enviarAvisoEstudioVencido, enviarConfirmacionBorrado } from '@/lib/emails/estudio-vencido-server';
 import { borrarCopiasDelEstudio } from '@/lib/backups/purga-r2';
@@ -255,7 +256,17 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
       // Copias en R2 antes que sus filas. Si no consta que no queda nada, lanza:
       // no se borran filas ni se anota la purga, y la pasada siguiente reintenta.
       const r2 = await borrarCopiasDelEstudio(admin, s.id);
+      // La constancia de envíos de valoración no lleva estudio: se borra por sus clientas, antes de que dejen de estar.
+      const socias = await fetchAllRows<{ id: string }>(s.id, 'socios', (desde, hasta) =>
+        admin.from('socios').select('id').eq('studio_id', s.id).order('id').range(desde, hasta));
+      // Sin la lista completa no se purga el estudio: se reintenta en la pasada siguiente.
+      if (socias.error) throw new Error(socias.error.message);
+      await purgarEnviosDeSocias(admin, socias.data.map(f => f.id));
       const hecho = await purgaEnBd(admin, s.id, true);
+      // Otra vez: un envío que estuviera en marcha pudo anotar su fila entre la purga y la anonimización.
+      await purgarEnviosDeSocias(admin, socias.data.map(f => f.id)).catch(e => Sentry.captureException(e, {
+        tags: { area: 'rgpd', tipo: 'purga-constancia-envios' },
+      }));
       // La confirmación por correo (contrato de encargo): best-effort y a la
       // vista en `resumen`; el borrado ya está hecho y no se deshace si falla.
       const to = s.owner_auth_user_id ? await emailDeLaPropietaria(admin, s.owner_auth_user_id, s.email).catch(() => null) : null;

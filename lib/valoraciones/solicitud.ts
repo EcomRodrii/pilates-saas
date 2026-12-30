@@ -57,17 +57,36 @@ export async function reclamarPeticion(admin: Admin, p: Combinacion & { sesionId
   return { ganada: true, solicitud: aSolicitud(data[0]) };
 }
 
+/** Resend recuerda una clave de idempotencia 24 h: pasado esto, repetir ya no está protegido. */
+export const VENTANA_REENVIO_MS = 23 * 3600_000;
+
 /**
- * Reclama el ENVÍO del correo de esa petición, una sola vez y solo si sigue pendiente y la distribuye el correo
- * (la ganadora creada por el barrido). Se llama justo antes de enviar: si ya se valoró, se descartó o ya se envió,
- * devuelve `false` y no se contacta a nadie.
+ * Reclama el ENVÍO del correo de esa petición, solo si sigue pendiente y la distribuye el correo. Se llama justo antes;
+ * `true` = esta llamada se lo quedó.
  */
-export async function reclamarEnvioCorreo(admin: Admin, solicitudId: string): Promise<boolean> {
+export async function reclamarEnvioCorreo(admin: Admin, solicitudId: string, tanda: string = new Date().toISOString()): Promise<boolean> {
   const { data, error } = await admin.from('valoraciones_solicitudes')
-    .update({ correo_enviado_en: new Date().toISOString() })
+    .update({ correo_enviado_en: tanda })
     .eq('id', solicitudId).eq('estado', 'PENDIENTE').eq('canal', 'CORREO').is('correo_enviado_en', null).select('id');
   if (error) throw new Error(error.message);
   return !!data && data.length > 0;
+}
+
+/**
+ * Por qué no se pudo reclamar:
+ *  · `retomada`: lo reclamó ESTA tanda y no llegó a confirmar; se repite con la misma clave, dentro de la ventana.
+ *  · `incierta`: reclamado y sin poder saber si salió (otra tanda, o fuera de la ventana). No se envía: se concilia.
+ *  · `no_toca`: ya valorada, descartada o de la app.
+ */
+export async function situacionEnvioCorreo(admin: Admin, solicitudId: string, tanda: string): Promise<'retomada' | 'incierta' | 'no_toca'> {
+  const pendiente = () => admin.from('valoraciones_solicitudes')
+    .select('id').eq('id', solicitudId).eq('estado', 'PENDIENTE').eq('canal', 'CORREO');
+  const viva = await pendiente();
+  if (viva.error) throw new Error(viva.error.message);
+  if (!viva.data?.length) return 'no_toca';
+  const mia = await pendiente().eq('correo_enviado_en', tanda);
+  if (mia.error) throw new Error(mia.error.message);
+  return mia.data?.length && Date.now() - Date.parse(tanda) < VENTANA_REENVIO_MS ? 'retomada' : 'incierta';
 }
 
 /** Si el envío falló de verdad (y se va a reintentar), se libera para que el reintento pueda enviar. */
