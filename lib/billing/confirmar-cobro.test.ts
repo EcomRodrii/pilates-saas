@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   aplicarEfectosCobro, cerrarCobroOffSession, desdeReintentoFactura, confirmarCobro, confirmarCobroExitoso,
-  type DependenciasEfectos, type ParamsConfirmarCobro,
+  reintentarFacturasPendientesDeSellar, type DependenciasEfectos, type ParamsConfirmarCobro,
 } from './confirmar-cobro.ts';
 import { ESPERA_A_UN_COBRO_OFF_SESSION, type OrigenCobro } from './cobro-confirmado-reglas.ts';
 
@@ -241,6 +241,30 @@ test('a mano sobre un recibo que el cliente ya pagó online: NO se escribe en la
     assert.deepEqual(orden, [], `cerrado por ${conciliadoPor}: el dinero no pasó por el cajón`);
     assert.deepEqual(caja, []);
   }
+});
+
+test('a mano con fecha anterior: ese día en fecha_cobro, registrado ahora, y nada en la caja de hoy', async () => {
+  const { admin, updates } = fakeAdmin({ trasCas: GANA });
+  const { orden, deps } = efectos();
+  const r = await confirmarCobro(admin, {
+    ...BASE, origen: 'manual', metodo: 'EFECTIVO', paymentIntentId: null, avisarSocia: false,
+    facturaId: 'fac-manual-rec-1', fechaCobro: '2026-01-15',
+  }, deps);
+  assert.equal(r.ok && r.transicion, 'aplicada');
+  const cas = updates.find(u => u.fila.estado === 'COBRADO')!;
+  assert.equal(cas.fila.fecha_cobro, '2026-01-15');
+  assert.notEqual(String(cas.fila.conciliado_en).slice(0, 10), '2026-01-15', 'conciliado_en es cuándo se registró');
+  assert.ok(!orden.includes('caja'), orden.join(','));
+});
+
+test('a mano sobre un cobro fechado otro día: no se repara el apunte en la caja de hoy', async () => {
+  const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: null, conciliado_por: 'manual', fecha_cobro: '2026-01-15' } });
+  const { orden, deps } = efectos();
+  const r = await confirmarCobro(admin, {
+    ...BASE, origen: 'manual', metodo: 'EFECTIVO', paymentIntentId: null, avisarSocia: false, facturaId: 'fac-manual-rec-1',
+  }, deps);
+  assert.equal(r.ok && r.transicion, 'ya_estaba');
+  assert.deepEqual(orden, []);
 });
 
 test('DEVUELTO con el mismo cargo: no se resucita ni se repiten efectos', async () => {
@@ -678,4 +702,15 @@ test('SumUp que vuelve a llegar con el mismo cargo: ya estaba, sin repetir nada'
   const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: null, sumup_transaction_id: SUMUP.cargoSumup } });
   const r = await confirmarCobro(admin, SUMUP, efectos().deps);
   assert.equal(r.ok && r.transicion, 'ya_estaba');
+});
+
+test('el reintento de facturas alcanza un cobro fechado atrás pero registrado dentro de la ventana', async () => {
+  const filtros: string[] = [];
+  const b = {
+    select: () => b, eq: () => b, order: () => b,
+    or: (e: string) => { filtros.push(e); return b; },
+    limit: () => Promise.resolve({ data: [], error: null }),
+  };
+  await reintentarFacturasPendientesDeSellar({ from: () => b } as never, 72);
+  assert.match(filtros[0], /^fecha_cobro\.gte\.(\d{4}-\d{2}-\d{2}),conciliado_en\.gte\.\1$/);
 });
