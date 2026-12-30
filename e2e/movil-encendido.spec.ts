@@ -104,6 +104,44 @@ async function tarifas(page: Page) {
   return { altas, cambios };
 }
 
+test('con lo recordado de antes, al estrechar la ventana se pregunta y sale la forma nueva', async ({ page }) => {
+  await montarPanel(page);
+  await cacheVieja(page);
+  await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill(json({ ...interruptoresDe(STUDIO_ID, {}), panelMovil: true })));
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto('/clientas');
+  await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('esqueleto-movil')).toHaveCount(0);
+});
+
+for (const [caso, respuesta] of [
+  ['un 401', { status: 401, contentType: 'application/json', body: '{"error":"No autorizado"}' }],
+  ['un JSON roto', { status: 200, contentType: 'application/json', body: '{"panelMovil": tr' }],
+] as const) {
+  test(`apagado por el servidor, ${caso} al volver a preguntar no lo enciende`, async ({ page }) => {
+    await abrir(page, 'PROPIETARIO', '/clientas', false);
+    // Recordado hace mucho: se pinta con ello y se vuelve a preguntar.
+    await page.addInitScript((k) => localStorage.setItem(k, JSON.stringify({ d: { panelNuevo: true, shellNuevo: true, panelMovil: false }, t: 0 })), CLAVE);
+    await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill(respuesta));
+    const contestado = page.waitForResponse((r) => new URL(r.url()).pathname === INTERRUPTORES);
+    await page.goto('/clientas');
+    await contestado;
+    await expect(antiguo(page)).toContainText('Clientes', { timeout: 60_000 });
+    await page.evaluate(() => new Promise((s) => setTimeout(s, 500)));
+    await expect(panel(page)).toHaveCount(0);
+    expect(await page.evaluate((k) => localStorage.getItem(k), CLAVE)).toContain('"panelMovil":false');
+  });
+}
+
+test('con un JSON roto y nada recordado, sale la forma nueva', async ({ page }) => {
+  await abrir(page, 'PROPIETARIO', '/clientas', false);
+  await page.route((u) => u.pathname === INTERRUPTORES, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"panelMovil": tr' }));
+  await page.goto('/clientas');
+  await expect(panel(page)).toBeVisible({ timeout: 60_000 });
+});
+
 test('Membresías: un alta se guarda desde el teléfono y sale en la lista', async ({ page }) => {
   await abrir(page, 'PROPIETARIO', '/productos', false);
   const { altas } = await tarifas(page);

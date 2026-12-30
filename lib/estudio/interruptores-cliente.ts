@@ -68,6 +68,14 @@ function guardar(studioId: string, d: Valores | null) {
   avisar();
 }
 
+/**
+ * Una respuesta que no vale (401, 500, JSON roto) es un «no» para casi todo. Pero si el servidor había apagado la forma
+ * del teléfono, no la vuelve a encender un fallo: se deja lo recordado como está, y se preguntará en la siguiente carga.
+ */
+function sinRespuestaValida(studioId: string) {
+  if (leerGuardado(studioId)?.d.panelMovil !== false) guardar(studioId, null);
+}
+
 function preguntar(studioId: string) {
   if (enCurso.has(studioId)) return;
   enCurso.add(studioId);
@@ -79,11 +87,12 @@ function preguntar(studioId: string) {
       } catch {
         return; // Sin red: ni se recuerda ni se borra lo que hubiera.
       }
-      if (!res.ok) { guardar(studioId, null); return; }
+      if (!res.ok) { sinRespuestaValida(studioId); return; }
       // Una respuesta que no se entiende es un «no», no un fallo de red.
       const d = (await res.json().catch(() => null)) as unknown;
       // Una respuesta que no nombra `panelMovil` es un «no»: así solo queda sin él lo recordado de antes de que existiera.
-      guardar(studioId, d && typeof d === 'object' && !Array.isArray(d) ? { panelMovil: false, ...(d as Valores) } : null);
+      if (d && typeof d === 'object' && !Array.isArray(d)) guardar(studioId, { panelMovil: false, ...(d as Valores) });
+      else sinRespuestaValida(studioId);
     } finally {
       enCurso.delete(studioId);
       respondidos.add(studioId);
@@ -98,13 +107,19 @@ function useSuscripcion(studioId: string | null | undefined) {
   // desuscribiría y volvería a suscribir en cada uno.
   return useCallback((alCambiar: () => void) => {
     oyentes.add(alCambiar);
-    if (studioId) {
+    if (!studioId) return () => { oyentes.delete(alCambiar); };
+    const estrecho = window.matchMedia(MEDIO_PANEL_MOVIL);
+    // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar en cuanto la pantalla es
+    // estrecha, también si se estrecha (o se gira) con la página ya abierta.
+    const preguntarSiFalta = () => {
       const g = leerGuardado(studioId);
-      // Lo recordado de antes de existir `panelMovil` no dice nada de él: en el teléfono se vuelve a preguntar.
-      const faltaElDelTelefono = !!g && !('panelMovil' in g.d) && !respondidos.has(studioId) && window.matchMedia(MEDIO_PANEL_MOVIL).matches;
-      if (!g || Date.now() - g.t >= VIGENCIA_MS || faltaElDelTelefono) preguntar(studioId);
-    }
-    return () => { oyentes.delete(alCambiar); };
+      if (g && !('panelMovil' in g.d) && !respondidos.has(studioId) && estrecho.matches) preguntar(studioId);
+    };
+    const g = leerGuardado(studioId);
+    if (!g || Date.now() - g.t >= VIGENCIA_MS) preguntar(studioId);
+    else preguntarSiFalta();
+    estrecho.addEventListener('change', preguntarSiFalta);
+    return () => { oyentes.delete(alCambiar); estrecho.removeEventListener('change', preguntarSiFalta); };
   }, [studioId]);
 }
 
