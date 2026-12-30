@@ -5,7 +5,6 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { analizarArchivos, type ArchivoEntrada } from '@/lib/migracion/analizador';
 import { dbRedaccionIaActiva } from '@/lib/decision/db';
-import { MENSAJE_IA_DESACTIVADA } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { puedeGestionarClientas, puedeGestionarEquipo } from '@/lib/permisos-reglas';
 
@@ -27,9 +26,6 @@ export async function POST(req: NextRequest) {
   if (!puedeGestionarClientas(sesion.rol)) {
     return NextResponse.json({ error: 'Sin permiso para importar datos' }, { status: 403 });
   }
-
-  // El análisis envía el contenido de los ficheros (datos de clientas) a la IA: respeta el opt-in del estudio.
-  if ((await leerPoliticaEstudio(sesion.studioId)).iaDesactivada) return NextResponse.json({ error: MENSAJE_IA_DESACTIVADA, codigo: 'IA_DESACTIVADA' }, { status: 403 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
@@ -67,8 +63,8 @@ export async function POST(req: NextRequest) {
       salas: nombres(salas),
       servicios: nombres(servicios),
       crearInstructoras: puedeGestionarEquipo(sesion.rol),
-      // «Redactar con IA» apagado: se importa igual, solo con el reconocimiento de serie.
-      sinIA: !(await dbRedaccionIaActiva(sesion.studioId)),
+      // Estudio sin IA o «Redactar con IA» apagado: se importa igual, solo con el reconocimiento de serie.
+      sinIA: (await leerPoliticaEstudio(sesion.studioId)).iaDesactivada || !(await dbRedaccionIaActiva(sesion.studioId)),
     });
     return NextResponse.json(plan);
   } catch (err) {

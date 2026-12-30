@@ -7,14 +7,13 @@
 //     estudio (lib/asistente/sin-ia.ts).
 //   · Oposición al perfilado (art. 21 RGPD, `socios.excluir_de_perfilado`): cada
 //     herramienta deja a esa persona fuera POR SU ID antes de formar lo que lee
-//     el modelo, no viaja el historial ni texto libre guardado, y una pregunta
-//     que la nombra no se envía. Las cifras agregadas y las tarjetas del panel
-//     (van al navegador) no cambian.
+//     el modelo y no viaja historial ni texto libre, ni el guardado ni el que
+//     se escribe ahora: ningún filtro reconoce un apodo, un DNI o «la de la
+//     rodilla». Solo salen las consultas cerradas de abajo, con su texto de
+//     catálogo; lo demás se responde aquí. Las cifras agregadas y las tarjetas
+//     del panel (van al navegador) no cambian.
 //
 // Puro: se prueba con `node --test`.
-
-import { NUNCA_SON_NOMBRE, seudonimizar } from '../ai/seudonimizar.ts';
-import type { PersonaDelEstudio } from './referencias.ts';
 
 export interface Privacidad {
   conClientes: boolean;
@@ -34,15 +33,31 @@ export async function leerPrivacidad(studioId: string, lee: {
   }
 }
 
+/** Las consultas que valen con alguien opuesto: texto fijo, sin datos de nadie. */
+export const CONSULTAS_CERRADAS = [
+  '¿Cuántos clientes activos tengo?',
+  '¿Qué clases hay hoy?',
+  '¿Qué clases hay mañana?',
+  '¿Qué debería revisar hoy?',
+  'Hazme un resumen del estudio',
+  '¿Cuánto he facturado este mes?',
+  '¿Qué pagos tengo pendientes?',
+  '¿Quién lleva más de un mes sin venir?',
+  '¿Qué bonos caducan pronto?',
+] as const;
+
+// Coincidencia ENTERA, sin mirar mayúsculas, tildes, signos ni espacios: una
+// palabra de más ya es texto libre.
+const clave = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
 /**
- * ¿La pregunta nombra a quien se opuso, o lleva un correo o un teléfono? Quitar
- * solo el nombre dejaría salir lo que se cuenta de esa persona: no se envía.
+ * La pregunta que puede salir hacia Anthropic, o `null` si no sale ninguna. Con
+ * alguien opuesto se devuelve el texto del CATÁLOGO, nunca lo que se ha tecleado.
  */
-export function preguntaVetada(pregunta: string, personas: readonly PersonaDelEstudio[], p: Privacidad): boolean {
-  if (p.opuestas.size === 0) return false;
-  const lista = personas.filter(x => x.tipo === 'socia' && p.opuestas.has(x.id))
-    .map((x, i) => ({ marca: `P${i}`, nombre: x.nombre, apellidos: x.apellidos }));
-  return /\[(P\d+|EMAIL|TELEFONO)_\d+\]/.test(seudonimizar(pregunta, lista, NUNCA_SON_NOMBRE).texto);
+export function preguntaParaElModelo(pregunta: string, p: Privacidad): string | null {
+  if (!p.conClientes) return null;
+  if (p.opuestas.size === 0) return pregunta;
+  return CONSULTAS_CERRADAS.find(c => clave(c) === clave(pregunta)) ?? null;
 }
 
 /** Para el modelo, cuando hay quien se opuso. */

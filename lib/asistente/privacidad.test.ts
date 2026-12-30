@@ -2,11 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { leerPrivacidad, preguntaVetada, type Privacidad } from './privacidad.ts';
-import { eventosSinIA } from './sin-ia.ts';
+import { CONSULTAS_CERRADAS, leerPrivacidad, preguntaParaElModelo } from './privacidad.ts';
+import { eventosSinIA, TEXTO_CON_OPOSICION } from './sin-ia.ts';
 import { tablaReferencias, type PersonaDelEstudio } from './referencias.ts';
 import { pagosPendientes } from './herramientas/dinero.ts';
 import type { ContextoHerramienta } from './tipos.ts';
+import { oficialesDeBusqueda } from '../festivos/modulo.ts';
 
 const PERSONAS: PersonaDelEstudio[] = [
   { tipo: 'socia', id: 's-opuesta', nombre: 'Pilar', apellidos: 'Ferrándiz' },
@@ -49,6 +50,11 @@ test('IA apagada: respuesta local, sin proveedor, sin consulta gastada y sin con
   }
   const festivos = leer('app/api/festivos/buscar/route.ts');
   assert.ok(festivos.indexOf("return sinIA('apagada')") > 0 && festivos.indexOf("return sinIA('apagada')") < festivos.indexOf('await buscarFestivosConIA('));
+  // Sin IA, los festivos oficiales se siguen proponiendo.
+  assert.match(festivos, /const sinIA = [^\n]*responder\(\[\]/);
+  assert.match(festivos, /\[\.\.\.deOficiales, \.\.\.ia\]/);
+  assert.ok(oficialesDeBusqueda(null, '2026-01-01', '2026-12-31').length > 0);
+  assert.doesNotMatch(leer('app/api/migracion/analizar/route.ts'), /status: 403 \}\);\n\n  const admin/);
   assert.match(leer('lib/migracion/analizador.ts'), /ctx\.sinIA \? null : await clasificarConIA/);
 });
 
@@ -70,12 +76,27 @@ test('oposición: quien se opuso no entra por su id en lo que lee el modelo; la 
   assert.ok(!JSON.stringify(modelo).includes(refOpuesta));
   assert.equal((r.bloques[0] as { recibos: unknown[] }).recibos.length, 2);
 
-  const p: Privacidad = ctx.privacidad;
-  assert.equal(preguntaVetada('¿Qué lesión tiene Pilar?', PERSONAS, p), true);
-  assert.equal(preguntaVetada('¿Y ana@example.com?', PERSONAS, p), true);
-  assert.equal(preguntaVetada('¿Qué le pasa a Begoña?', PERSONAS, p), false);
   assert.equal(await leerPrivacidad('est-1', { iaActiva: async () => true, opuestas: async () => { throw new Error('caída'); } }), null);
   for (const f of ['clientas', 'informes', 'dinero']) assert.match(leer(`lib/asistente/herramientas/${f}.ts`), /ctx\.privacidad\.opuestas\.has\(/, f);
   assert.match(leer('lib/asistente/acciones/servidor.ts'), /cierres\.map\(c => \(\{ \.\.\.c, motivo: null \}\)\)/);
   assert.match(leer('app/api/asistente/route.ts'), /historial && privacidad\.opuestas\.size === 0 \? historial\.historial : \[\]/);
+});
+
+test('con alguien opuesto, ni apodo, ni DNI, ni mención indirecta salen: solo consultas de catálogo', () => {
+  const p = { conClientes: true, opuestas: new Set(['s-opuesta']) };
+  for (const libre of [
+    '¿Qué le pasa a Pili?',                                    // apodo
+    '¿Cuánto debe el 00000000T?',                              // DNI
+    'La señora de la rodilla de los martes, ¿sigue igual?',    // mención indirecta
+    '¿Qué clases hay mañana? Es por la de la rodilla',         // catálogo con añadido
+  ]) assert.equal(preguntaParaElModelo(libre, p), null, libre);
+  // Sale el texto del catálogo, no lo tecleado.
+  assert.equal(preguntaParaElModelo('  que clases hay MAÑANA ', p), '¿Qué clases hay mañana?');
+  for (const c of CONSULTAS_CERRADAS) assert.ok(TEXTO_CON_OPOSICION.includes(c), c);
+  // Sin oposición, como siempre; con la IA apagada, nada.
+  assert.equal(preguntaParaElModelo('¿Qué le pasa a Pili?', { conClientes: true, opuestas: new Set() }), '¿Qué le pasa a Pili?');
+  assert.equal(preguntaParaElModelo(CONSULTAS_CERRADAS[0], { conClientes: false, opuestas: new Set() }), null);
+  const ruta = leer('app/api/asistente/route.ts');
+  assert.match(ruta, /marcarPersonasEnPregunta\(pregunta, personas, refs\)/);
+  assert.doesNotMatch(ruta.slice(ruta.indexOf('const marcada')), /cuerpo\.pregunta/);
 });

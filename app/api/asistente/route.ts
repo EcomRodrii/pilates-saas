@@ -17,8 +17,8 @@ import { ejecutarHerramienta } from '@/lib/asistente/herramientas';
 import { COSTE_MAX_PREGUNTA_USD, MAX_CONTEXTO_TOKENS } from '@/lib/asistente/limites';
 import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
-import { avisoPrivacidad, leerPrivacidad, preguntaVetada } from '@/lib/asistente/privacidad';
-import { eventosSinIA } from '@/lib/asistente/sin-ia';
+import { avisoPrivacidad, leerPrivacidad, preguntaParaElModelo } from '@/lib/asistente/privacidad';
+import { eventosSinIA, TEXTO_CON_OPOSICION, TEXTO_SIN_IA } from '@/lib/asistente/sin-ia';
 import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
@@ -93,8 +93,10 @@ export async function POST(req: NextRequest) {
   const estudio = { nombre: fila.nombre, ciudad: fila.ciudad, plan: fila.plan, enPrueba: fila.subscription_status === 'trialing' && !fila.subscription_id };
   tiempos.marcar('carga');
 
-  // «Redactar con IA» apagado: se responde aquí, sin modelo, sin reservar y sin guardar nada.
-  if (!privacidad.conClientes) {
+  // Lo que no puede salir (IA apagada, o texto libre con alguien opuesto) se
+  // responde aquí: sin modelo, sin reservar y sin guardar nada.
+  const pregunta = preguntaParaElModelo(cuerpo.pregunta, privacidad);
+  if (pregunta === null) {
     const refs = tablaReferencias({});
     const ahora = new Date();
     const local = await ejecutarHerramienta(
@@ -104,13 +106,10 @@ export async function POST(req: NextRequest) {
     if (local.codigo !== 'OK') return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
     const nombres = await nombresDeReferencias(admin, sesion, refs, refs.tomarUsadas());
     const saldo = await leerSaldo(admin, sesion);
-    return new Response(eventosSinIA(local.bloques, nombres, saldo?.disponibles ?? 0).map(codificarEvento).join(''), {
+    return new Response(eventosSinIA(local.bloques, nombres, saldo?.disponibles ?? 0, privacidad.conClientes ? TEXTO_CON_OPOSICION : TEXTO_SIN_IA).map(codificarEvento).join(''), {
       headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' },
     });
   }
-
-  // Antes de tomar turno, reservar o guardar nada: ni se cobra ni sale de aquí.
-  if (preguntaVetada(cuerpo.pregunta, personas, privacidad)) return json({ error: 'No puedo enviar datos de ese cliente a la IA', codigo: 'DATOS_PROTEGIDOS' }, 422);
 
   // ── La conversación ──
   let historial: ConversacionCargada | null = null;
@@ -124,7 +123,7 @@ export async function POST(req: NextRequest) {
   const refs = tablaReferencias(historial ? historial.referencias : {});
   // Antes de marcar la pregunta: así quien escribe tiene la misma referencia desde el primer turno.
   const quienEscribe = refDeQuienEscribe(personas, refs);
-  const marcada = marcarPersonasEnPregunta(cuerpo.pregunta, personas, refs);
+  const marcada = marcarPersonasEnPregunta(pregunta, personas, refs);
 
   // ── El libro (fail-closed) ──
   const reserva = await reservarConsulta(admin, sesion, conversacionId, MODELO_ASISTENTE, COSTE_MAX_PREGUNTA_USD);
