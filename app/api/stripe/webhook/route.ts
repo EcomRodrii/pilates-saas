@@ -20,8 +20,7 @@ import { sincronizarReembolsoVentaPos } from '@/lib/billing/reembolso-venta-pos'
 import { esReciboDePagoOnline, reembolsoTotalDelCargo, reembolsosDelCargoConfirmados, revertirCompraDeClaseDelRecibo } from '@/lib/billing/revertir-compra-de-clase';
 import { registrarFalloCobro, confirmarCobroExitoso } from '@/lib/billing/dunning-server';
 import { confirmarCobroRecibo, consumirCodigoDescuentoSiAplica } from '@/lib/billing/confirmar-cobro';
-import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva } from '@/lib/billing/pago-de-clase-sesion';
-import { reservarClasePagada } from '@/lib/billing/reservar-clase-pagada';
+import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, reservarClaseSiElCobroSigue } from '@/lib/billing/pago-de-clase-sesion';
 import { selloDelCobro } from '@/lib/billing/sello-del-cobro';
 import { resolverSesionCaducada } from '@/lib/billing/sesion-caducada';
 import { tipoDePlanDelReciboEstricto } from '@/lib/billing/tipo-plan-de-recibo';
@@ -968,7 +967,8 @@ async function procesarEvento(
         // redirect). El bloque es el mismo que el del checkout embebido y el
         // conciliador, compartido en `reservarClasePagada`.
         if (session.metadata?.sesionId) {
-          await reservarClasePagada(admin, {
+          await reservarClaseSiElCobroSigue(admin, stripe, event.account, {
+            reciboId: entrega.reciboId, reciboMatriculaId: entrega.reciboMatriculaId,
             studioId, sesionId: session.metadata.sesionId, socioId: entrega.socioId,
             paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
             spotId: session.metadata?.spotId ?? null,
@@ -1285,7 +1285,8 @@ async function procesarEvento(
       // reserva debe gastar lo que este pago entregó (`suscripcionEntregadaId`).
       // `pagadoEn` = cuándo cobró Stripe: decide la prioridad en la cola si se llenó.
       if (pi.metadata.sesionId) {
-        await reservarClasePagada(admin, {
+        await reservarClaseSiElCobroSigue(admin, stripe, event.account, {
+          reciboId: entrega.reciboId, reciboMatriculaId: entrega.reciboMatriculaId,
           studioId, sesionId: pi.metadata.sesionId, socioId: entrega.socioId,
           paymentIntentId: pi.id, spotId: pi.metadata.spotId ?? null,
           via: 'embebido', referencia: { paymentIntentId: pi.id },

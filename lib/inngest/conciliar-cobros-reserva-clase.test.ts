@@ -12,7 +12,7 @@ const t = {
   tablas: {} as Record<string, Fila[]>,
   entregas: 0, intentos: 0, avisos: 0, sellados: [] as string[],
   plaza: 'ok' as 'ok' | 'error' | 'llena', caerTrasEntregar: false, retener: false, cargo: {} as Record<string, boolean | number>,
-  reversiones: [] as string[], disputa: 'needs_response', disputado: 1500, fallosDeRegistro: 0, devuelto: false,
+  matriculas: [] as (string | null)[], reversiones: [] as string[], disputa: 'needs_response', disputado: 1500, fallosDeRegistro: 0, devuelto: false,
   idsDe,
 };
 (globalThis as Record<string, unknown>).__pago = t;
@@ -43,7 +43,7 @@ const SUSTITUTOS: Record<string, string> = {
     }`,
   '/lib/billing/procesar-reembolso.ts': `
     export * from 'REAL';
-    export async function procesarChargeRefunded(_a, p) { globalThis.__pago.reversiones.push('reembolso ' + p.reciboId); return { ok: true, huboEfecto: true }; }
+    export async function procesarChargeRefunded(_a, p) { globalThis.__pago.matriculas.push(p.reciboMatriculaId); globalThis.__pago.reversiones.push('reembolso ' + p.reciboId); return { ok: true, huboEfecto: true }; }
     export async function procesarDisputeClosed(_a, p) { globalThis.__pago.reversiones.push('disputa ' + p.reciboId); return { ok: true, huboEfecto: true }; }`,
   '/lib/notifications/emit.ts': `export async function emitirReservaPagadaSinPlaza() { globalThis.__pago.avisos++; }`,
   '/lib/whatsapp-chat/enlace-pago-servidor.ts': `export async function resolverEnlacePorPago() { return null; }`,
@@ -161,7 +161,7 @@ const morirTrasEntregar = async () => {
 
 beforeEach(() => {
   t.tablas = { pagos_clase: [], recibos: [], suscripciones: [], reservas: [] };
-  Object.assign(t, { entregas: 0, intentos: 0, avisos: 0, sellados: [], plaza: 'ok', caerTrasEntregar: false, devuelto: false, retener: false, cargo: {}, reversiones: [], disputa: 'needs_response', disputado: 1500, fallosDeRegistro: 0 });
+  Object.assign(t, { entregas: 0, intentos: 0, avisos: 0, sellados: [], plaza: 'ok', caerTrasEntregar: false, devuelto: false, retener: false, cargo: {}, matriculas: [], reversiones: [], disputa: 'needs_response', disputado: 1500, fallosDeRegistro: 0 });
 });
 
 test('webhook perdido: entrega y reserva una sola vez, y queda el desenlace', async () => {
@@ -205,6 +205,14 @@ test('cobro devuelto antes de reservar: no se reserva y la fila se cierra', asyn
   await horaDespues();
   assert.deepEqual([t.intentos, t.tablas.reservas.length, fila().estado, fila().motivo, t.avisos], [0, 0, 'COMPENSADA', 'PAGADO_SIN_USAR', 0]);
   assert.equal(t.reversiones[0], `reembolso ${idsDe('cs_test_clase').reciboId}`);
+});
+
+test('devuelto y recogido por el barrido: la matrícula sale de la fila, sin metadata en el cobro', async () => {
+  await morirTrasEntregar();
+  fila().matricula_centimos = 500;
+  t.devuelto = true;
+  await horaDespues();
+  assert.deepEqual([...new Set(t.matriculas)], [idsDe('cs_test_clase').reciboMatriculaId]);
 });
 
 test('devolución parcial (p. ej. la matrícula): la clase se reserva igual', async () => {

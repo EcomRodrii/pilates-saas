@@ -15,6 +15,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
 import type { ChargeReembolsado, ResultadoProcesado } from './procesar-reembolso.ts';
+import { reservarClasePagada } from './reservar-clase-pagada.ts';
+import { idsDe } from './ids-compra.ts';
 
 export const idDePagoDeSesion = (sesionStripeId: string) => `pc-${sesionStripeId}`;
 
@@ -94,14 +96,15 @@ export type EstadoDelCobro =
   | { tipo: 'devuelto'; pi: Stripe.PaymentIntent; cargo: Stripe.Charge }
   | { tipo: 'perdida'; pi: Stripe.PaymentIntent; cargo: Stripe.Charge; disputa: Stripe.Dispute };
 
-export async function estadoDelCobro(stripe: Stripe, cuenta: string, paymentIntentId: string): Promise<EstadoDelCobro> {
+export async function estadoDelCobro(stripe: Stripe, cuenta: string | undefined, paymentIntentId: string): Promise<EstadoDelCobro> {
   try {
-    const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] }, { stripeAccount: cuenta });
+    const opciones = cuenta ? { stripeAccount: cuenta } : undefined; // sin cuenta: la de la plataforma
+    const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] }, opciones);
     const cargo = pi.latest_charge;
     if (typeof cargo !== 'object' || !cargo) return { tipo: 'vivo' };
     if (cargo.refunded) return { tipo: 'devuelto', pi, cargo };
     if (!cargo.disputed) return { tipo: 'vivo' };
-    const { data } = await stripe.disputes.list({ payment_intent: paymentIntentId, limit: 100 }, { stripeAccount: cuenta });
+    const { data } = await stripe.disputes.list({ payment_intent: paymentIntentId, limit: 100 }, opciones);
     if (!data.length || data.some((d) => !['won', 'warning_closed', 'lost'].includes(d.status))) return { tipo: 'disputado' };
     // Perder por menos de lo cobrado es como una devolución parcial: no quita la clase.
     const perdidas = data.filter((d) => d.status === 'lost');
@@ -115,8 +118,8 @@ export async function estadoDelCobro(stripe: Stripe, cuenta: string, paymentInte
  * reembolsos (idempotente). Llamar con la fila ya COMPENSADA, o la reversión no la ve.
  */
 export async function recuperarCobroDevuelto(
-  admin: SupabaseClient, stripe: Stripe, cuenta: string, studioId: string, reciboId: string,
-  e: Extract<EstadoDelCobro, { tipo: 'devuelto' | 'perdida' }>,
+  admin: SupabaseClient, stripe: Stripe, cuenta: string | undefined, studioId: string, reciboId: string,
+  e: Extract<EstadoDelCobro, { tipo: 'devuelto' | 'perdida' }>, reciboMatriculaId?: string | null,
 ): Promise<ResultadoProcesado> {
   const { procesarChargeRefunded, procesarDisputeClosed } = await import('./procesar-reembolso.ts');
   if (e.tipo === 'perdida') {
@@ -131,8 +134,8 @@ export async function recuperarCobroDevuelto(
   };
   return procesarChargeRefunded(admin, {
     studioId, reciboId, charge, paymentIntentId: e.pi.id, fuente: 'conciliador',
-    reciboMatriculaId: e.pi.metadata?.reciboMatriculaId ?? null, origenPi: e.pi.metadata?.origen,
-    reembolsosConfirmados: await reembolsosDelCargoConfirmados(stripe, e.cargo.id, cuenta),
+    reciboMatriculaId: reciboMatriculaId ?? e.pi.metadata?.reciboMatriculaId ?? null, origenPi: e.pi.metadata?.origen,
+    reembolsosConfirmados: await reembolsosDelCargoConfirmados(stripe, e.cargo.id, cuenta as string),
   });
 }
 
@@ -142,4 +145,44 @@ export async function avisarClaseSinReservarPorDisputa(
 ): Promise<void> {
   const { emitirReservaPagadaSinPlaza } = await import('../notifications/emit.ts');
   await emitirReservaPagadaSinPlaza(admin, { ...p, situacion: 'sin-reserva' });
+}
+
+/**
+ * La ÚNICA puerta a reservar la clase de un cobro ya entregado (webhook, conciliador y barrido): antes mira qué
+ * pasó con el dinero, porque la devolución o la disputa pueden haber llegado ANTES que la compra, cuando aún no
+ * había recibo que anotar. Devuelto o disputa perdida: sin clase y se revierte. Disputa abierta: espera y avisa.
+ * Sin poder saberlo, con fila se deja al barrido; sin fila se reserva (no habría otra ocasión). Nunca lanza.
+ */
+export async function reservarClaseSiElCobroSigue(
+  admin: SupabaseClient, stripe: Stripe, cuenta: string | undefined,
+  p: Parameters<typeof reservarClasePagada>[1] & { reciboId: string; reciboMatriculaId?: string | null },
+): Promise<EstadoDelCobro['tipo']> {
+  const { reciboId, reciboMatriculaId, ...reserva } = p;
+  const pi = p.paymentIntentId;
+  const cobro: EstadoDelCobro = pi ? await estadoDelCobro(stripe, cuenta, pi) : { tipo: 'vivo' };
+  try {
+    if (cobro.tipo === 'vivo' || (cobro.tipo === 'no-se-sabe' && !p.pagoClaseId)) {
+      await reservarClasePagada(admin, reserva);
+      return 'vivo';
+    }
+    if (cobro.tipo === 'disputado' && pi) {
+      // Una reentrega del evento con la plaza ya dada no avisa de que falta.
+      const { data: hecha } = await admin.from('reservas').select('id')
+        .eq('id', idsDe(pi).reservaId).eq('studio_id', p.studioId).maybeSingle();
+      if (!hecha) await avisarClaseSinReservarPorDisputa(admin, { studioId: p.studioId, sesionId: p.sesionId, socioId: p.socioId, paymentIntentId: pi });
+    }
+    if (cobro.tipo === 'devuelto' || cobro.tipo === 'perdida') {
+      // Primero la fila: la reversión solo actúa sobre COMPENSADA. Si algo falla, el barrido lo retoma.
+      if (!p.pagoClaseId || await cerrarPagoDeClaseSinReserva(admin, p.studioId, p.pagoClaseId, 'devuelto', p.suscripcionEntregadaId ?? null)) {
+        await recuperarCobroDevuelto(admin, stripe, cuenta, p.studioId, reciboId, cobro, reciboMatriculaId);
+      }
+    }
+  } catch (e) {
+    try {
+      Sentry.captureException(e instanceof Error ? e : new Error('reservar la clase pagada'), {
+        level: 'error', tags: { area: 'cobros', tipo: 'pago-clase-sin-plaza' }, extra: { studioId: p.studioId, sesionId: p.sesionId },
+      });
+    } catch { /* sin Sentry */ }
+  }
+  return cobro.tipo;
 }

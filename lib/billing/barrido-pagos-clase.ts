@@ -31,13 +31,12 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { idsDe } from './ids-compra.ts';
-import { reservarClasePagada } from './reservar-clase-pagada.ts';
 import { plazaDePICancelado } from './cupo-matricula-abandonado.ts';
 import { liberarCupoMatriculaUnaVez } from './matricula-online.ts';
 import { liberarPlazaPorRef } from '../opening/cupo.ts';
 import { ABANDONO_PI_SEGUNDOS, claveMatriculaDePagoClase } from './cupo-matricula-abandonado.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
-import { avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, estadoDelCobro, origenDeLaEntrega, recuperarCobroDevuelto } from './pago-de-clase-sesion.ts';
+import { cerrarPagoDeClaseSinReserva, estadoDelCobro, origenDeLaEntrega, recuperarCobroDevuelto, reservarClaseSiElCobroSigue } from './pago-de-clase-sesion.ts';
 
 /** Un PAGADO se reintenta pasado este rato (el webhook está terminando, o murió). */
 export const MINUTOS_REINTENTO_PAGADO = 10;
@@ -60,6 +59,7 @@ export interface FilaBarrido {
   actualizado_en: string;
   plan_id?: string;
   referencia_stripe?: string | null;
+  matricula_centimos?: number | null;
   cupo_matricula?: boolean;
 }
 
@@ -110,7 +110,7 @@ export async function barrerPagosDeClase(
 ): Promise<{ reservados: number; cancelados: number }> {
   const hace = new Date(Date.now() - MINUTOS_REINTENTO_PAGADO * 60_000).toISOString();
   const { data, error } = await admin.from('pagos_clase')
-    .select('id, estado, socio_id, sesion_id, spot_id, payment_intent_id, referencia_stripe, creado_en, actualizado_en, plan_id, cupo_matricula')
+    .select('id, estado, socio_id, sesion_id, spot_id, payment_intent_id, referencia_stripe, creado_en, actualizado_en, plan_id, cupo_matricula, matricula_centimos')
     .eq('studio_id', studio.id).in('estado', ['ABIERTO', 'PAGADO']).lt('creado_en', hace)
     .order('actualizado_en', { ascending: true }).limit(50);
   if (error) {
@@ -148,24 +148,15 @@ export async function barrerPagosDeClase(
       if (accion === 'reservar' && socioEntregado && f.payment_intent_id) {
         const { data: sus } = await admin.from('suscripciones').select('id')
           .eq('id', idsDe(origenDeLaEntrega(f)!).suscripcionId).eq('studio_id', studio.id).maybeSingle();
-        // Devuelto o disputado desde que se cobró: no se reserva. Sin poder saberlo, o con la disputa abierta, la
-        // fila sigue viva y vuelve en otra pasada.
-        const cobro = await estadoDelCobro(stripe, studio.stripe_account_id, f.payment_intent_id);
-        if (cobro.tipo === 'disputado') {
-          await avisarClaseSinReservarPorDisputa(admin, { studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id });
-        }
-        if (cobro.tipo === 'devuelto' || cobro.tipo === 'perdida') {
-          if (await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto', (sus?.id as string | undefined) ?? null)) {
-            await recuperarCobroDevuelto(admin, stripe, studio.stripe_account_id, studio.id, idsDe(origenDeLaEntrega(f)!).reciboId, cobro);
-          }
-        } else if (cobro.tipo !== 'vivo') await alFinalDeLaCola(admin, studio.id, f.id);
-        if (cobro.tipo !== 'vivo') continue;
-        await reservarClasePagada(admin, {
+        const cobro = await reservarClaseSiElCobroSigue(admin, stripe, studio.stripe_account_id, {
+          reciboId: idsDe(origenDeLaEntrega(f)!).reciboId, reciboMatriculaId: reciboDeMatricula(f),
           studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id,
           spotId: f.spot_id, via: 'conciliador', referencia: { paymentIntentId: f.payment_intent_id },
           pagoClaseId: f.id, suscripcionEntregadaId: (sus?.id as string | undefined) ?? null,
         });
-        reservados += 1;
+        // Disputa abierta o sin saber qué pasó con el cobro: la fila sigue viva y vuelve en otra pasada.
+        if (cobro === 'vivo') reservados += 1;
+        else if (cobro === 'disputado' || cobro === 'no-se-sabe') await alFinalDeLaCola(admin, studio.id, f.id);
       } else if (accion === 'cancelar-cobro' && f.payment_intent_id) {
         let c: Stripe.PaymentIntent | null = null;
         try {
@@ -202,6 +193,11 @@ export async function barrerPagosDeClase(
   return { reservados, cancelados };
 }
 
+/** El recibo aparte de la matrícula, por la fila: la metadata del cobro puede no haberse sellado todavía. */
+function reciboDeMatricula(f: Pick<FilaBarrido, 'payment_intent_id' | 'referencia_stripe' | 'matricula_centimos'>): string | null {
+  return (f.matricula_centimos ?? 0) > 0 ? idsDe(origenDeLaEntrega(f)!).reciboMatriculaId : null;
+}
+
 /** Días en que se insiste en revertir lo comprado con un cobro devuelto. */
 const DIAS_DE_REVERSION = 7;
 
@@ -212,17 +208,17 @@ const DIAS_DE_REVERSION = 7;
 async function reintentarReversiones(
   admin: SupabaseClient, stripe: Stripe, studio: { id: string; stripe_account_id: string },
 ): Promise<void> {
-  const { data } = await admin.from('pagos_clase').select('id, payment_intent_id, referencia_stripe')
+  const { data } = await admin.from('pagos_clase').select('id, payment_intent_id, referencia_stripe, matricula_centimos')
     .eq('studio_id', studio.id).eq('estado', 'COMPENSADA').eq('motivo', 'PAGADO_SIN_USAR')
     .gte('actualizado_en', new Date(Date.now() - DIAS_DE_REVERSION * 86_400_000).toISOString())
     // Las recién cerradas, primero: las que aún tienen el cobro vivo no se quedan con el hueco.
     .order('actualizado_en', { ascending: false }).limit(100);
-  for (const f of (data ?? []) as Pick<FilaBarrido, 'id' | 'payment_intent_id' | 'referencia_stripe'>[]) {
+  for (const f of (data ?? []) as Pick<FilaBarrido, 'id' | 'payment_intent_id' | 'referencia_stripe' | 'matricula_centimos'>[]) {
     if (!f.payment_intent_id) continue;
     try {
       const cobro = await estadoDelCobro(stripe, studio.stripe_account_id, f.payment_intent_id);
       if (cobro.tipo !== 'devuelto' && cobro.tipo !== 'perdida') continue;
-      await recuperarCobroDevuelto(admin, stripe, studio.stripe_account_id, studio.id, idsDe(origenDeLaEntrega(f)!).reciboId, cobro);
+      await recuperarCobroDevuelto(admin, stripe, studio.stripe_account_id, studio.id, idsDe(origenDeLaEntrega(f)!).reciboId, cobro, reciboDeMatricula(f));
     } catch (e) {
       Sentry.captureException(e instanceof Error ? e : new Error('reintentar la reversión de una clase'), {
         level: 'warning', tags: { area: 'cobros', tipo: 'pago-clase-reversion' }, extra: { studioId: studio.id, pagoClaseId: f.id },

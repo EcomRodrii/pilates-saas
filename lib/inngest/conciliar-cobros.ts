@@ -44,9 +44,8 @@ import { marcarPendienteConfirmar } from '@/lib/billing/confirmacion-pago';
 import { avisarPagoPorConfirmar } from '@/lib/billing/dunning-server';
 import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
-import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
 import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-pagos-clase.ts';
-import { abrirPagoDeClaseDeSesion, avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, estadoDelCobro, recuperarCobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
+import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, reservarClaseSiElCobroSigue } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
@@ -1180,38 +1179,18 @@ async function entregar(
   const sesionClaseId = pi?.metadata?.sesionId ?? sesion?.metadata?.sesionId;
   const pagoId = pi?.id ?? datos.paymentIntentId;
   if (sesionClaseId) {
-    try {
-      // El conciliador llega tarde: pudo devolverse o disputarse entre medias.
-      const cobro = pagoId ? await estadoDelCobro(stripe, cuenta, pagoId) : { tipo: 'vivo' as const };
-      if (cobro.tipo === 'disputado' && pagoId) {
-        await avisarClaseSinReservarPorDisputa(admin, { studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId });
-      }
-      if (cobro.tipo === 'devuelto' || cobro.tipo === 'perdida') {
-        // Primero la fila: la reversión solo actúa sobre COMPENSADA. Si algo falla, el barrido lo retoma.
-        if (!pagoClaseId || await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto', entrega.suscripcionId)) {
-          await recuperarCobroDevuelto(admin, stripe, cuenta, p.studioId, entrega.reciboId, cobro);
-        }
-      }
-      // Sin poder saberlo y con fila, se deja al barrido; sin fila no habría otra ocasión.
-      // Con disputa abierta la fila queda viva: ganada, se reserva; perdida, se revierte.
-      if (cobro.tipo === 'vivo' || (cobro.tipo === 'no-se-sabe' && !pagoClaseId)) {
-        await reservarClasePagada(admin, {
-          studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId,
-          // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.
-          spotId: (pi?.metadata ?? sesion?.metadata)?.spotId ?? null,
-          via: 'conciliador',
-          referencia: (pi ? { paymentIntentId: pi.id } : { sessionId: p.sesionId }) as Record<string, string>,
-          suscripcionEntregadaId: entrega.suscripcionId,
-          // Sin `pagadoEn`: no se sabe cuándo cobró Stripe; la fila toma «ahora» (nunca da prioridad de más).
-          pagoClaseId,
-          ...(pi ? {} : { whatsappPagoId: sesion?.metadata?.whatsappPagoId ?? null }),
-        });
-      }
-    } catch (e) {
-      Sentry.captureException(e instanceof Error ? e : new Error('reservar la clase pagada'), {
-        level: 'error', tags: { area: 'cobros', tipo: 'conciliado-sin-plaza' }, extra: { studioId: p.studioId, sesionId: p.sesionId },
-      });
-    }
+    await reservarClaseSiElCobroSigue(admin, stripe, cuenta, {
+      reciboId: entrega.reciboId, reciboMatriculaId: entrega.reciboMatriculaId,
+      studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId,
+      // Si pagó por una CAMILLA/plaza concreta, el rescate le da ESA.
+      spotId: (pi?.metadata ?? sesion?.metadata)?.spotId ?? null,
+      via: 'conciliador',
+      referencia: (pi ? { paymentIntentId: pi.id } : { sessionId: p.sesionId }) as Record<string, string>,
+      suscripcionEntregadaId: entrega.suscripcionId,
+      // Sin `pagadoEn`: no se sabe cuándo cobró Stripe; la fila toma «ahora» (nunca da prioridad de más).
+      pagoClaseId,
+      ...(pi ? {} : { whatsappPagoId: sesion?.metadata?.whatsappPagoId ?? null }),
+    });
   }
 
   // El aviso y el email de justificante los pide `entregarPlanComprado` (vía
