@@ -13,7 +13,6 @@ import { contarPlazasLibres } from '@/lib/calendario/plazas-libres-servidor';
 import { lecturasPlazasLibres } from '@/lib/calendario/plazas-libres-lecturas';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
 import { construirIndices, evaluarAfinidad, type EvaluacionAfinidad } from '@/lib/decision/senales';
-import { dbListSociasExcluidasDePerfilado } from '@/lib/decision/db';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { permisoComercial } from '@/lib/decision/canales-socia';
 import { ALGORITHM_VERSION } from '@/lib/decision/version';
@@ -151,8 +150,7 @@ export async function invitacionesDeClase(studioId: string, sesionId: string): P
  * con un dato de ayer. Quien se opuso al perfilado no se evalúa siquiera.
  */
 export async function clientasAfines(studioId: string, sesion: Sesion, ahora: Date): Promise<EvaluacionAfinidad[]> {
-  const [snapshot, excluidas] = await Promise.all([construirSnapshot(studioId, ahora), dbListSociasExcluidasDePerfilado(studioId)]);
-  const sin = new Set(excluidas);
+  const [snapshot, sin] = await Promise.all([construirSnapshot(studioId, ahora), leerSinMarketing(requireSupabaseAdmin(), studioId)]);
   const s = { ...snapshot, socios: snapshot.socios.filter(x => !sin.has(x.id)) };
   return evaluarAfinidad(sesion, s, construirIndices(s), ahora)
     .slice(0, MAX_CANDIDATAS)

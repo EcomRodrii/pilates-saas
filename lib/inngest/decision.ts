@@ -28,6 +28,7 @@ import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMed
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esRecomendacionDeServicio } from '@/lib/decision/perfilado';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
@@ -61,7 +62,7 @@ import {
   dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
-  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
+  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
 import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
@@ -211,7 +212,8 @@ async function leerYAnalizar(studioId: string, now: Date) {
     dbListResueltas90d(studioId, now),
     nombrePropietarioDe(studioId),
     dbListFeatureFlagRows(studioId),
-    dbListSociasExcluidasDePerfilado(studioId),
+    // Oposición y limitación, por la ficha o por solicitud. Si no se puede leer, lanza: no se analiza.
+    leerSinMarketing(requireSupabaseAdmin(), studioId).then(sin => [...sin]),
     // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
     dbRedaccionIaActiva(studioId),
   ]);
@@ -228,7 +230,7 @@ async function leerYAnalizar(studioId: string, now: Date) {
     flagsEspecialistas,
     sociasExcluidasDePerfilado,
   });
-  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA };
+  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA, sinPerfilado: new Set(sociasExcluidasDePerfilado) };
 }
 
 /**
@@ -338,7 +340,7 @@ export const analizarEstudio = inngest.createFunction(
     // la memoria son upserts.
     const analisis: ContadoresAnalisis = await step.run('analizar-y-persistir', () =>
       conErrorSeguro('analizar-y-persistir', { studioId, sessionId }, async () => {
-        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA } = await leerYAnalizar(studioId, now);
+        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA, sinPerfilado } = await leerYAnalizar(studioId, now);
 
         // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
         // fuera del núcleo puro — Fase A no genera ids).
@@ -354,7 +356,9 @@ export const analizarEstudio = inngest.createFunction(
 
         // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
         const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
-        const paraRedactar: ItemARedactar[] = [...recomendaciones]
+        // Lo que queda de quien se opuso son avisos de servicio: con su texto del motor, sin mandarlo a la IA.
+        const paraRedactar: ItemARedactar[] = recomendaciones
+          .filter(r => !r.socioId || !sinPerfilado.has(r.socioId))
           .sort((a, b) => b.score - a.score)
           .slice(0, 10)
           .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
@@ -536,20 +540,9 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   return codigo;
 }
 
-/** Deuda o tarjeta que caduca son gestión del cobro: salen aunque se haya opuesto. Predecir que un cobro fallará, no. */
-const esAvisoDeCobro = (r: Recomendacion): boolean => {
-  const motivo = r.tipo === 'COBRAR_PENDIENTE' ? motivoDeCobro(r.datosUsados) : null;
-  return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
-};
-
-/** El bono que ya compró caduca con clases sin usar: aviso de servicio. La propuesta de renovarlo no lo es. */
-const esAvisoDeCaducidad = (r: Recomendacion): boolean => r.tipo === 'PROPONER_RENOVACION_BONO'
-  && typeof r.datosUsados.diasParaCaducar === 'number'
-  && typeof r.datosUsados.sesionesRestantes === 'number' && r.datosUsados.sesionesRestantes >= 2;
-
-/** Los avisos de cobro y de caducidad ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+/** Los avisos de servicio ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
 async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
-  if (esAvisoDeCobro(r) || esAvisoDeCaducidad(r)) return null;
+  if (esRecomendacionDeServicio(r)) return null;
   try {
     return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
   } catch {
