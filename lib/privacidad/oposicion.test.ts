@@ -61,8 +61,11 @@ test('la oposición y la limitación se leen por id, y un fallo lanza', async ()
   await assert.rejects(leerSinMarketing(base('solicitudes_derechos'), 'est-1'));
 });
 
-test('los avisos de cobro no preguntan por la oposición', () => {
+test('los avisos de cobro y de caducidad del bono contratado no preguntan por la oposición', () => {
   const decision = leer('lib/inngest/decision.ts');
   assert.match(decision, /motivo === 'DEUDA' \|\| motivo === 'TARJETA_CADUCA'/);
-  assert.match(decision, /if \(esAvisoDeCobro\(r\)\) return null;/);
+  assert.match(decision, /if \(esAvisoDeCobro\(r\) \|\| esAvisoDeCaducidad\(r\)\) return null;/);
+  // La misma condición que separa el aviso («te quedan clases») de la venta («¿renovamos?»).
+  assert.match(leer('lib/decision/mensajes-socia.ts'), /dias !== null && restantes !== null && restantes >= 2/);
+  assert.match(decision, /typeof r\.datosUsados\.diasParaCaducar === 'number'[\s\S]{0,120}sesionesRestantes >= 2/);
 });

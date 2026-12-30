@@ -542,9 +542,14 @@ const esAvisoDeCobro = (r: Recomendacion): boolean => {
   return motivo === 'DEUDA' || motivo === 'TARJETA_CADUCA';
 };
 
-/** Los avisos de cobro ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+/** El bono que ya compró caduca con clases sin usar: aviso de servicio. La propuesta de renovarlo no lo es. */
+const esAvisoDeCaducidad = (r: Recomendacion): boolean => r.tipo === 'PROPONER_RENOVACION_BONO'
+  && typeof r.datosUsados.diasParaCaducar === 'number'
+  && typeof r.datosUsados.sesionesRestantes === 'number' && r.datosUsados.sesionesRestantes >= 2;
+
+/** Los avisos de cobro y de caducidad ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
 async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
-  if (esAvisoDeCobro(r)) return null;
+  if (esAvisoDeCobro(r) || esAvisoDeCaducidad(r)) return null;
   try {
     return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
   } catch {
