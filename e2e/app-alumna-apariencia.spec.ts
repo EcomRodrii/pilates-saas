@@ -236,11 +236,11 @@ test.describe('Apariencia de tu app', () => {
     await conAlumna(page);
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
-    // Arranca en Inicio DE VERDAD. Sin esto el `.st-auth-hero` del final ya
+    // Arranca en Inicio DE VERDAD. Sin esto el `.st-entrada-tarjeta` del final ya
     // estaba ahí desde el principio (el login) y el «salta» no probaba nada.
     const marco = page.frameLocator(VISTA_PREVIA);
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
-    await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
+    await expect(marco.locator('.st-entrada-tarjeta')).toHaveCount(0);
 
     await seccion(page, 'Entrada');
     await page.getByLabel('Titular de la entrada').fill('Respira.\nEmpieza.');
@@ -251,7 +251,7 @@ test.describe('Apariencia de tu app', () => {
     expect(escriturasStudio[0]).toMatchObject({ titulo_acceso: 'Respira.\nEmpieza.' });
     // Y se enseña dónde se lee: la vista previa pasa a la pantalla de entrada.
     await expect(page.getByRole('radio', { name: 'Entrada', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(marco.locator('.st-auth-hero')).toBeVisible({ timeout: 60_000 });
+    await expect(marco.locator('.st-entrada-tarjeta')).toBeVisible({ timeout: 60_000 });
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toHaveCount(0);
   });
 
@@ -271,7 +271,7 @@ test.describe('Apariencia de tu app', () => {
     // la entrada: un `toHaveCount(0)` a secas se cumple con el iframe aún en
     // blanco, que es como este test estuvo verde sin mirar nada.
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
-    await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
+    await expect(marco.locator('.st-entrada-tarjeta')).toHaveCount(0);
     expect(page.frames().some((f) => /\/acceso\//.test(f.url()))).toBe(false);
     // Esperando a la petición, no mirando una vez: el saludo de Inicio se pinta ANTES de que la guardia resuelva y pida
     // el catálogo (la portada no espera a los datos), así que comprobarlo en el mismo instante era una carrera: falló
@@ -280,13 +280,51 @@ test.describe('Apariencia de tu app', () => {
     expect(publicas.filter((p) => p.conToken)).toEqual([]);
 
     await page.getByRole('radio', { name: 'Entrada', exact: true }).click();
-    await expect(marco.locator('.st-auth-hero')).toBeVisible({ timeout: 60_000 });
+    await expect(marco.locator('.st-entrada-tarjeta')).toBeVisible({ timeout: 60_000 });
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toHaveCount(0);
 
     // Y de vuelta: el selector va en los dos sentidos.
     await page.getByRole('radio', { name: 'Inicio', exact: true }).click();
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
-    await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
+    await expect(marco.locator('.st-entrada-tarjeta')).toHaveCount(0);
+  });
+
+  test('«Entrada» del editor enseña la pantalla «Tus datos» de verdad y no escribe nada', async ({ page }) => {
+    await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
+    // Con una sesión del portal abierta en este navegador: la muestra no la toca.
+    await conAlumna(page);
+    // Lo que escribe LA VISTA PREVIA: es del mismo origen que el panel y comparte con él `sessionStorage`,
+    // así que contar sus claves contaría también las del panel.
+    await page.addInitScript(() => {
+      if (!location.search.includes('vista=tus-datos')) return;
+      const escrito: string[] = [];
+      (window as unknown as { escritoEnSesion: string[] }).escritoEnSesion = escrito;
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (clave: string, valor: string) {
+        if (this === window.sessionStorage) escrito.push(clave);
+        original.call(this, clave, valor);
+      };
+    });
+    const deLaSesion: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/auth/v1/user') && req.frame().url().includes('vista=tus-datos')) deLaSesion.push(req.url());
+    });
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
+    const marco = page.frameLocator(VISTA_PREVIA);
+    await seccion(page, 'Entrada');
+    await expect(page.getByRole('radio', { name: 'Tus datos', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(marco.locator('.st-entrada-tarjeta')).toBeVisible({ timeout: 60_000 });
+    await expect(marco.getByRole('checkbox', { name: /Acepto las condiciones/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(marco.getByRole('checkbox', { name: /Quiero recibir novedades/ })).toHaveAttribute('aria-checked', 'false');
+
+    await marco.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(marco.getByText('Es la vista previa de tu app', { exact: false })).toBeVisible();
+    await expect(marco.getByLabel('Nombre', { exact: true })).toHaveValue('');
+    await expect(marco.getByText('Has entrado como cliente@ejemplo.com.', { exact: false })).toBeVisible();
+    expect(deLaSesion).toEqual([]);
+    const iframe = page.frames().find((f) => f.url().includes('vista=tus-datos'));
+    expect(await iframe!.evaluate(() => (window as unknown as { escritoEnSesion?: string[] }).escritoEnSesion)).toEqual([]);
   });
 
   test('el modo solo mirar no usa la sesión de cliente ni resuelve una ficha', async ({ page }) => {
@@ -300,7 +338,7 @@ test.describe('Apariencia de tu app', () => {
     await expect(page.getByRole('combobox', { name: 'Página que editas' })).toBeVisible({ timeout: 60_000 });
     const marco = page.frameLocator(VISTA_PREVIA);
     await expect(marco.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toBeVisible({ timeout: 60_000 });
-    await expect(marco.locator('.st-auth-hero')).toHaveCount(0);
+    await expect(marco.locator('.st-entrada-tarjeta')).toHaveCount(0);
     // El marco puede recorrer pantallas de la maqueta, pero nunca adopta esa
     // ficha. La misma ruta fuera del marco conserva su prueba de login abajo.
     const iframe = page.frames().find(f => f.url().includes('/portal/pilates-centro'));
@@ -337,7 +375,7 @@ test.describe('Apariencia de tu app', () => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     await page.goto('/portal/pilates-centro', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/portal\/pilates-centro\/acceso\/login\?next=/, { timeout: 30_000 });
-    await expect(page.locator('.st-auth-hero')).toBeVisible();
+    await expect(page.locator('.st-entrada-tarjeta')).toBeVisible();
     await expect(page.getByRole('heading', { name: SALUDO_SIN_NOMBRE })).toHaveCount(0);
   });
 
@@ -346,7 +384,7 @@ test.describe('Apariencia de tu app', () => {
     const alumna = await conAlumna(page);
     await page.goto('/portal/pilates-centro', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: SALUDO_ALUMNA })).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('.st-auth-hero')).toHaveCount(0);
+    await expect(page.locator('.st-entrada-tarjeta')).toHaveCount(0);
     expect(alumna.sesiones()).toBeGreaterThan(0);
   });
 
@@ -355,7 +393,7 @@ test.describe('Apariencia de tu app', () => {
     await page.goto('/portal/pilates-centro/mis-reservas', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/portal\/pilates-centro\/acceso\/login\?next=/, { timeout: 30_000 });
     expect(new URL(page.url()).searchParams.get('next')).toContain('/mis-reservas');
-    await expect(page.locator('.st-auth-hero')).toBeVisible();
+    await expect(page.locator('.st-entrada-tarjeta')).toBeVisible();
   });
 
   test('con Carbón/Editorial/botón en su color PUBLICADOS, un borrador Crema/Moderna/tinta se ve tal cual', async ({ page }) => {

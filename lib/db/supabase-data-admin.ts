@@ -910,8 +910,8 @@ export async function fetchPublicStudioData(
     // como las de arriba (`estricto`): sin los tipos, un bono de Mat se vende
     // como «Para todas las clases» y se cachea así un minuto.
     const planesConTiposPub = await hidratarTiposDePlanes(admin as never, studioId, (planesRes.data ?? []).map(mapPlanTarifa), { estricto: true });
-    // El bono combinado con la venta cerrada viaja como no comprable: ni la tienda, ni la web, ni el widget lo ofrecen.
-    const planesPublicados = conVentaCerrada(planesConTiposPub.filter((p) => p.activo && !p.archivadoEn), studioRow.bonos_combinados_venta_abierta);
+    // Sin la regla de la venta cerrada: esto se guarda un minuto y cerrarla tiene que notarse ya. Se aplica al montar `base`.
+    const planesPublicados = planesConTiposPub.filter((p) => p.activo && !p.archivadoEn);
 
     // La media por instructora, agregada AQUÍ y no en la pantalla: al kit le
     // llega la nota ya hecha con su número de valoraciones, y quien la pinta
@@ -998,7 +998,7 @@ export async function fetchPublicStudioData(
       // `bloquesReservar` YA NO viven aquí — ver `camposLayout` más abajo,
       // construido con un `getLayout` pedido FUERA de este caché de 60s.
       planMasElegidoId: planMasElegido(
-        planesPublicados.filter((p) => p.activo),
+        conVentaCerrada(planesPublicados, studioRow.bonos_combinados_venta_abierta).filter((p) => p.activo),
         (susPlanesRes.data ?? []).map(r => ({ planId: r.plan_id as string }) as Suscripcion),
       ),
       // P1 auditoría Momence: "Tentare tiene el motor de sustituciones entero
@@ -1181,6 +1181,9 @@ export async function fetchPublicStudioData(
     studio: studioPublico(studioRow as RowStudios),
     sesiones: (sesionesData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null })),
     ...catalogo,
+    // El bono combinado con la venta cerrada viaja como no comprable: ni la tienda, ni la web, ni el widget lo ofrecen.
+    // Aquí y no en el caché: el interruptor se acaba de leer con el estudio.
+    planesTarifa: conVentaCerrada(catalogo.planesTarifa, studioRow.bonos_combinados_venta_abierta),
     ...camposTema,
     ...camposLayout,
     aforoReservas: (reservasAforo ?? []) as { id: string; sesion_id: string; estado: string; spot_id: string | null }[],
@@ -4443,7 +4446,7 @@ export async function crearReservaMostrador(params: {
   if (estricto && !cartera.tipoClaseId) return { ok: false, status: 409, error: 'Esta clase se apunta desde el panel.' };
   // Con `soloConCobertura` la garantía es de la base: `reservar_plaza_con_cobertura` deshace la reserva si no queda
   // comprobado quién la paga.
-  const { data, error } = estricto ? await admin.rpc('reservar_plaza_con_cobertura', {
+  const respuesta = estricto ? await admin.rpc('reservar_plaza_con_cobertura', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: params.reservaId,
   }) : await admin.rpc('reservar_plaza', {
@@ -4460,6 +4463,35 @@ export async function crearReservaMostrador(params: {
     // la RPC lo descuente en la misma transacción que confirma la plaza.
     p_suscripcion_id: venta?.suscripcionId ?? consumibleBono?.suscripcion.id ?? null,
   });
+  const { data, error } = respuesta;
+  let row = Array.isArray(data) ? data[0] : data;
+  // Sin error pero sin estado (una respuesta vacía por el camino) no se sabe si hay plaza: nunca se da por
+  // confirmada. Se relee la reserva; si consta viva, sigue el camino normal con lo que diga la base, con TODOS sus
+  // efectos (avisos con `dedupKey`, créditos y bono idempotentes por reserva, así que no se duplican).
+  let recuperada = false;
+  let decidido: ConsumoBono | null = null;
+  if (!error && !estadoDeLaRespuesta(row)) {
+    // La decisión del bono va en la misma lectura, y se repite una vez: repetir desde el panel genera otro id y esta
+    // reserva se quedaría sin sus efectos.
+    const releer = () => admin
+      .from('reservas').select('estado, posicion_espera, socio_id, sesion_id, bono_decidido_en, bono_suscripcion_id')
+      .eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
+    let lectura = await releer();
+    if (lectura.error) lectura = await releer();
+    const { data: fila, error: errFila } = lectura;
+    reportDbError('[crearReservaMostrador] reservar_plaza sin estado', errFila ?? new Error(`reserva ${params.reservaId}`));
+    // Sin poder leerla no se decide nada: ni confirmada, ni «no apuntada», ni se anula la clase suelta.
+    if (errFila) {
+      return { ok: false, status: 500, error: 'No se ha podido comprobar si ha quedado apuntada: mira la clase antes de repetir.', queda: venta ? 'revisar' : 'nada' };
+    }
+    const estadoLeido = estadoDeReservaDelPago(fila, { socioId: params.socioId, sesionId: params.sesionId });
+    if (!estadoLeido) {
+      return { ok: false, status: 500, error: 'No se ha podido apuntar. Inténtalo otra vez.', queda: quedaTrasAnular(await anularVenta()) };
+    }
+    row = { estado: estadoLeido, posicion_espera: fila?.posicion_espera ?? null };
+    decidido = consumoYaDecidido(fila, null);
+    recuperada = true;
+  }
   if (error) {
     // Nunca el SQL crudo a pantalla: la tabla completa de códigos de la RPC.
     const traducido = mensajeDeErrorReserva(error.message);
@@ -4514,13 +4546,19 @@ export async function crearReservaMostrador(params: {
     reportDbError('[crearReservaMostrador]', error);
     return { ok: false, status: 500, error: 'No se ha podido apuntar. Inténtalo otra vez.', queda };
   }
-  const row = Array.isArray(data) ? data[0] : data;
-  const estado: string = row?.estado ?? 'CONFIRMADA';
+  const estado = estadoDeLaRespuesta(row)!; // sin estado ya ha salido o se ha releído
   const posicionEspera = (row?.posicion_espera as number | null | undefined) ?? null;
 
   // D-1: bono ya decidido dentro de `reservar_plaza` — mismo criterio que
-  // `crearReservaPublica`.
-  const consumoBono = estado === 'CONFIRMADA' ? interpretarBonoDeReservarPlaza(row) : undefined;
+  // `crearReservaPublica`. Releída la reserva, lo que dejó escrito; si no consta
+  // decisión, la toma `trasReservaCreada`.
+  let consumoBono: ConsumoBono | undefined;
+  if (estado === 'CONFIRMADA' && !recuperada) consumoBono = interpretarBonoDeReservarPlaza(row);
+  else if (estado === 'CONFIRMADA' && decidido) {
+    // El saldo que queda, para el aviso de «bono agotado».
+    const pagador = decidido.suscripcionId ? await bonoDeSuscripcion(admin, params.studioId, decidido.suscripcionId) : null;
+    consumoBono = { ...decidido, saldo: pagador?.sesionesRestantes ?? null };
+  }
   await trasReservaCreada(admin, {
     studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId,
     estado, spotAsignado: null, canal: 'mostrador', avisarSocia: params.avisarSocia,

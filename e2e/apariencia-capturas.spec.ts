@@ -206,6 +206,21 @@ test.describe('editor', () => {
       await seccion('Banner');
       await expect(page.getByLabel('Título del banner')).toHaveValue('Semana de puertas abiertas');
       expect(envios.length).toBe(1);
+
+      await seccion('Entrada');
+      await expect(marco.locator('.st-entrada-tarjeta')).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(1_500);
+      await foto('8-entrada-tus-datos');
+      await seccion('Contenido del inicio');
+      await page.waitForTimeout(2_000);
+      await foto('9-contenido-del-inicio');
+      await seccion('Colores');
+      const detalles = page.getByRole('radiogroup', { name: 'Color de los detalles' }).or(page.getByRole('group', { name: 'Color de los detalles' }));
+      await detalles.getByText('Otro').click();
+      await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).fill('#FFDBE5');
+      await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1_500);
+      await foto('10-detalles-rosa-claro');
     });
   }
 });

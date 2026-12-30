@@ -16,6 +16,8 @@
 //    panel (`unaVez`): esto no añade ninguna llamada.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { DatosFacturaPendientes } from '@/components/billing/datos-factura-pendientes';
+import type { DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
 import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -48,6 +50,7 @@ export function FelicidadesCrecimiento() {
   const [abierto, setAbierto] = useState(false);
   const [contratando, setContratando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pideDatos, setPideDatos] = useState<{ mensaje: string; razonSocial: string; nif: string } | null>(null);
   // Vista previa (`?vista-previa=felicidades`): se enseña con cifras de ejemplo y no escribe, guarda ni cobra nada.
   const [vistaPrevia, setVistaPrevia] = useState(false);
 
@@ -86,13 +89,15 @@ export function FelicidadesCrecimiento() {
     setAbierto(false);
   }
 
-  async function contratar() {
+  async function contratar(datosFiscales?: DatosFacturaNuevos) {
+    setPideDatos(null);
     // En la vista previa «contratar» no abre ningún pago: solo cierra.
     if (vistaPrevia) { setAbierto(false); return; }
     setError(null);
     setContratando(true);
-    const r = await iniciarSuscripcion('BASE', 'mensual', conOferta);
+    const r = await iniciarSuscripcion('BASE', 'mensual', conOferta, datosFiscales);
     if ('url' in r) { window.location.assign(r.url); return; }
+    if (r.datosFiscales) { setPideDatos({ mensaje: r.error, ...r.datosFiscales }); setContratando(false); return; }
     if (r.ofertaAcabada) setEstado(e => (e ? { ...e, ofertaFinDeAno: false } : e));
     setError(r.error);
     setContratando(false);
@@ -127,6 +132,7 @@ export function FelicidadesCrecimiento() {
         </div>
 
         {conOferta && <AvisoOferta importe={PLAN_INFO.BASE.precioMes} cada="mes" />}
+        {pideDatos && <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onCerrar={() => setPideDatos(null)} onEnviar={(d) => void contratar(d)} />}
         {error && <p role="alert" className="text-[12.5px] font-semibold text-destructive">{error}</p>}
 
         <div className="mt-1 flex flex-col gap-2">

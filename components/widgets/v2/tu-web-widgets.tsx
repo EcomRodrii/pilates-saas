@@ -15,7 +15,7 @@ import type { AccionAviso } from '@/lib/widgets/fila-portada';
 import { EtiquetasDeCambio, FOCO, PUBLICAR_V2, PUBLICAR_V2_EN_EDITOR, TextosDePublicar } from '../piezas';
 import { useConstructorWidgets } from '../usar-constructor';
 import { llevarAlTitulo } from '../lleva-al-titulo';
-import { AsistenteWidgets, PASOS_V2, type PasoV2 } from './asistente';
+import { AsistenteWidgets, type PasoV2 } from './asistente';
 import { BarraPublicarEnMiWeb } from './barra-publicar';
 import { PortadaTusWidgets } from './portada';
 import { usePublicarEnMiWeb, type BarraPublicar } from './usar-publicar-en-mi-web';
@@ -86,11 +86,8 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
   const [verDominios, setVerDominios] = useState(false);
   const arriba = useRef<HTMLDivElement | null>(null);
 
-  // Sin su web contestada, no se pasa de «Dónde va»: es donde se pregunta, y lo
-  // que viene después (la recomendación, los pasos de su plataforma) depende de ella.
   function abrir(p: PasoV2) {
-    const destino = !s.plataforma && PASOS_V2.indexOf(p) > PASOS_V2.indexOf('donde') ? 'donde' : p;
-    setModo({ tipo: 'asistente', paso: destino });
+    setModo({ tipo: 'asistente', paso: p });
   }
   function abrirPieza(id: string, p: PasoV2) {
     s.setActivoId(id);
@@ -110,8 +107,7 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
       abrirPieza(id, 'como');
       return;
     }
-    // «Ir a las webs autorizadas»: la lista vive en «Ponlo en tu web», en «Para quien te hace la web».
-    s.prepararCodigo(id);
+    // «Ir a las webs autorizadas»: la lista vive junto al código, en «Para quien te hace la web».
     setVerDominios(true);
     abrirPieza(id, 'ponlo');
   }
@@ -180,7 +176,6 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
                 enEditor={enEditor}
                 s={s}
                 paso={modo.paso}
-                onPaso={abrir}
                 onSalir={() => {
                   setVista('widgets');
                   setModo({ tipo: 'portada' });

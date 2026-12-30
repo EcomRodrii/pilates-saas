@@ -4,6 +4,8 @@ import type { RefObject } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { HerramientaConfiguracion, SeccionConfiguracion } from '@/lib/configuracion/secciones';
 import { hrefDeLugar } from '@/lib/configuracion/destino';
+import { CabeceraDentro } from './cabecera-dentro';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { BotonTutorial } from '@/components/tutorial/boton-tutorial';
 
 // La cabecera de una herramienta abierta: volver a su sección, su nombre y una
@@ -26,9 +28,17 @@ export function CabeceraHerramienta({
   tituloRef: RefObject<HTMLHeadingElement | null>;
   onVolver: () => void;
 }) {
+  if (usePanelMovil()) {
+    return (
+      <CabeceraDentro
+        atras={onVolver} volverA={seccion.titulo} idTitulo="herramienta-titulo" tituloRef={tituloRef} ruta={hrefDeLugar({ tab: seccion.id, abrir: herramienta.id })}
+        titulo={herramienta.titulo} data-cabecera-herramienta=""
+      />
+    );
+  }
   return (
     <>
-      <div className="sticky top-12 z-20 -mx-4 flex h-14 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur md:static md:mx-0 md:h-auto md:flex-col md:items-start md:gap-1 md:border-0 md:bg-transparent md:px-0 md:backdrop-blur-none">
+      <div data-cabecera-herramienta className="sticky top-12 z-20 -mx-4 flex h-14 items-center gap-1 border-b border-border bg-background/95 px-2 backdrop-blur md:static md:mx-0 md:h-auto md:flex-col md:items-start md:gap-1 md:border-0 md:bg-transparent md:px-0 md:backdrop-blur-none">
         <button
           type="button"
           onClick={onVolver}
@@ -51,7 +61,7 @@ export function CabeceraHerramienta({
           <BotonTutorial ruta={hrefDeLugar({ tab: seccion.id, abrir: herramienta.id })} />
         </div>
       </div>
-      <p className="-mt-2 max-w-2xl text-sm text-muted-foreground text-pretty md:-mt-3 group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{herramienta.frase}</p>
+      <p data-frase-herramienta className="-mt-2 max-w-2xl text-sm text-muted-foreground text-pretty md:-mt-3 group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{herramienta.frase}</p>
     </>
   );
 }

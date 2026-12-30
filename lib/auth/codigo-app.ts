@@ -3,6 +3,7 @@
 // `supabasePortal`). Sube la sesión a `aal2`. El panel tiene su propia pantalla
 // (app/verificar-acceso), con el mismo criterio de mensajes.
 import type { AuthClient } from '@supabase/auth-js';
+import { esFactorInterno } from './doble-factor-reglas.ts';
 
 type ClienteMfa = Pick<InstanceType<typeof AuthClient>, 'mfa' | 'refreshSession'>;
 
@@ -25,7 +26,9 @@ export function mensajeErrorCodigoApp(e: { code?: string } | null | undefined): 
 export async function verificarCodigoApp(auth: ClienteMfa, codigo: string): Promise<{ ok: true } | { ok: false; mensaje: string }> {
   try {
     const { data: lista, error: eLista } = await auth.mfa.listFactors();
-    const factor = lista?.totp?.find((f: { status: string }) => f.status === 'verified');
+    // El de la cuenta antes que el de la zona interna de Tentare: quien tiene los dos ve dos códigos en su app.
+    const activos = lista?.totp?.filter((f) => f.status === 'verified') ?? [];
+    const factor = activos.find((f) => !esFactorInterno(f)) ?? activos[0];
     if (eLista || !factor) return { ok: false, mensaje: mensajeErrorCodigoApp(eLista) };
     const reto = await auth.mfa.challenge({ factorId: factor.id });
     if (reto.error) return { ok: false, mensaje: mensajeErrorCodigoApp(reto.error) };

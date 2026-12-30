@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, Plus, QrCode, Search } from 'lucide-react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Link from './enlace';
 import { FUNDIDO } from './recorrido';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { HojaClase } from './HojaClase';
@@ -138,6 +139,7 @@ export function Agenda() {
           alGuardar={(t) => { setHecho(t); void refrescar(); }}
         />
       )}
+      <TodasLasOpciones ruta="/calendario" texto="Calendario completo" />
     </Pantalla>
   );
 }

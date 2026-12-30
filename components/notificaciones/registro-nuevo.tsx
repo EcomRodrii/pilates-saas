@@ -13,6 +13,7 @@
 import { useMemo, useState, type ElementType } from 'react';
 import { Bell, BellOff, Mail, MessageSquare, RotateCcw, Search, Send, Smartphone, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
 import { Baldosa, PantallaVacia, TarjetaCifra, type Tono } from '@/components/dashboard/vivo';
 import { BOTON_BORDE, TarjetaCifraFiltro } from '@/components/dashboard/vivo-seccion';
 import { CATEGORIA_ETIQUETA } from '@/lib/notifications/catalog';
@@ -89,6 +90,8 @@ export function RegistroNuevo({ items, cargando, reintentando, errorReintento, o
   const [buscar, setBuscar] = useState('');
   const [canal, setCanal] = useState<CanalRegistro>('todos');
   const [estado, setEstado] = useState<EstadoRegistro>('todos');
+  // En el teléfono: sin tarjetas de cifras ni ilustración; los mismos filtros en una fila, y la lista a la vista.
+  const movil = useCoincideMedio('(max-width: 767.98px)');
 
   const cifras = useMemo(() => cifrasRegistro(items, canal), [items, canal]);
   const visibles = useMemo(
@@ -104,6 +107,14 @@ export function RegistroNuevo({ items, cargando, reintentando, errorReintento, o
 
   // Sin un solo aviso todavía: el vacío que enseña qué aparecerá aquí.
   if (!cargando && items.length === 0) {
+    if (movil) {
+      return (
+        <div className="mt-4 rounded-2xl border border-border bg-card px-4 py-8 text-center">
+          <p className="text-[15px] font-semibold text-foreground">Todavía no ha salido ningún aviso</p>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">Aquí queda apuntado cada uno: a quién, por qué canal y con qué resultado.</p>
+        </div>
+      );
+    }
     return (
       <PantallaVacia
         imagen="mensajeria"
@@ -122,8 +133,23 @@ export function RegistroNuevo({ items, cargando, reintentando, errorReintento, o
   }
 
   return (
-    <div className="mt-5 space-y-5">
-      {/* 2 × 2 hasta que caben cuatro con aire, como en la home. */}
+    <div className={cn('mt-5 space-y-5', movil && 'mt-3 space-y-3')}>
+      {movil ? (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5" role="group" aria-label="Resultado">
+          {([['todos', 'Todos', cifras.avisos], ['enviados', 'Enviados', cifras.enviados], ['fallo', 'Con fallo', cifras.conFallo], ['sin_enviar', 'Sin enviar', cifras.sinEnviar]] as const).map(([valor, texto, n]) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={estado === valor}
+              onClick={() => setEstado(valor)}
+              className={cn('min-h-11 shrink-0 rounded-full border px-4 text-[13px] font-semibold tabular-nums', estado === valor ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground')}
+            >
+              {texto} {v(n)}
+            </button>
+          ))}
+        </div>
+      ) : (
+      /* 2 × 2 hasta que caben cuatro con aire, como en la home. */
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4">
         <TarjetaCifra
           etiqueta="Avisos"
@@ -165,6 +191,7 @@ export function RegistroNuevo({ items, cargando, reintentando, errorReintento, o
           accion="Ver solo los que no salieron"
         />
       </div>
+      )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="flex min-h-10 w-full items-center gap-2 rounded-full border border-border bg-card px-4 sm:max-w-md">
@@ -283,7 +310,7 @@ function FilaAviso({ aviso: n, entregas, reintentando, onReintentar }: {
             type="button"
             onClick={onReintentar}
             disabled={reintentando}
-            className={cn(BOTON_BORDE, 'h-8 self-start px-3 text-[12px] disabled:opacity-50')}
+            className={cn(BOTON_BORDE, 'h-11 self-stretch justify-center px-3 text-[13px] disabled:opacity-50 md:h-8 md:self-start md:text-[12px]')}
           >
             <RotateCcw size={13} aria-hidden /> {reintentando ? 'Reintentando…' : 'Reintentar'}
           </button>

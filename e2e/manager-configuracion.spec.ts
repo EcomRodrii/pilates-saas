@@ -170,3 +170,98 @@ test('el instructor no entra en Membresías ni ve la configuración del estudio'
   await expect(page.getByRole('heading', { name: 'Ajustes', level: 1 })).toBeVisible({ timeout: 60_000 });
   await expect(estudio(page)).toHaveCount(0);
 });
+
+// «Atrás» (el gesto o el botón del navegador) con algo escrito y sin guardar.
+// En el teléfono «Hoy» conserva la dirección del panel.
+const HOY = /\/dashboard$/;
+// El aviso se pone un instante después de escribir: un dedo no llega antes, el test sí.
+const avisoPuesto = (page: Page) => page.waitForFunction(() => !!window.history.state?.editorConCambios);
+const atrasDesdeHoy = async (page: Page, rol: Rol) => {
+  const sembrado = await montar(page, { rol });
+  await page.goto('/manager/hoy');
+  await abrirConfiguracion(page);
+  return sembrado;
+};
+
+test('atrás con cambios en el horario: pregunta, «Seguir editando» los conserva y «Salir sin guardar» cierra la hoja', async ({ page }) => {
+  const { registro } = await atrasDesdeHoy(page, 'MANAGER');
+  await estudio(page).getByRole('button', { name: 'Horario' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Horario' });
+  const sabado = hoja.getByRole('switch', { name: 'Abierto el sábado' });
+  const antes = await sabado.getAttribute('aria-checked');
+  await sabado.tap();
+  const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  await avisoPuesto(page);
+  await page.goBack();
+  await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
+  await expect(sabado).not.toHaveAttribute('aria-checked', antes!);
+  // Vuelve a preguntar la segunda vez.
+  await page.goBack();
+  await pregunta.getByRole('button', { name: 'Salir sin guardar' }).tap();
+  await expect(hoja).toBeHidden();
+  await expect(page).toHaveURL(/\/configuracion$/);
+  expect(registro.delEstudio).toEqual([]);
+  // Sin nada pendiente, un solo «atrás» sale de Configuración.
+  await page.goBack();
+  await expect(page).toHaveURL(HOY);
+});
+
+test('datos del estudio: atrás pregunta, y después de guardar no hace falta atrás dos veces', async ({ page }) => {
+  await atrasDesdeHoy(page, 'PROPIETARIO');
+  await estudio(page).getByRole('button', { name: 'Datos del estudio' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Datos del estudio' });
+  await expect(hoja.getByLabel('Teléfono')).toHaveValue('910000000');
+  await hoja.getByLabel('Teléfono').fill('911111111');
+  const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  await avisoPuesto(page);
+  await page.goBack();
+  await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
+  await expect(hoja.getByLabel('Teléfono')).toHaveValue('911111111');
+  await hoja.getByRole('button', { name: 'Guardar' }).tap();
+  await expect(page.getByText('Datos guardados')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(HOY);
+});
+
+test('atrás sin haber tocado nada: se va como siempre', async ({ page }) => {
+  await atrasDesdeHoy(page, 'MANAGER');
+  await estudio(page).getByRole('button', { name: 'Horario' }).tap();
+  await expect(page.getByRole('dialog', { name: 'Horario' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(HOY);
+});
+
+test('cerrar la hoja con cambios (✕, Escape o deslizando) pregunta una vez, y seguir conserva lo escrito', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'PROPIETARIO' });
+  await abrirConfiguracion(page);
+  await estudio(page).getByRole('button', { name: 'Datos del estudio' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Datos del estudio' });
+  const telefono = hoja.getByLabel('Teléfono');
+  await expect(telefono).toHaveValue('910000000');
+  await telefono.fill('911111111');
+  const pregunta = page.getByRole('dialog', { name: '¿Salir sin guardar?' });
+  const seguir = async () => {
+    await expect(pregunta).toHaveCount(1);
+    await pregunta.getByRole('button', { name: 'Seguir editando' }).tap();
+    await expect(pregunta).toBeHidden();
+    await expect(hoja).toBeVisible();
+    await expect(telefono).toHaveValue('911111111');
+  };
+  await hoja.getByRole('button', { name: 'Cancelar' }).tap();
+  await seguir();
+  // Dos veces: la segunda, el navegador ya no deja frenar el cierre si no hubo un toque en medio.
+  await page.keyboard.press('Escape');
+  await seguir();
+  const tirador = (await hoja.locator('.gm-tirador').boundingBox())!;
+  const x = tirador.x + tirador.width / 2;
+  await page.mouse.move(x, tirador.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(x, tirador.y + 300, { steps: 8 });
+  await page.mouse.up();
+  await seguir();
+  await hoja.getByRole('button', { name: 'Cancelar' }).tap();
+  await pregunta.getByRole('button', { name: 'Salir sin guardar' }).tap();
+  await expect(hoja).toBeHidden();
+  await expect(pregunta).toBeHidden();
+  expect(registro.delEstudio).toEqual([]);
+});

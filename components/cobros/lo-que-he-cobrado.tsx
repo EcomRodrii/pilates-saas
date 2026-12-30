@@ -8,7 +8,7 @@
 // cobro antiguo, una domiciliación o una transferencia no la tienen, y no se inventa.
 // La búsqueda filtra la lista, nunca las cifras: el total es el del periodo.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Banknote, CheckCircle2, ChevronLeft, ChevronRight, Download, Loader2, Wallet } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -24,11 +24,13 @@ import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { CabeceraTarjeta, TONOS, type Tono } from '@/components/dashboard/vivo';
 import { pagosHistoricosEnTramo } from '@/lib/cobros/pagos-historicos';
 import { usePagosHistoricos } from '@/lib/cobros/use-pagos-historicos';
+import { Boton, Buscador as BuscadorMovil, Chips, Mosaico, Periodo as PeriodoMovil, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
 import { Buscador, normalizar } from './piezas';
 import { ImportadoDelSoftwareAnterior } from './importado-anterior';
 import { MenuRecibo } from './menu-recibo';
 import type { AccionesRecibo, AvisosCobros } from './use-acciones-recibo';
 import type { DatosCobros } from './use-datos-cobros';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useDescargaCobrado } from './use-descarga-cobrado';
 
 const PERIODOS: { id: Periodo; texto: string }[] = [
@@ -51,9 +53,12 @@ const colorDeComo = (c: ComoSeCobro) => {
 };
 
 /** `nueva`: con la forma de las tarjetas del panel nuevo; las cifras, la lista y sus menús son los mismos. */
-export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { datos: DatosCobros; acciones: AccionesRecibo; avisos: AvisosCobros; nueva?: boolean }) {
+export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false, arriba }: {
+  /** En el teléfono, la gráfica: va bajo la cifra. */
+  arriba?: ReactNode; datos: DatosCobros; acciones: AccionesRecibo; avisos: AvisosCobros; nueva?: boolean }) {
   const { recibos, ventasPOS } = useStudio();
   const hoy = datos.hoy;
+  const formaMovil = usePanelMovil() && nueva;
   const [periodo, setPeriodo] = useState<Periodo>('MES');
   const [ref, setRef] = useState(hoy);
   const [busqueda, setBusqueda] = useState('');
@@ -102,6 +107,79 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false }: { dat
 
   const diferencia = anterior != null ? Math.round((actual.neto - anterior) * 100) / 100 : null;
   const maxComo = Math.max(1, ...ORDEN_COMO_SE_COBRO.map(c => actual.porComo[c].neto));
+
+  if (formaMovil) {
+    return (
+      <>
+        <Chips etiqueta="Periodo" chips={PERIODOS} activo={periodo} alElegir={id => elegirPeriodo(id as Periodo)} />
+        <PeriodoMovil texto={textoDelPeriodo(periodo, ref, hoy)} alAnterior={() => mover(-1)} alSiguiente={haySiguiente ? () => mover(1) : undefined} />
+        <p className="mv-grande">
+          <strong data-testid="cobrado-neto"><CifraPrivada inline>{formatEuro(actual.neto)}</CifraPrivada></strong>
+          <span>
+            {diferencia != null && comparacion && <><b className={diferencia < 0 ? 'mv-mal' : 'mv-bien'}><CifraPrivada inline>{`${diferencia >= 0 ? '+' : '−'}${formatEuro(Math.abs(diferencia))}`}</CifraPrivada></b> frente a {comparacion} (<CifraPrivada inline>{formatEuro(anterior ?? 0)}</CifraPrivada>)<br /></>}
+            {actual.nCobros} {actual.nCobros === 1 ? 'cobro' : 'cobros'}, ya restado lo devuelto{actual.nConDevolucion > 0 && ` · ${actual.nConDevolucion} con devolución`}
+          </span>
+        </p>
+        {arriba}
+        {importadoActual && <ImportadoDelSoftwareAnterior actual={importadoActual} anterior={importadoAnterior} comparacion={comparacion} completo={importado?.completo} />}
+        <Seccion titulo="Cómo te han pagado" />
+        <Tarjeta etiqueta="Cómo te han pagado">
+          {ORDEN_COMO_SE_COBRO.filter(c => c !== 'SIN_ESPECIFICAR' || actual.porComo[c].n > 0).map(c => {
+            const { n, neto } = actual.porComo[c];
+            return (
+              <div key={c} className="mv-renglon" data-apagado={n === 0 || undefined}>
+                <span data-centro>{TEXTO_COMO_SE_COBRO[c]} <span className="mv-gris">· {n}</span>{n > 0 && <span className="mv-raya"><i style={{ width: `${Math.max(0, (neto / maxComo) * 100)}%` }} /></span>}</span>
+                <span data-valor="fuerte"><CifraPrivada inline>{formatEuro(neto)}</CifraPrivada></span>
+              </div>
+            );
+          })}
+        </Tarjeta>
+        <Seccion titulo="Cobros" n={actual.nCobros} />
+        <BuscadorMovil valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar cliente o concepto" />
+        <section aria-label="Cobros del periodo">
+          {dias.total === 0 ? <Vacio titulo={busqueda ? 'Sin resultados' : 'Sin cobros'}>{busqueda ? 'Ningún cobro coincide con la búsqueda.' : 'No hay cobros en este periodo.'}</Vacio> : dias.grupos.map(g => (
+            <div key={g.dia}>
+              <div className="mv-pie-lista"><span>{textoDelDia(g.dia, hoy)}</span><b><CifraPrivada inline>{formatEuro(actual.porDia.get(g.dia) ?? 0)}</CifraPrivada></b></div>
+              {g.recibos.map(r => {
+                const devuelto = Number(r.importeDevuelto ?? 0);
+                const nombre = datos.nombreDe(r.socioId);
+                const detalles = [r.concepto, TEXTO_COMO_SE_COBRO[comoSeCobro(r)], horaDelCobro(r)].filter(Boolean) as string[];
+                return (
+                  <div key={r.id} data-recibo={r.id}>
+                    <MenuRecibo
+                      recibo={r} datos={datos} acciones={acciones} titulo={`${nombre} · ${r.concepto}`}
+                      fila={{
+                        clase: 'mv-fila', lee: [nombre, formatEuro(importeIngresado(r)), ...detalles.slice(1)].join(', '),
+                        contenido: (
+                          <>
+                            <Mosaico nombre={nombre} />
+                            <span className="mv-texto"><b>{nombre}</b><span className="mv-datos">{detalles.map(d => <span key={d}>{d}</span>)}{devuelto > 0 && <span data-mal>devuelto <CifraPrivada inline>{formatEuro(devuelto)}</CifraPrivada></span>}</span></span>
+                            <span className="mv-importe"><CifraPrivada inline>{formatEuro(importeIngresado(r))}</CifraPrivada></span>
+                          </>
+                        ),
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          {dias.total > mostrar && <Boton onClick={() => setMostrar(m => m + POR_PAGINA)}>Ver más ({dias.total - mostrar})</Boton>}
+        </section>
+        {ventasSinRecibo.n > 0 && (
+          <p role="note" className="mv-nota mv-hueco">
+            {ventasSinRecibo.n === 1 ? 'Una venta' : `${ventasSinRecibo.n} ventas`} de la caja (<CifraPrivada inline>{formatEuro(ventasSinRecibo.total)}</CifraPrivada>) {ventasSinRecibo.n === 1 ? 'se cobró sin recibo y no cuenta' : 'se cobraron sin recibo y no cuentan'} en estas cifras ni en Inicio o Informes.
+          </p>
+        )}
+        <div className="mv-botones mv-hueco">
+          <Boton onClick={() => void descargas.descargar(visible)} disabled={descargas.ocupado}>
+            {descarga === 'loading' ? <Loader2 size={18} className="animate-spin" aria-hidden /> : descarga === 'done' ? <CheckCircle2 size={18} aria-hidden /> : <Download size={18} aria-hidden />}
+            {descarga === 'loading' ? 'Preparando…' : descarga === 'done' ? 'Descargado' : 'Descargar para la gestoría'}
+          </Boton>
+        </div>
+      </>
+    );
+  }
 
   return (
     <div className="space-y-4">

@@ -61,7 +61,7 @@ import { barrerCobrosSumup } from '../pos/cobro-sumup.ts';
 import { resolverCobrosDatafonoColgados } from '../pos/barrido-datafono.ts';
 import { pisAbandonadosConPlaza, plazaDePICancelado, plazaDeSesionCaducada, type PlazaADevolver } from '../billing/cupo-matricula-abandonado.ts';
 import { detectarCadenaRotaVerifactu, type FilaCadenaVerifactu } from '../verifactu-cadena.ts';
-import { averiasRecientes, cobradoConFacturaSiempre, HORAS_REINTENTO_FACTURA, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente, type ReciboCobrado } from '../facturas-sin-sellar.ts';
+import { averiasRecientes, cobradoConFacturaSiempre, HORAS_REINTENTO_FACTURA, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente, separarPorAjuste, type HistorialFacturaAutomatica, type ReciboCobrado } from '../facturas-sin-sellar.ts';
 import { nifEmisorValido } from '../nif.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -724,10 +724,10 @@ export async function vigilarCadenaVerifactu(admin: SupabaseClient): Promise<num
 // mismo criterio que `detectarPendientes` en este mismo fichero, que ya
 // compara sets en TS en vez de forzar un JOIN por PostgREST.
 export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): Promise<number> {
-  const { data: cobrados } = await fetchAllRows<{ id: string; studio_id: string; fecha_cobro: string | null; metodo_cobro: string | null; factura_pendiente_sellar: boolean | null }>(
+  const { data: cobrados } = await fetchAllRows<{ id: string; studio_id: string; fecha_cobro: string | null; metodo_cobro: string | null; factura_pendiente_sellar: boolean | null; cobrado_en: string | null }>(
     '(global)', 'recibos',
     (from, to) => admin
-      .from('recibos').select('id, studio_id, fecha_cobro, metodo_cobro, factura_pendiente_sellar').eq('estado', 'COBRADO').order('id').range(from, to),
+      .from('recibos').select('id, studio_id, fecha_cobro, metodo_cobro, factura_pendiente_sellar, cobrado_en').eq('estado', 'COBRADO').order('id').range(from, to),
   );
   const { data: facturadas } = await fetchAllRows<{ recibo_id: string | null }>(
     '(global)', 'facturas',
@@ -748,23 +748,33 @@ export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): P
 
   const filas = cobrados
     .filter(r => emiten.has(r.studio_id))
-    .map(r => ({ id: r.id, studioId: r.studio_id, fechaCobro: r.fecha_cobro, metodoCobro: r.metodo_cobro, facturaPendienteSellar: r.factura_pendiente_sellar }))
+    .map(r => ({ id: r.id, studioId: r.studio_id, fechaCobro: r.fecha_cobro, metodoCobro: r.metodo_cobro, facturaPendienteSellar: r.factura_pendiente_sellar, cobradoEn: r.cobrado_en }))
     .filter(cobradoConFacturaSiempre);
   // Dos preguntas distintas, dos cifras (C-3, 60ª pasada). Antes esta
   // vigilancia filtraba por `emiteFacturaAutomatica` y por eso NUNCA podía
   // avisar de un cobro en efectivo sin factura: 3 en producción, invisibles
   // dos pasadas seguidas.
   const sinFactura: ReciboCobrado[] = recibosCobradosSinFactura(filas, idsConFactura);
-  // Un estudio con «Facturar automáticamente» apagado no espera facturas solas:
-  // sus cobros sin factura son decisión suya, no avería. Consulta tolerante: si
-  // la columna aún no existe, nadie la tiene apagada.
+  // Lo que cuenta es el ajuste «Facturar automáticamente» AL COBRAR, no el de hoy.
+  // Consultas tolerantes: sin las columnas (código desplegado antes que la
+  // migración) no hay historial y todo sale como «no verificable».
   const { data: apagadosRows } = await fetchAllRows<{ id: string }>(
     '(global)', 'studios',
     (from, to) => admin.from('studios').select('id').eq('facturar_automatico', false).order('id').range(from, to),
   );
-  const apagados = new Set(apagadosRows.map(s => s.id));
-  const averia: ReciboCobrado[] = recibosConFacturaAutomaticaAusente(filas, idsConFactura)
-    .filter(r => !apagados.has(r.studioId));
+  const apagadosHoy = new Set(apagadosRows.map(s => s.id));
+  const { data: historialRows } = await fetchAllRows<{ id: string; facturar_automatico_historial_desde: string | null; facturar_automatico_historial: HistorialFacturaAutomatica['cambios'] | null }>(
+    '(global)', 'studios',
+    (from, to) => admin.from('studios').select('id, facturar_automatico_historial_desde, facturar_automatico_historial').order('id').range(from, to),
+  );
+  const historiales = new Map(historialRows.map(s => [s.id, {
+    desde: s.facturar_automatico_historial_desde,
+    cambios: s.facturar_automatico_historial ?? [],
+    activoHoy: !apagadosHoy.has(s.id),
+  }]));
+  const { averia, noVerificable, ajusteApagado } = separarPorAjuste(
+    recibosConFacturaAutomaticaAusente(filas, idsConFactura), historiales,
+  );
   if (sinFactura.length > 0) {
     const porEstudio: Record<string, number> = {};
     for (const r of sinFactura) porEstudio[r.studioId] = (porEstudio[r.studioId] ?? 0) + 1;
@@ -774,9 +784,12 @@ export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): P
       extra: {
         total: sinFactura.length,
         // Los que debían facturarse SOLOS y no lo hicieron: esto es avería de
-        // software. El resto es decisión de negocio (hoy, el efectivo).
+        // software. El resto es efectivo, ajuste apagado al cobrar o anterior al
+        // historial (no verificable): siguen siendo cobros sin factura.
         averiaFacturaAutomatica: averia.length,
-        sinFacturaAutomaticaPorDecision: sinFactura.length - averia.length,
+        noVerificable: noVerificable.length,
+        conAjusteApagadoAlCobrar: ajusteApagado.length,
+        sinFacturaAutomaticaPorDecision: sinFactura.length - averia.length - noVerificable.length,
         porEstudio,
         queHacer: 'Sellar factura retroactiva es decisión humana (implicación de trimestre fiscal) — revisar caso a caso con el asesor fiscal, nunca desde un cron. `averiaFacturaAutomatica` > 0 sí es un fallo del producto.',
       },
@@ -784,15 +797,19 @@ export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): P
   }
   // Aviso aparte, de nivel error: una avería nueva no se diluye en el atasco
   // viejo que el aviso de arriba repite cada día (ver `averiasRecientes`).
-  const recientes = averiasRecientes(averia, new Date());
+  // Lo no verificable de un estudio que hoy lo tiene encendido, o que lo ha cambiado, sigue avisando:
+  // no se calla una posible avería por no poder demostrarla.
+  const posiblesAverias = [...averia, ...noVerificable.filter(r => !apagadosHoy.has(r.studioId) || (historiales.get(r.studioId)?.cambios.length ?? 0) > 0)];
+  const sinVerificar = new Set(noVerificable.map(r => r.id));
+  const recientes = averiasRecientes(posiblesAverias, new Date());
   if (recientes.length > 0) {
     Sentry.captureMessage('[conciliador] cobro reciente sin su factura automática', {
       level: 'error',
       tags: { area: 'facturacion', tipo: 'factura-automatica-averia' },
       extra: {
         total: recientes.length,
-        recibos: recientes.map(r => ({ id: r.id, studioId: r.studioId, fechaCobro: r.fechaCobro, metodoCobro: r.metodoCobro ?? null })),
-        queHacer: `La factura debía emitirse sola y el reintento de ${HORAS_REINTENTO_FACTURA} h ya se rindió: es un fallo del producto, no una decisión fiscal. Mirar por qué no se selló (Veri*Factu, datos fiscales del estudio) antes de que salga del trimestre.`,
+        recibos: recientes.map(r => ({ id: r.id, studioId: r.studioId, fechaCobro: r.fechaCobro, metodoCobro: r.metodoCobro ?? null, verificable: !sinVerificar.has(r.id) })),
+        queHacer: `La factura debía emitirse sola y el reintento de ${HORAS_REINTENTO_FACTURA} h ya se rindió: con verificable=true es un fallo del producto; con verificable=false no consta cómo estaba el ajuste al cobrar. Mirar por qué no se selló (Veri*Factu, datos fiscales del estudio) antes de que salga del trimestre.`,
       },
     });
   }

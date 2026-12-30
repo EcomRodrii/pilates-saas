@@ -33,7 +33,7 @@ export function BannerModoPrueba({ studioId }: { studioId: string | undefined })
 
   if (!activo || !paymentsActivo(studioId)) return null;
   return (
-    <div role="status" className="sticky top-14 z-30 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-card px-4 py-3 text-sm shadow-sm lg:top-[var(--panel-top)]">
+    <div role="status" data-modo-prueba className="sticky top-14 z-30 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/40 bg-card px-4 py-3 text-sm shadow-sm lg:top-[var(--panel-top)]">
       <p><strong className="font-semibold">Modo de prueba.</strong> No se hace ningún cobro real y tus alumnas no pueden pagar.</p>
       <Link href="/configuracion/payments" className="underline underline-offset-2">Desactivar en Tentare Payments</Link>
     </div>

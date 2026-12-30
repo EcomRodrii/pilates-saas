@@ -33,6 +33,8 @@ import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { DialogoPausaPlazaFija } from '@/components/plazas-fijas/dialogo-pausa-plaza-fija';
 import { CalendarioPlazaFija } from '@/components/plazas-fijas/calendario-plaza-fija';
 import { FechasDeLaPlaza } from '@/components/plazas-fijas/fechas-de-la-plaza';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, RenglonMas, Tarjeta, Vacio } from '@/components/movil/piezas';
 import type { PlazaFija } from '@/lib/types';
 
 // Lunes primero (UX); los valores son los de extract(dow) de Postgres (0=domingo).
@@ -70,6 +72,7 @@ function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: num
 }
 
 export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast: MostrarToast }) {
+  const movil = usePanelMovil();
   const { plazasFijas, quitarPlazaFija, salas, tiposClase, spots, sesiones, suscripciones, planesTarifa } = useStudio();
   // null = cerrado; { plaza: null } = asignando una nueva; { plaza } = cambiando esa.
   const [dialogo, setDialogo] = useState<{ plaza: PlazaFija | null } | null>(null);
@@ -98,30 +101,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
     [mias, sesiones, ahoraMs],
   );
 
-  return (
-    <div className="border border-border rounded-xl p-5">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <CalendarClock size={15} className="shrink-0 text-muted-foreground" aria-hidden />
-            Clase fija
-          </p>
-          <p className="text-xs text-muted-foreground">Viene siempre a la misma clase: se le reserva sola cada semana, sin que tengas que apuntarla clase a clase.</p>
-        </div>
-        <button
-          onClick={() => setDialogo({ plaza: null })}
-          aria-label="Añadir clase fija"
-          className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-primary-foreground bg-primary hover:brightness-95 transition-colors shrink-0"
-        >
-          <Plus size={14} /> Añadir
-        </button>
-      </div>
-
-      {mias.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-2">Aún no tiene clase fija. Elige la clase a la que viene cada semana.</p>
-      ) : (
-        <div className="space-y-2">
-          {mias.map(p => {
+  const filas = mias.map(p => {
             const sala = salas.find(s => s.id === p.salaId);
             const spot = p.spotId ? spots.find(s => s.id === p.spotId) : null;
             const tipo = p.tipoClaseId ? tiposClase.find(t => t.id === p.tipoClaseId) : null;
@@ -147,18 +127,8 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                 .map(s => hoyEnEstudio(new Date(s.inicio))),
               p.vigenciaHasta,
             ), p.vigenciaHasta, fechaCorta, 'estudio') : null;
-            return (
-              <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                    <CalendarClock size={14} className="text-muted-foreground shrink-0" />
-                    {diaLabel(p.diaSemana)} · {hora}
-                    {p.estado === 'PAUSADA' && !conSitioLibre && <span className="text-[11px] font-medium text-muted-foreground">· en pausa</span>}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {sala?.nombre ?? 'Sala'}{spot ? ` · ${spot.nombre}` : ''}{tipo ? ` · ${tipo.nombre}` : ''}
-                    {' · desde '}{fechaCorta(p.vigenciaDesde)}{p.vigenciaHasta ? ` hasta ${fechaCorta(p.vigenciaHasta)}` : ''}
-                  </p>
+            const estado = (
+              <>
                   {cobertura && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
                   {pausa !== 'sin_pausa' && (
                     <p className="text-[11px] font-semibold text-foreground mt-1 flex items-center gap-1">
@@ -189,6 +159,35 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                     </p>
                   )}
                   {p.estado === 'ACTIVA' && <FechasDeLaPlaza socioId={socioId} plazaId={p.id} />}
+              </>
+            );
+            const cual = `${diaLabel(p.diaSemana)} · ${hora}`;
+            if (movil) return (
+              <RenglonMas
+                key={p.id} de={cual} texto={<>{cual}{p.estado === 'PAUSADA' && !conSitioLibre && <span className="mv-gris"> · en pausa</span>}</>}
+                nota={`${[sala?.nombre ?? 'Sala', spot?.nombre, tipo?.nombre].filter(Boolean).join(' · ')} · desde ${fechaCorta(p.vigenciaDesde)}${p.vigenciaHasta ? ` hasta ${fechaCorta(p.vigenciaHasta)}` : ''}`}
+                acciones={[
+                  { texto: 'Cambiar de clase, sitio o fechas', icono: Pencil, alElegir: () => setDialogo({ plaza: p }) },
+                  ...(p.estado === 'ACTIVA' || conSitioLibre ? [{ texto: pausa === 'sin_pausa' ? 'Pausar unas fechas' : 'Cambiar o quitar la pausa', nota: pausa === 'sin_pausa' ? 'Vacaciones, lesión…' : undefined, icono: Pause, alElegir: () => setAPausar(p) }] : []),
+                  { texto: 'Quitar la clase fija', icono: Trash2, peligro: true, alElegir: () => setABorrar(p) },
+                ]}
+              >
+                <span className="mv-adapta mv-estado">{estado}</span>
+              </RenglonMas>
+            );
+            return (
+              <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <CalendarClock size={14} className="text-muted-foreground shrink-0" />
+                    {diaLabel(p.diaSemana)} · {hora}
+                    {p.estado === 'PAUSADA' && !conSitioLibre && <span className="text-[11px] font-medium text-muted-foreground">· en pausa</span>}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {sala?.nombre ?? 'Sala'}{spot ? ` · ${spot.nombre}` : ''}{tipo ? ` · ${tipo.nombre}` : ''}
+                    {' · desde '}{fechaCorta(p.vigenciaDesde)}{p.vigenciaHasta ? ` hasta ${fechaCorta(p.vigenciaHasta)}` : ''}
+                  </p>
+                  {estado}
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   {(p.estado === 'ACTIVA' || conSitioLibre) && (
@@ -220,12 +219,10 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                 </div>
               </div>
             );
-          })}
-        </div>
-      )}
+          });
 
-      {hoy && mias.length > 0 && <CalendarioPlazaFija socioId={socioId} plazas={mias} hoy={hoy} />}
-
+  const dialogos = (
+    <>
       {dialogo && (
         <DialogoPlazaFija
           socioId={socioId}
@@ -266,6 +263,50 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
           setABorrar(null);
         }}
       />
+    </>
+  );
+
+  if (movil) return (
+    <Apartado
+      titulo="Clase fija" accion={{ texto: 'Añadir', etiqueta: 'Añadir clase fija', alPulsar: () => setDialogo({ plaza: null }) }}
+      nota="Viene siempre a la misma clase: se le reserva sola cada semana."
+    >
+      <Tarjeta rayas>{mias.length === 0 ? <Vacio titulo="Aún no tiene clase fija">Elige la clase a la que viene cada semana.</Vacio> : filas}</Tarjeta>
+      {hoy && mias.length > 0 && <div className="mv-adapta"><Tarjeta dentro><CalendarioPlazaFija socioId={socioId} plazas={mias} hoy={hoy} /></Tarjeta></div>}
+      {dialogos}
+    </Apartado>
+  );
+
+  return (
+    <div className="border border-border rounded-xl p-5">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <CalendarClock size={15} className="shrink-0 text-muted-foreground" aria-hidden />
+            Clase fija
+          </p>
+          <p className="text-xs text-muted-foreground">Viene siempre a la misma clase: se le reserva sola cada semana, sin que tengas que apuntarla clase a clase.</p>
+        </div>
+        <button
+          onClick={() => setDialogo({ plaza: null })}
+          aria-label="Añadir clase fija"
+          className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg text-primary-foreground bg-primary hover:brightness-95 transition-colors shrink-0"
+        >
+          <Plus size={14} /> Añadir
+        </button>
+      </div>
+
+      {mias.length === 0 ? (
+        <p className="text-xs text-muted-foreground py-2">Aún no tiene clase fija. Elige la clase a la que viene cada semana.</p>
+      ) : (
+        <div className="space-y-2">
+          {filas}
+        </div>
+      )}
+
+      {hoy && mias.length > 0 && <CalendarioPlazaFija socioId={socioId} plazas={mias} hoy={hoy} />}
+
+      {dialogos}
     </div>
   );
 }

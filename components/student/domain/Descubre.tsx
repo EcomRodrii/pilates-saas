@@ -1,12 +1,14 @@
 'use client';
 
-import { useCallback, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import Link from 'next/link';
 import { useAsync } from '@/lib/student/useAsync';
 import { getDescubre } from '@/lib/student/datos';
 import { hoyISO } from '@/lib/student/formato';
 import type { TarjetaDescubre } from '@/lib/student/descubre';
 import { Foto } from '@/components/student/ui/Foto';
+import { MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, type ContenidoEnBorrador, type TarjetaEnVista } from '@/lib/student/borrador-contenido';
+import { bajarHasta, useBorradorDelEditor } from './useBorradorDelEditor';
 
 // «Descubre» — la fila de tarjetas con foto que publica el estudio.
 //
@@ -167,19 +169,74 @@ export function FilaTarjetas({ children, filaRef }: { children: ReactNode; filaR
 export function Descubre({ slug, href }: { slug: string; href: (p: string) => string }) {
   const cargar = useCallback(() => getDescubre(slug, hoyISO()), [slug]);
   const { data, estado } = useAsync(cargar);
+  // En la vista previa del editor mandan las del panel: con la que se está editando aunque no se publique.
+  const borrador = useBorradorDelEditor<ContenidoEnBorrador>(MENSAJE_CONTENIDO, MENSAJE_CONTENIDO_LISTO, 'contenido');
+  if (borrador) return <DescubreEnBorrador borrador={borrador} href={href} />;
 
   // Ni esqueleto: se pide del mismo payload que el resto de la home, así que
   // aparecer «vacío y luego lleno» sería un parpadeo por nada.
   if (estado !== 'ready' || !data || data.length === 0) return null;
 
   return (
-    <section aria-label="Descubre" data-testid="descubre">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 9 }}>
-        <h2 className="t-h2">Descubre</h2>
-      </div>
+    <Seccion>
       <FilaTarjetas>
         {data.map((t, i) => <Tarjeta key={t.id} t={t} href={href} delay={i * 55} unica={data.length === 1} />)}
       </FilaTarjetas>
+    </Seccion>
+  );
+}
+
+function Seccion({ children, caja }: { children: ReactNode; caja?: Ref<HTMLElement> }) {
+  return (
+    <section ref={caja} aria-label="Descubre" data-testid="descubre">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 9 }}>
+        <h2 className="t-h2">Descubre</h2>
+      </div>
+      {children}
     </section>
+  );
+}
+
+const marcaDe = (x: TarjetaEnVista) => (x.editando ? (x.sale ? 'La estás editando' : 'Solo la ves tú') : undefined);
+
+/** Solo en la vista previa del editor: nada de esto llega a la app publicada. */
+function DescubreEnBorrador({ borrador, href }: { borrador: ContenidoEnBorrador; href: (p: string) => string }) {
+  const { tarjetas, foco } = borrador;
+  const caja = useRef<HTMLElement>(null);
+  const fila = useRef<HTMLUListElement>(null);
+  const editando = tarjetas.findIndex((x) => x.editando);
+
+  useEffect(() => {
+    if (foco !== 'tarjetas') return;
+    bajarHasta(caja.current);
+    const li = editando >= 0 ? (fila.current?.children[editando] as HTMLElement | undefined) : undefined;
+    if (li) fila.current!.scrollLeft = Math.max(0, li.offsetLeft - 2);
+  }, [foco, editando, tarjetas.length]);
+
+  const hueco: CSSProperties = {
+    aspectRatio: '16 / 9', borderRadius: 'var(--radius-sheet, 24px)', border: '2px dashed var(--border-strong)',
+    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 12,
+    color: 'var(--muted-foreground)', fontSize: 'var(--t-small)', fontWeight: 600, textAlign: 'center',
+  };
+  if (tarjetas.length === 0) {
+    return foco === 'tarjetas' ? <Seccion caja={caja}><div style={hueco}>Aquí saldrán tus tarjetas</div></Seccion> : null;
+  }
+  return (
+    <Seccion caja={caja}>
+      <FilaTarjetas filaRef={fila}>
+        {tarjetas.map((x, i) => x.t ? (
+          <Tarjeta key={x.id} t={x.t} href={href} delay={i * 55} marca={marcaDe(x)} resaltada={x.editando} unica={tarjetas.length === 1} />
+        ) : (
+          <li
+            key={x.id}
+            style={{ ...hueco, position: 'relative', flex: '0 0 auto', width: tarjetas.length === 1 ? '100%' : 'calc(100% - 40px)', scrollSnapAlign: 'start', outline: x.editando ? '3px solid var(--accent)' : undefined, outlineOffset: 2 }}
+          >
+            {marcaDe(x) && <span style={{ position: 'absolute', top: 10, left: 10, padding: '3px 8px', borderRadius: 999, background: 'var(--muted)', color: 'var(--foreground)', fontSize: 11, fontWeight: 800 }}>{marcaDe(x)}</span>}
+            <span>{x.titulo || 'Tarjeta sin título'}</span>
+            <span style={{ fontWeight: 500 }}>Sin foto no sale</span>
+          </li>
+        ))}
+      </FilaTarjetas>
+    </Seccion>
   );
 }

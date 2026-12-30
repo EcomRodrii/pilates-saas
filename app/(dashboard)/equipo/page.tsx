@@ -28,6 +28,9 @@ import {
   leerTarifasEquipo, actualizarTarifaInstructor, tarjetasEquipo,
   type ValoracionDetalle, type AusenciaInstructora,
 } from '@/lib/api-client';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Hoja, Pantalla } from '@/components/movil/piezas';
+import { ActividadMovil, CabeceraEquipoMovil, ListaEquipoMovil, PersonaMovil } from '@/components/equipo/equipo-movil';
 import { PageHeader } from '@/components/ui/page-header';
 import { AvisoControlHorario } from '@/components/equipo/aviso-control-horario';
 import { AvisoRegistroDeCambios } from '@/components/equipo/aviso-registro-de-cambios';
@@ -287,6 +290,9 @@ export default function EquipoPage() {
 
   // ── Menú "…" de una tarjeta y detalle de día de la semana: un único oyente
   // de documento para toda la pantalla, no uno por tarjeta. ──────────────────
+  // En el teléfono con la forma nueva: el equipo en filas, y cada persona en una hoja con todo lo de su tarjeta.
+  const formaMovil = usePanelMovil() && panelNuevo;
+  const [verMiembro, setVerMiembro] = useState<string | null>(null);
   const [menuCardId, setMenuCardId] = useState<string | null>(null);
   const [diaSel, setDiaSel] = useState<{ id: string; i: number } | null>(null);
   useEffect(() => {
@@ -445,6 +451,7 @@ export default function EquipoPage() {
     if (personaAbierta.current || !id || !tarjetas.some(t => t.id === id)) return;
     personaAbierta.current = true;
     setMenuCardId(id);
+    setVerMiembro(id); // en el teléfono, su hoja
     fichaRefs.current.get(id)?.scrollIntoView({ block: 'center' });
   }, [tarjetas]);
   function openEditar(m: MiembroCompleto) {
@@ -612,8 +619,81 @@ export default function EquipoPage() {
     </>
   );
 
+  const semanaDelEquipo = !cargandoTarjetas && tarjetas.length > 0 && (
+    <SemanaDelEquipo
+      tarjetas={tarjetas}
+      ausencias={ausencias}
+      onAbrirAusencias={gestiona ? (id) => { const i = instructores.find(x => x.id === id); if (i) setVerAusencias(i); } : undefined}
+    />
+  );
+  const miembroAbierto = verMiembro ? tarjetas.find(m => m.id === verMiembro) ?? null : null;
+  // Lo que abre otra ventana cierra antes el menú y la hoja de la persona: una encima de otra no se distinguirían.
+  const cerrar = () => { setMenuCardId(null); setVerMiembro(null); };
+  const propsDe = (m: MiembroCompleto) => ({
+    m,
+    rolViewer: miRol,
+    gestiona,
+    nueva: panelNuevo,
+    daClases: instructorDe(m)?.daClases,
+    relacion: puedeGestionarEquipo(miRol) && m.rol === 'INSTRUCTOR' ? (relaciones?.[m.id] ?? null) : null,
+    pedido: !!pedido[m.id],
+    diaSel: diaSel && diaSel.id === m.id ? diaSel.i : null,
+    onDiaSel: (i: number) => setDiaSel(prev => (prev && prev.id === m.id && prev.i === i ? null : { id: m.id, i })),
+    menuAbierto: menuCardId === m.id,
+    onMenu: () => setMenuCardId(prev => (prev === m.id ? null : m.id)),
+    onEditar: () => { cerrar(); openEditar(m); },
+    onEliminar: () => { cerrar(); const i = instructorDe(m); if (i) setConfirmDel(i); },
+    onEliminarDefinitivo: () => { cerrar(); setEliminarDef({ id: m.id, nombre: m.nombre }); },
+    onValoraciones: () => { cerrar(); setVerValor(instructorDe(m)); },
+    onHoras: () => { cerrar(); setVerHoras(instructorDe(m)); },
+    onAusencias: () => { cerrar(); setVerAusencias(instructorDe(m)); },
+    onEnlaceBaja: () => { cerrar(); abrirEnlace(m, 'reportar_baja'); },
+    onReasignar: () => { cerrar(); setReasignarDe(instructorDe(m)); },
+    ausente: ausenciaHoy(ausencias, m.id),
+    invitando: invitando === m.id,
+    onInvitar: () => { cerrar(); const i = instructorDe(m); if (i) enviarInvitacion(i); },
+    avisoWhatsApp: avisoWhatsApp(m),
+  });
+
   return (
-    <div data-tour="equipo-vista" className="space-y-5">
+    <div data-tour="equipo-vista" className={formaMovil ? undefined : 'space-y-5'}>
+      {formaMovil ? (
+        <Pantalla>
+          <CabeceraEquipoMovil
+            vista={tab} onVista={setTab} onNuevo={gestiona ? openNuevo : undefined}
+            pantallas={gestiona ? pantallasEquipo.map(a => ({ texto: a.texto, nota: a.nota, icono: a.icono, href: a.href })) : []}
+          />
+          {tab === 'actividad' ? <ActividadMovil cambios={cambiosDelEquipo(actividadReciente)} cargado={dataLoaded} /> : (
+            <>
+              <AvisoControlHorario pendientes={sinRelacion} />
+              {!cargandoTarjetas && tarjetas.length === 0 && <div className="mv-adapta"><AyudaDelPaso paso="instructoras" /></div>}
+              <ListaEquipoMovil
+                tarjetas={tarjetas} visibles={ordenados} ausencias={ausencias} cargando={cargandoTarjetas} fallo={falloTarjetas}
+                onReintentar={() => { setCargandoTarjetas(true); recargarTarjetas(); }}
+                esPropietaria={miRol === 'PROPIETARIO'} gestiona={gestiona} irACalendario={puedeVer(miRol, '/calendario')} irAPantallas={puedeGestionarEquipo(miRol)}
+                busca={busca} onBusca={setBusca} estado={estadoF} onEstado={v => setEstadoF(v as FiltroEstadoEquipo)}
+                estados={(['activas', 'todas', 'inactivas'] as FiltroEstadoEquipo[]).map(v => ({ valor: v, texto: ESTADO_LABEL[v] }))}
+                rol={filtroRol} onRol={v => setFiltroRol(v as FiltroRol)} roles={ROLES_FILTRO.map(([valor, texto]) => ({ valor, texto }))}
+                orden={orden} onOrden={v => setOrden(v as Orden)} ordenes={ordenesPermitidos.map(o => ({ valor: o, texto: ORDEN_LABEL[o] }))}
+                hayFiltro={hayFiltro} onQuitarFiltros={() => { setBusca(''); setFiltroRol('todos'); }}
+                onAbrir={setVerMiembro} onNuevo={gestiona ? openNuevo : undefined}
+                onAusencias={gestiona ? id => { const i = instructores.find(x => x.id === id); if (i) setVerAusencias(i); } : undefined}
+                hrefMigracion={puedeGestionarEquipo(miRol) && puedeVer(miRol, '/migracion') ? '/migracion' : undefined}
+              />
+              {miRol === 'PROPIETARIO' && <AvisoRegistroDeCambios variante="pantalla" />}
+            </>
+          )}
+          <Hoja grande abierta={!!miembroAbierto} titulo={miembroAbierto?.nombre ?? ''} alCerrar={() => setVerMiembro(null)}>
+            {miembroAbierto && (
+              <PersonaMovil
+                {...propsDe(miembroAbierto)} pista={pistaDe(miembroAbierto)} textoEnlaceBaja={TEXTOS_ENLACE.reportar_baja.menu}
+                onAccion={tipo => { cerrar(); void ejecutarAccion(miembroAbierto, tipo); }}
+              />
+            )}
+          </Hoja>
+        </Pantalla>
+      ) : (
+      <>
       <PageHeader
         title="Equipo"
         description="Instructores y personal del estudio"
@@ -693,13 +773,7 @@ export default function EquipoPage() {
               irARendimiento={puedeGestionarEquipo(miRol)}
               irALiquidaciones={puedeGestionarEquipo(miRol)}
             />
-            {!cargandoTarjetas && (
-              <SemanaDelEquipo
-                tarjetas={tarjetas}
-                ausencias={ausencias}
-                onAbrirAusencias={gestiona ? (id) => { const i = instructores.find(x => x.id === id); if (i) setVerAusencias(i); } : undefined}
-              />
-            )}
+            {semanaDelEquipo}
           </>
         )
       ) : !falloTarjetas && (
@@ -742,7 +816,7 @@ export default function EquipoPage() {
             options={(['activas', 'todas', 'inactivas'] as FiltroEstadoEquipo[]).map(v => [v, ESTADO_LABEL[v]])} />
           {gestiona && (
             <PillSelect label="Rol" value={filtroRol} onChange={v => setFiltroRol(v as FiltroRol)}
-              options={[['todos', 'Todos'], ['PROPIETARIO', 'Propietario'], ['MANAGER', 'Responsable de sede'], ['RECEPCION', 'Recepción'], ['INSTRUCTOR', 'Instructor']]} />
+              options={ROLES_FILTRO} />
           )}
           <div data-equipo-orden className="ml-auto flex items-center gap-2">
             <PillSelect label="Ordenar" value={orden} onChange={v => setOrden(v as Orden)}
@@ -802,32 +876,16 @@ export default function EquipoPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
           {ordenados.map(m => (
             <TarjetaMiembro
-              key={m.id} m={m} rolViewer={miRol} gestiona={gestiona} nueva={panelNuevo}
-              daClases={instructorDe(m)?.daClases}
-              relacion={puedeGestionarEquipo(miRol) && m.rol === 'INSTRUCTOR' ? (relaciones?.[m.id] ?? null) : null}
+              key={m.id} {...propsDe(m)}
               refCb={el => { if (el) fichaRefs.current.set(m.id, el); else fichaRefs.current.delete(m.id); }}
-              pedido={!!pedido[m.id]}
-              diaSel={diaSel && diaSel.id === m.id ? diaSel.i : null}
-              onDiaSel={i => setDiaSel(prev => (prev && prev.id === m.id && prev.i === i ? null : { id: m.id, i }))}
-              menuAbierto={menuCardId === m.id}
-              onMenu={() => setMenuCardId(prev => (prev === m.id ? null : m.id))}
               onAccion={tipo => ejecutarAccion(m, tipo)}
-              onEditar={() => openEditar(m)}
-              onEliminar={() => { setMenuCardId(null); const i = instructorDe(m); if (i) setConfirmDel(i); }}
-              onEliminarDefinitivo={() => { setMenuCardId(null); setEliminarDef({ id: m.id, nombre: m.nombre }); }}
-              onValoraciones={() => { setMenuCardId(null); setVerValor(instructorDe(m)); }}
-              onHoras={() => { setMenuCardId(null); setVerHoras(instructorDe(m)); }}
-              onAusencias={() => { setMenuCardId(null); setVerAusencias(instructorDe(m)); }}
-              onEnlaceBaja={() => { setMenuCardId(null); abrirEnlace(m, 'reportar_baja'); }}
-              onReasignar={() => { setMenuCardId(null); setReasignarDe(instructorDe(m)); }}
-              ausente={ausenciaHoy(ausencias, m.id)}
-              invitando={invitando === m.id}
-              onInvitar={() => { const i = instructorDe(m); if (i) enviarInvitacion(i); }}
-              avisoWhatsApp={avisoWhatsApp(m)}
             />
           ))}
         </div>
       )}
+      </>
+      )}
+
       </>
       )}
 
@@ -1213,6 +1271,8 @@ export default function EquipoPage() {
 
 // ─── Piezas del rediseño de Equipo ────────────────────────────────────────────
 
+const ROLES_FILTRO: [string, string][] = [['todos', 'Todos'], ['PROPIETARIO', 'Propietario'], ['MANAGER', 'Responsable de sede'], ['RECEPCION', 'Recepción'], ['INSTRUCTOR', 'Instructor']];
+
 function PillSelect({ label, value, onChange, options }: {
   label: string; value: string; onChange: (v: string) => void; options: [string, string][];
 }) {
@@ -1275,10 +1335,52 @@ function TarjetaMiembro({
   const [abierta, setAbierta] = useState(false);
   const clasesSemana = m.semana.reduce((a, b) => a + b, 0);
 
+  const opciones = (
+    <>
+      {cif.conValoracion && (
+        <button onClick={onValoraciones} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+          <Star size={14} className="text-[#F5B301]" fill="#F5B301" /> Ver valoraciones
+        </button>
+      )}
+      {/* Quien da clases, sea cual sea su rol: un responsable también tiene horas, vacaciones y clases que pasar. */}
+      {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
+        <>
+          <button onClick={onHoras} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+            <Clock size={14} className="text-muted-foreground" /> Horas del mes
+          </button>
+          <button onClick={onAusencias} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+            <Plane size={14} className="text-muted-foreground" /> Vacaciones y bajas
+          </button>
+        </>
+      )}
+      {m.rol === 'INSTRUCTOR' && (
+        <button onClick={onEnlaceBaja} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+          <CalendarOff size={14} className="text-muted-foreground" /> {TEXTOS_ENLACE.reportar_baja.menu}
+        </button>
+      )}
+      {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
+        <button onClick={onReasignar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
+          <ArrowLeftRight size={14} className="text-muted-foreground" /> Pasar sus clases a otra
+        </button>
+      )}
+      {/* Dar de baja (reversible) mientras está en el equipo; eliminar definitivamente (art. 17, no se
+          deshace) solo a quien YA está de baja, y solo la propietaria. La cerradura real es la ruta. */}
+      {m.activo ? (
+        <button onClick={onEliminar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-destructive hover:bg-destructive/10 text-left">
+          <Trash2 size={14} /> Dar de baja
+        </button>
+      ) : puedeEliminarDefinitivamente({ rolActor: rolViewer, esPropia: m.esYo, rolDeLaPersona: m.rol, activa: m.activo }).ok && (
+        <button onClick={onEliminarDefinitivo} data-testid="eliminar-definitivamente" className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-destructive hover:bg-destructive/10 text-left">
+          <Trash2 size={14} /> {m.nombre === NOMBRE_PERSONA_ELIMINADA ? 'Completar la eliminación…' : 'Eliminar definitivamente…'}
+        </button>
+      )}
+    </>
+  );
+
   return (
     <article
       ref={refCb}
-      data-miembro
+      data-miembro=""
       data-abierta={abierta ? '' : undefined}
       className={nueva
         ? 'bg-card border border-border rounded-t-card shadow-t-card p-5 flex flex-col gap-4 transition-shadow hover:shadow-t-floating motion-reduce:transition-none'
@@ -1326,43 +1428,7 @@ function TarjetaMiembro({
             </button>
             {menuAbierto && (
               <div data-menu-equipo className="absolute right-0 top-9 z-30 w-56 rounded-xl border border-border bg-card shadow-lg py-1 menu-pop-in">
-                {cif.conValoracion && (
-                  <button onClick={onValoraciones} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                    <Star size={14} className="text-[#F5B301]" fill="#F5B301" /> Ver valoraciones
-                  </button>
-                )}
-                {/* Quien da clases, sea cual sea su rol: un responsable también tiene horas, vacaciones y clases que pasar. */}
-                {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
-                  <>
-                    <button onClick={onHoras} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                      <Clock size={14} className="text-muted-foreground" /> Horas del mes
-                    </button>
-                    <button onClick={onAusencias} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                      <Plane size={14} className="text-muted-foreground" /> Vacaciones y bajas
-                    </button>
-                  </>
-                )}
-                {m.rol === 'INSTRUCTOR' && (
-                  <button onClick={onEnlaceBaja} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                    <CalendarOff size={14} className="text-muted-foreground" /> {TEXTOS_ENLACE.reportar_baja.menu}
-                  </button>
-                )}
-                {(m.rol === 'INSTRUCTOR' || imparteClases({ rol: m.rol, daClases })) && (
-                  <button onClick={onReasignar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-foreground hover:bg-muted text-left">
-                    <ArrowLeftRight size={14} className="text-muted-foreground" /> Pasar sus clases a otra
-                  </button>
-                )}
-                {/* Dar de baja (reversible) mientras está en el equipo; eliminar definitivamente (art. 17, no se
-                    deshace) solo a quien YA está de baja, y solo la propietaria. La cerradura real es la ruta. */}
-                {m.activo ? (
-                  <button onClick={onEliminar} className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-destructive hover:bg-destructive/10 text-left">
-                    <Trash2 size={14} /> Dar de baja
-                  </button>
-                ) : puedeEliminarDefinitivamente({ rolActor: rolViewer, esPropia: m.esYo, rolDeLaPersona: m.rol, activa: m.activo }).ok && (
-                  <button onClick={onEliminarDefinitivo} data-testid="eliminar-definitivamente" className="w-full flex items-center gap-2 px-3 py-2 text-[13px] text-destructive hover:bg-destructive/10 text-left">
-                    <Trash2 size={14} /> {m.nombre === NOMBRE_PERSONA_ELIMINADA ? 'Completar la eliminación…' : 'Eliminar definitivamente…'}
-                  </button>
-                )}
+                {opciones}
               </div>
             )}
           </div>
@@ -1498,14 +1564,17 @@ const TIPO_AUDITORIA = new Set([
   'AUTOMATIZACION_CAMBIO', 'NUEVA_SOCIA', 'SESION_REASIGNADA', 'GESTORIA_CAMBIADA',
 ]);
 
+/** Solo lo que hace el equipo, de lo último a lo primero. */
+const cambiosDelEquipo = (actividad: import('@/lib/types').ActividadReciente[]) => actividad
+  .filter(a => TIPO_AUDITORIA.has(a.tipo))
+  .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+
 function ActividadTab({ actividadReciente, panelNuevo = false, cargado = true }: {
   actividadReciente: import('@/lib/types').ActividadReciente[];
   panelNuevo?: boolean;
   cargado?: boolean;
 }) {
-  const relevantes = actividadReciente
-    .filter(a => TIPO_AUDITORIA.has(a.tipo))
-    .sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+  const relevantes = cambiosDelEquipo(actividadReciente);
 
   // Con el panel nuevo, el vacío enseña qué se apunta aquí (Bonsai A4). Sin botón: se llena solo.
   if (panelNuevo && cargado && relevantes.length === 0) {

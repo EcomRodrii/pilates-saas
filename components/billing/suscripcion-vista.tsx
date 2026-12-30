@@ -1,5 +1,7 @@
 'use client';
 
+import { DatosFacturaPendientes } from '@/components/billing/datos-factura-pendientes';
+import type { DatosFacturaNuevos } from '@/lib/billing/datos-facturacion-cliente';
 import { useSegundoPasoNetwork } from '@/lib/auth/segundo-paso-network';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -33,6 +35,7 @@ import { PantallaBloqueo } from '@/components/billing/pantalla-bloqueo';
 import { decidirReactivacion, rutaReactivar, textosImpago } from '@/lib/billing/reactivar';
 import type { OpcionesDePlan } from '@/lib/billing/sede-incluida-en-cadena';
 import type { PlanSueltoQueCancelaCadena } from '@/lib/billing/cancelar-suscripcion-anterior';
+import { TEXTO_BAJAR_DE_PLAN } from '@/lib/billing/texto-bajada-de-plan';
 
 // Suscripción del estudio a Tentare.
 //
@@ -239,13 +242,17 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
     return () => { vivo = false; };
   }, [session, pagaYEsPropietaria]);
 
-  async function suscribir(plan: Plan = elegido) {
+  const [pideDatos, setPideDatos] = useState<{ plan: Plan; mensaje: string; razonSocial: string; nif: string } | null>(null);
+
+  async function suscribir(plan: Plan = elegido, datosFiscales?: DatosFacturaNuevos) {
+    setPideDatos(null);
     setError(null);
     setPlanConFallo(null);
     setElegido(plan);
     setAccion('suscribir');
-    const r = await iniciarSuscripcion(plan, estado?.anual ? intervalo : 'mensual', estado?.ofertaFinDeAno === true);
+    const r = await iniciarSuscripcion(plan, estado?.anual ? intervalo : 'mensual', estado?.ofertaFinDeAno === true, datosFiscales);
     if ('url' in r) { window.location.assign(r.url); return; }
+    if (r.datosFiscales) { setPideDatos({ plan, mensaje: r.error, ...r.datosFiscales }); setAccion(null); return; }
     if (r.ofertaAcabada) setEstado((e) => (e ? { ...e, ofertaFinDeAno: false } : e));
     setError(r.error); setPlanConFallo(plan); setAccion(null);
   }
@@ -428,6 +435,10 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
               Has salido del pago sin terminarlo: no se ha cobrado nada.
             </div>
           )}
+          {pideDatos && (
+            <DatosFacturaPendientes inicial={pideDatos} mensaje={pideDatos.mensaje} onCerrar={() => setPideDatos(null)}
+              onEnviar={(d) => void suscribir(pideDatos.plan, d)} />
+          )}
           {error && !(gratis && planConFallo) && (
             <div role="alert" className="mb-5 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
               {error}
@@ -569,7 +580,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                 </button>
                 <p className="mt-2 text-[12.5px] text-muted-foreground">Se abre el portal seguro de Stripe.</p>
                 {estado?.plan !== 'BASE' && (
-                  <p className="mt-1 text-[12.5px] text-muted-foreground">Para bajar de plan, escríbenos a soporte@tentare.app.</p>
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">{TEXTO_BAJAR_DE_PLAN}</p>
                 )}
               </>
             ) : (

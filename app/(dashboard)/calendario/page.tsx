@@ -72,6 +72,9 @@ import { BuscadorCalendario } from '@/components/calendario/buscador-calendario'
 import { SelectorFecha } from '@/components/calendario/selector-fecha';
 import { ResumenCalendario } from '@/components/calendario/resumen-calendario';
 import { TiraDias } from '@/components/calendario/tira-dias';
+import { AgendaMovil, BarraClasesMarcadas, CabeceraCalendarioMovil, CifrasCalendario } from '@/components/calendario/calendario-movil';
+import { Boton, Pantalla, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { SemanaFranjas } from '@/components/calendario/semana-franjas';
 import { FichaClase, type ModoFicha, type PestanaFicha } from '@/components/calendario/ficha-clase';
 import { cifrasDeClase } from '@/lib/calendario/cifras-clase';
@@ -119,6 +122,7 @@ import {
 } from '@/lib/calendario/ventana-flotante';
 import { useAltoHastaElFondo } from '@/lib/hooks/use-alto-hasta-el-fondo';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { anfitrionPortal } from '@/lib/panel-portal';
 import { estadoSesion, sesionYaEmpezada, checkinAbierto, aperturaCheckin, MENSAJE_CLASE_YA_EMPEZADA, MENSAJE_CLASE_DADA, MENSAJE_HORA_PASADA, type EstadoSesion } from '@/lib/calendario-estado';
 import type { SesionCalendario } from '@/lib/calendario-datos';
@@ -533,6 +537,10 @@ export default function Calendario() {
   const [horarioPor, setHorarioPor] = useState<HorarioPor>('clase');
   const columnaCabe = useCoincideMedio('(min-width: 1360px)');
   const conColumna = panelNuevo && columnaCabe;
+  // El teléfono con el diseño nuevo: los mismos filtros, en una hoja.
+  const router = useRouter();
+  const movil = usePanelMovil() && panelNuevo;
+  const conFiltrosDeColumna = conColumna || movil;
   const [tiposApagados, setTiposApagados] = useState<ReadonlySet<string>>(() => new Set());
   const [instructorasApagadas, setInstructorasApagadas] = useState<ReadonlySet<string>>(() => new Set());
   const [soloConApuntadas, setSoloConApuntadas] = useState(false);
@@ -731,8 +739,13 @@ export default function Calendario() {
   // que `sesiones` tenga la clase: el contexto tarda en cargar y sin esa espera
   // el salto se perdía en silencio en la primera visita.
   const saltoPendiente = useRef<string | null>(null);
+  // `&editar=1` se lee AQUÍ, junto a `sesion`: con las clases ya cargadas, el efecto de abajo limpia la URL en el
+  // mismo commit y quien la leyera después no encontraría nada.
+  const editarPendiente = useRef(false);
   useEffect(() => {
-    saltoPendiente.current = new URLSearchParams(window.location.search).get('sesion');
+    const q = new URLSearchParams(window.location.search);
+    saltoPendiente.current = q.get('sesion');
+    editarPendiente.current = q.get('editar') === '1';
   }, []);
   useEffect(() => {
     const id = saltoPendiente.current;
@@ -931,6 +944,15 @@ export default function Calendario() {
     });
     setShowForm('editar');
   }
+
+  // `&editar=1` (desde la clase de Manager, en el teléfono): además de ir a la clase, abre su formulario, con «solo
+  // esta», «esta y las siguientes» y «toda la serie». Solo lo abre; guardar sigue pidiendo confirmación.
+  useEffect(() => {
+    if (!editarPendiente.current || !sesionActual || esInstructorTop || sesionYaEmpezada(sesionActual.inicio)) return;
+    editarPendiente.current = false;
+    openEdit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `openEdit` se redefine en cada render; manda la llegada de la clase.
+  }, [sesionActual?.id]);
 
   // Duplicar: mismo tipo/sala/instructora/aforo, +7 días (nunca el mismo
   // instante — chocaría consigo misma). Nace como clase suelta: sin notas
@@ -2206,7 +2228,7 @@ export default function Calendario() {
     const d = datosPorSesionId.get(id);
     if (!d) return false;
     if (claseAtenuadaPorInstructor(d.sesion.instructorId, filtroInstructor)) return true;
-    if (conColumna && claseAtenuadaPorColumna(
+    if (conFiltrosDeColumna && claseAtenuadaPorColumna(
       { tipoClaseId: d.sesion.tipoClaseId, instructorId: d.sesion.instructorId, apuntadas: tarjetasPorId.get(id)?.confirmadas ?? 0 },
       { tiposApagados, instructorasApagadas, soloConApuntadas },
     )) return true;
@@ -2220,7 +2242,7 @@ export default function Calendario() {
       if (!texto.includes(busquedaNormal)) return true;
     }
     return false;
-  }, [datosPorSesionId, filtroInstructor, filtroResumenVivo, clasesParaResumen, busquedaNormal, datosVista, conColumna, tarjetasPorId, tiposApagados, instructorasApagadas, soloConApuntadas]);
+  }, [datosPorSesionId, filtroInstructor, filtroResumenVivo, clasesParaResumen, busquedaNormal, datosVista, conFiltrosDeColumna, tarjetasPorId, tiposApagados, instructorasApagadas, soloConApuntadas]);
 
   // ── Columnas (Día por sala / Semana 7 columnas) ─────────────────────────────
   const columnasDia = useMemo(() => {
@@ -2676,7 +2698,7 @@ export default function Calendario() {
   const filasColumna = useMemo(() => {
     const tipos = new Map<string, FilaColumna>();
     const instr = new Map<string, FilaColumna>();
-    if (!columnaVisible) return { tipos: [], instructoras: [] };
+    if (!columnaVisible && !movil) return { tipos: [], instructoras: [] };
     for (const s of sesionesALaVista) {
       if (s.cancelada) continue;
       const d = datosPorSesionId.get(s.id);
@@ -2693,7 +2715,7 @@ export default function Calendario() {
     }
     const porNombre = (a: FilaColumna, b: FilaColumna) => a.nombre.localeCompare(b.nombre, 'es');
     return { tipos: [...tipos.values()].sort(porNombre), instructoras: [...instr.values()].sort(porNombre) };
-  }, [columnaVisible, sesionesALaVista, datosPorSesionId, tiposApagados, instructorasApagadas, filtroInstructor]);
+  }, [columnaVisible, movil, sesionesALaVista, datosPorSesionId, tiposApagados, instructorasApagadas, filtroInstructor]);
 
   // Las herramientas de la cabecera llevan su nombre si caben (con el menú
   // lateral, desde unos 1400 px); si no, solo el icono, con el nombre al pasar.
@@ -3330,7 +3352,7 @@ export default function Calendario() {
       clientas={
         <>
           {((verFichaClinica && alertasClase.length > 0) || gestionaClientas) && (
-            <div className="space-y-2.5 px-5 pt-3">
+            <div className={movil ? undefined : 'space-y-2.5 px-5 pt-3'}>
               {verFichaClinica && alertasClase.length > 0 && (
                 <AdaptacionesClase
                   key={`adaptaciones-${sesionActual.id}`}
@@ -3492,139 +3514,66 @@ export default function Calendario() {
     />
   );
 
-  return (
-    // Desde `md` el calendario ocupa justo hasta el fondo de la ventana y lo que
-    // se desplaza es la rejilla, no la página (ver LienzoCalendario). Desde `lg`
-    // el alto lo pone `refLienzo` midiendo lo que hay encima y debajo; el `calc`
-    // de `md` es solo el punto de partida. En el móvil Día y Semana son una lista
-    // y es la PÁGINA la que hace scroll.
-    <div ref={refLienzo} data-tour="calendario-vista" className="flex flex-col md:h-[calc(100vh-136px)]">
-    <LienzoCalendario>
-    <div
-      data-calendario-marco
-      className={cn(
-        'flex min-h-0 flex-1 flex-col overflow-hidden',
-        // Marco a sangre: el calendario va directo sobre el lienzo, sin tarjeta dentro de la tarjeta.
-        !shellNuevo && 'rounded-3xl border border-border bg-card shadow-[0_20px_50px_-24px_rgba(0,0,0,0.18)]',
-      )}
-    >
-      <ConColumna columna={columnaVisible ? (
-        <ColumnaCalendario
-          abrirEn={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
-          desde={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
-          hasta={vista === 'semana' ? localDate(addDays(semana, 6)) : localDate(diaSeleccionado)}
-          hoy={todayStr}
-          diasConClase={diasConClase}
-          onElegirDia={irAFecha}
-          soloConApuntadas={soloConApuntadas}
-          onSoloConApuntadas={setSoloConApuntadas}
-          tipos={filasColumna.tipos}
-          onTipo={id => setTiposApagados(s => alternarEnConjunto(s, id))}
-          instructoras={filasColumna.instructoras}
-          onInstructora={id => {
-            const r = alternarInstructora(id, filasColumna.instructoras.map(x => x.id), filtroInstructor, instructorasApagadas);
-            setInstructorasApagadas(r.apagadas);
-            setFiltroInstructor(r.filtroInstructorId);
-          }}
-          hayApagadas={tiposApagados.size > 0 || instructorasApagadas.size > 0 || soloConApuntadas || filtroInstructor !== ''}
-          onVerTodo={() => { setTiposApagados(new Set()); setInstructorasApagadas(new Set()); setSoloConApuntadas(false); setFiltroInstructor(''); }}
-        />
-      ) : null}>
-      <div className="shrink-0 space-y-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-5 escritorio-bajo:space-y-2 escritorio-bajo:pt-3 escritorio-bajo:pb-2">
-        <CabeceraCalendario
-          // Su tutorial enseña los bloques de las clases: con el Calendario vacío (o
-          // con «Tu primera clase» delante) no se abre solo. Fundador, 21-oct: lo
-          // primero que se ve no puede dar mala impresión. Con el botón, se abre.
-          tutorialAbreSolo={dataLoaded && !!datosVista && !sinNingunaClase && !(primeraAbierta && primeraClaseNueva)}
-          vista={vista}
-          onVista={v => { setVista(v); setFiltroResumen(null); }}
-          conHorario={!esInstructorTop}
-          compacta={!herramientasConNombre}
-          ventana={escritorio ? (
-            <button
-              type="button"
-              onClick={(e) => (ventana.abierta ? actualizarVentana({ abierta: false }) : abrirVentanaDesde(e.currentTarget))}
-              aria-pressed={ventana.abierta}
-              aria-label={ventana.abierta ? 'Cerrar la ventana flotante' : 'Abrir en una ventana flotante'}
-              title={ventana.abierta
-                ? 'Cerrar la ventana flotante'
-                : 'Ventana flotante: la agenda del día a mano mientras usas el resto del panel'}
-              className={cn(BOTON_VENTANA, ventana.abierta && 'bg-muted text-foreground')}
-            >
-              <PictureInPicture2 size={15} />
-            </button>
-          ) : undefined}
-          buscador={<BuscadorCalendario candidatas={candidatasBusqueda} texto={busqueda} onTexto={setBusqueda} onSeleccionar={saltarAClase} compacto={!herramientasConNombre} />}
-          hrefEscanear={puedeGestionarCalendario(rolActual) && studio?.controlAccesoQr !== false ? '/calendario/pase' : null}
-          hrefImportar={gestionaClientas ? '/calendario/importar' : null}
-          repetirMes={repetirOk ? { texto: `Repetir ${nombreMes(mesVisible)}`, onAbrir: () => setRepetirAbierto(mesVisible) } : null}
-          seleccion={gestionaClientas && vista !== 'horario' ? { activa: modoSeleccion, onAlternar: () => (modoSeleccion ? salirDeSeleccion() : setModoSeleccion(true)) } : null}
-          // Quien gestiona el estudio empieza eligiendo cómo y con qué tipo
-          // («Empezar»); la instructora que crea sus clases va directa a la suya.
-          onCrear={primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas || creaClasesPropias ? () => openNueva() : null}
-          navegacion={vista === 'horario' ? null : {
-            onAnterior: () => (vista === 'semana' ? cambiarSemana(-1) : cambiarDia(-1)),
-            onSiguiente: () => (vista === 'semana' ? cambiarSemana(1) : cambiarDia(1)),
-            onHoy: irAHoy,
-            textoAnterior: vista === 'semana' ? 'Semana anterior' : 'Día anterior',
-            textoSiguiente: vista === 'semana' ? 'Semana siguiente' : 'Día siguiente',
-            fecha: (
-              <SelectorFecha
-                etiqueta={etiquetaFecha}
-                abrirEn={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
-                desde={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
-                hasta={vista === 'semana' ? localDate(addDays(semana, 6)) : localDate(diaSeleccionado)}
-                hoy={todayStr}
-                diasConClase={diasConClase}
-                onElegir={irAFecha}
-                onSemanaQueViene={() => irAFecha(masDias(todayStr, 7))}
-              />
-            ),
-          }}
-          salas={datosVista?.salas ?? salas}
-          instructoras={conColumna ? [] : instructoresActivos}
-          filtroSala={filtroSala}
-          filtroInstructora={filtroInstructor}
-          onSala={setFiltroSala}
-          onInstructora={v => { setFiltroInstructor(v); setInstructorasApagadas(new Set()); }}
-        />
-        {/* En el móvil, el Día lleva la semana en una tira: un toque y a otro día. */}
-        {enMovil && vista === 'dia' && (
-          <TiraDias
-            dias={Array.from({ length: 7 }, (_, i) => localDate(addDays(semanaQueMuestra(diaSeleccionado, semana, now), i)))}
-            elegido={localDate(diaSeleccionado)}
-            hoy={todayStr}
-            conClase={diasConClase}
-            onElegir={irAFecha}
-          />
-        )}
-        {!(vista !== 'horario' && datosVista && !sinNingunaClase) && <DecisionesPendientes en="/calendario" />}
-        {vista !== 'horario' && datosVista && !sinNingunaClase && (
-          <ResumenCalendario
-            resumen={resumen}
-            activo={filtroResumenVivo}
-            onFiltro={setFiltroResumen}
-            junto={<DecisionesPendientes en="/calendario" />}
-            enlace={plazasLibresOk ? { href: '/calendario/plazas-libres', texto: 'Plazas libres', titulo: 'Cuántas plazas quedan en cada clase y dónde cabe otro cliente con clase fija' } : null}
-            extra={esHoyEnDia && siguienteHoyId ? (() => {
-              const t = tarjetasPorId.get(siguienteHoyId);
-              if (!t) return null;
-              const min = Math.round((new Date(t.inicio).getTime() - now.getTime()) / 60_000);
-              return (
-                <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                  <Clock3 size={14} aria-hidden />Siguiente: <b className="font-semibold text-foreground">{t.tipoNombre} {horaEstudio(t.inicio)}</b>
-                  {min > 0 && min <= 180 ? ` · en ${min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}`}` : ''} · {t.confirmadas} de {t.aforo}
-                </span>
-              );
-            })() : undefined}
-          />
-        )}
-      </div>
-
-      <ReanimarAlCambiar clave={vista === 'horario' ? 'horario' : claveVista} className="flex-1 min-h-0 px-4 lg:px-6 pb-4 lg:pb-6" animClassName="calendario-vista-in">
+  // Lo que la cabecera necesita, igual en el ordenador y en el teléfono.
+  const comunCabecera = {
+    // Su tutorial enseña los bloques de las clases: con el Calendario vacío (o
+    // con «Tu primera clase» delante) no se abre solo. Fundador, 21-oct: lo
+    // primero que se ve no puede dar mala impresión. Con el botón, se abre.
+    tutorialAbreSolo: dataLoaded && !!datosVista && !sinNingunaClase && !(primeraAbierta && primeraClaseNueva),
+    conHorario: !esInstructorTop,
+    hrefEscanear: puedeGestionarCalendario(rolActual) && studio?.controlAccesoQr !== false ? '/calendario/pase' : null,
+    hrefImportar: gestionaClientas ? '/calendario/importar' : null,
+    repetirMes: repetirOk ? { texto: `Repetir ${nombreMes(mesVisible)}`, onAbrir: () => setRepetirAbierto(mesVisible) } : null,
+    seleccion: gestionaClientas && vista !== 'horario' ? { activa: modoSeleccion, onAlternar: () => (modoSeleccion ? salirDeSeleccion() : setModoSeleccion(true)) } : null,
+    // Quien gestiona el estudio empieza eligiendo cómo y con qué tipo
+    // («Empezar»); la instructora que crea sus clases va directa a la suya.
+    onCrear: primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas || creaClasesPropias ? () => openNueva() : null,
+  };
+  // Los de la columna del ordenador; en el teléfono, en «Filtrar».
+  const filtrosColumna = {
+    soloConApuntadas,
+    onSoloConApuntadas: setSoloConApuntadas,
+    tipos: filasColumna.tipos,
+    onTipo: (id: string) => setTiposApagados(s => alternarEnConjunto(s, id)),
+    instructoras: filasColumna.instructoras,
+    onInstructora: (id: string) => {
+      const r = alternarInstructora(id, filasColumna.instructoras.map(x => x.id), filtroInstructor, instructorasApagadas);
+      setInstructorasApagadas(r.apagadas);
+      setFiltroInstructor(r.filtroInstructorId);
+    },
+    hayApagadas: tiposApagados.size > 0 || instructorasApagadas.size > 0 || soloConApuntadas || filtroInstructor !== '',
+    onVerTodo: () => { setTiposApagados(new Set()); setInstructorasApagadas(new Set()); setSoloConApuntadas(false); setFiltroInstructor(''); },
+  };
+  const selectorFecha = (etiqueta: string, porSemana: boolean) => (
+    <SelectorFecha
+      etiqueta={etiqueta}
+      abrirEn={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
+      desde={porSemana ? localDate(semana) : localDate(diaSeleccionado)}
+      hasta={porSemana ? localDate(addDays(semana, 6)) : localDate(diaSeleccionado)}
+      hoy={todayStr}
+      diasConClase={diasConClase}
+      onElegir={irAFecha}
+      onSemanaQueViene={() => irAFecha(masDias(todayStr, 7))}
+    />
+  );
+  const tarjetaSiguiente = esHoyEnDia && siguienteHoyId ? tarjetasPorId.get(siguienteHoyId) : undefined;
+  const minutosParaSiguiente = tarjetaSiguiente ? Math.round((new Date(tarjetaSiguiente.inicio).getTime() - now.getTime()) / 60_000) : 0;
+  const lineaSiguiente = tarjetaSiguiente ? (
+    <>
+      Siguiente: <b className="font-semibold text-foreground">{tarjetaSiguiente.tipoNombre} {horaEstudio(tarjetaSiguiente.inicio)}</b>
+      {minutosParaSiguiente > 0 && minutosParaSiguiente <= 180 ? ` · en ${minutosParaSiguiente < 60 ? `${minutosParaSiguiente} min` : `${Math.floor(minutosParaSiguiente / 60)} h${minutosParaSiguiente % 60 ? ` ${minutosParaSiguiente % 60}` : ''}`}` : ''} · {tarjetaSiguiente.confirmadas} de {tarjetaSiguiente.aforo}
+    </>
+  ) : null;
+  const marcarTodasLasDeLaVista = () => setMarcadas(new Set([...datosPorSesionId.keys()].filter(id => {
+    const d = datosPorSesionId.get(id);
+    return d && !sesionYaEmpezada(d.sesion.inicio);
+  })));
+  const semanaDeLaTira = semanaQueMuestra(diaSeleccionado, semana, now);
+  const cuerpo = (
+      <ReanimarAlCambiar clave={vista === 'horario' ? 'horario' : claveVista} className={movil ? undefined : 'flex-1 min-h-0 px-4 lg:px-6 pb-4 lg:pb-6'} animClassName="calendario-vista-in">
         {vista === 'horario' && panelNuevo && horarioPor === 'alumna' ? (
           <>
-            <SelectorHorarioPor valor={horarioPor} onCambio={setHorarioPor} />
+            {!movil && <SelectorHorarioPor valor={horarioPor} onCambio={setHorarioPor} />}
             <ClasesFijasPorAlumna
               puedeGestionar={gestionaClientas}
               onToast={(m, o) => (o?.variant === 'error' ? showToastError(m) : showToast(m))}
@@ -3632,7 +3581,7 @@ export default function Calendario() {
           </>
         ) : vista === 'horario' ? (
           <>
-          {panelNuevo && <SelectorHorarioPor valor={horarioPor} onCambio={setHorarioPor} />}
+          {panelNuevo && !movil && <SelectorHorarioPor valor={horarioPor} onCambio={setHorarioPor} />}
           <VistaHorario
             horario={horario}
             error={errorHorario}
@@ -3653,6 +3602,8 @@ export default function Calendario() {
             hrefAjustePeticiones={gestionaClientas && puedeAbrirEnConfiguracion(rolActual, HREF_PETICIONES_PLAZA_FIJA) ? HREF_PETICIONES_PLAZA_FIJA : null}
           />
           </>
+        ) : movil && !datosVista && errorCargaVista ? (
+          <Vacio titulo="No hemos podido cargar el calendario" accion={<Boton onClick={() => void cargarDatosVista(rango)}>Reintentar</Boton>}>{errorCargaVista}</Vacio>
         ) : !datosVista && errorCargaVista ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
             <p className="text-[13px] font-medium text-foreground">No hemos podido cargar el calendario</p>
@@ -3680,6 +3631,21 @@ export default function Calendario() {
             // precio a la vez («Tu primera clase»), no solo la clase.
             onCrearClase={primeraClaseNueva ? () => setPrimeraAbierta(true) : () => openNueva()}
             altaNueva={primeraClaseNueva ? { apertura: studio?.horaApertura, cierre: studio?.horaCierre } : null}
+          />
+        ) : movil ? (
+          <AgendaMovil
+            modo={vista === 'dia' ? 'dia' : 'semana'}
+            dias={vista === 'dia' ? agendaDia : agendaSemana}
+            seleccionadaId={sesionId}
+            marcadas={marcadas}
+            enSeleccion={modoSeleccion}
+            onSeleccionar={abrirClase}
+            atenuada={d => atenuadaPorId(d.sesion.id)}
+            marcaDe={id => tarjetasPorId.get(id)?.marca}
+            accion={gestionaClientas && (modoSeleccion || agendaDia.some(d => d.sesiones.length > 0)) ? (
+              <button type="button" onClick={() => (modoSeleccion ? salirDeSeleccion() : setModoSeleccion(true))}>{modoSeleccion ? 'Listo' : 'Seleccionar'}</button>
+            ) : undefined}
+            siguiente={lineaSiguiente && <p className="mv-nota">{lineaSiguiente}</p>}
           />
         ) : enMovil ? (
           <VistaAgenda
@@ -3745,15 +3711,154 @@ export default function Calendario() {
           </div>
         )}
       </ReanimarAlCambiar>
+  );
+
+  return (
+    // Desde `md` el calendario ocupa justo hasta el fondo de la ventana y lo que
+    // se desplaza es la rejilla, no la página (ver LienzoCalendario). Desde `lg`
+    // el alto lo pone `refLienzo` midiendo lo que hay encima y debajo; el `calc`
+    // de `md` es solo el punto de partida. En el móvil Día y Semana son una lista
+    // y es la PÁGINA la que hace scroll.
+    <div ref={refLienzo} data-tour="calendario-vista" className={movil ? undefined : 'flex flex-col md:h-[calc(100vh-136px)]'}>
+    {movil && (
+      <Pantalla>
+        <CabeceraCalendarioMovil
+          {...comunCabecera}
+          titulo={vista === 'horario' ? (horarioPor === 'alumna' ? 'Clases fijas' : 'Horario') : capitalizarPrimera(FORMATO_MES_LARGO.format(vista === 'semana' ? semana : diaSeleccionado))}
+          vista={vista}
+          vistaActual={vista === 'horario' && horarioPor === 'alumna' ? 'fijas' : vista}
+          onVista={v => { setVista(v); setHorarioPor('clase'); setFiltroResumen(null); }}
+          masVistas={[
+            ...(comunCabecera.conHorario ? [{ id: 'fijas', texto: 'Clases fijas', alElegir: () => { setVista('horario'); setHorarioPor('alumna'); setFiltroResumen(null); } }] : []),
+            ...(plazasLibresOk ? [{ id: 'plazas-libres', texto: 'Plazas libres', alElegir: () => router.push('/calendario/plazas-libres') }] : []),
+          ]}
+          // En el Día, la tira ya cambia de día: las flechas pasan de semana.
+          navegacion={vista === 'horario' ? null : {
+            onAnterior: () => (vista === 'semana' ? cambiarSemana(-1) : irAFecha(masDias(localDate(diaSeleccionado), -7))),
+            onSiguiente: () => (vista === 'semana' ? cambiarSemana(1) : irAFecha(masDias(localDate(diaSeleccionado), 7))),
+            onHoy: irAHoy,
+            textoAnterior: 'Semana anterior',
+            textoSiguiente: 'Semana siguiente',
+            fecha: selectorFecha(rangoCorto(vista === 'semana' ? semana : semanaDeLaTira, addDays(vista === 'semana' ? semana : semanaDeLaTira, 6)), vista === 'semana'),
+          }}
+          salas={datosVista?.salas ?? salas}
+          filtroSala={filtroSala}
+          onSala={setFiltroSala}
+          filtros={filtrosColumna}
+          busqueda={{ candidatas: candidatasBusqueda, texto: busqueda, onTexto: setBusqueda, onSeleccionar: saltarAClase }}
+        />
+        {vista === 'dia' && (
+          <TiraDias
+            dias={Array.from({ length: 7 }, (_, i) => localDate(addDays(semanaDeLaTira, i)))}
+            elegido={localDate(diaSeleccionado)} hoy={todayStr} conClase={diasConClase} onElegir={irAFecha}
+          />
+        )}
+        <DecisionesPendientes en="/calendario" />
+        {vista !== 'horario' && datosVista && !sinNingunaClase && <CifrasCalendario resumen={resumen} activo={filtroResumenVivo} onFiltro={setFiltroResumen} />}
+        {cuerpo}
+      </Pantalla>
+    )}
+    {!movil && <LienzoCalendario>
+    <div
+      data-calendario-marco
+      className={cn(
+        'flex min-h-0 flex-1 flex-col overflow-hidden',
+        // Marco a sangre: el calendario va directo sobre el lienzo, sin tarjeta dentro de la tarjeta.
+        !shellNuevo && 'rounded-3xl border border-border bg-card shadow-[0_20px_50px_-24px_rgba(0,0,0,0.18)]',
+      )}
+    >
+      <ConColumna columna={columnaVisible ? (
+        <ColumnaCalendario
+          abrirEn={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
+          desde={vista === 'semana' ? localDate(semana) : localDate(diaSeleccionado)}
+          hasta={vista === 'semana' ? localDate(addDays(semana, 6)) : localDate(diaSeleccionado)}
+          hoy={todayStr}
+          diasConClase={diasConClase}
+          onElegirDia={irAFecha}
+          {...filtrosColumna}
+        />
+      ) : null}>
+      <div className="shrink-0 space-y-3 px-4 pt-4 pb-3 lg:px-6 lg:pt-5 escritorio-bajo:space-y-2 escritorio-bajo:pt-3 escritorio-bajo:pb-2">
+        <CabeceraCalendario
+          {...comunCabecera}
+          vista={vista}
+          onVista={v => { setVista(v); setFiltroResumen(null); }}
+          compacta={!herramientasConNombre}
+          ventana={escritorio ? (
+            <button
+              type="button"
+              onClick={(e) => (ventana.abierta ? actualizarVentana({ abierta: false }) : abrirVentanaDesde(e.currentTarget))}
+              aria-pressed={ventana.abierta}
+              aria-label={ventana.abierta ? 'Cerrar la ventana flotante' : 'Abrir en una ventana flotante'}
+              title={ventana.abierta
+                ? 'Cerrar la ventana flotante'
+                : 'Ventana flotante: la agenda del día a mano mientras usas el resto del panel'}
+              className={cn(BOTON_VENTANA, ventana.abierta && 'bg-muted text-foreground')}
+            >
+              <PictureInPicture2 size={15} />
+            </button>
+          ) : undefined}
+          buscador={<BuscadorCalendario candidatas={candidatasBusqueda} texto={busqueda} onTexto={setBusqueda} onSeleccionar={saltarAClase} compacto={!herramientasConNombre} />}
+          navegacion={vista === 'horario' ? null : {
+            onAnterior: () => (vista === 'semana' ? cambiarSemana(-1) : cambiarDia(-1)),
+            onSiguiente: () => (vista === 'semana' ? cambiarSemana(1) : cambiarDia(1)),
+            onHoy: irAHoy,
+            textoAnterior: vista === 'semana' ? 'Semana anterior' : 'Día anterior',
+            textoSiguiente: vista === 'semana' ? 'Semana siguiente' : 'Día siguiente',
+            fecha: selectorFecha(etiquetaFecha, vista === 'semana'),
+          }}
+          salas={datosVista?.salas ?? salas}
+          instructoras={conColumna ? [] : instructoresActivos}
+          filtroSala={filtroSala}
+          filtroInstructora={filtroInstructor}
+          onSala={setFiltroSala}
+          onInstructora={v => { setFiltroInstructor(v); setInstructorasApagadas(new Set()); }}
+        />
+        {/* En el móvil, el Día lleva la semana en una tira: un toque y a otro día. */}
+        {enMovil && vista === 'dia' && (
+          <TiraDias
+            dias={Array.from({ length: 7 }, (_, i) => localDate(addDays(semanaQueMuestra(diaSeleccionado, semana, now), i)))}
+            elegido={localDate(diaSeleccionado)}
+            hoy={todayStr}
+            conClase={diasConClase}
+            onElegir={irAFecha}
+          />
+        )}
+        {!(vista !== 'horario' && datosVista && !sinNingunaClase) && <DecisionesPendientes en="/calendario" />}
+        {vista !== 'horario' && datosVista && !sinNingunaClase && (
+          <ResumenCalendario
+            resumen={resumen}
+            activo={filtroResumenVivo}
+            onFiltro={setFiltroResumen}
+            junto={<DecisionesPendientes en="/calendario" />}
+            enlace={plazasLibresOk ? { href: '/calendario/plazas-libres', texto: 'Plazas libres', titulo: 'Cuántas plazas quedan en cada clase y dónde cabe otro cliente con clase fija' } : null}
+            extra={lineaSiguiente && (
+              <span className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"><Clock3 size={14} aria-hidden /><span>{lineaSiguiente}</span></span>
+            )}
+          />
+        )}
+      </div>
+
+      {cuerpo}
       </ConColumna>
     </div>
-    </LienzoCalendario>
+    </LienzoCalendario>}
 
       {/* ── Selección múltiple: barra de acción ──────────────────────────────────
           Flotante y anclada abajo: en semana hay que poder seguir marcando
           clases de días distintos sin que la barra tape la rejilla. En portal:
           un `fixed` dentro de la página se anclaba a ella. */}
-      {modoSeleccion && createPortal(
+      {modoSeleccion && movil && (
+        <BarraClasesMarcadas
+          n={marcadas.size}
+          instructores={instructoresActivos.map(i => ({ id: i.id, nombre: nombreEnLista(i, instructoresActivos) }))}
+          onPasarlas={id => setReasignarLote({ instructorId: id, nombre: nombreInstructor(id) })}
+          onMarcarTodas={marcarTodasLasDeLaVista}
+          onEliminar={esInstructor ? null : () => setEliminarLote('confirmar')}
+          onSalir={salirDeSeleccion}
+        />
+      )}
+      {modoSeleccion && !movil && createPortal(
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] z-40 flex justify-center px-4 lg:bottom-4">
           <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)]">
             <span className="flex items-center gap-2 text-[14px] font-medium text-foreground">
@@ -3782,10 +3887,7 @@ export default function Calendario() {
               </select>
             )}
             <button
-              onClick={() => setMarcadas(new Set([...datosPorSesionId.keys()].filter(id => {
-                const d = datosPorSesionId.get(id);
-                return d && !sesionYaEmpezada(d.sesion.inicio);
-              })))}
+              onClick={marcarTodasLasDeLaVista}
               className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               Marcar todas las de esta vista
@@ -3921,7 +4023,9 @@ export default function Calendario() {
         label={modoCajon === 'editar' ? 'Editar clase' : varianteNueva === 'semanal' && !esInstructorTop ? 'Nueva clase semanal' : 'Nueva clase'}
         // En ordenador, más ancho que el cajón de 420 px de siempre: Momence crea la
         // clase en una página entera; aquí se sigue viendo la semana al lado.
-        sheetClassName="relative w-full lg:w-[600px] bg-card h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]"
+        desdeAbajo={movil}
+        backdropClassName={movil ? 'mv mv-velo' : undefined}
+        sheetClassName={movil ? 'mv-hoja mv-hoja-grande mv-adapta mv-formulario' : 'relative w-full lg:w-[600px] bg-card h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]'}
       >
         {modoCajon === 'nueva' ? (
           inicialNueva && (

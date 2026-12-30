@@ -23,7 +23,10 @@ import { pedirPlazasLibres, type DatosPlazasLibres } from '@/lib/calendario/plaz
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { FiltroCabecera } from '@/components/calendario/cabecera-calendario';
-import { MesPlazasLibres, SemanaPlazasLibres } from '@/components/calendario/vista-plazas-libres';
+import { MesPlazasLibres, SemanaPlazasLibres, porQueEsasPlazas } from '@/components/calendario/vista-plazas-libres';
+import { CabeceraPlazasLibresMovil, MesPlazasLibresMovil, SemanaPlazasLibresMovil } from '@/components/calendario/plazas-libres-movil';
+import { Boton, Pantalla, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 type Modo = 'semana' | 'mes';
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -38,6 +41,7 @@ function textoRango(modo: Modo, r: { desde: string; hasta: string }): string {
 
 export default function PlazasLibresPage() {
   const router = useRouter();
+  const movil = usePanelMovil();
   const { salas, tiposClase } = useStudio();
   const [hoy, setHoy] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>('semana');
@@ -146,6 +150,64 @@ export default function PlazasLibresPage() {
   const opcionesSala = [{ valor: '', texto: 'Todas las salas' }, ...salas.map(s => ({ valor: s.id, texto: s.nombre }))];
   const opcionesTipo = [{ valor: '', texto: 'Todos los tipos' }, ...tiposClase.map(t => ({ valor: t.id, texto: t.nombre }))];
 
+  const leyenda = (
+    <>
+      <p>
+        <span className="font-semibold text-foreground">Libres: </span>lo que se puede reservar ahora en esa clase. Ya resta las reservas confirmadas y lo
+        apartado para ClassPass; la lista de espera y las reservas por aprobar no ocupan plaza
+        {datosAlDia?.ofertaOcupa ? ', salvo una plaza ya ofrecida a la lista de espera mientras corre su plazo, como tiene elegido tu estudio' : ''}.
+        Si hay una máquina averiada, ya está descontada.
+      </p>
+      <p>
+        <span className="font-semibold text-foreground">Para una clase fija: </span>lo que queda si además guardas el sitio de los clientes con clase fija
+        que aún no tienen esa clase reservada, como las que están en pausa. Solo se enseña cuando es distinto de «libres».
+      </p>
+      {modo === 'mes' && <p>Cada fila es una franja del horario (día, hora, sala y tipo de clase). Los números son sus clases: rellenos, con sitio para otra clase fija.</p>}
+    </>
+  );
+
+  if (movil) {
+    return (
+      <Pantalla data-testid="plazas-libres">
+        <CabeceraPlazasLibresMovil
+          modo={modo} onModo={cambiarModo} onVolver={() => router.push('/calendario')} rango={textoRango(modo, rango)} leyenda={leyenda}
+          alAnterior={hayAnterior ? () => mover(-1) : undefined} alSiguiente={haySiguiente ? () => mover(1) : undefined} alHoy={enHoy ? undefined : () => setReferencia(null)}
+          salas={opcionesSala} sala={filtroSala} onSala={setFiltroSala} tipos={opcionesTipo} tipo={filtroTipo} onTipo={setFiltroTipo}
+        />
+        {estado === 'error' ? (
+          <div role="alert" data-testid="plazas-libres-error">
+            <Vacio
+              titulo={mensajeError ?? 'No se han podido calcular las plazas libres'}
+              accion={<Boton onClick={() => (mensajeError ? setReferencia(null) : setIntento(i => i + 1))}>{mensajeError ? 'Ir a hoy' : 'Reintentar'}</Boton>}
+            >
+              {!mensajeError && 'Sin todos los datos la cifra podría estar mal, así que no la enseñamos.'}
+            </Vacio>
+          </div>
+        ) : !datosAlDia ? <p className="mv-nota" role="status" aria-busy="true">Contando las plazas…</p>
+        : vacio ? (
+          <div data-testid="plazas-libres-vacio">
+            {filtrando
+              ? <Vacio titulo="Con estos filtros no hay clases" accion={<Boton onClick={() => { setFiltroSala(''); setFiltroTipo(''); }}>Quitar filtros</Boton>} />
+              : futuro
+                ? <Vacio titulo={`Aún no hay clases programadas ${modo === 'mes' ? `en ${nombreMes(rango.desde)}` : 'esa semana'}`} accion={<Link href="/calendario" className="mv-boton">Ir al Calendario</Link>} />
+                : <Vacio titulo={`No quedan clases ${modo === 'mes' ? 'este mes' : 'esta semana'}`} />}
+          </div>
+        ) : (
+          <>
+            {modo === 'semana'
+              ? <SemanaPlazasLibresMovil sesiones={sesiones} nombres={nombres} porque={x => porQueEsasPlazas(x, datosAlDia.ofertaOcupa)} />
+              : <MesPlazasLibresMovil sesiones={sesiones} hasta={datosAlDia.hasta} nombres={nombres} />}
+            {datosAlDia.contadoEn && (
+              <p className="mv-nota mv-hueco" data-testid="plazas-libres-contado">
+                Contado a las {horaEstudio(datosAlDia.contadoEn)}{datosAlDia.desde > rango.desde ? ', de hoy en adelante' : ''}: cambia en cuanto alguien reserva.
+              </p>
+            )}
+          </>
+        )}
+      </Pantalla>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-24" data-testid="plazas-libres">
       <PageHeader
@@ -157,17 +219,7 @@ export default function PlazasLibresPage() {
       <details className="max-w-[80ch] text-[12.5px] text-muted-foreground" data-testid="plazas-libres-leyenda">
         <summary className="cursor-pointer text-[13px] font-medium text-foreground underline-offset-2 hover:underline">¿Cómo se cuenta?</summary>
         <div className="mt-2 space-y-1 text-pretty">
-          <p>
-            <span className="font-semibold text-foreground">Libres: </span>lo que se puede reservar ahora en esa clase. Ya resta las reservas confirmadas y lo
-            apartado para ClassPass; la lista de espera y las reservas por aprobar no ocupan plaza
-            {datosAlDia?.ofertaOcupa ? ', salvo una plaza ya ofrecida a la lista de espera mientras corre su plazo, como tiene elegido tu estudio' : ''}.
-            Si hay una máquina averiada, ya está descontada.
-          </p>
-          <p>
-            <span className="font-semibold text-foreground">Para una clase fija: </span>lo que queda si además guardas el sitio de los clientes con clase fija
-            que aún no tienen esa clase reservada, como las que están en pausa. Solo se enseña cuando es distinto de «libres».
-          </p>
-          {modo === 'mes' && <p>Cada fila es una franja del horario (día, hora, sala y tipo de clase). Los números son sus clases: rellenos, con sitio para otra clase fija.</p>}
+          {leyenda}
         </div>
       </details>
 

@@ -15,6 +15,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { MailX, X } from 'lucide-react';
+import { Aviso } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { alumnas } from '@/lib/clientas/sin-correo';
 
 const SALTO_PARA_VOLVER = 5;
@@ -34,6 +36,7 @@ export function AvisoSinCorreo({ studioId, n, onVer }: {
   /** Filtra la lista por ellas. */
   onVer: () => void;
 }) {
+  const movil = usePanelMovil();
   const [cerradoCon, setCerradoCon] = useState(() => (typeof window === 'undefined' ? 0 : leerCerrado(studioId)));
   if (cerradoCon > 0 && n < cerradoCon + SALTO_PARA_VOLVER) return null;
 
@@ -41,6 +44,12 @@ export function AvisoSinCorreo({ studioId, n, onVer }: {
     setCerradoCon(n);
     try { localStorage.setItem(clave(studioId), String(n)); } catch { /* solo en esta carga */ }
   }
+
+  if (movil) return (
+    <Aviso tono="amarillo" aria-label="Clientes sin correo" data-testid="aviso-sin-correo" alCerrar={cerrar} accion={{ texto: 'Ver quiénes son', alPulsar: onVer }}>
+      <b>{alumnas(n)} {n === 1 ? 'no puede' : 'no pueden'} entrar a tu app.</b> Sin correo en su ficha no reservan desde el móvil ni reciben tus avisos. <Link href="/configuracion?tab=web#direccion-y-enlaces" className="mv-enlace">Copiar el enlace de mi app</Link>
+    </Aviso>
+  );
 
   return (
     <section

@@ -142,10 +142,10 @@ test('⚠️ quien vio el precio rebajado nunca acaba pagando el entero sin que 
   const ruta = leer('app/api/billing/checkout/route.ts');
   assert.match(ruta, /if \(body\?\.conOferta === true && !oferta && !yaPaga\) \{\s*return NextResponse\.json\(\{ error: MENSAJE_OFERTA_ACABADA, codigo: 'oferta_acabada' \}, \{ status: 409 \}\)/);
   // Las cuatro entradas al pago dicen qué precio han enseñado.
-  assert.ok(leer('components/billing/suscripcion-vista.tsx').includes('estado?.ofertaFinDeAno === true);'));
-  assert.ok(leer('components/billing/felicidades-crecimiento.tsx').includes("iniciarSuscripcion('BASE', 'mensual', conOferta)"));
+  assert.ok(leer('components/billing/suscripcion-vista.tsx').includes('estado?.ofertaFinDeAno === true, datosFiscales);'));
+  assert.ok(leer('components/billing/felicidades-crecimiento.tsx').includes("iniciarSuscripcion('BASE', 'mensual', conOferta, datosFiscales)"));
   const pago = leer('components/billing/reactivar/pago-reactivar.tsx');
-  assert.ok(pago.includes('prepararPagoIncrustado(plan, oferta)') && pago.includes("iniciarSuscripcion(plan, 'mensual', oferta)"));
+  assert.ok(pago.includes('prepararPagoIncrustado(plan, oferta, datosFiscales)') && pago.includes("iniciarSuscripcion(plan, 'mensual', oferta, datosFiscales)"));
   // Y las condiciones se leen también en la de «¡Felicidades!».
   assert.ok(leer('components/billing/felicidades-crecimiento.tsx').includes('<AvisoOferta'));
 });

@@ -6,6 +6,7 @@
 import {
   Banknote, CheckCircle2, CreditCard, FileText, Landmark, Pencil, RefreshCw, RotateCcw, Trash2, Undo2, UserRound, XCircle, type LucideIcon,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { Recibo } from '@/lib/types';
 import type { IdAccionRecibo } from '@/lib/cobros/acciones-de-recibo';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
@@ -28,16 +29,18 @@ const ICONO: Record<IdAccionRecibo, LucideIcon> = {
   CAMBIAR_IMPORTE: Pencil,
 };
 
-export function MenuRecibo({ recibo, datos, acciones, quitar = [], titulo }: {
+export function MenuRecibo({ recibo, datos, acciones, quitar = [], titulo, fila }: {
   recibo: Recibo;
   datos: DatosCobros;
   acciones: AccionesRecibo;
   /** Acciones que ya están a la vista como botón (no se repiten en el ⋯). */
   quitar?: readonly IdAccionRecibo[];
   titulo?: string;
+  /** En el teléfono: el recibo entero es lo que se toca. `lee` es lo que dice la fila, para los lectores de pantalla. */
+  fila?: { contenido: ReactNode; lee: string; clase?: string };
 }) {
   const lista = datos.accionesDe(recibo).filter(a => !quitar.includes(a.id));
-  if (lista.length === 0) return null;
+  if (lista.length === 0) return fila ? <div className={fila.clase ?? 'mv-renglon'}>{fila.contenido}</div> : null;
   const ocupado = acciones.enVuelo(recibo.id);
   const menu: AccionMenu[] = lista.map(a => ({
     texto: a.texto,
@@ -51,8 +54,9 @@ export function MenuRecibo({ recibo, datos, acciones, quitar = [], titulo }: {
   // A tamaño de dedo también en el iPad de recepción: el 40 px de `md` es para el ratón.
   return (
     <MenuAcciones
-      acciones={menu} titulo={titulo ?? recibo.concepto} etiqueta={`Acciones de «${recibo.concepto}»`}
-      claseBoton="flex h-full min-h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted pointer-fine:md:min-h-10 pointer-fine:md:w-10"
+      acciones={menu} titulo={titulo ?? recibo.concepto} etiqueta={fila ? `Acciones de «${recibo.concepto}», ${fila.lee}` : `Acciones de «${recibo.concepto}»`}
+      boton={fila?.contenido}
+      claseBoton={fila ? fila.clase ?? 'mv-renglon' : 'flex h-full min-h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground hover:bg-muted pointer-fine:md:min-h-10 pointer-fine:md:w-10'}
     />
   );
 }

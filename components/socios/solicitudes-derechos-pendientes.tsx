@@ -9,6 +9,8 @@
 //
 // Sin solicitudes no pinta nada; si no carga, lo dice.
 
+import { Aviso, Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
@@ -19,6 +21,7 @@ import { etiquetaTipoSolicitud, textoPlazo } from '@/lib/socios/solicitudes-dere
 export function SolicitudesDerechosPendientes() {
   const borraDatos = puedeBorrarDatosClienta(useRol());
   const [solicitudes, setSolicitudes] = useState<SolicitudConSocia[] | null>(null);
+  const movil = usePanelMovil();
   const [error, setError] = useState(false);
   const [ahoraMs, setAhoraMs] = useState(0);
   const [cerrando, setCerrando] = useState<string | null>(null);
@@ -82,6 +85,20 @@ export function SolicitudesDerechosPendientes() {
   if (!solicitudes || solicitudes.length === 0) return null;
 
   const ahora = new Date(ahoraMs);
+  if (movil) return (
+    <Aviso tono="amarillo" aria-label="Solicitudes sobre datos personales">
+      <b>{solicitudes.length === 1 ? '1 solicitud sobre datos personales.' : `${solicitudes.length} solicitudes sobre datos personales.`}</b> Las piden los clientes desde su app. Hay que responder dentro del plazo.
+      {errorCierre && <p role="alert" className="mv-mal">{errorCierre}</p>}
+      <Tarjeta rayas>
+        {solicitudes.map(s => {
+          const texto = `${s.socia?.nombre || 'Cliente'} · ${etiquetaTipoSolicitud(s.tipo)}`;
+          return s.socia?.suprimida
+            ? <Renglon key={s.id} texto={texto} nota={<>{textoPlazo(s.plazoHasta, ahora)}<br />{cerrando === s.id ? 'Cerrando…' : 'Sus datos ya se eliminaron: marcar como atendida'}</>} alPulsar={() => void marcarResuelta(s)} />
+            : <Renglon key={s.id} texto={texto} nota={<>{textoPlazo(s.plazoHasta, ahora)}<br />Atender en su ficha</>} href={`/clientas/${s.socioId}`} />;
+        })}
+      </Tarjeta>
+    </Aviso>
+  );
   return (
     <section
       className="rounded-xl p-4"

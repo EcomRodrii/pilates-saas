@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { CalendarPlus, Check, CircleSlash, Mic, Pin, RotateCcw, ThumbsDown, UserMinus, UserRound, UserX } from 'lucide-react';
 import { cn, horaEstudio } from '@/lib/utils';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Boton, HojaAcciones, Mosaico, Vacio } from '@/components/movil/piezas';
 import type { Reserva } from '@/lib/types';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
@@ -98,6 +100,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
   const [guardando, setGuardando] = useState(false);
   // Panel nuevo: la acción principal en el color principal del panel, no en el del estudio.
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil() && panelNuevo;
   const principal = panelNuevo ? 'rounded-full bg-primary text-primary-foreground' : 'rounded-xl bg-brand text-brand-foreground';
 
   const visibles = useMemo(() => {
@@ -115,7 +118,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
   // Quién hizo qué en esta clase. También con la lista vacía: si la única reserva se canceló, aquí es donde queda.
   const historial = (
     <HistorialEventosReservas
-      sesionId={p.sesionId} className="mx-4 mb-4" ocultarVacio={visibles.length === 0}
+      sesionId={p.sesionId} className={movil ? 'mv-adapta-caja mv-hueco' : 'mx-4 mb-4'} ocultarVacio={visibles.length === 0}
       rotulo={e => e.socio_id ? p.nombreClienta(e.socio_id) : null}
     />
   );
@@ -123,7 +126,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
   if (visibles.length === 0) {
     return (
       <>
-        <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">Nadie apuntada todavía.</p>
+        {movil ? <Vacio titulo="Nadie apuntada todavía" /> : <p className="px-5 py-8 text-center text-[13.5px] text-muted-foreground">Nadie apuntada todavía.</p>}
         {historial}
       </>
     );
@@ -153,11 +156,11 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
   return (
     <div>
       {p.pasarLista && (
-        <p className="px-5 pt-3 text-[13px] text-muted-foreground text-pretty">
+        <p className={movil ? 'mv-nota' : 'px-5 pt-3 text-[13px] text-muted-foreground text-pretty'}>
           Marca solo a quien <b className="font-semibold text-foreground">no vino</b>. Al guardar, las demás quedan como que vinieron.
         </p>
       )}
-      <ul className="divide-y divide-border pt-1">
+      <ul className={movil ? undefined : 'divide-y divide-border pt-1'}>
         {visibles.map(r => {
           const fila = filaReserva(r, p.nombreClienta);
           const marca = fila.plataforma ? null : p.marcaDe?.(r) ?? null;
@@ -218,6 +221,33 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
               onClick: () => setPendienteQuitar(r),
               nota: avisoQuitarExterna(fila.plataforma) ?? avisoQuitarReserva(r.estado, marca),
             });
+          }
+
+          if (movil) {
+            const sinComprobar = esSinComprobar(r.estado, r.asistenciaOrigen);
+            return (
+              <li key={r.id} data-reserva-id={r.id} data-estado={r.estado} className="mv-quien">
+                <PersonaMovil
+                  nombre={fila.nombre} menu={menu} vino={r.estado === 'ASISTIDA'}
+                  titulo={<>{semaforo && <i data-semaforo className="mv-punto" title={semaforo.label} style={{ background: semaforo.color }} />}{fila.nombre}{fila.siglaPlataforma && <small data-plataforma={fila.plataforma} title="Reserva vendida por la plataforma: no es cliente del estudio"> · {fila.siglaPlataforma}</small>}</>}
+                  datos={detalle}
+                  boton={marcandoNoVino ? (
+                    <button type="button" className="mv-pastilla" aria-pressed={noVinieron.has(r.id)} data-tono={noVinieron.has(r.id) ? 'rosa' : undefined} onClick={() => alternarNoVino(r.id)}>No vino</button>
+                  ) : r.estado === 'CONFIRMADA' && p.onCheckin && p.checkinAbierto ? (
+                    <button type="button" className="mv-pastilla" data-negra="" title={`Marcar que ${fila.nombre} ha venido`} onClick={() => p.onCheckin?.(r.id)}>Check-in</button>
+                  ) : r.estado === 'CONFIRMADA' && p.onCheckin && p.checkinDesde ? (
+                    <small className="mv-gris" title={MENSAJE_CLASE_AUN_NO_EMPEZADA}>Check-in desde las {p.checkinDesde}</small>
+                  ) : r.estado === 'ASISTIDA' ? <span className="mv-pastilla" data-tono="verde">Vino</span>
+                  : sinComprobar ? <span className="mv-pastilla" title={DETALLE_SIN_COMPROBAR}>{ETIQUETA_SIN_COMPROBAR}</span>
+                  : r.estado === 'NO_ASISTIO' ? <span className="mv-pastilla" data-tono="rosa">No vino</span>
+                  : r.estado === 'PENDIENTE_APROBACION' && p.onAprobar ? (
+                    <button type="button" className="mv-pastilla" data-negra="" disabled={p.resolviendoId != null} onClick={() => p.onAprobar?.(r.id)}>Aprobar</button>
+                  ) : null}
+                />
+                {!fila.plataforma && p.piezasDe && <PiezasFila piezas={p.piezasDe(r)} className="pl-[70px] pb-3" />}
+                {!fila.plataforma && p.filaExtra?.(r)}
+              </li>
+            );
           }
 
           return (
@@ -320,7 +350,20 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
 
       {historial}
 
-      {p.pasarLista && p.onGuardarLista && porMarcar > 0 && (
+      {movil && p.pasarLista && p.onGuardarLista && porMarcar > 0 && (
+        <div className="mv-pegado">
+          <Boton tono="negro" disabled={guardando} onClick={() => void guardarLista()}>
+            {guardando ? 'Guardando…' : `Guardar · ${plan.vinieron.length} ${plan.vinieron.length === 1 ? 'vino' : 'vinieron'}, ${plan.noVinieron.length} no`}
+          </Boton>
+          {plan.noVinieron.length < porMarcar && (
+            <p className="mv-gris">
+              {visibles.some(r => r.estado === 'ASISTIDA') ? '¿No vino ninguna de las que quedan?' : '¿No vino nadie?'}{' '}
+              <button type="button" className="mv-enlace" onClick={() => setNoVinieron(new Set([...plan.vinieron, ...plan.noVinieron]))}>Márcalas así</button>
+            </p>
+          )}
+        </div>
+      )}
+      {!movil && p.pasarLista && p.onGuardarLista && porMarcar > 0 && (
         <div className="sticky bottom-0 border-t border-border bg-card/95 px-5 py-3 backdrop-blur-sm">
           <button
             type="button"
@@ -346,7 +389,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
       )}
 
       {enEspera > 0 && !p.pasarLista && (
-        <p className="border-t border-border px-5 py-2.5 text-[12.5px] text-muted-foreground">
+        <p className={movil ? 'mv-nota mv-hueco' : 'border-t border-border px-5 py-2.5 text-[12.5px] text-muted-foreground'}>
           {enEspera === 1 ? '1 persona en lista de espera' : `${enEspera} personas en lista de espera`}
         </p>
       )}
@@ -360,6 +403,25 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
         textoConfirmar="Quitar"
         destructivo
         onConfirm={() => { if (pendienteQuitar) p.onQuitar?.(pendienteQuitar.id); setPendienteQuitar(null); }}
+      />
+    </div>
+  );
+}
+
+/** Una persona en el teléfono: la fila abre lo que se puede hacer con ella; a la derecha, su asistencia. */
+function PersonaMovil({ nombre, titulo, datos, boton, menu, vino }: { nombre: string; titulo: ReactNode; datos: ReactNode[]; boton: ReactNode; menu: AccionMenu[]; vino: boolean }) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <div className="mv-fila">
+      <Mosaico nombre={nombre} marcado={vino} />
+      <span className="mv-texto">
+        <b>{menu.length > 0 ? <button type="button" className="mv-cubre" aria-haspopup="menu" aria-label={`Más acciones de ${nombre}`} onClick={() => setAbierta(true)}>{titulo}</button> : titulo}</b>
+        {datos.length > 0 && <span className="mv-datos">{datos.map((d, i) => <span key={i}>{d}</span>)}</span>}
+      </span>
+      {boton && <span className="mv-quien-boton">{boton}</span>}
+      <HojaAcciones
+        abierta={abierta} titulo={nombre} alCerrar={() => setAbierta(false)}
+        acciones={menu.map(a => ({ texto: a.texto, nota: a.nota, icono: a.icono, peligro: a.peligro, apagada: a.desactivada, alElegir: a.onClick }))}
       />
     </div>
   );

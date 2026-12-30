@@ -6,21 +6,33 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, usePathname, useSearchParams } from 'next/navigation';
-import { Ban, ChevronRight, Mail, Pause, Pencil, Phone, Plus, Repeat, Wallet } from 'lucide-react';
+import { ChevronRight, Mail, Pencil, Phone, Plus, SlidersHorizontal, Sparkles, Upload, Users } from 'lucide-react';
 import Link, { useRouter } from './enlace';
+import { TodasLasOpciones } from './DelPanel';
 import { useManager } from './contexto';
 import { Fallo, useRecordado, useServidor } from './use-servidor';
 import { HojaCliente } from './HojaCliente';
-import { HojaAcciones, type AccionHoja } from './hojas';
 import { MiCliente, MisClientes } from './MisClientes';
 import { NotasCliente } from './NotasCliente';
 import { Buscador, Cabecera, Esqueleto, Iniciales, Pantalla, Seccion, Vacio } from './piezas';
+import type { Pestana } from './pestanas';
 import { adelantar, EMPUJE, loSabido } from './recorrido';
 import { leerClientas, leerFichaClienta } from '@/lib/gestion/cliente';
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
+import { puedeAbrir } from '@/lib/gestion/destino-aviso';
+import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { ESTADO_CONTRATADA } from '@/lib/membresias/contratadas';
 import { ETIQUETA_FILA } from '@/lib/asistencia/lista-clase';
 import { fechaCorta, fechaLarga, hoyISO } from '@/lib/student/formato';
 import { horaEnZona } from '@/lib/student/agenda-instructora';
+
+// Lo que la lista corta no trae, en el título: las pantallas del panel, cada una con su nombre (piloto).
+const VISTAS: Pestana[] = [
+  { href: '/manager/clientes', texto: 'Clientes', Icono: Users },
+  { href: '/clientas?completo=1', texto: 'Filtros y etiquetas', Icono: SlidersHorizontal },
+  { href: '/clientas?vista=interesadas', texto: 'Interesados y pruebas', Icono: Sparkles },
+  { href: '/clientas/importar', texto: 'Importar clientes', Icono: Upload },
+];
 
 /** El instructor ve solo a los clientes de sus clases, por su propia ruta. */
 export function Clientes() {
@@ -29,6 +41,10 @@ export function Clientes() {
 }
 
 function ClientesDelEquipo() {
+  const { sesion } = useManager();
+  const enApp = useAppManager();
+  const conVistas = esPilotoPanelMovil(sesion.studioId) && sesion.capacidades.equipo;
+  const vistas = conVistas ? VISTAS.filter((v, i) => i === 0 || puedeAbrir(v.href, sesion, enApp)) : undefined;
   const [texto, setTexto] = useRecordado('clientes', '');
   const [q, setQ] = useState(() => texto.trim());
   useEffect(() => {
@@ -47,6 +63,7 @@ function ClientesDelEquipo() {
     <Pantalla>
       <Cabecera
         titulo="Clientes"
+        secciones={vistas}
         accion={(
           <button type="button" className="gm-icono" onClick={() => setNuevo(true)}>
             <Plus aria-hidden size={22} />
@@ -81,6 +98,7 @@ function ClientesDelEquipo() {
         }}
         alGuardar={(id) => router.push(`/manager/clientes/${id}`, { transitionTypes: EMPUJE })}
       />
+      {!conVistas && <TodasLasOpciones ruta="/clientas" texto="Importar, etiquetas y más" />}
     </Pantalla>
   );
 }
@@ -96,14 +114,6 @@ function FichaDelEquipo({ id }: { id: string }) {
   const cargar = useCallback(() => leerFichaClienta(id), [id]);
   const { datos, error, reintentar, recargar } = useServidor(cargar, `cliente:${id}`);
   const [editando, setEditando] = useState(false);
-  const [gestionando, setGestionando] = useState(false);
-  const router = useRouter();
-  // Cada acción abre la ventana de la ficha del panel, que dice qué se cobra o cambia antes de confirmar.
-  const enLaFicha = (texto: string, Icono: typeof Phone, accion?: 'plan' | 'pausar' | 'baja', peligro?: boolean): AccionHoja => ({
-    texto, peligro, icono: <Icono aria-hidden size={20} />,
-    alElegir: () => router.push(`/clientas/${id}?pestana=pagos${accion ? `&accion=${accion}` : ''}`, { transitionTypes: EMPUJE }),
-  });
-  const vivos = (datos?.planes ?? []).filter((p) => p.estado === 'ACTIVA' || p.estado === 'PAUSADA');
   const fila = (Icono: typeof Phone, texto: string, detalle: string, href: string) => (
     <li>
       <a href={href} className="gm-fila gm-fila-boton">
@@ -131,17 +141,15 @@ function FichaDelEquipo({ id }: { id: string }) {
                 <li key={p.id} className="gm-fila">
                   <span className="gm-fila-centro">
                     <span className="gm-fila-titulo">{p.nombre}</span>
-                    <span className="gm-fila-detalle">{[p.saldo === '—' ? null : p.saldo, p.hasta && `hasta el ${fechaCorta(p.hasta)}`].filter(Boolean).join(' · ')}</span>
+                    {p.hasta && <span className="gm-fila-detalle">Hasta el {fechaCorta(p.hasta)}</span>}
                   </span>
+                  {p.saldo !== '—' && <span className="gm-fila-dato">{p.saldo}</span>}
                   {p.estado !== 'ACTIVA' && <span className="gm-etiqueta">{ESTADO_CONTRATADA[p.estado].etiqueta}</span>}
                 </li>
               ))}
               {sesion.capacidades.verDinero && (
-                <li>
-                  <button type="button" className="gm-fila gm-fila-boton" aria-haspopup="dialog" onClick={() => setGestionando(true)}>
-                    <span className="gm-fila-centro"><span className="gm-fila-titulo">Gestionar bono o cuota</span></span>
-                    <ChevronRight aria-hidden className="gm-chevron" size={18} />
-                  </button>
+                <li className="gm-fila">
+                  <Link href={`/clientas/${id}?pestana=pagos&vista=bonos`} transitionTypes={EMPUJE} className="gm-boton w-full">Gestionar bono o cuota</Link>
                 </li>
               )}
             </Seccion>
@@ -167,6 +175,7 @@ function FichaDelEquipo({ id }: { id: string }) {
               {datos.email && fila(Mail, 'Escribir', datos.email, `mailto:${datos.email}`)}
             </Seccion>
           )}
+          <TodasLasOpciones ruta={`/clientas/${id}`} texto="Ficha completa" />
           {(datos.ultimas ?? []).length > 0 && (
             <Seccion titulo="Últimas clases">
               {datos.ultimas.map((u) => (
@@ -181,17 +190,6 @@ function FichaDelEquipo({ id }: { id: string }) {
             </Seccion>
           )}
           <NotasCliente socioId={id} />
-          <HojaAcciones
-            abierta={gestionando}
-            titulo="Bono o cuota"
-            sub="No cambia nada hasta que lo confirmes en la siguiente pantalla."
-            alCerrar={() => setGestionando(false)}
-            acciones={[
-              enLaFicha(vivos.length ? 'Cambiar de plan' : 'Asignar un plan', Repeat, 'plan'),
-              ...(vivos.some((p) => p.estado === 'ACTIVA') ? [enLaFicha('Pausar', Pause, 'pausar'), enLaFicha('Cancelar la suscripción', Ban, 'baja', true)] : []),
-              enLaFicha('Ver pagos y más opciones', Wallet),
-            ]}
-          />
           <HojaCliente abierta={editando} cliente={datos} alCerrar={() => setEditando(false)} alGuardar={recargar} />
         </>
       )}

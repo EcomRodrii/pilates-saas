@@ -101,12 +101,14 @@ function fechaLarga(iso: string) {
   return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 }
 
-export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferenciaPendiente, abrirAsignarAlInicio = false }: {
+export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferenciaPendiente, abrirAsignarAlInicio = false, pausasCompartidas }: {
   socioId: string;
   suscripcion: Suscripcion | undefined;
   avisos: AvisosMembresia;
   /** «Asignar membresía» de Contratadas: el diálogo de elegir plan sale abierto al montar. */
   abrirAsignarAlInicio?: boolean;
+  /** Las pausas son de la persona, no de cada plan: quien pinta varios a la vez las lee una sola vez y las reparte. */
+  pausasCompartidas?: Pausas;
   /** Tras cambiar cobrando la diferencia: la ficha abre Pagos, donde queda el recibo. */
   onDiferenciaPendiente?: () => void;
 }): GestionMembresia {
@@ -118,7 +120,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   } = useStudio();
   const puedeCobrar = puedeMoverDinero(rol);
   const puedeCortesia = puedeDarCortesia(rol, studio?.recepcionDaCortesias === true);
-  const pausas = usePausas(socioId, puedeGestionarClientas(rol));
+  const pausasPropias = usePausas(socioId, !pausasCompartidas && puedeGestionarClientas(rol));
+  const pausas = pausasCompartidas ?? pausasPropias;
   const socio = socios.find(s => s.id === socioId);
   const nombre = socio?.nombre ?? 'Esta persona';
   const plan = suscripcion ? planesTarifa.find(p => p.id === suscripcion.planId) ?? null : null;

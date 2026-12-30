@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
+import { FichaClaseMovil } from '@/components/calendario/ficha-clase-movil';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 
 // La ficha de una clase (decisión 5 del rediseño, 1-oct-2026): al lado de la
 // rejilla y sin taparla en un ordenador, en un cajón en el iPad en vertical y
@@ -72,14 +74,17 @@ export interface FichaClaseProps {
 
 const BOTON_CABEZA = 'flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30';
 
+const pestanasDe = (p: FichaClaseProps): { id: PestanaFicha; texto: string }[] => [
+  { id: 'clientas', texto: 'Clientes' },
+  ...(p.conPlazas ? [{ id: 'plazas' as const, texto: 'Plazas' }] : []),
+  { id: 'historial', texto: 'Sustituciones' },
+];
+const pestanaActiva = (p: FichaClaseProps): PestanaFicha => (!p.conPlazas && p.pestana === 'plazas' ? 'clientas' : p.pestana);
+
 function Contenido(p: FichaClaseProps) {
   const panelNuevo = usePanelNuevo();
-  const pestanas: { id: PestanaFicha; texto: string }[] = [
-    { id: 'clientas', texto: 'Clientes' },
-    ...(p.conPlazas ? [{ id: 'plazas' as const, texto: 'Plazas' }] : []),
-    { id: 'historial', texto: 'Sustituciones' },
-  ];
-  const activa: PestanaFicha = !p.conPlazas && p.pestana === 'plazas' ? 'clientas' : p.pestana;
+  const pestanas = pestanasDe(p);
+  const activa = pestanaActiva(p);
 
   return (
     <>
@@ -189,6 +194,8 @@ function Contenido(p: FichaClaseProps) {
 }
 
 export function FichaClase(p: FichaClaseProps) {
+  const movil = usePanelMovil() && p.modo === 'hoja';
+  if (movil) return <FichaClaseMovil {...p} pestanas={pestanasDe(p)} activa={pestanaActiva(p)} />;
   if (p.modo === 'lateral') {
     if (!p.abierta) return null;
     return (

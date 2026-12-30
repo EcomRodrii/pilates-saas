@@ -376,14 +376,18 @@ export function ListaClase() {
         <HojaAcciones
           abierta={editar}
           titulo="Editar clase"
-          sub={clase.serie ? `Solo esta clase (${sub.toLowerCase()}). La serie se edita desde el panel en el ordenador.` : `${clase.tipo} · ${sub}`}
+          sub={clase.serie ? `Es de una serie. Solo esta clase (${sub.toLowerCase()}), salvo que elijas editar la serie.` : `${clase.tipo} · ${sub}`}
           alCerrar={() => setEditar(false)}
           acciones={[
+            // La serie la edita el formulario del panel, que dice a cuántas clases y a quién toca antes de guardar.
+            ...(clase.serie ? [{ texto: 'Editar la serie: esta y las siguientes, o toda', alElegir: () => router.push(`/calendario?sesion=${sesionId}&completo=1&editar=1`) }] : []),
             { texto: 'Día, hora, duración y sala', alElegir: () => setMover(true) },
             { texto: 'Tipo de clase', alElegir: () => setTipoNoSeCambia(true) },
             ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
             ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
             ...(puedeCancelar ? [{ texto: 'Cancelar la clase', peligro: true, alElegir: () => setConfirmarCancelar(true) }] : []),
+            // Cancelar la serie es del panel: se abre su ficha, donde «⋯» la cancela diciendo cuántas clases y reservas.
+            ...(puedeCancelar && clase.serie ? [{ texto: 'Cancelar la serie (en «⋯» de la clase)', peligro: true, alElegir: () => router.push(`/calendario?sesion=${sesionId}&completo=1`) }] : []),
           ]}
         />
       )}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { averiasRecientes, cobradoConFacturaSiempre, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente } from './facturas-sin-sellar.ts';
+import { ajusteEncendidoEn, averiasRecientes, cobradoConFacturaSiempre, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente, separarPorAjuste } from './facturas-sin-sellar.ts';
 
 test('un recibo sin factura sale en el resultado', () => {
   const r = recibosCobradosSinFactura(
@@ -86,4 +86,50 @@ test('factura siempre: solo vigila los cobros desde el 4-oct-2026 (hora de Madri
   assert.equal(cobradoConFacturaSiempre({ fechaCobro: '2026-10-03T21:59:00Z' }), false);
   assert.equal(cobradoConFacturaSiempre({ fechaCobro: '2026-10-03T22:00:00Z' }), true);
   assert.equal(cobradoConFacturaSiempre({ fechaCobro: null }), false, 'sin fecha no se sabe si es de antes');
+});
+
+const bizum = { studioId: 'st-ficticio', fechaCobro: '2026-12-10', metodoCobro: 'BIZUM' };
+const cobro = (id: string, cobradoEn: string | null) => ({ ...bizum, id, cobradoEn });
+// Apagado al empezar a anotar → encendido el día 10 → apagado otra vez el 20.
+const historial = {
+  desde: '2026-12-01T00:00:00Z',
+  cambios: [{ activo: true, en: '2026-12-10T00:00:00Z' }, { activo: false, en: '2026-12-20T00:00:00Z' }],
+  activoHoy: false,
+};
+
+test('OFF→ON→OFF: cuenta cómo estaba el ajuste al cobrar, no hoy', () => {
+  const recibos = [cobro('apagado-1', '2026-12-05T10:00:00Z'), cobro('encendido', '2026-12-15T10:00:00Z'), cobro('apagado-2', '2026-12-25T10:00:00Z')];
+  const r = separarPorAjuste(recibos, new Map([['st-ficticio', historial]]));
+  assert.deepEqual(r.averia.map(x => x.id), ['encendido']);
+  assert.deepEqual(r.ajusteApagado.map(x => x.id), ['apagado-1', 'apagado-2']);
+  assert.deepEqual(r.noVerificable, []);
+});
+
+test('lo anterior al historial, o sin instante o sin historial, es no verificable', () => {
+  const recibos = [cobro('antes', '2026-11-30T10:00:00Z'), cobro('sin-instante', null), { ...cobro('sin-historial', '2026-12-15T10:00:00Z'), studioId: 'st-otro' }];
+  const r = separarPorAjuste(recibos, new Map([['st-ficticio', { ...historial, activoHoy: true }]]));
+  assert.deepEqual(r.noVerificable.map(x => x.id), ['antes', 'sin-instante', 'sin-historial']);
+  assert.deepEqual(r.averia, []);
+  // Ninguno desaparece del aviso general.
+  assert.equal(recibosCobradosSinFactura(recibos, new Set()).length, 3);
+});
+
+test('sin cambios anotados vale el valor actual; lo marcado pendiente es avería siempre', () => {
+  const sin = { desde: '2026-12-01T00:00:00Z', cambios: [], activoHoy: true };
+  assert.equal(ajusteEncendidoEn(sin, '2026-12-05T00:00:00Z'), true);
+  assert.equal(ajusteEncendidoEn({ ...sin, activoHoy: false }, '2026-12-05T00:00:00Z'), false);
+  const pendiente = { ...cobro('pendiente', null), facturaPendienteSellar: true };
+  assert.deepEqual(separarPorAjuste([pendiente], new Map()).averia.map(x => x.id), ['pendiente']);
+});
+
+test('transferencia o domiciliación (sin hora): se afirma solo si no hubo cambios desde ese día', () => {
+  const sinHora = (id: string, fechaCobro: string) => ({ ...bizum, id, fechaCobro, metodoCobro: 'TRANSFERENCIA', cobradoEn: null });
+  const r = separarPorAjuste(
+    [sinHora('tras-el-ultimo-cambio', '2026-12-22'), sinHora('con-cambios-despues', '2026-12-15'), sinHora('anterior', '2026-11-30')],
+    new Map([['st-ficticio', { ...historial, cambios: [historial.cambios[0]], activoHoy: true }]]),
+  );
+  assert.deepEqual(r.averia.map(x => x.id), ['tras-el-ultimo-cambio', 'con-cambios-despues']);
+  assert.deepEqual(r.noVerificable.map(x => x.id), ['anterior']);
+  const cambiado = separarPorAjuste([sinHora('con-cambio', '2026-12-15')], new Map([['st-ficticio', historial]]));
+  assert.deepEqual(cambiado.noVerificable.map(x => x.id), ['con-cambio']);
 });

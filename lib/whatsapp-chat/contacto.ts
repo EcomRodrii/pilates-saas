@@ -32,7 +32,7 @@ export const refBsuid = (id: string) => `bsuid:${id}`;
 export function contactoDeMensaje(m: MensajeConIdentidad, contactos: ContactoWebhook[] | undefined): Contacto | null {
   const telefono = m.from ? telefonoE164(m.from) : null;
   const porTel = telefono ? contactos?.find((c) => c.wa_id && telefonoE164(c.wa_id) === telefono) : undefined;
-  const crudo = (m.from_user_id ?? m.user_id ?? porTel?.user_id ?? contactos?.find((c) => !c.wa_id && c.user_id)?.user_id ?? '').trim();
+  const crudo = (m.from_user_id ?? m.user_id ?? porTel?.user_id ?? (contactos?.length === 1 && !contactos[0].wa_id ? contactos[0].user_id : undefined) ?? '').trim();
   const bsuid = BSUID_VALIDO.test(crudo) ? crudo : null;
   if (telefono) return { ref: refTelefono(telefono), telefono, bsuid, destino: telefono };
   if (bsuid) return { ref: refBsuid(bsuid), telefono: null, bsuid, destino: refBsuid(bsuid) };
@@ -69,3 +69,6 @@ export function refsAnuladasPorAviso(m: MensajeSistema): string[] {
   const bsuids = [m.system.previous_user_id, m.system.user_id].filter((b): b is string => !!b && BSUID_VALIDO.test(b)).map(refBsuid);
   return [...new Set([...telefonos, ...bsuids])];
 }
+
+/** «baja» o «desvincular», sin más: la persona retira la unión de su WhatsApp con su ficha. */
+export const esBaja = (texto: string | undefined): boolean => /^\s*(baja|desvincular)\s*[.!]?\s*$/i.test(texto ?? '');

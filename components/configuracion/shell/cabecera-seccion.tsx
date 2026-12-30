@@ -5,6 +5,8 @@ import { gruposConMiWeb, grupoEsLaSeccion, nombreCortoDe } from '@/lib/configura
 import { Baldosa } from '@/components/dashboard/vivo';
 import { TONO_SECCION_CONFIG } from './tono-config';
 import { ICONOS_SECCION } from './lista-secciones';
+import { CabeceraDentro } from './cabecera-dentro';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import type { RefObject } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -37,6 +39,14 @@ export function CabeceraSeccion({
   const sangre = useShellNuevo();
   // En qué grupo estás (con el interruptor, «Mi app» y «Mi web» son grupos propios: lib/configuracion/mi-web-nueva.ts).
   const grupo = gruposConMiWeb(GRUPOS_PANEL_NUEVO, miWebNueva).find(g => g.secciones.includes(seccion.id));
+  if (usePanelMovil()) {
+    return (
+      <CabeceraDentro
+        atras={onVolver} volverA="Configuración" idTitulo="seccion-titulo" tituloRef={tituloRef} ruta={hrefDeLugar({ tab: seccion.id })} frase={seccion.frase} data-cabecera-seccion=""
+        titulo={NOMBRE_CORTO[seccion.id] ? nombreCortoDe(seccion.id, NOMBRE_CORTO[seccion.id], miWebNueva) : seccion.titulo}
+      />
+    );
+  }
   return (
     <>
       <div data-cabecera-seccion className={cn('sticky z-20 -mx-4 flex items-center gap-1 border-b border-border px-2 md:static', sangre ? 'top-0 h-[calc(3.5rem+env(safe-area-inset-top,0px))] bg-background pt-[env(safe-area-inset-top,0px)] md:pt-0' : 'top-12 h-14 bg-background/95 backdrop-blur', 'md:static md:mx-0 md:h-auto md:border-0 md:bg-transparent md:px-0 md:backdrop-blur-none')}>

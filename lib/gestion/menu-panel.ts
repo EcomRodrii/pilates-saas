@@ -4,10 +4,11 @@
 //
 // Puro (sin `@/`): menu-panel.test.ts.
 
+import type { ElementType } from 'react';
 import { seccionesDelMenu } from '../nav-panel-nuevo.ts';
 import { itemsDelMenu, type MenuDelEstudio } from '../modulos/items-del-menu.ts';
 import { submenuDe } from '../nav-submenus.ts';
-import { externasVisibles, seccionesVisibles } from '../configuracion/destino.ts';
+import { externasVisibles, hrefDeTarjeta, seccionesVisibles } from '../configuracion/destino.ts';
 import { tarjetaVisible, type TarjetaId } from '../configuracion/secciones.ts';
 import { puedeVer } from '../permisos-reglas.ts';
 import { puedeAbrir, type QuienMira } from './destino-aviso.ts';
@@ -40,17 +41,46 @@ export function gruposDelPanel(quien: QuienMira, menu: MenuDelEstudio, enApp = f
   })).filter((g) => g.enlaces.length > 0);
 }
 
-/** Lo que más se toca de pie, a un toque. */
-const ATAJOS: ReadonlyArray<EnlacePanel & { tarjeta: TarjetaId }> = [
-  { tarjeta: 'tipos-de-clase', texto: 'Tipos de clase', href: '/configuracion?tab=clases&abrir=tipos-de-clase' },
-  { tarjeta: 'avisos-del-movil', texto: 'Notificaciones en el móvil', href: '/configuracion?tab=comunicacion&abrir=avisos-del-movil' },
-  { tarjeta: 'correos-automaticos', texto: 'Correos automáticos', href: '/configuracion?tab=comunicacion&abrir=correos-automaticos' },
+export interface ModuloMovil extends EnlacePanel { icono: ElementType; vistas: EnlacePanel[] }
+export interface SeccionMovil { titulo: string | null; modulos: ModuloMovil[] }
+
+/**
+ * El menú del ordenador, entero, para el teléfono con las pantallas del panel (piloto): cada módulo con su icono y sus vistas
+ * debajo. Mismas fuentes, módulos ocultos y permisos que el menú lateral.
+ */
+export function menuParaMovil(quien: QuienMira, menu: MenuDelEstudio, enApp = false): SeccionMovil[] {
+  const ver = (ruta: string) => puedeVer(quien.rol, ruta);
+  const abre = (e: EnlacePanel) => puedeAbrir(e.href, quien, enApp);
+  return seccionesDelMenu(menu.panelNuevo).map((s) => ({
+    titulo: s.label ?? null,
+    modulos: itemsDelMenu(s.items, ver, menu).map((item) => ({
+      href: item.href, texto: item.href === '/dashboard' ? 'Hoy' : item.label, icono: item.icon,
+      vistas: (item.href === '/configuracion'
+        ? gruposDeConfiguracion(quien, enApp).at(-1)?.enlaces ?? []
+        : submenuDe(item.href, quien.rol, ver).map((v) => ({ href: v.href, texto: v.label }))
+      ).filter(abre),
+    })).filter(abre),
+  })).filter((s) => s.modulos.length > 0);
+}
+
+/**
+ * Los ajustes que se tocan desde el móvil, a un toque y agrupados por lo que se quiere hacer. El resto, en la lista entera.
+ * Horario, salas y cerrar el centro no van aquí: ya tienen su fila en «Tu estudio» (`TuEstudio`), y desde su hoja se llega
+ * a la del panel.
+ */
+const ATAJOS: ReadonlyArray<{ titulo: string; tarjetas: ReadonlyArray<readonly [TarjetaId, string]> }> = [
+  { titulo: 'Clases y horario', tarjetas: [
+    ['tipos-de-clase', 'Tipos de clase'], ['horario-de-citas', 'Horario de citas'],
+  ] },
+  { titulo: 'Reservas', tarjetas: [['reservar', 'Cómo reservan'], ['cancelar-y-recuperar', 'Cancelar y recuperar'], ['lista-de-espera', 'Lista de espera']] },
+  { titulo: 'Cobros y bonos', tarjetas: [['cuando-se-cobra-la-cuota', 'Cuándo se cobra la cuota'], ['integracion-stripe', 'Cobro con tarjeta'], ['codigos-descuento', 'Códigos de descuento']] },
+  { titulo: 'Avisos', tarjetas: [['avisos-del-movil', 'Notificaciones en el móvil'], ['correos-automaticos', 'Correos automáticos']] },
 ];
 
 export function gruposDeConfiguracion(quien: QuienMira, enApp = false): GrupoPanel[] {
   const { rol } = quien;
   return [
-    { titulo: 'Clases y avisos', enlaces: ATAJOS.filter((a) => tarjetaVisible(a.tarjeta, rol)).map(({ href, texto }) => ({ href, texto })) },
+    ...ATAJOS.map(({ titulo, tarjetas }) => ({ titulo, enlaces: tarjetas.filter(([id]) => tarjetaVisible(id, rol)).map(([id, texto]) => ({ href: hrefDeTarjeta(id), texto })) })),
     {
       titulo: 'Toda la configuración',
       enlaces: [

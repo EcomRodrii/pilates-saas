@@ -69,6 +69,22 @@ test('sin ficha: acepta las condiciones ahí mismo y llega al pago de LA CUOTA Q
   expect(c.checkout[0].planId).toBe(CUOTA.id);
 });
 
+test('⚠️ sin ficha y con la venta ya cerrada: se dice antes de pedirle que acepte nada', async ({ page }) => {
+  const c = await montar(page, {
+    conFicha: false, checkout: { status: 409, body: { codigo: 'plan-no-disponible' } },
+    plan: {
+      id: 'plan-comb', studioId: STUDIO_ID, nombre: 'Combinado de prueba', tipo: 'BONO', sesiones: 4, precio: 50, activo: true, validezDias: 30,
+      tiposClaseIds: ['tc-r', 'tc-y'], repartoSesiones: [{ id: 'g1', sesiones: 2, tipos: ['tc-r'] }, { id: 'g2', sesiones: 2, tipos: ['tc-y'] }],
+    },
+  });
+  await page.route((u) => u.pathname === '/api/public/venta-plan', (r) => r.fulfill(json({ aLaVenta: false })));
+  await comprarCuota(page).click({ timeout: 60_000 });
+  const hoja = page.getByRole('dialog', { name: /^Antes de comprar/ });
+  await expect(hoja.getByRole('alert')).toContainText('Ya no está disponible.', { timeout: 30_000 });
+  await expect(hoja.getByRole('button', { name: 'Continuar', exact: true })).toHaveCount(0);
+  expect([c.altas, c.checkout.length]).toEqual([0, 0]);
+});
+
 test('cuota ya activa: se dice, y no se abre ningún formulario de pago', async ({ page }) => {
   const c = await montar(page, { conFicha: true, checkout: { status: 409, body: { error: YA_ACTIVA, codigo: 'cuota-ya-activa' } } });
   await comprarCuota(page).click({ timeout: 60_000 });

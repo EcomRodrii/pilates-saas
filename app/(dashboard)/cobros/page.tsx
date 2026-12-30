@@ -2,13 +2,15 @@
 
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { CreditCard, Landmark, Plus } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CirclePlus, CreditCard, Ellipsis, FileText, Landmark, Plus, Store } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeVerAuditoriaFinanciera } from '@/lib/permisos';
-import { aCentimos, importeEnCurso } from '@/lib/billing/situacion-recibo';
 import { agruparDeudas } from '@/lib/cobros/deudas';
-import { cobradoEnTramo, mismoTramoAnterior, textoDeLaComparacion, tramoVisible } from '@/lib/cobros/lo-cobrado';
+import { ResumenCobrosMovil, useResumenCobros } from '@/components/cobros/resumen-cobros';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { DecisionesPendientes } from '@/components/dashboard/decisiones-pendientes';
 import { PageHeader } from '@/components/ui/page-header';
 import { MenuAcciones } from '@/components/ui/menu-acciones';
@@ -28,6 +30,7 @@ import { Toast, useToast } from '@/components/ui/toast';
 import { CifrasCobros, GraficaCobros, type DestinoCifra } from '@/components/cobros/cifras-cobros';
 import { ProximasCuotasNueva, type PlazoProximas } from '@/components/cobros/proximas-cuotas';
 import { BotonVivo, PantallaVacia } from '@/components/dashboard/vivo';
+import { Aviso, BotonCabecera, Cabecera, HojaAcciones, Pantalla } from '@/components/movil/piezas';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 
 // "Cobrar" existe como un solo sitio. La caja (TPV) se queda fuera a propósito:
@@ -50,6 +53,7 @@ export default function Cobros() {
   const [tab, setTab] = useState<TabId>('deudas');
   useUrlSigueALaVista('tab', tab, 'deudas');
   const [nuevoCobro, setNuevoCobro] = useState(false);
+  const [mas, setMas] = useState(false);
   const [remesa, setRemesa] = useState(false);
   const [remesasBanco, setRemesasBanco] = useState(false);
   const toast = useToast();
@@ -63,6 +67,10 @@ export default function Cobros() {
   // Panel nuevo (interruptor `panelNuevo`): cifras de colores arriba, la lista en su
   // tarjeta y, debajo, la gráfica y «Próximas cuotas». Apagado, todo como siempre.
   const panelNuevo = usePanelNuevo();
+  // En el teléfono: pendiente y cobrado como dos cifras que se tocan, en vez de la línea o las tarjetas del ordenador.
+  const estrecho = useCoincideMedio('(max-width: 767.98px)');
+  const enMovil = usePanelMovil() || estrecho;
+  const formaMovil = usePanelMovil() && panelNuevo;
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
@@ -140,14 +148,88 @@ export default function Cobros() {
   // próximas cuotas vacías. Solo con los datos ya cargados (si no, parpadea).
   const estrenando = dataLoaded && recibos.length === 0 && suscripciones.length === 0;
 
+  const escuchaUrl = <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if (t !== 'historial' || verHistorial) setTab(t); }} /></Suspense>;
+  const vacia = (
+    <PantallaVacia
+      imagen="cobros"
+      tono="verde"
+      Icono={CreditCard}
+      titulo="Cobra tu primera cuota"
+      texto="Aquí verás quién te debe, lo que has cobrado y lo que viene. Cada cuota o bono que vendas deja aquí su recibo, y lo que te paguen en mano lo apuntas tú."
+      ejemplos={[
+        { accion: 'Vende una cuota o un bono', cuando: 'y su recibo aparece aquí' },
+        { accion: 'Apunta un pago en mano', cuando: 'en efectivo, Bizum o transferencia' },
+        { accion: 'Cada renovación de una cuota', cuando: 'sale aquí sola el día que toca' },
+      ]}
+      accion={{ label: 'Nuevo cobro', onClick: () => setNuevoCobro(true), Icono: Plus }}
+      secundaria={{ label: 'Crear una cuota o un bono', href: '/productos' }}
+    />
+  );
+  const flotante = (
+    <>
+      {acciones.dialogos}
+      <DialogoNuevoCobro abierto={nuevoCobro} onCerrar={() => setNuevoCobro(false)} avisos={avisos} />
+      {datos.estudioHaceRemesas && <DialogoRemesaSepa abierto={remesa} onCerrar={() => setRemesa(false)} />}
+      {datos.estudioHaceRemesas && <DialogoRemesasBanco abierto={remesasBanco} onCerrar={() => setRemesasBanco(false)} />}
+      {toast.message && (
+        <Toast key={toast.message} message={toast.message} variant={toast.variant} action={toast.action} onDismiss={toast.dismiss} />
+      )}
+    </>
+  );
+
+  if (formaMovil) {
+    return (
+      <Pantalla data-tour="cobros-vista">
+        {escuchaUrl}
+        <Cabecera titulo={tab === 'deudas' ? 'Cobros' : etiquetas[tab]} vista={tab} vistas={tabs.map(t => ({ id: t, texto: etiquetas[t], n: t === 'deudas' ? nDeudas : undefined, alElegir: () => irA(t) }))}>
+          <BotonCabecera etiqueta="Nuevo cobro" Icono={CirclePlus} data-tour="cobros-nuevo" onClick={() => setNuevoCobro(true)} />
+          <BotonCabecera etiqueta="Más acciones de Cobros" Icono={Ellipsis} aria-haspopup="menu" onClick={() => setMas(true)} />
+        </Cabecera>
+        {tab === 'deudas' && <CifrasCobros datos={datos} onIr={irDesdeCifra} movil />}
+        {datos.cobroDelEstudio === 'NO_PUEDE' && (
+          <Aviso tono="amarillo" accion={rol === 'PROPIETARIO' ? { texto: 'Ver qué pasa', href: '/configuracion/payments' } : undefined}>
+            <b>Stripe no deja cobrar a la cuenta del estudio.</b> Nada se cobrará solo hasta que se resuelva; lo que te paguen en mano sí puedes apuntarlo.
+          </Aviso>
+        )}
+        {datos.cobroDelEstudio === 'SIN_ACCESO' && (
+          <Aviso tono="amarillo" accion={rol === 'PROPIETARIO' ? { texto: 'Revisar la conexión', href: '/configuracion/payments' } : undefined}>
+            <b>Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Los cobros automáticos no se pueden hacer. Si te pagan en mano, apúntalo para que no se cobre otra vez después.{' '}
+            {rol === 'PROPIETARIO' ? 'Si la conexión sale bien, o algún pago no te deja apuntarlo, escríbenos.' : 'La conexión la revisa el propietario; si algún pago no te deja apuntarlo, escríbenos.'}
+          </Aviso>
+        )}
+        <DecisionesPendientes en="/cobros" />
+        {tab === 'deudas' && (estrenando ? vacia : (
+          <>
+            <QuienMeDebe key={pedido.n} datos={datos} acciones={acciones} avisos={avisos} nueva filtroInicial={pedido.filtro} />
+            <ProximasCuotasNueva key={`p${pedido.n}`} datos={datos} diasIniciales={pedido.dias} movil />
+          </>
+        ))}
+        {tab === 'mes' && <CuotasDelMes hoy={datos.hoy} onError={toast.showError} />}
+        {tab === 'cobrado' && <LoQueHeCobrado datos={datos} acciones={acciones} avisos={avisos} nueva arriba={<GraficaCobros datos={datos} />} />}
+        {tab === 'facturas' && (sinFacturacion ? <ParaTuGestoria hoy={datos.hoy} avisos={avisos} /> : <PanelFacturas />)}
+        {tab === 'historial' && verHistorial && studio && <HistorialDinero studioId={studio.id} />}
+        <HojaAcciones
+          abierta={mas} titulo="Cobros" alCerrar={() => setMas(false)}
+          acciones={[
+            { texto: 'Abrir la caja', icono: Store, href: '/pos' },
+            ...(datos.estudioHaceRemesas ? [{ texto: 'Preparar recibos para el banco', icono: Landmark, alElegir: () => setRemesa(true) }, { texto: 'Remesas y banco', icono: Landmark, alElegir: () => setRemesasBanco(true) }] : []),
+            { texto: 'Cierre del año', icono: FileText, href: '/cierre' },
+          ]}
+        />
+        {flotante}
+      </Pantalla>
+    );
+  }
+
   return (
     // `pb-24`: lo último de la pantalla (el ⋯ de «En el banco») puede subir por encima de
     // la burbuja de ayuda del panel, que vive en la esquina de abajo.
     <div data-tour="cobros-vista" className="space-y-5 pb-24">
-      <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if (t !== 'historial' || verHistorial) setTab(t); }} /></Suspense>
+      {escuchaUrl}
       <PageHeader
         title="Cobros"
-        description={panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
+        cuentas={{ '/cobros?tab=deudas': nDeudas }}
+        description={enMovil ? undefined : panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
         actions={panelNuevo ? (
           <div className="flex items-center gap-2">
             {datos.estudioHaceRemesas && (
@@ -191,9 +273,34 @@ export default function Cobros() {
         )}
       />
 
+      {/* Sin esto, los «Se reintenta sola» desaparecen de la lista sin que nadie diga por qué. */}
+      {datos.cobroDelEstudio === 'NO_PUEDE' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Stripe no deja cobrar a la cuenta del estudio.</b> Nada se cobrará solo hasta que se resuelva; lo que te paguen en mano sí puedes apuntarlo.
+            {rol === 'PROPIETARIO' && <>{' '}<Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Ver qué pasa</Link></>}
+          </p>
+        </div>
+      )}
+      {/* Stripe contesta que no tenemos acceso a la cuenta. No se sabe por qué: ni se culpa al estudio ni se habla de impago.
+          El enlace va a Payments, que le pregunta a Stripe: la tarjeta de Conexiones dice «Conectado» con solo tener cuenta. */}
+      {datos.cobroDelEstudio === 'SIN_ACCESO' && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-border bg-card px-4 py-3 text-[13px] text-foreground">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+          <p>
+            <b className="font-semibold">Ahora no podemos acceder a la cuenta de Stripe del estudio.</b> Mientras siga así, los cobros automáticos no se pueden hacer. Si te pagan en mano, apúntalo para que no se cobre otra vez después.{' '}
+            {rol === 'PROPIETARIO'
+              ? <><Link href="/configuracion/payments" className="font-medium underline underline-offset-2">Revisa la conexión</Link>: si sale conectada, o si algún pago no te deja apuntarlo, escríbenos.</>
+              : 'La conexión la revisa el propietario; si algún pago no te deja apuntarlo, escríbenos.'}
+          </p>
+        </div>
+      )}
+
       <DecisionesPendientes en="/cobros" />
 
-      {panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
+      {enMovil ? <ResumenCobrosMovil datos={datos} activa={tab} onVer={irA} />
+        : panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
 
       {/* `max-w-full` + scroll: en un móvil de 375 px las cuatro no caben. */}
       <nav ref={secciones} data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
@@ -215,20 +322,7 @@ export default function Cobros() {
       </nav>
 
       {tab === 'deudas' && (panelNuevo ? (estrenando ? (
-        <PantallaVacia
-          imagen="cobros"
-          tono="verde"
-          Icono={CreditCard}
-          titulo="Cobra tu primera cuota"
-          texto="Aquí verás quién te debe, lo que has cobrado y lo que viene. Cada cuota o bono que vendas deja aquí su recibo, y lo que te paguen en mano lo apuntas tú."
-          ejemplos={[
-            { accion: 'Vende una cuota o un bono', cuando: 'y su recibo aparece aquí' },
-            { accion: 'Apunta un pago en mano', cuando: 'en efectivo, Bizum o transferencia' },
-            { accion: 'Cada renovación de una cuota', cuando: 'sale aquí sola el día que toca' },
-          ]}
-          accion={{ label: 'Nuevo cobro', onClick: () => setNuevoCobro(true), Icono: Plus }}
-          secundaria={{ label: 'Crear una cuota o un bono', href: '/productos' }}
-        />
+        vacia
       ) : (
         <>
           <QuienMeDebe key={pedido.n} datos={datos} acciones={acciones} avisos={avisos} nueva filtroInicial={pedido.filtro} />
@@ -243,36 +337,14 @@ export default function Cobros() {
       {tab === 'cobrado' && <LoQueHeCobrado datos={datos} acciones={acciones} avisos={avisos} nueva={panelNuevo} />}
       {tab === 'facturas' && (sinFacturacion ? <ParaTuGestoria hoy={datos.hoy} avisos={avisos} /> : <PanelFacturas />)}
       {tab === 'historial' && verHistorial && studio && <HistorialDinero studioId={studio.id} />}
-      {acciones.dialogos}
-      <DialogoNuevoCobro abierto={nuevoCobro} onCerrar={() => setNuevoCobro(false)} avisos={avisos} />
-      {datos.estudioHaceRemesas && <DialogoRemesaSepa abierto={remesa} onCerrar={() => setRemesa(false)} />}
-      {datos.estudioHaceRemesas && <DialogoRemesasBanco abierto={remesasBanco} onCerrar={() => setRemesasBanco(false)} />}
-      {toast.message && (
-        <Toast key={toast.message} message={toast.message} variant={toast.variant} action={toast.action} onDismiss={toast.dismiss} />
-      )}
+      {flotante}
     </div>
   );
 }
 
 /** La línea que responde a las dos preguntas: quién me debe y cuánto he cobrado. */
 function LineaResumen({ datos }: { datos: DatosCobros }) {
-  const { recibos } = useStudio();
-  const r = useMemo(() => {
-    const grupos = agruparDeudas(recibos, id => !!datos.socioDe(id));
-    const enElBanco = aCentimos(recibos.reduce((t, x) => t + importeEnCurso(x), 0));
-    const mes = tramoVisible('MES', datos.hoy, datos.hoy)!;
-    const anterior = mismoTramoAnterior('MES', mes);
-    const cobrado = cobradoEnTramo(recibos, mes).neto;
-    return {
-      deben: aCentimos(grupos.reduce((t, g) => t + g.total, 0)),
-      clientas: grupos.length,
-      enElBanco,
-      cobrado,
-      diferencia: anterior ? Math.round((cobrado - cobradoEnTramo(recibos, anterior).neto) * 100) / 100 : null,
-      comparacion: textoDeLaComparacion('MES', mes, datos.hoy),
-      nombreMes: new Date(`${datos.hoy}T12:00:00Z`).toLocaleDateString('es-ES', { month: 'long', timeZone: 'UTC' }),
-    };
-  }, [recibos, datos]);
+  const r = useResumenCobros(datos);
 
   return (
     <span data-tour="cobros-resumen" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[15px] text-foreground" data-testid="linea-resumen-cobros">

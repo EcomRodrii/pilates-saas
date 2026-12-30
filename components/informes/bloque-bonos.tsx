@@ -4,6 +4,9 @@
 // Bonsai). Las cifras salen de lib/informes/bonos.ts, que reutiliza las dueñas:
 // `saldoSesionesBono` y la regla de `leerBonosPorCaducar`. Una foto de hoy.
 
+import { HechosMovil, ParteMovil } from './informes-movil';
+import { Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import Link from 'next/link';
 import { diasEntre, fechaCorta } from '@/lib/clientas/textos';
 import { DIAS_CADUCAN_PRONTO, type EstadoBonos } from '@/lib/informes/bonos';
@@ -17,6 +20,37 @@ export function BloqueBonos({ estado, hoy, nombreDe, nombrePlan }: {
   nombrePlan: (planId: string) => string;
 }) {
   const claseBloque = useClaseBloque();
+  const movil = usePanelMovil();
+  if (movil && estado) {
+    return (
+      <section aria-labelledby="informe-bonos" data-testid="informe-bonos">
+        <CabeceraBloque id="informe-bonos" titulo="Estado de los bonos">Así están hoy, sin depender del periodo que mires en los demás informes.</CabeceraBloque>
+        <HechosMovil hechos={[
+          { que: 'Bonos en uso', cuanto: estado.vivos, nota: 'Sin caducar, les queden sesiones o no.' },
+          { que: 'Sesiones por dar', cuanto: estado.sesionesQueQuedan, nota: 'Lo que les queda a tus clientes entre todos sus bonos.' },
+          {
+            que: `Caducan en ${DIAS_CADUCAN_PRONTO} días`, cuanto: estado.caducanPronto.length,
+            nota: estado.sesionesQueCaducan === 0 ? 'Ninguno con sesiones sin usar.' : `Con ${estado.sesionesQueCaducan} ${estado.sesionesQueCaducan === 1 ? 'sesión' : 'sesiones'} sin usar.`,
+          },
+        ]} />
+        <ParteMovil titulo="Caducan pronto con sesiones sin usar" explicacion="El más cercano primero. Es la misma regla con la que Tentare le avisa al móvil cuando le queda una semana, si tiene los avisos activados.">
+          {estado.caducanPronto.length === 0 ? <p className="mv-nota">Ningún bono caduca en los próximos {DIAS_CADUCAN_PRONTO} días con sesiones sin usar.</p> : (
+            <Tarjeta rayas data-testid="informe-bonos-caducan">
+              {estado.caducanPronto.map((b) => {
+                const dias = diasEntre(hoy, b.fechaFin);
+                return (
+                  <Renglon
+                    key={b.suscripcionId} href={`/clientas/${b.socioId}`} texto={nombreDe(b.socioId)} valor={`${b.restantes} ${b.restantes === 1 ? 'sesión' : 'sesiones'}`}
+                    nota={`${nombrePlan(b.planId)} · caduca el ${fechaCorta(b.fechaFin, hoy)}${dias <= 0 ? ' (hoy)' : dias === 1 ? ' (mañana)' : ` (en ${dias} días)`}`}
+                  />
+                );
+              })}
+            </Tarjeta>
+          )}
+        </ParteMovil>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="informe-bonos" className={`space-y-4 ${claseBloque}`} data-testid="informe-bonos">
       <CabeceraBloque id="informe-bonos" titulo="Estado de los bonos">

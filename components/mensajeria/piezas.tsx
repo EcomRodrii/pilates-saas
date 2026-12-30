@@ -18,13 +18,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Check, CheckCheck, GraduationCap, Inbox, Loader2, MessageSquarePlus,
+  ArrowLeft, Check, CheckCheck, ChevronLeft, Ellipsis, GraduationCap, Lock, LockOpen, Inbox, Loader2, MessageSquarePlus,
   RefreshCw, Search, Send, Store, Users, X,
 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PantallaVacia } from '@/components/dashboard/vivo';
 import { useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { ProfileAvatar } from '@/components/ui/profile-avatar';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Boton, Buscador, Fila, HojaAcciones, Mosaico, Seccion, Tarjeta, Vacio } from '@/components/movil/piezas';
 import {
   agruparHilo, colorPersona, estadoEntrega, horaCorta, iniciales, selloLista, unaLinea, AVISO_ESTUDIO_PUEDE_LEER } from '@/lib/mensajeria/presentacion';
 import type { Socio, Instructor } from '@/lib/types';
@@ -174,6 +176,31 @@ export function FilaConversacion({ row, identidad, activa, sinLeer, esMio, onCli
             <span aria-label="Sin leer" className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: 'var(--brand-medio)' }} />
           )}
         </span>
+      </span>
+    </button>
+  );
+}
+
+/** La misma fila, con la forma del teléfono. */
+export function FilaConversacionMovil({ row, identidad, sinLeer, esMio, onClick }: {
+  row: ConversacionStaff; identidad: Identidad; sinLeer: boolean; esMio: boolean; onClick: () => void;
+}) {
+  const preview = unaLinea(row.ultimo_cuerpo, 160);
+  const { socio } = identidad;
+  return (
+    <button type="button" className="mv-fila" onClick={onClick}>
+      {row.tipo === 'EQUIPO'
+        ? <Mosaico><Users size={24} aria-hidden /></Mosaico>
+        : socio && (socio.fotoUrl || socio.avatar)
+          ? <Mosaico><ProfileAvatar nombre={socio.nombre} apellidos={socio.apellidos} avatarId={socio.avatar} fotoUrl={socio.fotoUrl} color={colorPersona(socio.id)} size="md" /></Mosaico>
+          : <Mosaico nombre={identidad.nombre} />}
+      <span className="mv-texto">
+        <span className="mv-linea"><b>{identidad.nombre}</b><span className="mv-cuando">{selloLista(row.ultimo_mensaje_en)}</span></span>
+        <span className="mv-previa" data-sin-leer={sinLeer || undefined}>
+          <span>{preview ? <>{esMio && 'Tú: '}{preview}</> : 'Sin mensajes todavía'}</span>
+          {sinLeer && <span className="mv-punto mv-sin-leer" role="img" aria-label="Sin leer" />}
+        </span>
+        <span className="mv-datos"><span>{identidad.contexto}</span></span>
       </span>
     </button>
   );
@@ -336,6 +363,8 @@ export function HiloVista({
   const scrollRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const info = infoDe(conversacion.tipo);
+  const movil = usePanelMovil();
+  const [mas, setMas] = useState(false);
   const dias = useMemo(() => agruparHilo(mensajes ?? []), [mensajes]);
 
   useEffect(() => {
@@ -369,6 +398,17 @@ export function HiloVista({
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {movil ? (
+        <header className="mv-hilo-cabeza">
+          <button type="button" className="mv-redondo mv-vidrio" onClick={onVolver} aria-label="Volver a la lista de conversaciones"><ChevronLeft size={24} aria-hidden /></button>
+          <h2>{identidad.nombre}<small>{identidad.contexto}</small></h2>
+          {onCerrar ? <button type="button" className="mv-redondo mv-vidrio" aria-label="Más acciones" onClick={() => setMas(true)}><Ellipsis size={24} aria-hidden /></button> : <i aria-hidden />}
+          {onCerrar && (
+            <HojaAcciones abierta={mas} titulo={identidad.nombre} alCerrar={() => setMas(false)}
+              acciones={[{ texto: cerrada ? 'Reabrir conversación' : 'Cerrar conversación', icono: cerrada ? LockOpen : Lock, alElegir: () => onCerrar(!cerrada) }]} />
+          )}
+        </header>
+      ) : (
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border shrink-0">
         <button
           onClick={onVolver}
@@ -392,6 +432,7 @@ export function HiloVista({
           </button>
         )}
       </div>
+      )}
 
       {/* Fase 7 — la conversación no flota en el vacío: si nació de una clase
           concreta, se dice cuál. Sin ancla no se inventa nada. */}
@@ -503,7 +544,7 @@ export function HiloVista({
           <p className="text-xs text-muted-foreground text-center">No puedes escribir en esta conversación: es de tu equipo con un cliente.</p>
         </div>
       ) : (
-        <div className="flex items-end gap-2 px-3 py-3 border-t border-border shrink-0">
+        <div data-escribir className="flex items-end gap-2 px-3 py-3 border-t border-border shrink-0">
           <div className="flex-1 min-w-0 rounded-2xl border border-border bg-card focus-within:border-brand transition-colors">
             <textarea
               ref={areaRef}
@@ -569,6 +610,7 @@ export function NuevaConversacion({
   const [busqueda, setBusqueda] = useState('');
   const [socio, setSocio] = useState<Socio | null>(null);
   const [enviando, setEnviando] = useState<string | null>(null);
+  const movil = usePanelMovil();
 
   const instructoresActivos = instructores.filter(i => i.activo);
 
@@ -585,6 +627,46 @@ export function NuevaConversacion({
     setEnviando(instructorId ?? 'mostrador');
     await onAbrir(tipo, socio.id, instructorId);
     setEnviando(null);
+  }
+
+  if (movil) {
+    const cara = (s: Socio) => (s.fotoUrl || s.avatar
+      ? <Mosaico><ProfileAvatar nombre={s.nombre} apellidos={s.apellidos} avatarId={s.avatar} fotoUrl={s.fotoUrl} color={colorPersona(s.id)} size="md" /></Mosaico>
+      : <Mosaico nombre={`${s.nombre} ${s.apellidos}`} />);
+    return (
+      <>
+        {!socio ? (
+          <>
+            <Buscador valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar cliente" />
+            {resultados.length === 0
+              ? <Vacio titulo="Nadie">{busqueda.trim() ? <>Ningún cliente coincide con «{busqueda.trim()}».</> : verContacto ? 'Todavía no hay clientes activos.' : 'Aún no hay clientes con reserva en tus clases.'}</Vacio>
+              : resultados.map(s => <Fila key={s.id} mosaico={cara(s)} titulo={`${s.nombre} ${s.apellidos}`} datos={[verContacto && s.email]} alPulsar={() => { setSocio(s); setBusqueda(''); }} />)}
+          </>
+        ) : (
+          <>
+            <div className="mv-estado">
+              <span><b className="mv-fuerte">{socio.nombre} {socio.apellidos}</b></span>
+              <button type="button" className="mv-pastilla" onClick={() => setSocio(null)}>Cambiar</button>
+            </div>
+            <Seccion titulo="Y ahora, ¿con quién habla?" />
+            {puedeMostrador ? (
+              <>
+                <Tarjeta><RenglonAbrir Icono={Store} texto="Desde el mostrador" nota="Responde cualquiera del equipo" abriendo={enviando === 'mostrador'} apagado={enviando !== null} alPulsar={() => void abrir('ALUMNA_MOSTRADOR')} /></Tarjeta>
+                {instructoresActivos.length > 0 && (
+                  <>
+                    <Seccion titulo="O con un instructor" />
+                    <Tarjeta rayas>
+                      {instructoresActivos.map(i => <RenglonAbrir key={i.id} Icono={GraduationCap} texto={i.nombre} abriendo={enviando === i.id} apagado={enviando !== null} alPulsar={() => void abrir('ALUMNA_INSTRUCTORA', i.id)} />)}
+                    </Tarjeta>
+                  </>
+                )}
+              </>
+            ) : <Boton tono="negro" disabled={enviando !== null} onClick={() => void abrir('ALUMNA_INSTRUCTORA')}>{enviando ? 'Abriendo…' : 'Abrir conversación'}</Boton>}
+          </>
+        )}
+        {error && <p role="alert" className="mv-texto-largo mv-mal">{error}</p>}
+      </>
+    );
   }
 
   return (
@@ -724,5 +806,17 @@ export function NuevaConversacion({
 
       {error && <p role="alert" className="px-4 pb-3 text-xs text-destructive">{error}</p>}
     </div>
+  );
+}
+
+function RenglonAbrir({ Icono, texto, nota, abriendo, apagado, alPulsar }: {
+  Icono: typeof Store; texto: string; nota?: string; abriendo: boolean; apagado: boolean; alPulsar: () => void;
+}) {
+  return (
+    <button type="button" className="mv-renglon" disabled={apagado} onClick={alPulsar}>
+      <Icono size={21} aria-hidden />
+      <span data-centro>{nota ? <><b>{texto}</b><small>{nota}</small></> : texto}</span>
+      {abriendo && <Loader2 size={18} className="animate-spin" aria-label="Abriendo" />}
+    </button>
   );
 }

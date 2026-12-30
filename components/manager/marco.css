@@ -245,7 +245,7 @@ html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara
 @media (min-width: 768px) { .panel-app:not(.gm) .gm-marco { display: none; } }
 /* «Atrás», arriba y a la vista mientras se baja. No ocupa sitio a los lados: el título de la pantalla va debajo. */
 /* Si la pantalla del panel ya trae su «volver», no se pone otro encima. */
-.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '])) .gm-marco[data-atras] { display: none; }
+.panel-app:has(main :is([data-slot='page-header-back'], [aria-label^='Volver a '], .mv-cabecera[data-dentro])) .gm-marco[data-atras] { display: none; }
 /* Creando o editando a pantalla completa mandan la cabecera de la pantalla y su botón: ni barra flotante encima de los
    campos ni un segundo «Atrás». La pantalla se marca con `data-pantalla-formulario`. */
 .panel-app:has(main [data-pantalla-formulario]) .gm-marco { display: none; }
