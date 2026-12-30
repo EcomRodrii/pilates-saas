@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, type Rol } from './manager-sembrado';
 
 // Informes, Configuración y «Ocultar cifras» en el teléfono (piloto), y las pantallas del panel en la tableta.
@@ -179,3 +179,17 @@ for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
     }
   });
 }
+
+// Abierto a todos: otro estudio ve la misma forma nueva, sin escribir nada.
+test.describe('otro estudio, en el teléfono', () => {
+  test.use({ userAgent: UA_IPHONE, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  test('Informes y Configuración, con el panel nuevo', async ({ page }) => {
+    const escrituras = await abrir(page, 'informes?completo=1', { studioId: STUDIO_ID });
+    for (const ruta of ['informes?completo=1', 'configuracion?completo=1', 'configuracion?tab=reservas']) {
+      await ir(page, ruta);
+      await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('main h1').first()).toBeAttached();
+    }
+    expect(escrituras).toEqual([]);
+  });
+});

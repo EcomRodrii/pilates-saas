@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // Dinero en el teléfono (piloto): Cobros, Facturas, Membresías, Clientes con plan y Tarjeta regalo. Los demás estudios, como
@@ -144,6 +144,23 @@ test('por rol: recepción asigna desde su lista', async ({ page }) => {
 test('por rol: el manager sigue sin la lista ni asignar', async ({ page }) => {
   await abrir(page, 'studio-1', 'productos?tab=contratadas', 'MANAGER');
   // Sin permiso de dinero esa vista no existe para el manager: la dirección le deja en el catálogo.
+  await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
+  await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
+
+for (const [nombre, ruta, rol] of [['facturas', 'facturas', 'PROPIETARIO'], ['contratadas', 'productos?tab=contratadas', 'RECEPCION']]) {
+  test(`otro estudio (${rol}): ${nombre} con el panel nuevo, sin escribir nada`, async ({ page }) => {
+    const escrituras = await abrir(page, STUDIO_ID, ruta, rol);
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(escrituras).toEqual([]);
+  });
+}
+
+// Los permisos no cambian al abrirlo: el manager sigue sin la lista ni asignar, en cualquier estudio.
+test('otro estudio: el manager sigue sin la lista ni asignar', async ({ page }) => {
+  await abrir(page, STUDIO_ID, 'productos?tab=contratadas', 'MANAGER');
   await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);

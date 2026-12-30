@@ -218,8 +218,10 @@ test('Configuración: lo legal, y pedir que se borre la cuenta', async ({ page }
     pedidas.push(r.request().postDataJSON());
     return json(r, estado === 200 ? { ok: true } : { error: 'x' }, estado);
   });
+  // El camino de la pantalla corta: con el marco nuevo apagado.
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { panelNuevo: true, shellNuevo: false }));
   await page.goto('/manager/mas');
-  await page.getByRole('link', { name: 'Configuración' }).click();
+  await page.getByLabel('Estudio').getByRole('link', { name: 'Configuración' }).click();
   await expect(page).toHaveURL(/\/manager\/ajustes$/);
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');

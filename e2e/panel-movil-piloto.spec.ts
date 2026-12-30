@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { cabeDeLado, montar as montarManager, retratar, UA_IPHONE, UA_MAC } from './manager-sembrado';
 import { COOKIE_PANEL_COMPLETO } from '../lib/gestion/direcciones';
 
@@ -237,3 +237,26 @@ for (const [ancho, alto] of [[768, 1024], [1024, 768]]) {
     }
   });
 }
+
+test('otro estudio: las pantallas del panel, con la forma nueva', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Una vez basta.');
+  test.setTimeout(300_000);
+  const escrituras = await abrir(page, STUDIO_ID);
+  for (const [nombre, ruta] of PANTALLAS) {
+    await ir(page, ruta);
+    await expect.soft(page.locator('.panel-app[data-panel-movil]'), nombre).toBeVisible({ timeout: 60_000 });
+    await expect.soft(page.locator('main h1').first(), nombre).toBeVisible();
+  }
+  expect(escrituras).toEqual([]);
+});
+
+test.describe('otro estudio, en el ordenador', () => {
+  test.use({ userAgent: UA_MAC, viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+  test('el ordenador no cambia', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Una vez basta.');
+    await abrir(page, STUDIO_ID);
+    await ir(page, 'clientas?completo=1');
+    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-panel-movil]')).toHaveCount(0);
+  });
+});

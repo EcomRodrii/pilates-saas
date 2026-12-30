@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // La ficha completa del cliente en el teléfono (piloto): la nueva en el estudio piloto, la de siempre en los demás (es
@@ -144,5 +144,16 @@ for (const c of [
     const hoja = page.getByRole('menu', { name: /María García/ });
     for (const n of c.acciones) await expect(hoja.getByRole('menuitem', { name: n })).toBeVisible();
     for (const n of c.nunca) await expect(hoja.getByRole('menuitem', { name: n })).toHaveCount(0);
+  });
+}
+
+for (const rol of ['PROPIETARIO', 'RECEPCION']) {
+  test(`otro estudio (${rol}): la ficha nueva, sin escribir nada`, async ({ page }) => {
+    const escrituras = await abrir(page, STUDIO_ID, rol);
+    await expect(page.getByTestId('ficha-movil')).toBeVisible();
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible();
+    await page.getByRole('button', { name: 'Más acciones' }).tap();
+    await expect(page.getByRole('menu', { name: /María García/ }).getByRole('menuitem', { name: 'Editar sus datos' })).toBeVisible();
+    expect(escrituras).toEqual([]);
   });
 }

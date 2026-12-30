@@ -212,6 +212,7 @@ test('el control de acceso con QR: solo la propietaria, y se mueve cuando ya est
 
 test('lo que Manager no tiene se abre en su pantalla del panel; nada manda al Inicio de antes', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', decidir: [{ id: 'devolucionesPorRevisar', n: 1, texto: '1 devolución por revisar', href: null }] });
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { panelNuevo: true, shellNuevo: false }));
   await page.goto('/manager/hoy');
   const caja = page.getByRole('region', { name: 'Para decidir' });
   await expect(caja.getByRole('link', { name: '1 devolución por revisar' })).toHaveAttribute('href', '/cobros?decidir=1#decidir-devoluciones', { timeout: 60_000 });
@@ -219,6 +220,7 @@ test('lo que Manager no tiene se abre en su pantalla del panel; nada manda al In
     await page.goto(`/manager/${ruta}`);
     await expect(page.getByRole('main')).toBeVisible({ timeout: 60_000 });
     expect(await enlacesQueSobran(page, 'PROPIETARIO'), ruta).toEqual([]);
-    await expect(page.locator('a[href^="/dashboard"]'), ruta).toHaveCount(0);
+    // En «Más» va el menú entero del panel, con su Inicio (el nuevo del teléfono); en lo demás, nada.
+    await expect(page.locator('a[href^="/dashboard"]'), ruta).toHaveCount(ruta === 'mas' ? 1 : 0);
   }
 });

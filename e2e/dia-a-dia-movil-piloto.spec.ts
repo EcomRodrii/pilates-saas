@@ -255,3 +255,14 @@ test('mensajería: la bandeja y el hilo a pantalla completa, a 390 y 320', async
   await hilo.getByRole('button', { name: 'Volver a la lista de conversaciones' }).tap();
   await expect(hilo).toBeHidden();
 });
+
+test('otro estudio: el día a día con el panel nuevo, sin escribir nada', async ({ page }) => {
+  test.setTimeout(240_000);
+  const escrituras = await abrir(page, 'calendario?completo=1', STUDIO_ID);
+  for (const ruta of ['calendario?completo=1', 'equipo?completo=1', 'citas', 'sustituciones', 'mensajeria?tab=conversaciones']) {
+    await ir(page, ruta);
+    await expect(page.locator('.panel-app[data-panel-movil]'), ruta).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first(), ruta).toBeVisible({ timeout: 60_000 });
+  }
+  expect(escrituras).toEqual([]);
+});

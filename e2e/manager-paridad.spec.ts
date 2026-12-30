@@ -6,8 +6,13 @@ import { montar as montarPanel, STUDIO_ID } from './panel-sembrado';
 test.use({ userAgent: UA_IPHONE, serviceWorkers: 'block', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 240_000 });
 
+// Las pantallas cortas de Manager quedan para cuando el marco nuevo está apagado; con él, el teléfono pinta el panel.
+// Se registra después de `montar`: gana la última ruta.
+const sinMarcoNuevo = (page: Page) => page.route((u) => u.pathname === '/api/estudio/interruptores',
+  (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: false }) }));
+
 const PANTALLAS = [
-  ['/calendario', 'Calendario completo'], ['/clientas', 'Importar, etiquetas y más'], ['/cobros', 'Todas las opciones de cobros'],
+  ['/calendario', 'Calendario completo'], ['/cobros', 'Todas las opciones de cobros'],
   ['/equipo', 'Todas las opciones del equipo'], ['/informes', 'Informes completos'], ['/productos', 'Todas las opciones de cuotas y bonos'],
 ] as const;
 
@@ -15,6 +20,7 @@ test('cada pantalla corta abre la completa del panel en el mismo teléfono', asy
   // Las dos siembras: la de Manager para la pantalla corta y la del panel para la completa (si no, no confirma el rol).
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await sinMarcoNuevo(page);
   for (const [ruta, texto] of PANTALLAS) {
     await page.goto(ruta);
     const fila = page.getByRole('link', { name: texto });
@@ -28,8 +34,28 @@ test('cada pantalla corta abre la completa del panel en el mismo teléfono', asy
   }
 });
 
+test('Clientes: desde su título se llega a los filtros del panel', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await sinMarcoNuevo(page);
+  await page.goto('/clientas');
+  await page.getByRole('button', { name: 'Clientes', exact: true }).tap({ timeout: 60_000 });
+  await page.getByRole('dialog', { name: 'Cambiar de sección' }).getByRole('link', { name: 'Filtros y etiquetas' }).tap();
+  await expect(page.locator('[data-panel-contenido]')).toBeVisible({ timeout: 60_000 });
+});
+
+test('con el marco nuevo, el teléfono abre directamente la pantalla del panel', async ({ page }) => {
+  await montarPanel(page);
+  await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  for (const [ruta] of PANTALLAS) {
+    await page.goto(ruta);
+    await expect(page.locator('.panel-app[data-panel-movil] [data-panel-contenido]'), ruta).toBeVisible({ timeout: 60_000 });
+  }
+});
+
 test('Ajustes: lo de cada día a la vista, agrupado por tarea', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO' });
+  await sinMarcoNuevo(page);
   await page.goto('/configuracion');
   for (const nombre of ['Tipos de clase', 'Cómo reservan', 'Cuándo se cobra la cuota']) {
     await expect(page.getByRole('link', { name: nombre, exact: true }), nombre).toBeVisible({ timeout: 60_000 });
@@ -67,6 +93,7 @@ for (const [fila, mas, destino, contenido] of [
   test(`Ajustes → ${fila}: desde su hoja se llega a la configuración completa`, async ({ page }) => {
     await montarPanel(page);
     await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+    await sinMarcoNuevo(page);
     await page.goto('/configuracion');
     await page.getByRole('button', { name: fila, exact: true }).tap({ timeout: 60_000 });
     await page.getByRole('link', { name: mas }).tap({ timeout: 60_000 });
@@ -79,6 +106,7 @@ for (const [fila, mas, destino, contenido] of [
 test('Ajustes → Horario con cambios sin guardar: salir a la completa pregunta antes', async ({ page }) => {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await sinMarcoNuevo(page);
   await page.goto('/configuracion');
   await page.getByRole('button', { name: 'Horario', exact: true }).tap({ timeout: 60_000 });
   const domingo = page.getByRole('switch', { name: 'Abierto el domingo' });
@@ -99,6 +127,7 @@ test('Ajustes → Horario con cambios sin guardar: salir a la completa pregunta 
 test('la ficha conserva sus dos caminos: el bono en su pantalla y la ficha completa', async ({ page }) => {
   await montarPanel(page);
   await montar(page, { rol: 'PROPIETARIO', sobreElPanel: { studioId: STUDIO_ID } });
+  await sinMarcoNuevo(page);
   // Después de montar: registrado antes, ganaría el comodín del arnés.
   await page.route((u) => u.pathname === '/api/gestion/clientes', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ficha: {
     id: 'soc-2', nombre: 'Laura Martín', email: null, telefono: null, proximas: [], ultimas: [],
