@@ -37,7 +37,7 @@ import { liberarCupoMatriculaUnaVez } from './matricula-online.ts';
 import { liberarPlazaPorRef } from '../opening/cupo.ts';
 import { ABANDONO_PI_SEGUNDOS, claveMatriculaDePagoClase } from './cupo-matricula-abandonado.ts';
 import { esTablaQueFalta } from '../db/tabla-que-falta.ts';
-import { cerrarPagoDeClaseSinReserva, cobroDevuelto, origenDeLaEntrega } from './pago-de-clase-sesion.ts';
+import { avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, cobroDevuelto, origenDeLaEntrega } from './pago-de-clase-sesion.ts';
 
 /** Un PAGADO se reintenta pasado este rato (el webhook está terminando, o murió). */
 export const MINUTOS_REINTENTO_PAGADO = 10;
@@ -134,8 +134,9 @@ export async function barrerPagosDeClase(
       }
       let socioEntregado: string | null = null;
       if (f.payment_intent_id) {
-        const { data: rec } = await admin.from('recibos').select('socio_id, suscripcion_id')
+        const { data: rec, error: errRec } = await admin.from('recibos').select('socio_id, suscripcion_id')
           .eq('id', idsDe(origenDeLaEntrega(f)!).reciboId).eq('studio_id', studio.id).maybeSingle();
+        if (errRec) { await alFinalDeLaCola(admin, studio.id, f.id); continue; }
         socioEntregado = (rec?.socio_id as string | null | undefined) ?? null;
         // Sesión hospedada retenida «para revisar» (recibo sin suscripción): no hay nada entregado que gastar.
         if (rec && !rec.suscripcion_id && f.referencia_stripe?.startsWith('cs_')) {
@@ -149,7 +150,13 @@ export async function barrerPagosDeClase(
           .eq('id', idsDe(origenDeLaEntrega(f)!).suscripcionId).eq('studio_id', studio.id).maybeSingle();
         // Devuelto o disputado desde que se cobró: no se reserva nada. Sin poder saberlo, a la siguiente pasada.
         const devuelto = await cobroDevuelto(stripe, studio.stripe_account_id, f.payment_intent_id);
-        if (devuelto === 'si') await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto');
+        if (devuelto === 'no-se-sabe') await alFinalDeLaCola(admin, studio.id, f.id);
+        else if (devuelto !== 'no') {
+          if (devuelto === 'disputado') {
+            await avisarClaseSinReservarPorDisputa(admin, { studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id });
+          }
+          await cerrarPagoDeClaseSinReserva(admin, studio.id, f.id, 'devuelto', (sus?.id as string | undefined) ?? null);
+        }
         if (devuelto !== 'no') continue;
         await reservarClasePagada(admin, {
           studioId: studio.id, sesionId: f.sesion_id, socioId: socioEntregado, paymentIntentId: f.payment_intent_id,
@@ -179,11 +186,9 @@ export async function barrerPagosDeClase(
           }
           cancelados += 1;
         }
-      } else if (accion === 'al-final') {
-        // Cobrándose o con el 3DS a medias: nada que hacer todavía. Se toca para que pase al final
-        // de la cola (orden por `actualizado_en`) y no ocupe siempre el mismo hueco del `limit`.
-        await admin.from('pagos_clase').update({ actualizado_en: new Date().toISOString() })
-          .eq('id', f.id).eq('studio_id', studio.id).eq('estado', 'ABIERTO');
+      } else if (accion === 'al-final' || (accion === 'nada' && estadoPI === 'succeeded')) {
+        // Cobrándose, con el 3DS a medias, o cobrado y aún sin entregar: nada que hacer todavía.
+        await alFinalDeLaCola(admin, studio.id, f.id);
       }
     } catch (e) {
       Sentry.captureException(e instanceof Error ? e : new Error('barrido de pagos de clase'), {
@@ -192,6 +197,12 @@ export async function barrerPagosDeClase(
     }
   }
   return { reservados, cancelados };
+}
+
+/** Se toca para que pase al final (orden por `actualizado_en`) y no ocupe siempre el mismo hueco del `limit`. */
+async function alFinalDeLaCola(admin: SupabaseClient, studioId: string, id: string): Promise<void> {
+  await admin.from('pagos_clase').update({ actualizado_en: new Date().toISOString() })
+    .eq('id', id).eq('studio_id', studioId).in('estado', ['ABIERTO', 'PAGADO']);
 }
 
 async function cerrarFila(admin: SupabaseClient, studioId: string, id: string): Promise<boolean> {

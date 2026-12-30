@@ -54,27 +54,39 @@ export async function abrirPagoDeClaseDeSesion(
   return null;
 }
 
-/** Deja la fila sin reintentos: `sin-cobro` si se devolvió, `sin-entrega` si nunca se va a poder entregar. */
+/**
+ * Deja la fila sin reintentos. Siempre COMPENSADA y con la suscripción entregada: es el único estado sobre el que
+ * actúa la reversión de un reembolso o una disputa perdida (CANCELADO significaría que nadie pagó).
+ */
 export async function cerrarPagoDeClaseSinReserva(
-  admin: SupabaseClient, studioId: string, id: string, porque: 'devuelto' | 'sin-entrega',
+  admin: SupabaseClient, studioId: string, id: string, porque: 'devuelto' | 'sin-entrega', suscripcionId: string | null = null,
 ): Promise<void> {
-  const escribir = (p_estado: string, p_motivo: string | null) => admin.rpc('registrar_resultado_pago_clase', {
-    p_id: id, p_studio_id: studioId, p_estado, p_motivo,
+  await admin.rpc('registrar_resultado_pago_clase', {
+    p_id: id, p_studio_id: studioId, p_estado: 'COMPENSADA',
+    p_motivo: porque === 'devuelto' ? 'PAGADO_SIN_USAR' : 'ERROR', p_suscripcion_id: suscripcionId,
   });
-  if (porque === 'devuelto') {
-    // CANCELADO solo sale desde ABIERTO; una fila ya PAGADO se cierra como compensada.
-    const { data } = await escribir('CANCELADO', null);
-    if ((data as { cambiado: boolean }[] | null)?.[0]?.cambiado) return;
-  }
-  await escribir('COMPENSADA', porque === 'devuelto' ? 'PAGADO_SIN_USAR' : 'ERROR');
 }
 
-/** ¿El cobro se devolvió (entero o en parte) o está disputado? Sin poder saberlo, `no-se-sabe`: no se reserva aún. */
-export async function cobroDevuelto(stripe: Stripe, cuenta: string, paymentIntentId: string): Promise<'si' | 'no' | 'no-se-sabe'> {
+/**
+ * ¿Se devolvió ENTERO el cobro, o está disputado? Una devolución parcial (p. ej. solo la matrícula) no quita la
+ * clase. Sin poder saberlo, `no-se-sabe`: no se reserva aún.
+ */
+export async function cobroDevuelto(
+  stripe: Stripe, cuenta: string, paymentIntentId: string,
+): Promise<'si' | 'disputado' | 'no' | 'no-se-sabe'> {
   try {
     const pi = await stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] }, { stripeAccount: cuenta });
     const cargo = pi.latest_charge;
     if (typeof cargo !== 'object' || !cargo) return 'no';
-    return cargo.refunded || (cargo.amount_refunded ?? 0) > 0 || cargo.disputed ? 'si' : 'no';
+    if (cargo.refunded) return 'si';
+    return cargo.disputed ? 'disputado' : 'no';
   } catch { return 'no-se-sabe'; }
+}
+
+/** Disputado: no se reserva solo, y el mostrador se entera (la disputa puede ganarse y la clase sigue pagada). */
+export async function avisarClaseSinReservarPorDisputa(
+  admin: SupabaseClient, p: { studioId: string; sesionId: string; socioId: string; paymentIntentId: string },
+): Promise<void> {
+  const { emitirReservaPagadaSinPlaza } = await import('@/lib/notifications/emit');
+  await emitirReservaPagadaSinPlaza(admin, { ...p, situacion: 'sin-reserva' });
 }

@@ -11,7 +11,7 @@ type Fila = Record<string, unknown> & { id: string };
 const t = {
   tablas: {} as Record<string, Fila[]>,
   entregas: 0, intentos: 0, avisos: 0, sellados: [] as string[],
-  plaza: 'ok' as 'ok' | 'error' | 'llena', caerTrasEntregar: false, retener: false, devuelto: false,
+  plaza: 'ok' as 'ok' | 'error' | 'llena', caerTrasEntregar: false, retener: false, cargo: {} as Record<string, boolean | number>, devuelto: false,
   idsDe,
 };
 (globalThis as Record<string, unknown>).__pago = t;
@@ -78,6 +78,7 @@ function rpc(nombre: string, a: Record<string, unknown>) {
     if (f.estado === 'PAGADO' && a.p_estado === 'PAGADO') f.intentos_reserva = (f.intentos_reserva as number) + 1;
     f.estado = a.p_estado;
     if (a.p_motivo) f.motivo = a.p_motivo;
+    if (a.p_suscripcion_id) f.suscripcion_id = a.p_suscripcion_id;
     f.actualizado_en = new Date().toISOString();
   }
   return Promise.resolve({ data: [{ estado: f.estado, motivo: f.motivo ?? null, cambiado: ok }], error: null });
@@ -127,7 +128,7 @@ const stripe = {
   checkout: { sessions: { list: lista([sesion]), retrieve: async () => sesion } },
   paymentIntents: {
     list: lista([]),
-    retrieve: async () => ({ id: 'pi_test_clase', status: 'succeeded', latest_charge: { refunded: t.devuelto, amount_refunded: 0, disputed: false } }),
+    retrieve: async () => ({ id: 'pi_test_clase', status: 'succeeded', latest_charge: { refunded: t.devuelto, amount_refunded: 0, disputed: false, ...t.cargo } }),
     update: async (id: string) => { t.sellados.push(id); return {}; },
   },
 } as never;
@@ -151,7 +152,7 @@ const morirTrasEntregar = async () => {
 
 beforeEach(() => {
   t.tablas = { pagos_clase: [], recibos: [], suscripciones: [], reservas: [] };
-  Object.assign(t, { entregas: 0, intentos: 0, avisos: 0, sellados: [], plaza: 'ok', caerTrasEntregar: false, devuelto: false, retener: false });
+  Object.assign(t, { entregas: 0, intentos: 0, avisos: 0, sellados: [], plaza: 'ok', caerTrasEntregar: false, devuelto: false, retener: false, cargo: {} });
 });
 
 test('webhook perdido: entrega y reserva una sola vez, y queda el desenlace', async () => {
@@ -193,7 +194,20 @@ test('cobro devuelto antes de reservar: no se reserva y la fila se cierra', asyn
   await morirTrasEntregar();
   t.devuelto = true;
   await horaDespues();
-  assert.deepEqual([t.intentos, t.tablas.reservas.length, fila().estado], [0, 0, 'CANCELADO']);
+  assert.deepEqual([t.intentos, t.tablas.reservas.length, fila().estado, fila().motivo, t.avisos], [0, 0, 'COMPENSADA', 'PAGADO_SIN_USAR', 0]);
+});
+
+test('devolución parcial (p. ej. la matrícula): la clase se reserva igual', async () => {
+  t.cargo = { amount_refunded: 500 };
+  await conciliar();
+  assert.deepEqual([t.tablas.reservas.length, fila().estado], [1, 'RESERVADA']);
+});
+
+test('cobro disputado: no se reserva solo y el mostrador se entera, una vez', async () => {
+  t.cargo = { disputed: true };
+  await conciliar();
+  await horaDespues();
+  assert.deepEqual([t.intentos, fila().estado, t.avisos], [0, 'COMPENSADA', 1]);
 });
 
 test('cobro retenido «para revisar» y caída antes de cerrar la fila: no se da plaza sin entrega', async () => {

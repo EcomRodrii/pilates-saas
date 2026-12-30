@@ -46,7 +46,7 @@ import { metodoRealDeSesion } from '../billing/metodo-real-sesion.ts';
 import { barrerPacksSinAcreditar } from '../asistente/packs-conciliar.ts';
 import { reservarClasePagada } from '../billing/reservar-clase-pagada.ts';
 import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-pagos-clase.ts';
-import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, cobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
+import { abrirPagoDeClaseDeSesion, avisarClaseSinReservarPorDisputa, cerrarPagoDeClaseSinReserva, cobroDevuelto } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
@@ -1178,7 +1178,12 @@ async function entregar(
     try {
       // El conciliador llega tarde: pudo devolverse entre medias.
       const devuelto = pagoId ? await cobroDevuelto(stripe, cuenta, pagoId) : 'no';
-      if (devuelto === 'si' && pagoClaseId) await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto');
+      if (devuelto === 'disputado' && pagoId) {
+        await avisarClaseSinReservarPorDisputa(admin, { studioId: p.studioId, sesionId: sesionClaseId, socioId: entrega.socioId, paymentIntentId: pagoId });
+      }
+      if ((devuelto === 'si' || devuelto === 'disputado') && pagoClaseId) {
+        await cerrarPagoDeClaseSinReserva(admin, p.studioId, pagoClaseId, 'devuelto', entrega.suscripcionId);
+      }
       // Sin poder saberlo y con fila, se deja al barrido; sin fila no habría otra ocasión.
       if (devuelto === 'no' || (devuelto === 'no-se-sabe' && !pagoClaseId)) {
         await reservarClasePagada(admin, {
