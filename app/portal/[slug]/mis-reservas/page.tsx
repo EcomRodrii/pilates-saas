@@ -190,7 +190,7 @@ export default function MisReservasPage() {
     void vibrar('aviso');
     // El mensaje sale de lo que dijo el SERVIDOR, no de lo que calculó el aviso
     // previo: la ventana real puede diferir (tipo de clase con la suya propia).
-    toast(mensajeTrasCancelar(res, { esClaseFija: !!sel && esClaseFija(sel.r.id), fechaCorta, pago }));
+    toast(mensajeTrasCancelar(res, { esClaseFija: !!sel && esClaseFija(sel.r.id), fechaCorta, pago, porAprobar: sel?.r.porAprobar }));
     // Y se recarga: la plaza vuelve al aforo y puede haber promocionado a
     // alguien de la cola. Tachar la fila a mano enseñaría un estado inventado.
     reintentar();

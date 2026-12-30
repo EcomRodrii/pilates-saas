@@ -31,7 +31,8 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Si apruebas tú cada reserva</h2>
       <p>
         En las clases donde has elegido aprobar cada reserva a mano, de la lista de espera tampoco sube nadie solo. Cuando
-        se libera una plaza, abre la clase en el calendario y pulsa &ldquo;Ofrecer la plaza libre a la lista de
+        se libera una plaza, te sale en el panel, en &ldquo;Lo que espera tu visto bueno&rdquo; o en &ldquo;por
+        decidir&rdquo; del calendario. Abre la clase y pulsa &ldquo;Ofrecer la plaza libre a la lista de
         espera&rdquo;: es para la primera de la lista. Mientras tanto, quien espera conserva su puesto y lo que haya
         pagado. Si ya tenía una oferta con plazo, puede aceptarla.
       </p>

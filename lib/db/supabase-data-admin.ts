@@ -4793,7 +4793,9 @@ export async function ofrecerPlazaLibre(params: {
   }));
   if (error) return { error: error.message };
   const row = Array.isArray(data) ? data[0] : data;
-  if (!row?.promovida_socio_id && !row?.oferta_socio_id) return { error: 'No hay nadie en lista de espera para esta clase' };
+  if (!row?.promovida_socio_id && !row?.oferta_socio_id) {
+    return { error: 'Nadie de la lista de espera puede coger la plaza ahora mismo. Puede ser por su plan, por un pago pendiente, por otra clase a esa hora o porque aún no ha contestado a una oferta' };
+  }
 
   if (row.promovida_socio_id) {
     // Una promoción de lista de espera, igual que la que dispara una
@@ -4823,19 +4825,23 @@ export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): 
     reportDbError('[huecoParaEspera] no se pudo calcular el aforo efectivo', errAforo);
     return { error: 'No se ha podido comprobar el aforo de esta clase' };
   }
-  const [{ count: confirmadas, error: errOcupadas }, apartadasRes] = await Promise.all([
+  const [{ count: confirmadas, error: errOcupadas }, apartadasRes, { count: ofrecidas, error: errOfrecidas }] = await Promise.all([
     admin.from('reservas')
       .select('id', { count: 'exact', head: true })
       .eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'ASISTIDA']),
     // Las apartadas para ClassPass no se ofrecen (la RPC tampoco las daría).
     admin.rpc('plazas_apartadas', { p_sesion_id: sesionId }),
+    // Una plaza ya ofrecida no está libre: ofrecerla dos veces deja sin sitio a quien acepte la segunda. La RPC no lo mira.
+    admin.from('reservas')
+      .select('id', { count: 'exact', head: true })
+      .eq('sesion_id', sesionId).eq('estado', 'LISTA_ESPERA').gt('oferta_expira_en', new Date().toISOString()),
   ]);
   if (apartadasRes.error) {
     reportDbError('[huecoParaEspera] no se pudieron leer las plazas apartadas', apartadasRes.error);
     return { error: 'No se ha podido comprobar el aforo de esta clase' };
   }
-  if (errOcupadas) {
-    reportDbError('[huecoParaEspera] no se pudieron contar las plazas ocupadas', errOcupadas);
+  if (errOcupadas || errOfrecidas) {
+    reportDbError('[huecoParaEspera] no se pudieron contar las plazas ocupadas', errOcupadas ?? errOfrecidas);
     return { error: 'No se ha podido comprobar el aforo de esta clase' };
   }
   const apartadas = typeof apartadasRes.data === 'number' ? apartadasRes.data : 0;
@@ -4847,6 +4853,9 @@ export async function huecoParaEspera(admin: SupabaseClient, sesionId: string): 
   }
   if (limite != null && (confirmadas ?? 0) + apartadas >= limite) {
     return { error: 'Las plazas que quedan están apartadas para ClassPass: se liberan si no las vende a tiempo.' };
+  }
+  if (limite != null && (confirmadas ?? 0) + apartadas + (ofrecidas ?? 0) >= limite) {
+    return { error: 'La plaza libre ya está ofrecida a alguien de la lista: espera a que conteste o a que se le pase el plazo' };
   }
   return { hay: true };
 }

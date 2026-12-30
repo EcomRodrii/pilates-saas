@@ -22,12 +22,14 @@ async function rpc<T = Record<string, unknown>>(fn: string, args: Record<string,
 }
 
 /** Una clase de una plaza, ocupada por `dentro`, y dos esperando: `una` llegó antes que `otra`. */
-async function montar(studioId: string, o: { estudio: boolean; actividad?: boolean | null; plazo?: number }) {
+async function montar(studioId: string, o: { estudio: boolean; actividad?: boolean | null; plazo?: number; sinVenta?: boolean }) {
   const ajustar = async (campos: Record<string, unknown>) => {
     const { error } = await admin.from('studios').update(campos).eq('id', studioId);
     assert.ok(!error, error?.message);
   };
-  await ajustar({ requiere_aprobacion: o.estudio, reserva_exigir_plan: false, permite_lista_espera: true, lista_espera_plazo_aceptacion_minutos: o.plazo ?? 0 });
+  // `sinVenta`: el estudio pide plan, pero su única tarifa está apagada. Sin nada a la venta, no se le pide a nadie.
+  if (o.sinVenta) await meter('planes_tarifa', { id: id('plan'), studio_id: studioId, nombre: 'Suelta', precio: 20, tipo: 'PUNTUAL', sesiones: 1, activo: false });
+  await ajustar({ requiere_aprobacion: o.estudio, reserva_exigir_plan: o.sinVenta ?? false, permite_lista_espera: true, lista_espera_plazo_aceptacion_minutos: o.plazo ?? 0 });
   const tipo = id('tc'), sesion = id('ses'), inicio = new Date(Date.now() + 3 * 86_400_000);
   await meter('tipos_clase', { id: tipo, studio_id: studioId, nombre: 'Actividad', requiere_aprobacion: o.actividad ?? null });
   await meter('sesiones', { id: sesion, studio_id: studioId, tipo_clase_id: tipo, aforo_maximo: 1,
@@ -104,6 +106,25 @@ for (const plazo of [0, 30]) {
   });
 }
 
+test('con la venta apagada, quien espera ya no sube gratis si el estudio aprueba a mano', async () => {
+  for (const aMano of [true, false]) {
+    await con({ estudio: aMano, sinVenta: true }, async (e) => {
+      const antes = await e.foto([e.r.una, e.r.otra]);
+      const l = await e.liberar();
+      if (!aMano) {
+        // Sin el ajuste no cambia nada: sin nada a la venta no se pide plan, y sube.
+        assert.equal(l.promovida_socio_id, e.socias.una);
+        assert.equal((await e.estados()).una, 'CONFIRMADA:-');
+        return;
+      }
+      assert.deepEqual([l.promovida_socio_id, l.oferta_socio_id], [null, null]);
+      await rpc('promocionar_espera_de_sesion', { p_studio_id: e.studioId, p_sesion_id: e.sesion });
+      assert.deepEqual(await e.foto([e.r.una, e.r.otra]), antes, 'nadie entra sin que el estudio lo diga');
+      assert.equal((await e.ofrecer()).promovida_socio_id, e.socias.una, 'el estudio sí puede dársela');
+    });
+  }
+});
+
 test('manda la actividad y, si no dice nada, el estudio', async () => {
   await con({ estudio: false, actividad: true }, async (e) => { await e.liberar(); assert.equal((await e.estados()).una, 'LISTA_ESPERA:1'); });
   await con({ estudio: true, actividad: false }, async (e) => { await e.liberar(); assert.equal((await e.estados()).una, 'CONFIRMADA:-'); });
@@ -141,6 +162,36 @@ test('quien pagó y se quedó en espera conserva su pago y su prioridad, y es la
   });
 });
 
+test('un pago empezado antes de encenderlo sigue su curso: se cobra, espera el visto bueno y al aprobarlo tiene su plaza', async () => {
+  await con({ estudio: false }, async (e) => {
+    // Otra clase del estudio, con una plaza libre: es la que está pagando.
+    const socia = await crearSocia(admin, e.studioId), sesion = id('ses-pago'), pago = id('pc'), reserva = id('res-web');
+    const inicio = new Date(Date.now() + 5 * 86_400_000);
+    await meter('sesiones', { id: sesion, studio_id: e.studioId, tipo_clase_id: e.tipo, aforo_maximo: 1,
+      inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString() });
+    await meter('pagos_clase', { id: pago, studio_id: e.studioId, pagador: `socio:${socia}`, socio_id: socia, sesion_id: sesion,
+      plan_id: 'plan-x', importe_centimos: 1500, plaza_comprobada_en: haceMin(2), estado: 'ABIERTO' });
+    await e.ajustar({ requiere_aprobacion: true });
+
+    // Lo que hace el servidor al confirmarse el cobro: apunta el pago, pide la plaza y registra en qué acabó.
+    const registrar = (campos: Record<string, unknown>) => rpc<{ estado: string; motivo: string | null }>('registrar_resultado_pago_clase', { p_id: pago, p_studio_id: e.studioId, ...campos });
+    assert.equal((await registrar({ p_estado: 'PAGADO', p_pagado_en: new Date().toISOString() })).estado, 'PAGADO');
+    const nueva = await rpc<{ estado: string }>('reservar_plaza', { p_studio_id: e.studioId, p_sesion_id: sesion, p_socio_id: socia, p_reserva_id: reserva,
+      p_permite_lista_espera: true, p_requiere_aprobacion: true, p_spot_id: null, p_saltar_gate_impago: true, p_exigir_entitlement: false, p_suscripcion_id: null });
+    assert.equal(nueva.estado, 'PENDIENTE_APROBACION');
+    const r = await registrar({ p_estado: 'COMPENSADA', p_motivo: 'PENDIENTE_APROBACION', p_reserva_id: reserva });
+    assert.deepEqual([r.estado, r.motivo], ['COMPENSADA', 'PENDIENTE_APROBACION']);
+
+    // Nada automático la toca, ni a ella ni a su pago, y aprobarla no pide pagar otra vez.
+    const fotoPago = async () => (await db`select to_jsonb(p) as fila from public.pagos_clase p where p.id = ${pago}`)[0].fila;
+    const antes = { pago: await fotoPago(), reserva: await e.foto([reserva]) };
+    await rpc('promocionar_espera_de_sesion', { p_studio_id: e.studioId, p_sesion_id: sesion });
+    assert.deepEqual({ pago: await fotoPago(), reserva: await e.foto([reserva]) }, antes);
+    assert.equal((await rpc<{ estado: string }>('resolver_reserva_pendiente', { p_studio_id: e.studioId, p_reserva_id: reserva, p_aprobar: true })).estado, 'CONFIRMADA');
+    assert.deepEqual(await fotoPago(), antes.pago);
+  });
+});
+
 test('al devolver la compra de quien tenía la oferta, la plaza tampoco pasa sola a la siguiente', async () => {
   for (const aMano of [true, false]) {
     await con({ estudio: false, plazo: 30 }, async (e) => {
@@ -167,4 +218,60 @@ test('otro estudio que no aprueba a mano no nota nada', async () => {
       assert.equal((await otro.estados()).una, 'CONFIRMADA:-');
     });
   });
+});
+
+// El panel cuenta las clases en las que le toca al estudio dar la plaza (migr 20261230093100). Solo cuenta: no avisa a nadie.
+async function plazasPorDar(studioId: string) {
+  const r = await rpc<{ plazasPorDar?: { clases: number; sesionId: string | null } }>('estado_estudio_conteos', {
+    p_studio_id: studioId, p_user_id: '00000000-0000-0000-0000-000000000000', p_ahora: new Date().toISOString(), p_fuentes: ['plazasPorDar'],
+    p_ambitos: [], p_roles_ficha: [], p_horas_limite: 12,
+  });
+  return r.plazasPorDar;
+}
+
+test('el panel dice qué clases tienen una plaza por dar, y deja de decirlo cuando se ofrece', async () => {
+  await con({ estudio: true, plazo: 30 }, async (e) => {
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 0, sesionId: null }, 'clase llena: no hay nada que dar');
+    await e.liberar();
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 1, sesionId: e.sesion });
+    await e.ofrecer(30);
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 0, sesionId: null }, 'la plaza está ofrecida');
+    await e.caducarOferta(e.r.una);
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 1, sesionId: e.sesion }, 'caducó: vuelve a tocarle al estudio');
+    const { error } = await admin.from('sesiones').update({ cancelada: true }).eq('id', e.sesion);
+    assert.ok(!error, error?.message);
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 0, sesionId: null }, 'clase cancelada');
+  });
+});
+
+test('con dos plazas libres y una ofrecida, queda una por dar; el día que el centro cierra, ninguna', async () => {
+  await con({ estudio: true, plazo: 30 }, async (e) => {
+    await e.liberar();
+    const { error } = await admin.from('sesiones').update({ aforo_maximo: 2 }).eq('id', e.sesion);
+    assert.ok(!error, error?.message);
+    await e.ofrecer(30);
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 1, sesionId: e.sesion });
+    const { data } = await admin.from('sesiones').select('inicio').eq('id', e.sesion).single();
+    const dia = new Date(data!.inicio as string).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    await meter('cierres_estudio', { id: id('cie'), studio_id: e.studioId, desde: dia, hasta: dia });
+    assert.deepEqual(await plazasPorDar(e.studioId), { clases: 0, sesionId: null }, 'ese día no se puede dar');
+  });
+});
+
+test('la cuenta del panel sigue al ajuste: solo donde se aprueba a mano, y cada estudio la suya', async () => {
+  // Con gente esperando y plaza libre: se quita a quien estaba dentro sin pasar por la cancelación, que la daría sola.
+  const vaciar = async (e: Awaited<ReturnType<typeof montar>>) => {
+    const { error } = await admin.from('reservas').update({ estado: 'CANCELADA' }).eq('id', e.r.dentro);
+    assert.ok(!error, error?.message);
+  };
+  await con({ estudio: true }, async (e) => {
+    await vaciar(e);
+    await con({ estudio: false }, async (otro) => {
+      await vaciar(otro);
+      assert.deepEqual(await plazasPorDar(otro.studioId), { clases: 0, sesionId: null });
+      assert.deepEqual(await plazasPorDar(e.studioId), { clases: 1, sesionId: e.sesion });
+    });
+  });
+  await con({ estudio: true, actividad: false }, async (e) => { await vaciar(e); assert.equal((await plazasPorDar(e.studioId))?.clases, 0); });
+  await con({ estudio: false, actividad: true }, async (e) => { await vaciar(e); assert.equal((await plazasPorDar(e.studioId))?.clases, 1); });
 });

@@ -155,9 +155,10 @@ async function quienNoTienePlaza(
   const espera = de('LISTA_ESPERA', (f) => f.posicion_espera ?? Number.MAX_SAFE_INTEGER);
   const porAprobar = de('PENDIENTE_APROBACION', (f) => Date.parse(f.creado_en ?? '') || 0);
   const abierta = clase.cancelada !== true && Date.now() < Date.parse(clase.inicio);
-  const sinOferta = espera.length > 0 && espera.every((e) => !e.ofertaHasta);
+  // Con dos plazas libres y una ya ofrecida, la otra se puede dar: las ofrecidas las descuenta `huecoParaEspera`.
+  const alguienSinOferta = espera.some((e) => !e.ofertaHasta);
   // Sin poder contarlo no se ofrece: la pantalla no enseña el botón y no se promete un sitio que quizá no hay.
-  const hueco = abierta && sinOferta && 'hay' in await huecoParaEspera(admin, clase.id);
+  const hueco = abierta && alguienSinOferta && 'hay' in await huecoParaEspera(admin, clase.id);
   return { espera, porAprobar, hueco };
 }
 

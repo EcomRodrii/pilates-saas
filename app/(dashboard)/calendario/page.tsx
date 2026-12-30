@@ -2514,6 +2514,7 @@ export default function Calendario() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { showToastError(data?.error ?? 'No se ha podido ofrecer la plaza'); return; }
     setDialogoAccion(null);
+    invalidarEstadoEstudio();
     await refrescarVista();
     showToast(data.resultado === 'confirmada' ? 'Plaza confirmada a la siguiente en la lista' : 'Oferta de plaza enviada');
   }

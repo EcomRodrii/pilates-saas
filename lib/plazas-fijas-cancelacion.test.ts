@@ -27,7 +27,7 @@ test('avisoQuitarReserva: a una fija no se le dice que pierde su plaza', () => {
   // Donde se aprueba a mano no entra nadie solo: no se promete.
   for (const m of ['fija', 'recuperacion', null] as const) assert.match(avisoQuitarReserva('CONFIRMADA', m), /salvo que apruebes tú cada reserva\.$/);
   assert.equal(avisoQuitarReserva('LISTA_ESPERA', 'fija'), 'Perderá su sitio en la lista de espera.');
-  assert.equal(avisoQuitarReserva('PENDIENTE_APROBACION', null), 'Perderá su sitio en la lista de espera.');
+  assert.equal(avisoQuitarReserva('PENDIENTE_APROBACION', null), 'Su reserva está pendiente de que la apruebes: se cancela.');
 });
 
 test('textoTrasQuitar: dice lo que decidió el servidor', () => {

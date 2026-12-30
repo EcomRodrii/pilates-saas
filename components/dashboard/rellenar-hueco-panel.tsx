@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { authHeader } from '@/lib/api-client';
+import { invalidarEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { candidatasParaRellenar, TEXTO_MOTIVO_CANDIDATA, type ClaseDelDia } from '@/lib/hoy-agenda';
 import { AVISOS_HUECO_POR_PLAZA } from '@/lib/booking-logic';
@@ -130,6 +131,7 @@ export function RellenarHuecoPanel({
       onAviso(data.resultado === 'confirmada'
         ? 'Plaza confirmada a la siguiente en la lista'
         : 'Oferta de plaza enviada');
+      invalidarEstadoEstudio();
       onCambio();
       cerrar();
     } catch {

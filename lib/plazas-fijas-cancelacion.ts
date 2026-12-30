@@ -33,7 +33,8 @@ const ENTRA_LA_SIGUIENTE = 'Si hay lista de espera, entra la siguiente persona, 
 
 /** El texto del «¿Quitar a …?» antes de confirmar. */
 export function avisoQuitarReserva(estado: EstadoReserva, marca: MarcaReserva): string {
-  if (estado === 'LISTA_ESPERA' || estado === 'PENDIENTE_APROBACION') return 'Perderá su sitio en la lista de espera.';
+  if (estado === 'LISTA_ESPERA') return 'Perderá su sitio en la lista de espera.';
+  if (estado === 'PENDIENTE_APROBACION') return 'Su reserva está pendiente de que la apruebes: se cancela.';
   if (marca === 'fija') {
     return `Sigue con su clase fija: solo se quita de esta clase. ${ENTRA_LA_SIGUIENTE}`;
   }
