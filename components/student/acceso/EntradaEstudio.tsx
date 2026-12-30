@@ -15,7 +15,7 @@ const DentroDeLaEntrada = createContext(false);
 /** Lo ya medido de cada logo: al pasar de «cargando» a «Tus datos» se vuelve a montar y no puede cambiar de forma. */
 const enBlancoPorLogo = new Map<string, boolean>();
 
-/** El logo que ha subido el estudio, entero y solo: el nombre no se escribe debajo (queda para el lector de pantalla). Si no carga, su icono o su inicial con el nombre. */
+/** El logo que ha subido el estudio, entero y solo; si no carga, su icono o su inicial. El nombre no se escribe en ningún caso: queda para el lector de pantalla. */
 function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: string | null; nombre: string }) {
   const src = urlServida(url, 520);
   const [enBlanco, setEnBlanco] = useState(() => enBlancoPorLogo.get(src) ?? false);
@@ -46,7 +46,7 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
     return (
       <>
         <MarcaEstudio iconoUrl={iconoUrl} logoUrl={null} nombre={nombre} flotando />
-        <h1>{nombre}</h1>
+        <h1 className="st-entrada-oculto">{nombre}</h1>
       </>
     );
   }
@@ -67,8 +67,8 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
 
 /**
  * El marco de toda la entrada al estudio (correo, código, contraseña, «Tus datos» y la espera): la foto del estudio a
- * pantalla completa, su logo y su nombre, y una tarjeta oscura translúcida con lo de cada paso.
- * Con `titular`, además, la ciudad y la frase que el estudio escribe en «Apariencia de tu app».
+ * pantalla completa, su logo, y una tarjeta oscura translúcida con lo de cada paso.
+ * Con `titular`, además, la frase que el estudio escribe en «Apariencia de tu app».
  */
 export function EntradaEstudio({ children, titular = false }: { children: React.ReactNode; titular?: boolean }) {
   const { estudio } = useEstudio();
@@ -89,7 +89,6 @@ export function EntradaEstudio({ children, titular = false }: { children: React.
         .st-entrada-logo{max-width:min(260px,78%);max-height:112px;width:auto;height:auto;object-fit:contain}
         .st-entrada-logo--blanco{filter:brightness(0) invert(1) drop-shadow(0 1px 8px rgba(0,0,0,.35))}
         .st-entrada-marca h1.st-entrada-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-        .st-entrada-marca h1{margin:0;font-size:clamp(26px,8vw,34px);font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.02em;line-height:1.08;overflow-wrap:anywhere}
         .st-entrada .st-entrada-tarjeta{margin:0 12px;padding:22px 20px 18px;border-radius:28px;background:rgba(20,20,20,.8);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);color:#fff;color-scheme:dark;--foreground:#fff;--muted-foreground:rgba(255,255,255,.82);--subtle-foreground:rgba(255,255,255,.66);--card:rgba(255,255,255,.12);--muted:rgba(255,255,255,.1);--border:rgba(255,255,255,.18);--border-strong:rgba(255,255,255,.5);--accent:#fff;--accent-foreground:#141414}
         .st-entrada .st-entrada-tarjeta .input:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.2)}
         .st-entrada .st-entrada-tarjeta .field-error{color:#FFB4AB}
@@ -97,8 +96,6 @@ export function EntradaEstudio({ children, titular = false }: { children: React.
         .st-entrada .st-entrada-tarjeta .btn--primary{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
         .st-entrada .st-entrada-tarjeta [data-testid="entrar-con-apple"]{background:#fff!important;color:#000!important}
         .st-entrada--titular .st-entrada-logo{max-height:80px}
-        .st-entrada--titular .st-entrada-marca > h1:not(.st-entrada-oculto){font-size:20px}
-        .st-entrada-ciudad{margin:4px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.78)}
         .st-entrada-titular{margin:0;font-size:clamp(26px,8vw,32px);font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.03em;line-height:1.08;overflow-wrap:anywhere}
         .st-entrada-firma{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 0 calc(16px + var(--safe-bottom));color:rgba(255,255,255,.85);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
       `}</style>
@@ -124,12 +121,11 @@ export function EntradaEstudio({ children, titular = false }: { children: React.
             : (
               <>
                 <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={null} nombre={estudio.nombre} flotando />
-                <h1>{estudio.nombre}</h1>
+                <h1 className="st-entrada-oculto">{estudio.nombre}</h1>
               </>
             )}
           {titular && (
             <>
-              {estudio.ciudad && <p className="st-entrada-ciudad">{estudio.ciudad}</p>}
               <p className="st-entrada-titular">
                 {renglonesDeAcceso(estudio.tituloAcceso).map((linea, i) => (
                   <span key={linea + i} style={{ display: 'block' }}>{linea}</span>
