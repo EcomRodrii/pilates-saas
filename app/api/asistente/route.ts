@@ -17,6 +17,9 @@ import { ejecutarHerramienta } from '@/lib/asistente/herramientas';
 import { COSTE_MAX_PREGUNTA_USD, MAX_CONTEXTO_TOKENS } from '@/lib/asistente/limites';
 import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
+import { consultaLocal, leerPrivacidad, puedeLlamarAlModelo } from '@/lib/asistente/privacidad';
+import { eventosSinIA, textoSinIA } from '@/lib/asistente/sin-ia';
+import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
 import {
@@ -76,18 +79,38 @@ export async function POST(req: NextRequest) {
   const sesion: SesionAsistente = { studioId: sesionStaff.studioId, userId: sesionStaff.userId, rol: sesionStaff.rol };
 
   let conversacionId = cuerpo.conversacionId;
-  const [personas, cargada, studioR] = await Promise.all([
+  const [personas, cargada, studioR, privacidad] = await Promise.all([
     personasDelEstudio(admin, sesion),
     conversacionId ? cargarConversacion(admin, sesion, conversacionId) : Promise.resolve(null),
     admin.from('studios').select(`nombre, ciudad, subscription_id, ${COLUMNAS_PLAN}`).eq('id', sesion.studioId).maybeSingle(),
+    leerPrivacidad(sesion.studioId, { iaActiva: dbRedaccionIaActiva, opuestas: dbListSociasExcluidasDePerfilado }),
   ]);
   // Sin la lista de personas no se puede quitar un nombre de la pregunta: no se pregunta.
-  if (studioR.error || !studioR.data || !personas) return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
+  if (studioR.error || !studioR.data || !personas || !privacidad) return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
   const fila = studioR.data as { nombre: string | null; ciudad: string | null; plan: string | null; subscription_status: string | null; subscription_id: string | null; regimen_addons: boolean | null; addons: string[] | null };
   const decisiones = tieneFeature(planDeFila(fila), 'decisiones');
   // La prueba LOCAL (sin tarjeta): el mismo criterio que ia_saldo_consultas.
   const estudio = { nombre: fila.nombre, ciudad: fila.ciudad, plan: fila.plan, enPrueba: fila.subscription_status === 'trialing' && !fila.subscription_id };
   tiempos.marcar('carga');
+
+  // IA apagada o alguien opuesto: se responde aquí, sin modelo, sin reservar y sin guardar nada.
+  if (!puedeLlamarAlModelo(privacidad)) {
+    const refs = tablaReferencias({});
+    const ahora = new Date();
+    const ctxLocal = { admin, studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, ahora, hoy: hoyEnEstudio(ahora), refs, personas, plan: { decisiones }, opuestas: privacidad.opuestas };
+    const consulta = consultaLocal(cuerpo.pregunta);
+    const reconocida = consulta !== null && (definicionDe(consulta.herramienta)?.permitida(sesion.rol) ?? false);
+    const local = await ejecutarHerramienta(
+      reconocida ? consulta.herramienta : definicionDe('resumen_del_estudio')?.permitida(sesion.rol) ? 'resumen_del_estudio' : 'que_revisar_hoy',
+      reconocida ? consulta.entrada : {}, ctxLocal,
+    );
+    if (local.codigo !== 'OK') return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);
+    const nombres = await nombresDeReferencias(admin, sesion, refs, refs.tomarUsadas());
+    const saldo = await leerSaldo(admin, sesion);
+    return new Response(eventosSinIA(local.bloques, nombres, saldo?.disponibles ?? 0, textoSinIA(privacidad, reconocida)).map(codificarEvento).join(''), {
+      headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
 
   // ── La conversación ──
   let historial: ConversacionCargada | null = null;

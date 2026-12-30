@@ -85,6 +85,8 @@ export interface ContextoHerramienta {
   /** Todas las personas del estudio (las mismas con que se marca la pregunta): cualquier texto
    *  redactado que salga hacia Anthropic se seudonimiza con la lista ENTERA, no con la persona
    *  que la recomendación dice tratar — su motivo puede nombrar a otra (A4 «la primera, X…»). */
+  /** Quien se opuso al perfilado: fuera, por su id, de las listas de sugerencias (nunca de saldos, pagos o reservas). */
+  opuestas?: ReadonlySet<string>;
   personas: readonly PersonaDelEstudio[];
   plan: { decisiones: boolean };
   /** La conversación en curso (para atar las propuestas a ella). */
