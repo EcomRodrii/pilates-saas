@@ -1,17 +1,17 @@
 'use client';
 
 // El Inicio en el teléfono, calcado de la portada de la app de Shopify (diseño aprobado el 30-dic-2026): sobre negro, tu cuenta,
-// el estudio y los avisos con las cifras en tira; debajo, la hoja blanca con lo que toca decidir, las clases del día y, después,
-// todo lo que tiene el Inicio del ordenador. No calcula ni decide nada nuevo: recibe lo mismo que `ResumenNuevo`.
+// el estudio y los avisos con las cifras en tira; debajo, la hoja blanca con lo que toca decidir y las clases del día. Nada más
+// (Marcos, 30-dic-2026): lo demás del Inicio del ordenador está en su sección. Las deudas y las ventas, en Cobros; las gráficas,
+// en Informes; lo último, en los avisos. No calcula ni decide nada nuevo: recibe lo mismo que `ResumenNuevo`.
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Bell, CalendarPlus, Check, ChevronDown, CircleHelp, CreditCard, ExternalLink, Eye, EyeOff, Headset, LayoutGrid, LogOut, MessageCircle, Moon, Package,
-  Palette, QrCode, Settings, SlidersHorizontal, Sun, UserPlus, UserRound, type LucideIcon,
+  Bell, Check, ChevronDown, CircleHelp, ExternalLink, Eye, EyeOff, Headset, LayoutGrid, LogOut, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
 } from 'lucide-react';
-import { Cifra, Cifras, Fila, FilaConBoton, Hoja, HojaAcciones, Mosaico, Renglon, Seccion, Sello, Tarjeta } from '@/components/movil/piezas';
+import { Cifra, Cifras, Hoja, HojaAcciones } from '@/components/movil/piezas';
 import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos } from '@/lib/permisos';
@@ -27,24 +27,18 @@ import { CompositorInicio } from '@/components/asistente/compositor-inicio';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
 import type { Ocupacion } from '@/lib/inicio/cifras';
 import type { ResumenNuevoProps } from '@/components/dashboard/resumen-nuevo';
-import { useMensajesSinLeerStaff } from '@/lib/mensajeria/use-sin-leer-staff';
 import { rutaApp } from '@/lib/enlaces-estudio';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 
 export interface InicioMovilProps extends ResumenNuevoProps {
-  slug: string | null;
-  hoy: string;
   ocupacionHoy: Ocupacion;
   ocupacionSemana: Ocupacion;
   ingresosMes: number;
   cobradoHoy: number;
   /** Primeros pasos, la recomendación, «Tu plan»… lo que esté encendido para este estudio. */
   guia: ReactNode;
-  graficaIngresos: ReactNode;
-  graficaAltas: ReactNode;
-  graficaReservas: ReactNode;
 }
 
 export function InicioMovil(p: InicioMovilProps) {
@@ -78,21 +72,6 @@ export function InicioMovil(p: InicioMovilProps) {
         {visible('hoy') && <HoyEnElEstudio nueva />}
         {visible('proximas') && <ProximasClases nueva />}
         <div className="mv-suelto">{p.guia}</div>
-        {visible('accion') && p.centroDeControl}
-        <Atajos {...p} />
-        {verFinanzas && visible('principal') && (p.pendientesTotal > 0 ? p.pagosPendientes : (
-          <><Seccion titulo="Te deben" /><Tarjeta><Renglon Icono={Check} texto="Nadie te debe nada ahora mismo" href={puedeIr('/cobros') ? '/cobros' : undefined} /></Tarjeta></>
-        ))}
-        {verFinanzas && visible('principal') && p.renovaciones.length > 0 && <Renovaciones {...p} />}
-        {verFinanzas && visible('ingresos') && p.ventasRecientes}
-        <div className="mv-graficas">
-          {verFinanzas && visible('ingresos') && p.graficaIngresos}
-          {visible('kpis') && p.graficaReservas}
-          {visible('kpis') && p.graficaAltas}
-          {visible('crecimiento') && p.crecimiento}
-          {visible('graficos') && p.graficos}
-        </div>
-        {visible('principal') && <LoUltimo {...p} />}
       </div>
     </div>
   );
@@ -162,6 +141,7 @@ function Cima() {
           { texto: 'Mi perfil', icono: UserRound, href: '/mi-perfil' },
           { texto: ocultas ? 'Mostrar cifras' : 'Ocultar cifras', icono: ocultas ? Eye : EyeOff, alElegir: () => cambiarCifrasOcultas(!ocultas) },
           { texto: dark ? 'Modo claro' : 'Modo oscuro', icono: dark ? Sun : Moon, alElegir: () => setDark(!dark) },
+          ...(studio?.slug ? [{ texto: 'Ver tu app', icono: ExternalLink, href: rutaApp(studio.slug), externo: true }] : []),
           ...(rol === 'PROPIETARIO' ? [
             { texto: 'Apariencia de tu app', icono: Palette, href: '/configuracion/apariencia' },
             { texto: 'Personalizar tu panel', icono: SlidersHorizontal, href: '/configuracion?tab=panel' },
@@ -187,79 +167,6 @@ function Cima() {
           { texto: 'Cerrar sesión', icono: LogOut, peligro: true, alElegir: () => { void signOut().then(() => router.replace('/login')); } },
           { texto: 'Cancelar' },
         ]} />
-    </>
-  );
-}
-
-// ─── Atajos, renovaciones y lo último ────────────────────────────────────────────────────────────────────────────
-
-function Atajos(p: InicioMovilProps) {
-  const mensajes = useMensajesSinLeerStaff(p.puedeIr('/mensajeria'));
-  const atajos: { href: string; texto: string; Icono: LucideIcon; externo?: boolean; n?: number }[] = [
-    ...(p.gestionaClientas ? [{ href: '/clientas?nuevo=1', texto: 'Nuevo cliente', Icono: UserPlus }] : []),
-    ...(p.gestionaCalendario ? [{ href: '/calendario?nueva=1', texto: 'Crear clase', Icono: CalendarPlus }] : []),
-    ...(p.mueveDinero ? [{ href: '/cobros?nuevo=cobro', texto: 'Cobrar', Icono: CreditCard }] : []),
-    ...(p.gestionaCalendario ? [{ href: '/calendario/pase', texto: 'Escanear QR', Icono: QrCode }] : []),
-    ...(p.puedeIr('/mensajeria') ? [{ href: '/mensajeria', texto: 'Mensajes', Icono: MessageCircle, n: mensajes }] : []),
-    ...(p.puedeIr('/productos') ? [{ href: '/productos', texto: 'Membresías', Icono: Package }] : []),
-    ...(p.slug ? [{ href: rutaApp(p.slug), texto: 'Tu app', Icono: ExternalLink, externo: true }] : []),
-  ];
-  if (atajos.length === 0) return null;
-  return (
-    <>
-      <Seccion titulo="Atajos" />
-      <nav className="mv-atajos" aria-label="Atajos">
-        {atajos.map(({ href, texto, Icono, externo, n }) => {
-          const dentro = <><Icono size={22} aria-hidden /><span>{texto}</span></>;
-          return externo
-            ? <a key={href} href={href} target="_blank" rel="noreferrer" aria-label={`${texto} (se abre en otra pestaña)`}>{dentro}</a>
-            : <Link key={href} href={href} data-n={n || undefined} aria-label={n ? `${texto}, ${n} sin leer` : undefined}>{dentro}</Link>;
-        })}
-      </nav>
-    </>
-  );
-}
-
-function Renovaciones({ renovaciones, hoy }: InicioMovilProps) {
-  return (
-    <>
-      <Seccion titulo="Cuotas que renuevan" n={renovaciones.length} />
-      {renovaciones.map((r) => {
-        const dias = Math.round((Date.parse(r.fechaFin) - Date.parse(hoy)) / 86_400_000);
-        return (
-          <Fila key={r.id} href={`/clientas/${r.socioId}`} mosaico={<Mosaico nombre={r.nombre} />} titulo={r.nombre}
-            datos={[r.plan, <Sello key="cuando" tono={dias <= 5 ? 'amarillo' : undefined}>{dias <= 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`}</Sello>]}
-            derecha={<span className="mv-importe"><CifraPrivada inline>{formatoEuros(r.precio)}</CifraPrivada></span>} />
-        );
-      })}
-    </>
-  );
-}
-
-function LoUltimo({ actividad, puedeIr }: InicioMovilProps) {
-  return (
-    <>
-      <Seccion titulo="Lo último">{puedeIr('/notificaciones') && <Link href="/notificaciones">Ver todo</Link>}</Seccion>
-      {actividad.length === 0 ? <p className="mv-nota">Aquí verás cada reserva, alta y cobro en cuanto pasen.</p> : (
-        <Tarjeta rayas>
-          {actividad.map((a) => <Renglon key={a.id} texto={a.texto} nota={`${a.etiqueta} · ${a.hace === 'ahora' ? 'ahora' : `hace ${a.hace}`}`} href={a.enlace ?? undefined} />)}
-        </Tarjeta>
-      )}
-    </>
-  );
-}
-
-/** «Te deben», con su botón de cobrar en cada fila. */
-export function DeudasMovil({ filas, total, todas, verTodas }: {
-  filas: ReadonlyArray<{ id: string; socioId: string; nombre: string; concepto: string; importe: ReactNode; cobrar: ReactNode }>; total: number; todas?: ReactNode; verTodas: boolean;
-}) {
-  return (
-    <>
-      <Seccion titulo="Te deben" n={total}>{verTodas && <Link href="/cobros?tab=pendientes">Ver todo</Link>}</Seccion>
-      {filas.map((f) => (
-        <FilaConBoton key={f.id} href={`/clientas/${f.socioId}`} mosaico={<Mosaico nombre={f.nombre} />} titulo={f.nombre} datos={[f.concepto, <CifraPrivada key="i" inline>{f.importe}</CifraPrivada>]} derecha={<span className="mv-encima">{f.cobrar}</span>} />
-      ))}
-      {todas && <div className="mv-encima mv-suelto">{todas}</div>}
     </>
   );
 }
