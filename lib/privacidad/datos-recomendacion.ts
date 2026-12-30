@@ -57,3 +57,26 @@ export async function datosLigadosAlId(
   if (!actual || !sugerido) return null;
   return { tipo: 'CROSS_SELL', nombre, planActual: actual.nombre, planSugerido: sugerido.nombre, precioSugerido: Number(sugerido.precio) };
 }
+
+export type InputActividad = Extract<RecomendacionInput, { tipo: 'CLASE_LLENA' }>;
+
+const DIAS_SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+/** El aviso de clase llena no habla de nadie: solo una actividad del catálogo, un día, una hora y un número. */
+export async function datosDeActividad(
+  admin: SupabaseClient, studioId: string, pedido: Record<string, unknown>,
+): Promise<InputActividad | null> {
+  const { tipoClase, diaSemana, hora, semanas } = pedido;
+  const dia = typeof diaSemana === 'string' ? DIAS_SEMANA.find(d => d === diaSemana.trim().toLowerCase()) : undefined;
+  if (!dia || typeof hora !== 'string' || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(hora)) return null;
+  if (typeof semanas !== 'number' || !Number.isInteger(semanas) || semanas < 1 || semanas > 104) return null;
+  if (typeof tipoClase !== 'string') return null;
+  const { data, error } = await admin.from('tipos_clase').select('nombre').eq('studio_id', studioId).eq('nombre', tipoClase).limit(1);
+  const nombre = (data as { nombre: string }[] | null)?.[0]?.nombre;
+  if (error || !nombre) return null;
+  return { tipo: 'CLASE_LLENA', tipoClase: nombre, diaSemana: dia, hora, semanas };
+}
+
+/** La misma recomendación escrita aquí, sin mandar nada fuera. */
+export const textoClaseLlena = (d: InputActividad): string =>
+  `${d.tipoClase} de los ${d.diaSemana.endsWith('s') ? d.diaSemana : `${d.diaSemana}s`} a las ${d.hora} lleva ${d.semanas} semana${d.semanas === 1 ? '' : 's'} casi llena. Valora abrir otra sesión en ese horario.`;

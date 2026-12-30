@@ -125,3 +125,7 @@ test('quien se opuso no sale en sugerencias de reactivación; saldos y pagos sig
   assert.match(leer('lib/asistente/herramientas/estudio.ts'), /reco && puedeSugerirse\(reco\.socioId, ctx\.opuestas\)/);
   assert.match(leer('app/api/asistente/route.ts'), /opuestas: privacidad\.opuestas \}/);
 });
+
+test('el asistente lee oposición y limitación con el mismo filtro que los envíos', () => {
+  assert.match(leer('app/api/asistente/route.ts'), /opuestas: async id => \[\.\.\.await leerSinMarketing\(admin, id\)\]/);
+});

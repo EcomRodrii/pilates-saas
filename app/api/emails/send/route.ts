@@ -10,6 +10,7 @@ import { marcaCorreoDesde, urlAppSocia } from '@/lib/emails/estudio/marca-correo
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { esAsuntoDePropuesta } from '@/lib/privacidad/oposicion';
+import { esPropuestaRegistrada } from '@/lib/privacidad/propuesta-registrada';
 import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizacion, resolverMarcaEstudio, generarEnlaceAccesoSocia } from '@/lib/emails/plantillas-server';
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
@@ -88,13 +89,14 @@ export async function POST(req: NextRequest) {
   }
 
   // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
-  // oposición se relee aquí. Se reconoce por el asunto con el que la manda el panel
-  // (también uno abierto antes del cambio), no por el texto ni por el registro.
-  // Lo que el estudio escribe con su propio asunto sigue saliendo.
-  if (tipo === 'automatizacion' && esAsuntoDePropuesta(dataCliente.titulo)) {
+  // oposición se relee aquí. La propuesta se reconoce por lo que consta en el
+  // servidor (su texto en `automation_logs`), también desde un panel antiguo; el
+  // asunto del panel solo AÑADE bloqueo (texto retocado), nunca autoriza nada.
+  if (tipo === 'automatizacion') {
     const sin = await Promise.all(socioIds.map(id => leerSinMarketing(admin, sesion.studioId, id)))
       .then(listas => listas.some(l => l.size > 0), () => null);
-    if (sin !== false) {
+    if (sin !== false && (esAsuntoDePropuesta(dataCliente.titulo)
+      || await esPropuestaRegistrada(admin, sesion.studioId, socioIds, dataCliente.mensaje))) {
       return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú desde Mensajería.'
         : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
     }

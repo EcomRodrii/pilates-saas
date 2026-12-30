@@ -34,6 +34,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
     return caida ? responder({ message: 'caído' }, 500) : responder(opuesta ? [{ id: 'socia-1' }] : []);
   }
   if (tabla === 'socios') return responder([{ id: 'socia-1' }]);
+  if (tabla === 'automation_logs') return responder([{ mensaje_cliente: PROPUESTA }]);
   // La limitación pendiente cuenta igual que la oposición.
   if (tabla === 'solicitudes_derechos') return responder(limitada ? [{ socio_id: 'socia-1' }] : []);
   return responder([]);
@@ -73,5 +74,15 @@ test('sin poder leer la oposición, la propuesta espera y lo escrito a mano sale
   const antes = entregas.length;
   assert.equal(await enviar(PROPUESTA), 409);
   assert.equal(await enviar('Cambio de sala esta tarde.', 'Cambio de sala'), 200);
+  assert.equal(entregas.length, antes + 1);
+});
+
+test('cambiar el asunto no autoriza: la propuesta consta en el servidor', async () => {
+  caida = false;
+  opuesta = true;
+  const antes = entregas.length;
+  assert.equal(await enviar(PROPUESTA, 'Hola'), 409);
+  assert.equal(await enviar(`  ${PROPUESTA}\n`, 'Otro asunto'), 409);
+  assert.equal(await enviar('Recuerda traer calcetines.', 'Hola'), 200);
   assert.equal(entregas.length, antes + 1);
 });

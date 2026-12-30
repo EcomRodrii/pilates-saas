@@ -19,7 +19,8 @@ import { MODELO_ASISTENTE } from '@/lib/asistente/modelo';
 import { liquidar, validarCuerpo } from '@/lib/asistente/peticion';
 import { consultaLocal, leerPrivacidad, puedeLlamarAlModelo } from '@/lib/asistente/privacidad';
 import { eventosSinIA, textoSinIA } from '@/lib/asistente/sin-ia';
-import { dbListSociasExcluidasDePerfilado, dbRedaccionIaActiva } from '@/lib/decision/db';
+import { dbRedaccionIaActiva } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { cronometro } from '@/lib/asistente/tiempos';
 import type { MessageStreamLike } from '@/lib/asistente/bucle';
 import {
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     personasDelEstudio(admin, sesion),
     conversacionId ? cargarConversacion(admin, sesion, conversacionId) : Promise.resolve(null),
     admin.from('studios').select(`nombre, ciudad, subscription_id, ${COLUMNAS_PLAN}`).eq('id', sesion.studioId).maybeSingle(),
-    leerPrivacidad(sesion.studioId, { iaActiva: dbRedaccionIaActiva, opuestas: dbListSociasExcluidasDePerfilado }),
+    leerPrivacidad(sesion.studioId, { iaActiva: dbRedaccionIaActiva, opuestas: async id => [...await leerSinMarketing(admin, id)] }),
   ]);
   // Sin la lista de personas no se puede quitar un nombre de la pregunta: no se pregunta.
   if (studioR.error || !studioR.data || !personas || !privacidad) return json({ error: 'No disponible ahora', codigo: 'NO_DISPONIBLE' }, 503);

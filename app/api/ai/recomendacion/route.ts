@@ -5,7 +5,7 @@ import { RECOMENDACION_SYSTEM_PROMPT, buildRecomendacionUserPrompt, type Recomen
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { datosLigadosAlId } from '@/lib/privacidad/datos-recomendacion';
+import { datosDeActividad, datosLigadosAlId, textoClaseLlena } from '@/lib/privacidad/datos-recomendacion';
 import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -45,8 +45,16 @@ export async function POST(req: NextRequest) {
     }
     // Estos dos hablan de una persona: su oposición se mira por id y sus datos salen de ese id,
     // no de la petición (podrían ser de otra).
-    let entrada: RecomendacionInput = body;
-    if (body.tipo !== 'CLASE_LLENA') {
+    let entrada: RecomendacionInput;
+    if (body.tipo === 'CLASE_LLENA') {
+      const admin = getSupabaseAdmin();
+      const actividad = admin ? await datosDeActividad(admin, sesion.studioId, body as unknown as Record<string, unknown>) : null;
+      if (!admin || !actividad) return NextResponse.json({ error: 'No se reconoce esa clase.' }, { status: 400 });
+      // Con alguien que se opuso o limitó (o sin poder comprobarlo) no sale nada hacia la IA: se redacta aquí.
+      const sin = await leerSinMarketing(admin, sesion.studioId).catch(() => null);
+      if (!sin || sin.size > 0) return NextResponse.json({ asunto: '', mensaje: textoClaseLlena(actividad) });
+      entrada = actividad;
+    } else {
       const socioId = (body as { socioId?: unknown }).socioId;
       const admin = getSupabaseAdmin();
       const ligados = admin && typeof socioId === 'string' && (await puedePerfilarse(sesion.studioId, socioId))
