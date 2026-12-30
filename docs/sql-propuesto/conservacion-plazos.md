@@ -23,8 +23,12 @@ Un acuse automático o un envío al tercero no cierran.
 - Factura y recibo cobrado (también reembolsado entero), y sus rectificativas: fiscal, lo leen los roles fiscales.
   La API pública y la exportación de la clienta no los entregan; los totales del asistente los suman sin nombre.
 - Consentimientos, aceptaciones, firmas y mandatos sin uso: bloqueados; solo acceso excepcional auditado.
+- Recibo anulado sin factura: bloqueado. Venta de la Caja pagada: fiscal; anulada: bloqueada; la que espera pago no se toca.
 - Lo que llega **después** de segregar se trata igual al escribirse (disparadores). Un cobro que vuelve a quedar por
   cobrar se suelta, con su factura y los mandatos.
+- Un fallo al segregar **nunca deshace ni detiene un cobro**: queda como incidencia, el dato sigue visible hasta
+  repararlo (equipo de Tentare, «Segregar ahora», o el propio cierre, que vuelve a segregar).
+- Un bloqueo puesto por error se puede **retirar para siempre** (pide la propietaria, aprueba otra persona).
 - Una corrección abre el bloqueo hasta que caduca la autorización (7 días) y vuelve solo.
 
 ## Terceros
@@ -36,7 +40,7 @@ en `revisar_el`, la propone la propietaria y la aprueba otra persona del equipo 
 |---|---|
 | `sin_respuesta` | cerrar con ese pendiente; lo verificable en Stripe se sigue comprobando |
 | `no_verificable` | igual |
-| `sin_acceso_a_cuenta` | además, tolerar que una cuenta que ya no nos da acceso no conteste por un pago. Un cliente vivo en una cuenta accesible sigue impidiendo el cierre |
+| `sin_acceso_a_cuenta` | además, tolerar que un pago no se pueda mirar: cuenta sin acceso, o cobrado en una cuenta que ya no consta. Un cliente vivo en una cuenta accesible sigue impidiendo el cierre |
 
 Una excepción no es una supresión: queda anotada como tal.
 

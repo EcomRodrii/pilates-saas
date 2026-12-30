@@ -306,7 +306,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     tabla('suscripciones', 'id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, bolsas'),
     sinBloqueadas('recibos', 'id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, metodo_cobro, importe_devuelto, terminos_aceptados_en'),
     tabla('pagos_historicos', 'id, fecha, concepto, importe, medio_pago'),
-    tabla('ventas_pos', 'id, numero, items, subtotal, descuento, total, metodo_pago, estado, realizada_en, devuelta_en, importe_devuelto, anulada_en'),
+    sinBloqueadas('ventas_pos', 'id, numero, items, subtotal, descuento, total, metodo_pago, estado, realizada_en, devuelta_en, importe_devuelto, anulada_en'),
     tabla('devoluciones', 'id, recibo_id, importe_cobrado, importe_devuelto, estado, detectada_en, resuelta_en'),
     tabla('penalizaciones', 'id, reserva_id, tipo, importe, estado, detectada_en, procesada_en'),
     // El IBAN va cifrado (2-oct-2026): sale enmascarado desde sus 4 últimos dígitos.

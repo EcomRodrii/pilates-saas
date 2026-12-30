@@ -72,7 +72,7 @@ export async function listar<T>(
 
 /** Recibos y facturas retenidos tras una supresión no salen por la API (una clave no tiene rol fiscal). */
 async function sinRetenidas(admin: SupabaseClient, studioId: string, tabla: string, filas: Record<string, unknown>[]) {
-  if (tabla !== 'recibos' && tabla !== 'facturas') return filas;
+  if (tabla !== 'recibos' && tabla !== 'facturas' && tabla !== 'ventas_pos') return filas;
   return filtrarConservacion(admin, studioId, tabla, filas as (Record<string, unknown> & { id: string })[], null);
 }
 

@@ -41,6 +41,11 @@ test('excepción por falta de acceso: se pregunta igual, y solo perdona la cuent
   });
   assert.equal(await stripeSigueBorrado(mixto, true), false);
   assert.equal(await stripeSigueBorrado(deps({ clienteDelPago: async () => { throw new Error('red'); } }), true), false);
+  // Cobrado en una cuenta que ya no consta (ninguna guardada, o anterior a la anterior): solo con la excepción.
+  for (const c of [{ cuentas: async () => [] }, { clienteDelPago: async () => { throw noExiste; } }] as Partial<DepsVerificacion>[]) {
+    assert.equal(await stripeSigueBorrado(deps(c)), false);
+    assert.equal(await stripeSigueBorrado(deps(c), true), true);
+  }
 });
 
 const IDS = { customer: 'cus_1', subscription: 'sub_1' };

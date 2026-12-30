@@ -83,13 +83,15 @@ export async function accionConservacion(
       return rpc(admin, 'accesos_bloqueados', base);
     case 'pedir-acceso': {
       const filas = Array.isArray(cuerpo.filas) ? cuerpo.filas.map(txt).filter(Boolean) : [];
-      const correccion = cuerpo.tipo === 'correccion';
+      // Corregir (temporal) y retirar (definitivo) son sobre un bloqueo erróneo: sin finalidad legal.
+      const tipo = cuerpo.tipo === 'correccion' || cuerpo.tipo === 'retirada' ? cuerpo.tipo : 'consulta';
+      const correccion = tipo !== 'consulta';
       const finalidad = txt(cuerpo.finalidad);
       const organismo = txt(cuerpo.organismo);
       const tabla = txt(cuerpo.tabla);
       const expediente = txt(cuerpo.expediente);
       if (!tabla || !expediente || !filas.length || (!correccion && (!finalidad || !FINALIDADES.includes(finalidad) || !organismo))) return faltan;
-      return rpc(admin, 'solicitar_acceso_bloqueado', { ...base, p_tipo: correccion ? 'correccion' : 'consulta',
+      return rpc(admin, 'solicitar_acceso_bloqueado', { ...base, p_tipo: tipo,
         p_finalidad: correccion ? null : finalidad, p_organismo: correccion ? null : organismo, p_expediente: expediente, p_tabla: tabla, p_filas: filas });
     }
     case 'usar-acceso': {
@@ -124,6 +126,8 @@ export async function accionInterna(
   switch (cuerpo.accion) {
     case 'listar':
       return rpc(admin, 'panel_conservacion_interno', {});
+    case 'reparar':
+      return rpc(admin, 'conservacion_reparar_incidencias', { p_actor: interno.userId });
     case 'aprobar-acceso': {
       const autorizacion = txt(cuerpo.autorizacionId);
       const version = txt(cuerpo.version);

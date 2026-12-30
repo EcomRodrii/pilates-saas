@@ -118,7 +118,7 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       // Lo que llega después de segregar se trata igual; y si vuelve a quedar por cobrar, se suelta.
       const bloqueado = async (tabla: string, fila: string) =>
         (await tx`select clase from public.conservacion_bloqueos where tabla = ${tabla} and fila_id = ${fila}
-                     and not suelto and (abierto_hasta is null or abierto_hasta <= now())`)[0]?.clase ?? null;
+                     and anulado_en is null and not suelto and (abierto_hasta is null or abierto_hasta <= now())`)[0]?.clase ?? null;
       const [nuevoCobro, nuevaFactura] = [`rec-n-${sello}`, `fac-n-${sello}`];
       await tx`insert into public.recibos (id, studio_id, socio_id, concepto, importe, estado, fecha_vencimiento)
                values (${nuevoCobro}, ${a.studioId}, ${socio}, 'Posterior', 10, 'PENDIENTE', '2026-02-01')`;
@@ -148,8 +148,65 @@ test('apagada no segrega; fiscal para sus roles, bloqueado para nadie; el cierre
       await tx`update public.recibos set estado = 'DEVUELTO', importe_devuelto = 10 where id = ${nuevoCobro}`;
       assert.equal(await bloqueado('recibos', nuevoCobro), 'fiscal');
 
+      // Anulado sin factura: bloqueado. Venta pagada de la Caja: fiscal; la que espera pago, no se toca.
+      const anulado = `rec-a-${sello}`;
+      await tx`insert into public.recibos (id, studio_id, socio_id, concepto, importe, estado, fecha_vencimiento, anulado_en)
+               values (${anulado}, ${a.studioId}, ${socio}, 'Anulado', 5, 'ANULADO', '2026-02-01', now())`;
+      assert.equal(await bloqueado('recibos', anulado), 'bloqueado');
+      const [venta, enCurso] = [`ven-${sello}`, `ven-p-${sello}`];
+      for (const [id, estado] of [[venta, 'PAGADA'], [enCurso, 'PENDIENTE_PAGO']]) {
+        await tx`insert into public.ventas_pos (id, studio_id, socio_id, subtotal, total, metodo_pago, estado, pago_estado)
+                 values (${id}, ${a.studioId}, ${socio}, 5, 5, 'EFECTIVO', ${estado}, ${estado === 'PAGADA' ? 'PAGADO' : 'PENDIENTE'})`;
+      }
+      assert.equal(await bloqueado('ventas_pos', venta), 'fiscal');
+      assert.equal(await bloqueado('ventas_pos', enCurso), null);
+
+      // Un fallo al segregar no deshace el cobro: queda anotado y se repara.
+      const roto = `rec-f-${sello}`;
+      await tx.savepoint(async (s) => {
+        await s.unsafe(`create or replace function public.conservacion_bloquear_de(p_studio_id text, p_socio_id text, p_roles text[], p_actor uuid)
+          returns integer language plpgsql security definer set search_path = '' as $f$ begin raise exception 'roto'; end $f$`);
+        await s`insert into public.recibos (id, studio_id, socio_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro)
+                values (${roto}, ${a.studioId}, ${socio}, 'Con fallo', 5, 'COBRADO', '2026-02-01', '2026-02-01')`;
+        assert.equal((await s`select 1 from public.recibos where id = ${roto}`).length, 1, 'el cobro queda');
+        assert.equal((await s`select 1 from public.conservacion_incidencias where studio_id = ${a.studioId} and resuelta_en is null`).length, 1);
+        throw DESHACER;
+      }).catch((e) => { if (e !== DESHACER) throw e; });
+
+      // Falla justo al soltar un cobro devuelto: queda la incidencia y la reparación lo suelta.
+      await tx`update public.recibos set importe_devuelto = 0, estado = 'COBRADO' where id = ${nuevoCobro}`;
+      await tx.savepoint(async (s) => {
+        await s.unsafe(`alter function public.conservacion_bloquear_de(text, text, text[], uuid) rename to conservacion_bloquear_ok`);
+        await s`update public.recibos set estado = 'DEVUELTO' where id = ${nuevoCobro}`;
+        assert.equal((await s`select 1 from public.conservacion_incidencias where studio_id = ${a.studioId} and resuelta_en is null`).length, 1);
+        await s.unsafe(`alter function public.conservacion_bloquear_ok(text, text, text[], uuid) rename to conservacion_bloquear_de`);
+        await s`select public.conservacion_reparar_incidencias(${t1}::uuid)`;
+        assert.equal((await s`select 1 from public.conservacion_bloqueos where fila_id = ${nuevoCobro} and suelto`).length, 1);
+        assert.equal((await s`select 1 from public.conservacion_incidencias where studio_id = ${a.studioId} and resuelta_en is null`).length, 0);
+        throw DESHACER;
+      }).catch((e) => { if (e !== DESHACER) throw e; });
+
+      // Bloqueo puesto por error: se retira con dos personas y no vuelve, ni al repetir la segregación.
+      const [{ id: retirada }] = await tx`select public.solicitar_acceso_bloqueado(${a.studioId}, ${a.authUserId}::uuid, 'retirada',
+        null, null, 'EXP/RET-1', 'recibos', ${[anulado]}) as id`;
+      await aprobarAcceso(tx, retirada, t1);
+      await tx`select public.usar_acceso_bloqueado(${a.studioId}, ${retirada}, ${anulado}, ${a.authUserId}::uuid)`;
+      await tx`select public.conservacion_bloquear_de(${a.studioId}, ${socio}, array['PROPIETARIO'], null)`;
+      assert.equal(await bloqueado('recibos', anulado), null);
+      const veLaPropietaria = async () => {
+        let ve = false;
+        await tx.savepoint(async (s) => {
+          await s`select set_config('request.jwt.claims', ${JSON.stringify({ sub: a.authUserId, role: 'authenticated', aal: 'aal1' })}, true)`;
+          await s.unsafe('set local role authenticated');
+          ve = (await s`select 1 from public.recibos where id = ${anulado}`).length === 1;
+          throw DESHACER;
+        }).catch((e) => { if (e !== DESHACER) throw e; });
+        return ve;
+      };
+      assert.equal(await veLaPropietaria(), true, 'retirado: se vuelve a ver');
+
       const rastro = await tx`select accion from public.conservacion_accesos where studio_id = ${a.studioId}`;
-      assert.deepEqual(rastro.map((r) => r.accion).sort(), ['consulta', 'levantamiento']);
+      assert.deepEqual(rastro.map((r) => r.accion).sort(), ['consulta', 'levantamiento', 'retirada']);
 
       // Cierre B2C por llamada directa: sin justificación o con otro rol, no; con todo, sí.
       const final = (actor: string, nota: string | null) => (x: typeof tx) => x`select public.registrar_cierre_solicitud(
