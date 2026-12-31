@@ -647,7 +647,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
                 : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
           </p>
-          {!form.activo && (
+          {!form.activo && !retira && (
             <>
               <div className="mt-3 flex items-center justify-between gap-3">
                 <span id={`${uid}-interna-tx`} onClick={() => set('ventaInterna', !form.ventaInterna)} className="cursor-pointer select-none text-[13px] font-medium text-foreground">Asignable desde el panel</span>

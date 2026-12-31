@@ -130,12 +130,17 @@ test('panel: con la función apagada, un bono no ofrece repartir por actividad',
 });
 
 test('panel: con la venta cerrada, un bono publicado no se convierte en combinado, ni se guarda oculto', async ({ page }) => {
+  // Las dos vías por las que se guarda una tarifa: la tabla y, si cambia qué cubre, la función de la base.
   const escrituras: string[] = [];
   await page.setViewportSize({ width: 1280, height: 900 });
   await montar(page);
   await panelActual(page);
   await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, bonos_combinados_activo: true }));
   await page.route('**/rest/v1/tipos_clase**', (r) => json(r, TIPOS));
+  await page.route('**/rest/v1/rpc/guardar_tarifa**', (r) => {
+    escrituras.push('guardar_tarifa');
+    return json(r, null);
+  });
   await page.route('**/rest/v1/planes_tarifa**', (r) => {
     if (r.request().method() !== 'GET') escrituras.push(r.request().method());
     return json(r, [{ id: 'p-1', studio_id: STUDIO_ID, nombre: 'Bono publicado', precio: 40, tipo: 'BONO', sesiones: 4, validez_dias: 30, activo: true }]);
@@ -157,7 +162,7 @@ test('panel: con la venta cerrada, un bono publicado no se convierte en combinad
   await expect(vender).toBeDisabled();
 
   await d.getByRole('button', { name: /^Guardar/ }).last().click();
-  await expect(d).toContainText('No se ha guardado:');
+  await expect(d).toContainText('No se ha guardado: Esta tarifa hoy se puede vender');
   await expect(d).toBeVisible();
   expect(escrituras).toEqual([]);
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/conversion-bloqueada.png`, fullPage: true, animations: 'disabled' });

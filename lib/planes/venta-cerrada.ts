@@ -33,7 +33,7 @@ export function retiraDeLaVenta(t: Tarifa, abierta: boolean | null | undefined, 
   return ventaCerrada(t, abierta) && !ventaCerrada(antes, abierta);
 }
 
-export const AVISO_RETIRA_DE_LA_VENTA = 'Esta tarifa hoy se puede vender y la venta de bonos combinados está cerrada: al convertirla dejaría de venderse. Crea un bono combinado nuevo o, si quieres retirar esta, primero quítala de la venta y guarda.';
+export const AVISO_RETIRA_DE_LA_VENTA = 'Esta tarifa hoy se puede vender y la venta de bonos combinados está cerrada: al convertirla dejaría de venderse. Crea un bono combinado nuevo. Si además quieres retirar esta, déjala como estaba, quítala de la venta y guarda.';
 
 export type EstadoDeVenta = 'A_LA_VENTA' | 'VENTA_CERRADA' | 'RETIRADA' | 'BORRADOR';
 
