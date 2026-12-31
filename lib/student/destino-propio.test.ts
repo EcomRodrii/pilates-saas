@@ -14,3 +14,20 @@ test('tras entrar se vuelve al enlace del chat o a algo del estudio, y a nada m�
   assert.equal(destinoTrasDosPasos(enlace, 'casa'), enlace);
   assert.equal(destinoTrasDosPasos('/whatsapp/pagar/x', 'casa'), '/portal/casa');
 });
+
+test('con segmentos ../ no se sale del estudio', () => {
+  for (const malo of [
+    '/portal/casa/../otra/bonos', '/portal/casa/../../admin', '/portal/casa/%2e%2e/otra', '/portal/casa/.%2E/otra',
+    '/portal/casa/..\\otra', '/portal/casa/.\t./otra', '/portal/casa/x/../bonos', '/portal/casa-otra/bonos', '//mal.example/portal/casa/',
+  ]) {
+    assert.equal(destinoPropio(malo, '/portal/casa'), '/portal/casa', JSON.stringify(malo));
+    assert.doesNotMatch(destinoTrasDosPasos(malo, 'casa'), /otra|admin|mal\.example/, JSON.stringify(malo));
+  }
+  assert.equal(destinoPropio('/portal/casa/reservar?fecha=2027-01-04#tarde', '/portal/casa'), '/portal/casa/reservar?fecha=2027-01-04#tarde');
+});
+
+test('el rodeo del código (correo o app) conserva el enlace del chat', () => {
+  // login guarda el destino → verificar; con dos pasos se va a `dos-pasos?next=verificar` y al volver lee el guardado.
+  assert.equal(destinoTrasDosPasos('/portal/casa/acceso/verificar?via=codigo', 'casa'), '/portal/casa/acceso/verificar?via=codigo');
+  assert.equal(destinoPropio(enlace, '/portal/casa'), enlace);
+});
