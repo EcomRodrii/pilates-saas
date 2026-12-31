@@ -111,7 +111,7 @@ jobs:
             exit 1
           fi
 
-      # Con `npm run typecheck` (8 GB de heap), no con `npx tsc`: una revisión completa ocupa unos 4,2 GB y la memoria por
+      # Con `npm run typecheck` (8 GB de heap), no con `npx tsc`: una revisión completa ocupa unos 4,1 GiB y el límite por
       # defecto de Node ronda los 4. La caché lo tapa hasta que cambia un fichero muy importado, como `lib/db-types.ts`.
       # `--extendedDiagnostics` deja escrita la memoria usada («Memory used»), para ver venir el siguiente límite.
       - name: Typecheck
