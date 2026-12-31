@@ -260,7 +260,12 @@ export async function POST(req: NextRequest) {
         if (!cfg) return NextResponse.json({ ok: false }, { status: 503 });
         const wa = whatsappDelEstudio(cfg);
         // Con el móvil en uso y sin el menú (que respeta lo que contesta el estudio), el bot no habla encima.
-        const hayMenu = !!wa && await menuDisponible(admin, wa, studioId);
+        // Sin poder leer el plan, 503 antes de reclamar nada: Meta repite la entrega.
+        const hayMenu = !!wa && await menuDisponible(admin, wa, studioId).catch((e: unknown) => {
+          Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'plan' } });
+          return null;
+        });
+        if (hayMenu === null) return NextResponse.json({ ok: false }, { status: 503 });
         if (wa?.chatReservas && (!wa.enElMovil || hayMenu)) {
           const baseUrl = req.nextUrl.origin;
           for (const mensaje of mensajes) {
@@ -276,7 +281,7 @@ export async function POST(req: NextRequest) {
               // Vale para los dos chats (con menú y el anterior). Con el interruptor apagado no toca las tablas nuevas.
               if (contacto && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)
                 && !(await puedeContestar(admin, studioId, refsDeBusqueda(contacto), phoneNumberId, wa.topeServicio,
-                  () => avisarCupoAgotado(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, contacto.destino, baseUrl)))) {
+                  mensaje.type === 'text' && esBaja(mensaje.text?.body) ? undefined : () => avisarCupoAgotado(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, contacto.destino, baseUrl)))) {
                 await marcarWebhookProcesado(admin, clave);
                 return;
               }

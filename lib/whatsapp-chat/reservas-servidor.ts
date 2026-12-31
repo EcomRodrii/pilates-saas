@@ -55,10 +55,11 @@ export function reservasWhatsappActivas(config: { reservasMenu: boolean }, studi
   return config.reservasMenu && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId);
 }
 
-/** Lo anterior y además que el plan del estudio lo incluya. Sin poder leer el plan, no. */
+/** Lo anterior y además que el plan del estudio lo incluya. Sin poder leer el plan, lanza: «no lo sé» no es «sin plan». */
 export async function menuDisponible(admin: SupabaseClient, config: { reservasMenu: boolean }, studioId: string): Promise<boolean> {
   if (!reservasWhatsappActivas(config, studioId)) return false;
-  const { data } = await admin.from('studios').select(COLUMNAS_PLAN).eq('id', studioId).maybeSingle();
+  const { data, error } = await admin.from('studios').select(COLUMNAS_PLAN).eq('id', studioId).maybeSingle();
+  if (error) throw new Error(`whatsapp: plan del estudio: ${error.message}`);
   return tieneFeature(planDeFila(data), 'chatWhatsapp');
 }
 
