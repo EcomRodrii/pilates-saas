@@ -72,7 +72,7 @@ export const EQUIPO = [
   { id: 'ins-ana', studio_id: STUDIO_ID, nombre: 'Ana Peña', activo: true, rol: 'RECEPCION', color: '#8B7355', auth_user_id: 'auth-ana' },
 ];
 
-const SOCIOS = [
+export const SOCIOS = [
   { id: 'soc-1', studio_id: STUDIO_ID, nombre: 'María', apellidos: 'García Fernández', email: 'maria@example.com', telefono: '600111222', activo: true, fecha_alta: '2026-01-10T09:00:00+00:00', lead_stage: 'ACTIVA', campos_extra: {}, tags: ['reformer'] },
   { id: 'soc-2', studio_id: STUDIO_ID, nombre: 'Laura', apellidos: 'Martín', email: 'laura@example.com', telefono: '600333444', activo: true, fecha_alta: '2026-03-02T09:00:00+00:00', lead_stage: 'ACTIVA', campos_extra: {}, tags: [] },
   { id: 'soc-3', studio_id: STUDIO_ID, nombre: 'Carmen', apellidos: 'Del Río Sánchez', email: 'carmen@example.com', telefono: '600555666', activo: true, fecha_alta: '2026-06-18T09:00:00+00:00', lead_stage: 'PRUEBA', campos_extra: {}, tags: ['nueva'] },
@@ -134,7 +134,7 @@ const RESERVAS = SESIONES.flatMap((s, i) =>
   })),
 );
 
-const RECIBOS = [
+export const RECIBOS = [
   { id: 'rec-1', studio_id: STUDIO_ID, socio_id: 'soc-1', suscripcion_id: 'sus-1', concepto: 'Bono 10 clases', importe: 130, estado: 'COBRADO', fecha_vencimiento: fecha(dia(-30)), fecha_cobro: fecha(dia(-30)), fecha_devolucion: null, intentos_reintento: 0, metodo_cobro: 'TARJETA' },
   { id: 'rec-2', studio_id: STUDIO_ID, socio_id: 'soc-2', suscripcion_id: 'sus-2', concepto: 'Mensual ilimitado — septiembre', importe: 89, estado: 'PENDIENTE', fecha_vencimiento: fecha(dia(-4)), fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 1, metodo_cobro: null },
   { id: 'rec-3', studio_id: STUDIO_ID, socio_id: 'soc-3', suscripcion_id: 'sus-3', concepto: 'Clase suelta', importe: 15, estado: 'COBRADO', fecha_vencimiento: fecha(dia(-2)), fecha_cobro: fecha(dia(-2)), fecha_devolucion: null, intentos_reintento: 0, metodo_cobro: 'EFECTIVO' },

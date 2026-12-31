@@ -20,7 +20,7 @@ test('conectado sin ninguna casilla marcada: credenciales sí, plantillas no', (
   assert.deepEqual(plantilla('hueco'), { nombre: 'hueco_disponible', idioma: 'es' });
   assert.deepEqual(w, {
     token: 'EAAx', phoneId: '109',
-    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null, reservasMenu: false, topeServicio: 1000,
+    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null, reservasMenu: false, topeServicio: 995,
   });
 });
 
@@ -57,9 +57,9 @@ test('el chat de reservas solo se enciende con la casilla marcada', () => {
   assert.equal(conf({ reservasMenu: 'true' })?.reservasMenu, false);
   assert.equal(conf({ chatReservas: 'true' })?.reservasMenu, false);
   assert.equal(conf({ chatReservas: 'true', reservasMenu: 'true' })?.reservasMenu, true);
-  assert.equal(conf({ topeServicio: '2500' })?.topeServicio, 2500);
+  assert.equal(conf({ topeServicio: '2500' })?.topeServicio, 995);
   assert.equal(conf({ topeServicio: '0' })?.topeServicio, 0);
-  assert.equal(conf({ topeServicio: 'mil' })?.topeServicio, 1000);
+  assert.equal(conf({ topeServicio: 'mil' })?.topeServicio, 995);
   assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'false' } })?.chatReservas, false);
   assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'true' } })?.chatReservas, true);
 });

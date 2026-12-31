@@ -13,6 +13,7 @@ import {
 import { tenantAutorizado, cuentaFirmante } from '@/lib/billing/webhook-tenant';
 import { guardarTarjetaDeSesion } from '@/lib/billing/guardar-tarjeta-de-sesion';
 import { guardarMetodoDeCompra } from '@/lib/billing/guardar-metodo-de-compra';
+import { socioIdVerificadoDeSesion } from '@/lib/billing/identidad-compra';
 import { resolverFalloDevolucion } from '@/lib/billing/registrar-devolucion';
 import { seguirCreditosAlRecibo } from '@/lib/billing/creditos-recibo-server';
 import { ORIGENES_CON_RECIBO, ORIGENES_POS, procesarChargeRefunded, procesarDisputeCreated, procesarDisputeClosed } from '@/lib/billing/procesar-reembolso';
@@ -574,12 +575,6 @@ async function procesarEvento(
     const reciboId = session.metadata?.reciboId;
     const socioId = session.metadata?.socioId;
     const studioId = session.metadata?.studioId;
-    // PAY-3 (auditoría 2026-09-16): en la rama de RECIBO, `socioId` sale de
-    // `recibo.socio_id` sin JWT (pagar por enlace nunca exige sesión) — solo
-    // cuenta como identidad demostrada del PAGADOR si checkout/route.ts marcó
-    // esto explícitamente (resolvió al MISMO socio_id del recibo). En la rama
-    // de PLAN, `socioId` ya viene verificado por JWT desde el propio checkout.
-    const pagadorVerificado = session.metadata?.pagadorVerificado === '1';
     // Compra de un PLAN desde el enlace público. Se escribía en el checkout y
     // aquí no se leía nunca: Stripe cobraba y no se entregaba nada.
     const planId = session.metadata?.planId;
@@ -1011,12 +1006,12 @@ async function procesarEvento(
         } else {
           const res = await guardarMetodoDeCompra(admin, stripe, {
             studioId, socioId: socioDestino, customerId: session.customer, stripeAccount: event.account,
-            paymentIntentId: session.payment_intent, exigirIdentidadDemostrada: true,
-            // PAY-3: en la rama de RECIBO, `socioId` solo cuenta como
-            // demostrado con la marca explícita del checkout; en la de PLAN
-            // (sin reciboId) ya viene verificado por JWT — sin cambios ahí.
-            socioIdVerificado: reciboId ? (pagadorVerificado ? socioId : null) : socioId,
+            paymentIntentId: session.payment_intent,
+            // PAY-3: `metadata.socioId` no dice quién paga. Ver identidad-compra.ts.
+            socioIdVerificado: socioIdVerificadoDeSesion(session.metadata),
             fichaCreada: fichaCreadaEnLaEntrega,
+            // El Checkout alojado crea un cliente por compra.
+            clienteDeEstaCompra: true,
           });
           if (!res.ok) {
             // ⚠️ Sin `return`. Se creyó que un 5xx hacía reintentar a Stripe, y no:
@@ -1369,8 +1364,10 @@ async function procesarEvento(
       if (typeof pi.customer === 'string') {
         const res = await guardarMetodoDeCompra(admin, stripe, {
           studioId, socioId: entrega.socioId, customerId: pi.customer, stripeAccount: event.account,
-          paymentIntent: pi, exigirIdentidadDemostrada: true,
+          paymentIntent: pi,
           socioIdVerificado: pi.metadata.socioId, fichaCreada: entrega.fichaCreada,
+          // Con `socioId`, el cobro embebido pudo reutilizar el cliente de la ficha (y los que crea ya van marcados).
+          clienteDeEstaCompra: !pi.metadata.socioId,
         });
         if (!res.ok) {
           // ⚠️ Sin `return`. Se creyó que un 5xx hacía reintentar a Stripe, y no:

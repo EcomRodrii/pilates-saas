@@ -285,7 +285,8 @@ test('supresión: se borran las filas de esa clienta y solo las suyas; un cierre
 test('la supresión del panel y la purga de un estudio vencido borran la constancia', async () => {
   const { readFileSync } = await import('node:fs');
   const lee = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
-  assert.equal(lee('../../app/api/socios/eliminar/route.ts').match(/await purgarConstanciaAnotando\(admin, sesion\.studioId, socioId,/g)?.length, 2);
+  assert.equal(lee('../../app/api/socios/eliminar/route.ts').match(/await borrarTerceros\(/g)?.length, 2);
+  assert.match(lee('../../app/api/socios/eliminar/route.ts'), /await purgarConstanciaAnotando\(admin, studioId, socioId,/);
   assert.match(lee('../retencion/avanzar-ciclo-estudios-vencidos.ts'), /await purgarEnviosDeSocias\([^\n]+\n\s+const hecho = await purgaEnBd\(admin, s\.id, true\)/);
 });
 

@@ -14,16 +14,21 @@ import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShieldAlert } from 'lucide-react';
-import { cerrarSolicitudDerechos, listarSolicitudesDerechos, type SolicitudConSocia } from '@/lib/socios/derechos-cliente';
+import { cerrarSolicitudDerechos, ejecutarSupresionSocia, listarSolicitudesDerechos, type SolicitudConSocia } from '@/lib/socios/derechos-cliente';
+import { useRol, puedeBorrarDatosClienta } from '@/lib/permisos';
 import { etiquetaTipoSolicitud, textoPlazo } from '@/lib/socios/solicitudes-derechos';
 
 export function SolicitudesDerechosPendientes() {
+  const borraDatos = puedeBorrarDatosClienta(useRol());
   const [solicitudes, setSolicitudes] = useState<SolicitudConSocia[] | null>(null);
   const movil = usePanelMovil();
   const [error, setError] = useState(false);
   const [ahoraMs, setAhoraMs] = useState(0);
   const [cerrando, setCerrando] = useState<string | null>(null);
   const [errorCierre, setErrorCierre] = useState<string | null>(null);
+
+  // La solicitud de una clienta ya borrada que no se puede cerrar sin más: qué falta y, si procede, constancia.
+  const [revision, setRevision] = useState<{ id: string; porRevisar: string[] | null; admite: boolean; nota: string } | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await listarSolicitudesDerechos();
@@ -43,7 +48,37 @@ export function SolicitudesDerechosPendientes() {
     setErrorCierre(null);
     const r = await cerrarSolicitudDerechos(s.id, 'resolver');
     setCerrando(null);
+    if (!r.ok) {
+      setErrorCierre(r.error);
+      setRevision({ id: s.id, porRevisar: null, admite: !!r.admiteConstancia, nota: '' });
+      return;
+    }
+    await cargar();
+  }
+
+  async function volverAComprobar(s: SolicitudConSocia) {
+    if (cerrando || !revision) return;
+    setCerrando(s.id);
+    setErrorCierre(null);
+    const r = await ejecutarSupresionSocia(s.socioId);
+    setCerrando(null);
     if (!r.ok) { setErrorCierre(r.error); return; }
+    if (!r.aviso) { setRevision(null); await marcarResuelta(s); return; }
+    // Tras la pasada nueva puede que ya admita constancia: lo dice el servidor al intentar cerrarla.
+    const c = await cerrarSolicitudDerechos(s.id, 'resolver');
+    if (c.ok) { setRevision(null); await cargar(); return; }
+    setErrorCierre(r.aviso);
+    setRevision({ ...revision, porRevisar: r.porRevisar ?? [], admite: !!c.admiteConstancia });
+  }
+
+  async function cerrarConConstancia() {
+    if (cerrando || !revision) return;
+    setCerrando(revision.id);
+    setErrorCierre(null);
+    const r = await cerrarSolicitudDerechos(revision.id, 'resolver', revision.nota, true);
+    setCerrando(null);
+    if (!r.ok) { setErrorCierre(r.error); return; }
+    setRevision(null);
     await cargar();
   }
 
@@ -101,6 +136,31 @@ export function SolicitudesDerechosPendientes() {
               <Link href={`/clientas/${s.socioId}`} className="px-3 py-1.5 rounded-lg text-[12px] font-semibold border border-border hover:bg-muted">
                 Atender en su ficha
               </Link>
+            )}
+            {revision?.id === s.id && (
+              <div className="w-full space-y-2 border-t border-border pt-2 text-[12px] text-muted-foreground">
+                <p>{borraDatos
+                  ? 'Revisa en Stripe lo que quede (Clientes y Pagos), borra allí lo que sea suyo y vuelve a comprobar.'
+                  : 'Esto lo tiene que terminar la propietaria del estudio.'}</p>
+                {revision.porRevisar && <ul className="list-disc pl-4">{revision.porRevisar.map((t) => <li key={t}>{t}</li>)}</ul>}
+                {borraDatos && (
+                  <button onClick={() => void volverAComprobar(s)} disabled={cerrando !== null}
+                    className="px-3 py-1.5 rounded-lg font-semibold border border-border hover:bg-muted disabled:opacity-50">
+                    Volver a comprobar
+                  </button>
+                )}
+                {revision.admite && (
+                  <>
+                    <textarea value={revision.nota} onChange={(e) => setRevision({ ...revision, nota: e.target.value })}
+                      aria-label="Qué has comprobado y qué no" placeholder="Qué has comprobado y qué no se ha podido comprobar"
+                      rows={3} maxLength={400} className="w-full rounded-lg border border-border bg-card p-2 text-foreground" />
+                    <button onClick={() => void cerrarConConstancia()} disabled={cerrando !== null || revision.nota.trim().length < 30}
+                      className="px-3 py-1.5 rounded-lg font-semibold border border-border hover:bg-muted disabled:opacity-50">
+                      Cerrar dejando constancia
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </li>
         ))}

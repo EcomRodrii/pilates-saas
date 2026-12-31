@@ -1,3 +1,4 @@
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -21,6 +22,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const { id } = await params;
   try {
+    // Segregada tras una supresión: fuera de la lectura ordinaria, también con la clave de servicio.
+    if (!await conservacionPermite(admin, sesion.studioId, 'firmas_acuerdos', id, sesion.rol)) {
+      return NextResponse.json({ error: 'Firma no encontrada' }, { status: 404 });
+    }
     const consulta = (columnas: string) => admin.from('firmas_acuerdos').select(columnas)
       .eq('studio_id', sesion.studioId).eq('id', id).maybeSingle();
     let r = await consulta('id, socio_id, texto_hash, plantilla_id, firmado_en, trazo, origen');

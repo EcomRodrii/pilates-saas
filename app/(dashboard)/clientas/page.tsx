@@ -62,6 +62,8 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { PageHeader } from '@/components/ui/page-header';
 import { SolicitudesDerechosPendientes } from '@/components/socios/solicitudes-derechos-pendientes';
+import { ConservacionSupresiones } from '@/components/socios/conservacion-supresiones';
+import { ConservacionAccesos } from '@/components/socios/conservacion-accesos';
 import { listarConsultas, marcarAtendida, type ConsultaContacto, type ConsultasListadas } from '@/lib/contacto/consultas-cliente';
 import { useAuth } from '@/lib/auth-context';
 import { ConstructorSegmentos } from '@/components/segmentos/constructor-segmento';
@@ -2341,6 +2343,8 @@ export default function Socios() {
           <AvisoSinCorreo studioId={studio.id} n={sinCorreo.ids.size} onVer={() => { setFiltroEstado('TODAS'); setFiltroMas('sin_correo'); }} />
         )}
         {gestionaClientas && <SolicitudesDerechosPendientes />}
+        {gestionaClientas && <ConservacionSupresiones />}
+        {gestionaClientas && <ConservacionAccesos />}
 
         {vista === 'interesadas' ? interesadasYPruebas : sinNingunaNueva ? (
           <Vacio
@@ -2603,6 +2607,8 @@ export default function Socios() {
 
       {/* RGPD: solicitudes de las clientas desde su app, por plazo. Se atienden en la ficha. */}
       {gestionaClientas && <SolicitudesDerechosPendientes />}
+      {gestionaClientas && <ConservacionSupresiones />}
+      {gestionaClientas && <ConservacionAccesos />}
 
       {vista === 'interesadas' ? (
         interesadasYPruebas

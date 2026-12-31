@@ -1,3 +1,4 @@
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -56,9 +57,13 @@ export async function GET(req: NextRequest) {
   }
 
   const { data: fila } = await admin.from('facturas')
-    .select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto')
+    .select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, fecha_operacion, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto')
     .eq('recibo_id', venta.recibo_id).eq('studio_id', sesion.studioId)
     .maybeSingle();
+
+  if (fila && !await conservacionPermite(admin, sesion.studioId, 'facturas', fila.id as string, sesion.rol)) {
+    return NextResponse.json({ factura: null, motivo: 'Esa factura está reservada tras una supresión de datos.' });
+  }
 
   if (!fila) {
     // El sellado falla a veces (la AEAT, la red) y el recibo queda marcado
