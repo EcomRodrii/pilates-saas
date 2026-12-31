@@ -50,3 +50,16 @@ test('barrido de 12 h: el mismo paso y el mismo reparto', async () => {
   assert.deepEqual(pasos, ['list-studios-con-hora', 'reintentar-purgas-supresion']);
   assert.deepEqual(envios, [['fan-out-valoraciones-0', [{ name: 'valoraciones/studio.sweep', data: { studioId: 'st', nowISO: 'ahora' } }]]]);
 });
+
+test('con la cola, el barrido de 12 h también reintenta las purgas de supresión', async () => {
+  process.env.COLA_VALORACIONES = 'on';
+  const pasos: string[] = [];
+  const step = {
+    run: async (id: string) => { pasos.push(id); return { nowISO: 'ahora', estudios: 0 }; },
+    sendEvent: async () => {},
+  };
+  try {
+    await (valoracionesDispatcher as unknown as { fn: (c: { step: unknown }) => Promise<unknown> }).fn({ step });
+  } finally { delete process.env.COLA_VALORACIONES; }
+  assert.deepEqual(pasos, ['encolar-estudios', 'reintentar-purgas-supresion']);
+});

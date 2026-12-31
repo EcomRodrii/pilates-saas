@@ -177,6 +177,23 @@ test('Ficha de la clase: la única reserva cancelada se cuenta y queda en el his
 });
 
 for (const nuevo of [true, false]) {
+  // Con un solo apunte de una clase conocida, rotularlo sin el id de la reserva tumbaba la ficha entera.
+  test(`Ficha del cliente (panel ${nuevo ? 'nuevo' : 'de siempre'}): el historial rotula cada apunte y dice si fue por WhatsApp`, async ({ page }) => {
+    const errores = vigilarErrores(page);
+    await preparar(page, { nuevo });
+    await page.route('**/rest/v1/reservas_eventos**', (r) => json(r, [{
+      id: 1, reserva_id: 'res-wa-1', sesion_id: 'ses-1', socio_id: 'soc-2', ocurrido_en: '2026-09-02T09:00:00+00:00',
+      operacion: 'INSERT', actor_tipo: 'SISTEMA', actor_rol: null, origen: 'SERVIDOR',
+      antes: null, despues: { estado: 'CONFIRMADA' },
+    }]));
+    await ir(page, 'clientas/soc-2?pestana=reservas');
+    const historial = page.getByRole('region', { name: 'Historial de reservas y asistencia' });
+    await expect(historial).toContainText(/Mat.* · por WhatsApp .*Reserva creada/, { timeout: 30_000 });
+    expect(errores).toEqual([]);
+  });
+}
+
+for (const nuevo of [true, false]) {
   test(`Ficha del cliente (panel ${nuevo ? 'nuevo' : 'de siempre'}): una cuota repartida enseña lo que le queda de cada actividad`, async ({ page }) => {
     await preparar(page, { nuevo });
     await page.route('**/rest/v1/planes_tarifa**', (r) => json(r, [{

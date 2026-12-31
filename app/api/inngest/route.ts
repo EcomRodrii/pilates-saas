@@ -25,6 +25,7 @@ import {
   valoracionesDispatcher,
   procesarValoracionesEstudio,
 } from '@/lib/inngest/valoraciones';
+import { colaTick } from '@/lib/inngest/cola-tick';
 import {
   confirmacionRiesgoAskDispatcher,
   procesarConfirmacionAskEstudio,
@@ -60,6 +61,7 @@ export const { GET, POST, PUT } = serve({
     escalarSustitucion,
     valoracionesDispatcher,
     procesarValoracionesEstudio,
+    colaTick,
     confirmacionRiesgoAskDispatcher,
     procesarConfirmacionAskEstudio,
     confirmacionRiesgoCorteDispatcher,

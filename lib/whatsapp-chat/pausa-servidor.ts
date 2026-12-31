@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { PAUSA_HASTA_REANUDAR, refsDeEco, type EcoMensaje } from './pausa.ts';
-import { estadoContador } from './contador.ts';
+import { CUPO_META, estadoContador } from './contador.ts';
 import { entregadosDelMes } from './contador-servidor.ts';
 
 const TABLA = 'whatsapp_conversaciones';
@@ -41,14 +41,19 @@ export async function pausarPorEcos(admin: SupabaseClient, studioId: string, eco
 /**
  * La puerta de toda respuesta AUTOMÁTICA: no se contesta en un chat que atiende una persona ni con el cupo del mes gastado
  * (ahí el chat pasa a una persona y sale en el panel). Ante cualquier duda, silencio. Nunca lanza.
+ * `alAgotarse`: una despedida al pasar el chat a una persona por el cupo, solo mientras Meta aún regale mensajes.
  */
 export async function puedeContestar(
   admin: SupabaseClient, studioId: string, refs: string[], numeroId: string, tope: number,
+  alAgotarse?: () => Promise<void>,
 ): Promise<boolean> {
   try {
     if (await enPausa(admin, studioId, refs)) return false;
-    if (!estadoContador(await entregadosDelMes(admin, studioId, numeroId), tope).agotado) return true;
+    const usados = await entregadosDelMes(admin, studioId, numeroId);
+    if (!estadoContador(usados, tope).agotado) return true;
     await pausar(admin, studioId, refs);
+    // Con tope 0 el estudio no quiere respuestas automáticas: tampoco esta.
+    if (tope > 0 && usados < CUPO_META) await alAgotarse?.();
   } catch (e) {
     Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'puede-contestar' } });
   }

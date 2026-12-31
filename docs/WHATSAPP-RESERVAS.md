@@ -9,9 +9,9 @@ Se activa solo con **las dos** condiciones:
 Con el estudio sin autorizar no se consulta ninguna tabla ni función de esta capa desde el webhook de estados ni desde las conversaciones en espera (la lectura contesta una lista vacía; reanudar, 409). Autorizado, los fallos sí avisan.
 Orden para encender: autorizar la migración, aplicarla, comprobarla y solo entonces poner la variable. Al apagar, un envío INCIERTO de las últimas 24 h puede quedarse sin conciliar (no se reenvía).
 
-Opcional por estudio: `topeServicio` (mensajes de servicio entregados al mes por número; 1000 si está vacío).
+Opcional por estudio: `topeServicio` (mensajes de servicio entregados al mes por número; 995 como máximo y por defecto, se puede bajar). Reservar por WhatsApp solo va con los planes Estudio y Cadena.
 
-**Cuándo calla el bot.** En un chat concreto: si la persona pide hablar con el estudio, o si el estudio le contesta desde la app WhatsApp Business (`smb_message_echoes`). No se reanuda solo: hay que darle a «Reanudar» en el panel. En todos los chats del número: al llegar al tope del mes (cada chat que escriba pasa a esa lista). Si no se puede leer la pausa o el recuento, no se contesta. **Excepción:** el aviso del resultado de un pago se envía siempre, porque es dinero de la persona.
+**Cuándo calla el bot.** En un chat concreto: si la persona pide hablar con el estudio, o si el estudio le contesta desde la app WhatsApp Business (`smb_message_echoes`). No se reanuda solo: hay que darle a «Reanudar» en el panel. En todos los chats del número: al llegar al tope del mes (cada chat que escriba pasa a esa lista y, mientras queden mensajes del cupo de Meta, recibe una vez el enlace a la app; con el cupo de serie son los últimos 5). Si no se puede leer la pausa o el recuento, no se contesta. **Excepción:** el aviso del resultado de un pago se envía siempre, porque es dinero de la persona.
 
 Límites conocidos: un eco que trae solo teléfono no casa con un mensaje que llega solo con BSUID (o al revés), pendiente de ver con una cuenta real; si falla la escritura de un entregado, ese mensaje solo cuenta si luego llega el aviso de leído; y las conversaciones pausadas no caducan, así que conservan el teléfono o BSUID hasta que se reanudan (o se suprime la ficha vinculada).
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { procesarValoracionesEstudio } from './valoraciones.ts';
+import { manejadorValoraciones, procesarValoracionesEstudio } from './valoraciones.ts';
 
 // Reanudación de `valoraciones-estudio` con un `step` falso que reproduce la memoización de Inngest:
 // los pasos sembrados NO se ejecutan (devuelven lo guardado); los demás solo se anotan. Sin base de datos,
@@ -86,4 +86,19 @@ test('una clase ya pedida y sin alumnas no genera pasos de envío ni de aviso', 
   const salida = await fn({ event: evento, step });
   assert.equal(pasos.filter(p => p.id.startsWith('valorar')).length, 0);
   assert.equal(salida.clasesPedidas, 0);
+});
+
+test('la cola interna ejecuta el mismo flujo: mismos pasos, mismo orden y mismo resultado', async () => {
+  const sembrados = () => ({
+    'clases-terminadas': [clase],
+    'pedir-c1': { pedida: true, lista: [alumna('s1'), alumna('s2')], ajustes, datos },
+    'valorar-inapp-c1': { creadas: 0, conAviso: [] },
+    'valoracion-email-activo-c1': true,
+    'valorar-c1-s1': true,
+  });
+  const viejo = stepConMemoria(sembrados()), nuevo = stepConMemoria(sembrados());
+  const salida = await fn({ event: evento, step: viejo.step });
+  const porCola = await manejadorValoraciones.ejecutar(evento.data, nuevo.step as never);
+  assert.deepEqual(nuevo.pasos, viejo.pasos);
+  assert.deepEqual(porCola, salida);
 });
