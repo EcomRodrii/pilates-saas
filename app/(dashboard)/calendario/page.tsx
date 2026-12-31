@@ -2036,7 +2036,7 @@ export default function Calendario() {
 
   // ── «Repetir este mes» (P1.7) ────────────────────────────────────────────────
   // Apagado salvo que el servidor diga que está disponible para este estudio
-  // (interruptor `CALENDARIO_REPETIR_MES` + migración aplicada). Mismo permiso
+  // (interruptor `CALENDARIO_REPETIR_MES`). Mismo permiso
   // que renovar una serie. El mes es el de lo que se está viendo.
   const [repetirOk, setRepetirOk] = useState(false);
   const [repetirAbierto, setRepetirAbierto] = useState<string | null>(null);
