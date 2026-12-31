@@ -123,8 +123,12 @@ test.describe('teléfono', () => {
       await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true })));
       await page.goto('/manager/mas');
       await page.getByRole('button', { name: 'Ocultar cifras' }).tap({ timeout: 60_000 });
-      // Cerrar sesión y borrar la cuenta, para cualquier rol: también quien no abre Configuración.
-      await expect(page.getByRole('link', { name: 'Este teléfono y tu cuenta' })).toHaveAttribute('href', '/configuracion?telefono=1');
+      // Cerrar sesión y borrar la cuenta, para cualquier rol: quien abre Configuración llega desde ella; quien no, desde aquí.
+      const telefono = page.getByRole('link', { name: 'Este teléfono y tu cuenta' });
+      if (rol === 'PROPIETARIO') {
+        await expect(telefono).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Vistas de Configuración' })).toHaveCount(0);
+      } else await expect(telefono).toHaveAttribute('href', '/configuracion?telefono=1');
       await expect(page.getByRole('button', { name: 'Mostrar cifras' })).toBeVisible();
       await retratar(page, `${CAPTURAS}/f4-despues-mas-${rol}-390.png`);
       expect(await page.evaluate(() => localStorage.getItem('panel-privacidad'))).toBe('1');

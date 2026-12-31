@@ -41,14 +41,16 @@ test('Founding Studio gratis incluye todo menos varias sedes, sin tope de client
   // Cadena, y todavía no existe, así que la web no la vende y «todo menos varias
   // sedes» sigue siendo verdad. El día que se venda, este test falla a propósito:
   // TODO_MENOS_SEDES tendrá que decir también lo de la app (propuesta al fundador).
-  const NO_INCLUYE = ['multiCentro', 'appPropia'];
+  // `chatWhatsapp` (reservar dentro de WhatsApp): solo Estudio y Cadena, y la web tampoco
+  // la vende todavía. Mismo aviso que `appPropia`: si se anuncia, TODO_MENOS_SEDES tiene que decirlo.
+  const NO_INCLUYE = ['multiCentro', 'appPropia', 'chatWhatsapp'];
   const { features, maxSocios } = ENTITLEMENTS_FOUNDING_GRATIS;
   for (const [nombre, tiene] of Object.entries(features)) {
     assert.equal(tiene, !NO_INCLUYE.includes(nombre), `${nombre} debería ser ${!NO_INCLUYE.includes(nombre)}`);
   }
   assert.equal(maxSocios, Infinity);
-  // Lo único que Estudio tiene de más es la app propia; el resto, los límites.
-  assert.deepEqual({ ...features, appPropia: true }, PLAN_ENTITLEMENTS.ESTUDIO.features);
+  // Lo único que Estudio tiene de más es la app propia y reservar por WhatsApp; el resto, los límites.
+  assert.deepEqual({ ...features, appPropia: true, chatWhatsapp: true }, PLAN_ENTITLEMENTS.ESTUDIO.features);
 });
 
 test('el límite de reservas de la web es el del producto', () => {

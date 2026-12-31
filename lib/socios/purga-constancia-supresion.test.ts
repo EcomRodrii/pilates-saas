@@ -54,8 +54,9 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
     if (fallaAnotar) return fallo();
     const cambio = JSON.parse(String(init.body));
     alGuardar?.(cambio.terceros_pendientes);
-    // El guardado es condicional: si la lista ya no es la leída, no toca ninguna fila.
-    const leida = url.searchParams.get('terceros_pendientes');
+    // El guardado es condicional: si la fila ya no es la versión leída, no toca ninguna. En el doble la versión
+    // es la propia lista.
+    const leida = url.searchParams.get('xmin');
     if (leida && leida !== `eq.${JSON.stringify(pendientes)}`) return responder([]);
     pendientes = cambio.terceros_pendientes;
     listas.push(pendientes);
@@ -65,7 +66,7 @@ globalThis.fetch = (async (entrada: unknown, init: RequestInit = {}) => {
   }
   if (tabla === 'supresiones') {
     if (fallaLeerAnotado) return fallo();
-    const leida = { ...fila, studio_id: ESTUDIO, socio_id: 'socia-1', terceros_pendientes: pendientes, ejecutada_en: ejecutadaEn };
+    const leida = { ...fila, studio_id: ESTUDIO, socio_id: 'socia-1', terceros_pendientes: pendientes, ejecutada_en: ejecutadaEn, xmin: JSON.stringify(pendientes) };
     const filtro = url.searchParams.get('terceros_pendientes')?.startsWith('cs.');
     const porMarca = url.searchParams.get('terceros_revisados_en') === 'is.null';
     const casa = porMarca

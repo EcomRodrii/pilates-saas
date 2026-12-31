@@ -52,14 +52,16 @@ async function montar(page: Page): Promise<Contadores> {
 
 /**
  * Abre la puerta, escribe el correo y pide el código hasta que salen las
- * casillas. Esta pantalla no da ninguna señal de estar ya montada (ver
- * student-acceso.spec.ts), y lo escrito antes se pierde: se reintenta.
+ * casillas. El campo solo se habilita tras hidratar; `fill` espera esa señal.
+ * Cada envío debe conservar la ruta de entrada, incluido su `?next=`.
  */
 async function pedirCodigo(page: Page, ruta: string) {
   await page.goto(`${base}${ruta}`, { waitUntil: 'domcontentloaded' });
+  const entrada = new URL(`${base}${ruta}`, page.url()).href;
   const codigo = page.getByTestId('codigo-correo');
   await expect(async () => {
     await page.getByLabel('Tu correo').fill('nueva@example.com');
+    await expect(page).toHaveURL(entrada);
     await page.getByRole('button', { name: 'Seguir', exact: true }).click();
     await expect(codigo).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 60_000 });

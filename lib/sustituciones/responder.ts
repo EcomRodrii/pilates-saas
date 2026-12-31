@@ -3,7 +3,7 @@ import { MENSAJE_CLASE_YA_EMPEZADA } from '@/lib/calendario-estado';
 import { ultimaRespuestaDe, type ContactoFila } from '@/lib/sustituciones/traza';
 import { confirmarSustituta } from '@/lib/sustituciones/confirmar';
 import { escalacionVigente, contactarDesde, alertarPropietaria, modoAutonomiaEfectivo } from '@/lib/sustituciones/contacto';
-import { inngest, EVENTS } from '@/lib/inngest/client';
+import { emitirSustitucionContactada } from '@/lib/inngest/sustituciones';
 import { refrescarCandidatosNetwork } from '@/lib/network/candidatos-sustitucion.ts';
 
 // «La cubro» / «No puedo» a una sustitución. Un solo núcleo para las dos puertas
@@ -144,10 +144,7 @@ async function rechazar(admin: SupabaseClient, p: RespuestaSustitucion, sesionId
       });
       if (avance.contactada) {
         // Nueva instancia de escalado para la siguiente candidata (igual que el worker).
-        await inngest.send({
-          name: EVENTS.SUSTITUCION_CONTACTADA,
-          data: { sustitucionId, studioId, instructorId: avance.instructorId, idx: avance.idx },
-        });
+        await emitirSustitucionContactada({ sustitucionId, studioId, instructorId: avance.instructorId, idx: avance.idx });
         const { data: sig } = await admin.from('instructores')
           .select('nombre').eq('id', avance.instructorId).eq('studio_id', studioId).maybeSingle();
         await avisarRechazo(sig?.nombre

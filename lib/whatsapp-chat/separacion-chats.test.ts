@@ -25,6 +25,7 @@ registerHooks({
 });
 
 let casillas: Record<string, string> = {};
+let plan = 'ESTUDIO';
 let tablas: string[] = [];
 let enviados: string[] = [];
 let POST: (req: never) => Promise<Response>;
@@ -44,13 +45,13 @@ before(async () => {
     const filas = (f: unknown[]) => json(uno ? f[0] ?? null : f);
     if (ruta.startsWith('rpc/')) return json(true);
     if (ruta === 'integraciones') return filas([{ studio_id: STUDIO, activo: true, config: { token: 'ficticio', phoneId: 'tel-1', ...casillas } }]);
-    if (ruta === 'studios') return filas([{ nombre: 'Estudio', slug: 'estudio' }]);
+    if (ruta === 'studios') return filas([{ nombre: 'Estudio', slug: 'estudio', plan, subscription_status: 'active' }]);
     return filas([]);
   }) as typeof fetch;
   NextRequestCtor = (await import('next/server.js')).NextRequest as never;
   ({ POST } = (await import('../../app/api/webhooks/whatsapp/route.ts')) as never);
 });
-beforeEach(() => { tablas = []; enviados = []; pendientes.length = 0; });
+beforeEach(() => { tablas = []; enviados = []; pendientes.length = 0; plan = 'ESTUDIO'; });
 after(() => {
   globalThis.fetch = fetchReal;
   for (const v of VARIABLES) if (previas[v] === undefined) delete process.env[v]; else process.env[v] = previas[v];
@@ -95,4 +96,11 @@ test('las tres condiciones: menú nuevo, que sin identidad confirmada no lee res
   const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`, 'w:res');
   assert.ok(r.nuevas.includes('whatsapp_vinculaciones'), 'pide confirmar antes: ' + r.nuevas.join(' '));
   assert.ok(!r.personales.includes('reservas') && !r.personales.includes('suscripciones'), r.personales.join(' '));
+});
+
+test('con un plan sin reservas por WhatsApp, chat de botones aunque esté todo encendido', async () => {
+  plan = 'BASE';
+  const r = await pide({ chatReservas: 'true', reservasMenu: 'true' }, `estudios:${STUDIO}`);
+  assert.deepEqual(r.personales, []);
+  assert.match(r.enviado, /portal\/estudio/);
 });

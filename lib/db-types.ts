@@ -330,6 +330,8 @@ export interface RowFacturas {
   venta_pos_id: string | null;
   // migr 20260910205055.
   concepto: string | null;
+  // migr 20261231090000.
+  fecha_operacion: string | null;
 }
 
 export interface RowInstructores {
@@ -1310,6 +1312,8 @@ export interface RowStudios {
   facturar_automatico_historial: any | null;
   // migr 20261229193000.
   factura_muestra_nombre_comercial: boolean | null;
+  // migr 20261231020000.
+  bonos_combinados_en_todos: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -5547,6 +5551,26 @@ export interface RowComprasInvitada {
   creado_en: string;
 }
 
+export interface RowColaTareas {
+  id: string;
+  tipo: string;
+  clave: string;
+  carga: any;
+  pasos: any;
+  estado: string;
+  intentos: number;
+  disponible_en: string;
+  reclamada_hasta: string | null;
+  ficha: string | null;
+  codigo_error: string | null;
+  creada_en: string;
+  minimizada_en: string | null;
+  caducada_en: string | null;
+  recuento: any | null;
+  retener_hasta: string | null;
+  retener_motivo: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6074,6 +6098,7 @@ export type FacturasInsert = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type FacturasUpdate = {
@@ -6104,6 +6129,7 @@ export type FacturasUpdate = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type InstructoresInsert = {
@@ -7173,6 +7199,7 @@ export type StudiosInsert = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7386,6 +7413,7 @@ export type StudiosUpdate = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -15316,6 +15344,46 @@ export type ComprasInvitadaUpdate = {
   creado_en?: string | null;
 }
 
+export type ColaTareasInsert = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
+export type ColaTareasUpdate = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17058,6 +17126,11 @@ export type Database = {
         Row: RowComprasInvitada;
         Insert: ComprasInvitadaInsert;
         Update: ComprasInvitadaUpdate;
+      };
+      cola_tareas: {
+        Row: RowColaTareas;
+        Insert: ColaTareasInsert;
+        Update: ColaTareasUpdate;
       };
     };
     Functions: {

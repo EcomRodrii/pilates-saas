@@ -123,6 +123,26 @@ export const PENDIENTES_DE_AUTORIZACION = [
       'whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas', 'whatsapp_servicio_entregados',
     ],
   },
+  {
+    nombre: 'bonos_combinados_editor_en_todos',
+    fichero: '20261231020000_bonos_combinados_editor_en_todos.sql',
+    sha256: '884b0ba06369789e2ef5dd0bd36da420455cb94d67afb690148d5834c3e73c1f',
+    pr: 3545,
+    motivo: 'enciende el editor de bonos combinados en todos los estudios, con la venta cerrada; aplicarla requiere autorización expresa y el código ya desplegado',
+    caduca: '2027-01-31',
+    // Solo añade una columna a `studios` y cambia valores por defecto: no crea tablas.
+    tablas: [],
+  },
+  {
+    nombre: 'no_retirar_al_combinar',
+    fichero: '20261231130000_no_retirar_al_combinar.sql',
+    sha256: '14d020efd881a5cb01c74c7879a7deb8d25f57d0ce8cfbdfe025f9af1f07154c',
+    pr: 3559,
+    motivo: 'freno en la base para que convertir en bono combinado no retire una tarifa con la venta cerrada; aplicarla requiere autorización expresa',
+    caduca: '2027-01-31',
+    // Solo un disparador y su función: no crea tablas.
+    tablas: [],
+  },
 ]
 
 // Quita los prefijos de versión. Repetido a propósito: algunos nombres del

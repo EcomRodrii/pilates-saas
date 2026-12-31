@@ -28,6 +28,7 @@ import { HojaAforo } from './HojaAforo';
 import { AnadirPersona } from './AnadirPersona';
 import { QuienLaDa } from './QuienLaDa';
 import { SinPlaza } from './SinPlaza';
+import { ReabrirClase } from '@/components/calendario/reabrir-clase';
 import { adelantar, EMPUJE } from './recorrido';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
@@ -197,6 +198,12 @@ export function ListaClase() {
         sub={equipo && data.instructora && !puedeMover ? `${sub} · ${data.instructora.nombre}` : sub}
       />
       <div className="gm-estado-clase"><EtiquetaEstado estado={tramo} /></div>
+      {/* Cancelada por un festivo ya retirado: se reabre aquí, clase a clase. El servidor decide quién puede. */}
+      {equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && (
+        <div className="gm-accion-clase">
+          <ReabrirClase key={sesionId} sesionId={sesionId} alReabrir={() => { void refrescar(); }} claseBoton="gm-boton-secundario" clasePrincipal="gm-boton" />
+        </div>
+      )}
       {puedeCompletar && (
         <button type="button" className="gm-boton gm-ancho" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
           Completar la cancelación

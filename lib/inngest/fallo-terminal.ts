@@ -16,10 +16,12 @@
 // No verificado contra un run real de Inngest (mismo tipo de límite que el
 // resto de este módulo en este entorno): la forma de `event.data` sale de la
 // documentación de Inngest, no de una ejecución observada, así que se lee de
-// forma defensiva y el evento entero se manda a Sentry en `extra` — si algún
-// campo cambiara de nombre, la alerta sigue llegando, solo con peor detalle.
+// forma defensiva. A Sentry va solo el código del fallo, no el evento: lleva el
+// evento original y, en ejecuciones anteriores al saneado, el mensaje de error.
+// El detalle de lo que falló lo manda `sanear-errores.ts` al producirse.
 import * as Sentry from '@sentry/nextjs';
 import { inngest } from '@/lib/inngest/client';
+import { codigoDeFallo } from './sanear-errores.ts';
 
 interface EventoFalloFuncion {
   function_id?: unknown;
@@ -32,12 +34,11 @@ export const alertarFalloTerminalInngest = inngest.createFunction(
   async ({ event }: { event: { data?: EventoFalloFuncion } }) => {
     const data = (event.data ?? {}) as EventoFalloFuncion;
     const functionId = typeof data.function_id === 'string' ? data.function_id : 'desconocida';
-    const error = data.error as { name?: unknown; message?: unknown } | undefined;
-    const mensajeError = typeof error?.message === 'string' ? error.message : 'sin mensaje';
+    const codigo = codigoDeFallo(data.error);
     Sentry.captureMessage(`[inngest] función agotó sus reintentos: ${functionId}`, {
       level: 'error',
       tags: { area: 'inngest', function_id: functionId },
-      extra: { runId: data.run_id, mensajeError, event },
+      extra: { runId: data.run_id, codigo },
     });
   },
 );

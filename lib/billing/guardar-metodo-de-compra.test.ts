@@ -65,7 +65,7 @@ const PI_EMBEBIDO_SIN_EXPANDIR = {
 
 const args = (over: Partial<Parameters<typeof guardarMetodoDeCompra>[2]> = {}) => ({
   studioId: 'studio-1', socioId: 'soc-1', customerId: 'cus-1', stripeAccount: 'acct_1',
-  exigirIdentidadDemostrada: false,
+  socioIdVerificado: 'soc-1',
   ...over,
 });
 
@@ -83,7 +83,7 @@ test('exige identidad demostrada y no lo está: no-op sin llamar a Stripe', asyn
   const { stripe } = fakeStripe();
   (stripe as { paymentIntents: { retrieve: () => void } }).paymentIntents.retrieve = () => { llamadoStripe = true; return Promise.resolve({}); };
   const r = await guardarMetodoDeCompra(admin, stripe, args({
-    exigirIdentidadDemostrada: true, socioIdVerificado: null, fichaCreada: false,
+    socioIdVerificado: null, fichaCreada: false,
     paymentIntentId: 'pi_1',
   }));
   assert.deepEqual(r, { ok: true, guardado: false });
@@ -95,7 +95,7 @@ test('ficha recién creada demuestra identidad igual que un socioId verificado',
   const { admin, updates } = fakeAdmin();
   const { stripe } = fakeStripe({ pi: PI_TARJETA_REUTILIZABLE });
   const r = await guardarMetodoDeCompra(admin, stripe, args({
-    exigirIdentidadDemostrada: true, socioIdVerificado: null, fichaCreada: true,
+    socioIdVerificado: null, fichaCreada: true,
     paymentIntentId: 'pi_1',
   }));
   assert.equal(r.ok, true);
@@ -154,7 +154,7 @@ test('checkout embebido de invitada sin identidad demostrada: ni una llamada a S
   const { admin, updates } = fakeAdmin();
   const { stripe, pmPedidos } = fakeStripe({ pm: { id: 'pm_3', type: 'card' } });
   const r = await guardarMetodoDeCompra(admin, stripe, args({
-    paymentIntent: PI_EMBEBIDO_SIN_EXPANDIR, exigirIdentidadDemostrada: true, socioIdVerificado: null, fichaCreada: false,
+    paymentIntent: PI_EMBEBIDO_SIN_EXPANDIR, socioIdVerificado: null, fichaCreada: false,
   }));
   assert.deepEqual(r, { ok: true, guardado: false });
   assert.equal(updates.length, 0);

@@ -30,32 +30,10 @@ const TZ = 'Europe/Madrid';
 export const MAX_SERIES = 60;
 export const MAX_FECHAS = 600;
 
-/** PostgREST no encuentra la firma nueva: la migración no está aplicada. */
+/** PostgREST no encuentra la firma con `p_hasta`: la migración 20261012210100 no está aplicada. */
 function rpcSinFirmaNueva(error: { code?: string; message?: string } | null): boolean {
   return !!error && (error.code === 'PGRST202' || /Could not find the function/i.test(error.message ?? ''));
 }
-
-let sondaCache: { ok: boolean; hasta: number } | null = null;
-
-/**
- * ¿Está aplicada la migración? Una llamada con una serie que no existe tiene
- * que contestar SERIE_NO_ENCONTRADA (la función con `p_hasta` existe), no
- * PGRST202. El «sí» se recuerda 10 minutos; el «no», uno (un fallo pasajero no
- * esconde el botón mucho rato).
- */
-export async function repetirDisponible(admin: SupabaseClient, studioId: string): Promise<boolean> {
-  if (sondaCache && sondaCache.hasta > Date.now()) return sondaCache.ok;
-  const { error } = await admin.rpc('renovar_serie', {
-    p_studio_id: studioId, p_serie_id: '__sonda_repetir_mes__', p_periodo_visto: null, p_semanas: null,
-    p_origen: 'manual', p_simular: true, p_hasta: hoyEnEstudio(), p_fechas: null,
-  });
-  const ok = !!error && /SERIE_NO_ENCONTRADA/.test(error.message ?? '') && !rpcSinFirmaNueva(error);
-  sondaCache = { ok, hasta: Date.now() + (ok ? 10 : 1) * 60_000 };
-  return ok;
-}
-
-/** Solo para los tests. */
-export function olvidarSonda() { sondaCache = null; }
 
 interface FilaSesion { serie_id: string | null; inicio: string; tipo_clase_id: string | null; sala_id: string | null; cancelada: boolean | null }
 

@@ -27,7 +27,7 @@ export function MenuCompleto({ menu, estaba, children }: { menu: MenuDelEstudio;
           <section key={s.titulo ?? n} aria-label={s.titulo ?? undefined}>
             {s.titulo && <h2 className="mv-negro-titulo">{s.titulo}</h2>}
             <ul className="gm-menu-lista">
-              {s.modulos.map((m) => <Modulo key={m.href} {...m} n={m.href === '/mensajeria' ? sinLeer : 0} actual={m.href === aqui} abierto={m.href === abierto} alAbrir={() => setAbierto(m.href === abierto ? null : m.href)} />)}
+              {s.modulos.map((m) => <Modulo key={m.href} {...m} vistas={m.href === '/configuracion' ? [] : m.vistas} n={m.href === '/mensajeria' ? sinLeer : 0} actual={m.href === aqui} abierto={m.href === abierto} alAbrir={() => setAbierto(m.href === abierto ? null : m.href)} />)}
             </ul>
           </section>
         ))}

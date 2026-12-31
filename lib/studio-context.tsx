@@ -641,18 +641,19 @@ interface StudioContextValue {
   /** Marca un recibo cobrado POR EL SERVIDOR (`/api/cobros/marcar-cobrado`).
    *  Devuelve `numeroFactura` cuando el cobro emitió factura: el llamador NO
    *  debe buscarla en el estado — todavía no está ahí. `yaEstaba` no es un error. */
-  marcarCobrado: (reciboId: string, metodo?: MetodoCobro) => Promise<ResultadoMarcarCobrado>;
+  /** `fechaCobro`: cobrado otro día (anterior); sin ella, hoy. Igual en los tres siguientes. */
+  marcarCobrado: (reciboId: string, metodo?: MetodoCobro, fechaCobro?: string) => Promise<ResultadoMarcarCobrado>;
   /**
    * Varios a la vez (cobro masivo), con el desenlace de cada uno. El método es
    * obligatorio: sin él, el cobro no entra en la caja ni en el desglose por método.
    */
-  marcarCobradoVarios: (ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void) => Promise<DesenlaceCobroManual[]>;
+  marcarCobradoVarios: (ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void, fechaCobro?: string) => Promise<DesenlaceCobroManual[]>;
   /**
    * «Cobrar X €» de la ficha de «Quién me debe»: toda la deuda de UNA clienta, que le
    * ha pagado en el mostrador. No es un lote (lo que tiene un reintento programado
    * también se cobra: ella está delante), y manda un justificante por recibo cobrado.
    */
-  cobrarRecibosDeUnaClienta: (ids: string[], metodo: MetodoCobro) => Promise<DesenlaceCobroManual[]>;
+  cobrarRecibosDeUnaClienta: (ids: string[], metodo: MetodoCobro, fechaCobro?: string) => Promise<DesenlaceCobroManual[]>;
   /** «El banco lo ha cobrado»: cierra un recibo que salió en una remesa (EN_CURSO). */
   marcarCobradoPorElBanco: (reciboId: string) => Promise<ResultadoMarcarCobrado>;
   /**
@@ -674,7 +675,7 @@ interface StudioContextValue {
    * cuáles no; `saltados` son los que se dejaron fuera a propósito (penalización
    * anulada), para decir su importe.
    */
-  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro, soloIds?: string[]) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
+  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro, soloIds?: string[], fechaCobro?: string) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
   /** `idsActualizados`: los que se marcaron de verdad. Solo esos van en la remesa. */
   /** `cargoPedidoPara`: el día de cargo que fijó la base de datos para cada uno (va en el fichero). */
   marcarRecibosEnviadosAlBanco: (ids: string[]) => Promise<ResultadoEscritura & { idsActualizados?: string[]; cargoPedidoPara?: ReadonlyMap<string, string | null> }>;
@@ -1859,6 +1860,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // importes, receptor y fecha se recalculan allí desde el recibo).
         numeroCompleto: s.numeroCompleto ?? f.numeroCompleto,
         fechaEmision: s.fechaEmision ?? f.fechaEmision,
+        fechaOperacion: s.fechaOperacion !== undefined ? s.fechaOperacion : f.fechaOperacion,
         receptorNombre: s.receptorNombre ?? f.receptorNombre,
         receptorNIF: s.receptorNIF !== undefined ? s.receptorNIF : f.receptorNIF,
         baseImponible: s.baseImponible ?? f.baseImponible,
@@ -4944,6 +4946,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     esLote = false,
     /** «Hacerle factura» de un cobro en efectivo: la emite el servidor al cobrar. */
     conFactura = false,
+    /** Cobrado otro día (anterior). Sin ella, hoy. */
+    fechaCobro?: string,
   ): Promise<DesenlaceCobroManual[]> {
     // Re-entrada (doble clic, el mismo recibo en dos botones a la vez): el que
     // ya está en vuelo no se vuelve a mandar.
@@ -4959,7 +4963,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       for (let i = 0; i < lotes.length; i++) {
         const lote = lotes[i];
         const lectura = leerRespuestaMarcarCobrado(
-          await marcarCobradoEnServidor(lote, porElBanco ? null : (metodo ?? null), undefined, porElBanco ? 'banco' : undefined, esLote, conFactura), lote,
+          await marcarCobradoEnServidor(lote, porElBanco ? null : (metodo ?? null), undefined, porElBanco ? 'banco' : undefined, esLote, conFactura, fechaCobro), lote,
         );
         let errorResto: string | null = null;
         if (lectura.tipo === 'resultados') {
@@ -4981,7 +4985,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         onProgreso?.(desenlaces.length);
         if (errorResto !== null) break;
       }
-      await reflejarCobrosConfirmados(desenlaces, porElBanco ? 'SEPA' : metodo);
+      await reflejarCobrosConfirmados(desenlaces, porElBanco ? 'SEPA' : metodo, fechaCobro);
     } finally {
       propios.forEach(id => enVuelo.delete(id));
     }
@@ -4992,12 +4996,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // del estudio (no UTC); lo demás que hizo el servidor —la factura sellada, el
   // bono recargado, la nueva `fecha_fin`— se relee de la BD en vez de imitarlo
   // aquí, que es justo lo que divergía.
-  async function reflejarCobrosConfirmados(desenlaces: DesenlaceCobroManual[], metodo?: MetodoCobro) {
+  async function reflejarCobrosConfirmados(desenlaces: DesenlaceCobroManual[], metodo?: MetodoCobro, fecha?: string) {
     const confirmados = desenlaces.filter(esCobroConfirmado);
     if (confirmados.length === 0) return;
     const todos = new Set(confirmados.map(d => d.reciboId));
     const aplicados = new Set(confirmados.filter(d => d.resultado === 'aplicada').map(d => d.reciboId));
-    const fechaCobro = hoyEnEstudio();
+    const fechaCobro = fecha ?? hoyEnEstudio();
     setRecibos(prev => prev.map(r => {
       if (!todos.has(r.id)) return r;
       // Solo se rellena lo que ESTA petición escribió; lo que ya estaba cobrado
@@ -5035,8 +5039,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function marcarCobrado(reciboId: string, metodo?: MetodoCobro): Promise<ResultadoMarcarCobrado> {
-    const [d] = await cobrarEnServidor([reciboId], metodo);
+  async function marcarCobrado(reciboId: string, metodo?: MetodoCobro, fechaCobro?: string): Promise<ResultadoMarcarCobrado> {
+    const [d] = await cobrarEnServidor([reciboId], metodo, undefined, false, false, false, fechaCobro);
     if (d?.resultado === 'aplicada') {
       // El dinero SÍ entró pero el plan (bono o mensual) no se pudo entregar: no es
       // «no pasó nada» ni un éxito limpio. Mismo cauce que la factura pendiente
@@ -5062,15 +5066,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: false, error: d?.error ?? 'No se ha podido cobrar este recibo.' };
   }
 
-  function marcarCobradoVarios(ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void) {
-    return cobrarEnServidor(ids, metodo, onProgreso, false, true);
+  function marcarCobradoVarios(ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void, fechaCobro?: string) {
+    return cobrarEnServidor(ids, metodo, onProgreso, false, true, false, fechaCobro);
   }
 
-  async function cobrarRecibosDeUnaClienta(ids: string[], metodo: MetodoCobro): Promise<DesenlaceCobroManual[]> {
+  async function cobrarRecibosDeUnaClienta(ids: string[], metodo: MetodoCobro, fechaCobro?: string): Promise<DesenlaceCobroManual[]> {
     // Lo mismo que pulsar «Cobrar» en cada recibo, en una sola petición y sin lote:
     // ella está delante y paga lo que debe, también lo que el cobro automático iba a
     // reintentar. El servidor decide recibo a recibo (compare-and-set de siempre).
-    const desenlaces = await cobrarEnServidor(ids, metodo);
+    const desenlaces = await cobrarEnServidor(ids, metodo, undefined, false, false, false, fechaCobro);
     // Un justificante por recibo cobrado AHORA (no por lo que ya estaba cobrado), con los
     // datos que lee el servidor del recibo ya cobrado.
     const cobrados = new Set(desenlaces.filter(d => d.resultado === 'aplicada').map(d => d.reciboId));
@@ -5214,7 +5218,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: true, idsActualizados: [...devueltos] };
   }
 
-  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro, soloIds?: string[]): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
+  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro, soloIds?: string[], fechaCobro?: string): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
     // Con socioId, cobra SOLO los pendientes de esa socia (botón de la ficha de
     // socia). Sin él, cobra todos los del estudio (dashboard). Antes ignoraba
     // cualquier filtro y desde la ficha cobraba —y sellaba una factura
@@ -5227,7 +5231,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
     // `soloIds`: lo que se ha dejado marcado en el diálogo (puede quitarse el que no se haya cobrado).
     const pendientes = pendientesDeGolpe(recibos, socioId).filter(r => !soloIds || soloIds.includes(r.id));
-    const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
+    const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true, false, fechaCobro);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };
   }

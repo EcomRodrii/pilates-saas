@@ -1,5 +1,6 @@
 'use client';
 
+import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -667,14 +668,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     if (await ponerEtiqueta(limpio)) { setEtiquetaNueva(''); setErrorEtiquetaNueva(null); }
   }
 
-  function getReservaInfo(r: typeof misReservas[0]) {
+  function getReservaInfo(r: Pick<(typeof misReservas)[number], 'id' | 'sesionId'>) {
     const ses = sesionById.get(r.sesionId);
     if (!ses) return { label: 'Clase eliminada', color: 'color-mix(in srgb, var(--info) 12%, var(--card))', date: '', time: '', sala: '', instructor: '' };
     const tipo = tiposClase.find(t => t.id === ses.tipoClaseId);
     const sala = salas.find(x => x.id === ses.salaId);
     const instructor = instructores.find(x => x.id === ses.instructorId);
     return {
-      label: tipo?.nombre ?? 'Clase',
+      label: `${tipo?.nombre ?? 'Clase'}${esReservaPorWhatsapp(r.id) ? ' · por WhatsApp' : ''}`,
       color: tipo?.color ?? 'color-mix(in srgb, var(--info) 12%, var(--card))',
       date: FORMATO_FECHA_RESERVA.format(new Date(ses.inicio)),
       time: formatHora(ses.inicio),
@@ -1531,7 +1532,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       {r.estado === 'PENDIENTE' && (
         <BotonCobrarConMetodo
           detalle={<>{r.concepto} · <span className="font-semibold text-foreground">{formatEuro(r.importe)}</span></>}
-          onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+          onCobrar={(metodo, _ids, fecha) => marcarCobrado(r.id, metodo, fecha).then(res => {
             // La renovación completándose sola es un aviso, no un fallo: en verde.
             (res.ok || motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? setToast : setToastError)(res.ok ? (res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${formatEuro(r.importe)}`) : res.error);
           })}
@@ -1610,7 +1611,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     socioId={id}
                     rotulo={e => {
                       if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
-                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      const info = getReservaInfo({ id: e.reserva_id, sesionId: e.sesion_id });
                       return `${info.label} · ${info.date} ${info.time}`;
                     }}
                   />
@@ -2538,7 +2539,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonCobrarConMetodo
                           detalle={pendientes.length > pendientesDeGolpe(pendientes).length ? 'Los que tienen un cobro programado o en marcha no entran: míralos en su fila.' : 'Sus recibos pendientes'}
                           recibos={pendientesDeGolpe(pendientes)}
-                          onCobrar={(metodo, ids) => cobrarTodosPendientes(id, metodo, ids).then(res => {
+                          onCobrar={(metodo, ids, fecha) => cobrarTodosPendientes(id, metodo, ids, fecha).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}
@@ -2589,7 +2590,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonCobrarConMetodo
                           detalle={pendientes.length > pendientesDeGolpe(pendientes).length ? 'Los que tienen un cobro programado o en marcha no entran: míralos en su fila.' : 'Sus recibos pendientes'}
                           recibos={pendientesDeGolpe(pendientes)}
-                          onCobrar={(metodo, ids) => cobrarTodosPendientes(id, metodo, ids).then(res => {
+                          onCobrar={(metodo, ids, fecha) => cobrarTodosPendientes(id, metodo, ids, fecha).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}

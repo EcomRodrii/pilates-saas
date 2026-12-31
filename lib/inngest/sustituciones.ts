@@ -15,6 +15,9 @@
 // deja de ser vigente y se apaga solo. La aceptación atómica (confirmar_sustitucion)
 // es la red de seguridad final contra el doble-booking.
 import { inngest, EVENTS } from '@/lib/inngest/client';
+import { modoColaSustituciones, type Manejador } from '@/lib/cola/cola';
+import { COLA_SUSTITUCION, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
   contactarCandidata,
@@ -138,3 +141,30 @@ export const escalarSustitucion = inngest.createFunction(
     return { fin: 'ok', decision: decision.accion };
   },
 );
+
+type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown> };
+type Candidata = { sustitucionId: string; studioId: string; instructorId: string; idx?: number };
+
+export const manejadorSustituciones: Manejador = {
+  concurrencia: 5, intentos: 4,
+  ejecutar: (carga, paso) => (escalarSustitucion as unknown as Ejecutable).fn({
+    event: { data: carga },
+    step: {
+      ...paso,
+      // La siguiente candidata no sale hacia Inngest: es otra tarea de la cola.
+      sendEvent: (id: string, e: { data: Candidata }) => paso.run(id, async () => {
+        await almacenSupabase(getSupabaseAdmin()).encolar(COLA_SUSTITUCION, `${e.data.sustitucionId}:${e.data.instructorId}`, e.data);
+        return null;
+      }),
+    },
+  }),
+};
+
+/** Avisa de que hay que perseguir a una candidata, por la cola o por Inngest según el estudio. Lanza si no se guarda. */
+export async function emitirSustitucionContactada(data: Candidata): Promise<void> {
+  if (!porCola(modoColaSustituciones(), data.studioId)) {
+    await inngest.send({ name: EVENTS.SUSTITUCION_CONTACTADA, data });
+    return;
+  }
+  await encolarYDespertar(getSupabaseAdmin(), COLA_SUSTITUCION, [{ clave: `${data.sustitucionId}:${data.instructorId}`, carga: data }]);
+}

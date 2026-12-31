@@ -21,6 +21,7 @@
 // no pasa nada.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { colaApagada } from '../cola/cola.ts';
 import { esFalloDeConexion, MENSAJE_BD_NO_ACCESIBLE } from '../errores-conexion.ts';
 // Relativo y con `.ts` explícita: el alias `@/` no lo resuelve el runner de
 // `node --test`, y este módulo sí tiene test unitario propio (salud.test.ts).
@@ -46,6 +47,23 @@ function clasificar(valor: number, umbralAviso: number, umbralFallo: number): Es
   if (valor >= umbralFallo) return 'fallo';
   if (valor >= umbralAviso) return 'aviso';
   return 'ok';
+}
+
+type Recuento = { count: number | null; error: { message: string; code?: string } | null };
+
+/** Plazo de PRUEBA, no política: `COLA_CADUCIDAD_DIAS` o 7 (mínimo 2, como `cola_caducar`). */
+function diasDePrueba(): number {
+  const n = Number(process.env.COLA_CADUCIDAD_DIAS);
+  return Number.isInteger(n) && n >= 2 ? n : 7;
+}
+
+/**
+ * Con los dos interruptores apagados no se consulta: la tabla de la cola no existe todavía y preguntar
+ * por ella no puede marcar un fallo. Por eso no se apaga con tareas vivas (se pasa por `drenar`).
+ */
+async function contarEnCola(consulta: () => PromiseLike<Recuento>): Promise<Recuento> {
+  if (colaApagada()) return { count: 0, error: null };
+  return consulta();
 }
 
 interface Definicion {
@@ -216,6 +234,44 @@ export const DEFINICIONES: Definicion[] = [
       .in('tipo', ['valoracion-sin-confirmar', 'valoracion-por-conciliar'])
       .eq('estado', 'fallido')
       .lte('recibido_en', menos(ahora, 24 * 60)),
+  },
+  // Cola interna (docs/cola-interna-inngest.md): solo números, nunca claves ni cargas.
+  {
+    id: 'cola-tareas-muertas',
+    que: 'Tareas de la cola interna que fallaron y siguen sin resolver.',
+    impacto: 'Puede haber peticiones de valoración sin enviar. Cómo cerrarlas: docs/cola-interna-conciliar.md.',
+    umbralAviso: 1,
+    umbralFallo: 25,
+    contar: admin => contarEnCola(() => admin.from('cola_tareas').select('id', { count: 'exact' })
+      .eq('estado', 'muerta').is('caducada_en', null).limit(1)),
+  },
+  {
+    id: 'cola-tareas-paradas',
+    que: 'Tareas de la cola interna con más de 24 horas sin terminar.',
+    impacto: 'La cola no se está vaciando: con ella encendida, no salen las peticiones de valoración.',
+    umbralAviso: 1,
+    umbralFallo: 10,
+    contar: (admin, ahora) => contarEnCola(() => admin.from('cola_tareas').select('id', { count: 'exact' })
+      .in('estado', ['pendiente', 'en_curso']).lte('creada_en', menos(ahora, 24 * 60)).limit(1)),
+  },
+  {
+    id: 'cola-tareas-sin-caducar',
+    que: 'Tareas con datos más allá del plazo de prueba y sin excepción vigente.',
+    impacto: 'Se conservan ids más de lo previsto. Solo avisa: no hay plazo aprobado ni purga activa.',
+    umbralAviso: 1,
+    umbralFallo: Number.MAX_SAFE_INTEGER,
+    contar: (admin, ahora) => contarEnCola(() => admin.from('cola_tareas').select('id', { count: 'exact' })
+      .neq('estado', 'hecha').is('caducada_en', null).lte('creada_en', menos(ahora, diasDePrueba() * 24 * 60))
+      .or(`retener_hasta.is.null,retener_hasta.lte.${ahora.toISOString()}`).limit(1)),
+  },
+  {
+    id: 'cola-tareas-caducadas-sin-terminar',
+    que: 'Tareas caducadas en los últimos 7 días que aún tenían envíos o clases por tratar.',
+    impacto: 'Hubo peticiones que no salieron o sin constancia. Solo quedan números (columna recuento).',
+    umbralAviso: 1,
+    umbralFallo: Number.MAX_SAFE_INTEGER,
+    contar: (admin, ahora) => contarEnCola(() => admin.from('cola_tareas').select('id', { count: 'exact' })
+      .gte('caducada_en', menos(ahora, 7 * 24 * 60)).gt('recuento->pendientes', 0).limit(1)),
   },
   {
     id: 'penalizaciones-atascadas',

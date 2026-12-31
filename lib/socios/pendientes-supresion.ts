@@ -1,6 +1,8 @@
 // Único camino de escritura de `supresiones.terceros_pendientes`. Varias pasadas pueden coincidir (doble clic,
 // repetición, barrido), así que nunca se escribe la lista a ciegas: se lee, se calcula sobre lo leído y solo se guarda
-// si nadie la ha cambiado. Si cambió, se vuelve a leer.
+// si nadie ha tocado la fila. Si cambió, se vuelve a leer.
+// Se compara la versión de la fila (`xmin`) y no la lista: el filtro viaja en la URL, y con unas cien entradas la
+// puerta la rechaza y el pendiente no se podría volver a escribir.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TerceroPendiente } from './terceros-supresion.ts';
 
@@ -26,7 +28,7 @@ export async function escribirPendientes(
   extra: (lista: TerceroPendiente[]) => Record<string, unknown> = () => ({}),
 ): Promise<TerceroPendiente[] | null> {
   for (let i = 0; i < INTENTOS; i++) {
-    const { data, error } = await admin.from('supresiones').select('terceros_pendientes')
+    const { data, error } = await admin.from('supresiones').select('terceros_pendientes, xmin')
       .eq('studio_id', studioId).eq('socio_id', socioId).maybeSingle();
     if (error || !data) break;
     const actual = Array.isArray(data.terceros_pendientes) ? (data.terceros_pendientes as TerceroPendiente[]) : [];
@@ -35,7 +37,7 @@ export async function escribirPendientes(
       .update({ terceros_pendientes: lista, ...extra(lista) })
       .eq('studio_id', studioId)
       .eq('socio_id', socioId)
-      .eq('terceros_pendientes', JSON.stringify(data.terceros_pendientes))
+      .eq('xmin', String(data.xmin))
       .select('socio_id');
     if (errGuardar) break;
     if (guardada?.length) return lista;
