@@ -264,6 +264,39 @@ test('cerrada: ni Caja, ni alta, ni ciclo nuevo; abierta, los tres. Lo que no es
   });
 });
 
+test('con la venta cerrada, la API no convierte en combinado lo que hoy se vende; retirándolo antes, sí; lo comprado no cambia', () => conEstudio(async (c) => {
+  const como = c.studio.comoPropietaria;
+  const cambios = { reparto_sesiones: c.REPARTO, sesiones: 4, validez_dias: 30 };
+  const convertir = (id: string, extra: Fila = {}) => como.from('planes_tarifa').update({ ...cambios, ...extra }).eq('id', id).select('id');
+  const no = async (p: PromiseLike<{ error: { message: string } | null }>) => assert.equal((await p).error?.message, 'CONVERSION_RETIRA_DE_LA_VENTA');
+  const tarifa = async (id: string) => (await admin.from('planes_tarifa').select('tipo, activo, venta_interna, reparto_sesiones').eq('id', id).single()).data!;
+
+  const bono = await c.bono();
+  const compra = await c.comprar(bono, { estado: 'CANCELADA' });
+  const comprada = async () => (await admin.from('suscripciones').select('*').eq('id', compra).single()).data!;
+  const [antes, compraAntes] = [await tarifa(bono), await comprada()];
+
+  await no(convertir(bono));
+  // La escritura que la retiraba en silencio: se oculta y se convierte a la vez.
+  await no(convertir(bono, { activo: false }));
+  // Por el guardado completo, que cambia la tarifa desde una función.
+  await no(como.rpc('guardar_tarifa', { p_plan_id: bono, p_cambios: { ...cambios, activo: false }, p_tipos: null, p_huella: null }));
+  assert.deepEqual(await tarifa(bono), antes, 'no se ha escrito nada');
+
+  // La que solo se asigna desde el panel, y una cuota que pasa a bono.
+  await no(convertir(await c.plan({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, activo: false, venta_interna: true })));
+  await no(convertir(await c.cuota(), { tipo: 'BONO', periodicidad_meses: null }));
+
+  // Retirada antes a propósito, se convierte.
+  await c.bien(como.from('planes_tarifa').update({ activo: false }).eq('id', bono));
+  await c.bien(convertir(bono));
+  assert.deepEqual(await comprada(), compraAntes, 'lo comprado sigue igual');
+
+  // Con la venta abierta no hay nada que proteger.
+  await c.abrir();
+  await c.bien(convertir(await c.bono()));
+}));
+
 test('cerrar un estudio no cierra otro', async () => {
   await conEstudio((uno) => conEstudio(async (otro) => {
     const [a, b] = [await uno.combinada(), await otro.combinada()];
