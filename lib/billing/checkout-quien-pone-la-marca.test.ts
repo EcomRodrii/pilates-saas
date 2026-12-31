@@ -83,6 +83,7 @@ function consulta(tabla: string) {
         if (k === 'eq') filtros.push(f => !((a[0] as string) in f) || f[a[0] as string] === a[1]);
         if (k === 'maybeSingle' || k === 'single') una = true;
         if (k === 'lt') filtros.push(f => !((a[0] as string) in f) || String(f[a[0] as string]) < String(a[1]));
+        if (k === 'gt') filtros.push(f => !((a[0] as string) in f) || (f[a[0] as string] != null && String(f[a[0] as string]) > String(a[1])));
         if (k === 'not') filtros.push(f => f[a[0] as string] != null);
         if (k === 'update') cambio = a[0] as Fila;
         return q;
@@ -241,4 +242,14 @@ test('la plaza de otra persona no se toca: ahí sí está agotado', async () => 
   assert.equal(r.status, 409);
   assert.equal(t.paginas.cs_antes.status, 'open');
   assert.equal(t.creadas.length, 0);
+});
+
+test('una reserva ya vencida o sin vencimiento no frena la compra ni se toca', async () => {
+  for (const expira of [new Date(Date.now() - 60_000).toISOString(), null]) {
+    t.creadas = []; t.paginas = {}; pagoAbiertoAntes(); t.cupo = 2;
+    Object.assign(t.tablas.tarifa_altas_plazas[0], { expira_en: expira, socio_id: null });
+    t.stripeCaido = true;
+    const r = await pagar(compra, 'titular');
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  }
 });

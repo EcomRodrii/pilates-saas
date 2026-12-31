@@ -2,12 +2,12 @@
 // Transición de la clave del plan (`checkout-plan` → `-v2`, 31-12-2026). Una página de Stripe abierta con la clave de
 // antes sigue guardando su plaza (31 min): al reintentar, la base no la reconoce y contesta «agotado» o «ya tienes una
 // cuota», cuando es la compra de la propia persona. Antes de apartar otra se cierra aquella y se suelta lo que retiene.
-// Pasados 31 min del despliegue no queda ninguna plaza con la clave de antes y esto no encuentra nada.
+// Solo mira plazas vigentes: pasados 31 min del despliegue ya no hay ninguna con la clave de antes.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { quienPaga } from './clave-checkout-embebido.ts';
-import { cerrarPagoOnlineAntesDeCobrarAMano } from './pago-online-al-cobrar-a-mano.ts';
+import { cerrarPagoOnlineAntesDeCobrarAMano, sesionNoExisteEnStripe } from './pago-online-al-cobrar-a-mano.ts';
 import { soltarLoDeLaPaginaCaducada } from './pago-de-clase-servidor.ts';
 
 export type PaginaDeAntes = { estado: 'libre' } | { estado: 'ya-pagada' } | { estado: 'sin-cerrar'; hasta: string };
@@ -23,7 +23,9 @@ export async function cerrarPaginaDeAntes(admin: SupabaseClient, stripe: Stripe,
   const consultar = (id: string) => stripe.checkout.sessions.retrieve(id, undefined, opciones);
   for (const tabla of ['tarifa_altas_plazas', 'launch_stage_plazas'] as const) {
     const { data, error } = await admin.from(tabla).select('clave, stripe_ref, expira_en')
-      .eq('studio_id', p.studioId).eq('estado', 'RESERVADA').not('stripe_ref', 'is', null).limit(500);
+      .eq('studio_id', p.studioId).eq('estado', 'RESERVADA').not('stripe_ref', 'is', null)
+      // Vigentes: una vencida (o cobrada a falta de entregar, sin vencimiento) no es de esto, y su hora sería falsa.
+      .gt('expira_en', new Date().toISOString()).limit(500);
     // Sin poder mirar, decide la reserva de la plaza, como antes.
     if (error) continue;
     for (const fila of (data ?? []) as { clave: string; stripe_ref: string; expira_en: string }[]) {
@@ -39,7 +41,9 @@ export async function cerrarPaginaDeAntes(admin: SupabaseClient, stripe: Stripe,
         if (cierre.tipo === 'YA_PAGADO') return { estado: 'ya-pagada' };
         if (cierre.tipo !== 'SEGUIR') return { estado: 'sin-cerrar', hasta: fila.expira_en };
         await soltarLoDeLaPaginaCaducada(admin, p.studioId, pagina);
-      } catch {
+      } catch (e) {
+        // De una cuenta que ya no es la conectada: desde aquí no se puede pagar.
+        if (sesionNoExisteEnStripe(e)) continue;
         return { estado: 'sin-cerrar', hasta: fila.expira_en };
       }
     }
