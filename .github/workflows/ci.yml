@@ -743,14 +743,14 @@ jobs:
   # Mix 4 en un navegador real contra app montada y Supabase local real. Focal y
   # NO obligatorio (no está en `needs` de `test`): solo corre en el PR que lo trae
   # o en uno con la etiqueta `mix4-base-real`. Reutiliza el artefacto de `build`.
-  # Datos inventados, sin Stripe. En `claude/mix4-compra-encadenada` no se repite ese
+  # Datos inventados, sin Stripe. En `claude/bonos-combinados-en-todos` no se repite ese
   # recorrido: se hace el de comprar → reservar → cancelar, con cobros simulados.
   # ---------------------------------------------------------------------------
   mix4-base-real:
     name: Mix 4 — navegador y base reales
     if: >-
       github.event_name == 'pull_request' &&
-      (github.head_ref == 'claude/mix4-base-real' || github.head_ref == 'claude/mix4-compra-encadenada' || contains(github.event.pull_request.labels.*.name, 'mix4-base-real'))
+      (github.head_ref == 'claude/mix4-base-real' || github.head_ref == 'claude/bonos-combinados-en-todos' || contains(github.event.pull_request.labels.*.name, 'mix4-base-real'))
     needs: [build]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -807,7 +807,7 @@ jobs:
           node scripts/ci/mix4-base-real/preparar-app.mjs
 
       - name: Recorrido de Mix 4
-        if: github.head_ref != 'claude/mix4-compra-encadenada'
+        if: github.head_ref != 'claude/bonos-combinados-en-todos'
         run: |
           export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_LOCAL_URL"
           export NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_LOCAL_ANON_KEY"
@@ -823,7 +823,7 @@ jobs:
           node scripts/ci/mix4-base-real/prueba.mjs 2>&1 | tee mix4-evidencia/resultado.txt
 
       - name: Recorrido de compra, reserva y cancelación (motor de iPhone, cobros simulados)
-        if: github.head_ref == 'claude/mix4-compra-encadenada'
+        if: github.head_ref == 'claude/bonos-combinados-en-todos'
         run: |
           npx playwright install --with-deps webkit
           scripts/ci/mix4-compra/lanzar.sh
