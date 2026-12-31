@@ -5,7 +5,7 @@
 -- de paso el borrador de Bio; el layout se comparte entre las sedes de una cadena.
 --
 -- La leen y escriben solo las rutas de servidor (service_role), que comprueban
--- sesión, rol e interruptor: RLS encendida y sin políticas.
+-- sesión, rol e interruptor: RLS encendida y sin políticas permisivas.
 --
 -- Reversible: drop table public.studio_bio; y borrar el bucket `bio-media`.
 
@@ -20,6 +20,9 @@ create table if not exists public.studio_bio (
 comment on table public.studio_bio is 'Tentare Bio: borrador y publicado de la página de enlaces del estudio. Solo service_role.';
 
 alter table public.studio_bio enable row level security;
+-- Verificación en dos pasos del equipo: toda tabla de public con RLS lleva esta política restrictiva.
+create policy exige_doble_factor on public.studio_bio as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 revoke all on public.studio_bio from public, anon, authenticated;
 grant select, insert, update, delete on public.studio_bio to service_role;
 

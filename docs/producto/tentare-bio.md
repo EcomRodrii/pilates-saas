@@ -74,7 +74,7 @@ Los enlaces a la reserva llevan `?ref=bio`, así que aparecen en «Reservas por 
 - `studio_theme`: publicar el tema desde otro editor publicaría de paso el borrador de Bio.
 - `bloques` del layout: se comparte entre las sedes de una cadena, y Bio es de cada sede.
 
-SQL: `supabase/migrations/20261231140000_studio_bio.sql` (**sin aplicar**). RLS encendida y sin políticas.
+SQL: `supabase/migrations/20261231140000_studio_bio.sql` (**sin aplicar**). RLS encendida y sin políticas permisivas.
 
 Antes de aplicarlo: revisar que la copia de seguridad, la exportación y el borrado de estudio la incluyen
 (el borrado en cascada quita la fila, no los archivos de `bio-media`).
