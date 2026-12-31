@@ -835,3 +835,10 @@ html:has(.mv-tirar), html:has(.mv-tirar) body { overscroll-behavior-y: none; }
 .mv-tarjeta[data-dentro] > .mv-grande { margin: 0 0 0.875rem !important; }
 .mv-selector { display: flex; align-items: center; gap: 0.625rem; width: 100%; min-height: 48px; margin-bottom: 0.75rem; border: 1px solid var(--mv-borde); border-radius: 20px; background: var(--pn-superficie); padding: 0 1rem; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .mv-selector > b { flex: 1; font-size: 1.0625rem; font-weight: 550; }
+
+/* Tentare Payments: la cifra nunca se parte, y en sus dos listas la cabecera ya trae el «Atrás». */
+.mv-cifra-entera { display: block; white-space: nowrap; }
+.mv-renglon.mv-saldo-stripe { flex-wrap: wrap; justify-content: space-between; }
+.mv-renglon.mv-saldo-stripe > [data-centro] { flex: 1 1 9rem; }
+.mv-renglon.mv-saldo-stripe > [data-valor] { max-width: none; margin-left: auto; }
+div:has(> [data-pagos-movil]) > a[data-volver-a-cobros] { display: none; }

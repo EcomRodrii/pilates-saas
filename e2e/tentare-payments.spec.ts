@@ -99,7 +99,7 @@ const ingreso = {
   fallo: null,
   automatico: true,
 };
-async function montar(page: Page, rol = "PROPIETARIO", vista = "") {
+async function montar(page: Page, rol = "PROPIETARIO", vista = "", interruptores: Record<string, boolean> = {}) {
   let devoluciones = 0;
   await page.addInitScript(
     ([key, uid]) => {
@@ -148,7 +148,7 @@ async function montar(page: Page, rol = "PROPIETARIO", vista = "") {
   );
   // El panel nuevo es el que usa el fundador: las capturas, siempre con él.
   await page.route((u) => u.pathname === "/api/estudio/interruptores", (route) =>
-    json(route, { panelNuevo: true, shellNuevo: true }),
+    json(route, { panelNuevo: true, shellNuevo: true, ...interruptores }),
   );
   await page.route("**/rest/v1/**", (route) => json(route, []));
   await page.route("**/rest/v1/studios**", (route) =>
@@ -613,4 +613,55 @@ for (const movil of [false, true])
     expect(JSON.parse(escrituras[1])).toEqual({
       aviso_legal: "Titular: Studio Carmen.",
     });
+  });
+
+// La forma nueva del teléfono: mismas funciones, cifras enteras a 320 y 390 también con importes grandes.
+for (const ancho of [390, 320])
+  test(`Payments en el teléfono a ${ancho}: listas, detalle, volver y filtros`, async ({ browser }) => {
+    const contexto = await browser.newContext({ viewport: { width: ancho, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+    const page = await contexto.newPage();
+    await montar(page, "PROPIETARIO", "?payments=transacciones", { panelMovil: true });
+    // Registradas después: mandan sobre las de `montar`.
+    await page.route((u) => u.pathname === "/api/payments" && u.search === "", (r) =>
+      json(r, { transacciones: [{ ...pago, cliente: "María de los Ángeles Fernández-Villaverde", concepto: "Bono anual de cien sesiones", importe: 1234567 }], stripeAfter: null, manualOffset: null, aviso: null }));
+    await page.route((u) => u.pathname === "/api/payments" && u.search === "?section=ingresos", (r) =>
+      json(r, { ingresos: [{ ...ingreso, importe: 9876543 }], disponible: [{ importe: 9876543, moneda: "eur" }], pendiente: [], after: null }));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await mkdir("test-results/capturas-rendimiento/manager-movil", { recursive: true });
+    const prefijo = `test-results/capturas-rendimiento/manager-movil/payments-${ancho}`;
+    const enteras = async () => {
+      for (const cifra of await page.locator(".mv-cifra-entera").all()) {
+        const m = await cifra.evaluate((e) => ({ lineas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), cabe: e.scrollWidth <= e.clientWidth, dentro: e.getBoundingClientRect().right <= innerWidth }));
+        expect(m).toEqual({ lineas: 1, cabe: true, dentro: true });
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    };
+    const fila = page.getByRole("button", { name: /Fernández-Villaverde/ });
+    await expect(fila).toContainText("12.345,67", { timeout: 30000 });
+    await expect(page.getByRole("link", { name: "Cobros y facturas" })).toBeHidden();
+    await enteras();
+    // La lista empieza arriba, no una pantalla por debajo de la cabecera.
+    expect((await fila.boundingBox())!.y).toBeLessThan(420);
+    await captura(page, { path: `${prefijo}-transacciones.png`, fullPage: true });
+    await fila.tap();
+    await expect(page.getByRole("dialog")).toContainText("57,86");
+    await captura(page, { path: `${prefijo}-detalle.png` });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("searchbox", { name: "Buscar en los cobros cargados" }).fill("nadie");
+    await expect(page.getByText("No hay transacciones para mostrar")).toBeVisible();
+    await captura(page, { path: `${prefijo}-vacio.png`, fullPage: true });
+    await page.getByRole("button", { name: "Atrás" }).tap();
+    await page.getByRole("button", { name: "Ingresos al banco" }).tap();
+    await expect(page.getByRole("button", { name: /98\.765,43/ })).toBeVisible();
+    // La tarjeta de saldo lleva sus reglas, no las de las cifras sueltas (`.mv-saldo`).
+    await expect(page.locator(".mv-saldo-stripe").first()).toHaveCSS("flex-wrap", "wrap");
+    await expect(page.locator(".mv-saldo-stripe").first()).not.toHaveCSS("font-size", "24px");
+    await enteras();
+    await captura(page, { path: `${prefijo}-ingresos.png`, fullPage: true });
+    await page.getByRole("radiogroup", { name: "Mostrar" }).getByRole("radio", { name: "Fallidos" }).tap();
+    await expect(page.getByText("Ningún ingreso de los cargados está en este estado.")).toBeVisible();
+    await page.getByRole("button", { name: "Atrás" }).tap();
+    await expect(page.getByText("Más formas de pago")).toBeVisible();
+    await contexto.close();
   });
