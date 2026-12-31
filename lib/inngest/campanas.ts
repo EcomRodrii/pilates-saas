@@ -27,6 +27,13 @@ import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import type { RowCampanas } from '@/lib/db-types';
 import { limpiarTexto } from '@/lib/sentry-scrub';
+import type { Manejador } from '@/lib/cola/cola';
+
+export const COLA_CAMPANAS = 'campanas-enviar';
+type Ejecutable = {
+  fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown>;
+  opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
+};
 
 // Envío server-side de una campaña — reemplaza el mapLimit(8) que orquestaba
 // el envío destinataria a destinataria desde el navegador (P0-24). Un evento
@@ -393,3 +400,10 @@ export const procesarEnvioCampana = inngest.createFunction(
     return { campanaId, enviados, total: destinatariasIds.length };
   }
 );
+
+export const manejadorCampanas: Manejador = {
+  concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
+  // El mismo cuerpo (y la misma salida de fallo) que ejecuta Inngest.
+  ejecutar: (carga, paso) => (procesarEnvioCampana as unknown as Ejecutable).fn({ event: { data: carga }, step: paso }),
+  alMorir: async carga => (procesarEnvioCampana as unknown as Ejecutable).opts.onFailure?.({ event: { data: carga } }),
+};

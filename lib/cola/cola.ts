@@ -25,10 +25,18 @@ export function modoColaAutomatizaciones(env: Record<string, string | undefined>
   return modoDe(env.COLA_AUTOMATIZACIONES);
 }
 
+export function modoColaImpagos(env: Record<string, string | undefined> = process.env): ModoCola {
+  return modoDe(env.COLA_IMPAGOS);
+}
+
+export function modoColaCampanas(env: Record<string, string | undefined> = process.env): ModoCola {
+  return modoDe(env.COLA_CAMPANAS);
+}
+
 /**
  * Reparto por estudio: `COLA_ESTUDIOS=<id>@AAAA-MM-DD`, separados por comas. La fecha (de Madrid) es el primer
  * día que ese estudio va por la cola: se pone la de MAÑANA para que hoy no corra por las dos vías. Sin
- * fecha o con otra forma, no cuenta; no hay comodín. Hoy lo usa solo automatizaciones.
+ * fecha o con otra forma, no cuenta; no hay comodín. Lo usan automatizaciones, impagos y campañas.
  */
 export function primerDiaEnCola(studioId: string, env: Record<string, string | undefined> = process.env): string | null {
   for (const entrada of (env.COLA_ESTUDIOS ?? '').split(',')) {
@@ -80,8 +88,13 @@ export interface Manejador {
   intentos: number;
   /** Para pasos largos: pasado este tiempo de invocación, se dejan para la siguiente, que les da los 300 s enteros. */
   arranqueMaxMs?: number;
-  ejecutar(carga: Record<string, unknown>, paso: Paso): Promise<unknown>;
+  ejecutar(carga: Record<string, unknown>, paso: PasoConEspera): Promise<unknown>;
+  /** La tarea ha muerto y no se reintentará sola: lo que haya que dejar en un estado con salida. */
+  alMorir?(carga: Record<string, unknown>): Promise<unknown>;
 }
+
+/** Para los flujos que esperan a mitad (`step.sleep`): la tarea se suelta y vuelve cuando toca. */
+export type PasoConEspera = Paso & { sleep(id: string, tiempo: `${number}${'s' | 'm'}`): Promise<void> };
 
 export interface ResumenDrenado {
   reclamados: number; completados: number; reintentos: number;
@@ -95,8 +108,9 @@ const PRESUPUESTO_MS = 200_000;
 const ESPERAS_S = [30, 120, 600];
 
 class Corte extends Error {
-  motivo: 'aplazar' | 'perdido';
-  constructor(motivo: 'aplazar' | 'perdido') { super(motivo); this.motivo = motivo; }
+  motivo: 'aplazar' | 'perdido' | 'dormir';
+  esperaS: number;
+  constructor(motivo: 'aplazar' | 'perdido' | 'dormir', esperaS = 0) { super(motivo); this.motivo = motivo; this.esperaS = esperaS; }
 }
 
 export async function drenar(
@@ -110,6 +124,10 @@ export async function drenar(
   let hechosEnTotal = 0;
   const r: ResumenDrenado = { reclamados: 0, completados: 0, reintentos: 0, aplazados: 0, muertos: 0, perdidos: 0, porConciliar: 0, siguienteEnS: null };
 
+  const morir = async (m: Manejador, t: Trabajo) => {
+    try { await m.alMorir?.(t.carga); } catch (e) { opciones.alFallar?.(e, t, 'paso_fallido'); }
+  };
+
   for (const [tipo, m] of Object.entries(manejadores)) {
     while (ahora() < limite) {
       const t = await almacen.reclamar(tipo, m.concurrencia, PLAZO_S);
@@ -119,13 +137,16 @@ export async function drenar(
       // Se llega aquí cuando el proceso murió una y otra vez sin avanzar: no hubo error que capturar.
       if (t.intentos > m.intentos) {
         opciones.alFallar?.(new Error('sin intentos'), t, 'sin_intentos');
-        await almacen.soltar(t.id, t.ficha, { esperaS: 0, gastaIntento: true, muerto: true, codigo: 'sin_intentos' });
-        r.muertos++;
+        // Si la ficha ya no es suya (supresión a mitad), la tarea sigue viva: no se avisa de ninguna muerte.
+        if (await almacen.soltar(t.id, t.ficha, { esperaS: 0, gastaIntento: true, muerto: true, codigo: 'sin_intentos' })) {
+          r.muertos++;
+          await morir(m, t);
+        } else r.perdidos++;
         continue;
       }
 
       let hechosAhora = 0;
-      const paso: Paso = {
+      const paso: PasoConEspera = {
         async run<T>(id: string, fn: () => Promise<T>): Promise<T> {
           const previo = t.pasos[id];
           if (previo) return previo.v as T;
@@ -141,6 +162,11 @@ export async function drenar(
           hechosEnTotal++;
           return guardado.v as T;
         },
+        async sleep(id, tiempo) {
+          const ms = parseInt(tiempo, 10) * (tiempo.endsWith('m') ? 60_000 : 1000);
+          const hasta = await paso.run(id, async () => ahora() + ms);
+          if (hasta > ahora()) throw new Corte('dormir', Math.ceil((hasta - ahora()) / 1000));
+        },
       };
 
       try {
@@ -151,6 +177,11 @@ export async function drenar(
         } else if (await almacen.completar(t.id, t.ficha)) r.completados++; else r.perdidos++;
       } catch (e) {
         if (e instanceof Corte && e.motivo === 'perdido') { r.perdidos++; continue; }
+        if (e instanceof Corte && e.motivo === 'dormir') {
+          await almacen.soltar(t.id, t.ficha, { esperaS: e.esperaS, gastaIntento: false, muerto: false, codigo: null });
+          r.aplazados++;
+          continue;
+        }
         if (e instanceof Corte) {
           await almacen.soltar(t.id, t.ficha, { esperaS: 0, gastaIntento: false, muerto: false, codigo: null });
           r.aplazados++;
@@ -159,11 +190,13 @@ export async function drenar(
         const intentos = hechosAhora > 0 ? 1 : t.intentos;
         const muerto = intentos >= m.intentos;
         opciones.alFallar?.(e, t, 'paso_fallido');
-        await almacen.soltar(t.id, t.ficha, {
+        const soltada = await almacen.soltar(t.id, t.ficha, {
           esperaS: muerto ? 0 : ESPERAS_S[Math.min(intentos, ESPERAS_S.length) - 1],
           gastaIntento: true, muerto, codigo: 'paso_fallido',
         });
-        if (muerto) r.muertos++; else r.reintentos++;
+        if (!muerto) r.reintentos++;
+        else if (soltada) { r.muertos++; await morir(m, t); }
+        else r.perdidos++;
       }
     }
   }
