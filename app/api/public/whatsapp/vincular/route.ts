@@ -9,7 +9,7 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { numeroWhatsApp } from '@/lib/whatsapp';
 import { hashToken, pedidoDesde, TOKEN_VINCULACION_VALIDO } from '@/lib/whatsapp-chat/enlaces';
 import { telefonoE164 } from '@/lib/decision/mensajes-socia';
-import { enviarAcciones, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { avisarCupoAgotado, enviarAcciones, menuDisponible } from '@/lib/whatsapp-chat/reservas-servidor';
 import { puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import { fichaVerificada } from '@/lib/whatsapp-chat/interruptor';
 
@@ -74,9 +74,12 @@ export async function POST(req: NextRequest) {
     const numero = wa ? await numeroWhatsApp(wa) : null;
     after(async () => {
       try {
-        if (!wa || !reservasWhatsappActivas(wa, studioId)) return;
-        if (!(await puedeContestar(admin, studioId, [ref], wa.phoneId, wa.topeServicio))) return;
-        await enviarAcciones(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, ref.startsWith('tel:') ? ref.slice(4) : ref, `vinc:${fila.id as string}`, [
+        if (!wa || !await menuDisponible(admin, wa, studioId)) return;
+        const creds = { token: wa.token, phoneId: wa.phoneId };
+        const destino = ref.startsWith('tel:') ? ref.slice(4) : ref;
+        if (!(await puedeContestar(admin, studioId, [ref], wa.phoneId, wa.topeServicio,
+          () => avisarCupoAgotado(admin, studioId, creds, destino, req.nextUrl.origin)))) return;
+        await enviarAcciones(admin, studioId, creds, destino, `vinc:${fila.id as string}`, [
           { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:ini:r', titulo: 'Ver huecos' }, { id: 'w:menu', titulo: 'Ver el menú' }] },
         ]);
       } catch (e) {
