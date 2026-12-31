@@ -1,4 +1,5 @@
 import 'server-only';
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // Relativas a propósito (como lib/clientas/estado-servidor.ts): así lo pueden
 // cargar las pruebas de `node --test`, que no resuelven `@/`.
@@ -69,7 +70,9 @@ export async function recibosCobradosEnTramo(
       .gte('fecha_cobro', tramo.desde).lte('fecha_cobro', tramo.hasta)
       .order('id').range(d, h) as unknown as Pagina<FilaRecibo>);
   if (error) return null;
-  return data.map(aReciboDeInforme);
+  // Retenido tras una supresión: el importe sigue contando en los totales, pero sin decir de quién es.
+  const visibles = new Set((await filtrarConservacion(admin, studioId, 'recibos', data, null)).map((r) => r.id));
+  return data.map((r) => aReciboDeInforme(visibles.has(r.id) ? r : { ...r, socio_id: null, suscripcion_id: null }));
 }
 
 /** Todo lo que aún no ha entrado y puede entrar (la lista «Sin cobrar» de Cobros: `estaSinCobrar`). */

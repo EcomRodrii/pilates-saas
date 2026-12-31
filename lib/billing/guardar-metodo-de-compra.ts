@@ -12,13 +12,10 @@
 //
 // Dos matices que el helper preserva EXPLÍCITAMENTE en vez de colapsarlos:
 //
-//  1. El guard de identidad (`exigirIdentidadDemostrada`). En Modo A (Checkout
-//     Session) el `socioId` de la metadata ya viene verificado por quien creó
-//     la sesión (JWT o fila de recibo en BD) — no hace falta guard. En Modo B
-//     (checkout embebido) una compra de invitada puede resolver por email una
-//     ficha que YA EXISTÍA (auditoría 25-ago): sin el guard, cualquiera que
-//     supiera el email de una socia real podía dejarle SU tarjeta guardada.
-//     Ver lib/billing/identidad-compra.ts.
+//  1. El guard de identidad, obligatorio para TODOS los llamadores: que la compra
+//     sea de una ficha no dice que pagara ella (invitada con el correo de otra,
+//     recibo o plan pagado por un enlace). Sin identidad demostrada no se toca
+//     la ficha. Ver lib/billing/identidad-compra.ts.
 //
 //  2. Best-effort para quien llama. ⚠️ Ni el webhook ni el conciliador
 //     reintentan: el webhook contesta 200 a Stripe ANTES de procesar, así que
@@ -33,6 +30,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { hayQueConsultarTipo, metodoReutilizableDe, type PaymentIntentReutilizable } from './metodo-reutilizable.ts';
 import { guardarCaducidadTarjeta } from './caducidad-tarjeta.ts';
 import { identidadDemostradaEnCompra } from './identidad-compra.ts';
+import { marcarClienteDeStripe } from './marcar-cliente-stripe.ts';
 
 export type ResultadoGuardarMetodo =
   | { ok: true; guardado: boolean }
@@ -55,22 +53,30 @@ export async function guardarMetodoDeCompra(
      */
     paymentIntentId?: string | null;
     paymentIntent?: PaymentIntentReutilizable | null;
-    /** Ver el punto 1 de la cabecera. `false` en Modo A (ya viene verificado). */
-    exigirIdentidadDemostrada: boolean;
-    /** Solo se leen si `exigirIdentidadDemostrada`. */
+    /** Ver el punto 1 de la cabecera. */
     socioIdVerificado?: string | null;
     fichaCreada?: boolean;
+    /**
+     * El cliente nació EN ESTA compra. Solo así se marca como suyo: uno reutilizado de la ficha pudo guardarse sin
+     * probar quién pagaba.
+     */
+    clienteDeEstaCompra?: boolean;
   },
 ): Promise<ResultadoGuardarMetodo> {
   if (!args.socioId || !args.studioId || typeof args.customerId !== 'string') {
     return { ok: true, guardado: false };
   }
 
-  if (args.exigirIdentidadDemostrada) {
-    const demostrada = identidadDemostradaEnCompra({
-      socioIdVerificado: args.socioIdVerificado, fichaCreada: args.fichaCreada ?? false,
+  const demostrada = identidadDemostradaEnCompra({
+    socioIdVerificado: args.socioIdVerificado, fichaCreada: args.fichaCreada ?? false,
+  });
+  if (!demostrada) return { ok: true, guardado: false };
+
+  // Antes de mirar el método: un Bizum no se guarda, pero su cliente también es suyo.
+  if (args.clienteDeEstaCompra) {
+    await marcarClienteDeStripe(stripe, {
+      customerId: args.customerId, socioId: args.socioId, studioId: args.studioId, stripeAccount: args.stripeAccount,
     });
-    if (!demostrada) return { ok: true, guardado: false };
   }
 
   let pi: PaymentIntentReutilizable;

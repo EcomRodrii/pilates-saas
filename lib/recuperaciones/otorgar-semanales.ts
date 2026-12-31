@@ -192,7 +192,9 @@ export async function otorgarRecuperacionesSemanales(
           .filter(r => r.estado === 'CANCELADA' && r.cancelada_tardia === false && r.cancelada_motivo == null
             && cubre(r.sesion_id as string));
         // Y las que le quitó el cierre del centro: `canceladasPorCierre` explica por qué no llevan el filtro anterior.
-        const porCierre = canceladasPorCierre(suyasConCierre, cerradas, cubre, yaEntregadas);
+        // Con las reabiertas: lo que el cierre quitó sigue contando aunque la clase se haya vuelto a abrir.
+        const cerradasOReabiertas = new Set([...cerradas, ...suyasConCierre.filter(r => r.cancelada_motivo === 'cierre_centro').map(r => String(r.sesion_id))]);
+        const porCierre = canceladasPorCierre(suyasConCierre, cerradasOReabiertas, cubre, yaEntregadas);
         const canceladas = canceladasCompensables(
           [...aTiempo, ...porCierre].sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en))), suyas);
 
@@ -207,7 +209,7 @@ export async function otorgarRecuperacionesSemanales(
             p_studio_id: studioId,
             p_socio_id: socioId,
             p_origen_reserva_id: r.id as string,
-            p_motivo: cerradas.has(r.sesion_id as string)
+            p_motivo: cerradas.has(r.sesion_id as string) || r.cancelada_motivo === 'cierre_centro'
               ? 'El estudio cerró ese día y no te dio tiempo a recuperar la clase esa semana'
               : 'Cancelaste a tiempo y no te dio tiempo a recuperarla esa semana',
           });

@@ -51,7 +51,8 @@ const USAN_PLAZA = new Set(['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO']);
 function cuenta(r: ReservaPlazasVacias): boolean {
   if (typeof r.socio_id !== 'string' || !r.socio_id) return false;
   if (r.origen != null && r.origen !== 'TENTARE') return false;
-  return r.cancelada_motivo !== 'plaza_fija_retirada';
+  // Ni lo que quitó un cierre, aunque la clase se haya reabierto después.
+  return r.cancelada_motivo !== 'plaza_fija_retirada' && r.cancelada_motivo !== 'cierre_centro';
 }
 
 export function plazasQueDejaronVacias(reservas: ReservaPlazasVacias[]): FilaPlazasVacias[] {

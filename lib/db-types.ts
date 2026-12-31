@@ -330,6 +330,8 @@ export interface RowFacturas {
   venta_pos_id: string | null;
   // migr 20260910205055.
   concepto: string | null;
+  // migr 20261231090000.
+  fecha_operacion: string | null;
 }
 
 export interface RowInstructores {
@@ -1310,6 +1312,8 @@ export interface RowStudios {
   facturar_automatico_historial: any | null;
   // migr 20261229193000.
   factura_muestra_nombre_comercial: boolean | null;
+  // migr 20261231020000.
+  bonos_combinados_en_todos: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -3265,6 +3269,12 @@ export interface RowSupresiones {
   origen: string;
   terceros_pendientes: any;
   reaplicada_en: string | null;
+  // migr 20261229210000.
+  terceros_verificados_en: string | null;
+  // migr 20261229210000.
+  terceros_revisados_en: string | null;
+  // migr 20261229210000.
+  correo_comprobado_en: string | null;
 }
 
 export interface RowSolicitudesDerechos {
@@ -5532,6 +5542,15 @@ export interface RowPosReembolsosApuntados {
   creado_en: string;
 }
 
+export interface RowComprasInvitada {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  referencia: string | null;
+  recibo_id: string | null;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6059,6 +6078,7 @@ export type FacturasInsert = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type FacturasUpdate = {
@@ -6089,6 +6109,7 @@ export type FacturasUpdate = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type InstructoresInsert = {
@@ -7158,6 +7179,7 @@ export type StudiosInsert = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7371,6 +7393,7 @@ export type StudiosUpdate = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -10874,6 +10897,9 @@ export type SupresionesInsert = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SupresionesUpdate = {
@@ -10887,6 +10913,9 @@ export type SupresionesUpdate = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SolicitudesDerechosInsert = {
@@ -15277,6 +15306,24 @@ export type PosReembolsosApuntadosUpdate = {
   creado_en?: string | null;
 }
 
+export type ComprasInvitadaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ComprasInvitadaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17014,6 +17061,11 @@ export type Database = {
         Row: RowPosReembolsosApuntados;
         Insert: PosReembolsosApuntadosInsert;
         Update: PosReembolsosApuntadosUpdate;
+      };
+      compras_invitada: {
+        Row: RowComprasInvitada;
+        Insert: ComprasInvitadaInsert;
+        Update: ComprasInvitadaUpdate;
       };
     };
     Functions: {

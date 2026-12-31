@@ -9,9 +9,9 @@ Se activa solo con **las dos** condiciones:
 Con el estudio sin autorizar no se consulta ninguna tabla ni función de esta capa desde el webhook de estados ni desde las conversaciones en espera (la lectura contesta una lista vacía; reanudar, 409). Autorizado, los fallos sí avisan.
 Orden para encender: autorizar la migración, aplicarla, comprobarla y solo entonces poner la variable. Al apagar, un envío INCIERTO de las últimas 24 h puede quedarse sin conciliar (no se reenvía).
 
-Opcional por estudio: `topeServicio` (mensajes de servicio entregados al mes por número; 1000 si está vacío).
+Opcional por estudio: `topeServicio` (mensajes de servicio entregados al mes por número; 995 como máximo y por defecto, se puede bajar). Reservar por WhatsApp solo va con los planes Estudio y Cadena.
 
-**Cuándo calla el bot.** En un chat concreto: si la persona pide hablar con el estudio, o si el estudio le contesta desde la app WhatsApp Business (`smb_message_echoes`). No se reanuda solo: hay que darle a «Reanudar» en el panel. En todos los chats del número: al llegar al tope del mes (cada chat que escriba pasa a esa lista). Si no se puede leer la pausa o el recuento, no se contesta. **Excepción:** el aviso del resultado de un pago se envía siempre, porque es dinero de la persona.
+**Cuándo calla el bot.** En un chat concreto: si la persona pide hablar con el estudio, o si el estudio le contesta desde la app WhatsApp Business (`smb_message_echoes`). No se reanuda solo: hay que darle a «Reanudar» en el panel. En todos los chats del número: al llegar al tope del mes (cada chat que escriba pasa a esa lista y, mientras queden mensajes del cupo de Meta, recibe una vez el enlace a la app; con el cupo de serie son los últimos 5). Si no se puede leer la pausa o el recuento, no se contesta. **Excepción:** el aviso del resultado de un pago se envía siempre, porque es dinero de la persona.
 
 Límites conocidos: un eco que trae solo teléfono no casa con un mensaje que llega solo con BSUID (o al revés), pendiente de ver con una cuenta real; si falla la escritura de un entregado, ese mensaje solo cuenta si luego llega el aviso de leído; y las conversaciones pausadas no caducan, así que conservan el teléfono o BSUID hasta que se reanudan (o se suprime la ficha vinculada).
 
@@ -23,6 +23,10 @@ Límites conocidos: un eco que trae solo teléfono no casa con un mensaje que ll
 Menú (lista interactiva): Reservar clase · Ver mis reservas (y cancelar) · Consultar mi bono · Hablar con el estudio. «Pedir plaza fija» solo aparece con su control encendido; horarios y tarifas se piden escribiendo.
 
 **Controles aparte, apagados de serie** (mismo formato que el interruptor): `WHATSAPP_PAGOS_ACTIVO` (enlace de pago) y `WHATSAPP_PLAZA_FIJA_ACTIVO`. Se encienden cuando sus pruebas estén superadas.
+- «Reservar» (o un texto con día u hora: «mañana a las 18:00», «el viernes») enseña de golpe los huecos; cada fila es ya una clase. Si no caben, la última fila lleva a actividad → día → hora.
+- La confirmación enlaza a «Mis reservas» de la app (pide entrar). El chat no lleva QR ni código: se puede reenviar.
+- Tras entrar desde el enlace «confirma que eres tú», la app vuelve sola a ese enlace; al terminar hay botón «Volver a WhatsApp».
+- Las reservas hechas desde el chat llevan id `res-wa-…` (`lib/reservas-canal.ts`) y el panel las enseña como «por WhatsApp». No marca las pagadas por enlace ni las plazas fijas.
 - El diálogo no guarda estado: cada botón lleva su acción (`w:…`) y el servidor lo revalida todo. Un id nunca autoriza nada.
 - Solo se ofrecen clases con plaza real (`comprobarPlazaAntesDeCobrar`).
 - Identificación por estudio (`whatsapp_identidades`): el teléfono solo no basta, aunque esté en una única ficha. La primera vez se confirma con un enlace de un solo uso (30 min) y la sesión de la alumna; vinculada, no se repite. Se vuelve a pedir si Meta trae otro identificador (BSUID), o, sin él, si el número sale de su ficha, aparece en otra o pasan 60 días sin escribir. También si Meta avisa de un cambio de número o de identificador (aviso de sistema [documentado por Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/system), `user_changed_number` y `user_changed_user_id`, sin probar con una cuenta real; el cambio de nombre de usuario no genera aviso). Sin identificar: menú, horarios generales y hablar con el estudio. Con el menú encendido, los botones del chat anterior abren el menú nuevo.

@@ -88,7 +88,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
         const sup = await ejecutarSupresionSocia(socioId);
         if (!sup.ok) { onToast(sup.error, { variant: 'error' }); return; }
         if (sup.aviso) {
-          // Supresión a medias: la solicitud no se cierra, queda abierta y se dice.
+          // Con Stripe sin comprobar la solicitud no se cierra: queda abierta y se dice.
           sessionStorage.setItem(CLAVE_AVISO_SUPRESION, `${sup.aviso} La solicitud sigue abierta.`);
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: la ficha ya está anonimizada.
           window.location.href = '/clientas';

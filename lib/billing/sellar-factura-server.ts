@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/nextjs';
 // tiene test unitario — el alias no lo resuelve el runner de `node --test`.
 import { calcularHuellaAlta, type RegistroAltaVerifactu } from '../verifactu.ts';
 import { fechaExpedicionDesdeISO, fechaHoraHusoMadrid, urlQrVerifactu } from '../verifactu-qr.ts';
+import { fechaOperacionDeCobro } from '../fiscal/fecha-fiscal.ts';
 import { nifEmisorValido } from '../nif.ts';
 import { MENSAJE_SIN_FACTURAS } from '../factura-automatica.ts';
 import { ID_FACTURA_VALIDO } from './cobro-confirmado-reglas.ts';
@@ -192,6 +193,8 @@ export async function sellarFacturaDeRecibo(
 
   let numeroCompleto: string;
   let fechaEmision: string;
+  // La pone la base de datos al reservar; aquí solo se le devuelve a quien pide.
+  let fechaOperacion: string | null = null;
   let receptorNombre: string;
   let receptorNIF: string | null;
   let baseImponible: number;
@@ -227,7 +230,7 @@ export async function sellarFacturaDeRecibo(
     const { data: recibo } = await admin
       // `concepto` viaja a la factura y se queda ahí: es lo que verá la clienta
       // en su PDF dentro de tres años, aunque el recibo se edite mañana.
-      .from('recibos').select('importe, socio_id, concepto')
+      .from('recibos').select('importe, socio_id, concepto, fecha_cobro')
       .eq('id', reciboId).eq('studio_id', studioId).maybeSingle();
     if (!recibo) {
       return { ok: false, error: 'Recibo no encontrado' };
@@ -276,6 +279,7 @@ export async function sellarFacturaDeRecibo(
     // equivocado, y el registro Veri*Factu ante la AEAT quedaba con esa misma
     // fecha errónea (no es solo un informe descuadrado, es el propio registro legal).
     const fechaEmisionCalc = fechaHoraHusoMadrid(new Date()).slice(0, 10);
+    fechaOperacion = fechaOperacionDeCobro(recibo.fecha_cobro, fechaEmisionCalc);
 
     // Reserva atómica: numero_completo + verifactu_seq + verifactu_prev_hash +
     // el INSERT inicial, todo dentro de la RPC (advisory lock por estudio).
@@ -333,7 +337,7 @@ export async function sellarFacturaDeRecibo(
         ok: true, sellada: true, sinVerifactu: true, aviso: null,
         factura: {
           verifactuHash: null, verifactuPrevHash: null, verifactuTs: null, verifactuSeq: null,
-          numeroCompleto: reserva.numero_completo, fechaEmision: fechaEmisionCalc,
+          numeroCompleto: reserva.numero_completo, fechaEmision: fechaEmisionCalc, fechaOperacion,
           receptorNombre: receptorNombreCalc, receptorNIF: receptorNIFCalc,
           baseImponible: baseCalc, cuotaIVA: cuotaCalc, total: totalCalc,
         },
@@ -427,7 +431,7 @@ export async function sellarFacturaDeRecibo(
     ok: true,
     sellada: true,
     aviso: null,
-    factura: { ...salida, numeroCompleto, fechaEmision, receptorNombre, receptorNIF, baseImponible, cuotaIVA, total },
+    factura: { ...salida, numeroCompleto, fechaEmision, fechaOperacion, receptorNombre, receptorNIF, baseImponible, cuotaIVA, total },
   };
 }
 

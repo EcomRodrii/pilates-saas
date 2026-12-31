@@ -5,6 +5,7 @@ import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { useAuth } from '@/lib/auth-context';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { puedeVer } from '@/lib/permisos-reglas';
@@ -92,6 +93,9 @@ const VACIO: DatosDia = { sesiones: [], reservas: [], salas: [], instructores: [
 // minuto con el reloj de la agenda).
 const SIN_RELOJ = new Date(0);
 
+/** En memoria, para quien lo pidió: no sobrevive a una recarga. */
+let ultimoDia: { clave: string; fecha: string; datos: DatosDia } | null = null;
+
 /**
  * `nueva`: la home del panel nuevo (interruptor `panelNuevo`, 14-oct-2026). La
  * misma agenda, entera dentro de su tarjeta (el día y sus flechas en la
@@ -165,9 +169,16 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
     return () => { vivo = false; };
   }, [fecha, recarga]);
 
+  const { user } = useAuth();
+  const clave = `${user?.id}:${studio?.id}:${rol}`;
   const alDia = cargado !== null && cargado.fecha === fecha;
-  const datos = alDia ? cargado.datos : VACIO;
-  const cargando = !alDia;
+  useEffect(() => {
+    if (cargado && !cargado.fallo) ultimoDia = { clave, fecha: cargado.fecha, datos: cargado.datos };
+  }, [cargado, clave]);
+  // Al volver a Inicio se enseña lo último que se vio de ese día mientras se pide de nuevo, en vez de un esqueleto.
+  const recordado = !alDia && ultimoDia?.clave === clave && ultimoDia.fecha === fecha ? ultimoDia : null;
+  const datos = alDia ? cargado.datos : recordado?.datos ?? VACIO;
+  const cargando = !alDia && !recordado;
   const fallo = alDia && cargado.fallo;
 
   // Avisa también a «Próximas clases», que pide el mismo endpoint en otro

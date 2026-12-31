@@ -77,6 +77,9 @@ import { Boton, Pantalla, Vacio } from '@/components/movil/piezas';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { SemanaFranjas } from '@/components/calendario/semana-franjas';
 import { FichaClase, type ModoFicha, type PestanaFicha } from '@/components/calendario/ficha-clase';
+import { buttonVariants } from '@/components/ui/button';
+import { ReabrirClase } from '@/components/calendario/reabrir-clase';
+import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { cifrasDeClase } from '@/lib/calendario/cifras-clase';
 import { ClientasDeClase } from '@/components/calendario/clientas-de-clase';
 import { AnadirAClase, type MetodoSuelta } from '@/components/calendario/anadir-a-clase';
@@ -3365,7 +3368,16 @@ export default function Calendario() {
       repeticion={sesionActual.serieId ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario, iniciosDeLaSerie) : null}
       pastilla={estadoFicha?.pastilla ?? null}
       cifra={estadoFicha?.cifra}
-      explicacion={explicacionFicha}
+      explicacion={canceladaActual && !empezadaActual && puedeGestionarSede(rolActual) ? (
+        <>
+          {explicacionFicha}
+          <ReabrirClase
+            key={`reabrir-${sesionActual.id}`} sesionId={sesionActual.id}
+            alReabrir={() => { resetDatosPilates(); refrescarVista(); showToast('Clase abierta de nuevo'); }}
+            claseBoton={buttonVariants({ variant: 'outline', size: 'sm' })} clasePrincipal={buttonVariants({ size: 'sm' })}
+          />
+        </>
+      ) : explicacionFicha}
       onAnterior={vecinasActual.anterior ? () => { setSesionId(vecinasActual.anterior); setAbiertaSola(false); setPestanaPanel('clientas'); } : undefined}
       onSiguiente={vecinasActual.siguiente ? () => { setSesionId(vecinasActual.siguiente); setAbiertaSola(false); setPestanaPanel('clientas'); } : undefined}
       menu={menuClase}
