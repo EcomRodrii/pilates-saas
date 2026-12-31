@@ -119,6 +119,13 @@ language sql security definer set search_path = '' as $$
             from public.cola_tareas where estado in ('pendiente','en_curso')) v;
 $$;
 
+-- ¿Hay algo que se pueda reclamar YA? Lo usan los crons que solo despiertan.
+create function public.cola_hay_lista(p_tipo text) returns boolean
+language sql security definer set search_path = '' as $$
+  select exists (select 1 from public.cola_tareas where tipo = p_tipo
+    and ((estado = 'pendiente' and disponible_en <= now()) or (estado = 'en_curso' and reclamada_hasta <= now())));
+$$;
+
 -- Quita de un resultado guardado todo lo de esas clientas: elementos de lista y
 -- pasos cuyo nombre acaba en su id (`valorar-<clase>-<clienta>`).
 create function public.cola_sin(p_v jsonb, p_ids text[]) returns jsonb
@@ -166,10 +173,12 @@ grant execute on function public.cola_olvidar_socias(text,text[]) to service_rol
 
 revoke all on function public.cola_encolar(text,text,jsonb), public.cola_encolar_dia(text,text,jsonb), public.cola_reclamar(text,int,int),
   public.cola_guardar_paso(uuid,uuid,text,jsonb,int), public.cola_completar(uuid,uuid),
-  public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s() from public, anon, authenticated;
+  public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s(), public.cola_hay_lista(text) from public, anon, authenticated;
 grant execute on function public.cola_encolar(text,text,jsonb), public.cola_encolar_dia(text,text,jsonb), public.cola_reclamar(text,int,int),
   public.cola_guardar_paso(uuid,uuid,text,jsonb,int), public.cola_completar(uuid,uuid),
-  public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s() to service_role;
+  public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s(), public.cola_hay_lista(text) to service_role;
+-- El panel de salud y los barridos leen la tabla directamente.
+grant select on public.cola_tareas to service_role;
 
 -- La supresión de una ficha alcanza a la cola en la misma transacción.
 create function public.cola_al_suprimir_socia() returns trigger
