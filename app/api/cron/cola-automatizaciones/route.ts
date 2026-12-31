@@ -1,30 +1,47 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { secretoValido } from '@/lib/salud/secreto';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { inngest } from '@/lib/inngest/client';
+import { drenarSinFiltrar } from '@/lib/inngest/cola-tick';
 import { errorInterno } from '@/lib/errores-servidor';
-import { hayProtegidos, colaApagada, modoColaImpagos, ticks } from '@/lib/cola/cola';
+import { hayProtegidos, colaApagada, modoColaImpagos } from '@/lib/cola/cola';
 import { encolarAutomatizacionesDelDia } from '@/lib/inngest/automatizaciones';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { encolarImpagosDelDia } from '@/lib/inngest/dunning';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+// La cola reparte 200 s y el plazo de cada tarea es 600 s: con 300 no quedan dos vivas sobre la misma.
+export const maxDuration = 300;
 
-// Red de la cola de automatizaciones (cron propuesto en docs/sql-propuesto, sin aplicar): no envía
-// nada, solo asegura que la tarea de hoy exista y despierta la cola. Con SUPABASE_CRON_SECRET.
+// Ejecutor de la cola por HTTP, sin Inngest (con su cuota agotada la cola sigue saliendo). Con SUPABASE_CRON_SECRET.
+// Asegura la tarea de hoy y ejecuta lo pendiente después de responder; lo que no quepa lo coge la pasada siguiente.
+
+async function ejecutarCola(): Promise<void> {
+  try {
+    await drenarSinFiltrar();
+  } catch {
+    // Ya queda avisado al drenar; las tareas siguen guardadas.
+  }
+}
+
+async function trasResponder(): Promise<void> {
+  try {
+    after(ejecutarCola);
+  } catch {
+    await ejecutarCola(); // fuera de una petición de Next (pruebas)
+  }
+}
+
 export async function POST(req: NextRequest) {
   const secret = process.env.SUPABASE_CRON_SECRET;
   if (!secret) return NextResponse.json({ error: 'SUPABASE_CRON_SECRET no configurado' }, { status: 503 });
   if (!secretoValido(req.headers.get('authorization'), secret)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  // También despierta los demás flujos de la cola, que no tienen cron propio.
+  // También ejecuta los demás flujos de la cola, que no tienen cron propio.
   if (colaApagada()) {
     // Al soltar una retención pueden quedar tareas guardadas con todo apagado. Sin la tabla (sin migrar), nada.
     const db = getSupabaseAdmin();
     try {
-      const pendientes = db ? await ticksPendientes(db) : 0;
-      if (pendientes > 0) await inngest.send(ticks(pendientes));
+      if (db && await ticksPendientes(db) > 0) await trasResponder();
     } catch { /* la cola no existe todavía */ }
     return NextResponse.json({ modo: 'off' });
   }
@@ -34,7 +51,7 @@ export async function POST(req: NextRequest) {
   try {
     // `{"solo":"despertar"}` (cron de 24 h de las campañas): no encola nada, que de noche no se escribe a nadie.
     const { solo } = await req.json().catch(() => ({})) as { solo?: string };
-    // Se despierta la cola aunque falle el encolado de algún estudio.
+    // Se ejecuta la cola aunque falle el encolado de algún estudio.
     let creadas = 0;
     try {
       if (solo !== 'despertar') {
@@ -48,8 +65,7 @@ export async function POST(req: NextRequest) {
         creadas = automatizaciones.value;
       }
     } finally {
-      const n = await ticksPendientes(admin);
-      if (n > 0) await inngest.send(ticks(n));
+      if (await ticksPendientes(admin) > 0) await trasResponder();
     }
     return NextResponse.json({ creadas });
   } catch (err) {

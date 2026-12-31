@@ -36,7 +36,8 @@ export function retenida(t: Trabajo): boolean {
   return estaRetenido(id) || (t.tipo === COLA_CAMPANAS && envioDeCampanasEnPausa(id));
 }
 
-async function drenarSinFiltrar(): Promise<ResumenDrenado> {
+/** Lo ejecutan el despertador de Inngest y, sin él, el cron HTTP. La base reparte: dos a la vez no cogen lo mismo. */
+export async function drenarSinFiltrar(): Promise<ResumenDrenado> {
   try {
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Service role no configurada');
