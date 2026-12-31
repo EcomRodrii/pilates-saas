@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { estadoReapertura, type ClaseParaReabrir } from './reabrir-clase.ts';
+import { reabrirClase } from './reabrir-clase-servidor.ts';
+
+const AHORA = Date.parse('2026-12-31T10:00:00Z');
+const INICIO = '2027-01-04T08:30:00Z';
+const base: ClaseParaReabrir = { cancelada: true, motivo: 'cierre_centro', inicioMs: Date.parse(INICIO), diaCerrado: false, reservasVivas: 0 };
+
+test('solo se reabre la que canceló un cierre ya retirado y aún no ha empezado', () => {
+  assert.equal(estadoReapertura(base, AHORA), 'se_puede');
+  assert.equal(estadoReapertura({ ...base, motivo: null }, AHORA), 'manual');
+  assert.equal(estadoReapertura({ ...base, motivo: 'minimo_no_alcanzado' }, AHORA), 'otro_motivo');
+  assert.equal(estadoReapertura({ ...base, diaCerrado: true }, AHORA), 'sigue_cerrado');
+  assert.equal(estadoReapertura({ ...base, inicioMs: AHORA }, AHORA), 'empezada');
+  assert.equal(estadoReapertura({ ...base, reservasVivas: 1 }, AHORA), 'reservas_vivas');
+  assert.equal(estadoReapertura({ ...base, cancelada: false }, AHORA), 'abierta');
+});
+
+type Fila = Record<string, unknown>;
+/** Doble de la base: filtra de verdad y apunta qué tablas se escriben. */
+function base_(tablas: Record<string, Fila[]>, errorAlEscribir?: { code: string }) {
+  const escritas: { tabla: string; ids: unknown[] }[] = [];
+  const from = (tabla: string) => {
+    const filtros: ((f: Fila) => boolean)[] = [];
+    let cambio: Fila | null = null;
+    const q = {
+      select: () => q,
+      update: (c: Fila) => { cambio = c; return q; },
+      is: (k: string, v: unknown) => { filtros.push(f => (f[k] ?? null) === v); return q; },
+      eq: (k: string, v: unknown) => { filtros.push(f => f[k] === v); return q; },
+      in: (k: string, v: unknown[]) => { filtros.push(f => v.includes(f[k])); return q; },
+      lte: (k: string, v: string) => { filtros.push(f => String(f[k]) <= v); return q; },
+      gte: (k: string, v: string) => { filtros.push(f => String(f[k]) >= v); return q; },
+      gt: (k: string, v: string) => { filtros.push(f => String(f[k]) > v); return q; },
+      limit: () => q,
+      maybeSingle: async () => ({ data: (tablas[tabla] ?? []).filter(f => filtros.every(p => p(f)))[0] ?? null, error: null }),
+      then(ok: (r: unknown) => unknown) {
+        const filas = (tablas[tabla] ?? []).filter(f => filtros.every(p => p(f)));
+        if (cambio && errorAlEscribir && tabla === 'sesiones') return Promise.resolve({ data: null, error: errorAlEscribir }).then(ok);
+        if (cambio) { filas.forEach(f => Object.assign(f, cambio)); escritas.push({ tabla, ids: filas.map(f => f.id) }); }
+        return Promise.resolve({ data: filas, error: null }).then(ok);
+      },
+    };
+    return q;
+  };
+  return { admin: { from } as never, escritas };
+}
+
+const clase = (id: string, extra: Fila = {}): Fila => ({ id, studio_id: 'e1', inicio: INICIO, cancelada: true, cancelada_motivo: 'cierre_centro', ...extra });
+const reservaCancelada: Fila = { id: 'r1', studio_id: 'e1', sesion_id: 's1', estado: 'CANCELADA', cancelada_motivo: null, cancelada_tardia: false };
+
+test('reabre SOLO la clase elegida: la reserva sigue cancelada y no se tocan bonos ni recibos', async () => {
+  const tablas = { sesiones: [clase('s1'), clase('s2')], cierres_estudio: [], reservas: [{ ...reservaCancelada }] };
+  const { admin, escritas } = base_(tablas);
+  assert.deepEqual(await reabrirClase(admin, 'e1', 's1', AHORA), { ok: true });
+  assert.deepEqual(escritas, [{ tabla: 'reservas', ids: ['r1'] }, { tabla: 'sesiones', ids: ['s1'] }]);
+  // Sin marca de un cierre antiguo: queda como «no se sabe», que el barrido no compensa.
+  assert.equal(tablas.reservas[0].cancelada_tardia, null);
+  assert.equal(tablas.sesiones[0].cancelada, false);
+  assert.equal(tablas.sesiones[1].cancelada, true);
+  assert.equal(tablas.reservas[0].estado, 'CANCELADA');
+});
+
+test('con el festivo puesto, cancelada a mano, de otro estudio o repetida no escribe nada', async () => {
+  const cierre = { id: 'c', studio_id: 'e1', desde: '2027-01-04', hasta: '2027-01-04' };
+  const casos: [Record<string, Fila[]>, string, number, RegExp][] = [
+    [{ sesiones: [clase('s1')], cierres_estudio: [cierre], reservas: [] }, 'e1', 409, /sigue marcado como cerrado/],
+    [{ sesiones: [clase('s1', { cancelada_motivo: null })], cierres_estudio: [], reservas: [] }, 'e1', 409, /a mano/],
+    [{ sesiones: [clase('s1')], cierres_estudio: [], reservas: [] }, 'e2', 404, /no existe/],
+    [{ sesiones: [clase('s1', { cancelada: false, cancelada_motivo: null })], cierres_estudio: [], reservas: [] }, 'e1', 409, /ya está abierta/],
+  ];
+  for (const [tablas, estudio, status, texto] of casos) {
+    const { admin, escritas } = base_(tablas);
+    const r = await reabrirClase(admin, estudio, 's1', AHORA);
+    assert.ok(!r.ok && r.status === status && texto.test(r.error), JSON.stringify(r));
+    assert.equal(escritas.length, 0);
+  }
+});
+
+test('si la sala o la instructora ya tienen otra clase a esa hora, se dice y no se abre', async () => {
+  const { admin } = base_({ sesiones: [clase('s1')], cierres_estudio: [], reservas: [] }, { code: '23P01' });
+  const r = await reabrirClase(admin, 'e1', 's1', AHORA);
+  assert.ok(!r.ok && r.status === 409 && /otra clase a esa hora/.test(r.error));
+});

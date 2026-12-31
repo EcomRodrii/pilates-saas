@@ -176,3 +176,26 @@ test.describe('MacBook Pro 1512×982: la ficha al lado', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 });
+
+test.describe('clase cancelada por un festivo ya retirado', () => {
+  test.use({ viewport: { width: 1512, height: 982 } });
+
+  test('su ficha la reabre, solo a ella y tras confirmar', async ({ page }) => {
+    // Las 06:00 del día sembrado: la clase de las 12:00 aún no ha empezado corra cuando corra el CI.
+    await page.clock.setFixedTime(new Date(`${HOY}T06:00:00+02:00`));
+    const enviado: unknown[] = [];
+    await page.route((u) => u.pathname === '/api/clases/reabrir', (r) => {
+      if (r.request().method() === 'GET') return json(r, { estado: 'se_puede' });
+      enviado.push(r.request().postDataJSON());
+      return json(r, { ok: true });
+    });
+    await semanaCon(page, [{ ...clase('cerrada', '12:00', 55), cancelada: true }]);
+    await page.locator('[role="button"][title*=" · "]').first().click();
+    const caja = page.getByTestId('ficha-clase').getByTestId('reabrir-clase');
+    await caja.getByRole('button', { name: 'Reabrir esta clase' }).click({ timeout: 30_000 });
+    await expect(caja).toContainText('no se cobra nada');
+    expect(enviado).toEqual([]);
+    await caja.getByRole('button', { name: 'Sí, reabrir esta clase' }).click();
+    await expect.poll(() => enviado).toEqual([{ sesionId: 'cerrada' }]);
+  });
+});

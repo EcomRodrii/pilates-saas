@@ -116,6 +116,23 @@ test('positivo: el cierre le quitó el martes y solo usó el jueves → UNA recu
   assert.match(String(rpc[0].args.p_motivo), /cerró/);
 });
 
+test('clase reabierta después: lo que quitó el cierre se sigue compensando, una vez', async () => {
+  const m = mundoBase();
+  m.sesiones[0] = { ...m.sesiones[0], cancelada: false, cancelada_motivo: null };
+  m.reservas = [reservaCierre('r-martes'), reservaJueves('r-jueves')];
+  const { rpc } = await barrer(m);
+  assert.equal(rpc.length, 1);
+  assert.match(String(rpc[0].args.p_origen_reserva_id), /r-martes/);
+});
+
+test('clase reabierta con reserva antigua sin marca (queda «no se sabe») → no se concede', async () => {
+  const m = mundoBase();
+  m.sesiones[0] = { ...m.sesiones[0], cancelada: false, cancelada_motivo: null };
+  m.reservas = [reservaCierre('r-antigua', { cancelada_motivo: null, cancelada_tardia: null }), reservaJueves('r-jueves')];
+  const { rpc } = await barrer(m);
+  assert.equal(rpc.length, 0);
+});
+
 test('el hueco que dejó el cierre ya lo usó esa semana → ninguna (no se regala una clase por festivo)', async () => {
   const m = mundoBase();
   m.reservas = [reservaCierre('r-martes'), reservaJueves('r-jueves'), reservaJueves('r-jueves-2', 'ASISTIDA')];
