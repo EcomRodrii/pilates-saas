@@ -3,6 +3,8 @@
 // estudio → un step.run por clase). Idempotente: `sesiones.valoracion_pedida_en`
 // se fija con compare-and-set ANTES de enviar, así una clase solo dispara una vez
 // aunque el barrido se solape o reintente.
+import { hoyEnEstudio } from '@/lib/utils';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -25,7 +27,7 @@ import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { EVENTOS } from '@/lib/notifications/eventos';
 import { reintentarPurgasConstancia } from '@/lib/socios/purga-constancia-supresion';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
-import { modoColaValoraciones, type Manejador, type Paso, ticks } from '@/lib/cola/cola';
+import { estaProtegido, estaRetenido, hayProtegidos, modoColaValoraciones, type Manejador, type Paso, ticks } from '@/lib/cola/cola';
 import { almacenSupabase } from '@/lib/cola/supabase';
 
 export const COLA_VALORACIONES_ESTUDIO = 'valoraciones-estudio';
@@ -97,7 +99,24 @@ export const valoracionesDispatcher = inngest.createFunction(
       const purgas = await reintentarPurgas(step);
       return { estudios: r.estudios, ejecutadoEn: r.nowISO, purgas };
     }
-    if (modo === 'drenar') {
+    if (modo === 'drenar' || hayProtegidos()) {
+      // Los protegidos, a la cola aunque el modo esté apagado; los retenidos no acumulan días atrasados.
+      await step.run('encolar-protegidos', async () => {
+        try {
+          const nowISO = new Date().toISOString();
+          const admin = getSupabaseAdmin();
+          if (!admin) throw new Error('Service role no configurada');
+          const dia = hoyEnEstudio(new Date(nowISO));
+          const suyos = (await estudiosConValoracionesPendientes(admin, nowISO))
+            .filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
+          await encolarValoraciones(admin, suyos, nowISO);
+          return suyos.length;
+        } catch (err) {
+          // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          return 0;
+        }
+      });
       const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
       if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
     }
@@ -108,10 +127,14 @@ export const valoracionesDispatcher = inngest.createFunction(
       const nowISO = new Date().toISOString();
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
-      return { nowISO, studios: await estudiosConValoracionesPendientes(admin, nowISO) };
+      const dia = hoyEnEstudio(new Date(nowISO));
+      return { nowISO, studios: (await estudiosConValoracionesPendientes(admin, nowISO)).filter(s => !estaProtegido(s.id, dia)) };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    const hoy = hoyEnEstudio(new Date());
+    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), s => !estaProtegido(s.id, hoy));
+    const tardios = studios.filter(s => estaProtegido(s.id, hoy) && !estaRetenido(s.id));
+    if (tardios.length) await encolarTardios(step, () => encolarValoraciones(getSupabaseAdmin(), tardios, new Date().toISOString()));
     const purgas = await reintentarPurgas(step);
     return { estudios: studios.length, ejecutadoEn: nowISO, purgas };
   },
@@ -126,8 +149,10 @@ export const procesarValoracionesEstudio = inngest.createFunction(
     concurrency: { limit: CONCURRENCIA },
     retries: REINTENTOS,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+    if (retirado(ctx, studioId)) return { retirado: 1 };
     return valorarClasesDeEstudio(step as unknown as Paso, studioId, nowISO);
   },
 );
@@ -135,7 +160,12 @@ export const procesarValoracionesEstudio = inngest.createFunction(
 export const manejadorValoraciones: Manejador = {
   concurrencia: CONCURRENCIA,
   intentos: REINTENTOS + 1,
-  ejecutar: (carga, paso) => valorarClasesDeEstudio(paso, carga.studioId as string, carga.nowISO as string),
+  // Parada más de un día (retenida): pediría valoraciones atrasadas; el barrido actual crea la suya.
+  ejecutar: async (carga, paso) => {
+    const { studioId, nowISO } = carga as { studioId: string; nowISO: string };
+    if (Date.now() - Date.parse(nowISO) > 24 * 3_600_000) return { caducada: 1 };
+    return valorarClasesDeEstudio(paso, studioId, nowISO);
+  },
 };
 
 // El flujo, igual para los dos transportes: solo cambia quién guarda cada paso.

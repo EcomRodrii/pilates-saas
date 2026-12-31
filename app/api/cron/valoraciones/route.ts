@@ -5,7 +5,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
 import { errorInterno } from '@/lib/errores-servidor';
-import { modoColaValoraciones } from '@/lib/cola/cola';
+import { estaProtegido, estaRetenido, hayProtegidos, modoColaValoraciones } from '@/lib/cola/cola';
+import { hoyEnEstudio } from '@/lib/utils';
 import { encolarValoraciones, ticks, ticksPendientes } from '@/lib/inngest/valoraciones';
 
 export const dynamic = 'force-dynamic';
@@ -38,10 +39,16 @@ export async function POST(req: NextRequest) {
       const n = Math.max(nuevos, await ticksPendientes(admin));
       if (n > 0) await inngest.send(ticks(n));
     } else {
-      for (let i = 0; i < estudios.length; i += TAMANO_LOTE) {
-        await inngest.send(estudios.slice(i, i + TAMANO_LOTE).map(s => ({ name: EVENTS.VALORACIONES_ESTUDIO, data: { studioId: s.id, nowISO } })));
+      const dia = hoyEnEstudio(new Date(nowISO));
+      const suyos = estudios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
+      if (suyos.length) {
+        await encolarValoraciones(admin, suyos, nowISO).catch(err => Sentry.captureException(err, { tags: { area: 'cola' } }));
       }
-      if (modo === 'drenar') {
+      const fuera = estudios.filter(s => !estaProtegido(s.id, dia));
+      for (let i = 0; i < fuera.length; i += TAMANO_LOTE) {
+        await inngest.send(fuera.slice(i, i + TAMANO_LOTE).map(s => ({ name: EVENTS.VALORACIONES_ESTUDIO, data: { studioId: s.id, nowISO } })));
+      }
+      if (modo === 'drenar' || hayProtegidos()) {
         const n = await ticksPendientes(admin);
         if (n > 0) await inngest.send(ticks(n));
       }

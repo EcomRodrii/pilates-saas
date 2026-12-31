@@ -3,6 +3,30 @@
 Primer flujo: pedir valoración tras la clase (no mueve dinero). El resto de funciones
 de Inngest **no cambia** y sigue como estaba.
 
+## Protegido y retenido (manda sobre lo demás de este documento)
+
+- `COLA_PROTEGIDOS=<id>@AAAA-MM-DD`: desde ese día el trabajo del estudio va **siempre** por la cola, aunque el
+  modo sea `drenar` o no esté definido. **Para un estudio protegido no vale ninguna vuelta atrás de abajo**: `drenar`
+  no lo devuelve a Inngest.
+- `COLA_RETENIDOS=<id>`: protegido y además sin ejecutar. Las tareas se guardan y se devuelven cada 15 min sin
+  gastar intento. Es la forma de parar: quitar la variable las libera. `CAMPANAS_PAUSADAS_ESTUDIOS` retiene igual
+  las campañas ya encoladas.
+- Lo que seguía en Inngest se aparta al despertar: campañas, sustituciones y sugerencias (analizar, ejecutar) pasan
+  a la cola con su clave; el resto termina sin hacer nada y lo recoge el barrido siguiente. Un paso que ya estaba
+  en marcha al desplegar termina donde estaba.
+- Al liberar: impagos y automatizaciones de días pasados caducan; valoraciones de más de 24 h, también. Las
+  campañas y las sugerencias aprobadas **sí se ejecutan**: revisarlas antes de quitar la variable.
+- Con todos los modos apagados, lo guardado solo lo despierta `cron/cola-automatizaciones` (cron aún sin aplicar).
+  Antes de soltar una retención, comprobar que ese cron o algún modo está activo.
+- Límite conocido: un análisis retirado justo entre aprobar por autonomía y emitir deja esas APROBADAS sin ejecutar;
+  revisarlas al proteger.
+- Un estudio retenido no tiene barrido diario nuevo de valoraciones ni de confirmación de reservas.
+
+**Replay.** Inngest devuelve la lista que un reparto guardó antes de proteger al estudio. Por eso los repartos vuelven a
+filtrar fuera del paso, después de cortar en lotes, y guardan lo descartado en el paso `encolar-tardios`. No cubre los
+eventos que ya se habían enviado (esas ejecuciones se traspasan o retiran al arrancar) ni renovaciones, penalizaciones,
+conciliadores, review-boost y cierre de gestoría.
+
 ## Reparto
 
 | | Quién |

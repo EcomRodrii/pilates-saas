@@ -10,7 +10,7 @@ import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import type { RowCampanas } from '@/lib/db-types';
 import * as Sentry from '@sentry/nextjs';
-import { enColaElEstudio, modoColaCampanas, ticks } from '@/lib/cola/cola';
+import { modoColaCampanas, ticks, vaPorCola } from '@/lib/cola/cola';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { COLA_CAMPANAS } from '@/lib/inngest/campanas';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // queda en «Enviando…» para siempre: el propio CAS impide reintentarla, no
   // hay barrido de ENVIANDO atascadas y ninguna pantalla la devuelve a
   // BORRADOR. Devolverla es lo que le da una SALIDA a la propietaria.
-  const porCola = modoColaCampanas() === 'on' && enColaElEstudio(sesion.studioId, hoyEnEstudio(new Date()));
+  const porCola = vaPorCola(modoColaCampanas(), sesion.studioId, hoyEnEstudio(new Date()));
   try {
     if (porCola) await almacenSupabase(admin).encolar(COLA_CAMPANAS, campanaId, { campanaId, studioId: sesion.studioId });
     else await inngest.send({ name: EVENTS.CAMPANA_ENVIAR, data: { campanaId, studioId: sesion.studioId } });

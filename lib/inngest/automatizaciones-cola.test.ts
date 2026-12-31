@@ -192,7 +192,8 @@ test('un lote no empieza al final de una invocación ya gastada', async () => {
   assert.deepEqual([hechos.length, soltados], [1, ['largo']]);
 });
 
-test('apagada, la ruta del cron contesta sin consultar la base ni enviar nada', async () => {
+// Solo mira si quedó algo guardado (una retención soltada); si la base no responde, sigue apagada.
+test('apagada, la ruta del cron no encola ni envía nada', async () => {
   process.env.SUPABASE_CRON_SECRET = 'secreto-ficticio';
   process.env.COLA_ESTUDIOS = `st-mio@${ayer}`;
   const { NextRequest } = await import('next/server');
