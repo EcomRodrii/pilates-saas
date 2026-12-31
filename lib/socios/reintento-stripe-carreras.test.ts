@@ -1,8 +1,7 @@
 // Guardado condicional, pasadas a la vez, revalidación y ruta apagada. Todo sintético: la base es un doble que
-// compara el jsonb del filtro como lo haría PostgREST (no es PostgREST).
+// compara la versión de la fila del filtro (no es PostgREST).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDeepStrictEqual } from 'node:util';
 import { NextRequest } from 'next/server';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -13,7 +12,10 @@ import { POST } from '../../app/api/interno/supresiones/reintentar/route.ts';
 
 const p = (ref: string): TerceroPendiente => ({ tercero: 'stripe_customer', ref, cuenta: 'acct_a', motivo: 'Stripe: red', en: '2027-01-01T00:00:00Z' });
 
-/** La fila de `supresiones` compartida: `update` solo escribe si el filtro jsonb coincide con lo que hay. */
+// En el doble, la versión es la propia lista: cambia cuando alguien la cambia.
+const version = (lista: TerceroPendiente[]) => JSON.stringify(lista);
+
+/** La fila de `supresiones` compartida: `update` solo escribe si la versión del filtro es la de ahora. */
 function fila(inicial: TerceroPendiente[]) {
   const estado = { pendientes: inicial, escrituras: 0, filtros: [] as string[] };
   const admin = { from: (tabla: string) => ({ update: (cambio: { terceros_pendientes: TerceroPendiente[] }) => {
@@ -24,7 +26,7 @@ function fila(inicial: TerceroPendiente[]) {
       eq: (col: string, valor: string) => { filtros[col] = valor; return q; },
       select: async () => {
         estado.filtros = Object.keys(filtros);
-        if (!isDeepStrictEqual(JSON.parse(filtros.terceros_pendientes), estado.pendientes)) return { data: [], error: null };
+        if (filtros.xmin !== version(estado.pendientes)) return { data: [], error: null };
         estado.pendientes = cambio.terceros_pendientes;
         estado.escrituras++;
         return { data: [{ id: 'x' }], error: null };
@@ -38,7 +40,7 @@ function fila(inicial: TerceroPendiente[]) {
 function mundo(base: ReturnType<typeof fila>, cambios: Partial<DepsReintento> = {}, borrados = new Set<string>()) {
   const llamadas = { borrar: 0 };
   const deps: DepsReintento = {
-    leer: async () => ({ studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: base.estado.pendientes, cuentas: ['acct_a'] }),
+    leer: async () => ({ studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: base.estado.pendientes, cuentas: ['acct_a'], version: version(base.estado.pendientes) }),
     tieneCobrosVivos: async () => false,
     enOtraFicha: async () => false,
     cliente: async (id) => (borrados.has(id) ? { borrado: true, socioId: null, studioId: null } : { borrado: false, socioId: 'u', studioId: 's' }),
@@ -56,11 +58,12 @@ function mundo(base: ReturnType<typeof fila>, cambios: Partial<DepsReintento> = 
   return { deps, llamadas };
 }
 
-test('el guardado real filtra por la fila y por la lista leída', async () => {
+test('el guardado real filtra por la fila y por la versión leída, sin mandar la lista en la URL', async () => {
   const base = fila([p('cus_1')]);
-  assert.equal(await base.guardar([p('cus_1')], []), true);
-  assert.deepEqual(base.estado.filtros.sort(), ['id', 'terceros_pendientes']);
-  assert.equal(await base.guardar([p('cus_1')], [p('cus_1')]), false, 'la lectura vieja no vuelve a escribir');
+  const leida = version([p('cus_1')]);
+  assert.equal(await base.guardar(leida, []), true);
+  assert.deepEqual(base.estado.filtros.sort(), ['id', 'xmin']);
+  assert.equal(await base.guardar(leida, [p('cus_1')]), false, 'la lectura vieja no vuelve a escribir');
   assert.deepEqual(base.estado.pendientes, []);
 });
 
@@ -88,7 +91,7 @@ test('dos pasadas a la vez: una sola escritura y ninguna da por bueno lo que no 
 });
 
 test('la ficha, la cuenta o la fila cambian antes de borrar: no se borra', async () => {
-  const buena = { studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: [p('cus_1')], cuentas: ['acct_a'] };
+  const buena = { studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: [p('cus_1')], cuentas: ['acct_a'], version: 'v1' };
   for (const despues of [{ ...buena, fichaBorrada: false }, { ...buena, cuentas: ['acct_nueva'] }, { ...buena, cuentas: [] }, null]) {
     const base = fila([p('cus_1')]);
     let lecturas = 0;

@@ -18,8 +18,8 @@ export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId
   const exigir = <T>(r: { data: T; error: unknown }): T => { if (r.error) throw new Error('lectura'); return r.data; };
   return {
     async leer() {
-      const s = exigir(await admin.from('supresiones').select('studio_id, socio_id, ejecutada_en, terceros_pendientes')
-        .eq('id', supresionId).maybeSingle()) as { studio_id: string; socio_id: string; ejecutada_en: string | null; terceros_pendientes: unknown } | null;
+      const s = exigir(await admin.from('supresiones').select('studio_id, socio_id, ejecutada_en, terceros_pendientes, xmin')
+        .eq('id', supresionId).maybeSingle()) as { studio_id: string; socio_id: string; ejecutada_en: string | null; terceros_pendientes: unknown; xmin: string } | null;
       if (!s) return null;
       const ficha = exigir(await admin.from('socios').select('borrado_en').eq('id', s.socio_id).eq('studio_id', s.studio_id).maybeSingle()) as { borrado_en: string | null } | null;
       const e = exigir(await admin.from('studios').select('stripe_account_id, stripe_account_id_anterior').eq('id', s.studio_id).maybeSingle()) as
@@ -28,6 +28,7 @@ export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId
         studioId: s.studio_id, socioId: s.socio_id, ejecutadaEn: s.ejecutada_en, fichaBorrada: !!ficha?.borrado_en,
         pendientes: Array.isArray(s.terceros_pendientes) ? (s.terceros_pendientes as TerceroPendiente[]) : [],
         cuentas: [e?.stripe_account_id, e?.stripe_account_id_anterior].filter((c): c is string => !!c),
+        version: String(s.xmin),
       };
     },
     async tieneCobrosVivos(studioId, socioId) {
@@ -64,10 +65,11 @@ export function depsReintento(admin: SupabaseClient, stripe: Stripe, supresionId
     async borrar(id, stripeAccount) {
       await stripe.customers.del(id, undefined, { stripeAccount });
     },
-    async guardar(antes, despues) {
-      // Solo la lista, y solo si nadie la ha tocado. No escribe `terceros_revisados_en` ni `…verificados_en`.
+    async guardar(version, despues) {
+      // Solo la lista, y solo si nadie ha tocado la fila. No escribe `terceros_revisados_en` ni `…verificados_en`.
+      // Se compara `xmin` y no la lista: el filtro viaja en la URL, y con unas cien entradas la puerta la rechaza.
       const { data, error } = await admin.from('supresiones').update({ terceros_pendientes: despues })
-        .eq('id', supresionId).eq('terceros_pendientes', JSON.stringify(antes)).select('id');
+        .eq('id', supresionId).eq('xmin', version).select('id');
       return !error && !!data?.length;
     },
   };

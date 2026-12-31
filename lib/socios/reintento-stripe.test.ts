@@ -13,7 +13,7 @@ const sinAcceso = { code: 'account_invalid' };
 function mundo(cambios: Partial<DepsReintento> = {}, pendientes = [p('cus_1'), p('compra:pi_1'), p('', { motivo: 'sin terminar' })]) {
   const estado = { pendientes, borrados: new Set<string>(), llamadasBorrar: 0, guardados: 0 };
   const deps: DepsReintento = {
-    leer: async () => ({ studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: estado.pendientes, cuentas: ['acct_a', 'acct_b'] }),
+    leer: async () => ({ studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: estado.pendientes, cuentas: ['acct_a', 'acct_b'], version: 'v1' }),
     tieneCobrosVivos: async () => false,
     enOtraFicha: async () => false,
     cliente: async (id) => (estado.borrados.has(id) ? { borrado: true, socioId: null, studioId: null } : { borrado: false, socioId: 'u', studioId: 's' }),
@@ -91,7 +91,7 @@ test('sin cuenta anotada se busca en las del estudio', async () => {
 });
 
 test('solo solicitudes válidas', async () => {
-  const base = { studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: [p('cus_1')], cuentas: ['acct_a'] };
+  const base = { studioId: 's', socioId: 'u', ejecutadaEn: '2027-01-01', fichaBorrada: true, pendientes: [p('cus_1')], cuentas: ['acct_a'], version: 'v1' };
   for (const [fila, motivo] of [
     [null, 'no_existe'], [{ ...base, ejecutadaEn: null }, 'no_ejecutada'], [{ ...base, fichaBorrada: false }, 'ficha_no_borrada'],
   ] as const) {

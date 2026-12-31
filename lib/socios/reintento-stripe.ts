@@ -23,6 +23,8 @@ export interface DepsReintento {
   leer(): Promise<{
     studioId: string; socioId: string; ejecutadaEn: string | null; fichaBorrada: boolean;
     pendientes: TerceroPendiente[]; cuentas: string[];
+    /** Versión de la fila leída: cambia con cualquier escritura en ella. */
+    version: string;
   } | null>;
   /** Un cobro suyo en la base que aún puede moverse. */
   tieneCobrosVivos(studioId: string, socioId: string): Promise<boolean>;
@@ -36,7 +38,7 @@ export interface DepsReintento {
   anotarConfirmacion(intento: string, resultado: 'borrado' | 'ya_borrado'): Promise<boolean>;
   borrar(id: string, cuenta: string): Promise<void>;
   /** Escribe la lista nueva SOLO si la fila sigue como se leyó. */
-  guardar(antes: TerceroPendiente[], despues: TerceroPendiente[]): Promise<boolean>;
+  guardar(version: string, despues: TerceroPendiente[]): Promise<boolean>;
 }
 
 /** `intento` es un identificador al azar de esta pasada: liga sus filas de auditoría sin decir de qué cliente son. */
@@ -124,6 +126,6 @@ export async function reintentarSupresionStripe(deps: DepsReintento, ejecutar: b
   if (!ejecutar || !hechos.size) return { valida: true, ejecutado: ejecutar, guardado: false, lineas };
   const despues = s.pendientes.filter((p) => !(reintentable(p) && hechos.has(clave(p))));
   // Si guardar falla, lo hecho en Stripe no se pierde de vista: las líneas salen igual, con `guardado: false`.
-  const guardado = await deps.guardar(s.pendientes, despues).catch(() => false);
+  const guardado = await deps.guardar(s.version, despues).catch(() => false);
   return { valida: true, ejecutado: true, guardado, lineas };
 }
