@@ -164,6 +164,9 @@ test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estu
       values (${tipo}, ${clave}, ${sql.json({ studioId: estudio })}, ${sql.json(pasos)}, ${estado}, ${enCurso ? 1 : 0},
               ${enCurso ? sql`gen_random_uuid()` : null}, ${enCurso ? sql`now() + interval '10 minutes'` : null})`;
   }
+  // Sustituciones no lleva datos de clientas: la supresión no le quita la ficha a mitad.
+  await sql`insert into public.cola_tareas (tipo, clave, carga, estado, intentos, ficha, reclamada_hasta)
+    values ('sustitucion-escalar', ${marca}, ${sql.json({ studioId })}, 'en_curso', 1, gen_random_uuid(), now() + interval '10 minutes')`;
   const leer = async () => Object.fromEntries((await sql`select clave, estado, ficha, reclamada_hasta, disponible_en,
     minimizada_en, pasos -> 'procesar-lote-0' -> 'claves' as claves from public.cola_tareas where tipo = ${tipo}`)
     .map(f => [f.clave as string, f]));
@@ -175,6 +178,8 @@ test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estu
     assert.deepEqual(filas[clave].claves, claves.slice(1), clave);
     assert.ok(filas[clave].minimizada_en, clave);
   }
+  const [sustitucion] = await sql`select estado, ficha is not null as con_ficha from public.cola_tareas where clave = ${marca}`;
+  assert.deepEqual([sustitucion.estado, sustitucion.con_ficha], ['en_curso', true]);
   assert.deepEqual([filas.muerta.estado, filas.ajena.claves, filas.ajena.minimizada_en], ['muerta', claves, null]);
   // Quien la tenía en curso pierde la ficha y no puede volver a guardar; se retoma al vencer su plazo.
   const cogida = filas['en-curso'];
