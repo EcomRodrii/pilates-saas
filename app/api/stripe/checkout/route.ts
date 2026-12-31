@@ -3,7 +3,7 @@ import { crearConRegistro } from '@/lib/billing/compra-invitada';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
-import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
+import { guardadoSegunIdentidad, usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, mirarCobro, soltarIntencion, type AperturaDeIntencion, type RechazoDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
 import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
 import { MENSAJE_PAGO_PREPARANDOSE } from '@/lib/billing/pago-de-clase';
@@ -25,6 +25,7 @@ import {
   salidaDeCadenaLarga, cerrarOtrasDelIntento, hayEnlaceConOtroCorreo, type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
+import { cerrarPaginaDeAntes } from '@/lib/billing/plaza-de-antes';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
@@ -32,7 +33,7 @@ import { inicioFuturo, fraseServicio, ventaAnticipadaActiva, AVISO_VENTA_ANTICIP
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
 import { totalHaCambiado } from '@/lib/billing/comprobacion-codigo';
-import { formatEuro, hoyEnEstudio } from '@/lib/utils';
+import { formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { esSociaNueva } from '@/lib/billing/socia-nueva';
 import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
@@ -563,6 +564,8 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         if (!socioId) {
           return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
         }
+        // Su sesión de usuario es la de la titular: quien paga puede guardar ahí su tarjeta.
+        pagadorVerificado = true;
       }
       // Mismo cierre que /api/public/checkout-embebido: con ficha y preguntas por
       // contestar, no se cobra un plan nuevo. Pagar un recibo que ya debe (rama
@@ -867,10 +870,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   }
   if (socioId) metadata.socioId = socioId;
   // PAY-3: solo se marca cuando el JWT de esta petición resolvió a la MISMA
-  // titular del recibo — nunca a partir de `recibo.socio_id` a secas. El
+  // titular (del recibo o del plan) — nunca a partir de `recibo.socio_id` ni de
+  // un enlace de WhatsApp. El
   // webhook y el conciliador solo guardan la tarjeta del pagador con esta
   // marca presente.
-  if (body.reciboId && pagadorVerificado) metadata.pagadorVerificado = '1';
+  if (pagadorVerificado) metadata.pagadorVerificado = '1';
   // Stripe exige valores de metadata como string no vacío.
   const origenLead = normalizarOrigen(body.origenLead);
   if (origenLead) metadataVolatil.origenLead = origenLead;
@@ -1064,7 +1068,14 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   const conBizum = !incrustado && ofrecerBizum(body.bizum === true || body.bizumSiHay === true, tipoPlanCobrado)
     && await bizumActivo(stripe, studio.stripe_account_id);
   // P16: la tarjeta se guarda para cobros automáticos SOLO si hace falta (la cuota). Antes se pedía para todo.
-  const guardado = usoFuturoCheckoutHospedado({ tipoPlan: tipoPlanCobrado, esReciboDeRenovacion: reciboEsRenovacion, tieneSuscripcion: reciboTieneSuscripcion });
+  // Y solo si la vamos a poder vincular: sin titular demostrada no se pide lo que se descartaría.
+  const guardado = guardadoSegunIdentidad(
+    usoFuturoCheckoutHospedado({ tipoPlan: tipoPlanCobrado, esReciboDeRenovacion: reciboEsRenovacion, tieneSuscripcion: reciboTieneSuscripcion }),
+    {
+      hayFicha: !!socioId, titularDemostrada: pagadorVerificado,
+      dondeGuardarla: studio.slug ? `${appUrl}/portal/${studio.slug}/perfil/pago` : 'la app de tu estudio',
+    },
+  );
   if (guardado.avisar) {
     Sentry.captureMessage('[stripe/checkout] recibo de renovación con el tipo de plan sin saber: se guarda la tarjeta por si acaso', {
       level: 'warning', tags: { area: 'cobros' }, extra: { studioId: body.studioId, reciboId: body.reciboId ?? null },
@@ -1219,6 +1230,19 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   // intento. null = el plan no tiene cupo ahora y la compra sigue como siempre.
   let plaza: PlazaReservada | null = null;
   if (!body.reciboId && body.planId) {
+    // Transición de la clave: su página de antes del despliegue aún puede estar guardando la plaza (lib/billing/plaza-de-antes).
+    const deAntes = await cerrarPaginaDeAntes(admin, stripe, {
+      cuenta: studio.stripe_account_id, studioId: body.studioId, planId: body.planId, sesionId: body.sesionId ?? null,
+      socioId, correo: socioEmail, intento: intentoDelCobro,
+    });
+    if (deAntes.estado !== 'libre') {
+      if (cupoMatriculaReservado) {
+        await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+      }
+      return conCorsWidget(req, deAntes.estado === 'ya-pagada'
+        ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
+        : NextResponse.json({ error: `Tienes un pago de esta compra abierto que no hemos podido cerrar. Termínalo allí o vuelve a intentarlo a las ${horaEstudio(deAntes.hasta)}. En este intento no se te ha cobrado nada.`, codigo: 'pago-en-curso' }, { status: 503 }));
+    }
     try {
       await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
       await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
@@ -1324,6 +1348,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         success_url: retorno.successUrl,
         cancel_url: retorno.cancelUrl,
       }),
+      ...(guardado.aviso ? { custom_text: { submit: { message: guardado.aviso } } } : {}),
       locale: 'es',
       // Con plaza reservada la sesión caduca con ella (31 min): así Stripe
       // confirma el abandono con `checkout.session.expired` y la plaza vuelve.

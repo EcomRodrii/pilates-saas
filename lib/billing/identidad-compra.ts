@@ -27,3 +27,14 @@ export function identidadDemostradaEnCompra(args: {
 }): boolean {
   return Boolean(args.socioIdVerificado) || args.fichaCreada;
 }
+
+/**
+ * En un Checkout Session, `metadata.socioId` dice de quién es la compra, no quién paga: sale de la fila del recibo o
+ * de un enlace de WhatsApp reenviable. La identidad solo está demostrada con `pagadorVerificado`, que el checkout pone
+ * cuando la sesión de usuario de esa petición era la de la titular. Sin la marca, no.
+ */
+export function socioIdVerificadoDeSesion(
+  metadata: { socioId?: string; pagadorVerificado?: string } | null | undefined,
+): string | null {
+  return metadata?.pagadorVerificado === '1' ? metadata.socioId ?? null : null;
+}
