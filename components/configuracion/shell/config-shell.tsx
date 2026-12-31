@@ -84,6 +84,26 @@ const COMPONENTES: Record<SeccionId, ComponentType<PropsSeccion>> = {
   panel: dynamic(() => import('@/components/configuracion/secciones/seccion-panel').then(m => m.SeccionPanel), { loading: cargando }),
 };
 
+// En el teléfono los apartados se traen antes de que se toquen: sin esto, abrir uno pintaba un instante el esqueleto de
+// carga entre la lista y el apartado. Mismas rutas que arriba: el empaquetador reutiliza cada trozo.
+const traerSecciones = () => Promise.allSettled([
+  import('@/components/configuracion/secciones/seccion-estudio'),
+  import('@/components/configuracion/secciones/seccion-clases'),
+  import('@/components/configuracion/secciones/seccion-reservas'),
+  import('@/components/configuracion/secciones/seccion-cobros'),
+  import('@/components/configuracion/secciones/seccion-altas'),
+  import('@/components/configuracion/secciones/seccion-comunicacion'),
+  import('@/components/configuracion/secciones/seccion-equipo'),
+  import('@/components/configuracion/secciones/seccion-marca'),
+  import('@/components/configuracion/secciones/seccion-web'),
+  import('@/components/configuracion/secciones/seccion-motivacion'),
+  import('@/components/configuracion/secciones/seccion-conexiones'),
+  import('@/components/configuracion/secciones/seccion-datos'),
+  import('@/components/configuracion/secciones/seccion-plan'),
+  import('@/components/configuracion/secciones/seccion-avisos'),
+  import('@/components/configuracion/secciones/seccion-panel'),
+]);
+
 // Y cada herramienta, en el suyo: el constructor de widgets no se descarga al
 // abrir «Mi app y mi web», solo al abrirlo a él.
 const COMPONENTES_HERRAMIENTA: Record<HerramientaId, ComponentType<PropsSeccion>> = {
@@ -342,6 +362,13 @@ export function ConfigShell() {
     document.addEventListener('click', alPulsar, true);
     return () => document.removeEventListener('click', alPulsar, true);
   }, [router, cambiosQueSePierden, irAHref]);
+
+  // Con la lista ya pintada y el teléfono en calma, para no competir con su primera carga.
+  useEffect(() => {
+    if (!movil) return;
+    const id = window.setTimeout(() => { void traerSecciones(); }, 800);
+    return () => window.clearTimeout(id);
+  }, [movil]);
 
   const tab = abierto?.tab ?? null;
   const vista = abierto?.vista;

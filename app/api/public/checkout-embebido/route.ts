@@ -1,4 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
+import { crearConRegistro } from '@/lib/billing/compra-invitada';
 import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR, altaSinPoderDecidir, MENSAJE_POLITICA_NO_DISPONIBLE } from '@/lib/politica-datos';
 import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
@@ -1260,9 +1261,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   // las pestañas usan la misma; si la ocupa el cobro cancelado, la repetición lo
   // dice y el camino 'nuevo' deriva la siguiente igual para todas.
   const claveBase = plaza ? claveStripe(idemKey, plaza.intento) : idemKey;
+  // Plan sin ficha y sin fila de `pagos_clase`: cada creación deja su rastro antes (lib/billing/compra-invitada).
+  const invitada = !socioId && !pagoClase ? { studioId: body.studioId!, email: socioEmail ?? null } : null;
   const crearCobro = async (clave: string): Promise<Stripe.PaymentIntent> => {
     try {
-      return await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave });
+      return await crearConRegistro(admin, invitada, () => stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: clave }));
     } catch (e) {
       // El Customer guardado en la ficha es de OTRA cuenta de Stripe (el estudio reconectó la
       // suya): el cobro no puede llevarlo. Se olvida (solo si sigue siendo ese) y se cobra sin
@@ -1275,7 +1278,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         const { customer: _sinCliente, ...resto } = parametros;
         void _sinCliente;
         parametros = resto;
-        return await stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` });
+        return await crearConRegistro(admin, invitada, () => stripe.paymentIntents.create(parametros, { stripeAccount, idempotencyKey: `${clave}:sin-cliente` }));
       }
       throw e;
     }

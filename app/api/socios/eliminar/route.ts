@@ -8,10 +8,13 @@ import { puedeBorrarDatosClienta } from '@/lib/permisos-reglas';
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { borrarCuentaSiQuedaSuelta } from '@/lib/socios/cuenta-acceso-servidor';
+import { clientesDeSusPagos, unirPendientes } from '@/lib/socios/clientes-stripe-socia';
 import { clavePendiente, conservarAjenos, escribirPendientes } from '@/lib/socios/pendientes-supresion';
 import { esConstancia, purgarConstanciaAnotando } from '@/lib/socios/purga-constancia-supresion';
 import {
-  avisoPendientes, conReintentos, stripeYaNoExiste, type TerceroPendiente,
+  avisoPendientes, estadoSupresion, conReintentos, stripeYaNoExiste, type TerceroPendiente,
+  MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, MOTIVO_SIN_CONFIRMAR, MOTIVO_SIN_CUENTA,
+  quitarSinCobro,
 } from '@/lib/socios/terceros-supresion';
 
 // Supresión RGPD (art. 17) de una socia, con RETENCIÓN FISCAL.
@@ -82,18 +85,19 @@ export async function POST(req: NextRequest) {
   if (errLeer) return NextResponse.json({ error: 'No se pudo leer el cliente' }, { status: 500 });
   if (!socia) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
-  // Ya suprimida: reaplicar es idempotente (y completa bajas anteriores a la
-  // función); lo único pendiente pueden ser terceros que fallaron.
-  if (socia.borrado_en) {
-    const { data: supresion, error: errPrevios } = await admin
-      .from('supresiones').select('terceros_pendientes, ejecutada_en')
-      .eq('studio_id', sesion.studioId).eq('socio_id', socioId).maybeSingle();
-    // Sin leer lo anotado no se sigue: al guardar se pisaría.
-    if (errPrevios) return NextResponse.json({ error: 'No se pudo leer el estado de la supresión. Vuelve a intentarlo.' }, { status: 500 });
-    const previos = Array.isArray(supresion?.terceros_pendientes)
-      ? (supresion.terceros_pendientes as TerceroPendiente[]) : [];
+  // Lo anotado en un intento anterior. Si no se puede leer, no se puede prometer que no quede nada.
+  // Pide una columna de la migración que trae la función de abajo: sin ella se para AQUÍ, antes de borrar nada.
+  const { data: supresion, error: errSupresion } = await admin
+    .from('supresiones').select('terceros_pendientes, terceros_verificados_en')
+    .eq('studio_id', sesion.studioId).eq('socio_id', socioId).maybeSingle();
+  if (errSupresion) return NextResponse.json({ error: 'No se pudo leer el estado de la supresión. Vuelve a intentarlo.' }, { status: 500 });
+  const previos = Array.isArray(supresion?.terceros_pendientes)
+    ? (supresion.terceros_pendientes as TerceroPendiente[]) : [];
 
-    const { error: errRpc } = await admin.rpc('anonimizar_socio', {
+  // Ya suprimida: reaplicar es idempotente (y completa bajas anteriores a la función). Los clientes de Stripe se
+  // vuelven a calcular SIEMPRE: una lista vacía no prueba que no quedara ninguno.
+  if (socia.borrado_en) {
+    const { error: errRpc } = await admin.rpc('anonimizar_socio_con_pendientes', {
       p_studio_id: sesion.studioId, p_socio_id: socioId, p_ejecutada_por: sesion.userId, p_origen: 'panel',
     });
     if (errRpc) {
@@ -101,21 +105,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'No se pudo completar la supresión' }, { status: 500 });
     }
     await borrarRastroDeAlumna(admin, sesion.studioId, socioId); // también lo hace anonimizar_socio (20261019192000)
-    const resto = previos.filter(p => !esConstancia(p));
-    const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, resto);
-
-    const pendientes: TerceroPendiente[] = envios ? [envios] : [];
-    for (const p of resto) {
-      const r = p.tercero === 'stripe_customer'
-        ? await borrarClienteStripe(admin, sesion.studioId, p.ref, p.cuenta ?? null)
-        : (await borrarCuentaSiQuedaSuelta(admin, p.ref)).pendiente;
-      if (r) pendientes.push(r);
-    }
-    const quedan = await guardarPendientes(admin, sesion.studioId, socioId, resto, pendientes);
-    if (!apuntado || !quedan) return sinAnotar();
-    // Recién ejecutada y sin nada anotado: la otra petición puede no haber apuntado aún lo que le falta.
-    if (quedan.length === 0 && recienEjecutada(supresion?.ejecutada_en)) return enCurso();
-    return respuesta(quedan, { yaEstaba: true });
+    const enBase = await leerPendientes(admin, sesion.studioId, socioId);
+    if (!enBase) return errorAlReleer();
+    const { pendientes, anotado } = await borrarTerceros(admin, sesion.studioId, socioId, unirPendientes(previos, enBase));
+    return respuesta(pendientes, { yaEstaba: true }, anotado);
   }
 
   // 1) Documentos: objetos de Storage primero. Las filas las borra la función.
@@ -151,14 +144,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 3) La foto, del almacenamiento y no solo de la columna (bucket público).
-  const { error: errFoto } = await admin.storage.from('avatars').remove([socioId]);
-  if (errFoto) console.error('[socios:eliminar] no se pudo borrar el avatar', errFoto);
-  const { error: errFotoPrivada } = await admin.storage.from('avatars-privadas').remove([socioId]);
-  if (errFotoPrivada) console.error('[socios:eliminar] no se pudo borrar la foto privada', errFotoPrivada);
-
-  // 4) La supresión en sí, en una transacción.
-  const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio', {
+  // 4) La supresión, en una transacción que también anota lo que falta por borrar fuera.
+  const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio_con_pendientes', {
     p_studio_id: sesion.studioId, p_socio_id: socioId, p_ejecutada_por: sesion.userId, p_origen: 'panel',
   });
   if (errRpc) {
@@ -167,69 +154,192 @@ export async function POST(req: NextRequest) {
   }
   // Su rastro del plan gratis (HMAC de su correo y su móvil) se va con ella.
   await borrarRastroDeAlumna(admin, sesion.studioId, socioId);
-  // Sus terceros se anotan a la vez: la función ya puso a NULL las referencias y otra petición no debe perderlas.
-  const marca = { motivo: 'Borrado sin terminar', en: new Date().toISOString() };
-  const porBorrar: TerceroPendiente[] = [];
-  if (socia.stripe_customer_id) porBorrar.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
-  if (socia.auth_user_id) porBorrar.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
-  const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, sesion.studioId, socioId, porBorrar);
   const mandatoSepaRetenido = (resumen as { mandato_sepa_retenido?: unknown } | null)?.mandato_sepa_retenido === true;
 
   // 5) Terceros.
-  const pendientes: TerceroPendiente[] = envios ? [envios] : [];
-  if (socia.stripe_customer_id) {
-    const p = await borrarClienteStripe(admin, sesion.studioId, socia.stripe_customer_id as string, null);
+  const anotados: TerceroPendiente[] = [];
+  const marca = { motivo: 'Borrado sin terminar', en: new Date().toISOString() };
+  if (socia.stripe_customer_id) anotados.push({ tercero: 'stripe_customer', ref: socia.stripe_customer_id as string, cuenta: null, ...marca });
+  if (socia.auth_user_id) anotados.push({ tercero: 'cuenta_acceso', ref: socia.auth_user_id as string, ...marca });
+  // La función anota dentro de su transacción (p. ej. las compras sin ficha): hay que releerlo o se sobrescribiría.
+  const enBase = await leerPendientes(admin, sesion.studioId, socioId);
+  if (!enBase) return errorAlReleer();
+  const { pendientes, cuentaConservada, anotado } = await borrarTerceros(
+    admin, sesion.studioId, socioId, unirPendientes(unirPendientes(previos, anotados), enBase));
+
+  return respuesta(pendientes, { cuentaConservada, mandatoSepaRetenido }, anotado);
+}
+
+/** `true` solo si Stripe, en alguna cuenta del estudio, dice que ese pago no cobró ni puede cobrar. */
+async function pagoSinCobro(stripe: Stripe, ref: string, cuentas: string[]): Promise<boolean> {
+  for (const stripeAccount of cuentas) {
+    try {
+      if (ref.startsWith('pi_')) {
+        return (await stripe.paymentIntents.retrieve(ref, undefined, { stripeAccount })).status === 'canceled';
+      }
+      const s = await stripe.checkout.sessions.retrieve(ref, undefined, { stripeAccount });
+      return s.status === 'expired' && s.payment_status === 'unpaid';
+    } catch (e) {
+      if (!stripeYaNoExiste(e)) return false;
+    }
+  }
+  return false;
+}
+
+/** La foto, del almacenamiento y no solo de la columna. Si no se puede borrar, queda pendiente. */
+async function borrarFotos(admin: SupabaseClient, socioId: string): Promise<TerceroPendiente | null> {
+  let fallo: string | null = null;
+  for (const bucket of ['avatars', 'avatars-privadas']) {
+    const { error } = await admin.storage.from(bucket).remove([socioId]);
+    if (error) { console.error('[socios/eliminar] no se pudo borrar la foto', bucket, error); fallo = bucket; }
+  }
+  return fallo
+    ? { tercero: 'foto_avatar', ref: socioId, motivo: 'No se ha podido borrar su foto del almacenamiento', en: new Date().toISOString() }
+    : null;
+}
+
+async function leerPendientes(admin: SupabaseClient, studioId: string, socioId: string): Promise<TerceroPendiente[] | null> {
+  const { data, error } = await admin.from('supresiones').select('terceros_pendientes')
+    .eq('studio_id', studioId).eq('socio_id', socioId).maybeSingle();
+  if (error) return null;
+  return Array.isArray(data?.terceros_pendientes) ? (data.terceros_pendientes as TerceroPendiente[]) : [];
+}
+
+const errorAlReleer = () => NextResponse.json(
+  { error: 'Sus datos se han borrado del estudio, pero no se ha podido comprobar lo que queda. Vuelve a repetir la eliminación.' },
+  { status: 500 });
+
+async function borrarTerceros(admin: SupabaseClient, studioId: string, socioId: string, anotados: TerceroPendiente[]) {
+  // La constancia de sus envíos: anotada antes de purgar (junto a todo lo demás) y pendiente si no se confirma.
+  const { envios, anotado: apuntado } = await purgarConstanciaAnotando(admin, studioId, socioId, anotados.filter(p => !esConstancia(p)));
+  const pendientes: TerceroPendiente[] = [];
+  const marca = (motivo: string): TerceroPendiente => ({ tercero: 'stripe_customer', ref: '', cuenta: null, motivo, en: new Date().toISOString() });
+  const clientes = new Map<string, string | null>();
+  for (const p of anotados) {
+    if (p.tercero !== 'stripe_customer' || !p.ref) continue;
+    // `compra:…` y `sin-verificar:…` (los anota la migración) no son clientes de Stripe: se quedan como están.
+    if (p.ref.startsWith('compra:') || p.ref.startsWith('sin-verificar:')) pendientes.push(p);
+    else clientes.set(p.ref, p.cuenta ?? null);
+  }
+
+  const { data: estudio, error: errEstudio } = await admin
+    .from('studios').select('stripe_account_id, stripe_account_id_anterior').eq('id', studioId).maybeSingle();
+  const cuentas = [estudio?.stripe_account_id, estudio?.stripe_account_id_anterior]
+    .filter((c): c is string => typeof c === 'string' && !!c);
+  if (errEstudio) {
+    pendientes.push(marca('No se pudo leer la cuenta de Stripe del estudio'));
+  } else {
+    const stripe = stripeSiSePuede();
+    const dePago = (tabla: 'recibos' | 'pagos_clase' | 'compras_plan_abiertas', columna: string) =>
+      async (desde: number, hasta: number) => {
+        const { data, error } = await admin.from(tabla).select(columna)
+          .eq('studio_id', studioId).eq('socio_id', socioId).not(columna, 'is', null)
+          .order(columna).range(desde, hasta);
+        if (error) throw new Error(error.message);
+        return ((data ?? []) as unknown as Record<string, string>[]).map(f => f[columna]);
+      };
+    const hallados = await clientesDeSusPagos({
+      paginasDePagos: [
+        dePago('recibos', 'stripe_payment_intent_id'),
+        dePago('pagos_clase', 'payment_intent_id'),
+        dePago('compras_plan_abiertas', 'payment_intent_id'),
+      ],
+      async clienteDelPago(pago, cuenta) {
+        if (!stripe.cliente) throw new Error(stripe.motivo);
+        const pi = await stripe.cliente.paymentIntents.retrieve(pago, undefined, { stripeAccount: cuenta });
+        return typeof pi.customer === 'string' ? pi.customer : pi.customer?.id ?? null;
+      },
+    }, cuentas);
+    for (const c of hallados.clientes) clientes.set(c.ref, c.cuenta);
+    if (hallados.sinComprobar) pendientes.push(marca(hallados.sinComprobar));
+  }
+
+  // Una compra SUYA sin identificador no se puede comprobar. Las compras sin ficha las acota la migración.
+  for (const tabla of ['pagos_clase', 'compras_plan_abiertas'] as const) {
+    let consulta = admin.from(tabla).select('studio_id')
+      .eq('studio_id', studioId).eq('socio_id', socioId).is('payment_intent_id', null);
+    // Cancelado o cerrada antes de tener cobro: no hubo dinero.
+    consulta = consulta.neq('estado', tabla === 'pagos_clase' ? 'CANCELADO' : 'CERRADA');
+    const sinPago = await consulta.limit(1);
+    if (sinPago.error || sinPago.data?.length) {
+      pendientes.push(marca(sinPago.error ? 'No se han podido comprobar sus compras' : MOTIVO_COMPRA_SIN_PAGO));
+      break;
+    }
+  }
+
+  for (const [ref, cuenta] of clientes) {
+    // Un cliente que también figura en OTRA ficha no se borra solo: lo mira una persona.
+    const { data: otra, error } = await admin.from('socios').select('id')
+      // Sin filtrar por estudio: dos sedes pueden compartir cuenta de Stripe.
+      .eq('stripe_customer_id', ref).neq('id', socioId).limit(1);
+    const p = error || otra?.length
+      ? { ...marca(error ? 'No se pudo comprobar a quién pertenece' : MOTIVO_EN_OTRA_FICHA), ref, cuenta }
+      : await borrarClienteStripe(admin, studioId, socioId, ref, cuenta);
     if (p) pendientes.push(p);
   }
+
   let cuentaConservada = false;
-  if (socia.auth_user_id) {
-    const r = await borrarCuentaSiQuedaSuelta(admin, socia.auth_user_id as string);
+  for (const p of anotados) {
+    if (p.tercero !== 'cuenta_acceso') continue;
+    const r = await borrarCuentaSiQuedaSuelta(admin, p.ref);
     if (r.pendiente) pendientes.push(r.pendiente);
     cuentaConservada = r.conservada;
   }
-  const quedan = await guardarPendientes(admin, sesion.studioId, socioId, porBorrar, pendientes);
-  if (!apuntado || !quedan) return sinAnotar();
-
-  return respuesta(quedan, { cuentaConservada, mandatoSepaRetenido });
+  // Un pago cancelado o caducado sin cobro no deja nada que revisar.
+  const stripeLectura = stripeSiSePuede().cliente;
+  const quedan = stripeLectura && cuentas.length
+    ? await quitarSinCobro(pendientes, (ref) => pagoSinCobro(stripeLectura, ref, cuentas)) : pendientes;
+  // La foto va por su ruta (el socioId), así que se reintenta en cada pasada aunque la columna ya esté a NULL.
+  const foto = await borrarFotos(admin, socioId);
+  if (foto) quedan.push(foto);
+  if (envios) quedan.push(envios);
+  // Lo que esta pasada ha tratado; lo demás que haya anotado otra petición se conserva.
+  const tratados = new Set([
+    ...anotados.map(clavePendiente),
+    ...[...clientes.keys()].map(ref => clavePendiente({ tercero: 'stripe_customer', ref })),
+    clavePendiente({ tercero: 'stripe_customer', ref: '' }),
+    `constancia_envios:${socioId}`, `foto_avatar:${socioId}`,
+  ]);
+  const lista = await guardarPendientes(admin, studioId, socioId, tratados, quedan);
+  return { pendientes: lista ?? quedan, cuentaConservada, anotado: apuntado && lista !== null };
 }
 
-// Sin constancia de lo pendiente no se responde como hecho: el panel no cierra la solicitud.
-function sinAnotar() {
-  return NextResponse.json({
-    error: 'Sus datos se han borrado, pero la supresión no ha terminado y no se ha podido registrar. Repite la eliminación.',
-  }, { status: 500 });
+/** Las mismas puertas que para borrar un cliente: sin clave, o con una live fuera de producción, no se llama. */
+function stripeSiSePuede(): { cliente: Stripe | null; motivo: string } {
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || key.startsWith(STRIPE_SIN_CONFIGURAR)) return { cliente: null, motivo: 'Stripe no está configurado en el servidor' };
+  const modo = comprobarModoStripe();
+  if (!modo.puedeCobrar) return { cliente: null, motivo: modo.motivo ?? 'Modo de Stripe no permitido en este entorno' };
+  return { cliente: new Stripe(key, { apiVersion: '2026-06-24.dahlia' }), motivo: '' };
 }
 
-const recienEjecutada = (cuando: unknown) => typeof cuando === 'string' && Date.now() - Date.parse(cuando) < 60_000;
-
-function enCurso() {
-  return NextResponse.json({
-    ok: true, yaEstaba: true, completa: false, anotado: true, pendientes: [],
-    aviso: 'Puede que otra eliminación de este cliente siga en curso. Repítela en un minuto para confirmar que ha terminado.',
-  });
-}
-
-function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown>) {
+/** `anotado`: si lo que queda (o que no queda nada) se ha podido guardar. Sin eso no se da por completa. */
+function respuesta(pendientes: TerceroPendiente[], extra: Record<string, unknown>, anotado: boolean) {
   return NextResponse.json({
     ok: true,
     ...extra,
-    completa: pendientes.length === 0,
-    anotado: true,
-    pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo })),
-    aviso: avisoPendientes(pendientes),
+    anotado,
+    completa: estadoSupresion(pendientes, anotado) === 'VERIFICADA',
+    estado: estadoSupresion(pendientes, anotado),
+    // Con su referencia de Stripe, para poder buscarlo (esta ruta es solo de la propietaria).
+    pendientes: pendientes.map(p => ({ tercero: p.tercero, motivo: p.motivo, ref: p.ref?.match(/(?:cus|pi|cs)_\w+$/)?.[0] ?? null })),
+    aviso: anotado ? avisoPendientes(pendientes)
+      : 'Los datos se han borrado del estudio, pero no se ha podido registrar lo que queda. Vuelve a repetir la eliminación.',
   });
 }
 
 /** Guarda el resultado de esta pasada sin borrar lo que otra haya anotado mientras. `null` si no se pudo. */
 function guardarPendientes(
-  admin: SupabaseClient, studioId: string, socioId: string, tratados: TerceroPendiente[], quedan: TerceroPendiente[],
+  admin: SupabaseClient, studioId: string, socioId: string, tratados: ReadonlySet<string>, quedan: TerceroPendiente[],
 ) {
-  const claves = new Set([...tratados.map(clavePendiente), `constancia_envios:${socioId}`]);
-  return escribirPendientes(admin, studioId, socioId, actual => conservarAjenos(actual, claves, quedan));
+  return escribirPendientes(admin, studioId, socioId, actual => conservarAjenos(actual, tratados, quedan), lista => ({
+    terceros_revisados_en: new Date().toISOString(),
+    terceros_verificados_en: lista.length === 0 ? new Date().toISOString() : null,
+  }));
 }
 
 async function borrarClienteStripe(
-  admin: SupabaseClient, studioId: string, customerId: string, cuentaGuardada: string | null,
+  admin: SupabaseClient, studioId: string, socioId: string, customerId: string, cuentaGuardada: string | null,
 ): Promise<TerceroPendiente | null> {
   const pendiente = (motivo: string, cuenta: string | null): TerceroPendiente => ({
     tercero: 'stripe_customer', ref: customerId, cuenta, motivo, en: new Date().toISOString(),
@@ -249,14 +359,21 @@ async function borrarClienteStripe(
   }
   // Los clientes viven en la cuenta del estudio (Connect Standard): sin ella no
   // hay dónde borrarlo, y borrar en la plataforma no alcanzaría el correcto.
-  if (!cuenta) return pendiente('El estudio no tiene cuenta de Stripe conectada', null);
+  if (!cuenta) return pendiente(MOTIVO_SIN_CUENTA, null);
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
   // Un «no existe» al borrar no prueba nada por sí solo: solo cuenta como borrado
   // si Stripe lo devuelve como borrado en esa misma cuenta.
   let sinConfirmar = false;
+  let sinTitular = false;
   const r = await conReintentos(async () => {
     try {
+      // Que pagara un recibo suyo no lo hace suyo (pudo pagar otra persona). Solo se borra el cliente que la app
+      // creó PARA ESTA FICHA, que lleva su id y el del estudio en los metadatos.
+      const titular = await stripe.customers.retrieve(customerId, undefined, { stripeAccount: cuenta });
+      if ('deleted' in titular && titular.deleted) return;
+      const de = (titular as Stripe.Customer).metadata;
+      if (de?.socioId !== socioId || de?.studioId !== studioId) { sinTitular = true; return; }
       await stripe.customers.del(customerId, undefined, { stripeAccount: cuenta });
     } catch (e) {
       if (!stripeYaNoExiste(e)) throw e;
@@ -273,7 +390,8 @@ async function borrarClienteStripe(
     console.error('[socios/eliminar] no se pudo borrar el cliente de Stripe', r.error);
     return pendiente(`Stripe: ${r.error}`, cuenta);
   }
+  if (sinTitular) return pendiente(MOTIVO_NO_CONSTA_SUYO, cuenta);
   // Sin cuenta anotada: el reintento preguntará en la que tenga entonces el estudio.
-  if (sinConfirmar) return pendiente('Stripe no ha podido confirmar que el cliente esté borrado', null);
+  if (sinConfirmar) return pendiente(MOTIVO_SIN_CONFIRMAR, null);
   return null;
 }

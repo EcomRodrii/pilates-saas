@@ -1,4 +1,5 @@
 import type { Factura, IngresoManual } from '@/lib/types';
+import { fechaFiscal } from './fecha-fiscal.ts';
 import { situacionRecibo, type ReciboParaCifras } from '../billing/situacion-recibo.ts';
 import type { RowIngresosManuales, RowFacturas } from '@/lib/db-types';
 
@@ -21,7 +22,8 @@ export const UMBRAL_347 = 3005.06;
 export type OrigenLinea = 'FACTURA' | 'MANUAL';
 
 export interface CierreLinea {
-  fecha: string;              // YYYY-MM-DD
+  fecha: string;              // YYYY-MM-DD, la de expedición
+  fechaOperacion: string | null; // solo si es otra: manda en el periodo
   numero: string | null;      // nº de factura (solo FACTURA)
   nombre: string;
   nif: string | null;
@@ -73,6 +75,7 @@ export interface CierreAnual {
 function facturaALinea(f: Factura): CierreLinea {
   return {
     fecha: (f.fechaEmision ?? '').slice(0, 10),
+    fechaOperacion: f.fechaOperacion?.slice(0, 10) ?? null,
     numero: f.numeroCompleto ?? null,
     nombre: f.receptorNombre ?? 'Sin nombre',
     nif: f.receptorNIF ?? null,
@@ -88,6 +91,7 @@ function facturaALinea(f: Factura): CierreLinea {
 function manualALinea(m: IngresoManual): CierreLinea {
   return {
     fecha: (m.fecha ?? '').slice(0, 10),
+    fechaOperacion: null,
     numero: null,
     nombre: m.cliente ?? m.concepto ?? 'Ingreso manual',
     nif: m.nif ?? null,
@@ -121,13 +125,13 @@ export function computeCierreAnual(input: {
   // Una factura con el registro de ANULACIÓN aceptado en la AEAT se da por no
   // emitida (lib/verifactu/transmitir.ts): no puede seguir sumando IVA.
   const anulada = (f: Factura) => f.verifactuEstado === 'ANULADA';
-  const excluidasAnuladasAeat = facturas.filter((f) => anulada(f) && enPeriodo((f.fechaEmision ?? '').slice(0, 10))).length;
+  const excluidasAnuladasAeat = facturas.filter((f) => anulada(f) && enPeriodo(fechaFiscal(f))).length;
 
   const lineas = [
     ...facturas.filter((f) => !anulada(f)).map(facturaALinea),
     ...ingresosManuales.map(manualALinea),
   ]
-    .filter((l) => enPeriodo(l.fecha))
+    .filter((l) => enPeriodo(l.fechaOperacion ?? l.fecha))
     .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
 
   const totales: CierreTotales = { base: 0, cuota: 0, total: 0, numFacturas: 0, numManuales: 0 };
@@ -142,7 +146,7 @@ export function computeCierreAnual(input: {
     if (l.origen === 'FACTURA') { totales.numFacturas++; sellado.totalFacturas++; if (l.sellada) sellado.selladas++; }
     else totales.numManuales++;
 
-    const mes = Number(l.fecha.slice(5, 7));          // 1–12
+    const mes = Number((l.fechaOperacion ?? l.fecha).slice(5, 7)); // 1–12
     if (mes >= 1 && mes <= 12) meses[mes - 1].total += l.total;
 
     const t = Math.min(4, Math.max(1, Math.ceil(mes / 3))) as 1 | 2 | 3 | 4;
@@ -208,7 +212,7 @@ export function facturasSinRectificarDeCobrosDevueltos(input: {
     .filter((f) => !(f.tipo ?? '').startsWith('R') && f.verifactuEstado !== 'ANULADA')
     .filter((f) => devueltoPorRecibo.has(f.reciboId) && !rectificadas.has(f.id))
     .filter((f) => {
-      const fecha = (f.fechaEmision ?? '').slice(0, 10);
+      const fecha = fechaFiscal(f);
       if (fecha.slice(0, 4) !== String(anio)) return false;
       return trimestre == null || Math.ceil(Number(fecha.slice(5, 7)) / 3) === trimestre;
     })
@@ -230,6 +234,7 @@ export function mapFacturaRow(r: RowFacturas): Factura {
     reciboId: r.recibo_id ?? '',
     numeroCompleto: r.numero_completo,
     fechaEmision: r.fecha_emision,
+    fechaOperacion: r.fecha_operacion ?? null,
     receptorNombre: r.receptor_nombre ?? '',
     receptorNIF: r.receptor_nif,
     baseImponible: N(r.base_imponible),
@@ -267,9 +272,9 @@ export function mapIngresoManual(r: RowIngresosManuales): IngresoManual {
 // Datos del "libro de facturas emitidas" para exportar a CSV. Formato único que
 // comparten la descarga del panel y el adjunto del email a la gestoría.
 export function cierreLibroCsvData(cierre: CierreAnual): { headers: string[]; rows: string[][] } {
-  const headers = ['Fecha', 'Nº factura', 'Origen', 'Cliente', 'NIF', 'Base imponible', 'Tipo IVA', 'Cuota IVA', 'Total'];
+  const headers = ['Fecha', 'Fecha operación', 'Nº factura', 'Origen', 'Cliente', 'NIF', 'Base imponible', 'Tipo IVA', 'Cuota IVA', 'Total'];
   const rows = cierre.lineas.map((l) => [
-    l.fecha, l.numero ?? '', l.origen === 'FACTURA' ? 'Factura Tentare' : 'Manual', l.nombre, l.nif ?? '',
+    l.fecha, l.fechaOperacion ?? '', l.numero ?? '', l.origen === 'FACTURA' ? 'Factura Tentare' : 'Manual', l.nombre, l.nif ?? '',
     l.base.toFixed(2), String(l.tipoIva), l.cuota.toFixed(2), l.total.toFixed(2),
   ]);
   return { headers, rows };

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { Resend } from 'resend';
 import { correoRecibo } from '@/lib/emails/estudio/cobros';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -31,6 +32,8 @@ export async function enviarEmailReciboWebhook(
       .select('concepto, importe, socio_id, fecha_cobro')
       .eq('id', p.reciboId).eq('studio_id', p.studioId).maybeSingle();
     if (!recibo?.socio_id) return;
+    // Sin rol: a una ficha segregada no se le manda nada.
+    if (!await conservacionPermite(admin, p.studioId, 'recibos', p.reciboId, null)) return;
 
     const { data: socio } = await admin.from('socios')
       .select('email, nombre').eq('id', recibo.socio_id).eq('studio_id', p.studioId).maybeSingle();

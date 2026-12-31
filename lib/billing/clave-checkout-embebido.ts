@@ -136,7 +136,9 @@ export function claveCheckoutPlanModoA(
 ): string | null {
   if (!datos.socioId && !datos.socioEmail) return null;
   const partes = [
-    'checkout-plan',
+    // `-v2` (31-12-2026): la marca de la titular, el guardado de la tarjeta y el aviso cambiaron los parámetros. Con la
+    // clave de antes, quien abrió su pago de una clase antes del despliegue recibía `idempotency_error` unas 24 h.
+    'checkout-plan-v2',
     datos.studioId,
     datos.planId,
     quienPaga(datos.socioId, datos.socioEmail),

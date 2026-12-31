@@ -89,6 +89,10 @@ test.describe('teléfono', () => {
     expect((await page.locator('[data-cabecera-seccion]').boundingBox())!.y).toBeLessThan(80);
     for (const eje of ['width', 'height'] as const) expect((await volver.boundingBox())![eje]).toBeGreaterThanOrEqual(44);
     await fotos(page, 'f4-despues-configuracion-reservas');
+    // El apartado entra animado (no en seco) y al acabar no deja nada puesto, para que lo `fixed` de dentro siga en la ventana.
+    const apartado = page.locator('[data-config-raiz] section.tab-content-in').first();
+    expect(await apartado.evaluate((e) => getComputedStyle(e).animationName)).toBe('mv-apartado-entra');
+    await expect.poll(() => apartado.evaluate((e) => getComputedStyle(e).translate)).toBe('none');
 
     await page.locator('#cancelar-y-recuperar').tap();
     const editor = page.getByRole('dialog', { name: 'Cancelar y recuperar' });
@@ -119,8 +123,12 @@ test.describe('teléfono', () => {
       await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true, filtrosClientas: true })));
       await page.goto('/manager/mas');
       await page.getByRole('button', { name: 'Ocultar cifras' }).tap({ timeout: 60_000 });
-      // Cerrar sesión y borrar la cuenta, para cualquier rol: también quien no abre Configuración.
-      await expect(page.getByRole('link', { name: 'Este teléfono y tu cuenta' })).toHaveAttribute('href', '/configuracion?telefono=1');
+      // Cerrar sesión y borrar la cuenta, para cualquier rol: quien abre Configuración llega desde ella; quien no, desde aquí.
+      const telefono = page.getByRole('link', { name: 'Este teléfono y tu cuenta' });
+      if (rol === 'PROPIETARIO') {
+        await expect(telefono).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Vistas de Configuración' })).toHaveCount(0);
+      } else await expect(telefono).toHaveAttribute('href', '/configuracion?telefono=1');
       await expect(page.getByRole('button', { name: 'Mostrar cifras' })).toBeVisible();
       await retratar(page, `${CAPTURAS}/f4-despues-mas-${rol}-390.png`);
       expect(await page.evaluate(() => localStorage.getItem('panel-privacidad'))).toBe('1');

@@ -62,6 +62,8 @@ test('ruta: la sede se comprueba antes de leer la copia y de restaurar, y despu�
   const lecturaCopia = en(".from('backups')");
   const cargar = en('cargarSnapshot(backup');
   const restaurar = en('restaurarSnapshot(admin');
+  const marcada = en('esCopiaSubiendo(backup.datos)');
+  assert.ok(lecturaCopia < marcada && marcada < cargar, 'una copia a medias se rechaza antes de cargarla');
   assert.ok(candado < cuerpo && cuerpo < sede && sede < lecturaCopia && lecturaCopia < cargar && cargar < restaurar,
     'orden esperado: 423 → cuerpo → sede → leer copia → cargar → restaurar');
   assert.match(ruta, /req\.json\(\)\.catch\(\(\) => null\)/, 'un cuerpo ilegible no acaba en 500');

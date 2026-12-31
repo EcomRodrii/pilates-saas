@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { copiasCompletas } from './backups/marca-subida.ts';
 import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
@@ -1248,6 +1249,7 @@ export function mapFactura(r: RowFacturas): Factura {
     reciboId: r.recibo_id,
     numeroCompleto: r.numero_completo,
     fechaEmision: r.fecha_emision,
+    fechaOperacion: r.fecha_operacion ?? null,
     receptorNombre: r.receptor_nombre,
     receptorNIF: r.receptor_nif ?? null,
     baseImponible: r.base_imponible,
@@ -4775,11 +4777,12 @@ export async function dbToggleLikePost(
 }
 
 // Post_ids que el usuario actual ha likeado (para pintar el estado "me gusta").
-export async function dbMisLikesComunidad(): Promise<string[]> {
+/** `null`: no se han podido leer (no es lo mismo que no tener ninguno). */
+export async function dbMisLikesComunidad(): Promise<string[] | null> {
   const { data, error } = await supabase.rpc('mis_likes_comunidad');
   if (error) {
     reportDbError('[dbMisLikesComunidad]', error);
-    return [];
+    return null;
   }
   return (data as string[] | null) ?? [];
 }
@@ -6030,7 +6033,7 @@ async function fetchSociosPanel(db: SupabaseClient, sid: string) {
 const VENTANA_DEDUP_AUTOMATIZACIONES_DIAS = 330;
 
 /** Anota si alguna lectura no ha llegado (sin red, servidor caído o sesión caducada). Un permiso denegado es siempre
- *  igual y no cuenta. Solo lo mira la recarga a mano, para no cambiar lo que hay en pantalla por listas vacías. */
+ *  igual y no cuenta. Lo mira la recarga, para no cambiar lo que hay en pantalla por listas vacías. */
 function vigilarLecturas(estado: { fallida: boolean }) {
   return <T extends readonly unknown[]>(respuestas: T): T => {
     estado.fallida ||= respuestas.some((r) => {
@@ -6139,7 +6142,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     // La misma lista que la relectura tras un cobro (`COLUMNAS_RECIBO_PANEL`): eran dos
     // copias del mismo texto, y dos listas escritas a mano acaban leyendo cosas distintas.
     fetchAllRows(sid, 'recibos', (from, to) => db.from('recibos').select(COLUMNAS_RECIBO_PANEL).eq('studio_id', sid).order('id').range(from, to)),
-    fetchAllRows(sid, 'facturas', (from, to) => db.from('facturas').select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'facturas', (from, to) => db.from('facturas').select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, fecha_operacion, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto').eq('studio_id', sid).order('id').range(from, to)),
     // citas: se quedó fuera por error del arreglo de paginación de sus
     // hermanas (2026-07-24, #438) — mismo riesgo de truncado silencioso a
     // 1000 filas para un estudio con muchas citas 1:1 (auditoría 2026-07-29 §2.3).
@@ -6367,7 +6370,7 @@ export async function fetchCriticalStudioData(studioId?: string) {
 // un cobro. Compartidas por `fetchDatosTrasVentaPOS` y `dbReleerTrasCobro`: dos
 // listas escritas a mano acaban leyendo cosas distintas del mismo recibo.
 const COLUMNAS_RECIBO_PANEL = 'id, studio_id, socio_id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, intentos_reintento, metodo_cobro, sepa_estado, disputa_estado, disputa_stripe_id, stripe_payment_intent_id, entrega_sesiones_despues, reembolso_solicitado_en, reembolso_stripe_id, reembolso_fallido_en, reembolso_fallo_motivo, tras_cancelar_cuota, importe_devuelto, proximo_reintento, es_renovacion, conciliado_por, factura_pendiente_sellar, checkout_session_id, cobro_mostrador_pi, cobrado_en, enviado_al_banco_en, cargo_pedido_para, confirmacion_pendiente_desde' as const;
-const COLUMNAS_FACTURA_PANEL = 'id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto' as const;
+const COLUMNAS_FACTURA_PANEL = 'id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, fecha_operacion, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto' as const;
 const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia, bolsas, derechos_desde' as const;
 
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
@@ -6462,7 +6465,8 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     db.from('achievement_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('challenge_history').select('*').eq('studio_id', sid).order('creado_en', { ascending: false }).limit(RECENT_FEED_LIMIT),
     db.from('notas_progreso').select('*').eq('studio_id', sid),
-    db.from('backups').select('id, studio_id, tipo, creado_en').eq('studio_id', sid).order('creado_en', { ascending: false }),
+    // Sin las que no terminaron de subirse (lib/backups/marca-subida.ts).
+    copiasCompletas(db, sid, 'id, studio_id, tipo, creado_en').order('creado_en', { ascending: false }),
     // Sprint 1 (auditoría #4) quitó esto de fetchCriticalStudioData para no
     // bloquear el primer pintado — pero nunca se le dio ningún sitio nuevo
     // (el comentario decía "on-demand from their respective pages", pero
@@ -6527,7 +6531,7 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     notasProgreso: (notasProgresoRes.data ?? []).map(mapNotaProgreso),
     // La query de backups usa un select estrecho (excluye la columna 'datos'
     // pesada); afirmamos la fila para el mapper.
-    backups: (backupsRes.data ?? []).map(r => mapBackupMeta(r as RowBackups)),
+    backups: (backupsRes.data ?? []).map(r => mapBackupMeta(r as unknown as RowBackups)),
     condicionesSalud: (condicionesSaludRes.data ?? []).map(r => mapCondicionSalud(r as RowCondicionesSalud)),
     postsComunidad: (postsComunidadRes.data ?? []).map(r => mapPostComunidad(r as RowPostsComunidad)),
     bloqueosMaquina: (bloqueosMaquinaRes.data ?? []).map(r => mapBloqueoMaquina(r as RowBloqueosMaquina)),

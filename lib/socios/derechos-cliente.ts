@@ -58,14 +58,19 @@ Promise<{ solicitudes: SolicitudConSocia[]; excluirDePerfilado: boolean | null }
   }
 }
 
-export async function cerrarSolicitudDerechos(id: string, accion: 'resolver' | 'rechazar', nota?: string): Promise<Resultado> {
+export async function cerrarSolicitudDerechos(
+  id: string, accion: 'resolver' | 'rechazar', nota?: string, constancia?: boolean,
+): Promise<Resultado & { admiteConstancia?: boolean }> {
   try {
     const res = await fetch('/api/socios/solicitudes-derechos', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ id, accion, nota }),
+      body: JSON.stringify({ id, accion, nota, constancia }),
     });
-    if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se ha podido cerrar la solicitud.') };
+    if (!res.ok) {
+      const admite = ((await res.clone().json().catch(() => null)) as { admiteConstancia?: unknown } | null)?.admiteConstancia;
+      return { ok: false, error: await mensajeDe(res, 'No se ha podido cerrar la solicitud.'), admiteConstancia: admite === true };
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Error de conexión' };
@@ -73,7 +78,7 @@ export async function cerrarSolicitudDerechos(id: string, accion: 'resolver' | '
 }
 
 /** La supresión real es la ruta de siempre; esto solo la llama y lee su respuesta. */
-export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado & { aviso?: string }> {
+export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado & { aviso?: string; porRevisar?: string[] }> {
   try {
     const res = await fetch('/api/socios/eliminar', {
       method: 'POST',
@@ -82,8 +87,11 @@ export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado
     });
     if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se han podido eliminar sus datos.') };
     // Un 200 puede venir a medias (`completa: false`): entonces no se da por hecha.
-    const { error, aviso } = resultadoSupresion(await res.json().catch(() => null));
-    return error ? { ok: false, error } : { ok: true, aviso };
+    const cuerpo = await res.json().catch(() => null) as { pendientes?: { motivo?: unknown; ref?: unknown }[] } | null;
+    const { error, aviso } = resultadoSupresion(cuerpo);
+    if (error) return { ok: false, error };
+    const porRevisar = (cuerpo?.pendientes ?? []).map((p) => `${String(p.motivo ?? '')}${typeof p.ref === 'string' ? ` (${p.ref})` : ''}`);
+    return { ok: true, aviso, porRevisar };
   } catch {
     return { ok: false, error: 'Error de conexión' };
   }

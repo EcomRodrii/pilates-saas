@@ -159,6 +159,7 @@ export async function POST(req: NextRequest) {
         sinCobroDeMostrador: unoAUno,
         ...(unoAUno ? { checkoutLeido: checkoutLeido ?? null } : {}),
         conFactura: peticion.conFactura,
+        fechaCobro: peticion.fechaCobro,
         paymentIntentId: null,
         avisarSocia: false,
         facturaId: facturaIdManual(reciboId),

@@ -1,3 +1,4 @@
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -32,10 +33,12 @@ export async function GET(req: NextRequest) {
     .select('id, socio_id, iban, ref_mandato, fecha_firma, evidencia_tipo, datos_version, evidencia_datos_version')
     .eq('studio_id', sesion.studioId).eq('estado', 'VIGENTE').order('id');
   if (error) return errorInterno('cobros/mandatos-sepa/remesa', error, 'No se han podido leer las domiciliaciones.');
+  // Un mandato bloqueado no se descifra ni entra en el fichero.
+  const filas = await filtrarConservacion(admin, sesion.studioId, 'mandatos_sepa', (data ?? []) as { id: string }[], sesion.rol) as unknown as NonNullable<typeof data>;
 
   // Estudio que ha optado por exigir evidencia: sin evidencia VIGENTE (ligada a los datos actuales del mandato)
   // no se genera el fichero. Todo o nada, igual que el descifrado: callar un mandato diría «sin domiciliar».
-  const sin = mandatosSinEvidencia((data ?? []) as unknown as (FilaEvidencia & { socio_id: string })[], (await leerPoliticaEstudio(sesion.studioId)).exigirEvidenciaMandato);
+  const sin = mandatosSinEvidencia(filas as unknown as (FilaEvidencia & { socio_id: string })[], (await leerPoliticaEstudio(sesion.studioId)).exigirEvidenciaMandato);
   if (sin.length > 0) {
     return NextResponse.json({
       error: `${sin.length} domiciliación(es) sin evidencia vigente del mandato firmado. Registra la evidencia en la ficha de cada cliente (o cancela el mandato) antes de generar la remesa.`,
@@ -45,7 +48,7 @@ export async function GET(req: NextRequest) {
 
   const claves = clavesIbanDelEntorno();
   const mandatos: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[] = [];
-  for (const m of data ?? []) {
+  for (const m of filas) {
     const iban = descifrarIban(m.iban as string, sesion.studioId, m.id as string, claves);
     if (!iban) {
       return errorInterno('cobros/mandatos-sepa/remesa:descifrar', new Error(`mandato ${m.id as string} ilegible`),

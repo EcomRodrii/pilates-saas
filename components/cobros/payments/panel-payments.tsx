@@ -38,6 +38,8 @@ import {
 } from "@/components/layout/vista-de-la-url";
 import { useCobroConTarjeta } from "@/components/configuracion/cobro-con-tarjeta";
 import { StripeIntegrado } from "./stripe-integrado";
+import { CabeceraPayments, CargandoMovil, IngresosMovil, PortadaMovil, TransaccionesMovil, entraEnElFiltro } from "./payments-movil";
+import { usePanelMovil } from "@/lib/panel/panel-movil";
 import type {
   TransaccionPayments,
   IngresoPayments,
@@ -166,8 +168,9 @@ function FilaDato({
 }) {
   return (
     <div className="flex flex-wrap justify-between gap-2 border-b border-border py-3 last:border-0">
-      <dt className="text-muted-foreground">{titulo}</dt>
-      <dd className="font-medium tabular-nums">{children}</dd>
+      {/* La etiqueta cede y se parte; el dato se queda a su derecha. */}
+      <dt className="flex-[1_1_8rem] text-muted-foreground">{titulo}</dt>
+      <dd className="ml-auto text-right font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -192,6 +195,8 @@ export function PanelPayments() {
     rol = useRol(),
     [vista, setVista] = useState<Vista>("config");
   useUrlSigueALaVista("payments", vista, "config");
+  // En el teléfono, las dos listas tienen su forma; los datos y las acciones son los mismos.
+  const movil = usePanelMovil();
   const [verPrueba, setVerPrueba] = useState(false);
   const [pagina, setPagina] = useState<Pagina | null>(null),
     [bancos, setBancos] = useState<Bancos | null>(null),
@@ -446,6 +451,12 @@ export function PanelPayments() {
       setPrueba(null);
     }
   }
+  const etiquetaEstado = (valor: string) => ETIQUETAS[valor] ?? valor;
+  const volverAPagos = () => {
+    setVista("config");
+    setAviso(null);
+    setError(null);
+  };
   if (!permitido) return <p className="text-sm text-muted-foreground">Tu usuario no puede ver los pagos del estudio.</p>;
   const vistaCuenta = cuenta ? estadoDeCuenta(cuenta) : null;
   const t = detalle?.transaccion ?? seleccion;
@@ -465,7 +476,7 @@ export function PanelPayments() {
         .includes(busqueda.toLocaleLowerCase()),
     ) ?? [];
   return (
-    <section data-testid="tentare-payments" className="mx-auto w-full max-w-[980px] space-y-5">
+    <section data-testid="tentare-payments" data-pagos-movil={movil && vista !== "config" ? "" : undefined} className="mx-auto w-full max-w-[980px] space-y-5">
       <Suspense fallback={null}>
         <VistaDeLaUrl
           nombre="payments"
@@ -478,7 +489,7 @@ export function PanelPayments() {
       {vista === "config" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <h1 className="text-3xl font-semibold tracking-tight">Pagos</h1>
-          {studio?.slug && (
+          {studio?.slug && !movil && (
             <a
               href={`/portal/${studio.slug}/comprar`}
               target="_blank"
@@ -489,17 +500,15 @@ export function PanelPayments() {
             </a>
           )}
         </div>
+      ) : movil ? (
+        <CabeceraPayments titulo={vista === "transacciones" ? "Transacciones" : "Ingresos al banco"} cargando={cargando} onVolver={volverAPagos} onActualizar={() => void cargar()} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <button
               type="button"
               className={`${PILDORA} px-2 hover:bg-muted`}
-              onClick={() => {
-                setVista("config");
-                setAviso(null);
-                setError(null);
-              }}
+              onClick={volverAPagos}
             >
               <ChevronLeft size={18} aria-hidden />
               Pagos
@@ -538,7 +547,9 @@ export function PanelPayments() {
           {error}
         </div>
       )}
-      {cargando && (
+      {/* En el teléfono solo hay hueco la primera vez: al volver se ve lo que ya había mientras se actualiza. */}
+      {movil && cargando && !(vista === "transacciones" ? pagina : vista === "ingresos" ? bancos : cuenta) && <CargandoMovil />}
+      {cargando && !movil && (
         <p role="status" className="py-4 text-sm text-muted-foreground">
           Consultando la información confirmada…
         </p>
@@ -553,6 +564,13 @@ export function PanelPayments() {
               {pagina.aviso}
             </p>
           )}
+          {movil ? (
+            <TransaccionesMovil
+              filas={filas} busqueda={busqueda} onBuscar={setBusqueda} onAbrir={(t) => void abrir(t)}
+              hayMas={!!pagina.stripeAfter || pagina.manualOffset !== null} cargando={cargando} onMas={() => void mas()}
+              fecha={fecha} etiqueta={etiquetaEstado}
+            />
+          ) : (<>
           <div className={CARD}>
             <div className="border-b border-border p-3">
               <input
@@ -674,9 +692,21 @@ export function PanelPayments() {
             saldo de Stripe. Un origen antiguo sin confirmar tampoco se atribuye
             a Stripe.
           </p>
+          </>)}
         </>
       )}
-      {vista === "ingresos" && bancos && (
+      {vista === "ingresos" && bancos && movil && (
+        <IngresosMovil
+          disponible={bancos.disponible} pendiente={bancos.pendiente} ingresos={bancos.ingresos}
+          filtro={filtroBanco} onFiltrar={setFiltroBanco}
+          onAbrir={(id) => {
+            setIngresoAbierto(true);
+            void abrirIngreso(id);
+          }}
+          hayMas={!!bancos.after} cargando={cargando} onMas={() => void mas()} fecha={fecha} etiqueta={etiquetaEstado}
+        />
+      )}
+      {vista === "ingresos" && bancos && !movil && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
@@ -719,15 +749,7 @@ export function PanelPayments() {
           <div className={CARD}>
             <ul className="divide-y divide-border">
               {bancos.ingresos
-                .filter(
-                  (i) =>
-                    filtroBanco === "todos" ||
-                    (filtroBanco === "pendientes" &&
-                      ["pending", "in_transit"].includes(i.estado)) ||
-                    (filtroBanco === "enviados" && i.estado === "paid") ||
-                    (filtroBanco === "fallidos" &&
-                      ["failed", "canceled"].includes(i.estado)),
-                )
+                .filter((i) => entraEnElFiltro(i, filtroBanco))
                 .map((i) => (
                   <li key={i.id}>
                     <button
@@ -772,7 +794,27 @@ export function PanelPayments() {
         </>
       )}
       {/* Fuera de la tarjeta de Stripe: se tiene que poder apagar aunque Stripe no responda. */}
-      {vista === "config" && cuenta && vistaCuenta && (
+      {vista === "config" && cuenta && vistaCuenta && movil && (
+        <>
+          <PortadaMovil
+            titulo={vistaCuenta.titulo} detalle={vistaCuenta.detalle} mal={vistaCuenta.tono === "error"}
+            ingresos={cuenta.conectada ? `Ingresos al banco ${cuenta.ingresosActivos ? "habilitados" : "pendientes de habilitar"}` : null}
+            falta={cuenta.faltan.length > 0 ? `Stripe necesita: ${[...new Set(cuenta.faltan.map(requisito))].join(", ")}.`
+              : cuenta.pendienteVerificacion.length > 0 ? "Stripe está revisando la documentación enviada. No necesitas volver a enviarla hasta que te lo pida." : null}
+            accion={!propietario ? null
+              : vistaCuenta.accion === "conectar" ? { texto: cobro.conectando ? "Abriendo Stripe…" : "Conectar Stripe", alPulsar: cobro.conectar, parada: !cobro.disponible || cobro.conectando }
+              : vistaCuenta.accion === "stripe" ? { texto: "Abrir Stripe", href: "https://dashboard.stripe.com/account" }
+              : { texto: vistaCuenta.accion === "revisar" ? "Revisar verificación" : "Completar configuración", alPulsar: () => setTipoStripe("account-onboarding") }}
+            soloPropietario={!propietario ? "El propietario puede activar o actualizar esta cuenta." : !cuenta.conectada && !cobro.disponible ? "La conexión de Stripe no está disponible en este entorno." : null}
+            metodos={cuenta.metodos} propietario={propietario} conBanco={cuenta.conectada && propietario} slug={studio?.slug}
+            onIr={setVista} onBanco={() => setTipoStripe("account-management")}
+          />
+          {tipoStripe && (
+            <StripeIntegrado key={tipoStripe} tipo={tipoStripe} onCerrar={() => { setTipoStripe(null); void cargar(); }} />
+          )}
+        </>
+      )}
+      {vista === "config" && cuenta && vistaCuenta && !movil && (
         <div className="space-y-10 pt-4">
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1057,9 +1099,6 @@ export function PanelPayments() {
               {detalleError}
             </p>
           )}
-          {seleccion?.origen === "stripe" && !detalle && !detalleError && (
-            <p role="status">Consultando el cobro y su ingreso…</p>
-          )}
           {t && !refund && (
             <>
               <Estado valor={t.estado} />
@@ -1096,6 +1135,10 @@ export function PanelPayments() {
                   <FilaDato titulo="Saldo de Stripe">No incluido</FilaDato>
                 )}
               </dl>
+              {/* Debajo de los datos que ya se conocen: al llegar el resto no se mueve lo que se está leyendo. */}
+              {seleccion?.origen === "stripe" && !detalle && !detalleError && (
+                <p role="status" className="text-sm text-muted-foreground">Consultando el cobro y su ingreso…</p>
+              )}
               {t.neto !== null && t.comision !== null && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
                   {dineroPayments(t.importe, t.moneda)} −{" "}
@@ -1112,7 +1155,8 @@ export function PanelPayments() {
                   {t.siguientePaso}
                 </p>
               )}
-              {t.comisiones?.length ? (
+              {/* Una sola comisión de Stripe ya está arriba: el desglose solo si añade algo. */}
+              {t.comisiones?.length && (t.comision === null || t.comisiones.length > 1 || t.comisiones[0].tipo !== "stripe_fee") ? (
                 <ul className="space-y-1 text-sm text-muted-foreground">
                   {t.comisiones.map((f, i) => (
                     <li key={i} className="flex justify-between gap-3">

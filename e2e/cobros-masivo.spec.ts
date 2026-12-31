@@ -256,4 +256,27 @@ test.describe('Cobrar varias a la vez', () => {
     await expect.poll(() => c.cobros.length, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(c.cobros.flatMap(x => x.reciboIds).sort()).toEqual(['rec-banco', 'rec-fallido', 'rec-suelta']);
   });
+
+  // Un recibo que no se ha cobrado (un proporcional, p. ej.) no puede colarse por venir en la selección.
+  test('en la confirmación se puede quitar un recibo, y ese no se cobra', async ({ page }) => {
+    const c = await montarCobros(page);
+    await seleccionarTodas(page, 2);
+    await barra(page).getByRole('button', { name: 'Efectivo', exact: true }).click();
+    await barra(page).getByRole('button', { name: 'Cobrar las 2' }).click();
+    const dialogo = page.getByTestId('dialogo-cobro-en-lote');
+    await expect(dialogo.getByRole('checkbox')).toHaveCount(2);
+    await dialogo.getByRole('checkbox').first().uncheck();
+    await expect(dialogo).toContainText('Vas a cobrar 1 recibo ');
+    if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA });
+
+    // Al volver y entrar de nuevo, sale otra vez todo marcado.
+    await dialogo.getByRole('button', { name: 'Volver a la lista' }).click();
+    await barra(page).getByRole('button', { name: 'Cobrar las 2' }).click();
+    await expect(dialogo).toContainText('Vas a cobrar 2 recibos');
+
+    await dialogo.getByRole('checkbox').first().uncheck();
+    await dialogo.getByRole('button', { name: 'Sí, cobrar 1' }).click();
+    await expect(dialogo).toContainText('1 cobro guardado', { timeout: 15_000 });
+    expect(c.cobros.flatMap(x => x.reciboIds)).toHaveLength(1);
+  });
 });

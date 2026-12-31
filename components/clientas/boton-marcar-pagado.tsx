@@ -10,7 +10,6 @@ import { useStudio } from '@/lib/studio-context';
 import { DialogoMetodoCobro } from '@/components/cobros/dialogo-metodo-cobro';
 import { esCobroConfirmado, resumenDeLote, textoLoteCobrado } from '@/lib/cobros/marcar-cobrado';
 import { recibosPorMarcar } from '@/lib/cobros/por-marcar';
-import { euros } from '@/lib/clientas/euros';
 import { cn } from '@/lib/utils';
 import type { MetodoCobro } from '@/lib/types';
 
@@ -31,11 +30,10 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
   const [cobrando, setCobrando] = useState(false);
   const suyos = recibosPorMarcar(recibos, socioId, hoyISO).filter((r) => !reciboIds || reciboIds.includes(r.id));
   if (suyos.length === 0) return sinNada;
-  const total = suyos.reduce((t, r) => t + r.importe, 0);
 
-  async function cobrar(metodo: MetodoCobro) {
+  async function cobrar(metodo: MetodoCobro, ids: string[], fecha?: string) {
     setCobrando(true);
-    const desenlaces = await cobrarRecibosDeUnaClienta(suyos.map((r) => r.id), metodo);
+    const desenlaces = await cobrarRecibosDeUnaClienta(ids, metodo, fecha);
     setCobrando(false);
     const mal = desenlaces.find((d) => !esCobroConfirmado(d));
     const resumen = resumenDeLote(desenlaces);
@@ -63,14 +61,10 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
         abierto={abierto}
         titulo="¿Cómo ha pagado?"
         sinEspecificar={false}
-        detalle={
-          <>
-            {nombre} · <span className="font-semibold text-foreground">{euros(total)}</span>
-            {suyos.map((r) => <span key={r.id} className="block">{r.concepto}</span>)}
-          </>
-        }
+        detalle={nombre}
+        recibos={suyos}
         onCerrar={() => setAbierto(false)}
-        onElegir={(metodo) => { setAbierto(false); if (metodo) void cobrar(metodo); }}
+        onElegir={(metodo, ids, fecha) => { setAbierto(false); if (metodo) void cobrar(metodo, ids, fecha); }}
       />
     </span>
   );
