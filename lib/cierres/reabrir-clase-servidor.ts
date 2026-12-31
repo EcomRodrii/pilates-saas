@@ -70,7 +70,9 @@ export async function reabrirClase(
   if (!otra.error && !otra.data?.length) return { ok: true };
 
   const r = await cancelarPorCierre({ studioId, sesionId, motivo: 'cierre_centro' }).catch(() => ({ error: 'fallo' }));
-  if ('error' in r) return { ok: false, status: 500, error: 'Se ha vuelto a cerrar ese día y la clase no ha quedado bien cancelada. Cancélala desde el calendario y revisa sus reservas.' };
+  // La función compartida no mira si su marca se ha escrito: se comprueba aquí.
+  const quedo = await admin.from('sesiones').select('cancelada').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
+  if ('error' in r || quedo.error || quedo.data?.cancelada !== true) return { ok: false, status: 500, error: 'Se ha vuelto a cerrar ese día y la clase no ha quedado bien cancelada. Cancélala desde el calendario y revisa sus reservas.' };
   return { ok: false, status: 409, error: otra.error
     ? 'No se ha podido confirmar que ese día siga abierto, así que la clase se ha vuelto a cancelar.'
     : TEXTO_REAPERTURA.sigue_cerrado };

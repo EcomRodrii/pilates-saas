@@ -120,6 +120,13 @@ test('si el festivo vuelve mientras se reabre, la clase no queda abierta (ni con
   assert.ok(!r.ok && r.status === 409 && /sigue marcado como cerrado/.test(r.error));
   assert.deepEqual(pedidas, [{ studioId: 'e1', sesionId: 's1', motivo: 'cierre_centro' }]);
   assert.equal(tablas.sesiones[0].cancelada, true);
+
+  // La cancelación dice que sí pero la clase sigue abierta: no se da por cerrada.
+  Object.assign(tablas.sesiones[0], { cancelada: true, cancelada_motivo: 'cierre_centro' });
+  tablas.cierres_estudio.length = 0;
+  tablas.reservas.length = 0;
+  const falla = await reabrirClase(admin, 'e1', 's1', async () => ({ ok: true }), AHORA);
+  assert.ok(!falla.ok && falla.status === 500 && /no ha quedado bien cancelada/.test(falla.error));
 });
 
 test('con una cita 1:1 de quien la da a esa hora no se abre', async () => {
