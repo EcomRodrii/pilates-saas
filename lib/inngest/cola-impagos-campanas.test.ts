@@ -140,3 +140,10 @@ test('una franja mal escrita se trata como la de siempre', async () => {
     assert.equal(await conDunning(mala), deSiempre, mala);
   }
 });
+
+test('campañas: ningún paso devuelve el texto de error del proveedor', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./campanas.ts', import.meta.url), 'utf8');
+  assert.match(src, /\}\)\.then\(r => \{ delete r\.error; return r; \}\);/);
+  assert.ok(!src.includes('r.error ??'));
+});

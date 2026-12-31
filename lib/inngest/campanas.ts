@@ -313,7 +313,8 @@ export const procesarEnvioCampana = inngest.createFunction(
             const env = await whatsappMetaProvider(whatsapp).enviar({ to: socio.telefono, cuerpo });
             return { ok: env.ok, error: env.error, meta: true, clase: env.clase, providerId: env.ok ? env.id : undefined };
           },
-        });
+        // Esto lo guarda Inngest: solo indicadores, nunca el texto del proveedor (ese se queda en la base).
+        }).then(r => { delete r.error; return r; });
     };
 
     // Un reenvío (tras arreglar Resend o Meta) empieza con los intentos de los rechazos explícitos a cero. Solo devuelve un número.
@@ -329,7 +330,7 @@ export const procesarEnvioCampana = inngest.createFunction(
       if (r.omitida) omitidasAlEnviar++;
       if (r.incierta) inciertas++;
       // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un email fallido no dice nada del token de WhatsApp.
-      if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: r.error ?? 'Error al enviar por WhatsApp' });
+      if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: 'Error al enviar por WhatsApp' });
     };
     let pendientes: string[] = [];
     for (let i = 0; i < destinatariasIds.length; i++) {
@@ -354,8 +355,16 @@ export const procesarEnvioCampana = inngest.createFunction(
     // servicio, sobrescribir la salud borraría la que sí valía.
     const resultadoSalud = salud.resultado();
     if (resultadoSalud) {
-      await step.run('salud-whatsapp', () =>
-        registrarSaludIntegracion(requireSupabaseAdmin(), studioId, 'WHATSAPP', resultadoSalud));
+      await step.run('salud-whatsapp', async () => {
+        const admin = requireSupabaseAdmin();
+        if (resultadoSalud.ok) return registrarSaludIntegracion(admin, studioId, 'WHATSAPP', resultadoSalud);
+        // El motivo que ve la propietaria se lee aquí dentro, del rastro (ya enmascarado).
+        const { data } = await admin.from('campana_envios').select('detalle')
+          .eq('campana_id', campanaId).eq('studio_id', studioId).eq('canal', 'WHATSAPP').in('estado', ['FALLIDO', 'INCIERTO'])
+          .not('detalle', 'is', null).order('actualizado_en', { ascending: false }).limit(1).maybeSingle();
+        const motivo = (data as { detalle: string } | null)?.detalle;
+        await registrarSaludIntegracion(admin, studioId, 'WHATSAPP', motivo ? { ok: false, error: motivo } : resultadoSalud);
+      });
     }
 
     // ⚠️ Auditoría 2026-09-23 (AUT-5): AU-7 cerró UN camino (Resend sin
