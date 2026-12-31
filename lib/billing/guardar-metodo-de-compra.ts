@@ -33,6 +33,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { hayQueConsultarTipo, metodoReutilizableDe, type PaymentIntentReutilizable } from './metodo-reutilizable.ts';
 import { guardarCaducidadTarjeta } from './caducidad-tarjeta.ts';
 import { identidadDemostradaEnCompra } from './identidad-compra.ts';
+import { marcarClienteDeStripe } from './marcar-cliente-stripe.ts';
 
 export type ResultadoGuardarMetodo =
   | { ok: true; guardado: boolean }
@@ -66,11 +67,17 @@ export async function guardarMetodoDeCompra(
     return { ok: true, guardado: false };
   }
 
-  if (args.exigirIdentidadDemostrada) {
-    const demostrada = identidadDemostradaEnCompra({
-      socioIdVerificado: args.socioIdVerificado, fichaCreada: args.fichaCreada ?? false,
+  const demostrada = identidadDemostradaEnCompra({
+    socioIdVerificado: args.socioIdVerificado, fichaCreada: args.fichaCreada ?? false,
+  });
+  if (args.exigirIdentidadDemostrada && !demostrada) return { ok: true, guardado: false };
+
+  // Antes de mirar el método: un Bizum no se guarda, pero su cliente también es suyo. Con `demostrada` y no con
+  // `exigirIdentidadDemostrada`: quien no la exige (conciliador) no la ha probado.
+  if (demostrada) {
+    await marcarClienteDeStripe(stripe, {
+      customerId: args.customerId, socioId: args.socioId, studioId: args.studioId, stripeAccount: args.stripeAccount,
     });
-    if (!demostrada) return { ok: true, guardado: false };
   }
 
   let pi: PaymentIntentReutilizable;
