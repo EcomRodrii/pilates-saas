@@ -111,9 +111,11 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
 
 test('mes a mes a 320: la cifra y «Marcar pagado» enteros, con un importe grande y un nombre largo', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
+  // La pantalla solo enseña el mes en curso en Madrid: con el vencimiento sembrado (hace 4 días), del 1 al 4 caía en el anterior.
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
   await abrir(page, 'studio-1', 'cobros?tab=mes', 'PROPIETARIO', {
     socios: SOCIOS.map((s) => (s.id === 'soc-2' ? { ...s, nombre: 'María de los Ángeles', apellidos: 'Fernández-Villaverde Echevarría' } : s)),
-    recibos: RECIBOS.map((r) => (r.id === 'rec-2' ? { ...r, importe: 12345.67 } : r)),
+    recibos: RECIBOS.map((r) => (r.id === 'rec-2' ? { ...r, importe: 12345.67, fecha_vencimiento: hoy } : r)),
   });
   const seccion = page.getByRole('region', { name: 'Cuotas mes a mes' });
   const importe = seccion.locator('.mv-cuota-importe').filter({ hasText: '12.345,67' });
