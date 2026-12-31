@@ -103,8 +103,9 @@ const clase = (id: string, hm: string, min: number, tc = 'tc-reformer') => {
   };
 };
 
-async function semanaCon(page: Page, sesiones: ReturnType<typeof clase>[]) {
+async function semanaCon(page: Page, sesiones: ReturnType<typeof clase>[], antesDeAbrir?: () => Promise<void>) {
   await montar(page);
+  await antesDeAbrir?.();
   await page.route((u) => u.pathname === '/api/calendario', (r) => json(r, {
     sesiones, reservas: [], sustituciones: [], salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 12 }],
     instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Instructor de prueba', rol: 'INSTRUCTOR', color: '#8B5CF6', activo: true }],
@@ -183,14 +184,24 @@ test.describe('clase cancelada por un festivo ya retirado', () => {
   test('su ficha la reabre, solo a ella y tras confirmar', async ({ page }) => {
     // Las 06:00 del día sembrado: la clase de las 12:00 aún no ha empezado corra cuando corra el CI.
     await page.clock.setFixedTime(new Date(`${HOY}T06:00:00+02:00`));
+    const cerrada = { ...clase('cerrada', '12:00', 55), cancelada: true };
     const enviado: unknown[] = [];
-    await page.route((u) => u.pathname === '/api/clases/reabrir', (r) => {
-      if (r.request().method() === 'GET') return json(r, { estado: 'se_puede' });
-      enviado.push(r.request().postDataJSON());
-      return json(r, { ok: true });
+    // Los mocks van DESPUÉS del arnés (su comodín de `/api/**` gana a lo anterior) y antes de abrir la pantalla.
+    await semanaCon(page, [cerrada], async () => {
+      // La ficha sale de las sesiones del panel, no de /api/calendario: sin esta fila no se abre.
+      await page.route('**/rest/v1/sesiones**', (r) => json(r, [{
+        id: cerrada.id, studio_id: cerrada.studioId, tipo_clase_id: cerrada.tipoClaseId, sala_id: cerrada.salaId,
+        instructor_id: cerrada.instructorId, inicio: cerrada.inicio, fin: cerrada.fin, aforo_maximo: cerrada.aforoMaximo,
+        cancelada: true, notas: null, precio_puntual: null, serie_id: null,
+      }]));
+      await page.route((u) => u.pathname === '/api/clases/reabrir', (r) => {
+        if (r.request().method() === 'GET') return json(r, { estado: 'se_puede' });
+        enviado.push(r.request().postDataJSON());
+        return json(r, { ok: true });
+      });
     });
-    await semanaCon(page, [{ ...clase('cerrada', '12:00', 55), cancelada: true }]);
     await page.locator('[role="button"][title*=" · "]').first().click();
+    await expect(page.getByTestId('ficha-clase')).toBeVisible({ timeout: 30_000 });
     const caja = page.getByTestId('ficha-clase').getByTestId('reabrir-clase');
     await caja.getByRole('button', { name: 'Reabrir esta clase' }).click({ timeout: 30_000 });
     await expect(caja).toContainText('no se cobra nada');
