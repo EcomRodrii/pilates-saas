@@ -61,6 +61,11 @@ export async function guardarMetodoDeCompra(
     /** Solo se leen si `exigirIdentidadDemostrada`. */
     socioIdVerificado?: string | null;
     fichaCreada?: boolean;
+    /**
+     * El cliente nació EN ESTA compra y no llegó por un enlace que se pueda reenviar. Solo así se marca como suyo: uno
+     * reutilizado de la ficha pudo guardarse sin probar quién pagaba.
+     */
+    clienteDeEstaCompra?: boolean;
   },
 ): Promise<ResultadoGuardarMetodo> {
   if (!args.socioId || !args.studioId || typeof args.customerId !== 'string') {
@@ -74,7 +79,7 @@ export async function guardarMetodoDeCompra(
 
   // Antes de mirar el método: un Bizum no se guarda, pero su cliente también es suyo. Con `demostrada` y no con
   // `exigirIdentidadDemostrada`: quien no la exige (conciliador) no la ha probado.
-  if (demostrada) {
+  if (demostrada && args.clienteDeEstaCompra) {
     await marcarClienteDeStripe(stripe, {
       customerId: args.customerId, socioId: args.socioId, studioId: args.studioId, stripeAccount: args.stripeAccount,
     });

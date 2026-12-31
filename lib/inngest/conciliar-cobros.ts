@@ -996,6 +996,7 @@ async function entregar(
         studioId: p.studioId, socioId: sesion.metadata.socioId, customerId: sesion.customer,
         stripeAccount: cuenta, paymentIntentId: piId, exigirIdentidadDemostrada: true,
         socioIdVerificado: pagadorVerificado ? sesion.metadata.socioId : null,
+        clienteDeEstaCompra: !sesion.metadata.whatsappPagoId,
       });
       if (!resMetodo.ok) {
         Sentry.captureMessage('[conciliador] cobrado pero no se pudo guardar el método de pago', {
@@ -1130,6 +1131,7 @@ async function entregar(
           studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
           paymentIntent: pi, exigirIdentidadDemostrada: true,
           socioIdVerificado: pi.metadata?.socioId, fichaCreada: entrega.fichaCreada,
+          clienteDeEstaCompra: !pi.metadata?.socioId,
         })
       : await guardarMetodoDeCompra(admin, stripe, {
           studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,

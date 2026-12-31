@@ -52,11 +52,14 @@ test('tras el cobro solo se marca con la identidad demostrada', async () => {
     { exigirIdentidadDemostrada: true, fichaCreada: true, marcado: 1 },
     { exigirIdentidadDemostrada: true, socioIdVerificado: null, marcado: 0 }, // recibo pagado por enlace
     { exigirIdentidadDemostrada: false, marcado: 0 },
+    // Cliente reutilizado de la ficha, o pago por un enlace reenviable.
+    { exigirIdentidadDemostrada: true, socioIdVerificado: 'soc-1', clienteDeEstaCompra: false, marcado: 0 },
   ];
   for (const { marcado, ...caso } of casos) {
     const { stripe, marcas } = fakeStripe({ created: Date.now() / 1000, metadata: {} });
     await guardarMetodoDeCompra(admin, stripe, {
-      studioId: 'studio-1', socioId: 'soc-1', customerId: 'cus_1', stripeAccount: 'acct_1', ...caso,
+      studioId: 'studio-1', socioId: 'soc-1', customerId: 'cus_1', stripeAccount: 'acct_1',
+      clienteDeEstaCompra: true, ...caso,
     });
     assert.equal(marcas.length, marcado);
   }

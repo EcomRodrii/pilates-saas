@@ -1017,6 +1017,8 @@ async function procesarEvento(
             // (sin reciboId) ya viene verificado por JWT — sin cambios ahí.
             socioIdVerificado: reciboId ? (pagadorVerificado ? socioId : null) : socioId,
             fichaCreada: fichaCreadaEnLaEntrega,
+            // El Checkout alojado crea un cliente por compra; un enlace de WhatsApp puede haberlo pagado otra persona.
+            clienteDeEstaCompra: !session.metadata?.whatsappPagoId,
           });
           if (!res.ok) {
             // ⚠️ Sin `return`. Se creyó que un 5xx hacía reintentar a Stripe, y no:
@@ -1371,6 +1373,8 @@ async function procesarEvento(
           studioId, socioId: entrega.socioId, customerId: pi.customer, stripeAccount: event.account,
           paymentIntent: pi, exigirIdentidadDemostrada: true,
           socioIdVerificado: pi.metadata.socioId, fichaCreada: entrega.fichaCreada,
+          // Con `socioId`, el cobro embebido pudo reutilizar el cliente de la ficha (y los que crea ya van marcados).
+          clienteDeEstaCompra: !pi.metadata.socioId,
         });
         if (!res.ok) {
           // ⚠️ Sin `return`. Se creyó que un 5xx hacía reintentar a Stripe, y no:
