@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as modulo from 'node:module';
+import { readFileSync } from 'node:fs';
 import { idsDe } from './ids-compra.ts';
 
 // Quién puede dejar su tarjeta (y su cliente de Stripe) en una ficha, en los cuatro sitios que la guardan: el webhook
@@ -185,3 +186,20 @@ for (const [puerta, casos, pagar] of PUERTAS) {
     });
   }
 }
+
+// Quién pone la marca. Guardia sobre el fichero: montar el checkout entero pide media base de datos.
+test('el checkout marca `pagadorVerificado` solo tras identificar a la titular por su sesión', () => {
+  const f = readFileSync(new URL('../../app/api/stripe/checkout/route.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.deepEqual(f.match(/(?<!metadata\.)pagadorVerificado = [^;]+;/g), [
+    'pagadorVerificado = false;',
+    'pagadorVerificado = !!socioIdDeSesion && socioIdDeSesion === socioId;',
+    'pagadorVerificado = true;',
+  ]);
+  const marca = f.indexOf('pagadorVerificado = true;');
+  const enlace = f.indexOf('socioId = enlaceWhatsapp.socioId;');
+  const sesion = f.indexOf('socioId = await socioAutenticado(usuario.userId, body.studioId);');
+  // Va en la rama de la sesión, detrás del rechazo de quien no tiene ficha; nunca en la del enlace.
+  assert.ok(enlace > 0 && sesion > enlace && marca > sesion);
+  assert.match(f.slice(sesion, marca), /if \(!socioId\) \{\s*return /);
+  assert.match(f, /if \(pagadorVerificado\) metadata\.pagadorVerificado = '1';/);
+});
