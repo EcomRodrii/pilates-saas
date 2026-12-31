@@ -87,13 +87,19 @@ test('panel: se crean las dos ofertas, con el total calculado, la caducidad de e
   await expect(d).toContainText(/Si lo compra hoy, vale hasta el \d{1,2} de [a-z]+ de \d{4}, incluido\./);
   await expect(d.getByTestId('resumen-reparto')).toContainText('No se renueva');
 
+  // Con la venta cerrada no se puede dejar publicado, y se dice.
+  const vender = d.getByRole('switch', { name: 'Disponible para vender' });
+  await expect(vender).toBeDisabled();
+  await expect(vender).not.toBeChecked();
+  await expect(d).toContainText('Se guarda sin poner a la venta: cuando se abra, actívalo aquí.');
+
   for (const ancho of ANCHOS) await cabe(page, d, ancho);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await d.getByRole('button', { name: /^(Crear|Guardar)/ }).last().click();
   await expect.poll(() => guardadas.length).toBe(1);
   const [mix] = guardadas;
-  expect(mix).toMatchObject({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, es_prueba: false });
+  expect(mix).toMatchObject({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, es_prueba: false, activo: false });
   expect((mix.reparto_sesiones as { sesiones: number; tipos: string[] }[]).map((g) => [g.sesiones, g.tipos]))
     .toEqual([[2, ['t-ref']], [2, ['t-yoga', 't-fue']]]);
 

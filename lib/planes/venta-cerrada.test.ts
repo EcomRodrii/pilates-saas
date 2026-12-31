@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avisoVentaCerrada, conVentaCerrada, estadoDeVenta, ventaCerrada } from './venta-cerrada.ts';
+import { avisoVentaCerrada, conVentaCerrada, estadoDeVenta, publicable, ventaCerrada } from './venta-cerrada.ts';
 import { asignableEnPanel } from './asignable.ts';
 import { catalogoTienda, hayALaVentaQueCubra, tarifaALaVista } from '../student/tienda.ts';
 import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
@@ -43,6 +43,20 @@ test('solo cierra el bono combinado, y solo `true` lo abre', () => {
   // La fila de la base, sin mapear (WhatsApp, API, diagnóstico).
   assert.equal(ventaCerrada({ tipo: 'BONO', reparto_sesiones: REPARTO }, false), true);
   assert.equal(ventaCerrada({ tipo: 'BONO', reparto_sesiones: null }, false), false);
+});
+
+test('con la venta cerrada, uno nuevo se queda en borrador, y el estudio que no vende otra cosa sigue dejando reservar', () => {
+  assert.equal(publicable(COMBINADO, false), false);
+  assert.equal(publicable(COMBINADO, undefined), false, 'sin saber, tampoco');
+  assert.equal(publicable(COMBINADO, true), true);
+  for (const n of NORMALES) assert.equal(publicable(n, false), true, n.id);
+  // Al editar: el que ya estaba publicado se queda como está. Un borrador, o una tarifa normal que pasa a combinada, no se publica.
+  assert.equal(publicable(COMBINADO, false, COMBINADO), true);
+  assert.equal(publicable(COMBINADO, false, { ...COMBINADO, activo: false }), false);
+  assert.equal(publicable(COMBINADO, false, NORMALES[0]), false);
+  // Por qué importa: publicado, el servidor exige un plan que nadie puede comprar.
+  assert.equal(exigePlanAlReservar(true, [COMBINADO]), true);
+  assert.equal(exigePlanAlReservar(true, [{ ...COMBINADO, activo: publicable(COMBINADO, false) }]), false);
 });
 
 test('ningún escaparate lo ofrece; con la venta abierta, todos', () => {
