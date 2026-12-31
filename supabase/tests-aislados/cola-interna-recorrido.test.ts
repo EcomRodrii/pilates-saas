@@ -30,6 +30,7 @@ Object.assign(process.env, {
   RESEND_API_KEY: 're_ficticia', OAUTH_STATE_SECRET: 'secreto-de-test', SUSTITUCION_TOKEN_SECRET: 'secreto-de-test',
 });
 
+process.env.COLA_FRANJA_UTC = '0-24'; // la prueba corre a cualquier hora
 const hoy = hoyEnEstudio(new Date());
 const marca = `rec${process.pid}${Date.now()}`;
 let studio: StudioFixture;
@@ -155,7 +156,11 @@ test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estu
   const b = await crearSocia(admin, studioId);
   const otra = `${a}x`; // empieza igual que `a`: no se puede llevar por delante
   const claves = [`c:regla:${a}:-:ENVIAR_EMAIL`, `m:auto:${b}`, `m:auto:${otra}`];
-  const pasos = { 'procesar-lote-0': { claves, quedan: false } };
+  const pasos = {
+    'procesar-lote-0': { claves, quedan: false },
+    // La forma de las lecturas de impagos: `socio_id` en unas listas y `socioId` en otras.
+    lecturas: { v: { recibos: [{ socio_id: a }, { socio_id: otra }], sinCaducidad: [{ socioId: a }, { socioId: otra }] } },
+  };
   const tipo = `supresion-${marca}`;
   for (const [clave, estado, estudio] of [['pendiente', 'pendiente', studioId], ['en-curso', 'en_curso', studioId],
     ['muerta', 'muerta', studioId], ['ajena', 'pendiente', `${studioId}-otro`]]) {
@@ -168,7 +173,7 @@ test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estu
   await sql`insert into public.cola_tareas (tipo, clave, carga, estado, intentos, ficha, reclamada_hasta)
     values ('sustitucion-escalar', ${marca}, ${sql.json({ studioId })}, 'en_curso', 1, gen_random_uuid(), now() + interval '10 minutes')`;
   const leer = async () => Object.fromEntries((await sql`select clave, estado, ficha, reclamada_hasta, disponible_en,
-    minimizada_en, pasos -> 'procesar-lote-0' -> 'claves' as claves from public.cola_tareas where tipo = ${tipo}`)
+    minimizada_en, pasos -> 'procesar-lote-0' -> 'claves' as claves, pasos -> 'lecturas' -> 'v' as lecturas from public.cola_tareas where tipo = ${tipo}`)
     .map(f => [f.clave as string, f]));
   const antes = await leer();
 
@@ -177,6 +182,7 @@ test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estu
   for (const clave of ['pendiente', 'en-curso', 'muerta']) {
     assert.deepEqual(filas[clave].claves, claves.slice(1), clave);
     assert.ok(filas[clave].minimizada_en, clave);
+    assert.deepEqual(filas[clave].lecturas, { recibos: [{ socio_id: otra }], sinCaducidad: [{ socioId: otra }] }, clave);
   }
   const [sustitucion] = await sql`select estado, ficha is not null as con_ficha from public.cola_tareas where clave = ${marca}`;
   assert.deepEqual([sustitucion.estado, sustitucion.con_ficha], ['en_curso', true]);

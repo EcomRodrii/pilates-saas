@@ -175,3 +175,35 @@ Los disparadores se han probado sobre una tabla `socios` mínima, y la respuesta
 ante la tabla ausente (`PGRST205`) solo se ha simulado. El almacén de Supabase sin llamadas reales; `cola-tick` sin ejecutar
 en Inngest; `tsc` pasado en los ficheros tocados, no en el proyecto completo. Las simulaciones usan un almacén
 en memoria con las mismas reglas.
+
+## Impagos y campañas (apagados)
+
+`COLA_IMPAGOS` y `COLA_CAMPANAS` (`on` | `drenar`), siempre junto a `COLA_ESTUDIOS`. Se ejecuta el mismo cuerpo
+que en Inngest; la cola solo cambia quién guarda cada paso.
+
+- **Impagos:** una tarea por estudio y día. Antes de cada cobro se comprueba que el recibo siga vencido: un paso
+  cuyo resultado se perdió (supresión de una ficha, plazo vencido) no se vuelve a intentar cobrar.
+- **Campañas:** una tarea por campaña. La reserva de `campana_envios` impide repetir un envío.
+- Impagos lo despierta `cola-automatizaciones` (07–18 UTC). Campañas tiene además su propio despertador de 24 h
+  (`cola-campanas-cron.sql`).
+- Automatizaciones e impagos solo se ejecutan de 07:00 a 19:00 UTC (`COLA_FRANJA_UTC`), despierte quien despierte.
+  Confirmación y valoraciones no tienen franja.
+- El reparto por estudio decide al encolar. Lo que ya está en Inngest termina allí.
+- `cola_sin` limpia también `socioId`: sin eso, una supresión no alcanza las lecturas de impagos.
+- `COLA_ESTUDIOS` es común: con varios interruptores en `on`, añadir un estudio mueve todos esos flujos a la vez.
+- Antes del día D de impagos: cero ejecuciones `dunning-estudio` de ese estudio en Inngest, y ningún despliegue
+  ni cambio de variable entre las 08:00 y las 09:30 UTC.
+
+## Sugerencias y sustituciones (apagadas)
+
+`COLA_SUGERENCIAS` y `COLA_SUSTITUCIONES` (`on` | `drenar`), con `COLA_ESTUDIOS`. Mismos cuerpos que en Inngest.
+
+- **Sugerencias:** analizar, ejecutar (incluye cobros y correos) y medir. La medición ya no duerme 3–21 días: cada día
+  (14:30 UTC) se crea una tarea por resultado pendiente y solo mide si la ventana pasó. Una ejecución que agota sus
+  intentos queda FALLIDA y no se repite.
+- **Sustituciones:** recordatorio y avance por candidata, con las mismas esperas; las despierta el cron de 24 h
+  (margen de 10 min), así que `cola-campanas-cron.sql` es requisito. Un rechazo encola a la siguiente y despierta.
+- `drenar`: lo nuevo va por Inngest y lo encolado termina. Las mediciones pendientes de un estudio que sale de la cola
+  no se programan solas en Inngest.
+- El día del corte, lo que ya corre en Inngest sigue encadenando allí (siguiente candidata, medición) con sus ids:
+  «solo despertadores» se cumple cuando eso termina.

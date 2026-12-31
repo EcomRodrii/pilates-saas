@@ -1,5 +1,6 @@
 'use client';
 
+import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -177,6 +178,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
           const automatica = estadoFila(r.estado, r.asistenciaOrigen) === 'vino-auto';
           const detalle = [
             sitio && <span key="sitio">{sitio}</span>,
+            esReservaPorWhatsapp(r.id) && <span key="canal">Por WhatsApp</span>,
             etiqueta && (
               <span key="marca" data-marca={clave} title={etiqueta.titulo} className={clave === 'fija' ? 'font-medium text-foreground' : undefined}>
                 {etiqueta.texto}

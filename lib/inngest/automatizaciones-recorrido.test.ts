@@ -14,6 +14,7 @@ Object.assign(process.env, {
 
 const PILOTO = 'st-piloto';
 const RESTO = 'st-resto';
+process.env.COLA_FRANJA_UTC = '0-24'; // la prueba corre a cualquier hora
 const hoy = hoyEnEstudio(new Date());
 // Todo lo que identifica al estudio elegido o a su alumna.
 const DEL_PILOTO = /st-piloto|soc-piloto|regla-piloto|alumna-piloto|Piloto/i;

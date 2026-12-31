@@ -1,4 +1,5 @@
 import 'server-only';
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import type { NextRequest } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inicioDelDiaEstudio, finDelDiaEstudio } from '@/lib/utils';
@@ -66,7 +67,13 @@ export async function listar<T>(
   if (hayMas && ultima) {
     headers['X-Siguiente-Cursor'] = codificarCursor({ v: String(ultima[o.columnaFecha]), id: String(ultima.id) });
   }
-  return { status: 200, body: pagina.map(o.serializar), headers };
+  return { status: 200, body: (await sinRetenidas(admin, ctx.studioId, o.tabla, pagina)).map(o.serializar), headers };
+}
+
+/** Recibos y facturas retenidos tras una supresión no salen por la API (una clave no tiene rol fiscal). */
+async function sinRetenidas(admin: SupabaseClient, studioId: string, tabla: string, filas: Record<string, unknown>[]) {
+  if (tabla !== 'recibos' && tabla !== 'facturas') return filas;
+  return filtrarConservacion(admin, studioId, tabla, filas as (Record<string, unknown> & { id: string })[], null);
 }
 
 /** Un recurso por id, acotado al estudio. 404 si no es de este estudio. */
@@ -78,6 +85,8 @@ export async function obtener<T>(
   const { data, error: errorBd } = await admin.from(o.tabla).select(o.columnas)
     .eq('studio_id', ctx.studioId).eq('id', o.id).maybeSingle();
   if (errorBd) return error(500, 'server_error', 'No se pudo leer.', ctx.requestId);
-  if (!data) return error(404, 'not_found', `${o.nombre} no encontrado.`, ctx.requestId);
+  if (!data || !(await sinRetenidas(admin, ctx.studioId, o.tabla, [data as unknown as Record<string, unknown>])).length) {
+    return error(404, 'not_found', `${o.nombre} no encontrado.`, ctx.requestId);
+  }
   return { status: 200, body: o.serializar(data as unknown as Record<string, unknown>) };
 }

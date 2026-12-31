@@ -22,6 +22,8 @@ import {
 } from '../billing/penalizacion-aprobar-reglas.ts';
 import { fraseSaltados } from './texto-cobro-en-lote.ts';
 import { facturaIdManual } from '../billing/cobro-confirmado-reglas.ts';
+import { DIAS_ATRAS_FECHA_COBRO, fechaDeCobroPedida } from './fecha-del-cobro.ts';
+import { hoyEnEstudio } from '../utils.ts';
 
 /**
  * Cómo se puede marcar un cobro a mano: exactamente los botones de «¿Cómo lo has
@@ -76,6 +78,8 @@ export interface PeticionMarcarCobrado {
    * emite el servidor al cobrar. Solo en el mostrador, de UN recibo y en efectivo.
    */
   conFactura: boolean;
+  /** Cobrado otro día (anterior). Sin ella, hoy. Ver `fecha-del-cobro.ts`. */
+  fechaCobro?: string;
 }
 
 export function esMetodoCobroManual(m: unknown): m is MetodoCobroManual {
@@ -85,11 +89,12 @@ export function esMetodoCobroManual(m: unknown): m is MetodoCobroManual {
 /** Valida el cuerpo. Los ids repetidos se procesan una vez. */
 export function parsearPeticionMarcarCobrado(
   cuerpo: unknown,
+  hoy: string = hoyEnEstudio(),
 ): { ok: true; peticion: PeticionMarcarCobrado } | { ok: false; error: string } {
   if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) {
     return { ok: false, error: 'Petición mal formada' };
   }
-  const { reciboIds, metodo, canal, lote, conFactura } = cuerpo as { reciboIds?: unknown; metodo?: unknown; canal?: unknown; lote?: unknown; conFactura?: unknown };
+  const { reciboIds, metodo, canal, lote, conFactura, fechaCobro } = cuerpo as { reciboIds?: unknown; metodo?: unknown; canal?: unknown; lote?: unknown; conFactura?: unknown; fechaCobro?: unknown };
   if (!Array.isArray(reciboIds) || reciboIds.length === 0) {
     return { ok: false, error: 'Falta el recibo' };
   }
@@ -107,6 +112,7 @@ export function parsearPeticionMarcarCobrado(
     // Lo cobró el banco: el método es el adeudo, y no lo elige quien pulsa.
     if (metodo !== undefined && metodo !== null) return { ok: false, error: 'Lo cobrado por el banco no lleva método' };
     if (conFactura !== undefined) return { ok: false, error: 'Lo cobrado por el banco no lleva «Hacerle factura»' };
+    if (fechaCobro !== undefined) return { ok: false, error: 'Lo cobrado por el banco no lleva fecha' };
     return { ok: true, peticion: { reciboIds: unicos, metodo: null, canal: 'banco', lote: lote === true, conFactura: false } };
   }
   if (metodo !== undefined && metodo !== null && !esMetodoCobroManual(metodo)) {
@@ -117,7 +123,9 @@ export function parsearPeticionMarcarCobrado(
       return { ok: false, error: '«Hacerle factura» es para un cobro en efectivo de un solo recibo' };
     }
   }
-  return { ok: true, peticion: { reciboIds: unicos, metodo: metodo ?? null, canal: 'mostrador', lote: lote === true, conFactura: conFactura === true } };
+  const fecha = fechaDeCobroPedida(fechaCobro, hoy);
+  if (fecha === null) return { ok: false, error: `La fecha del cobro no puede ser futura ni de hace más de ${DIAS_ATRAS_FECHA_COBRO} días` };
+  return { ok: true, peticion: { reciboIds: unicos, metodo: metodo ?? null, canal: 'mostrador', lote: lote === true, conFactura: conFactura === true, ...(fecha ? { fechaCobro: fecha } : {}) } };
 }
 
 export const RESULTADOS_MARCADO = ['aplicada', 'ya_estaba', 'no_cobrable', 'no_encontrado', 'penalizacion_anulada', 'error'] as const;

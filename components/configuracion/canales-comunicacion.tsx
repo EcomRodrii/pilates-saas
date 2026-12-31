@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
+import { tieneFeature } from '@/lib/billing/entitlements';
 import { authHeader } from '@/lib/api-client';
 import { saludIntegracion } from '@/lib/integraciones/salud';
 import { hrefDeSeccion } from '@/lib/configuracion/destino';
@@ -362,6 +363,8 @@ const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este n�
 
 /** La casilla del chat y su saludo: iguales se conecte el número a mano o por Meta. */
 function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void }) {
+  const { studio } = useStudio();
+  const enSuPlan = !!studio && tieneFeature(studio, 'chatWhatsapp');
   return (
     <>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
@@ -378,15 +381,16 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
           <input
             type="checkbox"
             className="size-5 shrink-0 accent-[var(--brand)]"
-            checked={form.reservasMenu === 'true'}
+            checked={enSuPlan && form.reservasMenu === 'true'}
+            disabled={!enSuPlan}
             onChange={e => { const v = e.target.checked ? 'true' : 'false'; setForm(f => ({ ...f, reservasMenu: v })); }}
           />
-          {CASILLA_MENU}
+          {CASILLA_MENU}{!enSuPlan && '. Disponible en el plan Estudio'}
         </label>
       )}
-      {form.chatReservas === 'true' && form.reservasMenu === 'true' && (
-        <Campo label="Tope de mensajes de servicio al mes (1000 si lo dejas vacío)">
-          {id => <input id={id} className={inputCls} inputMode="numeric" maxLength={6} placeholder="1000" value={form.topeServicio ?? ''} onChange={e => { const v = e.target.value.replace(/\D/g, ''); setForm(f => ({ ...f, topeServicio: v })); }} />}
+      {enSuPlan && form.chatReservas === 'true' && form.reservasMenu === 'true' && (
+        <Campo label="Tope de mensajes de servicio al mes (995 como máximo)">
+          {id => <input id={id} className={inputCls} inputMode="numeric" maxLength={3} placeholder="995" value={form.topeServicio ?? ''} onChange={e => { const v = e.target.value.replace(/\D/g, ''); setForm(f => ({ ...f, topeServicio: v })); }} />}
         </Campo>
       )}
       {form.chatReservas === 'true' && (
@@ -482,7 +486,7 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
     : contador && (
       <p role={contador.avisar ? 'alert' : undefined} className={cn('text-sm text-pretty', contador.avisar ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
         Mensajes de servicio entregados este mes: {contador.usados} de {contador.tope}.
-        {contador.agotado ? ' Se han acabado: las respuestas automáticas están paradas, contesta desde tu WhatsApp.' : contador.avisar ? ' Quedan pocos.' : ''}
+        {contador.agotado ? ' Se ha llegado al tope: quien escriba queda esperando a una persona del estudio.' : contador.avisar ? ' Quedan pocos.' : ''}
       </p>
     );
   if (!lista || lista.length === 0) return cupo || null;

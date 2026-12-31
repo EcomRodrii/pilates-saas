@@ -1,3 +1,6 @@
+import { modoColaSugerencias } from '@/lib/cola/cola';
+import { COLA_DECISION_EJECUTAR, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -56,10 +59,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // El efecto y los recibos van en el evento: el ejecutor no hace más de lo
     // que se acaba de comprobar, aunque la fila cambiara entre esta comprobación
     // y la transición (lib/inngest/decision.ts, `recibosACobrar`).
-    await inngest.send({
-      name: EVENTS.DECISION_APPROVED,
-      data: { recomendacionId: id, efecto, ...(reciboIds ? { reciboIds } : {}) },
-    });
+    const data = { recomendacionId: id, efecto, ...(reciboIds ? { reciboIds } : {}) };
+    if (porCola(modoColaSugerencias(), sesion.studioId)) {
+      await encolarYDespertar(getSupabaseAdmin(), COLA_DECISION_EJECUTAR, [{ clave: id, carga: { studioId: sesion.studioId, ...data } }]);
+    } else {
+      await inngest.send({ name: EVENTS.DECISION_APPROVED, data });
+    }
   } catch (e) {
     const vuelta = await dbTransicionarRecomendacion(id, sesion.studioId, 'APROBADA', 'PENDIENTE', { resueltoPor: null, resueltoEn: null });
     // `vueltaAtras: 'fallida'` es la que se queda APROBADA sin nadie que la

@@ -1,4 +1,4 @@
-// Reservar por WhatsApp (menú → actividad → día → hora → confirmar), sobre el motor que ya existe.
+// Reservar por WhatsApp (huecos → confirmar; por actividad si hay muchos), sobre el motor que ya existe.
 //
 // Este módulo SOLO decide qué se le dice y qué se le pide a continuación. No reserva, no cobra, no mira saldos: todo eso lo
 // hacen los `Puertos`, que en producción son `crearReservaPublica`, `comprobarPlazaAntesDeCobrar`, el checkout de Stripe y
@@ -20,6 +20,9 @@ export type Modo = 'r' | 'f';
 export type Paso =
   | { t: 'menu' }
   | { t: 'inicio'; modo: Modo }
+  /** Huecos de golpe, opcionalmente de un día (YYYY-MM-DD de Madrid) y cerca de una hora (minutos desde las 00:00). */
+  | { t: 'huecos'; dia?: string; minutos?: number }
+  | { t: 'por-actividad' }
   | { t: 'actividad'; modo: Modo; tipoId: string }
   | { t: 'dia'; modo: Modo; tipoId: string; dia: string }
   | { t: 'sesion'; modo: Modo; sesionId: string }
@@ -35,6 +38,7 @@ export type Paso =
 export const W = {
   menu: 'w:menu',
   inicio: (m: Modo) => `w:ini:${m}`,
+  porActividad: 'w:act',
   actividad: (m: Modo, tipoId: string) => `w:act:${m}:${tipoId}`,
   dia: (m: Modo, tipoId: string, dia: string) => `w:dia:${m}:${tipoId}:${dia}`,
   sesion: (m: Modo, sesionId: string) => `w:ses:${m}:${sesionId}`,
@@ -74,6 +78,7 @@ export function pasoDeMensaje(m: MensajeEntrante & { interactive?: { nfm_reply?:
 
 export function pasoDeId(id: string): Paso | null {
   if (id === W.menu) return { t: 'menu' };
+  if (id === W.porActividad) return { t: 'por-actividad' };
   if (id === W.reservas) return { t: 'reservas' };
   if (id === W.bono) return { t: 'bono' };
   if (id === W.info) return { t: 'info' };
@@ -104,7 +109,7 @@ export function pasoDeFlow(responseJson: string): Paso | null {
 }
 
 /** Un texto libre solo abre cosas que NO escriben; lo demás enseña el menú. */
-export function pasoDeTexto(texto: string): Paso {
+export function pasoDeTexto(texto: string, ahora = new Date()): Paso {
   const t = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   if (/\b(hablar|persona|humano|recepcion|llamar)/.test(t)) return { t: 'humano' };
   if (/\b(precio|tarifa|horario|cuanto cuesta)/.test(t)) return { t: 'info' };
@@ -112,8 +117,38 @@ export function pasoDeTexto(texto: string): Paso {
   if (/\b(cancel|anul|no voy|no puedo|no podre|no llego|mis reservas|mis clases)/.test(t)) return { t: 'reservas' };
   if (/\b(bono|saldo|sesiones|cuantas me quedan)/.test(t)) return { t: 'bono' };
   if (/\b(plaza fija|clase fija)/.test(t)) return { t: 'inicio', modo: 'f' };
-  if (/\b(reserv|apunt|quiero ir|hueco)/.test(t)) return { t: 'inicio', modo: 'r' };
+  const dia = diaDicho(t, ahora);
+  const minutos = horaDicha(t);
+  if (dia !== undefined || minutos !== undefined) return { t: 'huecos', ...(dia !== undefined ? { dia } : {}), ...(minutos !== undefined ? { minutos } : {}) };
+  if (/\b(reserv|apunt|quiero ir|hueco|clase)/.test(t)) return { t: 'inicio', modo: 'r' };
   return { t: 'menu' };
+}
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+/** Suma días a una fecha YYYY-MM-DD (mediodía UTC: no le afecta el cambio de hora). */
+const sumarDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** «hoy», «mañana», «pasado mañana» o un día de la semana. `t` ya viene en minúsculas y sin acentos (mañana → manana). */
+function diaDicho(t: string, ahora: Date): string | undefined {
+  const hoy = diaDe(ahora.toISOString());
+  if (/\bpasado manana\b/.test(t)) return sumarDias(hoy, 2);
+  // «por la mañana» es un momento del día, no el día siguiente.
+  if (/\bmanana\b/.test(t.replace(/\b(por la|de la|esta) manana\b/g, ''))) return sumarDias(hoy, 1);
+  if (/\bhoy\b|\besta (tarde|noche|manana)\b/.test(t)) return hoy;
+  const pedido = DIAS_SEMANA.findIndex((d) => new RegExp(`\\b${d}\\b`).test(t));
+  if (pedido < 0) return undefined;
+  const deHoy = new Date(`${hoy}T12:00:00Z`).getUTCDay();
+  return sumarDias(hoy, (pedido - deHoy + 7) % 7);
+}
+
+/** «18:00», «18h», «a las 6» (de tarde) o «a las 6 de la mañana». Un número suelto no es una hora. */
+function horaDicha(t: string): number | undefined {
+  const m = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/.exec(t) ?? /\ba las? ([01]?\d|2[0-3])\b()/.exec(t) ?? /\b([01]?\d|2[0-3]) ?h\b()/.exec(t);
+  if (!m) return undefined;
+  let h = Number(m[1]);
+  // En un estudio «a las 6» es por la tarde, salvo que diga que es por la mañana.
+  if (h >= 1 && h <= 7 && !/\b(de|por) la manana\b/.test(t)) h += 12;
+  return h * 60 + Number(m[2] || 0);
 }
 
 // ── Lo que sale ──────────────────────────────────────────────────────────────────────────────────
@@ -188,7 +223,7 @@ export const T = {
   saludo: (nombre: string | null, estudio: string) =>
     `¡Hola${nombre ? `, ${nombre}` : ''}! Soy el asistente de ${estudio}. ¿Qué quieres hacer?`,
   menu: [
-    { id: W.inicio('r'), titulo: 'Reservar clase', descripcion: 'Elige actividad, día y hora' },
+    { id: W.inicio('r'), titulo: 'Reservar clase', descripcion: 'Ver los próximos huecos' },
     { id: W.reservas, titulo: 'Ver mis reservas', descripcion: 'Tus próximas clases y cancelar' },
     { id: W.bono, titulo: 'Consultar mi bono', descripcion: 'Lo que te queda' },
     { id: W.humano, titulo: 'Hablar con el estudio', descripcion: 'Te escribe una persona' },
@@ -211,12 +246,17 @@ export const T = {
     `No tienes bono ni cuota que cubra esta clase, y por aquí no se cobra.${urlApp ? ` Puedes verlo en tu app: ${urlApp}` : ' Habla con el estudio.'}`,
   sinClases: 'No hay clases con plaza en los próximos días. Si quieres, el estudio puede avisarte cuando se libere alguna: pulsa «Hablar con el estudio».',
   sinClasesFija: 'No encuentro clases para pedir plaza fija en los próximos días. Habla con el estudio.',
+  huecos: 'Estos son los próximos huecos. Toca el que quieras.',
+  huecosDelDia: (dia: string) => `Huecos del ${dia}. Toca el que quieras.`,
+  sinHuecosEseDia: (dia: string) => `El ${dia} no quedan huecos. Estos son los siguientes:`,
   elegirActividad: (modo: Modo) => (modo === 'r' ? '¿Qué clase quieres reservar?' : '¿De qué clase quieres tu plaza fija?'),
   elegirDia: (tipo: string) => `*${tipo}*: ¿qué día?`,
   elegirHora: (tipo: string, dia: string) => `*${tipo}* · ${dia}. ¿A qué hora?`,
   resumen: (modo: Modo, c: Clase) =>
     `${modo === 'r' ? 'Vas a reservar' : 'Vas a pedir plaza fija en'}:\n\n${lineaClase(c)}\n\n¿Lo confirmo?`,
-  confirmada: (c: Clase, saldo: string | null = null) => `✅ Reserva confirmada\n\n${lineaClase(c)}${saldo ? `\n\n${saldo}` : ''}`,
+  // Enlace y no QR: el chat se puede reenviar, y la app pide entrar con su cuenta antes de enseñar nada.
+  confirmada: (c: Clase, saldo: string | null = null, urlApp: string | null = null) =>
+    `✅ Reserva confirmada\n\n${lineaClase(c)}${saldo ? `\n\n${saldo}` : ''}${urlApp ? `\n\nVerla en tu app (con tu QR de entrada): ${urlApp}/mis-reservas` : ''}`,
   pendienteAprobacion: (c: Clase) =>
     `Solicitud enviada. El estudio tiene que aprobar esta reserva y te avisará. Todavía NO está confirmada.\n\n${lineaClase(c)}`,
   enEspera: (c: Clase) => `Estás en la lista de espera de:\n\n${lineaClase(c)}\n\nSi se libera una plaza te avisamos. Todavía NO tienes plaza.`,
@@ -300,6 +340,36 @@ function agruparPorDia(cs: Clase[]): Map<string, Clase[]> {
   return m;
 }
 
+const minutosDe = (iso: string) => { const [h, m] = horaDe(iso).split(':').map(Number); return h * 60 + m; };
+
+/**
+ * Los huecos de golpe: cada fila es ya una clase concreta, así que de «hay hueco» a reservar hay dos toques. Si no caben
+ * todos, la última fila deja elegir por actividad y día.
+ */
+async function huecos(pedido: { dia?: string; minutos?: number }, p: Puertos): Promise<Accion[]> {
+  const todas = [...await p.clasesConPlaza()].sort((a, b) => a.inicioISO.localeCompare(b.inicioISO));
+  if (todas.length === 0) return [{ t: 'botones', texto: T.sinClases, botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
+
+  const delDia = pedido.dia ? todas.filter((c) => diaDe(c.inicioISO) === pedido.dia) : [];
+  let candidatas = delDia.length ? delDia : pedido.dia ? todas.filter((c) => diaDe(c.inicioISO) > pedido.dia!) : todas;
+  if (candidatas.length === 0) candidatas = todas;
+  const caben = candidatas.length === todas.length && todas.length <= MAX_FILAS ? MAX_FILAS : MAX_FILAS - 1;
+  const { minutos } = pedido;
+  // Con hora pedida entran las más cercanas a esa hora; se enseñan en orden.
+  const elegidas = (minutos === undefined
+    ? candidatas
+    : [...candidatas].sort((a, b) => Math.abs(minutosDe(a.inicioISO) - minutos) - Math.abs(minutosDe(b.inicioISO) - minutos))
+  ).slice(0, caben).sort((a, b) => a.inicioISO.localeCompare(b.inicioISO));
+
+  const nombreDia = pedido.dia ? diaLargo(`${pedido.dia}T12:00:00Z`) : null;
+  const texto = !nombreDia ? T.huecos : delDia.length ? T.huecosDelDia(nombreDia) : T.sinHuecosEseDia(nombreDia);
+  const filas: Extract<Accion, { t: 'lista' }>['filas'] = elegidas.map((c) => ({
+    id: W.sesion('r', c.sesionId), titulo: recorta(cuandoCorto(c.inicioISO), 24), descripcion: recorta(c.tipo, 72),
+  }));
+  if (elegidas.length < todas.length) filas.push({ id: W.porActividad, titulo: 'Ver más clases', descripcion: 'Elegir actividad y día' });
+  return [{ t: 'lista', texto, boton: 'Ver huecos', seccion: 'Huecos', filas }];
+}
+
 export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
   // Con la plaza fija apagada no vale ni un botón antiguo ni la respuesta de un Flow.
   if ('modo' in paso && paso.modo === 'f' && !p.controles.plazaFija) return [{ t: 'botones', texto: T.plazaFijaAqui, botones: volver }];
@@ -344,16 +414,20 @@ export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
       await p.pausarParaHumano();
       return [{ t: 'texto', texto: T.humano }];
     }
+    case 'huecos': return huecos(paso, p);
+    case 'por-actividad':
     case 'inicio': {
-      const clases = paso.modo === 'r' ? await p.clasesConPlaza() : await p.clasesParaFija();
+      if (paso.t === 'inicio' && paso.modo === 'r') return huecos({}, p);
+      const modo: Modo = paso.t === 'inicio' ? paso.modo : 'r';
+      const clases = modo === 'r' ? await p.clasesConPlaza() : await p.clasesParaFija();
       if (clases.length === 0) {
-        return [{ t: 'botones', texto: paso.modo === 'r' ? T.sinClases : T.sinClasesFija, botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
+        return [{ t: 'botones', texto: modo === 'r' ? T.sinClases : T.sinClasesFija, botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
       }
       const tipos = [...new Map(clases.map((c) => [c.tipoId, c.tipo])).entries()];
-      if (tipos.length === 1) return responder({ t: 'actividad', modo: paso.modo, tipoId: tipos[0][0] }, p);
+      if (tipos.length === 1) return responder({ t: 'actividad', modo: modo, tipoId: tipos[0][0] }, p);
       return [{
-        t: 'lista', texto: T.elegirActividad(paso.modo), boton: 'Ver clases', seccion: 'Clases',
-        filas: tipos.slice(0, MAX_FILAS).map(([id, nombre]) => ({ id: W.actividad(paso.modo, id), titulo: recorta(nombre, 24) })),
+        t: 'lista', texto: T.elegirActividad(modo), boton: 'Ver clases', seccion: 'Clases',
+        filas: tipos.slice(0, MAX_FILAS).map(([id, nombre]) => ({ id: W.actividad(modo, id), titulo: recorta(nombre, 24) })),
       }];
     }
     case 'actividad': {
@@ -430,7 +504,7 @@ async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: bo
       const saldo = g && g.quedan != null
         ? `Te ${g.quedan === 1 ? 'queda 1 sesión' : `quedan ${g.quedan} sesiones`} en ${g.nombre}.`
         : textoSaldoReparto(delPeriodo(await p.saldoReparto().catch(() => []), c));
-      return [{ t: 'botones', texto: T.confirmada(c, saldo), botones: volver }];
+      return [{ t: 'botones', texto: T.confirmada(c, saldo, p.estudio.urlApp), botones: [{ id: W.reservas, titulo: 'Ver mis reservas' }, ...volver] }];
     }
     if (r.estado === 'PENDIENTE_APROBACION') return [{ t: 'botones', texto: T.pendienteAprobacion(c), botones: volver }];
     if (r.estado === 'LISTA_ESPERA') return [{ t: 'botones', texto: T.enEspera(c), botones: volver }];

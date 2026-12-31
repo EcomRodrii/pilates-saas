@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ajusteEncendidoEn, averiasRecientes, cobradoConFacturaSiempre, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente, separarPorAjuste } from './facturas-sin-sellar.ts';
+import { ajusteEncendidoEn, averiasRecientes, cobradoConFacturaSiempre, recibosCobradosSinFactura, recibosConFacturaAutomaticaAusente, registradoMasTarde, separarPorAjuste } from './facturas-sin-sellar.ts';
 
 test('un recibo sin factura sale en el resultado', () => {
   const r = recibosCobradosSinFactura(
@@ -132,4 +132,15 @@ test('transferencia o domiciliación (sin hora): se afirma solo si no hubo cambi
   assert.deepEqual(r.noVerificable.map(x => x.id), ['anterior']);
   const cambiado = separarPorAjuste([sinHora('con-cambio', '2026-12-15')], new Map([['st-ficticio', historial]]));
   assert.deepEqual(cambiado.noVerificable.map(x => x.id), ['con-cambio']);
+});
+
+// «Fecha del cobro»: un Bizum del 15-dic apuntado el 5-ene pide su factura el 5-ene.
+test('un cobro apuntado otro día se vigila desde que se registró, no desde el día del cobro', () => {
+  const tarde = { id: 'a', studioId: 's', fechaCobro: '2026-12-15', registradoEn: '2027-01-05T10:00:00Z' };
+  assert.equal(registradoMasTarde(tarde), tarde.registradoEn);
+  assert.equal(registradoMasTarde({ ...tarde, registradoEn: '2026-12-15T22:00:00Z' }), null, 'mismo día');
+  assert.deepEqual(averiasRecientes([tarde], new Date('2027-01-09T10:00:00Z')).map(r => r.id), ['a']);
+  assert.deepEqual(averiasRecientes([tarde], new Date('2027-01-06T10:00:00Z')), [], 'aún puede sellarse solo');
+  const historial = new Map([['s', { desde: '2026-12-01T00:00:00Z', cambios: [{ activo: false, en: '2027-01-01T00:00:00Z' }], activoHoy: false }]]);
+  assert.equal(separarPorAjuste([tarde], historial).ajusteApagado.length, 1, 'al registrarlo ya estaba apagado');
 });

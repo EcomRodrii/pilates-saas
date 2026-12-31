@@ -59,6 +59,8 @@ function esc(s: string): string {
 export interface FacturaImprimible {
   numeroCompleto: string;
   fechaEmision: string;
+  /** Se imprime solo cuando es distinta de la de emisión. */
+  fechaOperacion?: string | null;
   receptorNombre: string;
   receptorNIF: string | null;
   baseImponible: number;
@@ -148,7 +150,7 @@ export function generarFacturaHTML(
     ${receptor?.email ? `<div class="party-detail">${esc(receptor.email)}</div>` : ''}
   </div>
 </div>
-<div class="meta">Fecha de emisión: <strong>${fecha(f.fechaEmision)}</strong></div>
+<div class="meta">Fecha de emisión: <strong>${fecha(f.fechaEmision)}</strong>${f.fechaOperacion ? ` · Fecha de la operación: <strong>${fecha(f.fechaOperacion)}</strong>` : ''}</div>
 <table>
   <thead><tr><th>Concepto</th><th style="text-align:right">Importe</th></tr></thead>
   <tbody>

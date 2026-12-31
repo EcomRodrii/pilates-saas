@@ -13,7 +13,7 @@ import {
   Clock, Activity,
 } from 'lucide-react';
 import type { TipoActividad } from '@/lib/types';
-import { cn, inicioDeSemana, finDeSemana, capitalizarPrimera, hoyEnEstudio, formatEuro } from '@/lib/utils';
+import { cn, inicioDeSemana, finDeSemana, capitalizarPrimera, hoyEnEstudio } from '@/lib/utils';
 import { importeIngresado, mesAnterior, aCentimos } from '@/lib/billing/situacion-recibo';
 import { Card, CardContent } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button';
@@ -609,8 +609,11 @@ function Dashboard() {
   // `cobrarTodosPendientes`, para que el diálogo diga lo que de verdad se cobra.
   const cobrarTodos = useMemo(() => {
     const lista = pendientesDeGolpe(recibos);
-    return { n: lista.length, importe: lista.reduce((t, r) => t + r.importe, 0) };
-  }, [recibos]);
+    return { n: lista.length, recibos: lista.map(r => {
+      const s = r.socioId ? socioById.get(r.socioId) : undefined;
+      return { id: r.id, concepto: r.concepto, importe: r.importe, quien: s ? `${s.nombre} ${s.apellidos ?? ''}`.trim() : undefined };
+    }) };
+  }, [recibos, socioById]);
 
   // automationLogs es un log de auditoría acumulativo (motor de notificaciones);
   // estos filtros recorrían el array completo en cada render del Dashboard,
@@ -736,11 +739,12 @@ function Dashboard() {
   const botonCobrarTodos = (
     <BotonCobrarConMetodo
         sinEspecificar={false}
-        detalle={<>Todo lo pendiente del estudio: {cobrarTodos.n} {cobrarTodos.n === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(cobrarTodos.importe)}</span></>}
-        onCobrar={metodo => {
+        detalle="Todo lo pendiente del estudio"
+        recibos={cobrarTodos.recibos}
+        onCobrar={(metodo, ids, fecha) => {
           if (cobrandoTodos) return;
           setCobrandoTodos(true);
-          return cobrarTodosPendientes(undefined, metodo)
+          return cobrarTodosPendientes(undefined, metodo, ids, fecha)
             .then(res => {
               // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
               if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
@@ -756,7 +760,7 @@ function Dashboard() {
   const botonCobrar = (r: (typeof pendientes)[number]) => (
     <BotonCobrarConMetodo
         detalle={<>{r.socio!.nombre} {r.socio!.apellidos} · <span className="font-semibold text-foreground">{r.importe} €</span></>}
-        onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+        onCobrar={(metodo, _ids, fecha) => marcarCobrado(r.id, metodo, fecha).then(res => {
           if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
           // La renovación completándose sola es un aviso, no un fallo: en verde.
           else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });

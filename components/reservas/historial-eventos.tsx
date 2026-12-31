@@ -27,7 +27,7 @@ interface HistorialEventosProps {
   sesionId?: string;
   className?: string;
   /** De quién o de qué clase es cada apunte: sin decirlo, «Confirmada → Cancelada» no se puede leer. */
-  rotulo?: (e: { sesion_id: string | null; socio_id: string | null }) => string | null;
+  rotulo?: (e: { reserva_id: string; sesion_id: string | null; socio_id: string | null }) => string | null;
   /** Sin apuntes, no pintar nada (ni la tarjeta vacía). */
   ocultarVacio?: boolean;
 }

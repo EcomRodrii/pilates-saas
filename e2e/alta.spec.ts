@@ -404,11 +404,29 @@ test.describe('los planes', () => {
   test('por «Crear estudio» no se elige plan: nace en Founding Studio y se dice dónde se cambia', async ({ page }) => {
     const red = await servidor(page);
     await hastaSuEstudio(page);
-    await crearSuEstudio(page);
+    const [creacion] = await Promise.all([
+      page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/rest/v1/studios'),
+      crearSuEstudio(page),
+    ]);
+    const origenStudio = new URL(creacion.url()).origin;
+    const idStudio = creacion.postDataJSON().id;
+    expect(idStudio).toEqual(expect.any(String));
     await expect(page.getByRole('heading', { name: 'Founding Studio' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.bz-tarjeta').getByRole('button')).toHaveCount(1);
+    await expect(page.locator('html')).not.toHaveAttribute('data-vt-alta', /.+/);
     await boton(page, 'Vamos allá').click();
-    await boton(page, 'Continuar').click();
+    await expect(page.locator('.bz[data-pantalla="ayuda"]').getByRole('heading', { name: '¿Cómo podemos ayudarte?', exact: true })).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-vt-alta', /.+/);
+    const [sello] = await Promise.all([
+      page.waitForRequest((r) => {
+        const url = new URL(r.url());
+        return r.method() === 'PATCH' && url.origin === origenStudio
+          && url.pathname === '/rest/v1/studios' && url.searchParams.get('id') === `eq.${idStudio}`
+          && typeof r.postDataJSON()?.bienvenida_vista_en === 'string';
+      }),
+      boton(page, 'Continuar').click(),
+    ]);
+    expect((await sello.response())?.status()).toBe(200);
     await expect(page.locator('.bz')).toHaveCount(0, { timeout: 60_000 });
     expect(page.url()).not.toContain('/suscripcion');
     expect(red.estudios[0]).toMatchObject({ plan: 'BASE' });

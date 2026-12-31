@@ -3,6 +3,7 @@
 --
 -- Con compras hechas, la marcha atrás es otra, y no pierde ninguna ni toca las tarifas: apagarlos, que cierra su venta.
 --   update public.studios set bonos_combinados_activo = false where bonos_combinados_activo;
+-- Si ya se había aplicado 20261231020000, los nuevos nacen encendidos: antes que ese update, o que este fichero, revertir-encendido.sql.
 --
 -- ⚠️ ORDEN: antes se vuelve al código anterior (el nuevo pide `suscripciones.bolsas` por su nombre). Los tres ficheros en UNA
 -- transacción: si este se para porque hay compras, la venta sigue cerrada. Con las guardias aún puestas, también se para.
@@ -219,7 +220,7 @@ alter table public.planes_tarifa add constraint planes_tarifa_reparto_sesiones_c
       and limite_semanal is null and limite_mensual is null));
 alter table public.suscripciones drop column bolsas;
 alter table public.reservas drop column bono_grupo_id;
-alter table public.studios drop column bonos_combinados_activo;
+alter table public.studios drop column bonos_combinados_activo, drop column if exists bonos_combinados_en_todos;
 
 drop function public.planes_tarifa_bono_combinado_trg(), public.suscripciones_bolsas_trg(), public.reservas_bolsa_solo_servidor_trg(),
   public.bono_paga_clase(jsonb, text, date, text, date, date), public.bolsas_movidas(jsonb, jsonb), public.bolsas_mover(jsonb, text, int),

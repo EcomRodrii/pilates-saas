@@ -4,7 +4,7 @@ import { imparteClases } from '@/lib/equipo';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { inngest, EVENTS } from '@/lib/inngest/client';
+import { emitirSustitucionContactada } from '@/lib/inngest/sustituciones';
 import { avisarAlumnas } from '@/lib/sustituciones/avisos';
 import { contactarCandidata, ESTADOS_EN_JUEGO, type RankingItem } from '@/lib/sustituciones/contacto';
 import { crearBaja } from '@/lib/sustituciones/baja';
@@ -31,7 +31,7 @@ import type { DiagnosticoEquipo } from '@/lib/sustituciones/preparacion';
 // debe tumbar la petición del usuario.
 async function emitirEscalado(data: { sustitucionId: string; studioId: string; instructorId: string; idx: number }) {
   try {
-    await inngest.send({ name: EVENTS.SUSTITUCION_CONTACTADA, data });
+    await emitirSustitucionContactada(data);
   } catch (e) {
     console.error('[sustituciones] no se pudo emitir el evento de escalado', e);
   }

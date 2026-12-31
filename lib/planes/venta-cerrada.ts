@@ -14,6 +14,15 @@ export function ventaCerrada(t: Tarifa, abierta: boolean | null | undefined): bo
   return abierta !== true && esDePagoUnico(null, { tipo: t.tipo, reparto: t.repartoSesiones ?? t.reparto_sesiones });
 }
 
+/**
+ * ¿Se puede dejar «Disponible para vender»? Con la venta cerrada, solo la que ya lo estaba (`antes`, tal como está guardada). Una
+ * publicada que nadie puede comprar hace que el estudio exija plan (`hayAlgoQueContratar`): si no vende otra cosa, sus clientas se
+ * quedan sin poder reservar.
+ */
+export function publicable(t: Tarifa, abierta: boolean | null | undefined, antes?: Tarifa | null): boolean {
+  return !ventaCerrada(t, abierta) || (antes?.activo === true && ventaCerrada(antes, abierta));
+}
+
 export type EstadoDeVenta = 'A_LA_VENTA' | 'VENTA_CERRADA' | 'RETIRADA' | 'BORRADOR';
 
 /** En qué está una tarifa para quien la gestiona. «Venta cerrada»: puesta a la venta, pero hoy no la puede comprar nadie. */

@@ -56,6 +56,7 @@ export const ESQUEMAS: Record<string, Esquema> = {
     id: strReq(), numero: str('Número completo.'), serie: str(), tipo: str('F1, F2 o rectificativas R1–R5.'),
     tipoRectificativa: str('S (sustitución) o I (diferencias).'), rectificaA: str('Factura que rectifica.'),
     fechaEmision: fecha('Fecha de emisión.'),
+    fechaOperacion: fecha('Fecha de la operación, solo si es anterior a la de emisión. Manda en el periodo de IVA.'),
     receptor: obj({ nombre: str(), nif: str() }), concepto: str(), moneda,
     baseImponible: cent('Base imponible.'), tipoIva: { type: ['number', 'null'], description: 'Tipo de IVA (%).' },
     cuotaIva: cent('Cuota de IVA.'), total: cent('Total.'), importeRectificacion: cent('Importe rectificado.'),
