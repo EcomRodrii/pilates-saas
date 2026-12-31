@@ -239,3 +239,57 @@ test('supresión antes de su turno: a1 no recibe nada, ni al reactivar la tarea 
   assert.deepEqual(enviados, ['b2']);
   assert.doesNotMatch(JSON.stringify(m.filas), /a1/);
 });
+
+test('esperar a mitad: la tarea se suelta sin gastar intento, no frena a las demás y sigue al vencer', async () => {
+  const m = memoria();
+  const hechos: string[] = [];
+  const conEspera: Manejador = {
+    concurrencia: 1, intentos: 1,
+    async ejecutar(carga, paso) {
+      await paso.run('antes', async () => { hechos.push(`antes-${carga.n}`); });
+      if (carga.n === 1) await paso.sleep('espera', '2m');
+      await paso.run('despues', async () => { hechos.push(`despues-${carga.n}`); });
+    },
+  };
+  await m.almacen.encolar('x', 'a', { n: 1 });
+  await m.almacen.encolar('x', 'b', { n: 2 });
+  const r = await drenar(m.almacen, { x: conEspera }, { ahora: m.ahora });
+  assert.deepEqual([r.aplazados, r.completados, r.siguienteEnS], [1, 1, 120]);
+  assert.deepEqual(hechos, ['antes-1', 'antes-2', 'despues-2']);
+
+  m.avanzar(60);
+  assert.equal((await drenar(m.almacen, { x: conEspera }, { ahora: m.ahora })).reclamados, 0);
+  m.avanzar(60);
+  assert.equal((await drenar(m.almacen, { x: conEspera }, { ahora: m.ahora })).completados, 1);
+  assert.deepEqual(hechos.slice(3), ['despues-1'], 'lo de antes de la espera no se repite');
+});
+
+test('una tarea que muere avisa una vez a su flujo', async () => {
+  const m = memoria();
+  const muertas: unknown[] = [];
+  const falla: Manejador = {
+    concurrencia: 1, intentos: 2,
+    async ejecutar() { throw new Error('no'); },
+    async alMorir(carga) { muertas.push(carga); },
+  };
+  await m.almacen.encolar('x', 'a', { n: 1 });
+  await drenar(m.almacen, { x: falla }, { ahora: m.ahora });
+  assert.deepEqual(muertas, []);
+  m.avanzar(30);
+  await drenar(m.almacen, { x: falla }, { ahora: m.ahora });
+  assert.deepEqual(muertas, [{ n: 1 }]);
+});
+
+test('si la ficha se retira justo antes de morir, no se avisa de una muerte que no ha ocurrido', async () => {
+  const m = memoria();
+  const muertas: unknown[] = [];
+  const falla: Manejador = {
+    concurrencia: 1, intentos: 1,
+    async ejecutar() { m.olvidar('nadie'); throw new Error('no'); },
+    async alMorir(carga) { muertas.push(carga); },
+  };
+  await m.almacen.encolar('x', 'a', { n: 1 });
+  const r = await drenar(m.almacen, { x: falla }, { ahora: m.ahora, presupuestoMs: 1 });
+  assert.deepEqual([r.muertos, muertas], [0, []]);
+  assert.ok(r.perdidos >= 1);
+});
