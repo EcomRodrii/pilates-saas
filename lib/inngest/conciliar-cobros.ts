@@ -1228,6 +1228,15 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
+      // Lo que devuelve el paso lo guarda Inngest: de las entregas pendientes solo salen números. Los ids de recibo
+      // y el error de la base van a Sentry, arriba.
+      const resumenEntregas = entregasPendientes && {
+        ...entregasPendientes,
+        atascadas: entregasPendientes.atascadas.length,
+        fallidas: entregasPendientes.fallidas.length,
+        errorLectura: Boolean(entregasPendientes.errorLectura),
+      };
+
       // Solo estudios que pueden cobrar. Hoy son un puñado; si algún día son
       // cientos, esto pasa a fan-out — pero no antes, que es cuando duele la
       // cuota de Inngest sin motivo.
@@ -1262,7 +1271,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         Sentry.captureException(e instanceof Error ? e : new Error('barrerPacksSinAcreditar'), { level: 'error', tags: { area: 'cobros', tipo: 'ia-pack-conciliado' } });
       }
 
-      if (!studios.length) return { entregados: 0, sumup, packs, entregasPendientes };
+      if (!studios.length) return { entregados: 0, sumup, packs, entregasPendientes: resumenEntregas };
 
       let entregados = 0;
       for (const s of studios) {
@@ -1288,7 +1297,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
-      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs, entregasPendientes };
+      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs, entregasPendientes: resumenEntregas };
     });
   },
 );
