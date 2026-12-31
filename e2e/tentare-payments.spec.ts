@@ -656,6 +656,11 @@ for (const ancho of [390, 320])
     await captura(page, { path: `${prefijo}-detalle.png` });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Mes como cabecera y filtros por estado sobre lo cargado.
+    await expect(page.getByRole("heading", { name: "Diciembre de 2026" })).toBeVisible();
+    await page.getByRole("radiogroup", { name: "Estado" }).getByRole("radio", { name: "Fallidos" }).tap();
+    await expect(page.getByText("Ningún cobro de los cargados está en este estado.")).toBeVisible();
+    await page.getByRole("radiogroup", { name: "Estado" }).getByRole("radio", { name: "Todos" }).tap();
     await page.getByRole("searchbox", { name: "Buscar en los cobros cargados" }).fill("nadie");
     await expect(page.getByText("No hay transacciones para mostrar")).toBeVisible();
     await captura(page, { path: `${prefijo}-vacio.png`, fullPage: true });

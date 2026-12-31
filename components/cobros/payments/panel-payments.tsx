@@ -38,7 +38,7 @@ import {
 } from "@/components/layout/vista-de-la-url";
 import { useCobroConTarjeta } from "@/components/configuracion/cobro-con-tarjeta";
 import { StripeIntegrado } from "./stripe-integrado";
-import { CabeceraPayments, IngresosMovil, TransaccionesMovil, entraEnElFiltro } from "./payments-movil";
+import { CabeceraPayments, CargandoMovil, IngresosMovil, PortadaMovil, TransaccionesMovil, entraEnElFiltro } from "./payments-movil";
 import { usePanelMovil } from "@/lib/panel/panel-movil";
 import type {
   TransaccionPayments,
@@ -489,7 +489,7 @@ export function PanelPayments() {
       {vista === "config" ? (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <h1 className="text-3xl font-semibold tracking-tight">Pagos</h1>
-          {studio?.slug && (
+          {studio?.slug && !movil && (
             <a
               href={`/portal/${studio.slug}/comprar`}
               target="_blank"
@@ -547,7 +547,9 @@ export function PanelPayments() {
           {error}
         </div>
       )}
-      {cargando && (
+      {/* En el teléfono solo hay hueco la primera vez: al volver se ve lo que ya había mientras se actualiza. */}
+      {movil && cargando && !(vista === "transacciones" ? pagina : vista === "ingresos" ? bancos : cuenta) && <CargandoMovil />}
+      {cargando && !movil && (
         <p role="status" className="py-4 text-sm text-muted-foreground">
           Consultando la información confirmada…
         </p>
@@ -792,7 +794,27 @@ export function PanelPayments() {
         </>
       )}
       {/* Fuera de la tarjeta de Stripe: se tiene que poder apagar aunque Stripe no responda. */}
-      {vista === "config" && cuenta && vistaCuenta && (
+      {vista === "config" && cuenta && vistaCuenta && movil && (
+        <>
+          <PortadaMovil
+            titulo={vistaCuenta.titulo} detalle={vistaCuenta.detalle} mal={vistaCuenta.tono === "error"}
+            ingresos={cuenta.conectada ? `Ingresos al banco ${cuenta.ingresosActivos ? "habilitados" : "pendientes de habilitar"}` : null}
+            falta={cuenta.faltan.length > 0 ? `Stripe necesita: ${[...new Set(cuenta.faltan.map(requisito))].join(", ")}.`
+              : cuenta.pendienteVerificacion.length > 0 ? "Stripe está revisando la documentación enviada. No necesitas volver a enviarla hasta que te lo pida." : null}
+            accion={!propietario ? null
+              : vistaCuenta.accion === "conectar" ? { texto: cobro.conectando ? "Abriendo Stripe…" : "Conectar Stripe", alPulsar: cobro.conectar, parada: !cobro.disponible || cobro.conectando }
+              : vistaCuenta.accion === "stripe" ? { texto: "Abrir Stripe", href: "https://dashboard.stripe.com/account" }
+              : { texto: vistaCuenta.accion === "revisar" ? "Revisar verificación" : "Completar configuración", alPulsar: () => setTipoStripe("account-onboarding") }}
+            soloPropietario={!propietario ? "El propietario puede activar o actualizar esta cuenta." : !cuenta.conectada && !cobro.disponible ? "La conexión de Stripe no está disponible en este entorno." : null}
+            metodos={cuenta.metodos} propietario={propietario} conBanco={cuenta.conectada && propietario} slug={studio?.slug}
+            onIr={setVista} onBanco={() => setTipoStripe("account-management")}
+          />
+          {tipoStripe && (
+            <StripeIntegrado key={tipoStripe} tipo={tipoStripe} onCerrar={() => { setTipoStripe(null); void cargar(); }} />
+          )}
+        </>
+      )}
+      {vista === "config" && cuenta && vistaCuenta && !movil && (
         <div className="space-y-10 pt-4">
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1077,9 +1099,6 @@ export function PanelPayments() {
               {detalleError}
             </p>
           )}
-          {seleccion?.origen === "stripe" && !detalle && !detalleError && (
-            <p role="status">Consultando el cobro y su ingreso…</p>
-          )}
           {t && !refund && (
             <>
               <Estado valor={t.estado} />
@@ -1116,6 +1135,10 @@ export function PanelPayments() {
                   <FilaDato titulo="Saldo de Stripe">No incluido</FilaDato>
                 )}
               </dl>
+              {/* Debajo de los datos que ya se conocen: al llegar el resto no se mueve lo que se está leyendo. */}
+              {seleccion?.origen === "stripe" && !detalle && !detalleError && (
+                <p role="status" className="text-sm text-muted-foreground">Consultando el cobro y su ingreso…</p>
+              )}
               {t.neto !== null && t.comision !== null && (
                 <p className="rounded-lg bg-muted p-3 text-sm">
                   {dineroPayments(t.importe, t.moneda)} −{" "}
