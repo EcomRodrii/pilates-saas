@@ -362,11 +362,12 @@ const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, ver y canc
 const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: quien aún no viene puede pedir probar, y para reservar o cancelar se manda el enlace a la app';
 
 /** La casilla del chat y su saludo: iguales se conecte el número a mano o por Meta. */
-function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void }) {
+function CamposChat({ form, setForm, pago }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void; pago: boolean | null }) {
   const { studio } = useStudio();
   const enSuPlan = !!studio && tieneFeature(studio, 'chatWhatsapp');
   return (
-    <>
+    <section className="flex flex-col gap-3">
+      <h3 className="text-sm font-semibold text-foreground">Lo que pueden hacer por WhatsApp</h3>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
         <input
           type="checkbox"
@@ -388,6 +389,13 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
           {CASILLA_MENU}{!enSuPlan && '. Disponible en el plan Estudio'}
         </label>
       )}
+      {enSuPlan && form.chatReservas === 'true' && form.reservasMenu === 'true' && pago !== null && (
+        <p className="text-sm text-muted-foreground text-pretty">
+          {pago
+            ? 'Sin bono que cubra la clase, puede pagarla suelta con un enlace que le llega al chat.'
+            : 'Pagar desde el chat todavía no está activado: sin bono que cubra la clase, se le remite a la app.'}
+        </p>
+      )}
       {enSuPlan && form.chatReservas === 'true' && form.reservasMenu === 'true' && (
         <Campo label="Tope de mensajes de servicio al mes (995 como máximo)">
           {id => <input id={id} className={inputCls} inputMode="numeric" maxLength={3} placeholder="995" value={form.topeServicio ?? ''} onChange={e => { const v = e.target.value.replace(/\D/g, ''); setForm(f => ({ ...f, topeServicio: v })); }} />}
@@ -398,7 +406,7 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
           {id => <textarea id={id} className={inputCls} rows={3} maxLength={MAX_SALUDO_NUEVAS} placeholder="¡Hola! Soy el asistente del estudio. ¿En qué te ayudo?" value={form.saludoNuevas ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, saludoNuevas: v })); }} />}
         </Campo>
       )}
-    </>
+    </section>
   );
 }
 
@@ -439,7 +447,7 @@ type Pausada = { id: string; contacto: string };
 type Contador = { usados: number; tope: number; avisar: boolean; agotado: boolean };
 
 /** El cupo del mes y los chats que atiende una persona: solo se reanudan a mano. */
-function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
+function ConversacionesPausadas({ showToast, onPago }: { showToast: MostrarToast; onPago: (pago: boolean | null) => void }) {
   const [lista, setLista] = useState<Pausada[] | null>(null);
   const [falloAlLeer, setFalloAlLeer] = useState(false);
   const [contador, setContador] = useState<Contador | 'error' | null>(null);
@@ -450,15 +458,16 @@ function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
     (async () => {
       try {
         const res = await fetch('/api/whatsapp/conversaciones', { headers: await authHeader() });
-        const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[]; contador?: Contador | 'error' | null };
+        const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[]; contador?: Contador | 'error' | null; pago?: boolean };
         if (!vivo) return;
         setContador(d.contador ?? null);
+        onPago(d.pago ?? null);
         setFalloAlLeer(!res.ok);
         setLista(res.ok ? d.pausadas ?? [] : []);
       } catch { if (vivo) { setFalloAlLeer(true); setLista([]); } }
     })();
     return () => { vivo = false; };
-  }, [version]);
+  }, [version, onPago]);
   async function reanudar(cuerpo: { id: string } | { todas: true }) {
     setOcupada(true);
     try {
@@ -525,6 +534,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   const enVuelo = useRef(false);
   const [perdida, setPerdida] = useState<string | null>(null);
   const [recuperado, setRecuperado] = useState(false);
+  const [pago, setPago] = useState<boolean | null>(null);
 
   if (!guardadas) return <EsperandoCredenciales carga={carga as 'cargando' | 'error'} que="tus datos de WhatsApp" />;
 
@@ -589,9 +599,9 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   return (
     <>
       <div className={CUERPO}>
-        {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
+            <h3 className="text-sm font-semibold text-foreground">Estado</h3>
             {problema || fallo ? (
               <p role="status" className="text-sm font-medium text-destructive text-pretty">{problema?.texto ?? `El último intento falló: ${fallo}`}</p>
             ) : (
@@ -613,13 +623,15 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
               </>
             )}
             {!problema && !fallo && <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>}
-            <CamposChat form={form} setForm={setForm} />
+            {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} onPago={setPago} />}
+            <CamposChat form={form} setForm={setForm} pago={pago} />
             <MensajesAutomaticos form={form} guardadas={guardadas} onCambio={(clave, valor) => setForm(f => ({ ...f, [clave]: valor }))} />
             {esAltaConMeta(guardadas) && <HorarioDeSilencio form={form} setForm={setForm} />}
           </>
         ) : (
           <>
-            {w.conectado && <CamposChat form={form} setForm={setForm} />}
+            {guardadas.chatReservas === 'true' && <ConversacionesPausadas showToast={showToast} onPago={setPago} />}
+            {w.conectado && <CamposChat form={form} setForm={setForm} pago={pago} />}
             {w.conMeta ? (
               <>
                 <p className="text-sm text-muted-foreground text-pretty">
