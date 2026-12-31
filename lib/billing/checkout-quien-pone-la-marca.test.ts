@@ -5,13 +5,13 @@ import * as modulo from 'node:module';
 // Quién pone `pagadorVerificado`, ejecutando el POST real de /api/stripe/checkout y mirando lo que manda a Stripe.
 // Stripe, la base, la sesión de usuario y el enlace de WhatsApp son de mentira; los datos, inventados.
 type Fila = Record<string, unknown>;
-const t = { tablas: {} as Record<string, Fila[]>, creadas: [] as Record<string, any>[], stripe: null as unknown, admin: null as unknown };
+const t = { tablas: {} as Record<string, Fila[]>, creadas: [] as Record<string, any>[], claves: [] as (string | undefined)[], stripe: null as unknown, admin: null as unknown };
 (globalThis as Record<string, unknown>).__co = t;
 
 const vacia = () => (async function* () {})();
 t.stripe = {
   checkout: { sessions: {
-    create: async (p: Record<string, any>) => { t.creadas.push(structuredClone(p)); return { id: `cs_${t.creadas.length}`, url: 'https://ejemplo.test/pagar', status: 'open' }; },
+    create: async (p: Record<string, any>, o?: { idempotencyKey?: string }) => { t.creadas.push(structuredClone(p)); t.claves.push(o?.idempotencyKey); return { id: `cs_${t.creadas.length}`, url: 'https://ejemplo.test/pagar', status: 'open' }; },
     update: async () => ({}), list: vacia, expire: async () => ({}),
     retrieve: async () => ({ id: 'cs_1', url: 'https://ejemplo.test/pagar', status: 'open' }),
   } },
@@ -84,11 +84,12 @@ function consulta(tabla: string) {
 t.admin = { from: consulta, rpc: async (nombre: string) => ({ data: nombre === 'estado_venta_tarifa' ? 'ABIERTA' : null, error: null }) };
 
 beforeEach(() => {
-  t.creadas = [];
+  t.creadas = []; t.claves = [];
   t.tablas = {
     studios: [{ id: 'studio-t', stripe_account_id: 'acct_test', slug: 'estudio-t', compra_publica_modo: 'PERMITIR_INVITADA' }],
     planes_tarifa: [{ id: 'plan-t', studio_id: 'studio-t', nombre: 'Cuota', precio: 69, activo: true, tipo: 'MENSUAL', matricula: 0, periodicidad_meses: 1 }],
     socios: [{ id: 'socia-1', studio_id: 'studio-t', email: 'socia@example.test' }],
+    recibos: [{ id: 'rec-1', studio_id: 'studio-t', socio_id: 'socia-1', importe: 69, concepto: 'Cuota', estado: 'PENDIENTE', es_renovacion: true, entrega_tipo: 'MENSUAL' }],
   };
   process.env.STRIPE_SECRET_KEY = 'sk_test_de_mentira';
 });
@@ -139,4 +140,21 @@ test('reenviar el mismo enlace manda lo mismo a Stripe', async () => {
   await pagar({ whatsappPagoToken: 'tok', mayorDeEdad: true });
   await pagar({ whatsappPagoToken: 'tok', mayorDeEdad: true });
   assert.deepEqual(t.creadas[1], t.creadas[0]);
+});
+
+const recibo = { studioId: 'studio-t', reciboId: 'rec-1' };
+
+test('recibo: solo la titular con su sesión lleva la marca y deja tarjeta', async () => {
+  for (const [usuario, esLaTitular] of [[undefined, false], ['otra', false], ['titular', true]] as const) {
+    const r = await pagar(recibo, usuario);
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    assert.equal(r.sesion?.metadata.pagadorVerificado, esLaTitular ? '1' : undefined);
+    assert.equal(guardado(r.sesion), esLaTitular ? 'off_session' : undefined);
+    assert.equal(r.sesion?.custom_text === undefined, esLaTitular);
+  }
+});
+
+test('la clave del plan está versionada: no choca con la de una sesión abierta antes del despliegue', async () => {
+  await pagar(compra, 'titular');
+  assert.match(t.claves[0]!, /^checkout-plan-v2-/);
 });
