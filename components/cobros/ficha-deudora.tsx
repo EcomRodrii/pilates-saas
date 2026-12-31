@@ -81,24 +81,26 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
     ...(whatsapp ? [{ texto: 'Escribirle por WhatsApp', icono: MessageCircle, nota: `«${mensaje}»`, onClick: () => { window.open(whatsapp, '_blank', 'noopener,noreferrer'); } }] : []),
   ];
 
-  async function cobrarTodo(metodo: MetodoCobro) {
+  async function cobrarTodo(metodo: MetodoCobro, ids: string[]) {
     if (cobrando) return;
     setCobrando(true);
-    const desenlaces = await cobrarRecibosDeUnaClienta(aCobrar.map(r => r.id), metodo);
+    // Solo lo que se ha dejado marcado en el diálogo.
+    const elegidos = aCobrar.filter(r => ids.includes(r.id));
+    const desenlaces = await cobrarRecibosDeUnaClienta(elegidos.map(r => r.id), metodo);
     setCobrando(false);
     const resumen = resumenDeLote(desenlaces);
     // Nunca «todo cobrado» si fue parcial.
     if (!resumen.ok) { avisos.error(resumen.error); return; }
     // Las penalizaciones anuladas no se cobran: se dice cuáles y cuánto.
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
-    const saltados = aCobrar.filter(r => anulados.has(r.id));
+    const saltados = elegidos.filter(r => anulados.has(r.id));
     if (resumen.cobrados === 0 && resumen.yaEstaban > 0 && saltados.length === 0) { avisos.ok('Ya estaba cobrado.'); return; }
     // El texto corto solo si no quedó nada por decir: la factura sin sellar, el plan
     // sin entregar («renuévalo a mano») o la renovación completándose sola («no la
     // renueves a mano») se dicen también con un único recibo.
     const algoQueDecir = resumen.sinFactura > 0 || resumen.sinRenovar > 0 || resumen.renovacionEnCurso > 0;
-    const texto = aCobrar.length === 1 && resumen.cobrados === 1 && !algoQueDecir
-      ? `Cobro registrado: ${formatEuro(totalACobrar)} de ${nombre}.`
+    const texto = elegidos.length === 1 && resumen.cobrados === 1 && !algoQueDecir
+      ? `Cobro registrado: ${formatEuro(elegidos[0].importe)} de ${nombre}.`
       : `${textoLoteCobrado(resumen, saltados)} · ${nombre}.`;
     // Un plan sin entregar pide actuar: en rojo. La renovación en curso es un aviso: en verde.
     if (resumen.cobrados === 0 || resumen.sinRenovar > 0) avisos.error(texto); else avisos.ok(texto);
@@ -107,11 +109,12 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
   const pregunta = (
     <DialogoMetodoCobro
       abierto={eligiendo}
-      titulo={aCobrar.length === 1 ? '¿Cómo te ha pagado?' : `¿Cómo te ha pagado sus ${aCobrar.length} recibos?`}
+      titulo="¿Cómo te ha pagado?"
       sinEspecificar={false}
-      detalle={<>{nombre} · <span className="font-semibold text-foreground">{formatEuro(totalACobrar)}</span></>}
+      detalle={nombre}
+      recibos={aCobrar}
       onCerrar={() => setEligiendo(false)}
-      onElegir={m => { setEligiendo(false); if (m) void cobrarTodo(m); }}
+      onElegir={(m, ids) => { setEligiendo(false); if (m) void cobrarTodo(m, ids); }}
     />
   );
 
