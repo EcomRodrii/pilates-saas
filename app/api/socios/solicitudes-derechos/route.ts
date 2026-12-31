@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeBorrarDatosClienta, puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { mapSolicitudDerechos, validarCierreSolicitud } from '@/lib/socios/solicitudes-derechos';
+import { purgarConstancia } from '@/lib/socios/purga-constancia-supresion';
 
 // Solicitudes de derechos RGPD, lado ESTUDIO (responsable del tratamiento).
 //   GET ?socioId=  → las de esa socia + si se ha opuesto al perfilado (ficha).
@@ -114,6 +115,10 @@ export async function PATCH(req: NextRequest) {
       }
       if (!nota || nota.length < 30) return errorPeticion('Explica qué has comprobado y qué no se ha podido comprobar (al menos 30 caracteres).');
       nota = `Cerrada sin verificar del todo en Stripe. ${nota}`;
+    }
+    // Que no conste pendiente no prueba nada (un corte, o una baja anterior): se repite el borrado antes de cerrar.
+    if (await purgarConstancia(admin, solicitud.socioId)) {
+      return NextResponse.json({ error: 'No se ha podido confirmar que su supresión haya terminado. Vuelve a intentarlo.' }, { status: 409 });
     }
   }
 

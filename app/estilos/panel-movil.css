@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   El panel en el teléfono con la forma de la app de Shopify (piloto: `esPilotoPanelMovil`, lib/pilotos.ts).
+   El panel en el teléfono con la forma de la app de Shopify (interruptor `panelMovil`, lib/estudio/interruptores.ts).
 
    Una sola gramática para las ~50 pantallas: título que se pulsa y despliega sus vistas, acciones en una cápsula de
    iconos, filtros en una fila de texto con el elegido en gris, cifras en una tira, listas sin caja y menús de cristal.

@@ -25,7 +25,7 @@ async function abrir(page: Page, ruta: string) {
   const escrituras: string[] = [];
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json('studio-1')));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: 'studio-1' })));
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO)));
   await page.route('**/rest/v1/sesiones**', (r) => r.fulfill(json(SERIE)));
   await page.route((u) => u.pathname === '/api/documentos-socio', (r) => r.fulfill(json({ documentos: [] })));

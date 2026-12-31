@@ -10,6 +10,8 @@ import { enviarUnaDestinataria, seleccionarDestinatariasCampana, type ResultadoE
 import { mapCampana } from '@/lib/supabase-data';
 import { fetchAllStudioDataServidor } from '@/lib/db/supabase-data-admin';
 import { resolverDestinatariasCampana } from '@/lib/marketing/segmentos';
+import { segmentoPerfila } from '@/lib/privacidad/oposicion';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { estadosDeClientas } from '@/lib/clientas/estado';
 import { filtrarPorConsentimientoMarketing, tieneConsentimientoMarketingVigente } from '@/lib/marketing/consentimiento';
 import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
@@ -253,7 +255,9 @@ export const procesarEnvioCampana = inngest.createFunction(
             if (error) throw new Error(`socios: ${error.message}`);
             if (!data) return null;
             const f = data as { nombre: string | null; email: string | null; telefono: string | null; consentimiento_marketing_texto: string | null };
-            return { nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
+            // Se relee en cada envío, y solo si la campaña elige por comportamiento. Si falla, lanza: el envío espera.
+            const opuesta = segmentoPerfila(campana.destinatarios) && (await leerSinMarketing(admin, studioId, socioId)).has(socioId);
+            return { opuesta, nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
           },
           consentimientoVigente: texto => tieneConsentimientoMarketingVigente(texto ?? undefined, textoVigente),
           // Reserva atómica en Postgres ANTES de llamar al proveedor (migración 20261220192943): solo quien recibe

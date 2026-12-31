@@ -129,11 +129,17 @@ async function leer(key: string): Promise<{ bytes: Uint8Array; tipo: string; deU
   return enViejo ? { ...enViejo, deUe: false } : null;
 }
 
-async function borrarEn(b: Bucket, key: string): Promise<void> {
+/**
+ * `true` solo si consta que el objeto ya no está: 204 (R2 lo da al borrar y si ya no estaba) o un 404 que diga
+ * expresamente `NoSuchKey`. Un 404 cualquiera (bucket mal puesto, proxy) no prueba nada. No lanza.
+ */
+async function borrarEn(b: Bucket, key: string): Promise<boolean> {
   try {
-    await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
+    const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
+    if (res.status === 204) return true;
+    return res.status === 404 && (await res.text()).includes('<Code>NoSuchKey</Code>');
   } catch {
-    // best-effort
+    return false;
   }
 }
 
@@ -165,6 +171,8 @@ async function listarTodasEn(b: Bucket, prefijo: string): Promise<string[]> {
     const res = await client().fetch(url, { method: 'GET', signal: AbortSignal.timeout(TIMEOUT_TRANSFERENCIA_MS) });
     if (!res.ok) throw new Error(`R2 LIST falló (${res.status})`);
     const xml = await res.text();
+    // Un 200 que no es un listado no prueba que no haya nada.
+    if (!xml.includes('<ListBucketResult')) throw new Error('R2 LIST ilegible');
     for (const m of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) claves.push(m[1].replace(/&amp;/g, '&'));
     if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
     // Truncada pero sin por dónde seguir (o volviendo atrás): la lista estaría incompleta o no acabaría nunca.
@@ -188,15 +196,14 @@ export async function inventarioR2(prefijo: string): Promise<{ etiqueta: string;
 
 /**
  * Borra EXACTAMENTE estas claves del bucket con esa etiqueta (la de `inventarioR2`).
- * A diferencia de `borrarPrefijoR2`, no es best-effort: lanza si R2 rechaza algo
- * (404 cuenta como ya borrado) y no toca nada que no esté en la lista.
+ * Lanza si no consta el borrado de alguna (mismo criterio que la poda) y no toca
+ * nada que no esté en la lista.
  */
 export async function borrarClavesExactasR2(etiqueta: string, claves: readonly string[]): Promise<void> {
   const b = bucketsDondeBorrar().find(x => x.base.replace('https://', '') === etiqueta);
   if (!b) throw new Error('El bucket del inventario ya no es uno de los configurados');
   for (const key of claves) {
-    const res = await client().fetch(`${b.base}/${key}`, { method: 'DELETE', signal: AbortSignal.timeout(TIMEOUT_EXTERNO_MS) });
-    if (!res.ok && res.status !== 404) throw new Error(`R2 DELETE falló (${res.status})`);
+    if (!await borrarEn(b, key)) throw new Error('R2 DELETE sin confirmar');
   }
 }
 
@@ -240,11 +247,13 @@ export async function descargarSnapshot(key: string): Promise<BackupSnapshot> {
   return JSON.parse(new TextDecoder().decode(bytes)) as BackupSnapshot;
 }
 
-// Borra objetos por clave. Best-effort: un fallo al borrar en R2 no debe tumbar
-// la poda (la fila de metadata ya se fue); se ignora individualmente.
-export async function borrarSnapshots(keys: string[]): Promise<void> {
+// Borra objetos por clave y devuelve las que NO consta que se hayan borrado (en alguno de los buckets). No lanza:
+// quien llama decide, y no puede dar por borrada ninguna de las devueltas. Repetirlo es seguro.
+export async function borrarSnapshots(keys: string[]): Promise<string[]> {
   const buckets = bucketsDondeBorrar();
-  await Promise.all(keys.flatMap(key => buckets.map(b => borrarEn(b, key))));
+  const borradas = await Promise.all(keys.map(async key =>
+    (await Promise.all(buckets.map(b => borrarEn(b, key)))).every(Boolean)));
+  return keys.filter((_, i) => !borradas[i]);
 }
 
 // ── Objetos binarios genéricos (importador de temas ZIP) ────────────────────
@@ -272,14 +281,20 @@ export async function descargarObjetoR2(key: string): Promise<Uint8Array | null>
 }
 
 /** Borra TODOS los objetos bajo un prefijo (un tema importado, las copias de un
- *  estudio). R2/S3 no tiene "borrar por prefijo" nativo sin listar antes; para
- *  ese volumen (decenas o cientos) listar+borrar es sobrado. Best-effort. */
+ *  estudio). R2/S3 no tiene "borrar por prefijo" nativo sin listar antes.
+ *  Intenta todos los buckets y LANZA si alguno no se pudo listar o no consta el
+ *  borrado de alguna clave; repetirlo es seguro. */
 export async function borrarPrefijoR2(prefix: string): Promise<void> {
+  let sinConfirmar = 0;
   for (const b of bucketsDondeBorrar()) {
-    const claves = await listar(b, prefix).catch(() => null);
-    if (!claves) continue;
-    await Promise.all(claves.map(key => borrarEn(b, key)));
+    const claves = await listarTodasEn(b, prefix).catch(() => null);
+    if (!claves) { sinConfirmar++; continue; }
+    for (let i = 0; i < claves.length; i += 50) {
+      const hechas = await Promise.all(claves.slice(i, i + 50).map(key => borrarEn(b, key)));
+      sinConfirmar += hechas.filter(h => !h).length;
+    }
   }
+  if (sinConfirmar > 0) throw new Error(`R2: borrado sin confirmar (${sinConfirmar})`);
 }
 
 // ── Traslado del bucket viejo al de la UE ───────────────────────────────────

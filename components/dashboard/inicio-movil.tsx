@@ -5,6 +5,7 @@
 // (Marcos, 30-dic-2026): lo demás del Inicio del ordenador está en su sección. Las deudas y las ventas, en Cobros; las gráficas,
 // en Informes; lo último, en los avisos. No calcula ni decide nada nuevo: recibe lo mismo que `ResumenNuevo`.
 
+import { TirarParaActualizar } from '@/components/movil/tirar';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -47,6 +48,7 @@ export function InicioMovil(p: InicioMovilProps) {
   const router = useRouter();
   const abre = (href: string) => (puedeIr(href.split('?')[0]) ? () => router.push(href) : undefined);
   const [nombre] = p.titulo.split('.');
+  const negocio = verFinanzas && puedeIr('/informes');
 
   return (
     <div className="mv mv-portada" data-tour="resumen-vista" data-testid="resumen-nuevo">
@@ -55,8 +57,8 @@ export function InicioMovil(p: InicioMovilProps) {
         <Cifra que="Clases" cuanto={p.ocupacionHoy.clases} alPulsar={abre('/calendario')} />
         <Cifra que="Reservas" cuanto={p.ocupacionHoy.ocupadas} alPulsar={abre('/calendario')} />
         <Cifra que="Ocupación hoy" cuanto={porciento(p.ocupacionHoy)} alPulsar={abre('/calendario')} />
-        {verFinanzas && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
-        {verFinanzas && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
+        {negocio && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
+        {negocio && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
         {verFinanzas && <Cifra que="Recibos sin cobrar" cuanto={p.pendientesTotal} alPulsar={abre('/cobros?tab=pendientes')} />}
         <Cifra que="Ocupación semana" cuanto={porciento(p.ocupacionSemana)} alPulsar={abre('/calendario')} />
         {p.sociasActivas !== null && <Cifra que="Clientes activos" cuanto={p.sociasActivas} alPulsar={abre('/clientas')} />}
@@ -113,7 +115,14 @@ function Cima() {
   const yo = instructores.find((i) => i.authUserId === user?.id);
   const nombre = yo?.nombre ?? (user?.user_metadata?.nombre as string | undefined) ?? '';
   const estudio = studio?.nombre?.trim() || 'Mi estudio';
-  const titular = <><i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i><span>{estudio}</span></>;
+  // Su logo; sin él, la inicial.
+  const titular = <>
+    {studio?.logoUrl
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={studio.logoUrl} alt="" />
+      : <i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i>}
+    <span>{estudio}</span>
+  </>;
   const elegir = (s: SedeSeleccionable) => {
     cerrar();
     if (!user || s.id === studio?.id || cambiando) return;
@@ -132,6 +141,7 @@ function Cima() {
           : <p className="mv-cima-estudio">{titular}</p>}
         <Link href="/notificaciones" className="mv-cima-boton" aria-label={sinLeer ? `Avisos, ${sinLeer} sin leer` : 'Avisos'} data-n={sinLeer > 0 ? Math.min(sinLeer, 99) : undefined}><Bell size={24} strokeWidth={2} aria-hidden /></Link>
       </header>
+      <TirarParaActualizar />
       <HojaAcciones
         abierta={hoja === 'cuenta'}
         titulo={nombre || estudio}

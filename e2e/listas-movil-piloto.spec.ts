@@ -14,7 +14,7 @@ test.use({
 
 async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO') {
   await montar(page);
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true }) }));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true }) }));
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
@@ -135,15 +135,6 @@ test('clientes con plan: cifras, buscar, asignar y filtrar, a 390 y 320', async 
   expect(escrituras).toEqual([]);
 });
 
-for (const [nombre, ruta, marca] of [['facturas', 'facturas', 'facturado-mes'], ['contratadas', 'productos?tab=contratadas', 'membresias-contratadas']] as const) {
-  test(`otro estudio: ${nombre} como estaba (el «antes»)`, async ({ page }) => {
-    await abrir(page, STUDIO_ID, ruta);
-    await expect(page.getByTestId(marca)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .mv, .pm-redondo')).toHaveCount(0);
-    await fotos(page, `f2-antes-${nombre}`);
-  });
-}
-
 // La disposición no reparte permisos: recepción asigna, manager no ve lo que ya no veía.
 test('por rol: recepción asigna desde su lista', async ({ page }) => {
   await abrir(page, 'studio-1', 'productos?tab=contratadas', 'RECEPCION');
@@ -153,6 +144,23 @@ test('por rol: recepción asigna desde su lista', async ({ page }) => {
 test('por rol: el manager sigue sin la lista ni asignar', async ({ page }) => {
   await abrir(page, 'studio-1', 'productos?tab=contratadas', 'MANAGER');
   // Sin permiso de dinero esa vista no existe para el manager: la dirección le deja en el catálogo.
+  await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
+  await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
+
+for (const [nombre, ruta, rol] of [['facturas', 'facturas', 'PROPIETARIO'], ['contratadas', 'productos?tab=contratadas', 'RECEPCION']]) {
+  test(`otro estudio (${rol}): ${nombre} con el panel nuevo, sin escribir nada`, async ({ page }) => {
+    const escrituras = await abrir(page, STUDIO_ID, ruta, rol);
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(escrituras).toEqual([]);
+  });
+}
+
+// Los permisos no cambian al abrirlo: el manager sigue sin la lista ni asignar, en cualquier estudio.
+test('otro estudio: el manager sigue sin la lista ni asignar', async ({ page }) => {
+  await abrir(page, STUDIO_ID, 'productos?tab=contratadas', 'MANAGER');
   await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);

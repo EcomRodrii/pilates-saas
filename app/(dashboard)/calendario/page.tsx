@@ -108,6 +108,7 @@ import { claseDelMostrador, siguienteClase, vecinas } from '@/lib/calendario/mos
 import type { ClaseEnFranja } from '@/lib/calendario/franjas';
 import { DialogoDecision } from '@/components/calendario/dialogo-decision';
 import { minutosDeHora } from '@/lib/calendario/horas-cerradas';
+import { quedaPlazaPorOfrecer } from '@/lib/calendario/plaza-por-ofrecer';
 import { VistaDiaSalas, type DatoSesion } from '@/components/calendario/vista-dia-salas';
 import { CalendarioSinClases } from '@/components/calendario/calendario-sin-clases';
 import { ListoParaReservar } from '@/components/onboarding/listo-para-reservar';
@@ -3063,6 +3064,9 @@ export default function Calendario() {
   const sobreaforoActual = !!salaActual && !!sesionActual && sesionActual.aforoMaximo > salaActual.capacidad;
   const vecinasActual = vecinas(ordenClases, sesionId);
   const apuntadasActual = sesionActual?.confirmadas ?? 0;
+  const ofrecerActual = !!sesionActual && vivaActual && quedaPlazaPorOfrecer({
+    reservas: reservasActuales, apuntadas: apuntadasActual, aforoMaximo: sesionActual.aforoMaximo, ahoraMs: now.getTime(),
+  });
 
   const menuClase: AccionMenu[] = !sesionActual || !esPropiaClase ? [] : [
     ...(!canceladaActual ? [{
@@ -3305,7 +3309,7 @@ export default function Calendario() {
       {estadoVista === 'CONFLICTO' && !empezadaActual && (
         <button type="button" className={BOTON_PRINCIPAL} onClick={openEdit}>Cambiar la hora o la sala</button>
       )}
-      {vivaActual && enEsperaActual > 0 && apuntadasActual < sesionActual.aforoMaximo && (
+      {ofrecerActual && (
         <button type="button" className={BOTON_SECUNDARIO} onClick={() => setDialogoAccion({ tipo: 'OFRECER', sesionId: sesionActual.id })}>
           Ofrecer la plaza libre a la lista de espera
         </button>
@@ -3335,7 +3339,7 @@ export default function Calendario() {
   const hayPrincipal = !!sesionActual && esPropiaClase && (
     mostrarSustituta || estadoVista === 'INCIDENCIA'
     || (estadoVista === 'CONFLICTO' && !empezadaActual)
-    || (vivaActual && ((enEsperaActual > 0 && apuntadasActual < sesionActual.aforoMaximo) || sobreaforoActual || !!floja))
+    || ofrecerActual || (vivaActual && (sobreaforoActual || !!floja))
   );
 
   if (!mounted) return null;

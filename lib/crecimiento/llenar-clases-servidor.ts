@@ -13,7 +13,7 @@ import { contarPlazasLibres } from '@/lib/calendario/plazas-libres-servidor';
 import { lecturasPlazasLibres } from '@/lib/calendario/plazas-libres-lecturas';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
 import { construirIndices, evaluarAfinidad, type EvaluacionAfinidad } from '@/lib/decision/senales';
-import { dbListSociasExcluidasDePerfilado } from '@/lib/decision/db';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { permisoComercial } from '@/lib/decision/canales-socia';
 import { ALGORITHM_VERSION } from '@/lib/decision/version';
 import { enTandas } from '@/lib/en-tandas';
@@ -107,6 +107,7 @@ export async function contextoClientas(
     ultimo.set(m.socio_id, (p.ahora.getTime() - new Date(m.resuelto_en).getTime()) / MS_DIA);
   }
 
+  const sinMarketing = await leerSinMarketing(admin, p.studioId);
   const permisos = await permisoComercial(p.studioId, fichas);
   const codigos = new Map(await enTandas(fichas, 5, async (f): Promise<[string, string | null]> => {
     const { data, error } = await admin.rpc('evaluar_reserva', {
@@ -130,7 +131,7 @@ export async function contextoClientas(
     email: f.email,
     consentimientoVigente: permisos.get(f.id)?.consentimientoVigente ?? false,
     correoRoto: permisos.get(f.id)?.correoRoto ?? false,
-    noContactar: f.excluir_de_perfilado === true || vetadas.has(f.id),
+    noContactar: f.excluir_de_perfilado === true || sinMarketing.has(f.id) || vetadas.has(f.id),
     ultimoMensajeHaceDias: ultimo.get(f.id) ?? null,
   }]));
 }
@@ -149,8 +150,7 @@ export async function invitacionesDeClase(studioId: string, sesionId: string): P
  * con un dato de ayer. Quien se opuso al perfilado no se evalúa siquiera.
  */
 export async function clientasAfines(studioId: string, sesion: Sesion, ahora: Date): Promise<EvaluacionAfinidad[]> {
-  const [snapshot, excluidas] = await Promise.all([construirSnapshot(studioId, ahora), dbListSociasExcluidasDePerfilado(studioId)]);
-  const sin = new Set(excluidas);
+  const [snapshot, sin] = await Promise.all([construirSnapshot(studioId, ahora), leerSinMarketing(requireSupabaseAdmin(), studioId)]);
   const s = { ...snapshot, socios: snapshot.socios.filter(x => !sin.has(x.id)) };
   return evaluarAfinidad(sesion, s, construirIndices(s), ahora)
     .slice(0, MAX_CANDIDATAS)

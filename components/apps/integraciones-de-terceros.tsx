@@ -34,7 +34,7 @@ import {
 import { DetalleCobroConTarjeta, FilaCobroConTarjeta } from '@/components/configuracion/cobro-con-tarjeta';
 import { DetalleDatafono, FilaDatafono } from '@/components/configuracion/datafono';
 import { ConectarDatafono } from '@/components/pos/conectar-datafono';
-import { DetalleWhatsapp, FilaWhatsapp } from '@/components/configuracion/canales-comunicacion';
+import { DetalleWhatsapp, whatsappTieneCajon, FilaWhatsapp } from '@/components/configuracion/canales-comunicacion';
 import { DetallePlataformasExternas, FilasPlataformas } from '@/components/configuracion/plataformas-externas';
 import {
   GoogleCalendarIcon, KisiIcon, KlaviyoIcon, MailchimpIcon, ZapierIcon, ZoomIcon,
@@ -226,8 +226,8 @@ function ContenidoDePropietaria({ pestana, showToast }: { pestana: PestanaIntegr
     case 'whatsapp':
       return (
         <>
-          <GrupoFilas titulo="Estado"><FilaWhatsapp w={whatsapp} onAbrir={sinAccion} /></GrupoFilas>
-          {(whatsapp.conectado || !whatsapp.conMeta) && <DetalleWhatsapp w={whatsapp} {...props} />}
+          <GrupoFilas titulo="Estado"><FilaWhatsapp w={whatsapp} onAbrir={sinAccion} sinBoton={whatsappTieneCajon(whatsapp)} /></GrupoFilas>
+          {whatsappTieneCajon(whatsapp) && <DetalleWhatsapp w={whatsapp} {...props} />}
           {whatsapp.script}
         </>
       );
