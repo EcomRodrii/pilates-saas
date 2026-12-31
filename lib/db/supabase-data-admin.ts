@@ -8688,6 +8688,7 @@ interface FilaClaseMes {
   sesion_id: string;
   estado: string;
   cancelada_tardia: boolean | null;
+  cancelada_motivo?: string | null;
   asistencia_origen?: string | null;
   sesiones: { inicio: string; cancelada: boolean } | { inicio: string; cancelada: boolean }[] | null;
 }
@@ -8696,7 +8697,7 @@ async function hechosDelMes(
   admin: SupabaseClient, studioId: string, socioId: string, mes: { desde: string; hasta: string },
 ): Promise<HechoClaseMes[]> {
   const { data, error } = await admin.from('reservas')
-    .select('sesion_id, estado, cancelada_tardia, asistencia_origen, sesiones!inner(inicio, cancelada)')
+    .select('sesion_id, estado, cancelada_tardia, cancelada_motivo, asistencia_origen, sesiones!inner(inicio, cancelada)')
     .eq('studio_id', studioId).eq('socio_id', socioId)
     .gte('sesiones.inicio', mes.desde).lt('sesiones.inicio', mes.hasta);
   if (error) throw new Error(error.message);
@@ -8725,7 +8726,9 @@ async function hechosDelMes(
     const ses = sesionDe(f);
     if (!ses) continue;
     hechos.push({
-      inicio: ses.inicio, estado: f.estado, sesionCancelada: ses.cancelada === true,
+      inicio: ses.inicio, estado: f.estado,
+      // Lo que quitó un cierre sigue siendo del centro aunque la clase se haya reabierto.
+      sesionCancelada: ses.cancelada === true || f.cancelada_motivo === 'cierre_centro',
       canceladaTardia: f.cancelada_tardia, sesionConLista: conLista.has(f.sesion_id),
     });
   }

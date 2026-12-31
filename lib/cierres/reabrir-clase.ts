@@ -1,9 +1,9 @@
 // Reabrir UNA clase que canceló un cierre (festivo, puente) cuando el cierre ya no está. Quitar el cierre no la
 // reabre (quitar-cierre.ts): esto es el paso explícito, clase a clase.
 //
-// Abre `sesiones` y, en reservas canceladas de cierres antiguos, solo borra la marca «a tiempo». Siguen canceladas, lo devuelto (bono, recuperación) se
-// queda devuelto, no se cobra ni se avisa a nadie. El motor de plazas fijas no crea reserva donde ya hay una
-// cancelada que no sea 'plaza_fija_retirada'; a quien no la tenga sí puede apuntarle.
+// Abre `sesiones` y nada más de la historia: las reservas canceladas quedan como están y lo devuelto se queda devuelto.
+// No se cobra ni se avisa. El motor de plazas fijas no crea reserva donde ya hay una cancelada que no sea
+// 'plaza_fija_retirada'; a quien no la tenga sí puede apuntarle.
 //
 // ⚠️ Solo imports relativos con extensión (ver dias-de-cierre.ts).
 

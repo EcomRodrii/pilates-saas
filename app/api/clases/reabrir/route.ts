@@ -4,9 +4,12 @@ import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
+import { cancelarSesionPorMinimoNoAlcanzado } from '@/lib/db/supabase-data-admin';
 import { consultarReapertura, reabrirClase } from '@/lib/cierres/reabrir-clase-servidor';
 
 export const dynamic = 'force-dynamic';
+// Si el cierre vuelve mientras se reabre, se cancela otra vez con sus avisos.
+export const maxDuration = 60;
 
 // Reabrir una clase cancelada por un festivo o cierre ya retirado (lib/cierres/reabrir-clase.ts).
 //   GET  ?sesionId=   → { estado } (por qué se puede o no; no escribe)
@@ -39,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
   const limited = await enforceRateLimit(req, 'clase-reabrir', { max: 20, windowSeconds: 60 }, ctx.sesion.userId);
   if (limited) return limited;
-  const r = await reabrirClase(ctx.admin, ctx.sesion.studioId, sesionId);
+  const r = await reabrirClase(ctx.admin, ctx.sesion.studioId, sesionId, cancelarSesionPorMinimoNoAlcanzado);
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
   await registrarAuditoriaServidor(ctx.admin, {
     sesion: ctx.sesion, tabla: 'sesiones', filaId: sesionId, operacion: 'UPDATE',

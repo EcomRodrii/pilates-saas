@@ -3,7 +3,6 @@ import { estadoReapertura, TEXTO_REAPERTURA, type EstadoReapertura } from './rea
 import { diaEnEstudio } from '../calendario-hora-estudio.ts';
 
 const VIVAS = ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];
-const NUNCA_TUVO_PLAZA = ['LISTA_ESPERA', 'PENDIENTE_APROBACION'];
 const NO_REABIERTA = 'No se ha podido reabrir la clase.';
 const NO_LEIDA = 'No se ha podido comprobar la clase. Inténtalo de nuevo.';
 
@@ -33,16 +32,18 @@ export async function consultarReapertura(
   return { ok: true, estado, dia };
 }
 
+/** La cancelación de cierre de siempre (`cancelarSesionPorMinimoNoAlcanzado`): marca, avisa, cancela y devuelve. */
+export type CancelarPorCierre = (p: { studioId: string; sesionId: string; motivo: 'cierre_centro' }) => Promise<{ ok: true } | { error: string }>;
+
 export async function reabrirClase(
-  admin: SupabaseClient, studioId: string, sesionId: string, ahoraMs: number = Date.now(),
+  admin: SupabaseClient, studioId: string, sesionId: string, cancelarPorCierre: CancelarPorCierre, ahoraMs: number = Date.now(),
 ): Promise<{ ok: true } | Fallo> {
   const c = await consultarReapertura(admin, studioId, sesionId, ahoraMs);
   if (!c.ok) return c;
   if (c.estado !== 'se_puede') return { ok: false, status: 409, error: TEXTO_REAPERTURA[c.estado] };
 
-  // Todo lo que sigue va ANTES de abrir la clase: si algo falla, sigue cerrada y se puede repetir.
-  const antes = await prepararReservas(admin, studioId, sesionId);
-  if (!antes) return { ok: false, status: 500, error: NO_REABIERTA };
+  // Antes de abrir: si algo falla, sigue cerrada y se puede repetir. Las reservas canceladas NO se tocan: son historia.
+  if (!await retirarAvisos(admin, studioId, sesionId)) return { ok: false, status: 500, error: NO_REABIERTA };
   const cita = await citaEnEseHueco(admin, studioId, sesionId);
   if (cita === null) return { ok: false, status: 503, error: NO_LEIDA };
   if (cita) return { ok: false, status: 409, error: 'Quien da la clase tiene una cita a esa hora. Muévela o cancélala antes de reabrir.' };
@@ -61,44 +62,22 @@ export async function reabrirClase(
   if (error) return { ok: false, status: 500, error: NO_REABIERTA };
   if (!data?.length) return { ok: false, status: 409, error: 'La clase ha cambiado mientras la reabrías. Recarga y vuelve a mirar.' };
 
-  // Si alguien ha vuelto a cerrar ese día entre la comprobación y la escritura, se deshace; salvo que ya haya
-  // alguien apuntado, que dejaría una cancelación a medias.
+  // Alguien puede haber vuelto a poner el cierre mientras tanto. Declararlo guarda la fila y DESPUÉS lee las clases
+  // abiertas: si la fila es posterior a esta lectura, él ve la clase y la cancela; si es anterior, se cancela aquí.
+  // Sin poder leerlo, también: nunca queda abierta en un día que puede estar cerrado.
   const otra = await admin.from('cierres_estudio').select('id')
     .eq('studio_id', studioId).lte('desde', c.dia).gte('hasta', c.dia).limit(1);
-  if (!otra.error && otra.data?.length) {
-    const vivas = await admin.from('reservas').select('id')
-      .eq('studio_id', studioId).eq('sesion_id', sesionId).in('estado', VIVAS).limit(1);
-    if (!vivas.error && !vivas.data?.length) {
-      const vuelta = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: 'cierre_centro' })
-        .eq('id', sesionId).eq('studio_id', studioId).eq('cancelada', false);
-      if (!vuelta.error) return { ok: false, status: 409, error: TEXTO_REAPERTURA.sigue_cerrado };
-    }
-  }
-  return { ok: true };
+  if (!otra.error && !otra.data?.length) return { ok: true };
+
+  const r = await cancelarPorCierre({ studioId, sesionId, motivo: 'cierre_centro' }).catch(() => ({ error: 'fallo' }));
+  if ('error' in r) return { ok: false, status: 500, error: 'Se ha vuelto a cerrar ese día y la clase no ha quedado bien cancelada. Cancélala desde el calendario y revisa sus reservas.' };
+  return { ok: false, status: 409, error: otra.error
+    ? 'No se ha podido confirmar que ese día siga abierto, así que la clase se ha vuelto a cancelar.'
+    : TEXTO_REAPERTURA.sigue_cerrado };
 }
 
-/**
- * Deja las reservas y avisos de la clase listos para volver a abrirla. Ninguna cambia de estado ni se devuelve nada.
- *  · Lo que quitó el cierre (marcado) y la cola que nunca tuvo plaza dejan de contar como «cancelaste tarde»: con la
- *    clase cancelada lo tapaba `sesiones.cancelada`.
- *  · Los cierres antiguos no marcaban: su «a tiempo» queda en «no se sabe», que el barrido semanal no compensa.
- *  · Las claves de aviso de la cancelación anterior se retiran: si se vuelve a cancelar, se vuelve a avisar.
- */
-async function prepararReservas(admin: SupabaseClient, studioId: string, sesionId: string): Promise<boolean> {
-  const canceladas = () => admin.from('reservas').update({ cancelada_tardia: null })
-    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('estado', 'CANCELADA');
-  const delCierre = await canceladas().eq('cancelada_motivo', 'cierre_centro');
-  const antiguas = await canceladas().is('cancelada_motivo', null).eq('cancelada_tardia', false);
-  if (delCierre.error || antiguas.error) return false;
-
-  const historial = await admin.from('reservas_eventos').select('reserva_id, antes, despues')
-    .eq('studio_id', studioId).eq('sesion_id', sesionId);
-  if (historial.error) return false;
-  const cola = ((historial.data ?? []) as { reserva_id: string; antes: { estado?: string } | null; despues: { estado?: string } | null }[])
-    .filter(e => e.despues?.estado === 'CANCELADA' && NUNCA_TUVO_PLAZA.includes(e.antes?.estado ?? ''))
-    .map(e => e.reserva_id);
-  if (cola.length && (await canceladas().in('id', cola)).error) return false;
-
+/** Retira las claves de aviso de la cancelación anterior: si se vuelve a cancelar, se vuelve a avisar. */
+async function retirarAvisos(admin: SupabaseClient, studioId: string, sesionId: string): Promise<boolean> {
   const avisos = await admin.from('notification').select('id, dedup_key')
     .eq('studio_id', studioId).like('dedup_key', `clase-cancelada:${sesionId}:%`);
   if (avisos.error) return false;
