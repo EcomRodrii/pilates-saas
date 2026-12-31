@@ -18,7 +18,8 @@ export default function Contenido() {
         Una fila por cliente, con lo que debe en total y desde cuándo. Al pulsarla se abre su ficha de deuda al lado:
         cada recibo, cómo se le puede cobrar (su tarjeta, su domiciliación o en el mostrador) y, si el cobro automático
         lo va a intentar solo, cuándo. Desde ahí cobras todo lo suyo de una vez o un recibo suelto. Para cobrar a varios
-        clientes a la vez, «Seleccionar varias» y eliges cómo te han pagado.
+        clientes a la vez, «Seleccionar varias» y eliges cómo te han pagado. Siempre que vas a marcar varios recibos, los
+        ves uno a uno con su casilla: quita el que no hayas cobrado.
       </p>
       <p>
         Si una tarjeta falló, el recibo sigue aquí marcado como «No se pudo cobrar». No hay que buscarlo en otro sitio: lo que no ha

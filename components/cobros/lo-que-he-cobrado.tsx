@@ -54,7 +54,7 @@ const colorDeComo = (c: ComoSeCobro) => {
 
 /** `nueva`: con la forma de las tarjetas del panel nuevo; las cifras, la lista y sus menús son los mismos. */
 export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false, arriba }: {
-  /** En el teléfono, la gráfica: va bajo la cifra. */
+  /** En el teléfono, la gráfica: va al final, tras los cobros. */
   arriba?: ReactNode; datos: DatosCobros; acciones: AccionesRecibo; avisos: AvisosCobros; nueva?: boolean }) {
   const { recibos, ventasPOS } = useStudio();
   const hoy = datos.hoy;
@@ -107,39 +107,36 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false, arriba 
 
   const diferencia = anterior != null ? Math.round((actual.neto - anterior) * 100) / 100 : null;
   const maxComo = Math.max(1, ...ORDEN_COMO_SE_COBRO.map(c => actual.porComo[c].neto));
+  const sinCobros = ORDEN_COMO_SE_COBRO.filter(c => c !== 'SIN_ESPECIFICAR' && actual.porComo[c].n === 0);
 
   if (formaMovil) {
     return (
       <>
         <Chips etiqueta="Periodo" chips={PERIODOS} activo={periodo} alElegir={id => elegirPeriodo(id as Periodo)} />
         <PeriodoMovil texto={textoDelPeriodo(periodo, ref, hoy)} alAnterior={() => mover(-1)} alSiguiente={haySiguiente ? () => mover(1) : undefined} />
-        <p className="mv-grande">
-          <strong data-testid="cobrado-neto"><CifraPrivada inline>{formatEuro(actual.neto)}</CifraPrivada></strong>
-          <span>
+        <Tarjeta etiqueta="Resumen de lo cobrado" dentro>
+          <p className="mv-grande">
+            <strong data-testid="cobrado-neto"><CifraPrivada inline>{formatEuro(actual.neto)}</CifraPrivada></strong>
+            <span>
             {diferencia != null && comparacion && <><b className={diferencia < 0 ? 'mv-mal' : 'mv-bien'}><CifraPrivada inline>{`${diferencia >= 0 ? '+' : '−'}${formatEuro(Math.abs(diferencia))}`}</CifraPrivada></b> frente a {comparacion} (<CifraPrivada inline>{formatEuro(anterior ?? 0)}</CifraPrivada>)<br /></>}
             {actual.nCobros} {actual.nCobros === 1 ? 'cobro' : 'cobros'}, ya restado lo devuelto{actual.nConDevolucion > 0 && ` · ${actual.nConDevolucion} con devolución`}
-          </span>
-        </p>
-        {arriba}
-        {importadoActual && <ImportadoDelSoftwareAnterior actual={importadoActual} anterior={importadoAnterior} comparacion={comparacion} completo={importado?.completo} />}
-        <Seccion titulo="Cómo te han pagado" />
-        <Tarjeta etiqueta="Cómo te han pagado">
-          {ORDEN_COMO_SE_COBRO.filter(c => c !== 'SIN_ESPECIFICAR' || actual.porComo[c].n > 0).map(c => {
-            const { n, neto } = actual.porComo[c];
-            return (
-              <div key={c} className="mv-renglon" data-apagado={n === 0 || undefined}>
-                <span data-centro>{TEXTO_COMO_SE_COBRO[c]} <span className="mv-gris">· {n}</span>{n > 0 && <span className="mv-raya"><i style={{ width: `${Math.max(0, (neto / maxComo) * 100)}%` }} /></span>}</span>
-                <span data-valor="fuerte"><CifraPrivada inline>{formatEuro(neto)}</CifraPrivada></span>
-              </div>
-            );
-          })}
+            </span>
+          </p>
+          <div className="mv-botones">
+            <Boton onClick={() => void descargas.descargar(visible)} disabled={descargas.ocupado}>
+              {descarga === 'loading' ? <Loader2 size={18} className="animate-spin" aria-hidden /> : descarga === 'done' ? <CheckCircle2 size={18} aria-hidden /> : <Download size={18} aria-hidden />}
+              {descarga === 'loading' ? 'Preparando…' : descarga === 'done' ? 'Descargado' : 'Descargar para la gestoría'}
+            </Boton>
+          </div>
         </Tarjeta>
+        {importadoActual && <ImportadoDelSoftwareAnterior actual={importadoActual} anterior={importadoAnterior} comparacion={comparacion} completo={importado?.completo} />}
         <Seccion titulo="Cobros" n={actual.nCobros} />
         <BuscadorMovil valor={busqueda} alCambiar={setBusqueda} etiqueta="Buscar cliente o concepto" />
-        <section aria-label="Cobros del periodo">
+        <section aria-label="Cobros del periodo" className="mv-lista-tarjeta">
           {dias.total === 0 ? <Vacio titulo={busqueda ? 'Sin resultados' : 'Sin cobros'}>{busqueda ? 'Ningún cobro coincide con la búsqueda.' : 'No hay cobros en este periodo.'}</Vacio> : dias.grupos.map(g => (
             <div key={g.dia}>
               <div className="mv-pie-lista"><span>{textoDelDia(g.dia, hoy)}</span><b><CifraPrivada inline>{formatEuro(actual.porDia.get(g.dia) ?? 0)}</CifraPrivada></b></div>
+              <Tarjeta rayas>
               {g.recibos.map(r => {
                 const devuelto = Number(r.importeDevuelto ?? 0);
                 const nombre = datos.nombreDe(r.socioId);
@@ -162,21 +159,36 @@ export function LoQueHeCobrado({ datos, acciones, avisos, nueva = false, arriba 
                   </div>
                 );
               })}
+              </Tarjeta>
             </div>
           ))}
           {dias.total > mostrar && <Boton onClick={() => setMostrar(m => m + POR_PAGINA)}>Ver más ({dias.total - mostrar})</Boton>}
         </section>
+        <Seccion titulo="Cómo te han pagado" />
+        <Tarjeta etiqueta="Cómo te han pagado">
+          {ORDEN_COMO_SE_COBRO.filter(c => actual.porComo[c].n > 0).map(c => {
+            const { n, neto } = actual.porComo[c];
+            return (
+              <div key={c} className="mv-renglon">
+                <span data-centro>{TEXTO_COMO_SE_COBRO[c]} <span className="mv-gris">· {n}</span><span className="mv-raya"><i style={{ width: `${Math.max(0, (neto / maxComo) * 100)}%` }} /></span></span>
+                <span data-valor="fuerte"><CifraPrivada inline>{formatEuro(neto)}</CifraPrivada></span>
+              </div>
+            );
+          })}
+          {/* Las formas sin ningún cobro, juntas en una línea: siguen dichas sin ocupar una fila cada una. */}
+          {sinCobros.length > 0 && (
+            <div className="mv-renglon">
+              <span data-centro className="mv-gris">{sinCobros.map(c => TEXTO_COMO_SE_COBRO[c]).join(', ')}</span>
+              <span data-valor><CifraPrivada inline>{formatEuro(0)}</CifraPrivada></span>
+            </div>
+          )}
+        </Tarjeta>
         {ventasSinRecibo.n > 0 && (
           <p role="note" className="mv-nota mv-hueco">
             {ventasSinRecibo.n === 1 ? 'Una venta' : `${ventasSinRecibo.n} ventas`} de la caja (<CifraPrivada inline>{formatEuro(ventasSinRecibo.total)}</CifraPrivada>) {ventasSinRecibo.n === 1 ? 'se cobró sin recibo y no cuenta' : 'se cobraron sin recibo y no cuentan'} en estas cifras ni en Inicio o Informes.
           </p>
         )}
-        <div className="mv-botones mv-hueco">
-          <Boton onClick={() => void descargas.descargar(visible)} disabled={descargas.ocupado}>
-            {descarga === 'loading' ? <Loader2 size={18} className="animate-spin" aria-hidden /> : descarga === 'done' ? <CheckCircle2 size={18} aria-hidden /> : <Download size={18} aria-hidden />}
-            {descarga === 'loading' ? 'Preparando…' : descarga === 'done' ? 'Descargado' : 'Descargar para la gestoría'}
-          </Boton>
-        </div>
+        {arriba}
       </>
     );
   }

@@ -89,6 +89,10 @@ test.describe('teléfono', () => {
     expect((await page.locator('[data-cabecera-seccion]').boundingBox())!.y).toBeLessThan(80);
     for (const eje of ['width', 'height'] as const) expect((await volver.boundingBox())![eje]).toBeGreaterThanOrEqual(44);
     await fotos(page, 'f4-despues-configuracion-reservas');
+    // El apartado entra animado (no en seco) y al acabar no deja nada puesto, para que lo `fixed` de dentro siga en la ventana.
+    const apartado = page.locator('[data-config-raiz] section.tab-content-in').first();
+    expect(await apartado.evaluate((e) => getComputedStyle(e).animationName)).toBe('mv-apartado-entra');
+    await expect.poll(() => apartado.evaluate((e) => getComputedStyle(e).translate)).toBe('none');
 
     await page.locator('#cancelar-y-recuperar').tap();
     const editor = page.getByRole('dialog', { name: 'Cancelar y recuperar' });

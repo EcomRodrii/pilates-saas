@@ -32,3 +32,38 @@ test('con un no, se dice el motivo y sigue pendiente', async ({ page }) => {
   await expect(boton).toBeVisible();
   expect(peticiones.length).toBeGreaterThan(0);
 });
+
+test('con varios recibos, el que se quita no se marca', async ({ page }) => {
+  await montar(page);
+  const base = {
+    studio_id: 'studio-e2e', socio_id: 'soc-2', suscripcion_id: 'sus-2', estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01',
+    fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0, metodo_cobro: null,
+  };
+  await page.route('**/rest/v1/recibos**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([
+      { ...base, id: 'rec-cuota', concepto: 'Mensualidad', importe: 45 },
+      { ...base, id: 'rec-parte', concepto: 'Parte proporcional', importe: 19.5 },
+    ]),
+  }));
+  const peticiones: { reciboIds: string[] }[] = [];
+  await page.route('**/api/cobros/marcar-cobrado', (route) => {
+    peticiones.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ resultados: [{ reciboId: 'rec-cuota', resultado: 'aplicada', selladoOk: true }] }) });
+  });
+  await ir(page, 'clientas');
+  await page.getByRole('button', { name: 'Marcar pagado a Laura Martín' }).click({ timeout: 60_000 });
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo.getByText('Se marcan 2 de 2')).toBeVisible();
+
+  // Sin ninguno marcado no se puede cobrar.
+  await dialogo.getByRole('checkbox', { name: /Mensualidad/ }).uncheck();
+  await dialogo.getByRole('checkbox', { name: /Parte proporcional/ }).uncheck();
+  await expect(dialogo.getByRole('button', { name: 'Bizum' })).toBeDisabled();
+
+  await dialogo.getByRole('checkbox', { name: /Mensualidad/ }).check();
+  await expect(dialogo.getByText('Se marca 1 de 2')).toBeVisible();
+  if (process.env.CAPTURA) await page.screenshot({ path: process.env.CAPTURA });
+  await dialogo.getByRole('button', { name: 'Bizum' }).click();
+  await expect.poll(() => peticiones.map((p) => p.reciboIds)).toEqual([['rec-cuota']]);
+});

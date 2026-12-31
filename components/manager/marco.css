@@ -201,36 +201,44 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 @keyframes gm-sale { to { transform: translateX(-30%); } }
 @keyframes gm-se-va { to { transform: translateX(100%); } }
 @keyframes gm-regresa { from { transform: translateX(-30%); } }
-@keyframes gm-aflora { from { opacity: 0; } }
+@keyframes gm-aflora { from { opacity: 0.35; } }
 /* Lo mismo con otro nombre: al cerrar el menú, Safari no arranca `gm-aflora` sobre la página entera y la pone de golpe. */
-@keyframes gm-aclara { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gm-aclara { from { opacity: 0.35; } to { opacity: 1; } }
 @keyframes gm-asoma { from { opacity: 0; transform: translateY(0.75rem); } }
 
 html:has(.gm)::view-transition { pointer-events: none; }
 @media (max-width: 767.98px) { html:has(.gm-marco)::view-transition { pointer-events: none; } }
 
 /* Entrar en una clase o una ficha: llega desde la derecha y la de antes se aparta (`EMPUJE`, recorrido.ts). */
-::view-transition-new(.gm-entra) { animation: gm-entra 380ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
-::view-transition-old(.gm-sale) { animation: gm-sale 380ms var(--gm-empuje) both; }
+::view-transition-new(.gm-entra) { animation: gm-entra 220ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
+::view-transition-old(.gm-sale) { animation: gm-sale 220ms var(--gm-empuje) both; }
 /* De una pestaña a otra (`FUNDIDO`): lo de antes se quita de golpe y lo nuevo aflora sobre su lienzo. Con las dos a la vista se
    leían las dos a la vez, mezcladas. Sin animación también: Safari la sigue contando aunque no se vea, y alarga el cambio. El
    menú, además, sube un poco. */
 ::view-transition-old(.gm-se-funde) { display: none; animation: none; }
-::view-transition-new(.gm-aflora) { animation: gm-aflora 140ms ease-out both; }
-::view-transition-new(.gm-asoma) { animation: gm-asoma 260ms var(--gm-empuje) both; }
+::view-transition-new(.gm-aflora) { animation: gm-aflora 200ms ease-out both; }
+::view-transition-new(.gm-asoma) { animation: gm-asoma 220ms var(--gm-empuje) both; }
+/* Lo mismo entre pantallas del panel en el teléfono (panel-page-transition.tsx). El grupo no se anima: estirar la foto de la
+   pantalla de antes hasta el alto de la nueva se veía como un salto. */
+::view-transition-group(.mv-cambio) { animation: none; }
+::view-transition-old(.mv-cambio) { display: none; animation: none; }
+/* Partiendo de casi entero y subiendo un poco: desde 0,35 se veía como un parpadeo oscuro. */
+::view-transition-new(.mv-cambio) { animation: mv-modulo 260ms var(--gm-empuje) both; }
+@keyframes mv-modulo { from { opacity: 0.7; translate: 0 0.5rem; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-new(.mv-cambio) { animation: none; } }
 /* El lienzo, igual: por defecto el navegador lo funde con el de antes y el negro y el blanco se mezclan en gris. */
 html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
-html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-new(root) { animation: gm-aflora 160ms linear both; mix-blend-mode: normal; }
+html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-new(root) { animation: gm-aflora 200ms linear both; mix-blend-mode: normal; }
 
 /* «Atrás» es lo mismo al revés, sobre la página entera (`volver`, recorrido.ts): la que dejas sale por la derecha, por
    encima, y la de antes vuelve a su sitio. Al cerrar el menú aflora sobre su propio lienzo. */
 html[data-gm-vuelta]::view-transition-image-pair(root) { isolation: auto; }
 html[data-gm-vuelta]::view-transition-old(root), html[data-gm-vuelta]::view-transition-new(root) { mix-blend-mode: normal; }
-html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 360ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
-html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 360ms var(--gm-empuje) both; }
+html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation: gm-se-va 220ms var(--gm-empuje) both; box-shadow: -10px 0 30px rgb(0 0 0 / 0.14); }
+html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 220ms var(--gm-empuje) both; }
 html[data-gm-vuelta='fundido']::view-transition { background-color: inherit; }
 html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; animation: none; }
-html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 180ms ease-out both; }
+html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 200ms ease-out both; }
 
 /* La barra. Mientras dura, es una foto: el cristal se le pone a su hueco. La pieza que está antes y después no se funde
    consigo misma (se veía doble); la que solo está en una de las dos se quita de golpe o aflora. */
