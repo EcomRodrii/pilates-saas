@@ -166,3 +166,13 @@ test('un cobro fechado atrás que se quedó a medias: una entrega, y la segunda 
   assert.equal(segunda.revisadas, 0);
   assert.equal(entregas, 1);
 });
+
+test('el paso del conciliador no devuelve a Inngest los ids de recibo ni el error de la base', () => {
+  const fuente = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
+  const devueltos = fuente.match(/return \{[^}]*\bsumup, packs, entregasPendientes[^}]*\}/g) ?? [];
+  assert.equal(devueltos.length, 2);
+  for (const d of devueltos) assert.match(d, /entregasPendientes: resumenEntregas\b/);
+  for (const campo of ['atascadas: entregasPendientes.atascadas.length', 'fallidas: entregasPendientes.fallidas.length', 'errorLectura: Boolean(']) {
+    assert.ok(fuente.includes(campo), campo);
+  }
+});
