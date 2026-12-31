@@ -1,3 +1,4 @@
+-- En la migración 20261231120000 van la función y los disparadores de `socios` (sin lo de webhook_events).
 -- PROPUESTA SIN APLICAR. Va DESPUÉS de cola-tareas.sql. La supresión de una ficha
 -- alcanza a la cola en la misma transacción, venga de donde venga (eliminar,
 -- purga del estudio o a mano). No depende de la aplicación ni del interruptor.

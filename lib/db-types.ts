@@ -5551,6 +5551,26 @@ export interface RowComprasInvitada {
   creado_en: string;
 }
 
+export interface RowColaTareas {
+  id: string;
+  tipo: string;
+  clave: string;
+  carga: any;
+  pasos: any;
+  estado: string;
+  intentos: number;
+  disponible_en: string;
+  reclamada_hasta: string | null;
+  ficha: string | null;
+  codigo_error: string | null;
+  creada_en: string;
+  minimizada_en: string | null;
+  caducada_en: string | null;
+  recuento: any | null;
+  retener_hasta: string | null;
+  retener_motivo: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15324,6 +15344,46 @@ export type ComprasInvitadaUpdate = {
   creado_en?: string | null;
 }
 
+export type ColaTareasInsert = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
+export type ColaTareasUpdate = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17066,6 +17126,11 @@ export type Database = {
         Row: RowComprasInvitada;
         Insert: ComprasInvitadaInsert;
         Update: ComprasInvitadaUpdate;
+      };
+      cola_tareas: {
+        Row: RowColaTareas;
+        Insert: ColaTareasInsert;
+        Update: ColaTareasUpdate;
       };
     };
     Functions: {

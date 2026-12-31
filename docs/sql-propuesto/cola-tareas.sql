@@ -1,3 +1,4 @@
+-- En la migración 20261231120000 van la tabla y sus funciones (sin caducidad).
 -- PROPUESTA SIN APLICAR NI EJECUTADA CONTRA NINGÚN POSTGRES. No es una migración.
 -- Cola interna de tareas (lib/cola). Solo service_role.
 create table public.cola_tareas (
