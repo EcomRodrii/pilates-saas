@@ -1132,7 +1132,8 @@ export function PanelPayments() {
                   {t.siguientePaso}
                 </p>
               )}
-              {t.comisiones?.length ? (
+              {/* Una sola comisión de Stripe ya está arriba: el desglose solo si añade algo. */}
+              {t.comisiones?.length && (t.comision === null || t.comisiones.length > 1 || t.comisiones[0].tipo !== "stripe_fee") ? (
                 <ul className="space-y-1 text-sm text-muted-foreground">
                   {t.comisiones.map((f, i) => (
                     <li key={i} className="flex justify-between gap-3">
