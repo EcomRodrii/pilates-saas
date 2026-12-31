@@ -213,3 +213,18 @@ test('una marcada no cuenta para la retención: no expulsa ninguna copia de verd
     assert.equal(m.filas.size, 15);
   }
 });
+
+// Carrera con la purga de un estudio: las filas se borran con la subida en marcha. Lo que aterriza antes de la segunda
+// pasada de R2 lo quita la purga (purga-r2.test.ts); lo que aterriza después lo quita quien lo sube.
+test('la fila desaparece mientras sube (estudio borrado): no queda objeto y la copia falla', async () => {
+  const m = mundo();
+  const conR2 = globalThis.fetch;
+  globalThis.fetch = (async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const res = await conR2(entrada, init);
+    if ((entrada instanceof Request ? entrada.method : init?.method) === 'PUT') m.filas.clear();
+    return res;
+  }) as typeof fetch;
+  await assert.rejects(guardar(m.admin), /dejó de estar registrada/);
+  assert.equal(m.objetos.size, 0);
+  assert.equal(m.filas.size, 0);
+});
