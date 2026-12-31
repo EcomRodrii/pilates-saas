@@ -428,6 +428,7 @@ test('ida, vuelta y otra vez ida: quitar las dos no deja nada suyo, y volver a p
     sqlDe(`${REVERTIR}revertir-venta.sql`), sqlDe(`${REVERTIR}revertir-remesa.sql`),
     comprobar(`${suyo} = 0`, 'queda algo sin quitar'),
     comprobar(`strpos(${definiciones}, 'estado_venta_tarifa') = 0`, 'queda un parche'),
+    comprobar(`not exists (select 1 from pg_trigger where tgname = 'trg_planes_tarifa_no_retirar_al_combinar')`, 'el freno se queda sin su columna'),
     sqlDe(REMESA), sqlDe(VENTA),
     comprobar(`${suyo} = 10 and ${definiciones} = (select texto from antes)`, 'al volver a ponerlas no queda igual'),
   ].join('\n')), 'ENSAYO_OK');

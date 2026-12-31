@@ -55,6 +55,10 @@ $patch$;
 drop function public.estado_venta_tarifa(text, text);
 drop trigger trg_studios_venta_bonos_combinados on public.studios;
 drop function public.studios_venta_bonos_combinados_trg();
+-- El freno de 20261231130000 lee una de estas columnas: sin quitarlo, ninguna tarifa se podría volver a editar. Al volver a
+-- poner la venta, aplicar también esa migración.
+drop trigger if exists trg_planes_tarifa_no_retirar_al_combinar on public.planes_tarifa;
+drop function if exists public.planes_tarifa_no_retirar_al_combinar();
 alter table public.studios
   drop constraint studios_venta_bonos_combinados_decidida,
   drop column bonos_combinados_venta_abierta,
