@@ -15,7 +15,7 @@ import type { PlanTarifa, TipoPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { cicloInicialDe, nombrePeriodo } from '@/lib/bono-logic';
 import { textosCompartidas } from '@/lib/planes/reparto-texto';
-import { publicable, ventaCerrada } from '@/lib/planes/venta-cerrada';
+import { AVISO_RETIRA_DE_LA_VENTA, publicable, retiraDeLaVenta, ventaCerrada } from '@/lib/planes/venta-cerrada';
 import { useStudio } from '@/lib/studio-context';
 import {
   planVacio, planAFormulario, erroresPlan, precioANumero,
@@ -522,6 +522,8 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
   // Y uno nuevo se guarda en borrador, diga lo que diga el formulario: el interruptor sale apagado y sin poder tocarse.
   const sePublica = publicable({ tipo: form.tipo, repartoSesiones: form.reparto }, studio?.bonosCombinadosVentaAbierta, initial);
   const aLaVenta = form.activo && sePublica;
+  // Convertir en combinado algo que hoy se vende lo dejaría oculto: no se guarda.
+  const retira = retiraDeLaVenta({ tipo: form.tipo, repartoSesiones: form.reparto }, studio?.bonosCombinadosVentaAbierta, initial);
   const conReparto = form.tipo !== 'PUNTUAL' && form.reparto !== null;
   // Un bono puede repartir por actividad si el estudio lo tiene encendido; el que ya lo hacía se puede seguir editando.
   const bonosCombinados = studio?.bonosCombinadosActivo === true || (initial?.tipo === 'BONO' && !!initial.repartoSesiones);
@@ -580,6 +582,10 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
       }
       return;
     }
+    if (retira) {
+      setErrorGuardar(AVISO_RETIRA_DE_LA_VENTA);
+      return;
+    }
     void enviar();
   }
 
@@ -628,10 +634,12 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
         <Lateral titulo="Estado">
           <div className="flex items-center justify-between gap-3">
             <span id={`${uid}-activo-tx`} onClick={() => sePublica && set('activo', !form.activo)} className={cn('select-none text-[13px] font-medium text-foreground', sePublica && 'cursor-pointer')}>Disponible para vender</span>
-            <Interruptor activo={aLaVenta} disabled={!sePublica} onChange={v => set('activo', v)} labelledBy={`${uid}-activo-tx`} describedBy={`${uid}-activo-ayuda`} />
+            <Interruptor activo={retira ? inicial.activo : aLaVenta} disabled={!sePublica} onChange={v => set('activo', v)} labelledBy={`${uid}-activo-tx`} describedBy={`${uid}-activo-ayuda`} />
           </div>
           <p id={`${uid}-activo-ayuda`} className="mt-1.5 text-[12px] text-muted-foreground">
-            {!sePublica
+            {retira
+              ? AVISO_RETIRA_DE_LA_VENTA
+              : !sePublica
               ? 'La venta de bonos combinados está cerrada. Se guarda sin poner a la venta: cuando se abra, actívalo aquí.'
               : cerrada
               ? 'La venta de bonos combinados está cerrada: ahora no se puede comprar ni asignar, aunque lo actives. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'
@@ -639,7 +647,7 @@ export function EditorTarifa({ initial, tiposClase, tipoInicial, otrasTarifas, o
                 ? 'Tus clientes pueden comprarlo desde la web y desde el mostrador.'
                 : 'Nadie nuevo puede comprarlo. Quien ya lo tenga lo conserva y lo sigue usando con normalidad.'}
           </p>
-          {!form.activo && (
+          {!form.activo && !retira && (
             <>
               <div className="mt-3 flex items-center justify-between gap-3">
                 <span id={`${uid}-interna-tx`} onClick={() => set('ventaInterna', !form.ventaInterna)} className="cursor-pointer select-none text-[13px] font-medium text-foreground">Asignable desde el panel</span>

@@ -23,6 +23,18 @@ export function publicable(t: Tarifa, abierta: boolean | null | undefined, antes
   return !ventaCerrada(t, abierta) || (antes?.activo === true && ventaCerrada(antes, abierta));
 }
 
+/**
+ * ¿Guardar así sacaría de la venta algo que hoy se vende (web, mostrador o asignado desde el panel)? Pasa al convertir en
+ * combinado un bono o una cuota con la venta cerrada: `publicable` lo dejaría oculto sin que nadie lo haya pedido. No se
+ * guarda: para retirarlo se quita antes de la venta.
+ */
+export function retiraDeLaVenta(t: Tarifa, abierta: boolean | null | undefined, antes?: (Tarifa & { ventaInterna?: boolean | null }) | null): boolean {
+  if (!antes || !(antes.activo === true || antes.ventaInterna === true)) return false;
+  return ventaCerrada(t, abierta) && !ventaCerrada(antes, abierta);
+}
+
+export const AVISO_RETIRA_DE_LA_VENTA = 'Esta tarifa hoy se puede vender y la venta de bonos combinados está cerrada: al convertirla dejaría de venderse. Crea un bono combinado nuevo. Si además quieres retirar esta, déjala como estaba, quítala de la venta y guarda.';
+
 export type EstadoDeVenta = 'A_LA_VENTA' | 'VENTA_CERRADA' | 'RETIRADA' | 'BORRADOR';
 
 /** En qué está una tarifa para quien la gestiona. «Venta cerrada»: puesta a la venta, pero hoy no la puede comprar nadie. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avisoVentaCerrada, conVentaCerrada, estadoDeVenta, publicable, ventaCerrada } from './venta-cerrada.ts';
+import { avisoVentaCerrada, conVentaCerrada, estadoDeVenta, publicable, retiraDeLaVenta, ventaCerrada } from './venta-cerrada.ts';
 import { asignableEnPanel } from './asignable.ts';
 import { catalogoTienda, hayALaVentaQueCubra, tarifaALaVista } from '../student/tienda.ts';
 import { opcionesDeClase } from '../reservar/opciones-de-clase.ts';
@@ -196,4 +196,18 @@ test('todo el que ofrece tarifas desde la base pasa por la misma regla', () => {
 test('con la venta cerrada el aviso no dice que ya está a la venta', () => {
   assert.doesNotMatch(avisoVentaCerrada('Mixto'), /ya está a la venta/);
   assert.match(avisoVentaCerrada('Mixto'), /cerrada/);
+});
+
+test('con la venta cerrada, lo que hoy se vende no se convierte en combinado: quedaría oculto sin pedirlo', () => {
+  const [bono, , cuotaRepartida] = NORMALES;
+  assert.equal(retiraDeLaVenta(COMBINADO, false, bono), true);
+  assert.equal(retiraDeLaVenta(COMBINADO, undefined, bono), true, 'sin saber, tampoco');
+  assert.equal(retiraDeLaVenta(COMBINADO, false, cuotaRepartida), true);
+  assert.equal(retiraDeLaVenta(COMBINADO, false, { ...bono, activo: false, ventaInterna: true }), true, 'el equipo lo asigna desde el panel');
+  // No retira nada: venta abierta, uno nuevo, uno ya retirado, el que ya era combinado o un cambio que no lo convierte.
+  assert.equal(retiraDeLaVenta(COMBINADO, true, bono), false);
+  assert.equal(retiraDeLaVenta(COMBINADO, false, null), false);
+  assert.equal(retiraDeLaVenta(COMBINADO, false, { ...bono, activo: false }), false);
+  assert.equal(retiraDeLaVenta(COMBINADO, false, COMBINADO), false);
+  assert.equal(retiraDeLaVenta(bono, false, bono), false);
 });
