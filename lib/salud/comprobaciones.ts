@@ -21,7 +21,7 @@
 // no pasa nada.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { modoColaAutomatizaciones, modoColaCampanas, modoColaConfirmacion, modoColaImpagos, modoColaValoraciones } from '../cola/cola.ts';
+import { colaApagada } from '../cola/cola.ts';
 import { esFalloDeConexion, MENSAJE_BD_NO_ACCESIBLE } from '../errores-conexion.ts';
 // Relativo y con `.ts` explícita: el alias `@/` no lo resuelve el runner de
 // `node --test`, y este módulo sí tiene test unitario propio (salud.test.ts).
@@ -62,7 +62,7 @@ function diasDePrueba(): number {
  * por ella no puede marcar un fallo. Por eso no se apaga con tareas vivas (se pasa por `drenar`).
  */
 async function contarEnCola(consulta: () => PromiseLike<Recuento>): Promise<Recuento> {
-  if ([modoColaValoraciones(), modoColaConfirmacion(), modoColaAutomatizaciones(), modoColaImpagos(), modoColaCampanas()].every(m => m === 'off')) return { count: 0, error: null };
+  if (colaApagada()) return { count: 0, error: null };
   return consulta();
 }
 

@@ -1,3 +1,6 @@
+import { modoColaSugerencias } from '@/lib/cola/cola';
+import { COLA_DECISION_EJECUTAR, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -92,7 +95,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
 
   if (resultado.enCola.length > 0) {
     try {
-      await inngest.send(resultado.enCola.map(x => eventoInvitacion(x.recomendacionId)));
+      if (porCola(modoColaSugerencias(), studioId)) {
+        await encolarYDespertar(getSupabaseAdmin(), COLA_DECISION_EJECUTAR, resultado.enCola.map(x => ({
+          clave: x.recomendacionId, carga: { studioId, ...eventoInvitacion(x.recomendacionId).data },
+        })));
+      } else {
+        await inngest.send(resultado.enCola.map(x => eventoInvitacion(x.recomendacionId)));
+      }
     } catch (e) {
       // No se deshace nada: el envío pudo dar error con los avisos ya dentro, y borrar
       // las invitaciones abriría la puerta a mandarlas dos veces. Al volver a pulsar se

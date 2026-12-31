@@ -193,3 +193,15 @@ que en Inngest; la cola solo cambia quién guarda cada paso.
 - `COLA_ESTUDIOS` es común: con varios interruptores en `on`, añadir un estudio mueve todos esos flujos a la vez.
 - Antes del día D de impagos: cero ejecuciones `dunning-estudio` de ese estudio en Inngest, y ningún despliegue
   ni cambio de variable entre las 08:00 y las 09:30 UTC.
+
+## Sugerencias y sustituciones (apagadas)
+
+`COLA_SUGERENCIAS` y `COLA_SUSTITUCIONES` (`on` | `drenar`), con `COLA_ESTUDIOS`. Mismos cuerpos que en Inngest.
+
+- **Sugerencias:** analizar, ejecutar (incluye cobros y correos) y medir. La medición ya no duerme 3–21 días: cada día
+  (14:30 UTC) se crea una tarea por resultado pendiente y solo mide si la ventana pasó. Una ejecución que agota sus
+  intentos queda FALLIDA y no se repite.
+- **Sustituciones:** recordatorio y avance por candidata, con las mismas esperas; las despierta el cron de 24 h
+  (margen de 10 min), así que `cola-campanas-cron.sql` es requisito. Un rechazo encola a la siguiente y despierta.
+- `drenar`: lo nuevo va por Inngest y lo encolado termina. Las mediciones pendientes de un estudio que sale de la cola
+  no se programan solas en Inngest.
