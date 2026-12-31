@@ -107,7 +107,7 @@ test('fuera de su franja, el despertador no toca automatizaciones ni impagos', a
   const tipos = async (franja: string) => {
     process.env.COLA_FRANJA_UTC = franja;
     peticiones.length = 0;
-    responder = () => [];
+    responder = () => null; // cola vacía
     await (colaTick as unknown as { fn: (c: unknown) => Promise<unknown> }).fn({
       step: { run: (_id: string, fn: () => Promise<unknown>) => fn(), async sleep() {}, async sendEvent() {} },
     });
@@ -116,7 +116,7 @@ test('fuera de su franja, el despertador no toca automatizaciones ni impagos', a
   };
   const deNoche = await tipos('0-0');
   assert.ok(deNoche.includes('campanas-enviar'));
-  assert.ok(!deNoche.includes('automatizaciones-estudio') && !deNoche.includes('impagos-estudio'));
+  assert.ok(!deNoche.includes('automatizaciones') && !deNoche.includes('impagos-estudio'));
   const deDia = await tipos('0-24');
-  assert.ok(deDia.includes('automatizaciones-estudio') && deDia.includes('impagos-estudio'));
+  assert.ok(deDia.includes('automatizaciones') && deDia.includes('impagos-estudio'));
 });
