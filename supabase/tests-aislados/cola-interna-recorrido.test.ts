@@ -4,6 +4,7 @@
 //
 // Fuera de `supabase/tests/` a propósito: PostgREST solo ve `public`, y lo que aquí se instala ahí lo verían
 // las pruebas que revisan el esquema entero. CI lo ejecuta en un paso aparte, cuando aquellas han terminado.
+// El segundo caso instala además los disparadores de supresión sobre la tabla `socios` de verdad.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -173,4 +174,64 @@ test('Nueva socia por la cola: un aviso a cada una, nada suyo en Inngest y sin r
   const visto = JSON.stringify(inngestRecibe);
   assert.ok(visto.includes('"paso":"drenar"'), 'lo apuntado incluye la pasada de la cola');
   for (const dato of [studioId, marca, ...socias.flatMap(s => [s.id, s.email])]) assert.ok(!visto.includes(dato), `Inngest vería ${dato}`);
+});
+
+/** Lo que de la supresión irá a la migración: la función y los dos disparadores de `socios`, sin la parte de las
+ * valoraciones (constancias en `webhook_events`). */
+function sqlSupresion(): string {
+  const entero = readFileSync(new URL('../../docs/sql-propuesto/cola-tareas-supresion.sql', import.meta.url), 'utf8');
+  const fin = entero.indexOf('-- Y que no reaparezcan');
+  const constancias = /\n  -- Sus constancias de envío[\s\S]*?delete from public\.webhook_events[^\n]*;/;
+  const parte = entero.slice(0, fin);
+  assert.ok(fin > 0 && constancias.test(parte), 'el fichero de supresión ha cambiado');
+  return parte.replace(constancias, '');
+}
+
+test('borrar o suprimir una ficha la quita de las tareas sin terminar de su estudio', async t => {
+  const { studioId } = studio;
+  await sql.begin(async tx => { await tx.unsafe(sqlSupresion()); });
+  t.after(async () => {
+    await sql.unsafe(`drop trigger cola_olvidar_al_suprimir on public.socios;
+      drop trigger cola_olvidar_al_borrar on public.socios;
+      drop function public.cola_al_suprimir_socia()`);
+  });
+
+  const a = await crearSocia(admin, studioId);
+  const b = await crearSocia(admin, studioId);
+  const otra = `${a}x`; // empieza igual que `a`: no se puede llevar por delante
+  const claves = [`c:regla:${a}:-:ENVIAR_EMAIL`, `m:auto:${b}`, `m:auto:${otra}`];
+  const pasos = { 'procesar-lote-0': { claves, quedan: false } };
+  const tipo = `supresion-${marca}`;
+  for (const [clave, estado, estudio] of [['pendiente', 'pendiente', studioId], ['en-curso', 'en_curso', studioId],
+    ['muerta', 'muerta', studioId], ['ajena', 'pendiente', `${studioId}-otro`]]) {
+    const enCurso = estado === 'en_curso';
+    await sql`insert into public.cola_tareas (tipo, clave, carga, pasos, estado, intentos, ficha, reclamada_hasta)
+      values (${tipo}, ${clave}, ${sql.json({ studioId: estudio })}, ${sql.json(pasos)}, ${estado}, ${enCurso ? 1 : 0},
+              ${enCurso ? sql`gen_random_uuid()` : null}, ${enCurso ? sql`now() + interval '10 minutes'` : null})`;
+  }
+  const leer = async () => Object.fromEntries((await sql`select clave, estado, ficha, reclamada_hasta, disponible_en,
+    minimizada_en, pasos -> 'procesar-lote-0' -> 'claves' as claves from public.cola_tareas where tipo = ${tipo}`)
+    .map(f => [f.clave as string, f]));
+  const antes = await leer();
+
+  await sql`update public.socios set activo = false, borrado_en = now() where id = ${a}`;
+  let filas = await leer();
+  for (const clave of ['pendiente', 'en-curso', 'muerta']) {
+    assert.deepEqual(filas[clave].claves, claves.slice(1), clave);
+    assert.ok(filas[clave].minimizada_en, clave);
+  }
+  assert.deepEqual([filas.muerta.estado, filas.ajena.claves, filas.ajena.minimizada_en], ['muerta', claves, null]);
+  // Quien la tenía en curso pierde la ficha y no puede volver a guardar; se retoma al vencer su plazo.
+  const cogida = filas['en-curso'];
+  assert.deepEqual([cogida.estado, cogida.ficha, cogida.reclamada_hasta], ['pendiente', null, null]);
+  assert.deepEqual(cogida.disponible_en, antes['en-curso'].reclamada_hasta);
+  const [{ guardado }] = await sql`select public.cola_guardar_paso(
+    (select id from public.cola_tareas where tipo = ${tipo} and clave = 'en-curso'), ${antes['en-curso'].ficha},
+    'procesar-lote-0', ${sql.json({ claves })}, 60) as guardado`;
+  assert.equal(guardado, false);
+
+  await sql`delete from public.socios where id = ${b}`;
+  filas = await leer();
+  for (const clave of ['pendiente', 'en-curso', 'muerta']) assert.deepEqual(filas[clave].claves, claves.slice(2), clave);
+  assert.deepEqual(filas.ajena.claves, claves);
 });
