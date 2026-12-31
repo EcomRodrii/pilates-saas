@@ -16,6 +16,10 @@ de Inngest **no cambia** y sigue como estaba.
   en marcha al desplegar termina donde estaba.
 - Al liberar: impagos y automatizaciones de días pasados caducan; valoraciones de más de 24 h, también. Las
   campañas y las sugerencias aprobadas **sí se ejecutan**: revisarlas antes de quitar la variable.
+- Con todos los modos apagados, lo guardado solo lo despierta `cron/cola-automatizaciones` (cron aún sin aplicar).
+  Antes de soltar una retención, comprobar que ese cron o algún modo está activo.
+- Límite conocido: un análisis retirado justo entre aprobar por autonomía y emitir deja esas APROBADAS sin ejecutar;
+  revisarlas al proteger.
 - Un estudio retenido no tiene barrido diario nuevo de valoraciones ni de confirmación de reservas.
 
 ## Reparto

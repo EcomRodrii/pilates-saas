@@ -45,17 +45,21 @@ export const escalarSustitucion = inngest.createFunction(
     const { sustitucionId, studioId, instructorId } = event.data as {
       sustitucionId: string; studioId: string; instructorId: string; idx?: number;
     };
-    if (retirado(ctx, studioId)) {
-      await step.run('traspasar-a-cola', async () => {
-        await encolarYDespertar(getSupabaseAdmin(), COLA_SUSTITUCION,
-          [{ clave: `${sustitucionId}:${instructorId}`, carga: { sustitucionId, studioId, instructorId } }]);
-        return null;
-      });
-      return { traspasada: 1 };
-    }
+    // Protegido: sigue en la cola desde donde iba. Se mira dentro de cada paso aún sin hacer, para no repetir los hechos.
+    const { recordada } = event.data as { recordada?: boolean };
+    const traspasar = async (quien: string, yaRecordada: boolean) => {
+      await encolarYDespertar(getSupabaseAdmin(), COLA_SUSTITUCION, [{
+        clave: `${sustitucionId}:${quien}`,
+        carga: { sustitucionId, studioId, instructorId: quien, ...(yaRecordada ? { recordada: true } : {}) },
+      }]);
+    };
 
     // ── Plan: vigencia + modo + ventanas (memoizado; las sleeps quedan estables) ──
     const plan = await step.run('plan', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, false);
+        return { correr: false as const, motivo: 'traspasada' as const };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -84,9 +88,13 @@ export const escalarSustitucion = inngest.createFunction(
     if (!plan.correr) return { fin: 'no_arranca', motivo: plan.motivo };
 
     // ── 1. Espera → recordatorio ────────────────────────────────────────────
-    await step.sleep('espera-recordatorio', plan.recordatorioMs);
+    if (!recordada) await step.sleep('espera-recordatorio', plan.recordatorioMs);
 
-    const recordatorio = await step.run('recordatorio', async () => {
+    const recordatorio = recordada ? { hecho: true } : await step.run('recordatorio', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, false);
+        return { hecho: false, motivo: 'traspasada' };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -104,6 +112,10 @@ export const escalarSustitucion = inngest.createFunction(
     await step.sleep('espera-avance', plan.avanceMs);
 
     const decision = await step.run('decidir', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, true);
+        return { accion: 'traspasada' as const };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -141,6 +153,10 @@ export const escalarSustitucion = inngest.createFunction(
 
     // Avanzó a otra candidata → nueva instancia de escalado para ella.
     if (decision.accion === 'contactada') {
+      if (retirado(ctx, studioId)) {
+        await step.run('traspasar-siguiente', async () => { await traspasar(decision.instructorId!, false); return null; });
+        return { fin: 'ok', decision: decision.accion };
+      }
       await step.sendEvent('siguiente-candidata', {
         name: EVENTS.SUSTITUCION_CONTACTADA,
         data: { sustitucionId, studioId, instructorId: decision.instructorId, idx: decision.idx },

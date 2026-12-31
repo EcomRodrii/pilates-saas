@@ -19,7 +19,15 @@ export async function POST(req: NextRequest) {
   if (!secret) return NextResponse.json({ error: 'SUPABASE_CRON_SECRET no configurado' }, { status: 503 });
   if (!secretoValido(req.headers.get('authorization'), secret)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   // También despierta los demás flujos de la cola, que no tienen cron propio.
-  if (colaApagada()) return NextResponse.json({ modo: 'off' });
+  if (colaApagada()) {
+    // Al soltar una retención pueden quedar tareas guardadas con todo apagado. Sin la tabla (sin migrar), nada.
+    const db = getSupabaseAdmin();
+    try {
+      const pendientes = db ? await ticksPendientes(db) : 0;
+      if (pendientes > 0) await inngest.send(ticks(pendientes));
+    } catch { /* la cola no existe todavía */ }
+    return NextResponse.json({ modo: 'off' });
+  }
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });

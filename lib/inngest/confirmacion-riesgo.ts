@@ -150,9 +150,15 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
     }
     if (hayProtegidos()) {
       await step.run('encolar-protegidos', async () => {
-        const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
-        const dia = hoyEnEstudio(new Date(nowISO));
-        return encolar(COLA_CONFIRMACION_ASK, studios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id)), nowISO);
+        try {
+          const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
+          const dia = hoyEnEstudio(new Date(nowISO));
+          return encolar(COLA_CONFIRMACION_ASK, studios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id)), nowISO);
+        } catch (err) {
+          // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          return 0;
+        }
       });
     }
     if (modo === 'drenar' || hayProtegidos()) await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
@@ -387,10 +393,16 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
     }
     if (hayProtegidos()) {
       await step.run('encolar-protegidos', async () => {
-        const nowISO = new Date().toISOString();
-        const dia = hoyEnEstudio(new Date(nowISO));
-        const ids = (await estudiosQuePidenConfirmacion()).filter(id => estaProtegido(id, dia) && !estaRetenido(id));
-        return encolar(COLA_CONFIRMACION_CORTE, ids.map(id => ({ id })), nowISO);
+        try {
+          const nowISO = new Date().toISOString();
+          const dia = hoyEnEstudio(new Date(nowISO));
+          const ids = (await estudiosQuePidenConfirmacion()).filter(id => estaProtegido(id, dia) && !estaRetenido(id));
+          return encolar(COLA_CONFIRMACION_CORTE, ids.map(id => ({ id })), nowISO);
+        } catch (err) {
+          // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          return 0;
+        }
       });
     }
     if (modo === 'drenar' || hayProtegidos()) await step.sendEvent('despertar-cola', ticks(1));
@@ -436,8 +448,11 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
     });
     if (studioIds.length === 0) return { estudios: 0, ejecutadoEn: nowISO };
 
+    // Fuera del paso memorizado: alcanza también a una ejecución del barrido conjunto que estaba a medias.
+    const sigue = (id: string) => soloEstudio !== undefined || !hayProtegidos() || !estaProtegido(id, hoyEnEstudio(new Date()));
+
     let recordadas = 0, emailsRecordatorio = 0;
-    for (const c of paraRecordar) {
+    for (const c of paraRecordar.filter(f => sigue(f.studio_id))) {
       const r = await step.run(`recordar-${c.id}`, async () => {
         if (yaNoToca(c.sesionInicio)) return { recordada: false, emailEnviado: false };
         const admin = requireSupabaseAdmin();
@@ -467,7 +482,7 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
     }
 
     let liberadas = 0;
-    for (const p of pendientes) {
+    for (const p of pendientes.filter(f => sigue(f.studio_id))) {
       // I-2 (auditoría 2026-07-29): la cancelación y el email vivían en el
       // MISMO step.run. enviarEmailPlazaLiberada nunca lanza (siempre resuelve
       // {ok:false} en vez de rechazar), así que un fallo de envío no hacía

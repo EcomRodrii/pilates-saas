@@ -115,11 +115,26 @@ test('una medición de un protegido que despierta en Inngest se retira; sin pode
   limpiar();
 });
 
-test('pausa de campañas sin protección: lo que corría en Inngest no envía', async () => {
+test('pausa de campañas sin protección: lo que corría en Inngest queda guardado en la cola sin enviar', async () => {
   limpiar();
   process.env.CAMPANAS_PAUSADAS_ESTUDIOS = 'est-1';
-  await assert.rejects(fn(procesarEnvioCampana)({ event: { data: { studioId: 'est-1', campanaId: 'c-1' } }, step: step() }), /campanas_en_pausa/);
-  assert.equal(peticiones.length, 0);
+  await fn(procesarEnvioCampana)({ event: { data: { studioId: 'est-1', campanaId: 'c-1' } }, step: step() });
+  assert.deepEqual(rpcs('cola_encolar').map(r => r.p_clave), ['c-1']);
+  assert.ok(peticiones.every(p => p.ruta.startsWith('rpc/')), 'ni una lectura de fichas');
+  limpiar();
+});
+
+test('sustitución que se protege a mitad: tras el recordatorio no lo repite; lo anterior no se traspasa dos veces', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const hechos: Record<string, unknown> = {
+    plan: { correr: true, modo: 'asistido', recordatorioMs: 1, avanceMs: 1 },
+    recordatorio: { hecho: true },
+  };
+  const memoria = { ...step(), run: async (id: string, f: () => Promise<unknown>) => id in hechos ? hechos[id] : f() };
+  const res = await fn(escalarSustitucion)({ event: { data: { studioId: 'est-1', sustitucionId: 's-1', instructorId: 'i-1' } }, step: memoria });
+  assert.deepEqual(res, { fin: 'ok', decision: 'traspasada' });
+  assert.deepEqual(rpcs('cola_encolar').map(r => [r.p_clave, (r.p_carga as { recordada?: boolean }).recordada]), [['s-1:i-1', true]]);
   limpiar();
 });
 

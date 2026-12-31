@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
     } else {
       const dia = hoyEnEstudio(new Date(nowISO));
       const suyos = estudios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
-      if (suyos.length) await encolarValoraciones(admin, suyos, nowISO);
+      if (suyos.length) {
+        await encolarValoraciones(admin, suyos, nowISO).catch(err => Sentry.captureException(err, { tags: { area: 'cola' } }));
+      }
       const fuera = estudios.filter(s => !estaProtegido(s.id, dia));
       for (let i = 0; i < fuera.length; i += TAMANO_LOTE) {
         await inngest.send(fuera.slice(i, i + TAMANO_LOTE).map(s => ({ name: EVENTS.VALORACIONES_ESTUDIO, data: { studioId: s.id, nowISO } })));

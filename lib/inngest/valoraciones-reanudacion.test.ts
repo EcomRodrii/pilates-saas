@@ -98,7 +98,7 @@ test('la cola interna ejecuta el mismo flujo: mismos pasos, mismo orden y mismo 
   });
   const viejo = stepConMemoria(sembrados()), nuevo = stepConMemoria(sembrados());
   const salida = await fn({ event: evento, step: viejo.step });
-  const porCola = await manejadorValoraciones.ejecutar(evento.data, nuevo.step as never);
+  const porCola = await manejadorValoraciones.ejecutar({ ...evento.data, nowISO: new Date().toISOString() }, nuevo.step as never);
   assert.deepEqual(nuevo.pasos, viejo.pasos);
   assert.deepEqual(porCola, salida);
 });

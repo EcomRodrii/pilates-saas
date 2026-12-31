@@ -102,14 +102,20 @@ export const valoracionesDispatcher = inngest.createFunction(
     if (modo === 'drenar' || hayProtegidos()) {
       // Los protegidos, a la cola aunque el modo esté apagado; los retenidos no acumulan días atrasados.
       await step.run('encolar-protegidos', async () => {
-        const nowISO = new Date().toISOString();
-        const admin = getSupabaseAdmin();
-        if (!admin) throw new Error('Service role no configurada');
-        const dia = hoyEnEstudio(new Date(nowISO));
-        const suyos = (await estudiosConValoracionesPendientes(admin, nowISO))
-          .filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
-        await encolarValoraciones(admin, suyos, nowISO);
-        return suyos.length;
+        try {
+          const nowISO = new Date().toISOString();
+          const admin = getSupabaseAdmin();
+          if (!admin) throw new Error('Service role no configurada');
+          const dia = hoyEnEstudio(new Date(nowISO));
+          const suyos = (await estudiosConValoracionesPendientes(admin, nowISO))
+            .filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
+          await encolarValoraciones(admin, suyos, nowISO);
+          return suyos.length;
+        } catch (err) {
+          // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          return 0;
+        }
       });
       const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
       if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
@@ -154,7 +160,7 @@ export const manejadorValoraciones: Manejador = {
   // Parada más de un día (retenida): pediría valoraciones atrasadas; el barrido actual crea la suya.
   ejecutar: async (carga, paso) => {
     const { studioId, nowISO } = carga as { studioId: string; nowISO: string };
-    if (estaProtegido(studioId, hoyEnEstudio(new Date())) && Date.now() - Date.parse(nowISO) > 24 * 3_600_000) return { caducada: 1 };
+    if (Date.now() - Date.parse(nowISO) > 24 * 3_600_000) return { caducada: 1 };
     return valorarClasesDeEstudio(paso, studioId, nowISO);
   },
 };

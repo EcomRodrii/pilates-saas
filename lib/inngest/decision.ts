@@ -999,7 +999,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
   },
   async (ctx) => {
     const { event, step, attempt } = ctx;
-    const retirada = await estudioRetirado(ctx, (event.data as { recomendacionId: string }).recomendacionId);
+    const retirada = await estudioRetirado(ctx, (event.data as { recomendacionId: string }).recomendacionId, true);
     if (retirada) {
       // La ejecución sigue en la cola, que mira el estado y los recibos antes de cobrar o enviar.
       const data = event.data as { recomendacionId: string } & Record<string, unknown>;
@@ -1432,10 +1432,11 @@ export const manejadorDecisionMedir: Manejador = {
 };
 
 /** El estudio de un evento que solo trae la recomendación, si hay que retirar esa ejecución; si no, `null`. */
-async function estudioRetirado(ctx: unknown, recomendacionId: string): Promise<string | null> {
+async function estudioRetirado(ctx: unknown, recomendacionId: string, ejecutando = false): Promise<string | null> {
   if ((ctx as { enCola?: boolean }).enCola || !hayProtegidos()) return null;
   const r = await dbGetRecomendacion(recomendacionId);
   // Sin saber de quién es no se sigue: podría ser de un estudio protegido.
   if (r === undefined) throw new Error('No se ha podido leer la recomendación');
+  if (ejecutando && r?.estado === 'EJECUTADA') return null;
   return r && retirado(ctx, r.studioId) ? r.studioId : null;
 }
