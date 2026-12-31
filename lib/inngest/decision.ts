@@ -3,8 +3,8 @@
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio } from '@/lib/utils';
-import { enColaElEstudio, modoColaSugerencias, ticks, type Manejador } from '@/lib/cola/cola';
-import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, porCola } from '@/lib/cola/producir';
+import { hayProtegidos, modoColaSugerencias, vaPorCola, ticks, type Manejador } from '@/lib/cola/cola';
+import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, encolarYDespertar, porCola, retirado } from '@/lib/cola/producir';
 import { almacenSupabase, encolarDia } from '@/lib/cola/supabase';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
@@ -153,7 +153,7 @@ async function cerrarEjecucionesMuertas(hoy: string): Promise<void> {
     .gte('creada_en', new Date(Date.now() - 7 * MS_DIA).toISOString()).limit(200);
   if (error) throw new Error('No se han podido leer las ejecuciones muertas');
   for (const { carga } of (data ?? []) as { carga: { studioId?: string; recomendacionId?: string } }[]) {
-    if (!carga.studioId || !enColaElEstudio(carga.studioId, hoy)) continue;
+    if (!carga.studioId || !vaPorCola(modoColaSugerencias(), carga.studioId, hoy)) continue;
     try {
       await cerrarEjecucionInterrumpida({ data: carga });
     } catch (e) {
@@ -180,12 +180,12 @@ async function encolarPendientesDeSugerencias(): Promise<number> {
   if (errorInvitaciones) throw new Error('No se han podido leer las invitaciones sin cerrar');
   let n = 0;
   for (const f of medir) {
-    if (!enColaElEstudio(f.studio_id, hoy)) continue;
+    if (!vaPorCola(modoColaSugerencias(), f.studio_id, hoy)) continue;
     await almacen.encolar(COLA_DECISION_MEDIR, f.recomendacion_id, { studioId: f.studio_id, recomendacionId: f.recomendacion_id });
     n++;
   }
   for (const f of (sinCerrar ?? []) as { id: string; studio_id: string }[]) {
-    if (!enColaElEstudio(f.studio_id, hoy)) continue;
+    if (!vaPorCola(modoColaSugerencias(), f.studio_id, hoy)) continue;
     await almacen.encolar(COLA_DECISION_EJECUTAR, f.id, { studioId: f.studio_id, recomendacionId: f.id, efecto: 'ENVIAR_EMAIL' });
     n++;
   }
@@ -204,8 +204,7 @@ export const decisionDispatcher = inngest.createFunction(
       const nowISO = new Date().toISOString();
       const todos = await estudiosAAnalizar();
       // Los que van por la cola no salen de este paso: de ellos, solo cuántos.
-      if (modoColaSugerencias() !== 'on') return { nowISO, estudios: todos };
-      const estudios = todos.filter(e => !porCola('on', e.id));
+      const estudios = todos.filter(e => !porCola(modoColaSugerencias(), e.id));
       return { nowISO, estudios, enCola: todos.length - estudios.length };
     });
 
@@ -224,18 +223,18 @@ export const decisionDispatcher = inngest.createFunction(
     if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
 
     // Después de lo de Inngest: si la cola falla, los demás estudios ya están en marcha.
-    if (modoColaSugerencias() !== 'off') {
+    if (modoColaSugerencias() !== 'off' || hayProtegidos()) {
       const tareas = await step.run('encolar-sugerencias', async () => {
         try {
           let n = 0;
           if (enCola) {
-            const ids = (await estudiosAAnalizar()).map(e => e.id).filter(id => porCola('on', id));
+            const ids = (await estudiosAAnalizar()).map(e => e.id).filter(id => porCola(modoColaSugerencias(), id));
             // El reparto cambió a mitad (redespliegue): alguno se quedaría sin análisis. Que se vea.
             if (ids.length < enCola) throw new Error('cola_no_disponible');
             await encolarSugerenciasDelDia(ids, nowISO);
             n += ids.length;
           }
-          if (modoColaSugerencias() === 'on') n += await encolarPendientesDeSugerencias();
+          if (modoColaSugerencias() === 'on' || hayProtegidos()) n += await encolarPendientesDeSugerencias();
           return n + await ticksPendientes(requireSupabaseAdmin());
         } catch (e) {
           Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_ANALIZAR } });
@@ -409,8 +408,17 @@ export const analizarEstudio = inngest.createFunction(
     id: 'decision-analizar-estudio', triggers: [{ event: EVENTS.DECISION_ANALYZE }], concurrency: { limit: 3 }, retries: 3,
     onFailure: async ({ event }) => { await cerrarAnalisisInterrumpido(event); },
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, disparadoPor, nowISO } = event.data as { studioId: string; disparadoPor: 'CRON' | 'MANUAL' | 'REACTIVO'; nowISO: string };
+    if (retirado(ctx, studioId)) {
+      const data = event.data as Record<string, unknown> & { studioId: string; sessionId?: string };
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(requireSupabaseAdmin(), COLA_DECISION_ANALIZAR, [{ clave: data.sessionId ?? `${studioId}:${nowISO}`, carga: data }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
     const now = new Date(nowISO);
 
     // «Analizar ahora» crea la sesión antes de enviar el evento y manda su id
@@ -989,7 +997,18 @@ export const ejecutarRecomendacion = inngest.createFunction(
     concurrency: { key: 'event.data.recomendacionId', limit: 1 },
     onFailure: async ({ event }) => { await cerrarEjecucionInterrumpida(event); },
   },
-  async ({ event, step, attempt }) => {
+  async (ctx) => {
+    const { event, step, attempt } = ctx;
+    const retirada = await estudioRetirado(ctx, (event.data as { recomendacionId: string }).recomendacionId);
+    if (retirada) {
+      // La ejecución sigue en la cola, que mira el estado y los recibos antes de cobrar o enviar.
+      const data = event.data as { recomendacionId: string } & Record<string, unknown>;
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(requireSupabaseAdmin(), COLA_DECISION_EJECUTAR, [{ clave: data.recomendacionId, carga: { ...data, studioId: retirada } }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
     // `efecto` y `reciboIds`: lo que enseñaba el botón que aprobó la propietaria
     // (app/api/decisiones/[id]/aprobar), comprobado allí contra la recomendación
     // de ese momento. El piloto automático no los manda —nadie vio un botón—, y
@@ -1311,8 +1330,11 @@ async function construirSenalMedicion(r: Recomendacion): Promise<SenalMedicion> 
 
 export const medirOutcomeFn = inngest.createFunction(
   { id: 'decision-medir-outcome', triggers: [{ event: EVENTS.DECISION_MEASURE }], retries: 3 },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { recomendacionId } = event.data as { recomendacionId: string };
+    // La medición la recoge el barrido diario de la cola.
+    if (await estudioRetirado(ctx, recomendacionId)) return { retirado: 1 };
 
     // Solo salen el tipo y la fecha de resolución (`controlMedicionDe`): la recomendación
     // se relee por id dentro del paso que mide. Id nuevo: el `fetch` de antes devolvía
@@ -1354,7 +1376,7 @@ export const medirOutcomeFn = inngest.createFunction(
 
 // Por la cola se ejecutan los MISMOS cuerpos (y las mismas salidas de fallo) que en Inngest.
 type Ejecutable = {
-  fn: (c: { event: { data: unknown }; step: unknown; attempt: number }) => Promise<unknown>;
+  fn: (c: { event: { data: unknown }; step: unknown; attempt: number; enCola?: boolean }) => Promise<unknown>;
   opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
 };
 const morir = (f: unknown) => async (carga: Record<string, unknown>) =>
@@ -1364,7 +1386,7 @@ type Evento = { name: string; data: { recomendacionId: string } };
 export const manejadorDecisionAnalizar: Manejador = {
   concurrencia: 3, intentos: 4, arranqueMaxMs: 30_000,
   ejecutar: (carga, paso, attempt) => (analizarEstudio as unknown as Ejecutable).fn({
-    event: { data: carga }, attempt,
+    event: { data: carga }, attempt, enCola: true,
     step: {
       ...paso,
       // Lo que aprobó el piloto automático: cada una, una tarea de ejecución.
@@ -1383,7 +1405,7 @@ export const manejadorDecisionAnalizar: Manejador = {
 export const manejadorDecisionEjecutar: Manejador = {
   concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
   ejecutar: (carga, paso, attempt) => (ejecutarRecomendacion as unknown as Ejecutable).fn({
-    event: { data: carga }, attempt,
+    event: { data: carga }, attempt, enCola: true,
     // La medición no se programa aquí: la recoge el barrido diario.
     step: { ...paso, sendEvent: async () => {} },
   }),
@@ -1398,7 +1420,7 @@ export const manejadorDecisionMedir: Manejador = {
   async ejecutar(carga, paso, attempt) {
     try {
       return await (medirOutcomeFn as unknown as Ejecutable).fn({
-        event: { data: carga }, attempt,
+        event: { data: carga }, attempt, enCola: true,
         step: { ...paso, sleepUntil: async (_id: string, cuando: Date) => { if (cuando.getTime() > Date.now()) throw new VentanaAbierta(); } },
       });
     } catch (e) {
@@ -1408,3 +1430,12 @@ export const manejadorDecisionMedir: Manejador = {
     }
   },
 };
+
+/** El estudio de un evento que solo trae la recomendación, si hay que retirar esa ejecución; si no, `null`. */
+async function estudioRetirado(ctx: unknown, recomendacionId: string): Promise<string | null> {
+  if ((ctx as { enCola?: boolean }).enCola || !hayProtegidos()) return null;
+  const r = await dbGetRecomendacion(recomendacionId);
+  // Sin saber de quién es no se sigue: podría ser de un estudio protegido.
+  if (r === undefined) throw new Error('No se ha podido leer la recomendación');
+  return r && retirado(ctx, r.studioId) ? r.studioId : null;
+}

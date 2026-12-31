@@ -14,6 +14,8 @@
 //    perdido en la bandeja se convertía en una cancelación real de alguien que
 //    sí pensaba venir — antes de rendirse, se vuelve a avisar (mismo principio
 //    que el motor de escalado de sustituciones).
+import { hoyEnEstudio } from '@/lib/utils';
+import { retirado } from '@/lib/cola/producir';
 import { limpiarTexto } from '@/lib/sentry-scrub';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -31,7 +33,7 @@ import {
 import { ejecutarCancelacionReserva } from '@/lib/db/supabase-data-admin';
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { modoColaConfirmacion, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { estaProtegido, estaRetenido, hayProtegidos, modoColaConfirmacion, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { fechaLargaEstudio, horaEstudio } from '@/lib/utils';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
@@ -146,12 +148,21 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
       await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
       return r;
     }
-    if (modo === 'drenar') await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
+    if (hayProtegidos()) {
+      await step.run('encolar-protegidos', async () => {
+        const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
+        const dia = hoyEnEstudio(new Date(nowISO));
+        return encolar(COLA_CONFIRMACION_ASK, studios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id)), nowISO);
+      });
+    }
+    if (modo === 'drenar' || hayProtegidos()) await step.sendEvent('despertar-cola', ticks(CONCURRENCIA_ASK));
     // La hora va dentro del step de la lista (un step menos por tic). Id nuevo a
     // propósito: devuelve otra forma, y con el id viejo una ejecución a medias
     // durante un despliegue recuperaría el array guardado y el fan-out fallaría.
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
-      return estudiosConAvisoPendiente(new Date().toISOString());
+      const r = await estudiosConAvisoPendiente(new Date().toISOString());
+      const dia = hoyEnEstudio(new Date(r.nowISO));
+      return { nowISO: r.nowISO, studios: r.studios.filter(s => !estaProtegido(s.id, dia)) };
     });
     await enviarFanOutEnLotes(step, 'fan-out-confirmacion-ask', EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
     return { estudios: studios.length, ejecutadoEn: nowISO };
@@ -160,8 +171,10 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
 
 export const procesarConfirmacionAskEstudio = inngest.createFunction(
   { id: 'confirmacion-riesgo-ask-estudio', triggers: [{ event: EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO }], concurrency: { limit: CONCURRENCIA_ASK }, retries: 3 },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+    if (retirado(ctx, studioId)) return { retirado: 1 };
     return pedirConfirmacionesDeEstudio(step as unknown as Paso, studioId, nowISO);
   },
 );
@@ -372,7 +385,16 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
       await step.sendEvent('despertar-cola', ticks(1));
       return r;
     }
-    if (modo === 'drenar') await step.sendEvent('despertar-cola', ticks(1));
+    if (hayProtegidos()) {
+      await step.run('encolar-protegidos', async () => {
+        const nowISO = new Date().toISOString();
+        const dia = hoyEnEstudio(new Date(nowISO));
+        const ids = (await estudiosQuePidenConfirmacion()).filter(id => estaProtegido(id, dia) && !estaRetenido(id));
+        return encolar(COLA_CONFIRMACION_CORTE, ids.map(id => ({ id })), nowISO);
+      });
+    }
+    if (modo === 'drenar' || hayProtegidos()) await step.sendEvent('despertar-cola', ticks(1));
+    // El barrido conjunto de Inngest no toca a los protegidos.
     return recordarYCortar(step as unknown as Paso);
   },
 );
@@ -402,7 +424,9 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
     const { nowISO, studioIds, paraRecordar, pendientes } = await step.run('lecturas', async () => {
       const nowISO = new Date().toISOString();
       const now = new Date(nowISO);
-      const studioIds = await estudiosQuePidenConfirmacion(soloEstudio);
+      // Sin estudio es el barrido conjunto de Inngest: los protegidos van por la cola.
+      const studioIds = (await estudiosQuePidenConfirmacion(soloEstudio))
+        .filter(id => soloEstudio !== undefined || !estaProtegido(id, hoyEnEstudio(new Date(nowISO))));
       if (studioIds.length === 0) return { nowISO, studioIds, paraRecordar: [] as FilaCorte[], pendientes: [] as FilaCorte[] };
       return {
         nowISO, studioIds,

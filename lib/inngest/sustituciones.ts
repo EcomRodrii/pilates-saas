@@ -16,7 +16,7 @@
 // es la red de seguridad final contra el doble-booking.
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { modoColaSustituciones, type Manejador } from '@/lib/cola/cola';
-import { COLA_SUSTITUCION, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { COLA_SUSTITUCION, encolarYDespertar, retirado, porCola } from '@/lib/cola/producir';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
@@ -40,10 +40,19 @@ export const escalarSustitucion = inngest.createFunction(
     concurrency: { limit: 5 },
     retries: 3,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { sustitucionId, studioId, instructorId } = event.data as {
       sustitucionId: string; studioId: string; instructorId: string; idx?: number;
     };
+    if (retirado(ctx, studioId)) {
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(getSupabaseAdmin(), COLA_SUSTITUCION,
+          [{ clave: `${sustitucionId}:${instructorId}`, carga: { sustitucionId, studioId, instructorId } }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
 
     // ── Plan: vigencia + modo + ventanas (memoizado; las sleeps quedan estables) ──
     const plan = await step.run('plan', async () => {
@@ -142,13 +151,13 @@ export const escalarSustitucion = inngest.createFunction(
   },
 );
 
-type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown> };
+type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown> };
 type Candidata = { sustitucionId: string; studioId: string; instructorId: string; idx?: number };
 
 export const manejadorSustituciones: Manejador = {
   concurrencia: 5, intentos: 4,
   ejecutar: (carga, paso) => (escalarSustitucion as unknown as Ejecutable).fn({
-    event: { data: carga },
+    event: { data: carga }, enCola: true,
     step: {
       ...paso,
       // La siguiente candidata no sale hacia Inngest: es otra tarea de la cola.

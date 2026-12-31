@@ -4,7 +4,7 @@ import { secretoValido } from '@/lib/salud/secreto';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { inngest } from '@/lib/inngest/client';
 import { errorInterno } from '@/lib/errores-servidor';
-import { colaApagada, modoColaImpagos, ticks } from '@/lib/cola/cola';
+import { hayProtegidos, colaApagada, modoColaImpagos, ticks } from '@/lib/cola/cola';
 import { encolarAutomatizacionesDelDia } from '@/lib/inngest/automatizaciones';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { encolarImpagosDelDia } from '@/lib/inngest/dunning';
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       if (solo !== 'despertar') {
         const ahora = new Date();
         // Impagos, solo pasada su hora de siempre (08:30 UTC). El fallo de uno no deja al otro sin encolar.
-        const impagos = modoColaImpagos() === 'on' && ahora.getUTCHours() * 60 + ahora.getUTCMinutes() >= 8 * 60 + 30
+        const impagos = (modoColaImpagos() === 'on' || hayProtegidos()) && ahora.getUTCHours() * 60 + ahora.getUTCMinutes() >= 8 * 60 + 30
           ? encolarImpagosDelDia(ahora.toISOString()) : Promise.resolve(0);
         const [automatizaciones, cobros] = await Promise.allSettled([encolarAutomatizacionesDelDia(ahora), impagos]);
         if (automatizaciones.status === 'rejected') throw automatizaciones.reason;

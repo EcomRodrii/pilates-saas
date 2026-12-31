@@ -6,6 +6,7 @@
 // progresión del ciclo (contar intento, reprogramar o marcar FALLIDO, notificar)
 // se delegan en cobrarReciboOffSession + registrarFalloCobro, que también usa el
 // webhook para las devoluciones SEPA — así tarjeta y SEPA siguen el mismo flujo.
+import { retirado } from '@/lib/cola/producir';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
@@ -23,13 +24,13 @@ import {
   desprogramarReciboDePenalizacion, leerPenalizacionDelRecibo, seguirPenalizacionAlRecibo,
 } from '@/lib/billing/penalizacion-recibo-server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { enColaElEstudio, modoColaImpagos, ticks, type Manejador } from '@/lib/cola/cola';
+import { vaPorCola, modoColaImpagos, ticks, type Manejador } from '@/lib/cola/cola';
 import { encolarDia } from '@/lib/cola/supabase';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { hoyEnEstudio } from '@/lib/utils';
 
 export const COLA_IMPAGOS = 'impagos-estudio';
-type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown> };
+type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown> };
 const CONCURRENCIA_IMPAGOS = 3;
 
 // Solo estudios con Stripe conectado: sin cuenta conectada no hay cobro posible.
@@ -59,7 +60,7 @@ export async function encolarImpagosDelDia(nowISO: string): Promise<number> {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
   const dia = hoyEnEstudio(new Date(nowISO));
-  const ids = (await estudiosQueCobran(admin)).map(s => s.id).filter(id => enColaElEstudio(id, dia));
+  const ids = (await estudiosQueCobran(admin)).map(s => s.id).filter(id => vaPorCola(modoColaImpagos(), id, dia));
   let fallidos = 0;
   for (const id of ids) {
     try {
@@ -101,9 +102,8 @@ export const dunningDispatcher = inngest.createFunction(
       if (!admin) throw new Error('Service role no configurada');
       const todos = await estudiosQueCobran(admin);
       // Los que van por la cola no salen de este paso: de ellos, solo cuántos.
-      if (modoColaImpagos() !== 'on') return { nowISO, studios: todos };
       const dia = hoyEnEstudio(new Date(nowISO));
-      const studios = todos.filter(s => !enColaElEstudio(s.id, dia));
+      const studios = todos.filter(s => !vaPorCola(modoColaImpagos(), s.id, dia));
       return { nowISO, studios, enCola: todos.length - studios.length };
     });
 
@@ -144,8 +144,11 @@ export const procesarDunningEstudio = inngest.createFunction(
     concurrency: { limit: CONCURRENCIA_IMPAGOS }, // conservador dentro del máximo (5) del plan free
     retries: 3,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, nowISO, enCola } = event.data as { studioId: string; nowISO: string; enCola?: boolean };
+    // Lo de mañana lo hace la tarea del día en la cola.
+    if (retirado(ctx, studioId)) return { retirado: 1 };
 
     // Pagos que esperan a que ella los confirme (3DS): se cierran los pagados sin webhook y
     // se aplica el impago a los que vencieron la gracia.
@@ -492,6 +495,6 @@ export const manejadorImpagos: Manejador = {
     if (error) throw new Error(error.message);
     if (!data || data.suspendido_en) return { omitido: 1 };
     // El mismo cuerpo que ejecuta Inngest, con la cola guardando cada paso.
-    return (procesarDunningEstudio as unknown as Ejecutable).fn({ event: { data: { studioId, nowISO, enCola: true } }, step: paso });
+    return (procesarDunningEstudio as unknown as Ejecutable).fn({ event: { data: { studioId, nowISO, enCola: true } }, step: paso, enCola: true });
   },
 };

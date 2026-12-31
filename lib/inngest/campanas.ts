@@ -1,4 +1,8 @@
 import { inngest, EVENTS } from './client';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { envioDeCampanasEnPausa } from '@/lib/marketing/campanas-pausadas';
+import { encolarYDespertar, retirado } from '@/lib/cola/producir';
+import { NonRetriableError } from 'inngest';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -31,7 +35,7 @@ import type { Manejador } from '@/lib/cola/cola';
 
 export const COLA_CAMPANAS = 'campanas-enviar';
 type Ejecutable = {
-  fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown>;
+  fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown>;
   opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
 };
 
@@ -106,8 +110,20 @@ export const procesarEnvioCampana = inngest.createFunction(
       }
     },
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { campanaId, studioId } = event.data as { campanaId: string; studioId: string };
+
+    // Lo que seguía en Inngest de un estudio protegido pasa a la cola (la reserva por destinataria impide repetir).
+    if (retirado(ctx, studioId)) {
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(getSupabaseAdmin(), COLA_CAMPANAS, [{ clave: campanaId, carga: { campanaId, studioId } }]);
+        return null;
+      });
+      return { campanaId, traspasada: 1 };
+    }
+    // En pausa (la ruta ya no deja enviar): lo que corría en Inngest para aquí y, si es de correo, vuelve a BORRADOR.
+    if (!(ctx as { enCola?: boolean }).enCola && envioDeCampanasEnPausa(studioId)) throw new NonRetriableError('campanas_en_pausa');
     // Determinismo entre reintentos (mismo patrón que automatizacionesDispatcher):
     // usada por resolverDestinatariasCampana (BONO_CADUCA_PRONTO/CUMPLE_ESTE_MES),
     // si se calculara fuera de un step.run un replay tras un fallo a mitad
@@ -413,6 +429,6 @@ export const procesarEnvioCampana = inngest.createFunction(
 export const manejadorCampanas: Manejador = {
   concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
   // El mismo cuerpo (y la misma salida de fallo) que ejecuta Inngest.
-  ejecutar: (carga, paso) => (procesarEnvioCampana as unknown as Ejecutable).fn({ event: { data: carga }, step: paso }),
+  ejecutar: (carga, paso) => (procesarEnvioCampana as unknown as Ejecutable).fn({ event: { data: carga }, step: paso, enCola: true }),
   alMorir: async carga => (procesarEnvioCampana as unknown as Ejecutable).opts.onFailure?.({ event: { data: carga } }),
 };

@@ -1,0 +1,151 @@
+// Retención por estudio: protegido = siempre cola; retenido = guardado y sin ejecutar. PostgREST es un doble.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Almacen, Trabajo } from '../cola/cola.ts';
+
+process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://base.falsa';
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon-ficticia';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'servicio-ficticio';
+delete process.env.STRIPE_SECRET_KEY;
+delete process.env.RESEND_API_KEY;
+
+const peticiones: { metodo: string; ruta: string; cuerpo: string }[] = [];
+let fallaRpc = false;
+let recomendacion: (() => Response) | null = null;
+globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) => {
+  const req = new Request(entrada as never, init);
+  const url = new URL(req.url);
+  assert.equal(url.host, 'base.falsa', 'sin llamadas fuera del doble');
+  const p = { metodo: req.method, ruta: url.pathname.replace('/rest/v1/', ''), cuerpo: await req.text() };
+  peticiones.push(p);
+  if (recomendacion && p.ruta === 'recomendaciones') return recomendacion();
+  if (fallaRpc && p.ruta.startsWith('rpc/')) return Response.json({ message: 'base caída' }, { status: 500 });
+  return Response.json(p.ruta.startsWith('rpc/') ? true : []);
+}) as typeof fetch;
+
+const { inngest } = await import('./client.ts');
+const enviados: unknown[] = [];
+(inngest as unknown as { send: (e: unknown) => Promise<unknown> }).send = async e => { enviados.push(e); return { ids: [] }; };
+
+const { colaApagada, drenar, estaProtegido, vaPorCola } = await import('../cola/cola.ts');
+const { porCola } = await import('../cola/producir.ts');
+const { retenida } = await import('./cola-tick.ts');
+const { emitirSustitucionContactada, escalarSustitucion } = await import('./sustituciones.ts');
+const { procesarEnvioCampana } = await import('./campanas.ts');
+const { procesarDunningEstudio } = await import('./dunning.ts');
+const { procesarEstudioAutomatizaciones } = await import('./automatizaciones.ts');
+const { procesarValoracionesEstudio } = await import('./valoraciones.ts');
+const { procesarConfirmacionAskEstudio } = await import('./confirmacion-riesgo.ts');
+const { medirOutcomeFn } = await import('./decision.ts');
+const { hoyEnEstudio } = await import('../utils.ts');
+
+type Fn = { fn: (c: unknown) => Promise<unknown> };
+const fn = (f: unknown) => (f as Fn).fn;
+const dia = hoyEnEstudio(new Date());
+const limpiar = () => {
+  for (const v of ['COLA_PROTEGIDOS', 'COLA_RETENIDOS', 'COLA_CAMPANAS', 'COLA_SUSTITUCIONES', 'CAMPANAS_PAUSADAS_ESTUDIOS']) delete process.env[v];
+  peticiones.length = 0; enviados.length = 0; fallaRpc = false;
+};
+const step = () => ({ run: async (_id: string, f: () => Promise<unknown>) => f(), sleep: async () => {}, sendEvent: async () => {} });
+const rpcs = (nombre: string) => peticiones.filter(p => p.ruta === `rpc/${nombre}`).map(p => JSON.parse(p.cuerpo) as Record<string, unknown>);
+
+test('protegido: va por la cola aunque el modo sea drenar, apagado o no esté en COLA_ESTUDIOS', () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  for (const modo of ['off', 'drenar', 'on'] as const) assert.ok(porCola(modo, 'est-1'), modo);
+  assert.ok(!porCola('on', 'est-otro'));
+  assert.ok(!estaProtegido('est-1', '2000-01-01'), 'antes de su fecha no');
+  assert.ok(!colaApagada());
+  process.env.COLA_PROTEGIDOS = '';
+  process.env.COLA_RETENIDOS = 'est-1';
+  assert.ok(vaPorCola('off', 'est-1', dia), 'retenido incluye protegido');
+  limpiar();
+  assert.ok(colaApagada() && !porCola('drenar', 'est-1'), 'sin variables, como antes');
+});
+
+test('protegido en drenar: avisar a una sustituta no manda sus datos a Inngest', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  process.env.COLA_SUSTITUCIONES = 'drenar';
+  await emitirSustitucionContactada({ sustitucionId: 's', studioId: 'est-1', instructorId: 'i' });
+  assert.equal(rpcs('cola_encolar').length, 1);
+  assert.deepEqual(enviados, [[{ name: 'cola/tick', data: {} }]]);
+});
+
+test('lo que seguía en Inngest de un protegido se aparta sin leer ni enviar; campañas y sustituciones pasan a la cola', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const data = { studioId: 'est-1', campanaId: 'c-1', sustitucionId: 's-1', instructorId: 'i-1', nowISO: new Date().toISOString() };
+  for (const f of [procesarDunningEstudio, procesarEstudioAutomatizaciones, procesarValoracionesEstudio, procesarConfirmacionAskEstudio]) {
+    assert.deepEqual(await fn(f)({ event: { data }, step: step() }), { retirado: 1 });
+  }
+  assert.equal(peticiones.length, 0);
+  await fn(procesarEnvioCampana)({ event: { data }, step: step() });
+  await fn(escalarSustitucion)({ event: { data }, step: step() });
+  assert.deepEqual(rpcs('cola_encolar').map(r => r.p_clave), ['c-1', 's-1:i-1']);
+  assert.ok(peticiones.every(p => p.ruta.startsWith('rpc/')), 'ni una lectura de fichas');
+  limpiar();
+});
+
+test('si la cola no responde al traspasar, falla (Inngest reintenta) y al reintentar queda una sola tarea', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const ctx = { event: { data: { studioId: 'est-1', campanaId: 'c-1' } }, step: step() };
+  fallaRpc = true;
+  await assert.rejects(fn(procesarEnvioCampana)(ctx));
+  assert.equal(enviados.length, 0);
+  fallaRpc = false;
+  peticiones.length = 0;
+  await fn(procesarEnvioCampana)(ctx);
+  // La clave es la campaña: la base no admite dos vivas.
+  assert.deepEqual(rpcs('cola_encolar').map(r => [r.p_tipo, r.p_clave]), [['campanas-enviar', 'c-1']]);
+  limpiar();
+});
+
+test('una medición de un protegido que despierta en Inngest se retira; sin poder leer la recomendación, falla', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const ctx = { event: { data: { recomendacionId: 'r' } }, step: { ...step(), sleepUntil: async () => {} } };
+  // `maybeSingle` de postgrest-js: una fila llega como lista de un elemento.
+  recomendacion = () => Response.json([{ id: 'r', studio_id: 'est-1' }]);
+  assert.deepEqual(await fn(medirOutcomeFn)(ctx), { retirado: 1 });
+  recomendacion = () => Response.json({ message: 'base caída' }, { status: 400 });
+  await assert.rejects(fn(medirOutcomeFn)(ctx));
+  recomendacion = null;
+  limpiar();
+});
+
+test('pausa de campañas sin protección: lo que corría en Inngest no envía', async () => {
+  limpiar();
+  process.env.CAMPANAS_PAUSADAS_ESTUDIOS = 'est-1';
+  await assert.rejects(fn(procesarEnvioCampana)({ event: { data: { studioId: 'est-1', campanaId: 'c-1' } }, step: step() }), /campanas_en_pausa/);
+  assert.equal(peticiones.length, 0);
+  limpiar();
+});
+
+test('retenida: se devuelve sin gastar intento y sin ejecutar; al liberar se ejecuta una vez', async () => {
+  limpiar();
+  process.env.COLA_RETENIDOS = 'est-1';
+  const soltadas: unknown[] = [];
+  let ejecutadas = 0;
+  let quedan = 1;
+  const almacen = {
+    reclamar: async () => quedan-- > 0 ? { id: 't', tipo: 'campanas-enviar', carga: { studioId: 'est-1' }, pasos: {}, intentos: 9, ficha: 'f' } as unknown as Trabajo : null,
+    soltar: async (_i: string, _f: string, o: unknown) => { soltadas.push(o); return true; },
+    completar: async () => true, guardarPaso: async () => true, proximoEnS: async () => 900, encolar: async () => true,
+  } as unknown as Almacen;
+  const manejadores = { 'campanas-enviar': { concurrencia: 1, intentos: 2, ejecutar: async () => { ejecutadas++; } } };
+  const r = await drenar(almacen, manejadores, { retener: retenida });
+  assert.deepEqual([ejecutadas, r.reclamados, r.aplazados, r.muertos], [0, 0, 1, 0]);
+  assert.deepEqual(soltadas, [{ esperaS: 900, gastaIntento: false, muerto: false, codigo: null }]);
+  limpiar();
+  process.env.CAMPANAS_PAUSADAS_ESTUDIOS = 'est-1';
+  assert.ok(retenida({ tipo: 'campanas-enviar', carga: { studioId: 'est-1' } } as unknown as Trabajo), 'pausa: también lo encolado');
+  assert.ok(!retenida({ tipo: 'impagos-estudio', carga: { studioId: 'est-1' } } as unknown as Trabajo));
+  limpiar();
+  quedan = 1;
+  soltadas.length = 0;
+  const almacenLibre = { ...almacen, reclamar: async () => quedan-- > 0 ? { id: 't', tipo: 'campanas-enviar', carga: { studioId: 'est-1' }, pasos: {}, intentos: 1, ficha: 'f' } as unknown as Trabajo : null } as Almacen;
+  await drenar(almacenLibre, manejadores, { retener: retenida });
+  assert.equal(ejecutadas, 1);
+});
