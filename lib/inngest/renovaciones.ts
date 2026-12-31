@@ -29,7 +29,54 @@ import { decidirRenovacion, idReciboAlineacion, type ReciboAlineacionExistente }
 import { ejecutarDecisionAlineacion } from '@/lib/billing/alineacion-dia1-cron';
 import { aplicarRenovacionServidor } from '@/lib/billing/renovacion-server';
 import { hoyEnEstudio } from '@/lib/utils';
+import { estaProtegido, hayProtegidos } from '@/lib/cola/cola';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
+
+const esProtegido = (studioId: string) => estaProtegido(studioId, hoyEnEstudio(new Date()));
+
+/** Estudios con alguna cuota vencida o algún recibo de renovación por adoptar. */
+async function estudiosConRenovaciones(nowISO: string): Promise<{ id: string }[]> {
+  const hoy = nowISO.slice(0, 10);
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('Service role no configurada');
+  // TODOS los estudios, tengan o no Stripe: el recibo debe existir también
+  // para cobro manual — el dunning ya filtra por Stripe conectado al cobrar.
+  // `suspendido_en`: un estudio suspendido no debe seguir generando
+  // recibos de renovación en su nombre.
+  const activos = await idsEstudios(admin);
+
+  // Solo abre evento para los estudios con algo que hacer: alguna cuota ACTIVA
+  // ya vencida (lo que mira `generarRecibosRenovacion`, sin filtrar aún por
+  // plan MENSUAL) o algún recibo de renovación por adoptar (lo que mira
+  // `adoptarRecibosCliente`, sin el filtro de método de cobro ni de baja).
+  // Ambas consultas son MÁS amplias que las del worker, nunca más estrechas:
+  // un estudio con trabajo no se queda fuera. Uno sin nada gastaba cada día
+  // un run y sus steps para no tocar ninguna fila.
+  const [vencidas, porAdoptar] = await Promise.all([
+    fetchAllRows<{ studio_id: string }>('(global)', 'suscripciones',
+      (from, to) => admin.from('suscripciones').select('studio_id')
+        .eq('estado', 'ACTIVA')
+        .not('fecha_fin', 'is', null)
+        .lt('fecha_fin', hoy)
+        // Orden estable: paginar sin ORDER BY puede saltarse filas pasadas las 1.000.
+        .order('id')
+        .range(from, to)),
+    fetchAllRows<{ studio_id: string }>('(global)', 'recibos',
+      (from, to) => admin.from('recibos').select('studio_id')
+        .eq('estado', 'PENDIENTE')
+        .is('proximo_reintento', null)
+        .not('suscripcion_id', 'is', null)
+        .eq('es_renovacion', true)
+        .is('confirmacion_pendiente_desde', null)
+        .is('checkout_session_id', null)
+        .order('id')
+        .range(from, to)),
+  ]);
+  if (vencidas.error) throw new Error(vencidas.error.message);
+  if (porAdoptar.error) throw new Error(porAdoptar.error.message);
+  const conTrabajo = new Set([...vencidas.data, ...porAdoptar.data].map(r => r.studio_id));
+  return activos.filter(s => conTrabajo.has(s.id));
+}
 
 export const renovacionesDispatcher = inngest.createFunction(
   { id: 'renovaciones-dispatcher', triggers: [{ cron: '0 8 * * *' }] },
@@ -41,51 +88,32 @@ export const renovacionesDispatcher = inngest.createFunction(
     // array guardado y el fan-out fallaría para todos los estudios.
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
       const nowISO = new Date().toISOString();
-      const hoy = nowISO.slice(0, 10);
-      const admin = getSupabaseAdmin();
-      if (!admin) throw new Error('Service role no configurada');
-      // TODOS los estudios, tengan o no Stripe: el recibo debe existir también
-      // para cobro manual — el dunning ya filtra por Stripe conectado al cobrar.
-      // `suspendido_en`: un estudio suspendido no debe seguir generando
-      // recibos de renovación en su nombre.
-      const activos = await idsEstudios(admin);
-
-      // Solo abre evento para los estudios con algo que hacer: alguna cuota ACTIVA
-      // ya vencida (lo que mira `generarRecibosRenovacion`, sin filtrar aún por
-      // plan MENSUAL) o algún recibo de renovación por adoptar (lo que mira
-      // `adoptarRecibosCliente`, sin el filtro de método de cobro ni de baja).
-      // Ambas consultas son MÁS amplias que las del worker, nunca más estrechas:
-      // un estudio con trabajo no se queda fuera. Uno sin nada gastaba cada día
-      // un run y sus steps para no tocar ninguna fila.
-      const [vencidas, porAdoptar] = await Promise.all([
-        fetchAllRows<{ studio_id: string }>('(global)', 'suscripciones',
-          (from, to) => admin.from('suscripciones').select('studio_id')
-            .eq('estado', 'ACTIVA')
-            .not('fecha_fin', 'is', null)
-            .lt('fecha_fin', hoy)
-            // Orden estable: paginar sin ORDER BY puede saltarse filas pasadas las 1.000.
-            .order('id')
-            .range(from, to)),
-        fetchAllRows<{ studio_id: string }>('(global)', 'recibos',
-          (from, to) => admin.from('recibos').select('studio_id')
-            .eq('estado', 'PENDIENTE')
-            .is('proximo_reintento', null)
-            .not('suscripcion_id', 'is', null)
-            .eq('es_renovacion', true)
-            .is('confirmacion_pendiente_desde', null)
-            .is('checkout_session_id', null)
-            .order('id')
-            .range(from, to)),
-      ]);
-      if (vencidas.error) throw new Error(vencidas.error.message);
-      if (porAdoptar.error) throw new Error(porAdoptar.error.message);
-      const conTrabajo = new Set([...vencidas.data, ...porAdoptar.data].map(r => r.studio_id));
-      return { nowISO, studios: activos.filter(s => conTrabajo.has(s.id)) };
+      // Los protegidos no salen de este paso: se renuevan en el suyo, aquí abajo.
+      return { nowISO, studios: (await estudiosConRenovaciones(nowISO)).filter(s => !esProtegido(s.id)) };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-renovaciones', EVENTS.RENOVACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    await enviarFanOutEnLotes(step, 'fan-out-renovaciones', EVENTS.RENOVACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), s => !esProtegido(s.id));
 
-    return { estudios: studios.length, ejecutadoEn: nowISO };
+    // Los protegidos se renuevan aquí dentro y de Inngest solo se sabe cuántos. Nunca se retienen: es cobro.
+    const protegidos = hayProtegidos()
+      ? await step.run('renovar-protegidos', async () => {
+        const ahora = new Date().toISOString();
+        const suyos = (await estudiosConRenovaciones(ahora)).filter(s => esProtegido(s.id));
+        // El fallo de uno no deja a los demás sin renovar; se relanza al final para que el paso reintente.
+        let fallo: unknown = null;
+        for (const s of suyos) {
+          try {
+            await renovarEstudio(s.id, ahora);
+          } catch (e) {
+            fallo ??= e;
+          }
+        }
+        if (fallo) throw fallo;
+        return suyos.length;
+      })
+      : 0;
+
+    return { estudios: studios.filter(s => !esProtegido(s.id)).length + protegidos, ejecutadoEn: nowISO };
   },
 );
 
@@ -562,11 +590,17 @@ export const procesarRenovacionesEstudio = inngest.createFunction(
     // un Set devuelto por step.run se serializaría a `{}` en el replay (mismo
     // gotcha que documenta lib/inngest/decision.ts para los Map).
     return step.run('renovar', async () => {
-      const conMetodoCobro = new Set(await sociosConMetodoCobro(studioId));
-      const adoptados = await adoptarRecibosCliente(studioId, nowISO, conMetodoCobro);
-      const { creados: generados, extendidas } = await generarRecibosRenovacion(studioId, nowISO, conMetodoCobro);
-      const avisados = await avisarSubidaPrecioRenovacion(studioId, nowISO);
-      return { studioId, adoptados, generados, extendidas, avisados };
+      const cuenta = await renovarEstudio(studioId, nowISO);
+      // Un aviso de antes de protegerlo se atiende igual, sin devolver a quién.
+      return esProtegido(studioId) ? cuenta : { studioId, ...cuenta };
     });
   },
 );
+
+async function renovarEstudio(studioId: string, nowISO: string) {
+  const conMetodoCobro = new Set(await sociosConMetodoCobro(studioId));
+  const adoptados = await adoptarRecibosCliente(studioId, nowISO, conMetodoCobro);
+  const { creados: generados, extendidas } = await generarRecibosRenovacion(studioId, nowISO, conMetodoCobro);
+  const avisados = await avisarSubidaPrecioRenovacion(studioId, nowISO);
+  return { adoptados, generados, extendidas, avisados };
+}

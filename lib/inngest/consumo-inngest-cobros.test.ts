@@ -62,7 +62,9 @@ test('renovaciones-estudio: un solo step', () => {
 });
 
 test('renovaciones-dispatcher: solo abre evento a estudios con cuotas vencidas o recibos por adoptar', () => {
-  const cuerpo = funcion(leer('lib/inngest/renovaciones.ts'), 'renovaciones-dispatcher');
+  const fuente = leer('lib/inngest/renovaciones.ts');
+  assert.match(funcion(fuente, 'renovaciones-dispatcher'), /estudiosConRenovaciones\(/);
+  const cuerpo = fuente.slice(fuente.indexOf('async function estudiosConRenovaciones'), fuente.indexOf('export const renovacionesDispatcher'));
   // Las dos condiciones del worker, sin estrecharlas: si una de estas se pierde,
   // un estudio con trabajo se quedaría sin renovar.
   assert.match(cuerpo, /from\('suscripciones'\)[\s\S]*?\.eq\('estado', 'ACTIVA'\)[\s\S]*?\.lt\('fecha_fin', hoy\)/);
