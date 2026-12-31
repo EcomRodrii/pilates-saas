@@ -576,7 +576,10 @@ test('aprobar solo ejecuta lo que el botón dijo —y en un cobro, los recibos q
   assert.ok(comprobacion < transicion, 'se comprueba antes de aprobar');
   assert.ok(src.indexOf('canalesDeSocias(sesion.studioId, [recomendacion])') < comprobacion);
   // El ejecutor recibe lo comprobado, no lo que haya en la fila cuando le toque.
-  assert.match(src, /try \{\s*await inngest\.send\(\{\s*name: EVENTS\.DECISION_APPROVED,\s*data: \{ recomendacionId: id, efecto, \.\.\.\(reciboIds \? \{ reciboIds \} : \{\}\) \},/);
+  // Los dos caminos (cola interna e Inngest) llevan lo mismo, y los dos dentro del try que deshace la aprobación.
+  assert.match(src, /try \{\s*const data = \{ recomendacionId: id, efecto, \.\.\.\(reciboIds \? \{ reciboIds \} : \{\}\) \};/);
+  assert.match(src, /carga: \{ studioId: sesion\.studioId, \.\.\.data \}/);
+  assert.match(src, /await inngest\.send\(\{ name: EVENTS\.DECISION_APPROVED, data \}\);/);
   assert.match(src, /dbTransicionarRecomendacion\(id, sesion\.studioId, 'APROBADA', 'PENDIENTE', \{ resueltoPor: null, resueltoEn: null \}\)/);
   // Y la pantalla lo manda.
   assert.match(leer('components/decision/use-decisiones.ts'),

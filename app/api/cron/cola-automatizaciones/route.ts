@@ -4,7 +4,7 @@ import { secretoValido } from '@/lib/salud/secreto';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { inngest } from '@/lib/inngest/client';
 import { errorInterno } from '@/lib/errores-servidor';
-import { modoColaAutomatizaciones, modoColaCampanas, modoColaImpagos, ticks } from '@/lib/cola/cola';
+import { colaApagada, modoColaImpagos, ticks } from '@/lib/cola/cola';
 import { encolarAutomatizacionesDelDia } from '@/lib/inngest/automatizaciones';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { encolarImpagosDelDia } from '@/lib/inngest/dunning';
@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
   const secret = process.env.SUPABASE_CRON_SECRET;
   if (!secret) return NextResponse.json({ error: 'SUPABASE_CRON_SECRET no configurado' }, { status: 503 });
   if (!secretoValido(req.headers.get('authorization'), secret)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  // También despierta impagos y campañas, que no tienen cron propio.
-  if ([modoColaAutomatizaciones(), modoColaImpagos(), modoColaCampanas()].every(m => m === 'off')) return NextResponse.json({ modo: 'off' });
+  // También despierta los demás flujos de la cola, que no tienen cron propio.
+  if (colaApagada()) return NextResponse.json({ modo: 'off' });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });

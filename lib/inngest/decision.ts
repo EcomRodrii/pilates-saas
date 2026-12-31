@@ -1,6 +1,12 @@
 // Pipeline Inngest del Decision OS (DECISION-OS-ARQUITECTURA.md §6). Clona el
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyEnEstudio } from '@/lib/utils';
+import { enColaElEstudio, modoColaSugerencias, ticks, type Manejador } from '@/lib/cola/cola';
+import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, porCola } from '@/lib/cola/producir';
+import { almacenSupabase, encolarDia } from '@/lib/cola/supabase';
+import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
 import { randomUUID } from 'node:crypto';
@@ -86,6 +92,106 @@ async function nombrePropietarioDe(studioId: string): Promise<{ nombrePropietari
 // perder señales reales. Desplazado del de automatizaciones (07:00) para no
 // competir por la concurrency del plan free.
 // ═══════════════════════════════════════════════════════════════════════════
+/** Estudios con plan y sin el análisis desactivado. */
+async function estudiosAAnalizar(): Promise<{ id: string }[]> {
+  // `suspendido_en`: un estudio suspendido no debe seguir generando/
+  // ejecutando decisiones autónomas.
+  // Paginado (`fetchAllRows`), no un select suelto: PostgREST corta a 1.000
+  // filas en silencio y pasado el estudio 1.001 los de fuera del corte
+  // dejarían de recibir análisis, sin ningún error que lo delatara.
+  const { data, error } = await fetchAllRows<{ id: string; nombre: string; plan: string; subscription_status: string | null; regimen_addons: boolean | null; addons: string[] | null }>(
+    '(global)', 'studios',
+    (from, to) => requireSupabaseAdmin().from('studios')
+      .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
+  const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
+  // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
+  // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
+  // estudio gratis sin ninguna alumna activa medida (un alta abandonada) no
+  // tiene nada que analizar y no se analiza.
+  const gratisIds = conPlanTodos.filter(s => s.subscription_status === 'gratis').map(s => s.id);
+  let gratisConAlumnas = new Set<string>();
+  if (gratisIds.length > 0) {
+    const { data: usos } = await requireSupabaseAdmin()
+      .from('uso_plan_gratis').select('studio_id, alumnas_activas').in('studio_id', gratisIds).gt('alumnas_activas', 0);
+    gratisConAlumnas = new Set((usos ?? []).map(u => u.studio_id as string));
+  }
+  const conPlan = conPlanTodos.filter(s => s.subscription_status !== 'gratis' || gratisConAlumnas.has(s.id));
+  if (conPlan.length === 0) return [];
+
+  // El flag DECISIONES es un KILL-SWITCH, no un opt-in. Antes el cron exigía
+  // flag `activo=true`, pero NADA lo activa nunca (dbSetFeatureFlag no tiene
+  // callers) → la lista salía vacía y el análisis diario NO corría para NINGÚN
+  // estudio; solo se poblaba con "Analizar ahora" manual. Ahora se analizan
+  // todos los estudios con el plan, salvo los explícitamente DESACTIVADOS con
+  // un flag activo=false. Coherente con GET /api/decisiones y /analizar, que
+  // solo gatean por plan.
+  const ids = conPlan.map(s => s.id);
+  const { data: flags } = await requireSupabaseAdmin()
+    .from('decision_feature_flags').select('studio_id, activo').eq('flag', 'DECISIONES').in('studio_id', ids);
+  const desactivados = new Set((flags ?? []).filter(f => f.activo === false).map(f => f.studio_id as string));
+  return conPlan.filter(s => !desactivados.has(s.id)).map(s => ({ id: s.id }));
+}
+
+/** Lo de cada día de los estudios que van por la cola: analizar, medir lo pendiente y repetir invitaciones sin cerrar. */
+async function encolarSugerenciasDelDia(estudioIds: string[], nowISO: string): Promise<void> {
+  const admin = requireSupabaseAdmin();
+  const dia = hoyEnEstudio(new Date(nowISO));
+  for (const studioId of estudioIds) {
+    await encolarDia(admin, COLA_DECISION_ANALIZAR, `${studioId}@${dia}`, { studioId, disparadoPor: 'CRON', nowISO });
+  }
+}
+
+/**
+ * La salida a FALLIDA de una ejecución muerta, repetida hasta que conste (en Inngest `onFailure` tiene sus propios
+ * reintentos). No vuelve a ejecutar nada: solo actúa sobre una recomendación que sigue APROBADA.
+ */
+async function cerrarEjecucionesMuertas(hoy: string): Promise<void> {
+  const { data, error } = await (requireSupabaseAdmin() as unknown as SupabaseClient).from('cola_tareas').select('carga')
+    .eq('tipo', COLA_DECISION_EJECUTAR).eq('estado', 'muerta')
+    .gte('creada_en', new Date(Date.now() - 7 * MS_DIA).toISOString()).limit(200);
+  if (error) throw new Error('No se han podido leer las ejecuciones muertas');
+  for (const { carga } of (data ?? []) as { carga: { studioId?: string; recomendacionId?: string } }[]) {
+    if (!carga.studioId || !enColaElEstudio(carga.studioId, hoy)) continue;
+    try {
+      await cerrarEjecucionInterrumpida({ data: carga });
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_EJECUTAR } });
+    }
+  }
+}
+
+/** Una vez al día en vez de una función dormida 3–21 días: la tarea mide si la ventana ya pasó y, si no, no hace nada. */
+async function encolarPendientesDeSugerencias(): Promise<number> {
+  const admin = requireSupabaseAdmin();
+  const hoy = hoyEnEstudio(new Date());
+  const almacen = almacenSupabase(admin);
+  await cerrarEjecucionesMuertas(hoy);
+  const { data: medir, error } = await fetchAllRows<{ studio_id: string; recomendacion_id: string }>(
+    '(global)', 'recomendacion_outcomes',
+    (from, to) => admin.from('recomendacion_outcomes').select('studio_id, recomendacion_id')
+      .eq('evento', 'EJECUTADA').is('medido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error('No se han podido leer las mediciones pendientes');
+  const { data: sinCerrar, error: errorInvitaciones } = await admin.from('recomendaciones').select('id, studio_id')
+    .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
+    .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
+  if (errorInvitaciones) throw new Error('No se han podido leer las invitaciones sin cerrar');
+  let n = 0;
+  for (const f of medir) {
+    if (!enColaElEstudio(f.studio_id, hoy)) continue;
+    await almacen.encolar(COLA_DECISION_MEDIR, f.recomendacion_id, { studioId: f.studio_id, recomendacionId: f.recomendacion_id });
+    n++;
+  }
+  for (const f of (sinCerrar ?? []) as { id: string; studio_id: string }[]) {
+    if (!enColaElEstudio(f.studio_id, hoy)) continue;
+    await almacen.encolar(COLA_DECISION_EJECUTAR, f.id, { studioId: f.studio_id, recomendacionId: f.id, efecto: 'ENVIAR_EMAIL' });
+    n++;
+  }
+  return n;
+}
+
 export const decisionDispatcher = inngest.createFunction(
   { id: 'decision-dispatcher', triggers: [{ cron: '30 14 * * *' }] },
   async ({ step }) => {
@@ -94,46 +200,13 @@ export const decisionDispatcher = inngest.createFunction(
     // sale de un step igualmente. Id nuevo a propósito: el step devuelve otra forma
     // ({ nowISO, estudios }), y con el id viejo una ejecución a medias durante un
     // despliegue recuperaría el array guardado y el fan-out fallaría para todos.
-    const { nowISO, estudios } = await step.run('list-estudios-con-hora', async () => {
+    const { nowISO, estudios, enCola } = await step.run('list-estudios-con-hora', async (): Promise<{ nowISO: string; estudios: { id: string }[]; enCola?: number }> => {
       const nowISO = new Date().toISOString();
-      // `suspendido_en`: un estudio suspendido no debe seguir generando/
-      // ejecutando decisiones autónomas.
-      // Paginado (`fetchAllRows`), no un select suelto: PostgREST corta a 1.000
-      // filas en silencio y pasado el estudio 1.001 los de fuera del corte
-      // dejarían de recibir análisis, sin ningún error que lo delatara.
-      const { data, error } = await fetchAllRows<{ id: string; nombre: string; plan: string; subscription_status: string | null; regimen_addons: boolean | null; addons: string[] | null }>(
-        '(global)', 'studios',
-        (from, to) => requireSupabaseAdmin().from('studios')
-          .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
-      );
-      if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
-      const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
-      // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
-      // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
-      // estudio gratis sin ninguna alumna activa medida (un alta abandonada) no
-      // tiene nada que analizar y no se analiza.
-      const gratisIds = conPlanTodos.filter(s => s.subscription_status === 'gratis').map(s => s.id);
-      let gratisConAlumnas = new Set<string>();
-      if (gratisIds.length > 0) {
-        const { data: usos } = await requireSupabaseAdmin()
-          .from('uso_plan_gratis').select('studio_id, alumnas_activas').in('studio_id', gratisIds).gt('alumnas_activas', 0);
-        gratisConAlumnas = new Set((usos ?? []).map(u => u.studio_id as string));
-      }
-      const conPlan = conPlanTodos.filter(s => s.subscription_status !== 'gratis' || gratisConAlumnas.has(s.id));
-      if (conPlan.length === 0) return { nowISO, estudios: [] as { id: string }[] };
-
-      // El flag DECISIONES es un KILL-SWITCH, no un opt-in. Antes el cron exigía
-      // flag `activo=true`, pero NADA lo activa nunca (dbSetFeatureFlag no tiene
-      // callers) → la lista salía vacía y el análisis diario NO corría para NINGÚN
-      // estudio; solo se poblaba con "Analizar ahora" manual. Ahora se analizan
-      // todos los estudios con el plan, salvo los explícitamente DESACTIVADOS con
-      // un flag activo=false. Coherente con GET /api/decisiones y /analizar, que
-      // solo gatean por plan.
-      const ids = conPlan.map(s => s.id);
-      const { data: flags } = await requireSupabaseAdmin()
-        .from('decision_feature_flags').select('studio_id, activo').eq('flag', 'DECISIONES').in('studio_id', ids);
-      const desactivados = new Set((flags ?? []).filter(f => f.activo === false).map(f => f.studio_id as string));
-      return { nowISO, estudios: conPlan.filter(s => !desactivados.has(s.id)).map(s => ({ id: s.id })) };
+      const todos = await estudiosAAnalizar();
+      // Los que van por la cola no salen de este paso: de ellos, solo cuántos.
+      if (modoColaSugerencias() !== 'on') return { nowISO, estudios: todos };
+      const estudios = todos.filter(e => !porCola('on', e.id));
+      return { nowISO, estudios, enCola: todos.length - estudios.length };
     });
 
     await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }));
@@ -142,15 +215,37 @@ export const decisionDispatcher = inngest.createFunction(
     // quedaría APROBADA para siempre. El ejecutor vuelve a comprobarlo todo, y si la
     // clase ya ha pasado la cierra sin enviar nada. Solo ids.
     const sinCerrar = await step.run('invitaciones-sin-cerrar', async () => {
-      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id')
+      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id, studio_id')
         .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
         .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
       if (error) throw new Error('No se han podido leer las invitaciones sin cerrar');
-      return (data ?? []).map(r => r.id as string);
+      return (data ?? []).filter(r => !porCola(modoColaSugerencias(), r.studio_id as string)).map(r => r.id as string);
     });
     if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
 
-    return { estudios: estudios.length, ejecutadoEn: nowISO };
+    // Después de lo de Inngest: si la cola falla, los demás estudios ya están en marcha.
+    if (modoColaSugerencias() !== 'off') {
+      const tareas = await step.run('encolar-sugerencias', async () => {
+        try {
+          let n = 0;
+          if (enCola) {
+            const ids = (await estudiosAAnalizar()).map(e => e.id).filter(id => porCola('on', id));
+            // El reparto cambió a mitad (redespliegue): alguno se quedaría sin análisis. Que se vea.
+            if (ids.length < enCola) throw new Error('cola_no_disponible');
+            await encolarSugerenciasDelDia(ids, nowISO);
+            n += ids.length;
+          }
+          if (modoColaSugerencias() === 'on') n += await encolarPendientesDeSugerencias();
+          return n + await ticksPendientes(requireSupabaseAdmin());
+        } catch (e) {
+          Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_ANALIZAR } });
+          throw new Error('cola_no_disponible');
+        }
+      });
+      if (tareas > 0) await step.sendEvent('despertar-cola', ticks(1));
+    }
+
+    return { estudios: estudios.length + (enCola ?? 0), ejecutadoEn: nowISO };
   }
 );
 
@@ -1256,3 +1351,60 @@ export const medirOutcomeFn = inngest.createFunction(
     return { outcome, senalObservada, impactoReal, confianzaMedicion };
   }
 );
+
+// Por la cola se ejecutan los MISMOS cuerpos (y las mismas salidas de fallo) que en Inngest.
+type Ejecutable = {
+  fn: (c: { event: { data: unknown }; step: unknown; attempt: number }) => Promise<unknown>;
+  opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
+};
+const morir = (f: unknown) => async (carga: Record<string, unknown>) =>
+  (f as Ejecutable).opts.onFailure?.({ event: { data: carga } });
+type Evento = { name: string; data: { recomendacionId: string } };
+
+export const manejadorDecisionAnalizar: Manejador = {
+  concurrencia: 3, intentos: 4, arranqueMaxMs: 30_000,
+  ejecutar: (carga, paso, attempt) => (analizarEstudio as unknown as Ejecutable).fn({
+    event: { data: carga }, attempt,
+    step: {
+      ...paso,
+      // Lo que aprobó el piloto automático: cada una, una tarea de ejecución.
+      sendEvent: (id: string, eventos: Evento[]) => paso.run(id, async () => {
+        const almacen = almacenSupabase(requireSupabaseAdmin());
+        for (const { data } of eventos) {
+          await almacen.encolar(COLA_DECISION_EJECUTAR, data.recomendacionId, { studioId: carga.studioId as string, ...data });
+        }
+        return null;
+      }),
+    },
+  }),
+  alMorir: morir(analizarEstudio),
+};
+
+export const manejadorDecisionEjecutar: Manejador = {
+  concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
+  ejecutar: (carga, paso, attempt) => (ejecutarRecomendacion as unknown as Ejecutable).fn({
+    event: { data: carga }, attempt,
+    // La medición no se programa aquí: la recoge el barrido diario.
+    step: { ...paso, sendEvent: async () => {} },
+  }),
+  // Agotados los intentos, FALLIDA: terminal, no se vuelve a ejecutar sola.
+  alMorir: morir(ejecutarRecomendacion),
+};
+
+class VentanaAbierta extends Error {}
+
+export const manejadorDecisionMedir: Manejador = {
+  concurrencia: 5, intentos: 4,
+  async ejecutar(carga, paso, attempt) {
+    try {
+      return await (medirOutcomeFn as unknown as Ejecutable).fn({
+        event: { data: carga }, attempt,
+        step: { ...paso, sleepUntil: async (_id: string, cuando: Date) => { if (cuando.getTime() > Date.now()) throw new VentanaAbierta(); } },
+      });
+    } catch (e) {
+      // Aún no toca: se cierra la tarea y mañana el barrido la vuelve a crear.
+      if (e instanceof VentanaAbierta) return { pendiente: 1 };
+      throw e;
+    }
+  },
+};

@@ -33,10 +33,25 @@ export function modoColaCampanas(env: Record<string, string | undefined> = proce
   return modoDe(env.COLA_CAMPANAS);
 }
 
+export function modoColaSugerencias(env: Record<string, string | undefined> = process.env): ModoCola {
+  return modoDe(env.COLA_SUGERENCIAS);
+}
+
+export function modoColaSustituciones(env: Record<string, string | undefined> = process.env): ModoCola {
+  return modoDe(env.COLA_SUSTITUCIONES);
+}
+
+/** Con todo apagado no se consulta nada: la tabla puede no existir todavía. */
+export function colaApagada(env: Record<string, string | undefined> = process.env): boolean {
+  return [modoColaValoraciones, modoColaConfirmacion, modoColaAutomatizaciones, modoColaImpagos, modoColaCampanas,
+    modoColaSugerencias, modoColaSustituciones].every(m => m(env) === 'off');
+}
+
 /**
  * Reparto por estudio: `COLA_ESTUDIOS=<id>@AAAA-MM-DD`, separados por comas. La fecha (de Madrid) es el primer
  * día que ese estudio va por la cola: se pone la de MAÑANA para que hoy no corra por las dos vías. Sin
- * fecha o con otra forma, no cuenta; no hay comodín. Lo usan automatizaciones, impagos y campañas.
+ * fecha o con otra forma, no cuenta; no hay comodín. Lo usan automatizaciones, impagos, campañas,
+ * sugerencias y sustituciones.
  */
 export function primerDiaEnCola(studioId: string, env: Record<string, string | undefined> = process.env): string | null {
   for (const entrada of (env.COLA_ESTUDIOS ?? '').split(',')) {
@@ -88,13 +103,13 @@ export interface Manejador {
   intentos: number;
   /** Para pasos largos: pasado este tiempo de invocación, se dejan para la siguiente, que les da los 300 s enteros. */
   arranqueMaxMs?: number;
-  ejecutar(carga: Record<string, unknown>, paso: PasoConEspera): Promise<unknown>;
+  ejecutar(carga: Record<string, unknown>, paso: PasoConEspera, intento: number): Promise<unknown>;
   /** La tarea ha muerto y no se reintentará sola: lo que haya que dejar en un estado con salida. */
   alMorir?(carga: Record<string, unknown>): Promise<unknown>;
 }
 
 /** Para los flujos que esperan a mitad (`step.sleep`): la tarea se suelta y vuelve cuando toca. */
-export type PasoConEspera = Paso & { sleep(id: string, tiempo: `${number}${'s' | 'm'}`): Promise<void> };
+export type PasoConEspera = Paso & { sleep(id: string, tiempo: number | `${number}${'s' | 'm'}`): Promise<void> };
 
 export interface ResumenDrenado {
   reclamados: number; completados: number; reintentos: number;
@@ -163,14 +178,15 @@ export async function drenar(
           return guardado.v as T;
         },
         async sleep(id, tiempo) {
-          const ms = parseInt(tiempo, 10) * (tiempo.endsWith('m') ? 60_000 : 1000);
+          const ms = typeof tiempo === 'number' ? tiempo : parseInt(tiempo, 10) * (tiempo.endsWith('m') ? 60_000 : 1000);
           const hasta = await paso.run(id, async () => ahora() + ms);
           if (hasta > ahora()) throw new Corte('dormir', Math.ceil((hasta - ahora()) / 1000));
         },
       };
 
       try {
-        const res = await m.ejecutar(t.carga, paso) as { porConciliar?: number } | undefined;
+        // `intento` como el `attempt` de Inngest: 0 la primera vez de ese paso.
+        const res = await m.ejecutar(t.carga, paso, t.intentos - 1) as { porConciliar?: number } | undefined;
         if (res?.porConciliar) {
           if (await almacen.soltar(t.id, t.ficha, { esperaS: 0, gastaIntento: false, muerto: true, codigo: 'por_conciliar' })) r.porConciliar++;
           else r.perdidos++;

@@ -1,3 +1,5 @@
+import { modoColaSugerencias } from '@/lib/cola/cola';
+import { porCola } from '@/lib/cola/producir';
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -65,7 +67,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     impactoReal: null, confianzaMedicion: null, // lo rellena medirOutcomeFn al cerrar la ventana
   });
   try {
-    await inngest.send({ name: EVENTS.DECISION_MEASURE, data: { recomendacionId: id } });
+    // Por la cola no se programa nada: el barrido diario recoge la medición pendiente.
+    if (!porCola(modoColaSugerencias(), sesion.studioId)) await inngest.send({ name: EVENTS.DECISION_MEASURE, data: { recomendacionId: id } });
   } catch (e) {
     Sentry.captureException(e instanceof Error ? e : new Error('decisiones gestionada: medición'), {
       level: 'warning', tags: { area: 'decision-os' }, extra: { recomendacionId: id },

@@ -11,6 +11,9 @@ import { manejadoresConfirmacion } from '@/lib/inngest/confirmacion-riesgo';
 import { COLA_AUTOMATIZACIONES, manejadorAutomatizaciones } from '@/lib/inngest/automatizaciones';
 import { COLA_IMPAGOS, manejadorImpagos } from '@/lib/inngest/dunning';
 import { COLA_CAMPANAS, manejadorCampanas } from '@/lib/inngest/campanas';
+import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, COLA_SUSTITUCION } from '@/lib/cola/producir';
+import { manejadorDecisionAnalizar, manejadorDecisionEjecutar, manejadorDecisionMedir } from '@/lib/inngest/decision';
+import { manejadorSustituciones } from '@/lib/inngest/sustituciones';
 
 /**
  * Lo que escribe o cobra a alumnas por su cuenta solo se ejecuta de día: de noche el despertador de campañas no debe
@@ -31,7 +34,9 @@ async function drenarSinFiltrar(): Promise<ResumenDrenado> {
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Service role no configurada');
     const conHorario: Record<string, Manejador> = deDia() ? { [COLA_AUTOMATIZACIONES]: manejadorAutomatizaciones, [COLA_IMPAGOS]: manejadorImpagos } : {};
-    return await drenar(almacenSupabase(admin), { ...conHorario, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones, [COLA_CAMPANAS]: manejadorCampanas }, {
+    // Sustituciones primero: tienen la hora de la clase encima y los demás pueden agotar el presupuesto.
+    return await drenar(almacenSupabase(admin), { [COLA_SUSTITUCION]: manejadorSustituciones, ...conHorario, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones, [COLA_CAMPANAS]: manejadorCampanas,
+      [COLA_DECISION_ANALIZAR]: manejadorDecisionAnalizar, [COLA_DECISION_EJECUTAR]: manejadorDecisionEjecutar, [COLA_DECISION_MEDIR]: manejadorDecisionMedir }, {
       alFallar: (error, t, codigo) => {
         Sentry.captureException(error, { tags: { area: 'cola', tipo: t.tipo, codigo }, extra: { trabajoId: t.id } });
       },
