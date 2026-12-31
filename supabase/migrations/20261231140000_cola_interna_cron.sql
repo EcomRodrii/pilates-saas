@@ -3,7 +3,7 @@
 -- Cron de la cola de automatizaciones. Va después del código desplegado.
 -- Automatizaciones: crea la tarea de hoy si el cron de las 07:00 no pudo, reabre la que haya muerto y
 -- despierta la cola. Con todo apagado y sin protegidos solo mira si hay tareas guardadas.
--- La ruta no ejecuta la cola: avisa a Inngest (`cola-tick`). Sin Inngest, la tarea queda guardada.
+-- Aplicar después de que la ruta ejecute ella la cola (sin eso, solo avisa a Inngest).
 select cron.schedule(
   'cola-automatizaciones',
   '3-53/10 7-18 * * *', -- UTC: acaba antes de las 21:00 de Madrid
