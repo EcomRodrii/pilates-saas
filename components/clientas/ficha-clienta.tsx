@@ -668,7 +668,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     if (await ponerEtiqueta(limpio)) { setEtiquetaNueva(''); setErrorEtiquetaNueva(null); }
   }
 
-  function getReservaInfo(r: typeof misReservas[0]) {
+  function getReservaInfo(r: Pick<(typeof misReservas)[number], 'id' | 'sesionId'>) {
     const ses = sesionById.get(r.sesionId);
     if (!ses) return { label: 'Clase eliminada', color: 'color-mix(in srgb, var(--info) 12%, var(--card))', date: '', time: '', sala: '', instructor: '' };
     const tipo = tiposClase.find(t => t.id === ses.tipoClaseId);
@@ -1611,7 +1611,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     socioId={id}
                     rotulo={e => {
                       if (!e.sesion_id || !sesionById.has(e.sesion_id)) return null;
-                      const info = getReservaInfo({ sesionId: e.sesion_id } as typeof misReservas[0]);
+                      const info = getReservaInfo({ id: e.reserva_id, sesionId: e.sesion_id });
                       return `${info.label} · ${info.date} ${info.time}`;
                     }}
                   />

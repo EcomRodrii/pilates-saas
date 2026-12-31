@@ -79,6 +79,8 @@ async function montar(page: Page, opts: {
   plaza?: Record<string, unknown>;
   /** Filas de `reservas` (por defecto, ninguna). */
   reservas?: unknown[];
+  /** Apuntes del historial de reservas de la ficha (por defecto, ninguno). */
+  eventos?: unknown[];
   /** `false` cuando la clienta no tiene plaza que esperar (la de la fila está de baja). */
   esperarPlaza?: boolean;
 }) {
@@ -112,6 +114,8 @@ async function montar(page: Page, opts: {
   await page.route('**/rest/v1/tipos_clase**', route => json(route, [TIPO_CLASE]));
   await page.route('**/rest/v1/sesiones**', route => json(route, opts.sesiones));
   await page.route('**/rest/v1/reservas**', route => json(route, opts.reservas ?? []));
+  // Después de `reservas**`, que también casa con `reservas_eventos`.
+  await page.route('**/rest/v1/reservas_eventos**', route => json(route, opts.eventos ?? []));
   await page.route('**/rest/v1/plazas_fijas**', route => {
     if (route.request().method() !== 'GET') {
       escriturasRest.push(route.request().method());
@@ -339,7 +343,15 @@ test.describe('Clase fija: asignar y cambiar eligiendo la clase', () => {
     const { guardados, escriturasRest } = await montar(page, {
       sesiones: [...MARTES_10, ...JUEVES_18],
       guardar: [{ body: guardadaOk({ id: 'pf-1', vigenciaDesde: '2026-01-01' }, { canceladas: ['r-1', 'r-2'] }) }],
+      // Con historial de la clase de origen: rotularlo tumbaba la ficha antes de poder cambiar la clase fija.
+      eventos: [{
+        id: 1, reserva_id: 'r-1', sesion_id: 'mar-0', socio_id: 'soc-1', ocurrido_en: '2026-08-01T09:00:00+00:00',
+        operacion: 'INSERT', actor_tipo: 'SISTEMA', actor_rol: null, origen: 'SERVIDOR',
+        antes: null, despues: { estado: 'CONFIRMADA' },
+      }],
     });
+    const historial = page.getByRole('region', { name: 'Historial de reservas y asistencia' });
+    await expect(historial).toContainText('Reserva creada');
     await page.getByRole('button', { name: 'Editar la clase fija del Martes 10:00' }).click();
     const dialogo = page.getByRole('dialog');
     await expect(dialogo.getByRole('heading', { name: 'Cambiar clase fija' })).toBeVisible();
@@ -355,6 +367,7 @@ test.describe('Clase fija: asignar y cambiar eligiendo la clase', () => {
     await expect(page.getByText(/Clase fija cambiada · .* · 2 clases del horario anterior canceladas/)).toBeVisible();
     await expect(page.getByText('Jueves · 18:00')).toBeVisible();
     await expect(page.getByText('Martes · 10:00')).toHaveCount(0);
+    await expect(historial).toContainText('Reserva creada');
     expect(escriturasRest).toEqual([]);
   });
 
