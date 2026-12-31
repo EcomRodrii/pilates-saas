@@ -233,7 +233,7 @@ test('el aviso lleva id estable, es el evento del ejecutor, y el barrido diario 
   assert.ok(leer('lib/inngest/client.ts').includes(`DECISION_APPROVED: '${eventoInvitacion('x').name}'`));
   const src = leer('lib/inngest/decision.ts');
   assert.match(src, /\.eq\('tipo', 'INVITAR_A_CLASE'\)\.eq\('estado', 'APROBADA'\)/);
-  assert.match(src, /sinCerrar\.map\(eventoInvitacion\)/);
+  assert.match(src, /reavisar\.map\(eventoInvitacion\)/);
 });
 
 test('una invitación que no sale en un reintento no se da por no enviada', () => {
