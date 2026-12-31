@@ -1249,6 +1249,8 @@ export async function marcarCobradoEnServidor(
   lote = false,
   /** «Hacerle factura» de un cobro en efectivo: la emite el servidor al cobrar. */
   conFactura = false,
+  /** Cobrado otro día (anterior). Sin ella, hoy. */
+  fechaCobro?: string,
 ): Promise<{ status: number; cuerpo: unknown } | { red: true }> {
   const abortar = new AbortController();
   const t = setTimeout(() => abortar.abort(), timeoutMs);
@@ -1256,7 +1258,7 @@ export async function marcarCobradoEnServidor(
     const res = await fetch('/api/cobros/marcar-cobrado', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify(canal === 'banco' ? { reciboIds, canal } : { reciboIds, metodo, ...(lote ? { lote: true } : {}), ...(conFactura ? { conFactura: true } : {}) }),
+      body: JSON.stringify(canal === 'banco' ? { reciboIds, canal } : { reciboIds, metodo, ...(lote ? { lote: true } : {}), ...(conFactura ? { conFactura: true } : {}), ...(fechaCobro ? { fechaCobro } : {}) }),
       signal: abortar.signal,
     });
     const cuerpo: unknown = await res.json().catch(() => null);
@@ -2086,6 +2088,7 @@ export interface FacturaSellada {
   // debe reconciliar con estos, no con los que calculó de forma optimista).
   numeroCompleto?: string;
   fechaEmision?: string;
+  fechaOperacion?: string | null;
   receptorNombre?: string;
   receptorNIF?: string | null;
   baseImponible?: number;

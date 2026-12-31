@@ -81,12 +81,12 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
     ...(whatsapp ? [{ texto: 'Escribirle por WhatsApp', icono: MessageCircle, nota: `«${mensaje}»`, onClick: () => { window.open(whatsapp, '_blank', 'noopener,noreferrer'); } }] : []),
   ];
 
-  async function cobrarTodo(metodo: MetodoCobro, ids: string[]) {
+  async function cobrarTodo(metodo: MetodoCobro, ids: string[], fecha?: string) {
     if (cobrando) return;
     setCobrando(true);
     // Solo lo que se ha dejado marcado en el diálogo.
     const elegidos = aCobrar.filter(r => ids.includes(r.id));
-    const desenlaces = await cobrarRecibosDeUnaClienta(elegidos.map(r => r.id), metodo);
+    const desenlaces = await cobrarRecibosDeUnaClienta(elegidos.map(r => r.id), metodo, fecha);
     setCobrando(false);
     const resumen = resumenDeLote(desenlaces);
     // Nunca «todo cobrado» si fue parcial.
@@ -114,7 +114,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
       detalle={nombre}
       recibos={aCobrar}
       onCerrar={() => setEligiendo(false)}
-      onElegir={(m, ids) => { setEligiendo(false); if (m) void cobrarTodo(m, ids); }}
+      onElegir={(m, ids, fecha) => { setEligiendo(false); if (m) void cobrarTodo(m, ids, fecha); }}
     />
   );
 
