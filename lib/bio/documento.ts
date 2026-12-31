@@ -9,7 +9,10 @@ export const BIO_ETIQUETA_MAX = 40;
 export const BIO_SUBTITULO_MAX = 80;
 export const BIO_BLOQUES_MAX = 20;
 export const BIO_FOTOS_MAX = 9;
+/** Público: solo copias hechas al publicar. */
 export const BUCKET_BIO = 'bio-media';
+/** Privado: lo que sube el estudio mientras edita. */
+export const BUCKET_BORRADOR = 'bio-borrador';
 
 export const DESTINOS = ['reservar', 'horario', 'bonos', 'equipo', 'estudio', 'app', 'whatsapp', 'llamar', 'correo', 'como-llegar'] as const;
 export type Destino = (typeof DESTINOS)[number];
@@ -30,10 +33,10 @@ export interface DisenoBio {
   fondo: (typeof FONDOS)[number];
   fondoColor: string;
   fondoColor2: string;
-  /** Imagen o vídeo de fondo, subido a `bio-media`. */
-  fondoUrl: string | null;
+  /** Imagen o vídeo de fondo: nombre de archivo, nunca una URL. */
+  fondoArchivo: string | null;
   cabecera: (typeof CABECERAS)[number];
-  cabeceraUrl: string | null;
+  cabeceraArchivo: string | null;
   titulo: (typeof TAMANOS)[number];
   forma: (typeof FORMAS)[number];
   sombra: (typeof SOMBRAS)[number];
@@ -64,7 +67,7 @@ export type Bloque = Enlace | Fotos | Incrustado;
 export interface DocumentoBio { texto: string; verRedes: boolean; diseno: DisenoBio; bloques: Bloque[] }
 
 export const DISENO_DE_SERIE: DisenoBio = {
-  fondo: 'plano', fondoColor: '#f6f5f4', fondoColor2: '#e9ddd8', fondoUrl: null, cabecera: 'foto', cabeceraUrl: null,
+  fondo: 'plano', fondoColor: '#f6f5f4', fondoColor2: '#e9ddd8', fondoArchivo: null, cabecera: 'foto', cabeceraArchivo: null,
   titulo: 'm', forma: 'redondo', sombra: 'suave', botonFondo: '#ffffff', botonTexto: '#1c1c1c', texto: '#1c1c1c',
   fuente: 'moderna', verMarca: true,
 };
@@ -90,16 +93,12 @@ export function urlPropia(v: unknown): string | null {
   } catch { return null; }
 }
 
-/**
- * Las imágenes y el vídeo solo pueden salir del almacén de Bio de ESE estudio: una
- * URL de fuera permitiría seguir a quien visita la página. `base` = la carpeta.
- */
-export function urlSubida(v: unknown, base: string): string | null {
-  const u = urlPropia(v);
-  return u && u === v && u.startsWith(base) && !u.slice(base.length).includes('/') ? u : null;
-}
-
-export const carpetaBio = (supabaseUrl: string, studioId: string) => `${supabaseUrl}/storage/v1/object/public/${BUCKET_BIO}/${studioId}/`;
+// Las imágenes y el vídeo se guardan como nombre de archivo, nunca como URL: así no se puede meter una de fuera
+// que siga a quien visita la página. El prefijo `<publicación>__` lo pone el servidor a la copia pública.
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const ARCHIVO = new RegExp(`^(${UUID}__)?${UUID}\\.(jpe?g|png|webp|mp4|webm)$`);
+export const archivo = (v: unknown): string | null => (typeof v === 'string' && ARCHIVO.test(v) ? v : null);
+export const sinPublicacion = (nombre: string) => nombre.replace(/^.*__/, '');
 
 export type Embebido = { proveedor: 'youtube' | 'tiktok' | 'spotify'; src: string };
 
@@ -124,19 +123,19 @@ export function embebidoDe(v: string): Embebido | null {
   return null;
 }
 
-function leerDiseno(v: unknown, base: string): DisenoBio {
+function leerDiseno(v: unknown): DisenoBio {
   const d = (v ?? {}) as Record<string, unknown>;
   const s = DISENO_DE_SERIE;
   return {
     fondo: uno(d.fondo, FONDOS, s.fondo), fondoColor: color(d.fondoColor, s.fondoColor), fondoColor2: color(d.fondoColor2, s.fondoColor2),
-    fondoUrl: urlSubida(d.fondoUrl, base), cabecera: uno(d.cabecera, CABECERAS, s.cabecera), cabeceraUrl: urlSubida(d.cabeceraUrl, base),
+    fondoArchivo: archivo(d.fondoArchivo), cabecera: uno(d.cabecera, CABECERAS, s.cabecera), cabeceraArchivo: archivo(d.cabeceraArchivo),
     titulo: uno(d.titulo, TAMANOS, s.titulo), forma: uno(d.forma, FORMAS, s.forma), sombra: uno(d.sombra, SOMBRAS, s.sombra),
     botonFondo: color(d.botonFondo, s.botonFondo), botonTexto: color(d.botonTexto, s.botonTexto), texto: color(d.texto, s.texto),
     fuente: /^[a-z]{1,20}$/.test(String(d.fuente)) ? String(d.fuente) : s.fuente, verMarca: d.verMarca !== false,
   };
 }
 
-function leerBloque(v: unknown, base: string): Bloque | null {
+function leerBloque(v: unknown): Bloque | null {
   const b = v as Record<string, unknown> | null;
   const id = recortar(b?.id, 64);
   if (!b || !id) return null;
@@ -146,10 +145,10 @@ function leerBloque(v: unknown, base: string): Bloque | null {
     const url = destino ? null : urlPropia(b.url);
     const etiqueta = recortar(b.etiqueta, BIO_ETIQUETA_MAX);
     if (!destino && (b.destino != null || !url || !etiqueta)) return null;
-    return { ...comun, tipo: 'enlace', destino, url, etiqueta, subtitulo: recortar(b.subtitulo, BIO_SUBTITULO_MAX), vista: uno(b.vista, VISTAS, 'normal'), imagen: urlSubida(b.imagen, base) };
+    return { ...comun, tipo: 'enlace', destino, url, etiqueta, subtitulo: recortar(b.subtitulo, BIO_SUBTITULO_MAX), vista: uno(b.vista, VISTAS, 'normal'), imagen: archivo(b.imagen) };
   }
   if (b.tipo === 'cuadricula' || b.tipo === 'carrusel') {
-    const fotos = (Array.isArray(b.fotos) ? b.fotos : []).flatMap((f) => urlSubida(f, base) ?? []).slice(0, BIO_FOTOS_MAX);
+    const fotos = (Array.isArray(b.fotos) ? b.fotos : []).flatMap((f) => archivo(f) ?? []).slice(0, BIO_FOTOS_MAX);
     return { ...comun, tipo: b.tipo, fotos };
   }
   if (b.tipo === 'video' || b.tipo === 'spotify') {
@@ -160,22 +159,51 @@ function leerBloque(v: unknown, base: string): Bloque | null {
   return null;
 }
 
-/** Lo guardado o enviado (jsonb) leído con desconfianza. Lo que no se entiende se descarta. `base` = `carpetaBio`. */
-export function leerDocumentoBio(dato: unknown, base: string): DocumentoBio {
+/** Lo guardado o enviado (jsonb) leído con desconfianza. Lo que no se entiende se descarta. */
+export function leerDocumentoBio(dato: unknown): DocumentoBio {
   const d = dato as { texto?: unknown; bloques?: unknown; verRedes?: unknown; diseno?: unknown } | null;
   if (!d || typeof d !== 'object' || !Array.isArray(d.bloques)) return bioDeSerie();
   const vistos = new Set<string>();
   const bloques = d.bloques.flatMap((bruto): Bloque[] => {
-    const b = leerBloque(bruto, base);
+    const b = leerBloque(bruto);
     if (!b || vistos.has(b.id)) return [];
     vistos.add(b.id);
     return [b];
   });
-  return { texto: recortar(d.texto, BIO_TEXTO_MAX), verRedes: d.verRedes !== false, diseno: leerDiseno(d.diseno, base), bloques: bloques.slice(0, BIO_BLOQUES_MAX) };
+  return { texto: recortar(d.texto, BIO_TEXTO_MAX), verRedes: d.verRedes !== false, diseno: leerDiseno(d.diseno), bloques: bloques.slice(0, BIO_BLOQUES_MAX) };
 }
 
-/** Lo que puede salir hacia quien visita: un bloque oculto no viaja ni escondido en la página. */
-export const paraPublicar = (doc: DocumentoBio): DocumentoBio => ({ ...doc, bloques: doc.bloques.filter((b) => b.visible) });
+/** El mismo documento con cada nombre de archivo pasado por `f`. */
+export function conArchivos(doc: DocumentoBio, f: (nombre: string) => string): DocumentoBio {
+  const uno = (n: string | null) => (n ? f(n) : null);
+  return {
+    ...doc,
+    diseno: { ...doc.diseno, fondoArchivo: uno(doc.diseno.fondoArchivo), cabeceraArchivo: uno(doc.diseno.cabeceraArchivo) },
+    bloques: doc.bloques.map((b) => ('fotos' in b ? { ...b, fotos: b.fotos.map(f) } : b.tipo === 'enlace' ? { ...b, imagen: uno(b.imagen) } : b)),
+  };
+}
+
+export function archivosDe(doc: DocumentoBio): string[] {
+  const todos: string[] = [];
+  conArchivos(doc, (n) => { todos.push(n); return n; });
+  return [...new Set(todos)];
+}
+
+/** Lo que puede salir hacia quien visita: ni bloques ocultos ni archivos que la página no llega a enseñar. */
+export function paraPublicar(doc: DocumentoBio): DocumentoBio {
+  const conFondo = doc.diseno.fondo === 'imagen' || doc.diseno.fondo === 'video';
+  return {
+    ...doc,
+    diseno: { ...doc.diseno, fondoArchivo: conFondo ? doc.diseno.fondoArchivo : null },
+    bloques: doc.bloques.filter((b) => b.visible).map((b) => (b.tipo === 'enlace' && b.vista === 'normal' ? { ...b, imagen: null } : b)),
+  };
+}
+
+/** Para saber si hay algo sin publicar. */
+export const comparable = (doc: DocumentoBio) => JSON.stringify(paraPublicar(conArchivos(doc, sinPublicacion)));
+
+export const urlsPublicas = (doc: DocumentoBio, supabaseUrl: string, studioId: string): Record<string, string> =>
+  Object.fromEntries(archivosDe(doc).map((n) => [n, `${supabaseUrl}/storage/v1/object/public/${BUCKET_BIO}/${studioId}/${n}`]));
 
 export function moverBloque(bloques: Bloque[], id: string, hasta: number): Bloque[] {
   const de = bloques.findIndex((b) => b.id === id);

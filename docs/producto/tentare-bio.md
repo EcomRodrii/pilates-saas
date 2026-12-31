@@ -79,22 +79,22 @@ SQL: `supabase/migrations/20261231140000_studio_bio.sql` (**sin aplicar**). RLS 
 Antes de aplicarlo: revisar que la copia de seguridad, la exportación y el borrado de estudio la incluyen
 (el borrado en cascada quita la fila, no los archivos de `bio-media`).
 
-## Archivos: cuándo dejan de existir
+## Archivos: cuándo son públicos y cuándo dejan de existir
 
-- **Subida:** el archivo no sale del navegador hasta «Guardar borrador» o «Publicar».
-- **Quitar o cambiar:** tras guardar se borra de `bio-media/<estudio>/` todo lo que no citen ni el borrador ni lo
-  publicado, sin margen. Lo publicado sigue en pie mientras solo se quite del borrador. Si el borrado falla, se
-  avisa, el botón queda activo y el siguiente guardado lo reintenta.
-- **Guardados a la vez:** nadie escribe encima de una versión más nueva, y no se guarda un documento que cite un
-  archivo que ya no está (409 en ambos casos). Queda una ventana de milisegundos entre esa comprobación y la
-  escritura en la que la limpieza de otro guardado podría llevarse un archivo.
-- **Guardado fallido:** el editor borra lo que acababa de subir. Si se corta la red o se cierra la pestaña a
-  medias, el archivo queda hasta el siguiente guardado.
-- **Supresión del estudio:** `borrarFicherosDelEstudio` (purga de estudios vencidos o a petición) quita la fila
-  de `studio_bio` y toda la carpeta. Tolera que la migración no esté aplicada.
-- **Fuera de alcance del bucket:** el logo y las fotos compartidas viven en `avatars` y Bio no los borra.
-- **Límites:** un borrado manual de la fila de `studios` en la base no toca Storage, y la URL puede seguir en
-  la caché de la CDN hasta 5 minutos (`cacheControl: 300`). Guardar vacía «deshacer».
+- **Borrador:** se sube al guardar, a `bio-borrador/<estudio>/`, que es **privado**. El editor lo ve con enlaces
+  temporales.
+- **Publicar:** el servidor copia a `bio-media/<estudio>/` (público) solo lo que la página enseña, con un nombre
+  nuevo en cada publicación. Lo retirado no se vuelve a citar nunca, así que borrarlo no compite con ningún guardado.
+- **Retirar:** al publicar se borran en el momento las copias de la publicación anterior.
+- **Limpieza programada** (`/api/cron/bio-limpiar`, cada hora, no depende de que nadie guarde): borra lo que no cita
+  nadie, pasada 1 h en lo público (borrado fallido, publicación a medias) y 24 h en el borrador (pestaña cerrada,
+  archivo quitado).
+- **Guardados a la vez:** nadie escribe encima de una versión más nueva (409). Un archivo aún sin guardar que está
+  a punto de cumplir las 24 h no se admite, así que la limpieza nunca borra uno que se esté guardando.
+- **Supresión del estudio:** la purga quita la fila de `studio_bio` y sus carpetas en los dos almacenes. Funciona
+  sin la migración aplicada.
+- **Límites:** hasta que se aplique la migración no hay limpieza programada (tampoco archivos); un borrado manual de
+  `studios` en la base no toca Storage; y la URL pública puede seguir en la caché de la CDN hasta 5 minutos.
 
 ## Para encenderla
 

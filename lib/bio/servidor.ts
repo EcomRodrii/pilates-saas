@@ -10,12 +10,10 @@ import { getStudioSeo } from '@/lib/studio-seo';
 import { getThemePublicado } from '@/lib/theme-data';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import {
-  carpetaBio, leerDocumentoBio, puedeOcultarMarca, resumenValoraciones, verificado,
-  type DocumentoBio, type EstudioBio,
+  archivosDe, BUCKET_BIO, BUCKET_BORRADOR, conArchivos, leerDocumentoBio, paraPublicar, puedeOcultarMarca,
+  resumenValoraciones, verificado, type DocumentoBio, type EstudioBio,
 } from './documento';
-import { archivosCitados, limpiarArchivosBio, nombresBio } from './archivos';
-
-export const carpetaDelEstudio = (studioId: string) => carpetaBio(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '', studioId);
+import { borradorSubido, borrarDe, idPublicacion, PLAZO_BORRADOR_MS } from './archivos';
 
 export interface DatosBio {
   nombre: string;
@@ -30,12 +28,20 @@ export interface DatosBio {
 export async function leerBio(admin: SupabaseClient, studioId: string): Promise<{ borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null }> {
   const { data, error } = await admin.from('studio_bio').select('borrador, publicado, actualizado_en').eq('studio_id', studioId).maybeSingle();
   if (error) throw error;
-  const base = carpetaDelEstudio(studioId);
   return {
-    borrador: leerDocumentoBio(data?.borrador, base),
-    publicado: data?.publicado ? leerDocumentoBio(data.publicado, base) : null,
+    borrador: leerDocumentoBio(data?.borrador),
+    publicado: data?.publicado ? leerDocumentoBio(data.publicado) : null,
     version: (data?.actualizado_en as string | undefined) ?? null,
   };
+}
+
+/** Enlaces temporales a los archivos del borrador, para la vista previa del editor. */
+export async function urlsDeBorrador(admin: SupabaseClient, studioId: string, doc: DocumentoBio): Promise<Record<string, string>> {
+  const nombres = archivosDe(doc);
+  if (!nombres.length) return {};
+  const { data, error } = await admin.storage.from(BUCKET_BORRADOR).createSignedUrls(nombres.map((n) => `${studioId}/${n}`), 8 * 3600);
+  if (error) throw error;
+  return Object.fromEntries(nombres.flatMap((n, i) => (data?.[i]?.signedUrl ? [[n, data[i].signedUrl]] : [])));
 }
 
 /** Otra pestaña ha guardado antes, o falta un archivo citado. El mensaje es para quien edita. */
@@ -44,32 +50,70 @@ export class ConflictoBio extends Error {}
 const OTRA_VERSION = 'Bio se ha guardado desde otra pestaña. Recarga la página antes de guardar.';
 
 /**
- * Guarda el borrador; con `publicar`, además pasa a ser lo que se ve. `version` = la que cargó el editor: nunca se
- * escribe encima de una más nueva. Después borra los archivos sin uso; `sinBorrar` = no se ha podido.
+ * Guarda el borrador; con `publicar`, además copia sus archivos a la zona pública (con nombre nuevo) y pasa a ser lo
+ * que se ve. `version` = la que cargó el editor: nunca se escribe encima de una más nueva. Después borra las copias
+ * que se han retirado; `sinBorrar` = no se ha podido (lo reintenta la limpieza programada).
  */
 export async function guardarBio(admin: SupabaseClient, studioId: string, dato: unknown, version: string | null, publicar: boolean) {
-  const doc = leerDocumentoBio(dato, carpetaDelEstudio(studioId));
-  const citados = archivosCitados({ borrador: doc }, carpetaDelEstudio(studioId));
-  if (citados.size) {
-    const hay = new Set(await nombresBio(admin, studioId));
-    if ([...citados].some((n) => !hay.has(n))) throw new ConflictoBio('Falta un archivo de la página. Quítalo y vuelve a añadirlo.');
+  const doc = leerDocumentoBio(dato);
+  const previo = await admin.from('studio_bio').select('borrador, publicado').eq('studio_id', studioId).maybeSingle();
+  if (previo.error) throw previo.error;
+  if (archivosDe(doc).length) {
+    const subidos = await borradorSubido(admin, studioId);
+    const yaGuardados = new Set(archivosDe(leerDocumentoBio(previo.data?.borrador)));
+    // Un archivo que aún no estaba guardado y está a punto de cumplir el plazo no se admite: la limpieza podría
+    // borrarlo entre esta comprobación y la escritura. Así nunca borra uno que se esté guardando.
+    const limite = Date.now() - (PLAZO_BORRADOR_MS - 60 * 60_000);
+    if (archivosDe(doc).some((n) => !subidos.has(n) || (!yaGuardados.has(n) && !(subidos.get(n)! > limite)))) {
+      throw new ConflictoBio('Falta un archivo de la página. Quítalo y vuelve a añadirlo.');
+    }
   }
+
+  const publicacion = idPublicacion();
+  const visible = paraPublicar(doc);
+  const copias: string[] = [];
+  let publicado: DocumentoBio | null = null;
+  const deshacerCopias = () => borrarDe(admin, BUCKET_BIO, studioId, copias).catch((e) => console.error('[bio:copias]', e instanceof Error ? e.message : e));
+
   const ahora = new Date().toISOString();
-  const fila = { borrador: doc, actualizado_en: ahora, ...(publicar ? { publicado: doc, publicado_en: ahora } : {}) };
+  if (publicar) {
+    try {
+      for (const n of archivosDe(visible)) {
+        const copia = `${publicacion}__${n}`;
+        const { error } = await admin.storage.from(BUCKET_BORRADOR).copy(`${studioId}/${n}`, `${studioId}/${copia}`, { destinationBucket: BUCKET_BIO });
+        if (error) throw error;
+        copias.push(copia);
+      }
+    } catch (e) {
+      await deshacerCopias();
+      throw e;
+    }
+    publicado = conArchivos(visible, (n) => `${publicacion}__${n}`);
+  }
+
+  const fila = { borrador: doc, actualizado_en: ahora, ...(publicar ? { publicado, publicado_en: ahora } : {}) };
   const escrita = version
     ? await admin.from('studio_bio').update(fila).eq('studio_id', studioId).eq('actualizado_en', version).select('actualizado_en')
     : await admin.from('studio_bio').insert({ studio_id: studioId, ...fila }).select('actualizado_en');
-  if (escrita.error?.code === '23505') throw new ConflictoBio(OTRA_VERSION);
-  if (escrita.error) throw escrita.error;
-  if (!escrita.data?.length) throw new ConflictoBio(OTRA_VERSION);
-  let sinBorrar = false;
-  try {
-    await limpiarArchivosBio(admin, studioId, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
-  } catch (e) {
-    console.error('[bio:limpiar]', e instanceof Error ? e.message : e);
-    sinBorrar = true;
+  // Solo se deshacen las copias cuando consta que no se ha escrito. Ante otro error (p. ej. un corte de red) la fila
+  // podría haberse guardado y estar citándolas: se quedan, y si sobran las recoge la limpieza.
+  if (escrita.error?.code === '23505' || (!escrita.error && !escrita.data?.length)) {
+    await deshacerCopias();
+    throw new ConflictoBio(OTRA_VERSION);
   }
-  return { doc, sinBorrar, version: escrita.data[0]!.actualizado_en as string };
+  if (escrita.error) throw escrita.error;
+  const nueva = escrita.data![0]!.actualizado_en as string;
+
+  let sinBorrar = false;
+  if (publicar && previo.data?.publicado) {
+    try {
+      await borrarDe(admin, BUCKET_BIO, studioId, archivosDe(leerDocumentoBio(previo.data.publicado)));
+    } catch (e) {
+      console.error('[bio:retirar]', e instanceof Error ? e.message : e);
+      sinBorrar = true;
+    }
+  }
+  return { doc, publicado, sinBorrar, version: nueva };
 }
 
 async function puntuaciones(admin: SupabaseClient, studioId: string): Promise<number[]> {

@@ -16,8 +16,8 @@ import { supabase } from '@/lib/db/supabase';
 import { redimensionarImagen, LADO_BANNER } from '@/lib/imagen-cliente';
 import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/lib/editor-web/borrador';
 import {
-  BIO_ETIQUETA_MAX, BIO_FOTOS_MAX, BIO_SUBTITULO_MAX, BIO_TEXTO_MAX, BUCKET_BIO, DESTINOS, ETIQUETA_DESTINO,
-  embebidoDe, enlaceNuevo, hrefDestino, moverBloque, tituloEnlace, urlPropia,
+  BIO_ETIQUETA_MAX, BIO_FOTOS_MAX, BIO_SUBTITULO_MAX, BIO_TEXTO_MAX, BUCKET_BORRADOR, DESTINOS, ETIQUETA_DESTINO,
+  archivosDe, comparable, embebidoDe, enlaceNuevo, hrefDestino, moverBloque, tituloEnlace, urlPropia,
   type Bloque, type Destino, type DisenoBio, type DocumentoBio,
 } from '@/lib/bio/documento';
 import type { DatosBio } from '@/lib/bio/servidor';
@@ -25,10 +25,10 @@ import { TIPOGRAFIAS } from '@/lib/student/apariencia';
 import { tramosQr } from '@/lib/qr/escaparate';
 import { useStudio } from '@/lib/studio-context';
 import { ERROR_RED } from '@/lib/errores';
-import { cn, uid } from '@/lib/utils';
+import { cn, uid, uuidV4 } from '@/lib/utils';
 import { Marco, campo, icono, type PropsPagina } from './marco';
 
-type Respuesta = { borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null; datos: DatosBio };
+type Respuesta = { borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null; datos: DatosBio; urls: Record<string, string> };
 
 const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify' } as const;
 const nombreDe = (b: Bloque) => (b.tipo === 'enlace' ? tituloEnlace(b) || 'Enlace' : NOMBRE_TIPO[b.tipo]);
@@ -38,7 +38,9 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
   const [datos, setDatos] = useState<DatosBio | null>(null);
   const [hist, setHist] = useState<Historial<DocumentoBio> | null>(null);
   const [guardado, setGuardado] = useState('');
-  const [publicado, setPublicado] = useState('');
+  const [publicado, setPublicado] = useState<DocumentoBio | null>(null);
+  // Nombre de archivo → dónde verlo aquí (enlace temporal, o la copia local de lo aún sin subir).
+  const [urls, setUrls] = useState<Record<string, string>>({});
   const [elegido, setElegido] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -59,7 +61,8 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
         version.current = r.version;
         setHist(crearHistorial(r.borrador));
         setGuardado(JSON.stringify(r.borrador));
-        setPublicado(r.publicado ? JSON.stringify(r.publicado) : '');
+        setPublicado(r.publicado);
+        setUrls(r.urls);
       } catch { if (vivo) setNota({ texto: ERROR_RED, error: true }); }
     })();
     return () => { vivo = false; };
@@ -68,7 +71,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
   const doc = hist?.presente ?? null;
   const actual = useMemo(() => (doc ? JSON.stringify(doc) : ''), [doc]);
   const sinGuardar = !!doc && actual !== guardado;
-  const sinPublicar = !!doc && actual !== publicado;
+  const sinPublicar = !!doc && (!publicado || comparable(doc) !== comparable(publicado));
 
   const cambiar = useCallback((f: (d: DocumentoBio) => DocumentoBio, clave?: string) => {
     setNota(null);
@@ -78,54 +81,41 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
   const bloque = (id: string, parte: Partial<Bloque>, clave?: string) =>
     cambiar((d) => ({ ...d, bloques: d.bloques.map((b) => (b.id === id ? ({ ...b, ...parte } as Bloque) : b)) }), clave);
 
-  // Lo elegido no se sube hasta guardar: así quitarlo antes no deja nada en internet.
+  // Lo elegido no se sube hasta guardar, y sube a la zona privada: nada es público hasta publicar.
   const porSubir = useRef(new Map<string, File>());
 
-  async function subirPendientes(texto: string, nuevas: string[]): Promise<string | null> {
-    if (!studio) return null;
-    let listo = texto;
-    for (const [local, file] of porSubir.current) {
-      if (!listo.includes(local)) continue;
-      const ruta = `${studio.id}/${uid()}.${file.type.split('/')[1]}`;
-      const { error } = await supabase.storage.from(BUCKET_BIO).upload(ruta, file, { contentType: file.type, cacheControl: '300' });
-      if (error) return null;
-      nuevas.push(ruta);
-      listo = listo.replaceAll(local, supabase.storage.from(BUCKET_BIO).getPublicUrl(ruta).data.publicUrl);
+  async function subirPendientes(d: DocumentoBio): Promise<boolean> {
+    if (!studio) return false;
+    for (const nombre of archivosDe(d)) {
+      const file = porSubir.current.get(nombre);
+      if (!file) continue;
+      const { error } = await supabase.storage.from(BUCKET_BORRADOR).upload(`${studio.id}/${nombre}`, file, { contentType: file.type, cacheControl: '300', upsert: true });
+      if (error) return false;
+      porSubir.current.delete(nombre);
     }
-    return listo;
-  }
-
-  // Lo subido para un guardado que no ha entrado no se queda en internet. Si falla, lo borra el siguiente guardado.
-  async function descartar(rutas: string[]) {
-    if (rutas.length) await supabase.storage.from(BUCKET_BIO).remove(rutas).catch(() => {});
+    return true;
   }
 
   async function enviar(publicar: boolean) {
     if (!doc) return;
     setOcupado(true);
     setEnviando(true);
-    const nuevas: string[] = [];
     try {
-      const listo = await subirPendientes(actual, nuevas);
-      if (listo === null) { await descartar(nuevas); setNota({ texto: 'No se ha podido subir un archivo. No se ha guardado nada.', error: true }); return; }
+      if (!(await subirPendientes(doc))) { setNota({ texto: 'No se ha podido subir un archivo. No se ha guardado nada.', error: true }); return; }
       const res = await fetch(publicar ? '/api/bio/publicar' : '/api/bio', {
         method: publicar ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ doc: JSON.parse(listo), version: version.current }),
+        body: JSON.stringify({ doc, version: version.current }),
       });
-      const r = (await res.json()) as { doc: DocumentoBio; sinBorrar: boolean; version: string; error?: string };
-      if (!res.ok) { await descartar(nuevas); setNota({ texto: r.error ?? ERROR_RED, error: true }); return; }
+      const r = (await res.json()) as { doc: DocumentoBio; publicado: DocumentoBio | null; sinBorrar: boolean; version: string; error?: string };
+      if (!res.ok) { setNota({ texto: r.error ?? ERROR_RED, error: true }); return; }
       version.current = r.version;
       // Lo que quedó guardado manda: el servidor descarta lo que no vale (un enlace a medias).
-      const limpio = JSON.stringify(r.doc);
-      // Se vacía «deshacer»: podría devolver un archivo que ya está borrado.
       setHist(crearHistorial(r.doc));
-      // Si quedó un archivo por borrar, el botón sigue activo para reintentarlo.
-      setGuardado(r.sinBorrar ? '' : limpio);
-      if (publicar) setPublicado(limpio);
+      setGuardado(JSON.stringify(r.doc));
+      if (r.publicado) setPublicado(r.publicado);
       setNota(r.sinBorrar
-        ? { texto: 'Guardado, pero un archivo que has quitado sigue en internet. Vuelve a guardar.', error: true }
+        ? { texto: 'Publicado. Un archivo retirado se borrará en las próximas horas.', error: false }
         : { texto: publicar ? 'Publicado. Ya se ve en tu enlace.' : 'Borrador guardado. Tu página no ha cambiado.', error: false });
-    // Sin respuesta no se borra nada: puede que sí haya entrado.
     } catch { setNota({ texto: ERROR_RED, error: true }); } finally { setOcupado(false); setEnviando(false); }
   }
 
@@ -134,9 +124,10 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
     try {
       const listo = file.type.startsWith('image/') ? await redimensionarImagen(file, LADO_BANNER) : file;
       if (listo.size > 8 * 1024 * 1024) { setNota({ texto: 'El archivo pesa más de 8 MB.', error: true }); return; }
-      const local = URL.createObjectURL(listo);
-      porSubir.current.set(local, listo);
-      poner(local);
+      const nombre = `${uuidV4()}.${listo.type.split('/')[1]}`;
+      porSubir.current.set(nombre, listo);
+      setUrls((u) => ({ ...u, [nombre]: URL.createObjectURL(listo) }));
+      poner(nombre);
     } finally { setOcupado(false); }
   }
 
@@ -187,7 +178,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
                     abrir={() => setElegido(elegido === b.id ? null : b.id)}
                     ver={() => bloque(b.id, { visible: !b.visible })}
                     quitar={() => cambiar((d) => ({ ...d, bloques: d.bloques.filter((x) => x.id !== b.id) }))}>
-                    <Ajustes bloque={b} datos={datos} poner={(p, clave) => bloque(b.id, p, clave)} subir={subir} />
+                    <Ajustes bloque={b} datos={datos} urls={urls} poner={(p, clave) => bloque(b.id, p, clave)} subir={subir} />
                   </FilaBloque>
                 ))}
               </ul>
@@ -203,7 +194,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
               ))}
             </div>
           )}
-          {publicado && <Grupo titulo="Tu enlace"><a className="break-all text-[13px] text-info" href={`/bio/${slug}`} target="_blank" rel="noreferrer">/bio/{slug}</a><Qr slug={slug} marca={!datos.puedeOcultarMarca || JSON.parse(publicado).diseno.verMarca} /></Grupo>}
+          {publicado && <Grupo titulo="Tu enlace"><a className="break-all text-[13px] text-info" href={`/bio/${slug}`} target="_blank" rel="noreferrer">/bio/{slug}</a><Qr slug={slug} marca={!datos.puedeOcultarMarca || publicado.diseno.verMarca} /></Grupo>}
         </div>
       )}
       derecha={doc && datos && (
@@ -211,19 +202,19 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
           <p className="px-4 py-3 text-[13px] font-semibold">Diseño</p>
           <Grupo titulo="Fondo">
             <Opciones valor={doc.diseno.fondo} opciones={[['plano', 'Color'], ['degradado', 'Degradado'], ['imagen', 'Imagen'], ['video', 'Vídeo']]}
-              elegir={(fondo) => diseno(fondo === doc.diseno.fondo ? {} : { fondo, fondoUrl: null })} />
+              elegir={(fondo) => diseno(fondo === doc.diseno.fondo ? {} : { fondo, fondoArchivo: null })} />
             <Color etiqueta="Color" valor={doc.diseno.fondoColor} poner={(v) => diseno({ fondoColor: v }, 'fondoColor')} />
             {doc.diseno.fondo === 'degradado' && <Color etiqueta="Segundo color" valor={doc.diseno.fondoColor2} poner={(v) => diseno({ fondoColor2: v }, 'fondoColor2')} />}
             {(doc.diseno.fondo === 'imagen' || doc.diseno.fondo === 'video') && (
-              <Archivo tipo={doc.diseno.fondo === 'video' ? 'video/mp4,video/webm' : 'image/png,image/jpeg,image/webp'} url={doc.diseno.fondoUrl}
+              <Archivo tipo={doc.diseno.fondo === 'video' ? 'video/mp4,video/webm' : 'image/png,image/jpeg,image/webp'} url={doc.diseno.fondoArchivo}
                 texto={doc.diseno.fondo === 'video' ? 'Subir vídeo (máx. 8 MB)' : 'Subir imagen'} ocupado={ocupado}
-                subir={(f) => void subir(f, (u) => diseno({ fondoUrl: u }))} quitar={() => diseno({ fondoUrl: null })} />
+                subir={(f) => void subir(f, (u) => diseno({ fondoArchivo: u }))} quitar={() => diseno({ fondoArchivo: null })} />
             )}
           </Grupo>
           <Grupo titulo="Cabecera">
             <Opciones valor={doc.diseno.cabecera} opciones={[['foto', 'Foto circular'], ['banner', 'Logo o banner']]} elegir={(cabecera) => diseno({ cabecera })} />
-            <Archivo tipo="image/png,image/jpeg,image/webp" url={doc.diseno.cabeceraUrl} texto="Subir otra imagen" ocupado={ocupado}
-              subir={(f) => void subir(f, (u) => diseno({ cabeceraUrl: u }))} quitar={() => diseno({ cabeceraUrl: null })} />
+            <Archivo tipo="image/png,image/jpeg,image/webp" url={doc.diseno.cabeceraArchivo} texto="Subir otra imagen" ocupado={ocupado}
+              subir={(f) => void subir(f, (u) => diseno({ cabeceraArchivo: u }))} quitar={() => diseno({ cabeceraArchivo: null })} />
             <Opciones etiqueta="Título" valor={doc.diseno.titulo} opciones={[['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]} elegir={(titulo) => diseno({ titulo })} />
           </Grupo>
           <Grupo titulo="Forma de los botones">
@@ -252,7 +243,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
       )}
     >
       <div className="h-full w-full max-w-[390px] overflow-y-auto rounded-[38px] border-[5px] border-foreground" aria-label="Vista previa">
-        {doc && datos && <PaginaBio doc={doc} datos={datos} previa className="min-h-full" />}
+        {doc && datos && <PaginaBio doc={doc} urls={urls} datos={datos} previa className="min-h-full" />}
       </div>
     </Marco>
   );
@@ -312,8 +303,8 @@ function FilaBloque({ bloque: b, datos, abierto, abrir, ver, quitar, children }:
   );
 }
 
-function Ajustes({ bloque: b, datos, poner, subir }: {
-  bloque: Bloque; datos: DatosBio; poner: (p: Partial<Bloque>, clave?: string) => void; subir: (f: File, poner: (url: string) => void) => Promise<void>;
+function Ajustes({ bloque: b, datos, urls, poner, subir }: {
+  bloque: Bloque; datos: DatosBio; urls: Record<string, string>; poner: (p: Partial<Bloque>, clave?: string) => void; subir: (f: File, poner: (url: string) => void) => Promise<void>;
 }) {
   if ('fotos' in b) return (
     <>
@@ -321,7 +312,7 @@ function Ajustes({ bloque: b, datos, poner, subir }: {
         {b.fotos.map((f) => (
           <button key={f} type="button" onClick={() => poner({ fotos: b.fotos.filter((x) => x !== f) })} aria-label="Quitar foto" className="relative size-14 overflow-hidden rounded-lg border border-border">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f} alt="" className="size-full object-cover" /><X size={14} className="absolute right-0.5 top-0.5 rounded bg-background" />
+            <img src={urls[f]} alt="" className="size-full object-cover" /><X size={14} className="absolute right-0.5 top-0.5 rounded bg-background" />
           </button>
         ))}
       </div>

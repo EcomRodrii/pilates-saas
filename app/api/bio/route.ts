@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { cuerpoBio, puertaBio } from '@/lib/bio/ruta';
-import { datosBio, ConflictoBio, guardarBio, leerBio } from '@/lib/bio/servidor';
+import { datosBio, ConflictoBio, guardarBio, leerBio, urlsDeBorrador } from '@/lib/bio/servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const [bio, datos] = await Promise.all([leerBio(p.admin, p.sesion.studioId), datosBio(p.admin, data.slug as string)]);
     // La dirección tiene que ser la de ESTE estudio: nunca los datos de otro.
     if (!datos || datos.studioId !== p.sesion.studioId) return NextResponse.json({ error: 'Pon primero la dirección de tu página' }, { status: 409 });
-    return NextResponse.json({ ...bio, datos }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json({ ...bio, datos, urls: await urlsDeBorrador(p.admin, p.sesion.studioId, bio.borrador) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     return errorInterno('bio:leer', e, 'No se ha podido cargar Tentare Bio. Vuelve a intentarlo.');
   }

@@ -1,15 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bioDeSerie, carpetaBio, embebidoDe, hrefDestino, leerDocumentoBio, moverBloque, paraPublicar, puedeOcultarMarca,
-  redesVisibles, resumenValoraciones, urlPropia, verificado,
+  bioDeSerie, comparable, conArchivos, embebidoDe, hrefDestino, leerDocumentoBio, moverBloque, paraPublicar, puedeOcultarMarca,
+  redesVisibles, resumenValoraciones, sinPublicacion, urlPropia, verificado,
 } from './documento.ts';
 
-const base = carpetaBio('https://x.supabase.co', 'studio-1');
+import { f } from './almacen-falso.ts';
+
 const estudio = { slug: 'mi-estudio', direccion: 'Calle Uno 1', ciudad: 'Málaga', redesSociales: { instagram: '@mi.estudio', whatsapp: '600 000 000' } };
 
 test('sin documento, o roto, sale el de serie', () => {
-  for (const d of [null, 'x', {}, { bloques: 3 }]) assert.deepEqual(leerDocumentoBio(d, base), bioDeSerie());
+  for (const d of [null, 'x', {}, { bloques: 3 }]) assert.deepEqual(leerDocumentoBio(d), bioDeSerie());
 });
 
 test('solo https en enlaces propios, y sin credenciales', () => {
@@ -17,17 +18,36 @@ test('solo https en enlaces propios, y sin credenciales', () => {
   assert.equal(urlPropia(' https://a.es/x '), 'https://a.es/x');
 });
 
-test('imágenes y vídeo solo de la carpeta de ese estudio', () => {
-  const doc = leerDocumentoBio({ diseno: { fondoUrl: `${base}a.jpg`, cabeceraUrl: 'https://espia.es/p.gif' }, bloques: [
-    { id: 'g', tipo: 'cuadricula', fotos: [`${base}b.jpg`, `${base}../studio-2/c.jpg`, `${base.replace('studio-1', 'studio-2')}d.jpg`] },
-  ] }, base);
-  assert.equal(doc.diseno.fondoUrl, `${base}a.jpg`);
-  assert.equal(doc.diseno.cabeceraUrl, null);
-  assert.deepEqual(doc.bloques[0]!.tipo === 'cuadricula' && doc.bloques[0]!.fotos, [`${base}b.jpg`]);
+test('imágenes y vídeo: solo nombres de archivo, nunca una URL ni una ruta', () => {
+  const doc = leerDocumentoBio({ diseno: { fondoArchivo: f(1), cabeceraArchivo: 'https://espia.es/p.gif' }, bloques: [
+    { id: 'g', tipo: 'cuadricula', fotos: [f(2), `../studio-2/${f(3)}`, `studio-2/${f(4)}`, 'foto.svg'] },
+  ] });
+  assert.equal(doc.diseno.fondoArchivo, f(1));
+  assert.equal(doc.diseno.cabeceraArchivo, null);
+  assert.deepEqual('fotos' in doc.bloques[0]! && doc.bloques[0]!.fotos, [f(2)]);
+});
+
+test('lo publicado lleva nombre propio y no cuenta como cambio sin publicar', () => {
+  const doc = leerDocumentoBio({ diseno: { fondo: 'imagen', fondoArchivo: f(1) }, bloques: [] });
+  const copia = conArchivos(doc, (n) => `${f(9).replace('.jpg', '')}__${n}`);
+  assert.deepEqual(leerDocumentoBio(copia), copia);
+  assert.equal(comparable(copia), comparable(doc));
+  assert.equal(sinPublicacion(copia.diseno.fondoArchivo!), f(1));
+});
+
+test('lo que la página no enseña no se publica', () => {
+  const doc = leerDocumentoBio({ diseno: { fondo: 'color', fondoArchivo: f(1) }, bloques: [
+    { id: 'a', tipo: 'enlace', destino: 'reservar', vista: 'normal', imagen: f(2) },
+    { id: 'b', tipo: 'carrusel', visible: false, fotos: [f(3)] },
+  ] });
+  const p = paraPublicar(doc);
+  assert.equal(p.diseno.fondoArchivo, null);
+  assert.deepEqual(p.bloques.map((b) => b.id), ['a']);
+  assert.equal(p.bloques[0]!.tipo === 'enlace' && p.bloques[0]!.imagen, null);
 });
 
 test('el diseño no admite valores de fuera (acaban en un style)', () => {
-  const { diseno } = leerDocumentoBio({ bloques: [], diseno: { fondoColor: 'url(x)', forma: 'estrella', fuente: 'a;}' } }, base);
+  const { diseno } = leerDocumentoBio({ bloques: [], diseno: { fondoColor: 'url(x)', forma: 'estrella', fuente: 'a;}' } });
   assert.equal(diseno.fondoColor, '#f6f5f4');
   assert.equal(diseno.forma, 'redondo');
   assert.equal(diseno.fuente, 'moderna');
@@ -39,7 +59,7 @@ test('descarta bloques que no se entienden y los ids repetidos', () => {
     { id: 'b', tipo: 'enlace', destino: 'admin', url: 'https://a.es', etiqueta: 'x' },
     { id: 'c', tipo: 'enlace', url: 'javascript:1', etiqueta: 'x' },
     { id: 'd', tipo: 'video', url: 'https://malo.es/v' }, { id: 'e', tipo: 'spotify', url: 'https://youtu.be/dQw4w9WgXcQ' },
-  ] }, base);
+  ] });
   assert.deepEqual(doc.bloques.map((b) => b.id), ['a']);
 });
 

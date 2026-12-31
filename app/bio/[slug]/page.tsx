@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { getStudioSeo } from '@/lib/studio-seo';
 import { bioEncendida } from '@/lib/bio/ruta';
 import { datosBio, leerBio } from '@/lib/bio/servidor';
-import { paraPublicar } from '@/lib/bio/documento';
+import { paraPublicar, urlsPublicas } from '@/lib/bio/documento';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,5 +22,6 @@ export default async function Bio({ params }: { params: Promise<{ slug: string }
   if (!publicado) notFound();
   const datos = await datosBio(admin, slug);
   if (!datos) notFound();
-  return <PaginaBio doc={paraPublicar(publicado)} datos={datos} className="min-h-dvh" />;
+  const doc = paraPublicar(publicado);
+  return <PaginaBio doc={doc} urls={urlsPublicas(doc, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '', seo.id)} datos={datos} className="min-h-dvh" />;
 }
