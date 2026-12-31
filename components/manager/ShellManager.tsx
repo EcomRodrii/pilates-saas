@@ -22,6 +22,7 @@ import { dudarDeLaSesion, leerSesionGestion, leerSesionGuardada, resolverDuda, s
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
 import { enTelefono, esPantallaCompleta, pantallaEnMovil } from '@/lib/gestion/direcciones';
 import { EsqueletoMovil } from '@/components/movil/esqueleto';
+import { usePathname } from 'next/navigation';
 import { useRutaDeManager } from '@/lib/gestion/ruta-pintada';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
@@ -225,6 +226,9 @@ export function ShellManager({ children }: { children: ReactNode }) {
   // Al salir de él se vuelve a preguntar todo: el segundo paso o un acceso que falte se habían quedado sin pedir.
   const enKiosco = kiosco !== null;
   const ruta = useRutaDeManager();
+  // La de la pantalla que se está pintando. `window.location` aún dice la de antes mientras se navega: viniendo del panel,
+  // el menú pintaba un instante el esqueleto de «aún no sé qué pantalla toca».
+  const direccionActual = usePathname();
   // En el teléfono, las pantallas del panel (interruptor `panelMovil`). Solo el equipo, con la sesión confirmada y
   // sin kiosco; en cuanto algo de eso falla, vuelve a Manager.
   const shellNuevo = useInterruptorConEspera('shellNuevo', sesion?.studioId);
@@ -380,8 +384,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
   // Esta pantalla de Manager la va a sustituir la del panel (o aún no se sabe): no se monta. Sin red o sin cookies, la de Manager.
   const esperaAlPanel = contexto.sesion.capacidades.equipo && !enKiosco && !cerrado && !contexto.sinRed && enTelefono() && navigator.cookieEnabled
     // Si la comprobación de la sesión ya ha fallado, se sigue con Manager y lo guardado.
-    && !(arranque.tipo === 'listo' && arranque.haFallado) && sinPanel !== window.location.pathname
-    && esPantallaCompleta(window.location.pathname) && !new URLSearchParams(window.location.search).has('telefono')
+    && !(arranque.tipo === 'listo' && arranque.haFallado) && sinPanel !== direccionActual
+    && esPantallaCompleta(direccionActual) && !new URLSearchParams(window.location.search).has('telefono')
     && (shellNuevo === null || panelMovil === null || conPanel);
   if (esperaAlPanel) return <EsqueletoMovil />;
 
