@@ -99,7 +99,16 @@ export const renovacionesDispatcher = inngest.createFunction(
       ? await step.run('renovar-protegidos', async () => {
         const ahora = new Date().toISOString();
         const suyos = (await estudiosConRenovaciones(ahora)).filter(s => esProtegido(s.id));
-        for (const s of suyos) await renovarEstudio(s.id, ahora);
+        // El fallo de uno no deja a los demás sin renovar; se relanza al final para que el paso reintente.
+        let fallo: unknown = null;
+        for (const s of suyos) {
+          try {
+            await renovarEstudio(s.id, ahora);
+          } catch (e) {
+            fallo ??= e;
+          }
+        }
+        if (fallo) throw fallo;
         return suyos.length;
       })
       : 0;

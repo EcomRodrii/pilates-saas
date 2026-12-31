@@ -9,21 +9,23 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'servicio-ficticio';
 delete process.env.STRIPE_SECRET_KEY;
 delete process.env.RESEND_API_KEY;
 
-const peticiones: { metodo: string; ruta: string; cuerpo: string }[] = [];
+const peticiones: { metodo: string; ruta: string; consulta: string; cuerpo: string }[] = [];
 let fallaRpc = false;
 let recomendacion: (() => Response) | null = null;
 let estudiosEnBase: string[] = [];
 let conCuotaVencida: string[] = [];
+let fallaSocios = '';
 globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) => {
   const req = new Request(entrada as never, init);
   const url = new URL(req.url);
   assert.equal(url.host, 'base.falsa', 'sin llamadas fuera del doble');
-  const p = { metodo: req.method, ruta: url.pathname.replace('/rest/v1/', ''), cuerpo: await req.text() };
+  const p = { metodo: req.method, ruta: url.pathname.replace('/rest/v1/', ''), consulta: url.search, cuerpo: await req.text() };
   peticiones.push(p);
   if (recomendacion && p.ruta === 'recomendaciones') return recomendacion();
   if (fallaRpc && p.ruta.startsWith('rpc/')) return Response.json({ message: 'base caída' }, { status: 500 });
   if (p.ruta === 'studios' && estudiosEnBase.length) return Response.json(estudiosEnBase.map(id => ({ id })));
   if (p.ruta === 'suscripciones' && url.searchParams.get('select') === 'studio_id') return Response.json(conCuotaVencida.map(studio_id => ({ studio_id })));
+  if (fallaSocios && p.ruta === 'socios' && url.searchParams.get('studio_id') === `eq.${fallaSocios}`) return Response.json({ message: 'base caída' }, { status: 500 });
   return Response.json(p.ruta.startsWith('rpc/') ? true : []);
 }) as typeof fetch;
 
@@ -49,7 +51,7 @@ const fn = (f: unknown) => (f as Fn).fn;
 const dia = hoyEnEstudio(new Date());
 const limpiar = () => {
   for (const v of ['COLA_PROTEGIDOS', 'COLA_RETENIDOS', 'COLA_CAMPANAS', 'COLA_SUSTITUCIONES', 'CAMPANAS_PAUSADAS_ESTUDIOS']) delete process.env[v];
-  peticiones.length = 0; enviados.length = 0; fallaRpc = false; estudiosEnBase = []; conCuotaVencida = [];
+  peticiones.length = 0; enviados.length = 0; fallaRpc = false; estudiosEnBase = []; conCuotaVencida = []; fallaSocios = '';
 };
 const step = () => ({ run: async (_id: string, f: () => Promise<unknown>) => f(), sleep: async () => {}, sendEvent: async () => {} });
 const rpcs = (nombre: string) => peticiones.filter(p => p.ruta === `rpc/${nombre}`).map(p => JSON.parse(p.cuerpo) as Record<string, unknown>);
@@ -282,6 +284,16 @@ test('renovaciones: un aviso antiguo de un protegido se atiende sin devolver su 
   const r = await fn(procesarRenovacionesEstudio)({ event: { data: { studioId: 'est-1', nowISO: ANTES } }, step: step() });
   assert.ok(peticiones.some(p => p.ruta === 'socios'));
   assert.ok(!JSON.stringify(r).includes('est-1'));
+});
+
+test('renovaciones: el fallo de un protegido no deja al siguiente sin renovar, y el paso falla para reintentar', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia},est-2@${dia}`;
+  estudiosEnBase = ['est-1', 'est-2'];
+  conCuotaVencida = ['est-1', 'est-2'];
+  fallaSocios = 'est-1';
+  await assert.rejects(replayConSalidas(renovacionesDispatcher, {}, []));
+  assert.ok(peticiones.some(p => p.ruta === 'socios' && p.consulta.includes('eq.est-2')), 'est-2 se renueva');
 });
 
 // Como `replay`, guardando además lo que cada paso ejecutado devuelve a Inngest.
