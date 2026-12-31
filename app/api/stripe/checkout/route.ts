@@ -3,7 +3,7 @@ import { crearConRegistro } from '@/lib/billing/compra-invitada';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
-import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
+import { guardadoSegunIdentidad, usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { abrirIntencion, anclarIntencion, cerrarPruebaDeOtraClase, conservaElTurno, hashDelIntento, mirarCobro, soltarIntencion, type AperturaDeIntencion, type RechazoDeIntencion } from '@/lib/billing/intencion-pago-clase-servidor';
 import { CODIGO_PAGO_SIN_DEMOSTRAR, esSuCobro, MENSAJE_PAGO_SIN_DEMOSTRAR, SIN_DEMOSTRAR, type Titularidad } from '@/lib/billing/intencion-pago-clase';
 import { MENSAJE_PAGO_PREPARANDOSE } from '@/lib/billing/pago-de-clase';
@@ -1067,7 +1067,14 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   const conBizum = !incrustado && ofrecerBizum(body.bizum === true || body.bizumSiHay === true, tipoPlanCobrado)
     && await bizumActivo(stripe, studio.stripe_account_id);
   // P16: la tarjeta se guarda para cobros automáticos SOLO si hace falta (la cuota). Antes se pedía para todo.
-  const guardado = usoFuturoCheckoutHospedado({ tipoPlan: tipoPlanCobrado, esReciboDeRenovacion: reciboEsRenovacion, tieneSuscripcion: reciboTieneSuscripcion });
+  // Y solo si la vamos a poder vincular: sin titular demostrada no se pide lo que se descartaría.
+  const guardado = guardadoSegunIdentidad(
+    usoFuturoCheckoutHospedado({ tipoPlan: tipoPlanCobrado, esReciboDeRenovacion: reciboEsRenovacion, tieneSuscripcion: reciboTieneSuscripcion }),
+    {
+      hayFicha: !!socioId, titularDemostrada: pagadorVerificado,
+      dondeGuardarla: studio.slug ? `${appUrl}/portal/${studio.slug}/perfil/pago` : 'la app de tu estudio',
+    },
+  );
   if (guardado.avisar) {
     Sentry.captureMessage('[stripe/checkout] recibo de renovación con el tipo de plan sin saber: se guarda la tarjeta por si acaso', {
       level: 'warning', tags: { area: 'cobros' }, extra: { studioId: body.studioId, reciboId: body.reciboId ?? null },
@@ -1327,6 +1334,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         success_url: retorno.successUrl,
         cancel_url: retorno.cancelUrl,
       }),
+      ...(guardado.aviso ? { custom_text: { submit: { message: guardado.aviso } } } : {}),
       locale: 'es',
       // Con plaza reservada la sesión caduca con ella (31 min): así Stripe
       // confirma el abandono con `checkout.session.expired` y la plaza vuelve.
