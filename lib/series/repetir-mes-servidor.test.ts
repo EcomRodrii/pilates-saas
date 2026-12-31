@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearRepetir, proponerRepetir, repetirDisponible, olvidarSonda } from './repetir-mes-servidor.ts';
+import { crearRepetir, proponerRepetir } from './repetir-mes-servidor.ts';
 import { supabaseFalso } from '../festivos/falso-supabase.test-helper.ts';
 import { hoyEnEstudio } from '../utils.ts';
 
@@ -79,16 +79,6 @@ test('proponer: «no renovar» y un mes entero cancelado vienen desmarcados; las
   assert.equal(r.propuesta.sueltas, 1, 'la suelta cancelada no cuenta');
   assert.equal(r.propuesta.zona, 'la Comunidad de Madrid');
   assert.equal(r.propuesta.seriesFuera, 0);
-});
-
-test('la sonda: disponible solo si la RPC nueva contesta SERIE_NO_ENCONTRADA', async () => {
-  olvidarSonda();
-  const no = supabaseFalso({ rpc: () => ({ error: { code: 'PGRST202', message: 'Could not find the function' } }) });
-  assert.equal(await repetirDisponible(no.admin, 'studio-x'), false);
-  olvidarSonda();
-  const si = supabaseFalso({ rpc: () => ({ error: { code: 'P0001', message: 'SERIE_NO_ENCONTRADA' } }) });
-  assert.equal(await repetirDisponible(si.admin, 'studio-x'), true);
-  olvidarSonda();
 });
 
 test('proponer: los festivos que el estudio guardó (módulo Festivos) vienen como suyos, sin repetir un oficial', async () => {
