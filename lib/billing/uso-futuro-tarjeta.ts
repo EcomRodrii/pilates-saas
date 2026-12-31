@@ -49,3 +49,26 @@ export function usoFuturoCheckoutHospedado(p: {
   if (!conocido && (p.esReciboDeRenovacion || p.tieneSuscripcion)) return { usoFuturo: 'off_session', avisar: true };
   return { usoFuturo: undefined, avisar: false };
 }
+
+/**
+ * Lo que de verdad se puede prometer (31-12-2026). El webhook solo vincula la tarjeta si la compra la hizo la titular con
+ * su sesión o si la ficha nace de ella (`identidad-compra.ts`). Pedir `off_session` cuando ya se sabe que se va a
+ * descartar hace que Stripe anuncie un guardado, y una renovación sola, que no van a ocurrir.
+ *  · ficha conocida sin sesión (enlace de WhatsApp o de un recibo) → no se pide guardar, y se dice;
+ *  · invitada sin ficha → se pide (su ficha puede nacer de este pago), y se avisa de la condición;
+ *  · titular con sesión → como siempre.
+ */
+export function guardadoSegunIdentidad(
+  guardado: { usoFuturo: 'off_session' | undefined; avisar: boolean },
+  p: { hayFicha: boolean; titularDemostrada: boolean; dondeGuardarla: string },
+): { usoFuturo: 'off_session' | undefined; avisar: boolean; aviso?: string } {
+  if (!guardado.usoFuturo || p.titularDemostrada) return guardado;
+  if (p.hayFicha) {
+    return {
+      usoFuturo: undefined,
+      avisar: false,
+      aviso: `Este pago no guarda tu tarjeta y los siguientes no se cobrarán solos. Para guardarla, entra con tu cuenta: ${p.dondeGuardarla}`,
+    };
+  }
+  return { ...guardado, aviso: `Si ya tenías ficha en este estudio, este pago no guarda tu tarjeta. Para guardarla, entra con tu cuenta: ${p.dondeGuardarla}` };
+}

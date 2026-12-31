@@ -2,7 +2,10 @@
 // las reglas, PURAS; guardar y contar está en `contador-servidor.ts`.
 // https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ (leído el 25-12-2026).
 
-export const TOPE_SERVICIO_DEFECTO = 1000;
+/** Lo que Meta regala al mes por número. */
+export const CUPO_META = 1000;
+/** El bot no pasa de aquí: los últimos 5 del cupo quedan para mandar el enlace a la app a quien escriba después. */
+export const TOPE_SERVICIO_DEFECTO = 995;
 export const AVISO_SERVICIO = 950;
 /**
  * Meta reinicia el cupo a las 00:00 de la zona de la CUENTA DE MENSAJERÍA, que Tentare no conoce todavía: se usa la de
@@ -30,10 +33,10 @@ export function cuentaComoServicio(s: EstadoMensajeMeta): boolean {
     && s.pricing?.category === 'service' && s.pricing.type !== 'free_entry_point';
 }
 
-/** Vacío o no válido = el de serie. «0» es válido: no contestar nada en automático. */
+/** Vacío o no válido = el máximo. Se puede bajar, nunca subir. «0» es válido: no contestar nada en automático. */
 export function leerTope(v: string | undefined): number {
   const n = Number(v?.trim() || NaN);
-  return Number.isInteger(n) && n >= 0 && n <= 100_000 ? n : TOPE_SERVICIO_DEFECTO;
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, TOPE_SERVICIO_DEFECTO) : TOPE_SERVICIO_DEFECTO;
 }
 
 export interface EstadoContador { usados: number; tope: number; avisar: boolean; agotado: boolean }

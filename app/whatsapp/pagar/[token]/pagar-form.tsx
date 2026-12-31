@@ -4,8 +4,8 @@ import { useState } from 'react';
 
 // Un solo paso: ver clase, precio y caducidad, y abrir el pago seguro de Stripe. El importe y la identidad los decide el servidor
 // a partir del enlace; aquí no se manda ningún dato de la alumna.
-export function PagarForm({ token, estudio, clase, cuando, precio, caduca, pideAceptar }: {
-  token: string; estudio: string; clase: string; cuando: string; precio: string; caduca: string; pideAceptar: boolean;
+export function PagarForm({ token, slug, estudio, clase, cuando, precio, caduca, pideAceptar }: {
+  token: string; slug: string | null; estudio: string; clase: string; cuando: string; precio: string; caduca: string; pideAceptar: boolean;
 }) {
   const [enviando, setEnviando] = useState(false);
   const [acepta, setAcepta] = useState(false);
@@ -39,6 +39,12 @@ export function PagarForm({ token, estudio, clase, cuando, precio, caduca, pideA
         <p className="mt-1 text-sm text-slate-500">Este enlace caduca a las {caduca}.</p>
         <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600 text-pretty">
           Tu plaza no queda reservada hasta que se confirme el pago. En cuanto llegue, te lo confirmamos en WhatsApp.
+        </p>
+        <p className="mt-3 text-sm text-slate-500 text-pretty">
+          Este pago no guarda tu tarjeta.{' '}
+          {slug
+            ? <>Para guardarla, <a href={`/portal/${slug}/perfil/pago`} className="font-medium text-slate-900 underline">entra con tu cuenta</a>.</>
+            : 'Para guardarla, entra con tu cuenta en la app de tu estudio.'}
         </p>
         {pideAceptar && (
           <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-700">
