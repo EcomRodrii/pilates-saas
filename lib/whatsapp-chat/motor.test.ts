@@ -58,7 +58,7 @@ test('un Flow solo aporta la clase; un JSON roto o con una clase rara no hace na
 });
 
 test('un texto libre nunca ejecuta: reservar y plaza fija solo abren la lista; hablar pausa', () => {
-  assert.deepEqual(pasoDeTexto('quiero reservar mañana'), { t: 'inicio', modo: 'r' });
+  assert.deepEqual(pasoDeTexto('quiero reservar'), { t: 'inicio', modo: 'r' });
   assert.deepEqual(pasoDeTexto('quiero una plaza fija'), { t: 'inicio', modo: 'f' });
   assert.deepEqual(pasoDeTexto('quiero hablar con una persona'), { t: 'humano' });
   assert.deepEqual(pasoDeTexto('hola'), { t: 'menu' });
@@ -248,4 +248,46 @@ test('un rechazo del motor se dice antes de pedir confirmación', async () => {
   const as = await responder({ t: 'sesion', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
   assert.match(textos(as), /Ya has usado tus clases/);
   assert.doesNotMatch(textos(as), /¿Lo confirmo\?/);
+});
+
+test('«mañana a las 18:00» saca los huecos de ese día de golpe, y cada fila es ya una clase', async () => {
+  // «Hoy» es el 10-ene-2027, así que «mañana» es el día de las clases a y b.
+  const hoy = new Date('2027-01-10T09:00:00Z');
+  const paso = pasoDeTexto('¿hay hueco mañana a las 18:00?', hoy);
+  assert.deepEqual(paso, { t: 'huecos', dia: '2027-01-11', minutos: 18 * 60 });
+  const m = mundo({ plazas: { a: 1, b: 3, c: 1 } });
+  const [a] = await responder(paso, m.puertos('Ana'));
+  assert.equal(a.t, 'lista');
+  const filas = (a as Extract<Accion, { t: 'lista' }>).filas;
+  assert.deepEqual(filas.map((f) => f.id), [W.sesion('r', 'a'), W.sesion('r', 'b'), W.porActividad]);
+  assert.deepEqual(m.llamadas, []);
+});
+
+test('un día sin huecos lo dice y enseña los siguientes; sin clases, ofrece hablar', async () => {
+  const [a] = await responder({ t: 'huecos', dia: '2027-01-10' }, mundo({ plazas: { a: 1, b: 3, c: 1 } }).puertos('Ana'));
+  assert.match(a.texto, /no quedan huecos/);
+  assert.equal((a as Extract<Accion, { t: 'lista' }>).filas.length, 3);
+  const [vacio] = await responder({ t: 'huecos' }, mundo({ plazas: { a: 0, b: 0 , c: 0 } }).puertos('Ana'));
+  assert.equal(vacio.t, 'botones');
+});
+
+test('lo que se entiende de un texto: días, horas y lo que no es ni una cosa ni otra', () => {
+  const hoy = new Date('2027-01-10T09:00:00Z'); // domingo
+  assert.deepEqual(pasoDeTexto('pasado mañana', hoy), { t: 'huecos', dia: '2027-01-12' });
+  assert.deepEqual(pasoDeTexto('el viernes a las 6', hoy), { t: 'huecos', dia: '2027-01-15', minutos: 18 * 60 });
+  assert.deepEqual(pasoDeTexto('algo por la mañana a las 9h', hoy), { t: 'huecos', minutos: 9 * 60 });
+  assert.deepEqual(pasoDeTexto('hay clase?', hoy), { t: 'inicio', modo: 'r' });
+  assert.deepEqual(pasoDeTexto('tengo 2 niños', hoy), { t: 'menu' });
+  assert.deepEqual(pasoDeTexto('cancelar la de mañana', hoy), { t: 'reservas' });
+});
+
+test('la confirmación enlaza a la reserva en la app y no manda ningún QR ni código', async () => {
+  const [a] = await responder({ t: 'confirmar', modo: 'r', sesionId: 'a' }, mundo().puertos('Ana'));
+  assert.match(a.texto, /Reserva confirmada/);
+  assert.ok(a.texto.includes('https://t.test/portal/ficticio/mis-reservas'));
+  assert.equal(a.t, 'botones');
+});
+
+test('«esta mañana» es hoy, no mañana', () => {
+  assert.deepEqual(pasoDeTexto('hay algo esta mañana?', new Date('2027-01-10T07:00:00Z')), { t: 'huecos', dia: '2027-01-10' });
 });

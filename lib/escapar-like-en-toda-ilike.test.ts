@@ -28,7 +28,7 @@ const CARPETAS = ['lib', 'app', 'components'];
 // de fuera) no necesita escaparse. Se listan con su motivo para que ampliar la
 // lista obligue a escribir por qué.
 const EXCEPCIONES: Record<string, string> = {
-  'lib/whatsapp-chat/reservas-servidor.ts:113': 'El patrón lo arma el código con 9 cifras exactas (\\D fuera) separadas por %; con menos no se busca y el número se compara después exacto.',
+  'lib/whatsapp-chat/reservas-servidor.ts:114': 'El patrón lo arma el código con 9 cifras exactas (\\D fuera) separadas por %; con menos no se busca y el número se compara después exacto.',
 };
 
 function ficherosTs(dir: string, acc: string[] = []): string[] {

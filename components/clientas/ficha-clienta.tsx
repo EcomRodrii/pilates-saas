@@ -1,5 +1,6 @@
 'use client';
 
+import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -674,7 +675,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     const sala = salas.find(x => x.id === ses.salaId);
     const instructor = instructores.find(x => x.id === ses.instructorId);
     return {
-      label: tipo?.nombre ?? 'Clase',
+      label: `${tipo?.nombre ?? 'Clase'}${esReservaPorWhatsapp(r.id) ? ' · por WhatsApp' : ''}`,
       color: tipo?.color ?? 'color-mix(in srgb, var(--info) 12%, var(--card))',
       date: FORMATO_FECHA_RESERVA.format(new Date(ses.inicio)),
       time: formatHora(ses.inicio),

@@ -1,4 +1,5 @@
 import 'server-only';
+import { PREFIJO_RESERVA_WHATSAPP } from '../reservas-canal.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import {
@@ -312,6 +313,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
     async reservar(sesionId, o): Promise<ResultadoReserva> {
       const r = await crearReservaPublica({
         studioId: e.studioId, sesionId, socioId: socia.id, authUserId: socia.authUserId, soloSiHayPlaza: !o.permitirEspera,
+        reservaId: `${PREFIJO_RESERVA_WHATSAPP}${uid()}`,
       });
       if ('error' in r) return { ok: false, codigo: String((r as { codigo?: string }).codigo ?? 'error'), error: String(r.error ?? 'error') };
       const gastado = (r as { gastado?: { nombre: string; quedan: number | null } }).gastado;

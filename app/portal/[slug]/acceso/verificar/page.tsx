@@ -1,5 +1,6 @@
 'use client';
 
+import { destinoPropio } from '@/lib/student/destino-propio';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
@@ -95,7 +96,7 @@ function Verificar() {
     try {
       const n = sessionStorage.getItem(`st_next_${slug}`);
       sessionStorage.removeItem(`st_next_${slug}`);
-      return (destino.current = n && n.startsWith(href() + '/') ? n : href());
+      return (destino.current = destinoPropio(n, href()));
     } catch {
       return href();
     }
