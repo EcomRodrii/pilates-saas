@@ -17,7 +17,12 @@ import { COLA_CAMPANAS, manejadorCampanas } from '@/lib/inngest/campanas';
  * retomar una tarea que quedó a medias. `COLA_FRANJA_UTC` es `desde-hasta` en horas UTC (hasta, sin incluir).
  */
 function deDia(ahora = new Date()): boolean {
-  const [desde, hasta] = (process.env.COLA_FRANJA_UTC ?? '7-19').split('-').map(Number);
+  const valor = process.env.COLA_FRANJA_UTC;
+  const [, a, b] = /^(\d{1,2})-(\d{1,2})$/.exec(valor ?? '') ?? [];
+  const vale = Number(a) < Number(b) && Number(b) <= 24;
+  // Mal escrito no puede dejar sin ejecutar nada en silencio, ni abrir la madrugada.
+  if (valor !== undefined && !vale) Sentry.captureMessage('COLA_FRANJA_UTC no vale; se usa 7-19', 'warning');
+  const [desde, hasta] = vale ? [Number(a), Number(b)] : [7, 19];
   return ahora.getUTCHours() >= desde && ahora.getUTCHours() < hasta;
 }
 

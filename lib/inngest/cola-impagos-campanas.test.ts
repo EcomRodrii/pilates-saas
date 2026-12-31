@@ -114,9 +114,29 @@ test('fuera de su franja, el despertador no toca automatizaciones ni impagos', a
     delete process.env.COLA_FRANJA_UTC;
     return peticiones.filter(p => p.ruta === 'rpc/cola_reclamar').map(p => (JSON.parse(p.cuerpo) as { p_tipo: string }).p_tipo);
   };
-  const deNoche = await tipos('0-0');
+  const h = new Date().getUTCHours();
+  const deNoche = await tipos(h === 0 ? '1-24' : `0-${h}`); // una franja que no incluye esta hora
   assert.ok(deNoche.includes('campanas-enviar'));
   assert.ok(!deNoche.includes('automatizaciones') && !deNoche.includes('impagos-estudio'));
   const deDia = await tipos('0-24');
   assert.ok(deDia.includes('automatizaciones') && deDia.includes('impagos-estudio'));
+});
+
+test('una franja mal escrita se trata como la de siempre', async () => {
+  const { colaTick } = await import('./cola-tick.ts');
+  const conDunning = async (franja: string | undefined) => {
+    if (franja === undefined) delete process.env.COLA_FRANJA_UTC;
+    else process.env.COLA_FRANJA_UTC = franja;
+    peticiones.length = 0;
+    responder = () => null;
+    await (colaTick as unknown as { fn: (c: unknown) => Promise<unknown> }).fn({
+      step: { run: (_id: string, fn: () => Promise<unknown>) => fn(), async sleep() {}, async sendEvent() {} },
+    });
+    delete process.env.COLA_FRANJA_UTC;
+    return peticiones.some(p => p.cuerpo.includes('impagos-estudio'));
+  };
+  const deSiempre = await conDunning(undefined);
+  for (const mala of ['', '7', '07:00-19:00', '19-7', '-19', '0-0', '0-25']) {
+    assert.equal(await conDunning(mala), deSiempre, mala);
+  }
 });
