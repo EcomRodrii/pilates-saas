@@ -6,6 +6,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import {
   RESTAURACION_DISPONIBLE, MENSAJE_RESTAURACION_NO_DISPONIBLE, comprobarSedeRestauracion,
 } from '@/lib/backups/restauracion';
+import { esCopiaSubiendo } from '@/lib/backups/marca-subida';
 
 // Restaurar sobrescribe TODOS los datos actuales del negocio con los del
 // backup elegido — irreversible salvo que exista otro backup posterior.
@@ -52,6 +53,11 @@ export async function POST(req: NextRequest) {
     .maybeSingle();
   if (readError || !backup) {
     return NextResponse.json({ error: 'Backup no encontrado' }, { status: 404 });
+  }
+
+  // Una copia que no terminó de subirse no se restaura, tampoco pidiéndola por su id.
+  if (esCopiaSubiendo(backup.datos)) {
+    return NextResponse.json({ error: 'Esta copia no terminó de guardarse y no se puede restaurar.' }, { status: 409 });
   }
 
   try {
