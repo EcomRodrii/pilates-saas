@@ -222,7 +222,9 @@ html:has(.gm)::view-transition { pointer-events: none; }
    pantalla de antes hasta el alto de la nueva se veía como un salto. */
 ::view-transition-group(.mv-cambio) { animation: none; }
 ::view-transition-old(.mv-cambio) { display: none; animation: none; }
-::view-transition-new(.mv-cambio) { animation: gm-aflora 200ms ease-out both; }
+/* Partiendo de casi entero y subiendo un poco: desde 0,35 se veía como un parpadeo oscuro. */
+::view-transition-new(.mv-cambio) { animation: mv-modulo 260ms var(--gm-empuje) both; }
+@keyframes mv-modulo { from { opacity: 0.7; translate: 0 0.5rem; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-new(.mv-cambio) { animation: none; } }
 /* El lienzo, igual: por defecto el navegador lo funde con el de antes y el negro y el blanco se mezclan en gris. */
 html:has(.gm):not([data-gm-vuelta], [data-vt-ampliar])::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
