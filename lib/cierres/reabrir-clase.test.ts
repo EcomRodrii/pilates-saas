@@ -32,6 +32,8 @@ function base_(tablas: Record<string, Fila[]>, errorAlEscribir?: { code: string 
       in: (k: string, v: unknown[]) => { filtros.push(f => v.includes(f[k])); return q; },
       lte: (k: string, v: string) => { filtros.push(f => String(f[k]) <= v); return q; },
       gte: (k: string, v: string) => { filtros.push(f => String(f[k]) >= v); return q; },
+      lt: (k: string, v: string) => { filtros.push(f => String(f[k]) < v); return q; },
+      like: (k: string, v: string) => { filtros.push(f => String(f[k]).startsWith(v.slice(0, -1))); return q; },
       gt: (k: string, v: string) => { filtros.push(f => String(f[k]) > v); return q; },
       limit: () => q,
       maybeSingle: async () => ({ data: (tablas[tabla] ?? []).filter(f => filtros.every(p => p(f)))[0] ?? null, error: null }),
@@ -54,7 +56,7 @@ test('reabre SOLO la clase elegida: la reserva sigue cancelada y no se tocan bon
   const tablas = { sesiones: [clase('s1'), clase('s2')], cierres_estudio: [], reservas: [{ ...reservaCancelada }] };
   const { admin, escritas } = base_(tablas);
   assert.deepEqual(await reabrirClase(admin, 'e1', 's1', AHORA), { ok: true });
-  assert.deepEqual(escritas, [{ tabla: 'reservas', ids: ['r1'] }, { tabla: 'sesiones', ids: ['s1'] }]);
+  assert.deepEqual(escritas.filter(e => e.ids.length), [{ tabla: 'reservas', ids: ['r1'] }, { tabla: 'sesiones', ids: ['s1'] }]);
   // Sin marca de un cierre antiguo: queda como «no se sabe», que el barrido no compensa.
   assert.equal(tablas.reservas[0].cancelada_tardia, null);
   assert.equal(tablas.sesiones[0].cancelada, false);
@@ -82,4 +84,31 @@ test('si la sala o la instructora ya tienen otra clase a esa hora, se dice y no 
   const { admin } = base_({ sesiones: [clase('s1')], cierres_estudio: [], reservas: [] }, { code: '23P01' });
   const r = await reabrirClase(admin, 'e1', 's1', AHORA);
   assert.ok(!r.ok && r.status === 409 && /otra clase a esa hora/.test(r.error));
+});
+
+test('lo que quitó el cierre y la cola dejan de ser «tarde», la tardía de la alumna no, y se podrá volver a avisar', async () => {
+  const r = (id: string, extra: Fila): Fila => ({ id, studio_id: 'e1', sesion_id: 's1', estado: 'CANCELADA', cancelada_motivo: null, cancelada_tardia: true, ...extra });
+  const tablas = {
+    sesiones: [clase('s1')], cierres_estudio: [],
+    reservas: [r('cierre', { cancelada_motivo: 'cierre_centro' }), r('cola', {}), r('suya', {})],
+    reservas_eventos: [
+      { studio_id: 'e1', sesion_id: 's1', reserva_id: 'cola', antes: { estado: 'LISTA_ESPERA' }, despues: { estado: 'CANCELADA' } },
+      { studio_id: 'e1', sesion_id: 's1', reserva_id: 'suya', antes: { estado: 'CONFIRMADA' }, despues: { estado: 'CANCELADA' } },
+    ],
+    notification: [{ id: 'n1', studio_id: 'e1', dedup_key: 'clase-cancelada:s1:u1' }, { id: 'n2', studio_id: 'e1', dedup_key: 'clase-cancelada:s2:u1' }],
+  };
+  const { admin } = base_(tablas);
+  assert.deepEqual(await reabrirClase(admin, 'e1', 's1', AHORA), { ok: true });
+  assert.deepEqual(tablas.reservas.map(x => x.cancelada_tardia), [null, null, true]);
+  assert.deepEqual(tablas.notification.map(x => x.dedup_key), ['reabierta:n1:clase-cancelada:s1:u1', 'clase-cancelada:s2:u1']);
+});
+
+test('con una cita 1:1 de quien la da a esa hora no se abre', async () => {
+  const { admin, escritas } = base_({
+    sesiones: [clase('s1', { instructor_id: 'i1', fin: '2027-01-04T09:25:00Z' })], cierres_estudio: [], reservas: [],
+    citas: [{ id: 'c1', studio_id: 'e1', instructor_id: 'i1', estado: 'CONFIRMADA', inicio: '2027-01-04T09:00:00Z', fin: '2027-01-04T10:00:00Z' }],
+  });
+  const res = await reabrirClase(admin, 'e1', 's1', AHORA);
+  assert.ok(!res.ok && /cita a esa hora/.test(res.error));
+  assert.equal(escritas.filter(e => e.tabla === 'sesiones').length, 0);
 });

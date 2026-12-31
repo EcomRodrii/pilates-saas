@@ -2,8 +2,8 @@
 // reabre (quitar-cierre.ts): esto es el paso explícito, clase a clase.
 //
 // Abre `sesiones` y, en reservas canceladas de cierres antiguos, solo borra la marca «a tiempo». Siguen canceladas, lo devuelto (bono, recuperación) se
-// queda devuelto, no se cobra ni se avisa a nadie. Las plazas fijas tampoco se vuelven a apuntar solas: el motor no
-// crea reserva donde ya hay una cancelada que no sea 'plaza_fija_retirada'.
+// queda devuelto, no se cobra ni se avisa a nadie. El motor de plazas fijas no crea reserva donde ya hay una
+// cancelada que no sea 'plaza_fija_retirada'; a quien no la tenga sí puede apuntarle.
 //
 // ⚠️ Solo imports relativos con extensión (ver dias-de-cierre.ts).
 
@@ -37,9 +37,9 @@ export const TEXTO_REAPERTURA: Record<EstadoReapertura, string> = {
   otro_motivo: 'Esta clase se canceló por no llegar al mínimo, no por un festivo. No se puede reabrir.',
   empezada: 'Esta clase ya ha empezado y no se puede reabrir.',
   sigue_cerrado: 'Ese día sigue marcado como cerrado. Quita primero el festivo o cierre y vuelve a abrir la clase.',
-  reservas_vivas: 'La cancelación de esta clase quedó a medias. Complétala antes de reabrirla.',
+  reservas_vivas: 'La cancelación de esta clase quedó a medias. Escríbenos para completarla antes de reabrirla.',
 };
 
 export const AVISO_REAPERTURA =
   'Se abre solo esta clase, sin reservas. Las que se cancelaron no vuelven, no se cobra nada y no se avisa a nadie: ' +
-  'lo que se devolvió se queda devuelto y cada persona tiene que reservar otra vez.';
+  'lo que se devolvió se queda devuelto y quien quiera ir tiene que reservar otra vez. Una plaza fija creada mientras estaba cancelada sí puede apuntarse sola.';

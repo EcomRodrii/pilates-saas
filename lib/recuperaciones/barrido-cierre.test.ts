@@ -123,6 +123,7 @@ test('clase reabierta después: lo que quitó el cierre se sigue compensando, un
   const { rpc } = await barrer(m);
   assert.equal(rpc.length, 1);
   assert.match(String(rpc[0].args.p_origen_reserva_id), /r-martes/);
+  assert.match(String(rpc[0].args.p_motivo), /cerró/);
 });
 
 test('clase reabierta con reserva antigua sin marca (queda «no se sabe») → no se concede', async () => {

@@ -209,7 +209,7 @@ export async function otorgarRecuperacionesSemanales(
             p_studio_id: studioId,
             p_socio_id: socioId,
             p_origen_reserva_id: r.id as string,
-            p_motivo: cerradas.has(r.sesion_id as string)
+            p_motivo: cerradas.has(r.sesion_id as string) || r.cancelada_motivo === 'cierre_centro'
               ? 'El estudio cerró ese día y no te dio tiempo a recuperar la clase esa semana'
               : 'Cancelaste a tiempo y no te dio tiempo a recuperarla esa semana',
           });

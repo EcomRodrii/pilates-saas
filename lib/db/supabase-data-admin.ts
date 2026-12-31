@@ -5272,7 +5272,7 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
         // (`minimo-no-alcanzado`, con guiones, no el valor de columna con guion
         // bajo). Cambiarlo haría que una sesión ya cancelada antes de este
         // despliegue no reconociera su clave anterior y reenviara el correo.
-        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : motivo === 'estudio_cancela' ? 'estudio-cancela' : 'cierre-centro'}-${params.sesionId}-${s.id}`
+        idempotencyKey: `${motivo === 'minimo_no_alcanzado' ? 'minimo-no-alcanzado' : motivo === 'estudio_cancela' ? 'estudio-cancela' : 'cierre-centro'}-${params.sesionId}-${s.id}${motivo === 'cierre_centro' ? `-${afectadas.find(r => r.socio_id === s.id)?.id ?? ''}` : ''}`
       });
       if (envio.ok) correosEnviados++; else correosFallidos++;
     }
