@@ -111,22 +111,11 @@ jobs:
             exit 1
           fi
 
-      # Con `npm run typecheck` (8 GB de heap), no con `npx tsc`: la memoria por defecto de Node (unos 4 GB) no basta cuando
-      # cambia un fichero muy importado, como `lib/db-types.ts`, y la caché obliga a revisarlo todo. `--extendedDiagnostics`
-      # deja escrita la memoria usada («Memory used»), para ver venir el siguiente límite.
+      # Con `npm run typecheck` (8 GB de heap), no con `npx tsc`: una revisión completa ocupa unos 4,2 GB y la memoria por
+      # defecto de Node ronda los 4. La caché lo tapa hasta que cambia un fichero muy importado, como `lib/db-types.ts`.
+      # `--extendedDiagnostics` deja escrita la memoria usada («Memory used»), para ver venir el siguiente límite.
       - name: Typecheck
         run: npm run typecheck -- --extendedDiagnostics
-
-      - name: (temporal) Medir en frío antes y después de bc3c93fda
-        run: |
-          free -g | head -2
-          git fetch -q --depth=1 origin bd096858b720b891794e94c5e0b049ccbbf98949
-          git worktree add -q --detach /tmp/antes bd096858b720b891794e94c5e0b049ccbbf98949
-          ln -s "$PWD/node_modules" /tmp/antes/node_modules
-          for d in /tmp/antes "$PWD"; do
-            echo "== $d"
-            (cd "$d" && node --max-old-space-size=8192 ./node_modules/.bin/tsc --noEmit --incremental false --extendedDiagnostics | grep -E "^(Files|Types|Instantiations|Memory used|Check time|Total time)")
-          done
 
   calidad-lint:
     name: Lint (ESLint)
