@@ -3,8 +3,8 @@ import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
-import { FILTRO_COPIA_SUBIENDO, copiasCompletas, esCopiaSubiendo } from '../backups/marca-subida.ts';
-import { r2Configurado, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
+import { COPIA_SUBIENDO, FILTRO_COPIA_SUBIENDO, copiasCompletas, esCopiaSubiendo } from '../backups/marca-subida.ts';
+import { r2Configurado, claveBackup, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
 import { leerCatalogoCompleto } from '../migracion/catalogo.ts';
 import { uid } from '../utils.ts';
 
@@ -46,9 +46,9 @@ export const RETENCION_MANUAL_DIAS = 90;
 
 export interface FilaBackupPoda { id: string; creado_en: string; storage_key: string | null }
 
-// Fase 1 (I-128): solo se LEE la marca de lib/backups/marca-subida.ts; todavía nadie la escribe. Los lectores van
-// desplegados antes que el escritor, para que ni el servidor anterior a él ni una vuelta atrás traten una subida a
-// medias como copia. Una marcada no se lista, no cuenta para la retención ni se restaura.
+// Con R2 la fila se apunta ANTES de subir, marcada (lib/backups/marca-subida.ts); al confirmar la subida `datos`
+// queda a NULL. Así el objeto no existe sin fila que lo nombre, ni si fallan a la vez el registro y el borrado, ni si
+// la función se corta a medias. Una marcada no es una copia: no se lista, no cuenta para la retención ni se restaura.
 /** Pasado esto, una marcada ya no está subiendo (la función vive minutos): la poda la retira. */
 export const MARGEN_SUBIDA_MS = 24 * 3_600_000;
 
@@ -366,6 +366,11 @@ export interface BackupRow {
 // configurado: sube el JSON a R2 y en la tabla deja solo metadata + clave. Si
 // no: cae al modo antiguo (snapshot inline en 'datos'), así nada se rompe
 // mientras R2 no esté puesto. Devuelve el id ya generado.
+//
+// Carrera con el borrado de un estudio: la purga vacía el prefijo de R2 antes y DESPUÉS de borrar las filas
+// (lib/retencion/avanzar-ciclo-estudios-vencidos.ts), y si al confirmar la fila ya no está, se borra el objeto.
+// ⚠️ Queda sin cubrir que R2 reciba el objeto después de la segunda pasada y la función muera, el PUT dé error por
+// tiempo o la consulta que confirma falle: ese huérfano lo detecta scripts/conciliar-copias-r2.ts (bucket principal, no borra).
 export async function guardarBackup(
   admin: SupabaseClient,
   opts: { studioId: string; tipo: TipoBackup; id?: string; creadoEn?: string }
@@ -376,16 +381,24 @@ export async function guardarBackup(
 
   let cifrada = false;
   if (r2Configurado()) {
-    const subida = await subirSnapshot(opts.studioId, id, snapshot);
-    const storageKey = subida.key;
-    cifrada = subida.cifrada;
+    const storageKey = claveBackup(opts.studioId, id);
     const { error } = await admin.from('backups').insert({
-      id, studio_id: opts.studioId, tipo: opts.tipo, storage_key: storageKey, datos: null, creado_en: creadoEn,
+      id, studio_id: opts.studioId, tipo: opts.tipo, storage_key: storageKey, datos: COPIA_SUBIENDO, creado_en: creadoEn,
     });
-    if (error) {
-      // Si la fila no entra, no dejamos el objeto huérfano en R2.
+    // Sin fila no se sube nada. Si la fila entró y se perdió la respuesta, la retira la poda.
+    if (error) throw new Error(error.message);
+
+    // Si la subida falla, la marcada se queda y la retira la poda. Borrarla ya no es seguro: tras un corte por tiempo,
+    // R2 podría aplicar el PUT después de un DELETE.
+    cifrada = (await subirSnapshot(opts.studioId, id, snapshot)).cifrada;
+
+    // Si no se puede confirmar, la marcada se queda: nombra el objeto hasta que la poda retire los dos.
+    const confirmada = await admin.from('backups').update({ datos: null }).eq('id', id).select('id');
+    if (confirmada.error) throw new Error(confirmada.error.message);
+    if (!confirmada.data?.length) {
+      // La fila desapareció mientras subía (estudio borrado): el objeto no puede quedarse.
       if ((await borrarSnapshots([storageKey])).length > 0) avisarEnSentry({ motivo: 'r2', cuantas: 1 });
-      throw new Error(error.message);
+      throw new Error('La copia dejó de estar registrada mientras se subía');
     }
   } else {
     const { error } = await admin.from('backups').insert({
