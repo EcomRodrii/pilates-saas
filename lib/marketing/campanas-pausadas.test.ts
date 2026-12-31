@@ -19,8 +19,9 @@ test('solo están en pausa los estudios de la lista', () => {
   assert.equal(envioDeCampanasEnPausa('studio', env('studio-a')), false);
 });
 
-test('con * están todos en pausa', () => {
-  assert.equal(envioDeCampanasEnPausa('studio-c', env('*')), true);
+test('no hay comodín: * no pausa a nadie', () => {
+  assert.equal(envioDeCampanasEnPausa('studio-c', env('*')), false);
+  assert.equal(envioDeCampanasEnPausa('studio-a', env('*,studio-a')), true);
 });
 
 test('la ruta de envío mira la pausa antes de tocar la campaña y antes de encolar', () => {
