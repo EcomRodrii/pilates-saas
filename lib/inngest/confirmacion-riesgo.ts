@@ -153,7 +153,7 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
         try {
           const { nowISO, studios } = await estudiosConAvisoPendiente(new Date().toISOString());
           const dia = hoyEnEstudio(new Date(nowISO));
-          return encolar(COLA_CONFIRMACION_ASK, studios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id)), nowISO);
+          return await encolar(COLA_CONFIRMACION_ASK, studios.filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id)), nowISO);
         } catch (err) {
           // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
           Sentry.captureException(err, { tags: { area: 'cola' } });
@@ -397,7 +397,7 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
           const nowISO = new Date().toISOString();
           const dia = hoyEnEstudio(new Date(nowISO));
           const ids = (await estudiosQuePidenConfirmacion()).filter(id => estaProtegido(id, dia) && !estaRetenido(id));
-          return encolar(COLA_CONFIRMACION_CORTE, ids.map(id => ({ id })), nowISO);
+          return await encolar(COLA_CONFIRMACION_CORTE, ids.map(id => ({ id })), nowISO);
         } catch (err) {
           // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
           Sentry.captureException(err, { tags: { area: 'cola' } });
@@ -452,9 +452,9 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
     const sigue = (id: string) => soloEstudio !== undefined || !hayProtegidos() || !estaProtegido(id, hoyEnEstudio(new Date()));
 
     let recordadas = 0, emailsRecordatorio = 0;
-    for (const c of paraRecordar.filter(f => sigue(f.studio_id))) {
+    for (const c of paraRecordar) {
       const r = await step.run(`recordar-${c.id}`, async () => {
-        if (yaNoToca(c.sesionInicio)) return { recordada: false, emailEnviado: false };
+        if (yaNoToca(c.sesionInicio) || !sigue(c.studio_id)) return { recordada: false, emailEnviado: false };
         const admin = requireSupabaseAdmin();
         // Compare-and-set: marca recordada ANTES de enviar.
         const { data: marcada } = await admin
@@ -482,7 +482,7 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
     }
 
     let liberadas = 0;
-    for (const p of pendientes.filter(f => sigue(f.studio_id))) {
+    for (const p of pendientes) {
       // I-2 (auditoría 2026-07-29): la cancelación y el email vivían en el
       // MISMO step.run. enviarEmailPlazaLiberada nunca lanza (siempre resuelve
       // {ok:false} en vez de rechazar), así que un fallo de envío no hacía
@@ -493,7 +493,7 @@ async function recordarYCortar(step: Paso, soloEstudio?: string, yaNoToca: YaNoT
       // cual, y el envío lanza de verdad ante un fallo real -- así Inngest
       // reintenta SOLO ese step, sin repetir la cancelación.
       const r = await step.run(`liberar-${p.id}`, async () => {
-        if (yaNoToca(p.sesionInicio)) return { liberada: false };
+        if (yaNoToca(p.sesionInicio) || !sigue(p.studio_id)) return { liberada: false };
         const admin = requireSupabaseAdmin();
         // El estado se vuelve a mirar aquí: entre el listado y este paso pudo confirmar, o recepción pudo
         // marcarla «Vino» (se pasa lista desde una hora antes, y este corte llega hasta el inicio).

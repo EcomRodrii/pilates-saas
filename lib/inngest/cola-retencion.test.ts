@@ -35,7 +35,7 @@ const { procesarEnvioCampana } = await import('./campanas.ts');
 const { procesarDunningEstudio } = await import('./dunning.ts');
 const { procesarEstudioAutomatizaciones } = await import('./automatizaciones.ts');
 const { procesarValoracionesEstudio } = await import('./valoraciones.ts');
-const { procesarConfirmacionAskEstudio } = await import('./confirmacion-riesgo.ts');
+const { procesarConfirmacionAskEstudio, confirmacionRiesgoCorteDispatcher } = await import('./confirmacion-riesgo.ts');
 const { medirOutcomeFn } = await import('./decision.ts');
 const { hoyEnEstudio } = await import('../utils.ts');
 
@@ -135,6 +135,29 @@ test('sustitución que se protege a mitad: tras el recordatorio no lo repite; lo
   const res = await fn(escalarSustitucion)({ event: { data: { studioId: 'est-1', sustitucionId: 's-1', instructorId: 'i-1' } }, step: memoria });
   assert.deepEqual(res, { fin: 'ok', decision: 'traspasada' });
   assert.deepEqual(rpcs('cola_encolar').map(r => [r.p_clave, (r.p_carga as { recordada?: boolean }).recordada]), [['s-1:i-1', true]]);
+  limpiar();
+});
+
+test('plaza ya liberada antes de retener: su aviso sale igual; lo aún sin hacer no', async () => {
+  limpiar();
+  process.env.COLA_RETENIDOS = 'est-1';
+  const fila = (id: string) => ({ id, studio_id: 'est-1', socio_id: 's', sesion_id: 'c', sesionInicio: new Date(Date.now() + 3_600_000).toISOString() });
+  const pedidos: string[] = [];
+  const res: Record<string, unknown> = {
+    lecturas: { nowISO: new Date().toISOString(), studioIds: ['est-1'], paraRecordar: [], pendientes: [fila('hecha'), fila('pendiente')] },
+    'liberar-hecha': { liberada: true },
+  };
+  await fn(confirmacionRiesgoCorteDispatcher)({ event: { data: {} }, step: {
+    ...step(),
+    run: async (id: string, f: () => Promise<unknown>) => {
+      pedidos.push(id);
+      if (id in res) return res[id];
+      return id.startsWith('liberar-') ? f() : {};
+    },
+  } });
+  assert.ok(pedidos.includes('avisar-liberada-hecha'), pedidos.join());
+  assert.ok(!pedidos.includes('avisar-liberada-pendiente'));
+  assert.equal(peticiones.length, 0, 'la que no estaba hecha ni se lee');
   limpiar();
 });
 

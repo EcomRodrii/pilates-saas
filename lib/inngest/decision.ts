@@ -1437,6 +1437,6 @@ async function estudioRetirado(ctx: unknown, recomendacionId: string, ejecutando
   const r = await dbGetRecomendacion(recomendacionId);
   // Sin saber de quién es no se sigue: podría ser de un estudio protegido.
   if (r === undefined) throw new Error('No se ha podido leer la recomendación');
-  if (ejecutando && r?.estado === 'EJECUTADA') return null;
+  if (ejecutando && (r?.estado === 'EJECUTADA' || r?.estado === 'FALLIDA')) return null;
   return r && retirado(ctx, r.studioId) ? r.studioId : null;
 }
