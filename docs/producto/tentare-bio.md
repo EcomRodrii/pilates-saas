@@ -98,6 +98,9 @@ Antes de aplicarlo: revisar que la copia de seguridad, la exportación y el borr
 
 ## Para encenderla
 
+**Piloto:** la subida de borradores solo está permitida a `studio-1` (política `bio_borrador_del_estudio`). Para otro
+estudio hacen falta las dos cosas: una migración que lo añada a esa lista y su id en `BIO_ESTUDIO`.
+
 1. Aplicar la migración.
 2. `BIO_ESTUDIO=estudios:<id>` en Vercel (o `on`).
 3. Sin probar todavía: el editor en navegador, la subida de archivos y las políticas del bucket contra una

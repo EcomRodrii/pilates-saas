@@ -35,18 +35,22 @@ values
   ('bio-media', 'bio-media', true, 8388608, array['image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/webm'])
 on conflict (id) do nothing;
 
--- Sube, lee y borra solo la propietaria o la gerencia, y solo en la carpeta de su estudio.
+-- Sube, lee y borra solo la propietaria o la gerencia, y solo en la carpeta de su estudio. Y solo en los estudios
+-- del piloto: BIO_ESTUDIO apaga las rutas, pero la subida va directa a Storage. Ampliar = migración nueva que añada
+-- el estudio a la lista, además de ponerlo en BIO_ESTUDIO.
 drop policy if exists bio_borrador_del_estudio on storage.objects;
 create policy bio_borrador_del_estudio on storage.objects
   for all to authenticated
   using (
     bucket_id = 'bio-borrador'
     and (storage.foldername(name))[1] = (select public.current_studio_id())
+    and (select public.current_studio_id()) = any (array['studio-1'])
     and (select public.current_rol()) in ('PROPIETARIO', 'MANAGER')
   )
   with check (
     bucket_id = 'bio-borrador'
     and (storage.foldername(name))[1] = (select public.current_studio_id())
+    and (select public.current_studio_id()) = any (array['studio-1'])
     and (select public.current_rol()) in ('PROPIETARIO', 'MANAGER')
   );
 
