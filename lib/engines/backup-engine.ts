@@ -369,8 +369,8 @@ export interface BackupRow {
 //
 // Carrera con el borrado de un estudio: la purga vacía el prefijo de R2 antes y DESPUÉS de borrar las filas
 // (lib/retencion/avanzar-ciclo-estudios-vencidos.ts), y si al confirmar la fila ya no está, se borra el objeto.
-// ⚠️ Queda sin cubrir que R2 reciba el objeto después de la segunda pasada y la función muera (o el PUT dé error por
-// tiempo) antes de confirmar: ese huérfano lo detecta scripts/conciliar-copias-r2.ts (bucket principal, no borra).
+// ⚠️ Queda sin cubrir que R2 reciba el objeto después de la segunda pasada y la función muera, el PUT dé error por
+// tiempo o la consulta que confirma falle: ese huérfano lo detecta scripts/conciliar-copias-r2.ts (bucket principal, no borra).
 export async function guardarBackup(
   admin: SupabaseClient,
   opts: { studioId: string; tipo: TipoBackup; id?: string; creadoEn?: string }
