@@ -27,6 +27,8 @@ import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esRecomendacionDeServicio } from '@/lib/decision/perfilado';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
@@ -60,7 +62,7 @@ import {
   dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
-  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
+  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
 import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
@@ -210,7 +212,8 @@ async function leerYAnalizar(studioId: string, now: Date) {
     dbListResueltas90d(studioId, now),
     nombrePropietarioDe(studioId),
     dbListFeatureFlagRows(studioId),
-    dbListSociasExcluidasDePerfilado(studioId),
+    // Oposición y limitación, por la ficha o por solicitud. Si no se puede leer, lanza: no se analiza.
+    leerSinMarketing(requireSupabaseAdmin(), studioId).then(sin => [...sin]),
     // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
     dbRedaccionIaActiva(studioId),
   ]);
@@ -227,7 +230,7 @@ async function leerYAnalizar(studioId: string, now: Date) {
     flagsEspecialistas,
     sociasExcluidasDePerfilado,
   });
-  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA };
+  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA, sinPerfilado: new Set(sociasExcluidasDePerfilado) };
 }
 
 /**
@@ -337,7 +340,7 @@ export const analizarEstudio = inngest.createFunction(
     // la memoria son upserts.
     const analisis: ContadoresAnalisis = await step.run('analizar-y-persistir', () =>
       conErrorSeguro('analizar-y-persistir', { studioId, sessionId }, async () => {
-        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA } = await leerYAnalizar(studioId, now);
+        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA, sinPerfilado } = await leerYAnalizar(studioId, now);
 
         // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
         // fuera del núcleo puro — Fase A no genera ids).
@@ -353,7 +356,9 @@ export const analizarEstudio = inngest.createFunction(
 
         // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
         const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
-        const paraRedactar: ItemARedactar[] = [...recomendaciones]
+        // Lo que queda de quien se opuso son avisos de servicio: con su texto del motor, sin mandarlo a la IA.
+        const paraRedactar: ItemARedactar[] = recomendaciones
+          .filter(r => !r.socioId || !sinPerfilado.has(r.socioId))
           .sort((a, b) => b.score - a.score)
           .slice(0, 10)
           .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
@@ -535,6 +540,27 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   return codigo;
 }
 
+/** Los avisos de servicio ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
+  if (esRecomendacionDeServicio(r)) return null;
+  try {
+    return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
+  } catch {
+    return 'OPOSICION_SIN_COMPROBAR';
+  }
+}
+
+/** El aviso de servicio de quien se opuso sale con su texto fijo: sus datos no van a la IA. Sin saberlo, tampoco. */
+async function admiteIA(r: Recomendacion, socioId: string): Promise<boolean> {
+  // Lo que no es de servicio ya pasó `vetoDeMarketing`.
+  if (!esRecomendacionDeServicio(r)) return true;
+  try {
+    return !(await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId);
+  } catch {
+    return false;
+  }
+}
+
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
@@ -553,6 +579,8 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
@@ -602,7 +630,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     nombreEstudio: estudioNombre, tipo: r.tipo, datosUsados: datos,
     // El código debe sobrevivir intacto a la reescritura de la IA.
     literalesObligatorios: codigoDescuento ? [codigoDescuento] : [],
-    conIA: conIA && !invitacion,
+    conIA: conIA && !invitacion && await admiteIA(r, r.socioId),
   });
 
   const accion = base.comercial ? await botonReservar(r.studioId, studio.slug, invitacion ? r.sesionId : null) : null;
@@ -692,6 +720,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
   // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
   let datos = r.datosUsados;
@@ -733,7 +763,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
   const mensaje = await personalizarMensajeSocia(base, {
-    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA: conIA && await admiteIA(r, r.socioId),
     // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
     literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
   });

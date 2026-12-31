@@ -30,6 +30,8 @@ import type { FirmanteConsentimiento } from '@/lib/datos-salud/consentimiento';
 import { sugerirAdaptacionesSocio, type AdaptacionSocioIA } from '@/lib/ai/ficha-clinica-socio-client';
 import type { ResultadoEscritura } from '@/lib/errores';
 import { TentiIcono } from '@/components/tenti/tenti-icono';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
+import { Apartado, Aviso, Boton, Renglon, RenglonMas, Sello, Tarjeta, Vacio } from '@/components/movil/piezas';
 
 // ─── Etiquetas de presentación ───────────────────────────────────────────────
 
@@ -477,6 +479,7 @@ function PreguntaCuestionario({
 // ─── Pestaña completa ────────────────────────────────────────────────────────
 
 export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Date; onToast: MostrarToast }) {
+  const movil = usePanelMovil();
   const {
     socios, condicionesSalud, respuestasSesion, addCondicion, updateCondicion, deleteCondicion, instructores, studio,
     registrarConsentimientoSalud, revocarConsentimientoSalud,
@@ -574,6 +577,10 @@ export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Da
     setEditando(null);
     setDialogOpen(true);
   }
+  async function resolver(c: CondicionSalud) {
+    const res = await updateCondicion(c.id, { estado: 'RESUELTA', fin: isoHoy(now) });
+    if (!res.ok) onToast(res.error, { variant: 'error' });
+  }
   function abrirEditar(c: CondicionSalud) { setEditando(c); setDialogOpen(true); }
 
   // Retirar el consentimiento desde la ficha (la clienta lo pide en mostrador).
@@ -647,6 +654,144 @@ export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Da
         notas: editando.notas ?? '',
       }
     : formVacio(now);
+
+  const dialogos = (
+    <>
+      <CondicionDialog open={dialogOpen} onClose={() => { setDialogOpen(false); setEditando(null); }} onSave={guardar} inicial={inicial} />
+
+      <ConsentimientoSaludDialog
+        key={socioId}
+        open={consentimientoDialogOpen}
+        onClose={() => { setConsentimientoDialogOpen(false); setErrorConsentimiento(null); }}
+        onConfirmar={confirmarConsentimiento}
+        guardando={guardandoConsentimiento}
+        error={errorConsentimiento}
+        nombreEstudio={studio?.nombre ?? null}
+        fechaNacimiento={socio?.fechaNacimiento ?? null}
+        now={now}
+      />
+
+      <ConfirmDialog
+        open={confirmarRevocar}
+        onOpenChange={abierto => { if (!abierto && !revocando) setConfirmarRevocar(false); }}
+        titulo="¿Retirar el consentimiento de salud?"
+        descripcion="Hazlo solo si el cliente lo pide. Desde ese momento nadie del estudio verá sus datos de salud (condiciones, notas de sesión, cuestionario): quedan bloqueados, no se borran, y no se podrán añadir nuevos. Si además quiere que se eliminen, es una solicitud de supresión aparte. Queda registrado quién lo retiró y cuándo."
+        textoConfirmar={revocando ? 'Retirando…' : 'Retirar consentimiento'}
+        destructivo
+        onConfirm={() => { if (!revocando) void revocarConsentimiento(); }}
+      />
+
+      <ConfirmDialog
+        open={aBorrar !== null}
+        onOpenChange={abierto => { if (!abierto) setABorrar(null); }}
+        titulo={aBorrar ? `¿Eliminar "${aBorrar.etiqueta}" de la ficha?` : ''}
+        descripcion="Se borra de la línea de tiempo clínica del cliente. No se puede deshacer."
+        textoConfirmar="Eliminar"
+        destructivo
+        onConfirm={async () => {
+          if (aBorrar) {
+            const res = await deleteCondicion(aBorrar.id);
+            if (!res.ok) { onToast(res.error, { variant: 'error' }); return; }
+          }
+          setABorrar(null);
+        }}
+      />
+    </>
+  );
+
+  if (movil) return (
+    <div className="mv">
+      <Tarjeta rayas>
+        <Renglon texto={<><i className="mv-punto" style={{ background: meta.color }} aria-hidden />{meta.label}</>} nota={activas.length === 0 ? 'Sin condiciones activas' : `${activas.length} ${activas.length === 1 ? 'condición activa' : 'condiciones activas'}`} />
+        <div className="mv-renglon">
+          <span data-centro>
+            <span className="mv-linea"><b>{rmeta.label}</b><b className="mv-importe">{riesgo.score}/10</b></span>
+            <span className="mv-raya"><i style={{ width: `${riesgo.score * 10}%`, background: rmeta.color }} /></span>
+            <small>Severidad {riesgo.desglose.severidad} · Restricciones {riesgo.desglose.restriccionesDuras} · Revisiones {riesgo.desglose.revisiones} · Últimas clases {riesgo.desglose.respuestas}<br />Ayuda de atención, no un diagnóstico médico.</small>
+          </span>
+        </div>
+      </Tarjeta>
+
+      {activas.length > 0 && !adaptacionIA && (
+        <Boton onClick={() => void adaptarConIA()} disabled={adaptacionIALoading} aria-busy={adaptacionIALoading}>
+          <TentiIcono ancho={20} estado={adaptacionIALoading ? 'pensando' : 'reposo'} />{adaptacionIALoading ? 'Adaptando…' : 'Adaptar ejercicios con IA'}
+        </Boton>
+      )}
+      {adaptacionIAError && <Aviso tono="amarillo"><b>No se pudo generar la adaptación.</b> Inténtalo de nuevo.</Aviso>}
+      {adaptacionIA && (
+        <Apartado titulo="Adaptación sugerida" accion={{ texto: 'Cerrar', alPulsar: () => setAdaptacionIA(null) }} nota="La ha escrito la IA: revísala antes de aplicarla. No es consejo médico.">
+          <Tarjeta rayas>
+            <Renglon texto={adaptacionIA.resumen} />
+            {adaptacionIA.evitar.length > 0 && <Renglon texto="Evitar" nota={adaptacionIA.evitar.map((x, i) => <span key={i}>· {x}<br /></span>)} />}
+            {adaptacionIA.variantes.length > 0 && <Renglon texto="Variantes sugeridas" nota={adaptacionIA.variantes.map((x, i) => <span key={i}>· {x}<br /></span>)} />}
+          </Tarjeta>
+        </Apartado>
+      )}
+
+      <Apartado titulo="Condiciones de salud" n={condiciones.length || undefined} accion={{ texto: 'Añadir', etiqueta: 'Añadir condición', alPulsar: abrirNueva }}>
+        <Tarjeta rayas>
+          {condiciones.length === 0 ? <Vacio titulo="Ficha de salud vacía">Registra lesiones, embarazo o condiciones que influyan en la clase.</Vacio> : condiciones.map(c => {
+            const activa = c.estado === 'ACTIVA';
+            const vencida = revisionVencida(c, now);
+            return (
+              <RenglonMas
+                key={c.id} de={c.etiqueta} texto={<span className={activa ? undefined : 'mv-gris'}>{c.etiqueta}</span>}
+                sello={<Sello tono={!activa ? undefined : c.severidad === 'ALTA' ? 'rosa' : c.severidad === 'MEDIA' ? 'amarillo' : 'verde'}>{activa ? SEVERIDAD_LABEL[c.severidad] : 'Resuelta'}</Sello>}
+                nota={(
+                  <>
+                    {CATEGORIA_LABEL[c.categoria]}{c.zona ? ` · ${ZONA_LABEL[c.zona]}` : ''} · {fechaCorta(c.inicio)}{c.fin ? ` → ${fechaCorta(c.fin)}` : ''}{!activa && ` · ${SEVERIDAD_LABEL[c.severidad]}`}
+                    {c.restricciones.length > 0 && <><br />{restriccionesLegibles(c).join(' · ')}</>}
+                    {c.notas && <><br />«{c.notas}»</>}
+                    {activa && c.revisarEn && <span className={vencida ? 'mv-mal' : undefined}><br />{vencida ? `Revisión vencida hace ${diasDesde(c.revisarEn, now)} días` : `Revisar el ${fechaCorta(c.revisarEn)}`}</span>}
+                  </>
+                )}
+                acciones={[
+                  ...(activa ? [{ texto: 'Dar de alta', nota: 'La marca como resuelta', icono: CheckCircle2, alElegir: () => void resolver(c) }] : []),
+                  { texto: 'Editar', icono: Pencil, alElegir: () => abrirEditar(c) },
+                  { texto: 'Eliminar', icono: Trash2, peligro: true, alElegir: () => setABorrar(c) },
+                ]}
+              />
+            );
+          })}
+        </Tarjeta>
+      </Apartado>
+
+      {respuestas.length > 0 && (
+        <Apartado titulo="Tras las últimas clases" nota="La más reciente, arriba. Las últimas influyen en la atención.">
+          <Tarjeta rayas>
+            {respuestas.slice(0, 12).map(r => <Renglon key={r.id} texto={<>{RESPUESTA_META[r.respuesta].emoji} {RESPUESTA_META[r.respuesta].label}</>} nota={`${fechaCorta(r.creadoEn)}${r.nota ? ` · ${r.nota}` : ''}`} />)}
+          </Tarjeta>
+        </Apartado>
+      )}
+
+      {preguntasActivas.length > 0 && (
+        <Apartado titulo="Cuestionario de salud">
+          {!socio?.consentimientoSalud
+            ? <Boton onClick={() => { setTrasConsentimiento(() => () => {}); setConsentimientoDialogOpen(true); }}>Autorizar para responder</Boton>
+            : (
+              <Tarjeta dentro>
+                <div className="mv-adapta">
+                  {preguntasActivas.map(p => (
+                    <PreguntaCuestionario
+                      key={p.id} pregunta={p} respuesta={respuestasCuestionario.find(r => r.preguntaId === p.id)?.respuesta ?? null}
+                      onGuardar={valor => guardarRespuestaCuestionarioSalud(socioId, p.id, valor)}
+                    />
+                  ))}
+                </div>
+              </Tarjeta>
+            )}
+        </Apartado>
+      )}
+
+      {socio?.consentimientoSalud && (
+        <Tarjeta rayas>
+          <Renglon Icono={ShieldCheck} texto="Autorización de datos de salud" nota={`Registrada el ${fechaCorta(socio.consentimientoSalud.fecha)}`} />
+          <Renglon texto={<span className="mv-mal">Retirar consentimiento de salud</span>} flecha={false} alPulsar={() => setConfirmarRevocar(true)} />
+        </Tarjeta>
+      )}
+      {dialogos}
+    </div>
+  );
 
   return (
     <div>
@@ -802,52 +947,14 @@ export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Da
           {condiciones.map(c => (
             <CondicionCard key={c.id} c={c} now={now}
               onEdit={() => abrirEditar(c)}
-              onAlta={async () => { const res = await updateCondicion(c.id, { estado: 'RESUELTA', fin: isoHoy(now) }); if (!res.ok) onToast(res.error, { variant: 'error' }); }}
+              onAlta={() => void resolver(c)}
               onDelete={() => setABorrar(c)}
             />
           ))}
         </div>
       )}
 
-      <CondicionDialog open={dialogOpen} onClose={() => { setDialogOpen(false); setEditando(null); }} onSave={guardar} inicial={inicial} />
-
-      <ConsentimientoSaludDialog
-        key={socioId}
-        open={consentimientoDialogOpen}
-        onClose={() => { setConsentimientoDialogOpen(false); setErrorConsentimiento(null); }}
-        onConfirmar={confirmarConsentimiento}
-        guardando={guardandoConsentimiento}
-        error={errorConsentimiento}
-        nombreEstudio={studio?.nombre ?? null}
-        fechaNacimiento={socio?.fechaNacimiento ?? null}
-        now={now}
-      />
-
-      <ConfirmDialog
-        open={confirmarRevocar}
-        onOpenChange={abierto => { if (!abierto && !revocando) setConfirmarRevocar(false); }}
-        titulo="¿Retirar el consentimiento de salud?"
-        descripcion="Hazlo solo si el cliente lo pide. Desde ese momento nadie del estudio verá sus datos de salud (condiciones, notas de sesión, cuestionario): quedan bloqueados, no se borran, y no se podrán añadir nuevos. Si además quiere que se eliminen, es una solicitud de supresión aparte. Queda registrado quién lo retiró y cuándo."
-        textoConfirmar={revocando ? 'Retirando…' : 'Retirar consentimiento'}
-        destructivo
-        onConfirm={() => { if (!revocando) void revocarConsentimiento(); }}
-      />
-
-      <ConfirmDialog
-        open={aBorrar !== null}
-        onOpenChange={abierto => { if (!abierto) setABorrar(null); }}
-        titulo={aBorrar ? `¿Eliminar "${aBorrar.etiqueta}" de la ficha?` : ''}
-        descripcion="Se borra de la línea de tiempo clínica del cliente. No se puede deshacer."
-        textoConfirmar="Eliminar"
-        destructivo
-        onConfirm={async () => {
-          if (aBorrar) {
-            const res = await deleteCondicion(aBorrar.id);
-            if (!res.ok) { onToast(res.error, { variant: 'error' }); return; }
-          }
-          setABorrar(null);
-        }}
-      />
+      {dialogos}
     </div>
   );
 }

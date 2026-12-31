@@ -35,6 +35,9 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { ComunidadNueva } from '@/components/comunidad/comunidad-nueva';
 import { Toast, useToast } from '@/components/ui/toast';
+import type { PonerCabecera } from '@/components/mensajeria/mensajeria-movil';
+import { Boton, Mosaico, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { retirarComentarioComunidad } from '@/lib/api-client';
 import {
   AVATAR_COLORS, Avatar, CompositorPost, FeedVacio, PostCardPanel, SkeletonPostPanel,
@@ -70,7 +73,11 @@ const EJEMPLOS_VACIO = [
   { accion: 'Un evento', cuando: 'como el taller del sábado, con su fecha.' },
 ];
 
-export function ComunidadFeed({ cabecera = false }: { cabecera?: boolean }) {
+export function ComunidadFeed({ cabecera = false, cabeceraMovil }: {
+  cabecera?: boolean;
+  /** Dentro de Mensajería, en el teléfono: la cabecera es la suya, con el «+» de aquí. */
+  cabeceraMovil?: PonerCabecera;
+}) {
   const {
     postsComunidad: posts, addPost, toggleLikePost, updatePost, deletePost, ocultarFueraPost, likedPostIds,
     socios, suscripciones, recibos, sesiones, reservas, tiposClase, dataLoaded, studio,
@@ -82,6 +89,7 @@ export function ComunidadFeed({ cabecera = false }: { cabecera?: boolean }) {
   const authUserId = user?.id ?? null;
   const rol = useRol();
   const panelNuevo = usePanelNuevo();
+  const movil = usePanelMovil();
   // F-18: editar/borrar es solo del autor o de quien modera — la RLS
   // (migr 20260902104439) ya lo exige de verdad; esto es solo no ENSEÑAR un
   // botón que la base de datos va a rechazar.
@@ -271,6 +279,7 @@ export function ComunidadFeed({ cabecera = false }: { cabecera?: boolean }) {
       <>
         <ComunidadNueva
           cabecera={cabecera}
+          cabeceraMovil={cabeceraMovil}
           posts={sortedPosts}
           cargado={dataLoaded}
           nombreEstudio={studio?.nombre ?? 'Tu estudio'}
@@ -302,7 +311,12 @@ export function ComunidadFeed({ cabecera = false }: { cabecera?: boolean }) {
               onRetirar={puedeModerar ? (comentarioId, retirar) => void handleRetirar(post.id, comentarioId, retirar) : undefined}
             />
           )}
-          vacio={escribir => (
+          vacio={escribir => movil ? (
+            <Vacio titulo="Tu tablón está en silencio" accion={<Boton tono="negro" onClick={escribir}>Escribir la primera</Boton>}>
+              Lo que publiques aquí lo verán tus clientes en su portal, sin tener que abrir el correo.
+              {EJEMPLOS_VACIO.map(e => <span key={e.accion} className="mv-hueco block"><strong>{e.accion}</strong> {e.cuando}</span>)}
+            </Vacio>
+          ) : (
             <PantallaVacia
               imagen="mensajeria"
               tono="magenta"
@@ -533,6 +547,7 @@ function HiloComentarios({
   onRetirar?: (comentarioId: string, retirar: boolean) => void;
 }) {
   const [draft, setDraft] = useState('');
+  const movil = usePanelMovil();
   const panelNuevo = usePanelNuevo();
 
   function enviar() {
@@ -540,6 +555,28 @@ function HiloComentarios({
     if (!limpio) return;
     onAddComment(postId, limpio);
     setDraft('');
+  }
+
+  if (movil) {
+    return (
+      <>
+        {comments.length === 0 && <p className="mv-nota mv-hueco">Todavía no hay comentarios.</p>}
+        {comments.map(c => (
+          <div key={c.id} className="mv-fila" data-testid="comentario-panel" data-apagado={c.ocultoEn ? '' : undefined}>
+            <Mosaico nombre={c.autorNombre} />
+            <span className="mv-texto">
+              <span className="mv-linea"><b>{c.autorNombre}</b><span className="mv-cuando">{timeAgo(c.creadoEn)}{c.ocultoEn && ' · Retirado'}</span></span>
+              <span className="block break-words">{c.texto}</span>
+              {onRetirar && !c.id.startsWith('temp-') && <button type="button" className="mv-enlace" onClick={() => onRetirar(c.id, !c.ocultoEn)}>{c.ocultoEn ? 'Volver a mostrar' : 'Retirar'}</button>}
+            </span>
+          </div>
+        ))}
+        <div className="mv-comentar">
+          <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="Escribe un comentario…" aria-label="Escribe un comentario" rows={1} className="mv-control" />
+          <button type="button" className="mv-pastilla" data-negra disabled={!draft.trim()} onClick={enviar}>Comentar</button>
+        </div>
+      </>
+    );
   }
 
   return (

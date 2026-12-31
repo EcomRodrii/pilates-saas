@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { HUECO_COMERCIAL_ACTIVO } from '@/lib/whatsapp-plantillas';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { Resend } from 'resend';
@@ -204,6 +205,16 @@ export async function POST(req: NextRequest) {
     const hoyISO = hoyEnEstudio(ahora);
     let candidatas = candidatasParaHueco({ sesion: sesionObj, sesiones, socios, reservas, suscripciones, planesTarifa, hoyISO });
     if (seleccion) candidatas = candidatas.filter(s => seleccion.has(s.id));
+
+    // Un hueco que se ofrece es marketing elegido por su costumbre: fuera quien se opuso o limitó, antes del tope
+    // para que entre otra persona. Sin poder leerlo, el aviso espera. La lista de espera que ella pidió va por otro lado.
+    const sinMarketing = await leerSinMarketing(admin, sesion.studioId).catch(() => null);
+    if (!sinMarketing) {
+      return NextResponse.json({ error: 'No se ha podido comprobar quién acepta estos avisos. Inténtalo de nuevo más tarde.' }, { status: 503 });
+    }
+    const antesDeOposicion = candidatas.length;
+    candidatas = candidatas.filter(s => !sinMarketing.has(s.id));
+    const saltadasPorOposicion = antesDeOposicion - candidatas.length;
 
     // Tope: no tiene sentido avisar a mucha más gente que huecos reales. Lo que
     // se recorta se CUENTA y se devuelve — con `umbral: 1`, una clase de una
@@ -417,6 +428,7 @@ export async function POST(req: NextRequest) {
       // decisión de la propietaria, no un impedimento técnico: se nombra el
       // interruptor tal cual para que sepa dónde desactivarlo si se arrepiente.
       saltadasPorExcepcion,
+      saltadasPorOposicion,
     });
   } catch (err) {
     return errorInterno('marketing/hueco/avisar:POST', err, 'No se pudo avisar a las candidatas. Inténtalo de nuevo más tarde.');

@@ -5,6 +5,7 @@ import {
   Ban, BellRing, CalendarX, Check, CheckCheck, CircleDashed, CircleDollarSign, UserCheck, UserMinus, Mail, MessageCircle, StickyNote, UserPlus,
   RotateCcw, Sparkles, type LucideIcon,
 } from 'lucide-react';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { MenuAcciones, type AccionMenu } from '@/components/ui/menu-acciones';
 import type { EventoHistoria, ItemHistoria } from '@/lib/clientas/historia';
@@ -148,7 +149,8 @@ export function AccionGrande({ icono: Icono, children, href, externo, onClick, p
   icono: LucideIcon; children: ReactNode; href?: string | null; externo?: boolean; onClick?: () => void; primaria?: boolean; disabled?: boolean; title?: string;
 }) {
   const panelNuevo = usePanelNuevo();
-  const cls = panelNuevo
+  const movil = usePanelMovil();
+  const cls = movil ? 'mv-boton' : panelNuevo
     // Panel nuevo: redondos, y la principal con el degradado, como la cabecera de cada sección.
     ? cn(
       'zona-tactil inline-flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-3 text-[12.5px] font-semibold md:min-h-10 md:flex-row md:gap-1.5 md:rounded-full md:px-4 md:text-[13.5px]',
@@ -161,9 +163,9 @@ export function AccionGrande({ icono: Icono, children, href, externo, onClick, p
       disabled && 'pointer-events-none opacity-45',
     );
   if (href && !disabled) {
-    return <a href={href} target={externo ? '_blank' : undefined} rel={externo ? 'noopener noreferrer' : undefined} onClick={onClick} className={cls} title={title}><Icono size={17} aria-hidden />{children}</a>;
+    return <a href={href} target={externo ? '_blank' : undefined} rel={externo ? 'noopener noreferrer' : undefined} onClick={onClick} className={cls} title={title} data-tono={movil && primaria ? 'negro' : undefined}><Icono size={17} aria-hidden />{children}</a>;
   }
-  return <button type="button" onClick={onClick} disabled={disabled} className={cls} title={title}><Icono size={17} aria-hidden />{children}</button>;
+  return <button type="button" onClick={onClick} disabled={disabled} className={cls} title={title} data-tono={movil && primaria ? 'negro' : undefined}><Icono size={17} aria-hidden />{children}</button>;
 }
 
 // ─── Por qué te aviso ────────────────────────────────────────────────────────
@@ -176,6 +178,16 @@ export function PorQueTeAviso({ aviso, contexto, acciones, atendido }: {
   /** Ya se habló con ella después de que saltara: qué se habló. El aviso se ve resuelto. */
   atendido?: ReactNode;
 }) {
+  const movil = usePanelMovil();
+  if (movil) return (
+    <section aria-label="Por qué te aviso" className="mv mv-aviso" data-tono={atendido ? undefined : aviso.dinero ? 'rosa' : 'amarillo'}>
+      <small>Por qué te aviso · {aviso.etiqueta}</small>
+      <b>{aviso.motivo}</b>
+      {atendido && <p>{atendido}</p>}
+      {contexto && <p>{contexto}</p>}
+      <div className="mv-botones">{acciones}</div>
+    </section>
+  );
   return (
     <section
       aria-label="Por qué te aviso"

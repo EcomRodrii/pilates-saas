@@ -36,6 +36,9 @@ test('pendiente de aprobación: su título y su frase, nunca «lista de espera»
   const d = desenlaceDeLaHoja({ state: 'waitlisted', pendienteAprobacion: true }, null);
   assert.equal(d.titulo, 'Tu reserva está pendiente de aprobación');
   assert.match(d.mensaje ?? '', /el estudio la revisa/);
+  // Pendiente no ocupa plaza: si la clase se llena antes de que conteste, la pierde.
+  assert.match(d.mensaje ?? '', /Todavía no tienes la plaza/);
+  assert.doesNotMatch(d.mensaje ?? '', /guardad/);
   assert.doesNotMatch(d.mensaje ?? '', /lista de espera/);
 });
 

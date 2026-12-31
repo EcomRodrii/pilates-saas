@@ -386,8 +386,11 @@ export function ListaClase() {
             ...(clase.aforo != null ? [{ texto: `Aforo (${clase.aforo} ${clase.aforo === 1 ? 'plaza' : 'plazas'})`, alElegir: () => setAforo(true) }] : []),
             ...(data.instructora?.cubierta ? [] : [{ texto: 'Quién la da', alElegir: () => quienLaDa.current?.abrir() }]),
             ...(puedeCancelar ? [{ texto: 'Cancelar la clase', peligro: true, alElegir: () => setConfirmarCancelar(true) }] : []),
-            // Cancelar la serie es del panel: se abre su ficha, donde «⋯» la cancela diciendo cuántas clases y reservas.
-            ...(puedeCancelar && clase.serie ? [{ texto: 'Cancelar la serie (en «⋯» de la clase)', peligro: true, alElegir: () => router.push(`/calendario?sesion=${sesionId}&completo=1`) }] : []),
+            // Cancelar la serie lo confirma el panel, que dice cuántas clases y reservas se lleva antes de hacerlo.
+            ...(puedeCancelar && clase.serie ? [
+              { texto: 'Cancelar esta y las siguientes', peligro: true, alElegir: () => router.push(`/calendario?sesion=${sesionId}&completo=1&cancelar=serie`) },
+              { texto: 'Cancelar toda la serie', peligro: true, alElegir: () => router.push(`/calendario?sesion=${sesionId}&completo=1&cancelar=toda`) },
+            ] : []),
           ]}
         />
       )}

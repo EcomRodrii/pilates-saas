@@ -20,7 +20,7 @@ export default function PaymentsPage() {
   return (
     <div className="space-y-5 pb-24">
       <MenuConfiguracionFuera />
-      <Link href="/configuracion?tab=cobros" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link data-volver-a-cobros href="/configuracion?tab=cobros" className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ChevronLeft size={16} aria-hidden />Cobros y facturas
       </Link>
       {!studio ? null : paymentsActivo(studio.id)

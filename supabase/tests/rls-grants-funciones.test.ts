@@ -127,6 +127,7 @@ const CASOS: Caso[] = [
   // Las que ordenan la cola (PR-13, quien pagó y se quedó sin plaza va la primera): ninguna la ejecuta el cliente.
   { firma: 'renumerar_lista_espera(text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'promocionar_siguiente_espera(text, text, integer)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'promocionar_espera_automatica(text, text, integer)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'expirar_oferta_lista_espera(text, text)', anon: false, authenticated: false, serviceRole: true },
   // PR-14: devolver el dinero de una clase COMPENSADA le quita el bono. Desde el cliente, cualquiera podría
   // vaciar el bono de otra (o sacarla de la cola) con solo conocer el id del pago.

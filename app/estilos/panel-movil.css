@@ -1,0 +1,473 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   El panel en el teléfono con la forma de la app de Shopify (interruptor `panelMovil`, lib/estudio/interruptores.ts).
+
+   Una sola gramática para las ~50 pantallas: título que se pulsa y despliega sus vistas, acciones en una cápsula de
+   iconos, filtros en una fila de texto con el elegido en gris, cifras en una tira, listas sin caja y menús de cristal.
+   Colores, sombras y tiempos: los del panel (`--pn-*`) y los del marco de Manager (`--gm-*`).
+
+   Va en una capa a propósito: entre reglas `!important`, una capa gana a todo lo que está fuera de ella. Así manda sobre
+   las reglas del móvil de `globals.css` sin copiar sus selectores. Sin `data-panel-movil` no toca nada, y con él solo en
+   el teléfono y en la tableta de pie (`MEDIO_PANEL_MOVIL`, lib/panel/panel-movil.ts).
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@layer panel-movil {
+  @media (max-width: 767.98px), (max-width: 1023.98px) and (pointer: coarse) {
+    .panel-app[data-panel-movil] {
+      --pm-elegido: var(--pn-borde);
+      --pm-gris: var(--pn-superficie-3);
+      /* También las piezas que aún usan los colores de antes (hojas, avisos): la acción principal, siempre del mismo color. */
+      --brand: var(--pn-boton) !important;
+      --brand-foreground: var(--pn-boton-texto) !important;
+      --border: var(--pn-borde) !important;
+      --pm-arriba: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--fuente-sans), system-ui, 'Segoe UI', Roboto, sans-serif !important;
+    }
+
+    /* La letra del ordenador (13 px) se queda corta en la mano: un punto más, con la misma jerarquía. */
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(.text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs) { font-size: 0.8125rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(.text-\[13px\], .text-\[13\.5px\]) { font-size: 0.875rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(.text-\[14px\], .text-\[14\.5px\], .text-sm) { font-size: 0.9375rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] h2:not(.sr-only, [data-pantalla-vacia] *) { font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; letter-spacing: var(--pn-tracking) !important; }
+
+    /* ── Cabecera ───────────────────────────────────────────────────────────── */
+
+    /* Pegada arriba; lo que sube por debajo se desenfoca y se pierde, en vez de cortarse. */
+    .panel-app[data-panel-movil] [data-slot='page-header'] {
+      position: sticky !important;
+      top: var(--pm-arriba) !important;
+      z-index: 20 !important;
+      flex-flow: row nowrap !important;
+      align-items: center !important;
+      gap: 0.75rem !important;
+      min-height: 2.75rem !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='page-header']::before {
+      content: '' !important;
+      position: absolute !important;
+      inset: calc(-1 * var(--pm-arriba)) -1rem -0.5rem !important;
+      z-index: -1 !important;
+      pointer-events: none !important;
+      background: linear-gradient(to bottom, color-mix(in srgb, var(--pn-superficie) 94%, transparent), color-mix(in srgb, var(--pn-superficie) 72%, transparent) 76%, transparent) !important;
+      -webkit-backdrop-filter: blur(10px) !important;
+      backdrop-filter: blur(10px) !important;
+      -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent) !important;
+      mask-image: linear-gradient(to bottom, #000 68%, transparent) !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='page-header'] > div:first-child { flex: 1 1 0% !important; min-width: 0 !important; align-items: center !important; padding-right: 0 !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header'] [data-actualizado] { display: none !important; }
+
+    /* La pantalla de una sección: título grande. */
+    .panel-app[data-panel-movil] [data-slot='page-header-title'] {
+      min-width: 0 !important;
+      font-size: 1.625rem !important;
+      line-height: 1.2 !important;
+      font-weight: var(--pn-peso-titulo) !important;
+      letter-spacing: -0.02em !important;
+    }
+    /* La de dentro: flecha y título pequeño en la misma línea. */
+    .panel-app[data-panel-movil] [data-slot='page-header']:is(:has([data-atras-titulo] button), :has([data-slot='page-header-back'])):not(:has([data-titulo-vistas])) [data-slot='page-header-title'] {
+      font-size: 1.0625rem !important;
+      letter-spacing: var(--pn-tracking) !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='page-header-back'] {
+      width: 2.75rem !important;
+      height: 2.75rem !important;
+      margin: 0 !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: var(--pn-superficie) !important;
+      color: var(--pn-texto) !important;
+      box-shadow: var(--pn-sombra-menu) !important;
+    }
+    .panel-app[data-panel-movil] [data-atras-titulo] { display: inline-flex !important; flex-shrink: 0 !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header']:has([data-titulo-vistas]) [data-atras-titulo],
+    .panel-app[data-panel-movil]:has(main [aria-label^='Volver a ']) [data-atras-titulo],
+    .panel-app[data-panel-movil]:has(main [data-pantalla-formulario]) [data-atras-titulo] { display: none !important; }
+    /* La flecha ya va con el título: sobra la fila que tenía para ella sola. */
+    .panel-app[data-panel-movil]:has(main [data-slot='page-header']) .gm-marco[data-atras] { display: none !important; }
+
+    /* El título que se pulsa, y sus vistas. */
+    .panel-app[data-panel-movil] [data-titulo-vistas] > button {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 0.5rem !important;
+      max-width: 100% !important;
+      min-height: 2.75rem !important;
+      font: inherit !important;
+      letter-spacing: inherit !important;
+      text-align: left !important;
+      transform: none !important;
+    }
+    .panel-app[data-panel-movil] [data-titulo-vistas] > button > span { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; white-space: nowrap !important; }
+    .panel-app[data-panel-movil] [data-titulo-vistas] > button > svg {
+      flex-shrink: 0 !important;
+      width: 1.375rem !important;
+      height: 1.375rem !important;
+      padding: 0.1875rem !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: var(--pm-gris) !important;
+      transition: rotate var(--pn-dur-250) var(--pn-ease-out) !important;
+    }
+    .panel-app[data-panel-movil] [data-titulo-vistas] > button[aria-expanded='true'] > svg { rotate: 180deg !important; }
+    .panel-app[data-panel-movil] [data-menu-vistas] {
+      position: absolute !important;
+      top: calc(100% + 0.125rem) !important;
+      left: -0.375rem !important;
+      display: grid !important;
+      width: max-content !important;
+      min-width: 13.5rem !important;
+      max-width: calc(100vw - 1.25rem) !important;
+    }
+    .panel-app[data-panel-movil] [data-menu-vistas] > a {
+      display: flex !important;
+      align-items: center !important;
+      gap: 0.625rem !important;
+      min-height: 2.875rem !important;
+      padding: 0 1.25rem 0 0.875rem !important;
+      font-size: 1.0625rem !important;
+      font-weight: var(--pn-peso-medio) !important;
+      letter-spacing: var(--pn-tracking) !important;
+      transform: none !important;
+    }
+    .panel-app[data-panel-movil] [data-menu-vistas] > a > svg { visibility: hidden !important; flex-shrink: 0 !important; }
+    .panel-app[data-panel-movil] [data-menu-vistas] > a[aria-checked='true'] > svg { visibility: visible !important; }
+    .panel-app[data-panel-movil] [data-menu-vistas] > a:active { background: var(--gm-vidrio-pulsado, var(--pm-gris)) !important; }
+    .panel-app[data-panel-movil] [data-menu-vistas] [data-cuenta] { margin-left: auto !important; padding-left: 1rem !important; font-size: 0.9375rem !important; color: var(--pn-texto-3) !important; font-variant-numeric: tabular-nums !important; }
+    /* Si el título ya trae las vistas, sus pestañas no se repiten debajo. */
+    .panel-app[data-panel-movil]:has([data-titulo-vistas]) [data-panel-contenido] [data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu][data-vistas-en-menu] { display: none !important; } /* repetido a propósito: gana a la fila de filtros de abajo */
+
+    .panel-app[data-panel-movil]:has([data-titulo-vistas]) [data-tour='clientas-interesadas'][data-tour][data-tour][data-tour] { display: none !important; }
+
+    /* Las acciones: solo su icono, juntas en una cápsula. El nombre sigue en el botón para quien lo oye. */
+    .panel-app[data-panel-movil] [data-slot='page-header-actions'] { margin-left: auto !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])):has(button, a) {
+      flex-flow: row nowrap !important;
+      gap: 0 !important;
+      padding: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: color-mix(in srgb, var(--pn-superficie) 72%, transparent) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pn-texto) 4%, transparent), var(--pn-sombra-menu) !important;
+      -webkit-backdrop-filter: blur(14px) saturate(190%) !important;
+      backdrop-filter: blur(14px) saturate(190%) !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) > div { gap: 0 !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button):not(.hidden, .max-md\:hidden, .max-sm\:hidden) {
+      position: relative !important;
+      inset: auto !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 0 !important;
+      width: auto !important;
+      min-width: 2.75rem !important;
+      height: 2.75rem !important;
+      min-height: 2.75rem !important;
+      padding: 0 1rem !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: none !important;
+      box-shadow: none !important;
+      color: var(--pn-texto) !important;
+      font-size: 0.9375rem !important;
+      font-weight: var(--pn-peso-titulo) !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button):not(.hidden, .max-md\:hidden, .max-sm\:hidden):has(svg) { width: 2.75rem !important; padding: 0 !important; font-size: 0 !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:not(:has(input, select, [role='group'], [data-vivo='pildoras'])) :is(a, button) > svg { flex-shrink: 0 !important; width: 1.375rem !important; height: 1.375rem !important; color: var(--pn-texto-icono) !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions'] :is(a, button) > svg.lucide-chevron-down:not(:only-child) { display: none !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions'] :is(a, button):active { background: var(--pm-gris) !important; transform: none !important; }
+    /* Con un selector de periodo no caben al lado: su propia fila. */
+    .panel-app[data-panel-movil] [data-slot='page-header']:has([data-slot='page-header-actions'] :is(input, select, [role='group'], [data-vivo='pildoras'])) { flex-wrap: wrap !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header']:has([data-slot='page-header-actions'] :is(input, select, [role='group'], [data-vivo='pildoras'])) > div:first-child { flex-basis: 100% !important; }
+    .panel-app[data-panel-movil] [data-slot='page-header-actions']:has(input, select, [role='group'], [data-vivo='pildoras']) { margin-left: 0 !important; }
+
+    /* ── Menús de cristal ───────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) {
+      padding: 0.5rem 0 !important;
+      border: 0 !important;
+      border-radius: 1.75rem !important;
+      background: color-mix(in srgb, var(--pn-superficie) 84%, transparent) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pn-texto) 5%, transparent), var(--pn-sombra-dialogo) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(190%) !important;
+      backdrop-filter: blur(26px) saturate(190%) !important;
+      transform-origin: top !important;
+    }
+    .panel-app[data-panel-movil] [role='menu']:not(.mv *) [role='menuitem'] {
+      min-height: 2.875rem !important;
+      padding: 0.625rem 1.25rem !important;
+      gap: 0.75rem !important;
+      border-radius: 0 !important;
+      font-size: 1.0625rem !important;
+      line-height: 1.3 !important;
+      font-weight: var(--pn-peso-medio) !important;
+      transform: none !important;
+    }
+    .panel-app[data-panel-movil] [role='menu']:not(.mv *) [role='menuitem'] > svg { width: 1.25rem !important; height: 1.25rem !important; }
+
+    /* ── Filtros ────────────────────────────────────────────────────────────── */
+
+    /* Una fila de texto que se desliza; el elegido, en gris. */
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) {
+      display: flex !important;
+      flex-flow: row nowrap !important;
+      gap: 0.125rem !important;
+      width: auto !important;
+      max-width: 100% !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: none !important;
+      box-shadow: none !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) > button {
+      /* También las que hoy solo salen en ancho (la semana de Informes): la fila se desliza, así que caben. */
+      display: inline-flex !important;
+      align-items: center !important;
+      flex: 0 0 auto !important;
+      height: 2.5rem !important;
+      min-height: 2.5rem !important;
+      padding: 0 0.875rem !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: none !important;
+      box-shadow: none !important;
+      color: var(--pn-texto-2) !important;
+      font-size: 0.9375rem !important;
+      font-weight: var(--pn-peso-boton) !important;
+      white-space: nowrap !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']:is([class*='rounded-full'], [class*='rounded-xl'], [class*='rounded-lg'])):has(> button + button) > button:is([aria-selected='true'], [aria-pressed='true'], [aria-checked='true'], [aria-current='page'], .bg-card:not([aria-pressed='false'], [aria-selected='false'])) {
+      background: var(--pm-elegido) !important;
+      color: var(--pn-texto) !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-vistas-en-menu], [data-vivo='pildoras'], [class*='bg-muted'][class*='p-1']):has(> button + button) > button span { background: none !important; color: inherit !important; }
+
+    /* Lo que se desliza guarda dentro lo que va en `absolute` (los textos para lector de pantalla): sin esto ensanchaban la página. */
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(div, section, ul):has(> [data-vivo='cifra']) { position: relative !important; }
+    @media (max-width: 359.98px) {
+      .panel-app[data-panel-movil] [data-slot='page-header'] [data-slot='page-header-title']:has([data-titulo-vistas]) { font-size: 1.375rem !important; }
+    }
+
+    /* ── Cifras: una tira que se desliza, no cuatro cajas ───────────────────── */
+
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(div, section, ul):has(> [data-vivo='cifra']) {
+      display: flex !important;
+      flex-flow: row nowrap !important;
+      gap: 0 !important;
+      padding: 0.875rem 0 !important;
+      border: 1px solid var(--pn-borde) !important;
+      border-radius: 1.25rem !important;
+      background: var(--pn-superficie) !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra'] {
+      flex: 1 0 auto !important;
+      min-width: 8.25rem !important;
+      max-width: 13rem !important;
+      min-height: 0 !important;
+      padding: 0 1rem !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: none !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra'] + [data-vivo='cifra'] { border-left: 1px solid var(--pn-borde) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra-icono'] { display: none !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra-etiqueta'] { font-size: 0.875rem !important; font-weight: var(--pn-peso-boton) !important; line-height: 1.25 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--pn-texto-2) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra'] > :has(> [data-vivo='cifra-valor']) { padding-top: 0.25rem !important; row-gap: 0.125rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-vivo='cifra-valor'] { font-size: 1.25rem !important; line-height: 1.2 !important; font-weight: var(--pn-peso-titulo) !important; letter-spacing: -0.01em !important; }
+
+    /* La misma tira para las cifras de Membresías, Tarjeta regalo y Facturas. */
+    .panel-app[data-panel-movil] [data-cifras-movil] { display: block !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(div):has(> [data-pm-tira]):not(:has(> [data-pm-tira] + *)) { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] {
+      display: flex !important;
+      flex-flow: row nowrap !important;
+      gap: 0 !important;
+      padding: 0.875rem 0 !important;
+      border: 1px solid var(--pn-borde) !important;
+      border-radius: 1.25rem !important;
+      background: var(--pn-superficie) !important;
+      overflow-x: auto !important;
+      scrollbar-width: none !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > :is(div, button) { flex: 1 0 auto !important; align-self: stretch !important; width: auto !important; min-width: 8.25rem !important; max-width: 13rem !important; padding: 0 1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; text-align: left !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * + * { border-left: 1px solid var(--pn-borde) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * > :nth-child(1) { display: block !important; font-size: 0.875rem !important; font-weight: var(--pn-peso-boton) !important; color: var(--pn-texto-2) !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-tira] > * > :nth-child(2) { display: block !important; margin-top: 0.25rem !important; font-size: 1.25rem !important; line-height: 1.2 !important; font-weight: var(--pn-peso-titulo) !important; letter-spacing: -0.01em !important; color: var(--pn-texto) !important; }
+
+    /* ── Botones ────────────────────────────────────────────────────────────── */
+
+    /* El principal, píldora negra; los demás, gris sin borde. */
+    .panel-app[data-panel-movil] main [data-vivo-boton]:not([data-slot='page-header-actions'] *) { min-height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; font-size: 0.9375rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is(a, button).inline-flex[class*='border-border']:not([data-slot='page-header-actions'] *, [data-vivo-boton], [role]) {
+      min-height: 2.75rem !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: var(--pn-borde) !important;
+      box-shadow: none !important;
+      font-size: 0.9375rem !important;
+    }
+
+    /* ── Buscar ─────────────────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar], [data-pm-buscar]) input {
+      height: 2.875rem !important;
+      min-height: 2.875rem !important;
+      padding-left: 2.75rem !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: var(--pn-superficie) !important;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pn-texto) 4%, transparent), var(--pn-sombra-menu) !important;
+      font-size: 1rem !important;
+    }
+    .panel-app[data-panel-movil] [data-panel-contenido] :is([data-clientas-buscar], [data-equipo-buscar], [data-pm-buscar]) > svg { left: 1rem !important; width: 1.125rem !important; height: 1.125rem !important; }
+
+    /* Filtrar y ordenar: dos círculos al final de la fila. */
+    .panel-app[data-panel-movil] .pm-fila-filtros { display: flex !important; align-items: center !important; gap: 0.5rem !important; }
+    .panel-app[data-panel-movil] .pm-fila-filtros > :first-child { flex: 1 1 0% !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent) !important; mask-image: linear-gradient(to right, #000 calc(100% - 1.25rem), transparent) !important; }
+    .panel-app[data-panel-movil] .pm-fila-filtros > :first-child > * { padding-right: 1.25rem !important; }
+    .panel-app[data-panel-movil] .pm-redondo {
+      position: relative !important;
+      display: inline-grid !important;
+      place-items: center !important;
+      flex-shrink: 0 !important;
+      width: 2.5rem !important;
+      height: 2.5rem !important;
+      min-height: 2.5rem !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: var(--pn-radio-pildora) !important;
+      background: var(--pm-gris) !important;
+      color: var(--pn-texto) !important;
+    }
+    .panel-app[data-panel-movil] .pm-redondo::after { content: '' !important; position: absolute !important; inset: -0.25rem !important; }
+    .panel-app[data-panel-movil] .pm-redondo[data-puestos] { background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; }
+
+    /* ── Listas sin caja ────────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] [data-panel-contenido] .pm-lista { margin-inline: -1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+    .panel-app[data-panel-movil] .pm-lista > ul > li { border: 0 !important; }
+    .panel-app[data-panel-movil] .pm-lista > ul > li > a { min-height: 4rem !important; gap: 0.875rem !important; padding: 0.625rem 1rem !important; }
+    .panel-app[data-panel-movil] .pm-lista > ul > li > a:active { background: var(--pn-superficie-2) !important; }
+
+    .panel-app[data-panel-movil] .pm-lista > ul > li > button { min-height: 4rem !important; }
+    /* Un catálogo que ya trae sus filtros dentro: la caja desaparece y las filas llegan a los bordes. */
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] { margin-inline: -1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] > div:first-child:has([data-pm-buscar]) { padding: 0 1rem 0.5rem !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] > .grid { padding-inline: 1rem !important; }
+    .panel-app[data-panel-movil] [data-panel-contenido] [data-pm-catalogo] :is(ul, div).divide-y > * { border: 0 !important; }
+
+    /* ── Día a día ──────────────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] .pm-pildora { position: relative !important; flex-shrink: 0 !important; min-height: 2.5rem !important; padding: 0 0.875rem !important; border: 0 !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pm-gris) !important; color: var(--pn-texto) !important; font-size: 0.9375rem !important; font-weight: var(--pn-peso-boton) !important; }
+    .panel-app[data-panel-movil] .pm-pildora::after { content: '' !important; position: absolute !important; inset: -0.125rem 0 !important; }
+
+
+
+    /* Acciones a la vista, una debajo de otra (la ficha de alguien del equipo). */
+    .panel-app[data-panel-movil] .pm-acciones { display: grid !important; border: 1px solid var(--pn-borde) !important; border-radius: 1.25rem !important; overflow: hidden !important; }
+    .panel-app[data-panel-movil] .pm-acciones > button { display: flex !important; align-items: center !important; gap: 0.75rem !important; width: 100% !important; min-height: 3.125rem !important; padding: 0 1rem !important; font-size: 1rem !important; font-weight: var(--pn-peso-medio) !important; text-align: left !important; }
+    .panel-app[data-panel-movil] .pm-acciones > button + button { border-top: 1px solid var(--pn-borde) !important; }
+    .panel-app[data-panel-movil] .pm-acciones > button:active { background: var(--pn-superficie-2) !important; }
+    .panel-app[data-panel-movil] .pm-acciones > button > svg { flex-shrink: 0 !important; width: 1.25rem !important; height: 1.25rem !important; }
+
+    .panel-app[data-panel-movil] .pm-filas { margin-inline: -1rem !important; }
+    .panel-app[data-panel-movil] [data-pm-sin-caja] { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > button > b { margin-left: auto !important; }
+    .panel-app[data-panel-movil] [data-pm-fila] { margin-inline: -1rem !important; padding: 0.75rem 1rem !important; border: 0 !important; border-radius: 0 !important; background: none !important; }
+
+    /* Mensajería: la bandeja, sin rayas ni caja; el hilo, a pantalla completa y respetando la hora y la barra del iPhone. */
+    .panel-app[data-panel-movil] [data-pm-bandeja] > div { border: 0 !important; }
+    .panel-app[data-panel-movil] [data-pm-bandeja] li { border: 0 !important; }
+    .panel-app[data-panel-movil] [data-pm-buscar-caja] { min-height: 2.875rem !important; padding-inline: 1rem !important; border-radius: var(--pn-radio-pildora) !important; }
+    .panel-app[data-panel-movil] [data-pm-buscar-caja] input { font-size: 1rem !important; }
+    .panel-app[data-panel-movil] .pm-hilo { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important; }
+
+    /* ── Informes ───────────────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] .pm-info { position: relative !important; display: grid !important; place-items: center !important; width: 1.75rem !important; height: 1.75rem !important; color: var(--pn-texto-3) !important; }
+    .panel-app[data-panel-movil] .pm-info::after { content: '' !important; position: absolute !important; inset: -0.5rem !important; }
+
+    /* ── Configuración ──────────────────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] [data-barra-guardar] button { min-height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; font-size: 0.9375rem !important; }
+
+    /* Lo que se edita: a pantalla completa, volver a la izquierda y el nombre en medio. */
+    .panel-app[data-panel-movil] .cajon-modal { background: var(--pn-superficie) !important; }
+    .panel-app[data-panel-movil] .cajon-modal > div:first-child { display: grid !important; grid-template-columns: 2.75rem 1fr 2.75rem !important; height: auto !important; padding: var(--pm-arriba) 1rem 0.5rem !important; border: 0 !important; }
+    .panel-app[data-panel-movil] .cajon-modal > div:first-child > button:first-child { background: var(--pm-gris) !important; }
+    .panel-app[data-panel-movil] .cajon-modal > div:first-child > h2 { text-align: center !important; font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
+
+    /* Encendido y apagado, del tamaño del dedo. La bola se mueve solo con `translate`, como en la pieza. */
+    .panel-app[data-panel-movil] button[data-interruptor] { width: 3.125rem !important; height: 1.875rem !important; border: 0 !important; background: color-mix(in srgb, var(--pn-texto) 24%, var(--pn-superficie)) !important; }
+    .panel-app[data-panel-movil] button[data-interruptor][aria-checked='true'] { background: var(--pn-boton) !important; }
+    .panel-app[data-panel-movil] button[data-interruptor] > span { width: 1.625rem !important; height: 1.625rem !important; background: var(--pn-superficie) !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2) !important; translate: 0.125rem 0 !important; }
+    .panel-app[data-panel-movil] button[data-interruptor][aria-checked='true'] > span { translate: 1.375rem 0 !important; }
+
+    /* ── Hoja que sube desde abajo ──────────────────────────────────────────── */
+
+    .panel-app[data-panel-movil] .pm-hoja { border-radius: 2rem 2rem 0 0 !important; background: var(--pn-superficie) !important; }
+    .panel-app[data-panel-movil] .pm-hoja-cabecera { display: grid !important; grid-template-columns: 2.75rem 1fr 2.75rem !important; align-items: center !important; padding: 0.875rem 1rem 0.5rem !important; }
+    .panel-app[data-panel-movil] .pm-hoja-cabecera > h2 { margin: 0 !important; text-align: center !important; font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
+    .panel-app[data-panel-movil] .pm-hoja-cuerpo { overflow-y: auto !important; overscroll-behavior: contain !important; padding: 0.25rem 1rem 1rem !important; }
+    .panel-app[data-panel-movil] .pm-hoja-pie { padding: 0.5rem 1rem calc(env(safe-area-inset-bottom, 0px) + 0.875rem) !important; }
+    .panel-app[data-panel-movil] .pm-boton { display: flex !important; align-items: center !important; justify-content: center !important; width: 100% !important; min-height: 3rem !important; border: 0 !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; font-size: 1rem !important; font-weight: var(--pn-peso-titulo) !important; }
+    /* Todos los diálogos suben desde abajo, en su hoja; el velo oscurece y no desenfoca. */
+    .panel-app[data-panel-movil] .panel-velo { background: rgb(0 0 0 / 0.24) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] {
+      top: auto !important; bottom: 6px !important; left: 6px !important; translate: none !important; transform-origin: bottom !important;
+      width: calc(100% - 12px) !important; max-width: none !important; max-height: calc(100dvh - max(16px, env(safe-area-inset-top, 0px)) - 12px) !important;
+      padding: 1.5rem 1.125rem calc(max(14px, env(safe-area-inset-bottom, 0px)) + 4px) !important;
+      border: 0 !important; border-radius: 42px !important; background: var(--pn-superficie) !important; box-shadow: 0 -10px 50px rgb(0 0 0 / 0.17) !important; font-size: 1rem !important; scrollbar-width: none !important;
+    }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] [data-slot='dialog-title'] { font-size: 1.0625rem !important; font-weight: 550 !important; padding-right: 3rem !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'] > [data-slot='dialog-close'] { top: 1rem !important; right: 1rem !important; width: 2.75rem !important; height: 2.75rem !important; border-radius: 50% !important; background: var(--pm-gris) !important; }
+    .panel-app[data-panel-movil] [data-slot='dialog-content'][data-pm-hoja] { border-radius: 38px 38px 0 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-title'] { padding: 0 !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-header'] { align-items: center !important; min-height: 2.25rem !important; justify-content: center !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] [data-slot='dialog-close'] { top: 1rem !important; right: 1rem !important; width: 2.75rem !important; height: 2.75rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pm-gris) !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] :is(input:not([type='checkbox'], [type='radio']), select, textarea) { min-height: 3rem !important; border-radius: 0.875rem !important; font-size: 1rem !important; }
+    .panel-app[data-panel-movil] [data-pm-hoja] button[aria-pressed] { min-height: 2.875rem !important; border-radius: var(--pn-radio-pildora) !important; font-size: 0.9375rem !important; }
+
+    /* Crear o editar a pantalla entera: volver, qué se edita y guardar, en una línea. Volver ya hace lo mismo que «Descartar» (pregunta si hay cambios). */
+    .panel-app[data-panel-movil] [data-cabecera-formulario] { top: 0 !important; margin-inline: -1rem !important; padding: var(--pm-arriba) 1rem 0.5rem !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child { flex-flow: row nowrap !important; gap: 0.75rem !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p { display: flex !important; flex: 1 1 0% !important; align-items: center !important; font-size: 0 !important; }
+    .panel-app[data-panel-movil] [data-cabecera-formulario]:has([data-acciones-edicion]) > div:first-child > p > span { display: block !important; overflow: hidden !important; text-overflow: ellipsis !important; font-size: 1.0625rem !important; font-weight: var(--pn-peso-titulo) !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] { width: auto !important; margin: 0 !important; padding: 0 !important; background: none !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] > button:first-of-type { display: none !important; }
+    .panel-app[data-panel-movil] [data-acciones-edicion] > button:last-of-type { min-height: 2.75rem !important; padding: 0 1.125rem !important; border-radius: var(--pn-radio-pildora) !important; background: var(--pn-boton) !important; color: var(--pn-boton-texto) !important; font-size: 0.9375rem !important; }
+
+    /* Cada filtro, una fila: qué es a la izquierda y lo elegido a la derecha. */
+    .panel-app[data-panel-movil] .pm-ajustes { display: grid !important; border: 1px solid var(--pn-borde) !important; border-radius: 1.25rem !important; overflow: hidden !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > * + * { border-top: 1px solid var(--pn-borde) !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > :is(label, button) {
+      display: flex !important;
+      align-items: center !important;
+      width: 100% !important;
+      min-height: 3.125rem !important;
+      padding: 0 2.5rem 0 1rem !important;
+      border-width: 0 !important;
+      border-radius: 0 !important;
+      background: none !important;
+      font-size: 1rem !important;
+      font-weight: var(--pn-peso-medio) !important;
+    }
+    .panel-app[data-panel-movil] .pm-ajustes > * + :is(label, button) { border-top-width: 1px !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label > span:first-child { flex: 1 1 auto !important; color: var(--pn-texto) !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label > span + span { max-width: 55% !important; color: var(--pn-texto-2) !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label:has(> span:first-child + select) { padding-right: 0.75rem !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > label > span:first-child + select { flex: 0 1 auto !important; min-width: 0 !important; max-width: 62% !important; min-height: 2.75rem !important; margin-left: auto !important; border: 0 !important; background-color: transparent !important; box-shadow: none !important; color: var(--pn-texto-2) !important; font-size: 1rem !important; text-align-last: right !important; text-overflow: ellipsis !important; }
+    .panel-app[data-panel-movil] .pm-ajustes > button { justify-content: space-between !important; padding-right: 1rem !important; }
+  }
+
+  @media (max-width: 767.98px) and (prefers-reduced-motion: no-preference), (max-width: 1023.98px) and (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+    .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { transition: opacity var(--pn-dur-150) var(--pn-ease), scale var(--pn-dur-200) var(--pn-ease-out) !important; }
+    @starting-style { .panel-app[data-panel-movil] :is([data-menu-vistas], [role='menu']:not(.mv *)) { opacity: 0 !important; scale: 0.94 !important; } }
+  }
+}

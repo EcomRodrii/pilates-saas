@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { useEstudio } from '@/components/student/contexto';
 import { Foto } from '@/components/student/ui/Foto';
 import { MarcaEstudio } from '@/components/student/shell/StudioHeader';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { urlServida } from '@/lib/student/imagen-servida';
-import { PROPORCION_CON_NOMBRE, esTrazoNegro } from '@/lib/student/logo-entrada';
+import { esTrazoNegro } from '@/lib/student/logo-entrada';
+import { renglonesDeAcceso } from '@/lib/student/titulo-acceso';
+
+/** Ya dentro del marco: `acceso/layout.tsx` lo pone, y las pantallas que además lo piden no lo pintan dos veces. */
+const DentroDeLaEntrada = createContext(false);
 
 /** Lo ya medido de cada logo: al pasar de «cargando» a «Tus datos» se vuelve a montar y no puede cambiar de forma. */
 const enBlancoPorLogo = new Map<string, boolean>();
-const conNombrePorLogo = new Map<string, boolean>();
 
-/** El logo que ha subido el estudio, entero. Si no carga, su icono o su inicial con el nombre. */
+/** El logo que ha subido el estudio, entero y solo; si no carga, su icono o su inicial. El nombre no se escribe en ningún caso: queda para el lector de pantalla. */
 function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: string | null; nombre: string }) {
   const src = urlServida(url, 520);
-  const [conNombre, setConNombre] = useState(() => conNombrePorLogo.get(src) ?? false);
   const [enBlanco, setEnBlanco] = useState(() => enBlancoPorLogo.get(src) ?? false);
   const [roto, setRoto] = useState(false);
 
@@ -44,7 +46,7 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
     return (
       <>
         <MarcaEstudio iconoUrl={iconoUrl} logoUrl={null} nombre={nombre} flotando />
-        <h1>{nombre}</h1>
+        <h1 className="st-entrada-oculto">{nombre}</h1>
       </>
     );
   }
@@ -56,34 +58,28 @@ function LogoDelEstudio({ url, iconoUrl, nombre }: { url: string; iconoUrl: stri
         src={src}
         alt=""
         decoding="async"
-        onLoad={(e) => {
-          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          const ancho = h > 0 && w / h > PROPORCION_CON_NOMBRE;
-          conNombrePorLogo.set(src, ancho);
-          setConNombre(ancho);
-        }}
         onError={() => setRoto(true)}
       />
-      <h1 className={conNombre ? 'st-entrada-oculto' : undefined}>{nombre}</h1>
+      <h1 className="st-entrada-oculto">{nombre}</h1>
     </>
   );
 }
 
 /**
- * «Tus datos» de quien ya ha iniciado sesión y entra por primera vez en este estudio: la foto del estudio a pantalla
- * completa, su logo y su nombre, y una tarjeta oscura translúcida con el formulario. Solo esta pantalla: el resto del
- * acceso (correo, código, contraseña) sigue con el marco de `acceso/layout.tsx`, cuyo héroe aquí se esconde.
- * También es el marco de la espera (`CargandoEntrada`), para que de una a otra solo cambie lo de la tarjeta.
+ * El marco de toda la entrada al estudio (correo, código, contraseña, «Tus datos» y la espera): la foto del estudio a
+ * pantalla completa, su logo, y una tarjeta oscura translúcida con lo de cada paso.
+ * Con `titular`, además, la frase que el estudio escribe en «Apariencia de tu app».
  */
-export function EntradaEstudio({ children }: { children: React.ReactNode }) {
+export function EntradaEstudio({ children, titular = false }: { children: React.ReactNode; titular?: boolean }) {
   const { estudio } = useEstudio();
+  if (useContext(DentroDeLaEntrada)) return <>{children}</>;
   return (
-    <div className="st-entrada">
+    <DentroDeLaEntrada.Provider value>
+    <div className={titular ? 'st-entrada st-entrada--titular' : 'st-entrada'}>
       {/* La tarjeta es oscura sea cual sea el tema del estudio: dentro se redefinen las tintas. El botón principal
           sigue en el color del estudio (`--primary`); enlaces y casillas van en blanco para que se lean. */}
       <style>{`
         .st-auth:has(.st-entrada){display:block;background:#0F0F0C}
-        .st-auth:has(.st-entrada) > .st-auth-hero{display:none}
         .st-auth:has(.st-entrada) > .st-auth-body{display:block;max-width:none;width:100%;margin:0;padding:0}
         .st-entrada{position:relative;min-height:100dvh;display:flex;flex-direction:column;width:100%}
         .st-entrada-foto{position:fixed;inset:0;overflow:hidden;background:#0F0F0C}
@@ -93,10 +89,14 @@ export function EntradaEstudio({ children }: { children: React.ReactNode }) {
         .st-entrada-logo{max-width:min(260px,78%);max-height:112px;width:auto;height:auto;object-fit:contain}
         .st-entrada-logo--blanco{filter:brightness(0) invert(1) drop-shadow(0 1px 8px rgba(0,0,0,.35))}
         .st-entrada-marca h1.st-entrada-oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-        .st-entrada-marca h1{margin:0;font-size:clamp(26px,8vw,34px);font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.02em;line-height:1.08;overflow-wrap:anywhere}
         .st-entrada .st-entrada-tarjeta{margin:0 12px;padding:22px 20px 18px;border-radius:28px;background:rgba(20,20,20,.8);-webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3);color:#fff;color-scheme:dark;--foreground:#fff;--muted-foreground:rgba(255,255,255,.82);--subtle-foreground:rgba(255,255,255,.66);--card:rgba(255,255,255,.12);--muted:rgba(255,255,255,.1);--border:rgba(255,255,255,.18);--border-strong:rgba(255,255,255,.5);--accent:#fff;--accent-foreground:#141414}
         .st-entrada .st-entrada-tarjeta .input:focus{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.2)}
         .st-entrada .st-entrada-tarjeta .field-error{color:#FFB4AB}
+        /* Con un color de estudio oscuro, el botón principal casi se fundía con la tarjeta: el filo lo dibuja. */
+        .st-entrada .st-entrada-tarjeta .btn--primary{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}
+        .st-entrada .st-entrada-tarjeta [data-testid="entrar-con-apple"]{background:#fff!important;color:#000!important}
+        .st-entrada--titular .st-entrada-logo{max-height:80px}
+        .st-entrada-titular{margin:0;font-size:clamp(26px,8vw,32px);font-family:var(--font-heading);font-weight:var(--heading-weight);letter-spacing:-.03em;line-height:1.08;overflow-wrap:anywhere}
         .st-entrada-firma{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 0 calc(16px + var(--safe-bottom));color:rgba(255,255,255,.85);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
       `}</style>
 
@@ -121,14 +121,24 @@ export function EntradaEstudio({ children }: { children: React.ReactNode }) {
             : (
               <>
                 <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={null} nombre={estudio.nombre} flotando />
-                <h1>{estudio.nombre}</h1>
+                <h1 className="st-entrada-oculto">{estudio.nombre}</h1>
               </>
             )}
+          {titular && (
+            <>
+              <p className="st-entrada-titular">
+                {renglonesDeAcceso(estudio.tituloAcceso).map((linea, i) => (
+                  <span key={linea + i} style={{ display: 'block' }}>{linea}</span>
+                ))}
+              </p>
+            </>
+          )}
         </div>
         <div className="st-entrada-tarjeta">{children}</div>
         <p className="st-entrada-firma">Powered by<LogoTentare tinta="blanco" alto={22} /></p>
       </div>
     </div>
+    </DentroDeLaEntrada.Provider>
   );
 }
 

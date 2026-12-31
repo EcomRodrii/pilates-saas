@@ -38,6 +38,8 @@ import {
 } from "@/components/layout/vista-de-la-url";
 import { useCobroConTarjeta } from "@/components/configuracion/cobro-con-tarjeta";
 import { StripeIntegrado } from "./stripe-integrado";
+import { CabeceraPayments, IngresosMovil, TransaccionesMovil, entraEnElFiltro } from "./payments-movil";
+import { usePanelMovil } from "@/lib/panel/panel-movil";
 import type {
   TransaccionPayments,
   IngresoPayments,
@@ -192,6 +194,8 @@ export function PanelPayments() {
     rol = useRol(),
     [vista, setVista] = useState<Vista>("config");
   useUrlSigueALaVista("payments", vista, "config");
+  // En el teléfono, las dos listas tienen su forma; los datos y las acciones son los mismos.
+  const movil = usePanelMovil();
   const [verPrueba, setVerPrueba] = useState(false);
   const [pagina, setPagina] = useState<Pagina | null>(null),
     [bancos, setBancos] = useState<Bancos | null>(null),
@@ -446,6 +450,12 @@ export function PanelPayments() {
       setPrueba(null);
     }
   }
+  const etiquetaEstado = (valor: string) => ETIQUETAS[valor] ?? valor;
+  const volverAPagos = () => {
+    setVista("config");
+    setAviso(null);
+    setError(null);
+  };
   if (!permitido) return <p className="text-sm text-muted-foreground">Tu usuario no puede ver los pagos del estudio.</p>;
   const vistaCuenta = cuenta ? estadoDeCuenta(cuenta) : null;
   const t = detalle?.transaccion ?? seleccion;
@@ -465,7 +475,7 @@ export function PanelPayments() {
         .includes(busqueda.toLocaleLowerCase()),
     ) ?? [];
   return (
-    <section data-testid="tentare-payments" className="mx-auto w-full max-w-[980px] space-y-5">
+    <section data-testid="tentare-payments" data-pagos-movil={movil && vista !== "config" ? "" : undefined} className="mx-auto w-full max-w-[980px] space-y-5">
       <Suspense fallback={null}>
         <VistaDeLaUrl
           nombre="payments"
@@ -489,17 +499,15 @@ export function PanelPayments() {
             </a>
           )}
         </div>
+      ) : movil ? (
+        <CabeceraPayments titulo={vista === "transacciones" ? "Transacciones" : "Ingresos al banco"} cargando={cargando} onVolver={volverAPagos} onActualizar={() => void cargar()} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <button
               type="button"
               className={`${PILDORA} px-2 hover:bg-muted`}
-              onClick={() => {
-                setVista("config");
-                setAviso(null);
-                setError(null);
-              }}
+              onClick={volverAPagos}
             >
               <ChevronLeft size={18} aria-hidden />
               Pagos
@@ -553,6 +561,13 @@ export function PanelPayments() {
               {pagina.aviso}
             </p>
           )}
+          {movil ? (
+            <TransaccionesMovil
+              filas={filas} busqueda={busqueda} onBuscar={setBusqueda} onAbrir={(t) => void abrir(t)}
+              hayMas={!!pagina.stripeAfter || pagina.manualOffset !== null} cargando={cargando} onMas={() => void mas()}
+              fecha={fecha} etiqueta={etiquetaEstado}
+            />
+          ) : (<>
           <div className={CARD}>
             <div className="border-b border-border p-3">
               <input
@@ -674,9 +689,21 @@ export function PanelPayments() {
             saldo de Stripe. Un origen antiguo sin confirmar tampoco se atribuye
             a Stripe.
           </p>
+          </>)}
         </>
       )}
-      {vista === "ingresos" && bancos && (
+      {vista === "ingresos" && bancos && movil && (
+        <IngresosMovil
+          disponible={bancos.disponible} pendiente={bancos.pendiente} ingresos={bancos.ingresos}
+          filtro={filtroBanco} onFiltrar={setFiltroBanco}
+          onAbrir={(id) => {
+            setIngresoAbierto(true);
+            void abrirIngreso(id);
+          }}
+          hayMas={!!bancos.after} cargando={cargando} onMas={() => void mas()} fecha={fecha} etiqueta={etiquetaEstado}
+        />
+      )}
+      {vista === "ingresos" && bancos && !movil && (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
@@ -719,15 +746,7 @@ export function PanelPayments() {
           <div className={CARD}>
             <ul className="divide-y divide-border">
               {bancos.ingresos
-                .filter(
-                  (i) =>
-                    filtroBanco === "todos" ||
-                    (filtroBanco === "pendientes" &&
-                      ["pending", "in_transit"].includes(i.estado)) ||
-                    (filtroBanco === "enviados" && i.estado === "paid") ||
-                    (filtroBanco === "fallidos" &&
-                      ["failed", "canceled"].includes(i.estado)),
-                )
+                .filter((i) => entraEnElFiltro(i, filtroBanco))
                 .map((i) => (
                   <li key={i.id}>
                     <button

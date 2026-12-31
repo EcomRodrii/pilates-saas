@@ -15,7 +15,11 @@ import { useRol, puedeGestionarCalendario, puedeGestionarClientas, puedeMoverDin
 import { puedeGestionarEquipo, puedeGestionarSede } from '@/lib/permisos-reglas';
 import { ambitosQueRevisa } from '@/lib/moderacion/denuncias';
 import { escucharAncla, useEstadoEstudio } from '@/lib/estado-estudio-cliente';
-import { PANTALLA_DE_DECIDIR, pantallaDeAncla, type PantallaDecidir } from '@/lib/estado-estudio';
+import { EVENTO_SALTAR_A_CLASE } from '@/lib/calendario/ventana-flotante';
+import { PANTALLA_DE_DECIDIR, pantallaDeAncla, type LineaEstado, type PantallaDecidir } from '@/lib/estado-estudio';
+import { Button } from '@/components/ui/button';
+import { Hoja, Renglon, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
 import { DenunciasPorRevisar } from './denuncias-por-revisar';
@@ -30,6 +34,26 @@ import { DoblesCobrosPorRevisar } from './dobles-cobros-por-revisar';
 import { ReconciliacionesPendientes } from './reconciliaciones-pendientes';
 import { CanjesPendientes } from './canjes-pendientes';
 import { BajasPorRevisar } from './bajas-por-revisar';
+
+/** Plazas libres con gente esperando donde se aprueba a mano. Se dan desde la clase, así que aquí solo se llega a ella. */
+function PlazasPorDar({ linea, alIr }: { linea: LineaEstado | undefined; alIr: () => void }) {
+  if (!linea) return null;
+  const { sesionId } = linea;
+  return (
+    <div data-testid="plazas-por-dar" className="flex flex-col items-start gap-2">
+      <p className="text-[13px] text-foreground">{linea.texto}.</p>
+      {sesionId && (
+        <Button size="sm" variant="outline" onClick={() => {
+          alIr();
+          // El Calendario ya está abierto debajo: se salta a la clase, no se navega.
+          window.dispatchEvent(new CustomEvent<string>(EVENTO_SALTAR_A_CLASE, { detail: sesionId }));
+        }}>
+          {linea.n === 1 ? 'Ver la clase' : 'Ver la primera'}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export function DecisionesPendientes({ en, className }: { en: PantallaDecidir; className?: string }) {
   const adaptativo = useInicioAdaptativo();
@@ -52,6 +76,7 @@ function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
     return escucharAncla(abrirSi);
   }, [en]);
 
+  const movil = usePanelMovil();
   const calendario = puedeGestionarCalendario(rol);
   const dinero = puedeMoverDinero(rol);
   const clientas = puedeGestionarClientas(rol);
@@ -64,6 +89,7 @@ function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
   </> : en === '/calendario' ? <>
     {/* La primera: es la única que puede caducar sola (la clase empieza). */}
     {calendario && <ReservasPorAprobar onToast={onToast} />}
+    {calendario && <PlazasPorDar linea={estado?.decidir.find(l => l.id === 'plazasPorDar')} alIr={() => setAbierto(false)} />}
     {calendario && <ClasesSinInstructora onToast={onToast} />}
     {puedeGestionarSede(rol) && <FestivosPorDecidir onToast={onToast} />}
     {calendario && <SeriesPorRenovar onToast={onToast} />}
@@ -72,6 +98,16 @@ function Aviso({ en, className }: { en: PantallaDecidir; className?: string }) {
     {puedeGestionarEquipo(rol) && <BajasPorRevisar onToast={onToast} />}
   </> : ambitosQueRevisa(rol).length > 0 ? <DenunciasPorRevisar onToast={onToast} /> : null;
 
+  if (movil) return (
+    <>
+      {(n > 0 || abierto) && <div data-decisiones={en}><Tarjeta><Renglon Icono={ListChecks} texto="Por decidir" valor={n} fuerte alPulsar={() => setAbierto(true)} /></Tarjeta></div>}
+      <Hoja grande abierta={abierto} titulo="Por decidir" alCerrar={() => setAbierto(false)}>
+        <div data-decisiones-lista className="peer flex flex-col gap-5">{tarjetas}</div>
+        <p className="mv-vacio hidden peer-empty:block">No queda nada por decidir aquí.</p>
+      </Hoja>
+      {message && <Toast message={message} variant={variant} onDismiss={dismiss} />}
+    </>
+  );
   return (
     <>
       {(n > 0 || abierto) && (

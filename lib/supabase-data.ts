@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { comprobarAlcanceSerie, comprobarReservas } from './series-alcance';
 import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
@@ -2116,7 +2117,7 @@ export async function dbUpdateSocio(id: string, changes: Partial<Socio>): Promis
 // quien llamaba no podía distinguir "borrada" de "el servidor dijo que no", y la
 // UI pintaba la baja igualmente: la clienta desaparecía de la lista y reaparecía
 // al recargar. Una instructora (que no tiene permiso) veía exactamente eso.
-export async function dbDeleteSocio(id: string): Promise<{ error: string | null }> {
+export async function dbDeleteSocio(id: string): Promise<{ error: string | null; aviso?: string }> {
   try {
     const res = await fetch('/api/socios/eliminar', {
       method: 'POST',
@@ -2130,7 +2131,7 @@ export async function dbDeleteSocio(id: string): Promise<{ error: string | null 
       if (res.status >= 500) reportDbError('[dbDeleteSocio]', cuerpo);
       return { error: (cuerpo as { error?: string }).error || 'No se han podido borrar los datos del cliente.' };
     }
-    return { error: null };
+    return resultadoSupresion(await res.json().catch(() => null));
   } catch (e) {
     reportDbError('[dbDeleteSocio]', e);
     return { error: 'No se han podido borrar los datos del cliente. Revisa tu conexión.' };
@@ -4774,11 +4775,12 @@ export async function dbToggleLikePost(
 }
 
 // Post_ids que el usuario actual ha likeado (para pintar el estado "me gusta").
-export async function dbMisLikesComunidad(): Promise<string[]> {
+/** `null`: no se han podido leer (no es lo mismo que no tener ninguno). */
+export async function dbMisLikesComunidad(): Promise<string[] | null> {
   const { data, error } = await supabase.rpc('mis_likes_comunidad');
   if (error) {
     reportDbError('[dbMisLikesComunidad]', error);
-    return [];
+    return null;
   }
   return (data as string[] | null) ?? [];
 }
@@ -6028,8 +6030,21 @@ async function fetchSociosPanel(db: SupabaseClient, sid: string) {
 // compartida a propósito (este fichero no importa los motores de negocio).
 const VENTANA_DEDUP_AUTOMATIZACIONES_DIAS = 330;
 
+/** Anota si alguna lectura no ha llegado (sin red, servidor caído o sesión caducada). Un permiso denegado es siempre
+ *  igual y no cuenta. Lo mira la recarga, para no cambiar lo que hay en pantalla por listas vacías. */
+function vigilarLecturas(estado: { fallida: boolean }) {
+  return <T extends readonly unknown[]>(respuestas: T): T => {
+    estado.fallida ||= respuestas.some((r) => {
+      const { error, status } = (r ?? {}) as { error?: unknown; status?: number };
+      return !!error && (!status || status >= 500 || status === 401 || status === 408 || status === 429);
+    });
+    return respuestas;
+  };
+}
+
 export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: string | undefined, opciones: { privadas: 'columnas' | 'rpc' }) {
   const sid = studioId ?? getCurrentStudioId();
+  const estado = { fallida: false };
   const [
     studioRes,
     studioHorarioRes,
@@ -6230,7 +6245,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     opciones.privadas === 'rpc'
       ? db.rpc('integraciones_activas')
       : Promise.resolve({ data: [] as string[], error: null }),
-  ]);
+  ]).then(vigilarLecturas(estado));
 
   // Tipos de clase que cubre cada plan (0111): viven en tabla puente, así que
   // no llegan en el SELECT. Sin esto, el panel creería que todo bono vale para todo.
@@ -6254,6 +6269,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     .map(([tabla]) => tabla);
 
   return {
+    lecturaFallida: estado.fallida,
     datosIncompletos,
     studio: studioRes.data ? mapStudio(studioRes.data, studioHorarioRes.data ?? undefined) : null,
     // Política/términos persistidos (0107); null = el cliente aplica el texto por
@@ -6419,6 +6435,7 @@ export async function fetchTarifasYSuscripciones(studioId?: string) {
 // fetchCriticalStudioDataCon, justo arriba.
 export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: string) {
   const sid = studioId ?? getCurrentStudioId();
+  const estado = { fallida: false };
   const [
     rewardHistoryRes,
     creditTransactionsRes,
@@ -6500,9 +6517,10 @@ export async function fetchDeferredStudioDataCon(db: SupabaseClient, studioId?: 
     // tras una baja con recuperación, así que en una sesión nueva la ficha,
     // /libreta y la primera fuente de la bandeja arrancaban vacías.
     db.from('recuperaciones').select('*').eq('studio_id', sid),
-  ]);
+  ]).then(vigilarLecturas(estado));
 
   return {
+    lecturaFallida: estado.fallida,
     rewardHistory: (rewardHistoryRes.data ?? []).map(mapRewardHistory),
     creditTransactions: (creditTransactionsRes.data ?? []).map(mapCreditTransaction),
     achievementHistory: (achievementHistoryRes.data ?? []).map(mapAchievementHistory),
@@ -6718,7 +6736,7 @@ export async function fetchAllStudioData(studioId?: string) {
     fetchCriticalStudioData(studioId),
     fetchDeferredStudioData(studioId),
   ]);
-  return { ...critical, ...deferred };
+  return { ...critical, ...deferred, lecturaFallida: critical.lecturaFallida || deferred.lecturaFallida };
 }
 
 // ─── Acceso público scopeado (proxy de servidor, service-role) ───────────────

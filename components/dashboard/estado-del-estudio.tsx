@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Check } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react';
+import { Renglon, Seccion, Tarjeta } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { TentiIcono } from '@/components/tenti/tenti-icono';
 import { ANCLA_DECIDIR, invalidarEstadoEstudio, useEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import type { LineaEstado } from '@/lib/estado-estudio';
@@ -44,7 +46,38 @@ import { estadoDeLaBandeja, subio } from '@/lib/tenti/momentos';
 //   · en «Tentare lo está haciendo», 'trabajando': ese bloque solo existe si
 //     hay algo en marcha, así que la cara dice literalmente su título.
 /** `nueva`: con la forma de las tarjetas de la home nueva (panel nuevo). Lo de dentro no cambia. */
-export function EstadoDelEstudio({ accionesEnLinea, nueva = false }: { accionesEnLinea?: React.ReactNode; nueva?: boolean }) {
+export function EstadoDelEstudio(props: { accionesEnLinea?: React.ReactNode; nueva?: boolean }) {
+  return usePanelMovil() ? <BandejaMovil accionesEnLinea={props.accionesEnLinea} /> : <Bandeja {...props} />;
+}
+
+/**
+ * La misma bandeja en el teléfono. ⚠️ Como la de abajo, un solo árbol en todos los estados: las tarjetas no se desmontan al
+ * llegar el recuento.
+ */
+function BandejaMovil({ accionesEnLinea }: { accionesEnLinea?: React.ReactNode }) {
+  const e = useEstadoEstudio();
+  const datos = e?.aplica ? e : null;
+  const vacia = !!datos && datos.nDecidir === 0;
+  return (
+    <section aria-label="Lo que espera tu visto bueno" className="mv-bandeja" data-vacia={!datos || vacia || undefined}>
+      <div data-titulo><Seccion titulo="Para decidir" n={datos?.nDecidir || undefined} /></div>
+      {datos && vacia && <div data-nada><Tarjeta><Renglon Icono={CircleCheck} texto={datos.titulo} /></Tarjeta></div>}
+      {datos && datos.decidir.length > 0 && <Tarjeta rayas><LineasMovil lineas={datos.decidir} Icono={CircleDashed} /></Tarjeta>}
+      <div data-acciones-en-linea>{accionesEnLinea}</div>
+      {datos && datos.enMarcha.length > 0 && <><Seccion titulo="Tentare lo está haciendo" /><Tarjeta rayas><LineasMovil lineas={datos.enMarcha} Icono={RefreshCw} /></Tarjeta></>}
+      {datos && datos.resuelto.length > 0 && <><Seccion titulo="Resuelto por Tentare" /><Tarjeta rayas><LineasMovil lineas={datos.resuelto} Icono={CircleCheck} /></Tarjeta></>}
+    </section>
+  );
+}
+
+function LineasMovil({ lineas, Icono }: { lineas: LineaEstado[]; Icono: typeof Check }) {
+  return lineas.map((l) => {
+    const ancla = l.href ? undefined : ANCLA_DECIDIR[l.id];
+    return <Renglon key={l.id} Icono={Icono} texto={l.texto} href={l.href ?? undefined} alPulsar={ancla ? () => irAlAncla(ancla) : undefined} />;
+  });
+}
+
+function Bandeja({ accionesEnLinea, nueva = false }: { accionesEnLinea?: React.ReactNode; nueva?: boolean }) {
   const e = useEstadoEstudio();
   // Sin datos (cargando, error o un rol que no ve ninguna fuente) no se afirma
   // nada, pero las tarjetas se pintan igual: su dinero no puede depender de que
@@ -157,6 +190,9 @@ function Bloque({ titulo, icono, children }: { titulo: string; icono: React.Reac
 // teclado se siga directo al botón. Sin `#` en la URL: recargar no debe saltar.
 function irATarjeta(ev: React.MouseEvent<HTMLAnchorElement>, ancla: string) {
   ev.preventDefault();
+  irAlAncla(ancla);
+}
+function irAlAncla(ancla: string) {
   const tarjeta = document.getElementById(ancla);
   if (!tarjeta) {
     // La línea dice que hay algo y la tarjeta no: el recuento va por detrás

@@ -115,19 +115,20 @@ test('un aviso nuevo sin pago no vale para otro pago; solo el legado (sin situac
   assert.equal(elegirAvisoDelPago([enEsperaSinPago, delPago], 'pi_Y'), delPago);
 });
 
-test('los avisos «en-espera» y «cerrada» nacen con su pago', () => {
+test('los avisos «en-espera», «cerrada» y los de una reserva vencida nacen con su pago', () => {
   const pagada = leerFuente(unir(import.meta.dirname, 'reservar-clase-pagada.ts'), 'utf8');
   const enEspera = pagada.slice(pagada.indexOf("situacion: 'en-espera'"), pagada.indexOf("situacion: 'en-espera'") + 120);
   assert.match(enEspera, /paymentIntentId: p\.paymentIntentId/);
   const admin = leerFuente(unir(import.meta.dirname, '..', 'db', 'supabase-data-admin.ts'), 'utf8');
-  const cerrada = admin.slice(admin.indexOf("situacion: 'cerrada'"), admin.indexOf("situacion: 'cerrada'") + 200);
-  assert.match(cerrada, /paymentIntentId: \(reciboDelPago\?\.stripe_payment_intent_id/);
-  assert.match(admin, /fila\.id\.replace\(\/\^res-web-\/, 'rec-web-'\)/);
+  // «cerrada», y las otras dos que se avisan al vencer la reserva, salen de la misma función.
+  const vencida = admin.slice(admin.indexOf('async function avisarEstudioDePagoSinPlaza('), admin.indexOf('async function avisarEstudioDePagoVencido('));
+  assert.match(vencida, /situacion: 'cerrada' \| 'sin-aprobar' \| 'oferta-caducada'/);
+  assert.match(vencida, /situacion, paymentIntentId: pago\.paymentIntentId,/);
 });
 
 test('las tres situaciones de «ya tenía una reserva» se reconocen; las demás no', () => {
   for (const c of ['ya-tenia-reserva', 'ya-en-espera', 'ya-pendiente-aprobacion']) assert.equal(avisoDeYaTenia(avisoDe({ situacionCodigo: c })), true, c);
-  for (const c of ['sin-reserva', 'en-espera', 'cerrada', undefined]) assert.equal(avisoDeYaTenia(avisoDe({ situacionCodigo: c })), false, String(c));
+  for (const c of ['sin-reserva', 'en-espera', 'cerrada', 'sin-aprobar', 'oferta-caducada', undefined]) assert.equal(avisoDeYaTenia(avisoDe({ situacionCodigo: c })), false, String(c));
   assert.equal(avisoDeYaTenia(null), false);
 });
 

@@ -8,6 +8,8 @@ import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'r
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Cifra, Cifras, Vacio as VacioMovil } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { cn } from '@/lib/utils';
 
 export const tarjetaPn = 'rounded-[var(--pn-radio-tarjeta,1rem)] border border-border bg-card shadow-[var(--pn-sombra-tarjeta,0_1px_2px_rgba(0,0,0,0.05))]';
@@ -45,8 +47,20 @@ export interface Metrica {
 
 /** La tira de cifras de encima de una lista: sin tarjetas, separadas por una raya. */
 export function TiraMetricas({ metricas }: { metricas: Metrica[] }) {
+  if (usePanelMovil()) {
+    return (
+      <Cifras>
+        {metricas.map(m => (
+          <Cifra
+            key={m.etiqueta} que={m.etiqueta} neutra puesta={m.activa} alPulsar={m.onClick}
+            cuanto={<span className="mv-cifra-texto" data-testid={m.testid}>{m.valor}</span>} variacion={m.pie}
+          />
+        ))}
+      </Cifras>
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border">
+    <div className="grid grid-cols-2 gap-y-3 lg:flex lg:divide-x lg:divide-border" data-pm-tira>
       {metricas.map(m => {
         const cuerpo = (
           <>
@@ -70,6 +84,7 @@ export function Vacio({ Icono, titulo, texto, children, suelto }: {
   /** Sin tarjeta alrededor (una lista que no encuentra nada). */
   suelto?: boolean;
 }) {
+  if (usePanelMovil()) return <VacioMovil titulo={titulo} accion={children && <div className="mv-adapta">{children}</div>}>{texto}</VacioMovil>;
   return (
     <div className={cn('px-6 py-14 text-center', !suelto && tarjetaPn)}>
       <Icono aria-hidden className={cn('mx-auto text-muted-foreground', suelto ? 'size-5' : 'size-12')} strokeWidth={1.5} />
@@ -190,7 +205,7 @@ export function PaginaEdicion({ etiqueta, seccion, miga, sucio, guardando, texto
           <button type="button" onClick={salir} disabled={guardando} className="zona-tactil min-h-9 rounded-[var(--pn-radio-interior,0.5rem)] bg-background/15 px-2.5 text-[13px] font-semibold hover:bg-background/25 disabled:opacity-40 max-md:min-h-11 max-md:flex-1 max-md:text-[15px] md:min-h-7">
             Descartar
           </button>
-          <button type="button" onClick={onGuardar} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 max-md:min-h-11 max-md:flex-[2] max-md:justify-center max-md:text-[15px] md:min-h-7">
+          <button type="button" onClick={onGuardar} data-sin-cambios={!sucio || undefined} disabled={!puedeGuardar || guardando} aria-busy={guardando} className="zona-tactil inline-flex min-h-9 items-center gap-1.5 rounded-[var(--pn-radio-interior,0.5rem)] bg-background px-2.5 text-[13px] font-semibold text-foreground disabled:opacity-40 aria-busy:opacity-100 max-md:min-h-11 max-md:flex-[2] max-md:justify-center max-md:text-[15px] md:min-h-7">
             {guardando && <Loader2 size={13} className="animate-spin" aria-hidden />}
             {guardando ? 'Guardando…' : textoGuardar}
           </button>

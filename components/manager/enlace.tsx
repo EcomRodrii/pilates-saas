@@ -7,6 +7,7 @@
 import { useMemo, type ComponentProps } from 'react';
 import NextLink from 'next/link';
 import { useRouter as useRouterDeNext } from 'next/navigation';
+import { hayMarcaPanelCompleto } from '@/lib/gestion/panel-completo';
 import { direccionDe, enTelefono, pantallaEnMovil } from '@/lib/gestion/direcciones';
 import { esDeManager } from '@/lib/gestion/rutas';
 
@@ -19,9 +20,10 @@ export const direccion = (ruta: string): string =>
  * por su cuenta, y la que se deja se quedaría encima hasta el final y desaparecería de golpe.
  */
 function transicionHacia(ruta: string, tipos: string[] | undefined): string[] | undefined {
-  if (!tipos || esDeManager(ruta)) return tipos;
-  const [pathname, consulta] = ruta.split('#')[0].split('?');
-  return enTelefono() && pantallaEnMovil(pathname, new URLSearchParams(consulta))?.tipo === 'pintar' ? tipos : undefined;
+  if (!tipos) return tipos;
+  const [pathname, consulta] = direccion(ruta).split('#')[0].split('?');
+  if (esDeManager(pathname)) return tipos;
+  return enTelefono() && pantallaEnMovil(pathname, new URLSearchParams(consulta), hayMarcaPanelCompleto())?.tipo === 'pintar' ? tipos : undefined;
 }
 
 export default function Link({ href, transitionTypes, ...resto }: Omit<ComponentProps<typeof NextLink>, 'href'> & { href: string }) {

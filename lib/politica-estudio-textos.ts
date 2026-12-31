@@ -25,7 +25,9 @@
 //    TAMBIÉN el corte por mínimo de asistentes y el cierre del centro (los dos
 //    pasan por `cancelarSesionPorMinimoNoAlcanzado`): no devuelven «siempre».
 //  · Plaza liberada → `promocionar_siguiente_espera`: plazo ≤ 0 confirma al
-//    momento; plazo > 0 abre una oferta y, si caduca, pasa a la siguiente.
+//    momento; plazo > 0 abre una oferta y, si caduca, pasa a la siguiente. Donde
+//    se aprueba a mano no sube nadie solo (`promocionar_espera_automatica`): la
+//    da el estudio con «Ofrecer plaza».
 //  · Aviso a las alumnas → `avisarAlumnas` (lib/sustituciones/avisos.ts), que
 //    solo llaman Sustituciones y la respuesta de la sustituta: email + aviso en
 //    su app (in-app y push), y nada si `studios.avisar_alumnas` está apagado.
@@ -37,6 +39,8 @@ export interface PoliticaEstudio {
   cancelacionClaseDevuelveBono: boolean;
   permiteListaEspera: boolean;
   listaEsperaPlazoAceptacionMinutos: number;
+  /** Donde se aprueba a mano, de la lista de espera tampoco se sube solo. */
+  requiereAprobacion: boolean;
   /** null = no se ha podido leer: no se afirma nada sobre el aviso. */
   avisarAlumnas: boolean | null;
 }
@@ -111,10 +115,12 @@ export function frasesPoliticaEstudio(p: PoliticaEstudio): FrasePolitica[] {
     const plazo = p.listaEsperaPlazoAceptacionMinutos > 0 ? p.listaEsperaPlazoAceptacionMinutos : 0;
     frases.push({
       id: 'plaza-liberada',
-      texto: plazo > 0
+      texto: p.requiereAprobacion
+        ? `Si se libera una plaza, no sube nadie solo: se la das tú desde el calendario${plazo > 0 ? `, con ${duracion(plazo)} para aceptarla` : ''}.`
+        : plazo > 0
         ? `Si se libera una plaza, la primera de la lista tiene ${duracion(plazo)} para aceptarla; si no, pasa a la siguiente.`
         : 'Si se libera una plaza, se la da al momento a la primera de la lista de espera.',
-      respaldo: ['permiteListaEspera', 'listaEsperaPlazoAceptacionMinutos'],
+      respaldo: ['permiteListaEspera', 'listaEsperaPlazoAceptacionMinutos', 'requiereAprobacion'],
       tarjeta: 'lista-de-espera',
     });
   }

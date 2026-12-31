@@ -17,6 +17,9 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Banknote, CreditCard, Landmark, Smartphone } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { MetodoCobro } from '@/lib/types';
+import { seleccionDeRecibos } from '@/lib/cobros/por-marcar';
+import { formatEuro } from '@/lib/utils';
+import { alternarQuitado, ListaRecibosACobrar, type ReciboEnDialogo } from './lista-recibos-a-cobrar';
 
 const METODOS: { metodo: MetodoCobro; etiqueta: string; Icono: typeof Banknote }[] = [
   { metodo: 'EFECTIVO', etiqueta: 'Efectivo', Icono: Banknote },
@@ -32,12 +35,15 @@ export function DialogoMetodoCobro({
   onCerrar,
   titulo = '¿Cómo lo has cobrado?',
   sinEspecificar = true,
+  recibos,
 }: {
   abierto: boolean;
-  /** Quién y cuánto, para que se vea qué se está marcando: «Laura — 120,00 €». */
+  /** Quién y cuánto, para que se vea qué se está marcando: «Laura — 120,00 €». Con `recibos`, solo quién. */
   detalle: ReactNode;
-  /** `undefined` = «sin especificar», elegido a propósito. */
-  onElegir: (metodo: MetodoCobro | undefined) => void;
+  /** `undefined` = «sin especificar», elegido a propósito. `reciboIds`: los que han quedado marcados de `recibos`. */
+  onElegir: (metodo: MetodoCobro | undefined, reciboIds: string[]) => void;
+  /** Al cobrar varios: se enseñan uno a uno, con su importe, y se puede quitar el que no se haya cobrado. */
+  recibos?: ReciboEnDialogo[];
   onCerrar: () => void;
   /** La pregunta. «Le he devuelto el dinero» pregunta cómo salió el dinero. */
   titulo?: string;
@@ -47,20 +53,41 @@ export function DialogoMetodoCobro({
    */
   sinEspecificar?: boolean;
 }) {
+  const [quitados, setQuitados] = useState<ReadonlySet<string>>(new Set());
+  const { ids, total } = seleccionDeRecibos(recibos ?? [], quitados);
+  const varios = (recibos?.length ?? 0) > 1;
+  const nada = !!recibos && ids.length === 0;
+  // La próxima vez que se abra vuelve a salir todo marcado.
+  const limpiar = () => setQuitados(new Set());
+  const cerrar = () => { limpiar(); onCerrar(); };
+  const elegir = (metodo: MetodoCobro | undefined) => { limpiar(); onElegir(metodo, ids); };
+  const alternar = (id: string) => setQuitados((q) => alternarQuitado(q, id));
   return (
-    <Dialog open={abierto} onOpenChange={(open) => { if (!open) onCerrar(); }}>
+    <Dialog open={abierto} onOpenChange={(open) => { if (!open) cerrar(); }}>
       <DialogContent className="max-w-xs">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-foreground">{titulo}</DialogTitle>
           <div className="text-sm text-muted-foreground">{detalle}</div>
         </DialogHeader>
+        {recibos && (
+          <div className="text-sm">
+            <ListaRecibosACobrar recibos={recibos} quitados={quitados} onAlternar={alternar} />
+            {varios && (
+              <p className="mt-2 flex items-baseline justify-between gap-2 text-muted-foreground" aria-live="polite">
+                <span>{ids.length === 0 ? 'Marca al menos un recibo' : `${ids.length === 1 ? 'Se marca' : 'Se marcan'} ${ids.length} de ${recibos.length}. Quita el que no hayas cobrado.`}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-foreground">{formatEuro(total)}</span>
+              </p>
+            )}
+          </div>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-2">
           {METODOS.map(({ metodo, etiqueta, Icono }) => (
             <button
               key={metodo}
               type="button"
-              onClick={() => onElegir(metodo)}
-              className="flex flex-col items-center gap-1 rounded-lg border border-border px-3 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted"
+              onClick={() => elegir(metodo)}
+              disabled={nada}
+              className="flex flex-col items-center gap-1 rounded-lg border border-border px-3 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
             >
               <Icono size={16} className="text-muted-foreground" aria-hidden />
               {etiqueta}
@@ -70,8 +97,9 @@ export function DialogoMetodoCobro({
         {sinEspecificar && (
           <button
             type="button"
-            onClick={() => onElegir(undefined)}
-            className="mt-3 w-full text-xs text-muted-foreground transition-colors hover:text-foreground"
+            onClick={() => elegir(undefined)}
+            disabled={nada}
+            className="mt-3 w-full text-xs text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
           >
             Marcar cobrado sin especificar
           </button>
@@ -92,9 +120,12 @@ export function BotonCobrarConMetodo({
   style,
   children = 'Cobrar',
   sinEspecificar = true,
+  recibos,
 }: {
   detalle: ReactNode;
-  onCobrar: (metodo: MetodoCobro | undefined) => void | Promise<void>;
+  onCobrar: (metodo: MetodoCobro | undefined, reciboIds: string[]) => void | Promise<void>;
+  /** Ver `DialogoMetodoCobro`. */
+  recibos?: ReciboEnDialogo[];
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
@@ -118,11 +149,12 @@ export function BotonCobrarConMetodo({
         abierto={abierto}
         detalle={detalle}
         sinEspecificar={sinEspecificar}
+        recibos={recibos}
         onCerrar={() => setAbierto(false)}
-        onElegir={(metodo) => {
+        onElegir={(metodo, ids) => {
           setAbierto(false);
           setCobrando(true);
-          void Promise.resolve(onCobrar(metodo)).finally(() => setCobrando(false));
+          void Promise.resolve(onCobrar(metodo, ids)).finally(() => setCobrando(false));
         }}
       />
     </>

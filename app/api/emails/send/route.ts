@@ -8,6 +8,9 @@ import { correoCambioClase } from '@/lib/emails/estudio/avisos';
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde, urlAppSocia } from '@/lib/emails/estudio/marca-correo';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esAsuntoDePropuesta } from '@/lib/privacidad/oposicion';
+import { esPropuestaRegistrada } from '@/lib/privacidad/propuesta-registrada';
 import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizacion, resolverMarcaEstudio, generarEnlaceAccesoSocia } from '@/lib/emails/plantillas-server';
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
@@ -83,6 +86,20 @@ export async function POST(req: NextRequest) {
   const socioIds = ((socias ?? []) as { id: string }[]).map(s => s.id);
   if (socioIds.length === 0) {
     return json('Ese destinatario no es un cliente de tu estudio.', 403);
+  }
+
+  // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
+  // oposición se relee aquí. La propuesta se reconoce por lo que consta en el
+  // servidor (su texto en `automation_logs`), también desde un panel antiguo; el
+  // asunto del panel solo AÑADE bloqueo (texto retocado), nunca autoriza nada.
+  if (tipo === 'automatizacion') {
+    const sin = await Promise.all(socioIds.map(id => leerSinMarketing(admin, sesion.studioId, id)))
+      .then(listas => listas.some(l => l.size > 0), () => null);
+    if (sin !== false && (esAsuntoDePropuesta(dataCliente.titulo)
+      || await esPropuestaRegistrada(admin, sesion.studioId, socioIds, dataCliente.mensaje))) {
+      return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú desde Mensajería.'
+        : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
+    }
   }
 
   // Red de seguridad de volumen: generoso a propósito (la mensajería masiva ya

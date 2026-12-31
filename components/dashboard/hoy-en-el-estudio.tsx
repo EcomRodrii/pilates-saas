@@ -1,5 +1,7 @@
 'use client';
 
+import { Boton, FilaConBoton, Mosaico, Periodo, Seccion, Sello, Vacio } from '@/components/movil/piezas';
+import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
@@ -100,6 +102,7 @@ const SIN_RELOJ = new Date(0);
 export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
   const { tiposClase, reservas: reservasHistoricas, sesiones: sesionesHistoricas, socios, dataLoaded, studio } = useStudio();
   const rol = useRol();
+  const movil = usePanelMovil();
   const { message: toastMsg, show: showToast, dismiss: dismissToast } = useToast();
 
   // Guarda de hidratación: el servidor no sabe qué día es en el estudio, así
@@ -329,6 +332,33 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
       onCambio={refrescar}
     />
   );
+
+  if (movil) {
+    const horarioVacio = dataLoaded && sesionesHistoricas.length === 0;
+    return (
+      <section aria-label="Hoy en el estudio">
+        <Seccion titulo={esHoy ? 'Clases de hoy' : `Clases: ${etiqueta.toLowerCase()}`} n={clases.length || undefined}>{puedeCalendario && <Link href="/calendario">Calendario</Link>}</Seccion>
+        <Periodo texto={fechaLarga} alAnterior={() => setFecha(masDias(fecha, -1))} alSiguiente={() => setFecha(masDias(fecha, 1))} />
+        {!esHoy && hoy && <button type="button" className="mv-enlace" onClick={() => setFecha(hoy)}>Volver a hoy</button>}
+        {frase && <p className="mv-nota">{frase.texto}</p>}
+        {listo && clases.length > 0 && (actividad.sinCheckin > 0 || actividad.espera > 0) && (
+          <p className="mv-nota">{[actividad.sinCheckin > 0 && `${actividad.sinCheckin} sin check-in`, actividad.espera > 0 && `${actividad.espera} en lista de espera`].filter(Boolean).join(' · ')}</p>
+        )}
+        {cargando ? <FilasEsqueleto /> : fallo ? (
+          <Vacio titulo="No hemos podido cargar la agenda de este día" accion={<Boton onClick={refrescar}>Reintentar</Boton>} />
+        ) : clases.length === 0 ? (
+          <Vacio titulo={esHoy ? 'Hoy no hay clases' : 'Ese día no hay clases'} accion={horarioVacio && puedeCalendario ? <Link href="/calendario?nueva=1" className="mv-boton">Programar mis clases</Link> : undefined}>
+            {horarioVacio && puedeCalendario ? 'Cuando programes tus clases, aquí verás cada una con su instructor y quién viene.' : null}
+          </Vacio>
+        ) : clases.map((c) => (
+          <ClaseMovil key={c.sesionId} clase={c} nombre={tipoById.get(c.tipoClaseId)?.nombre ?? 'Clase'} sala={salaById.get(c.salaId)?.nombre ?? null}
+            instructor={instructorById.get(c.instructorId)?.nombre ?? null} puedeCalendario={puedeCalendario} onRellenar={() => setHuecoAbierto(c.sesionId)} />
+        ))}
+        {panelHueco}
+        {toastMsg && <Toast message={toastMsg} onDismiss={dismissToast} />}
+      </section>
+    );
+  }
 
   if (nueva) {
     // Ninguna clase en todo el estudio (no solo hoy): el vacío enseña a empezar.
@@ -591,6 +621,46 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
   );
 }
 
+// ─── Una clase, en el teléfono ───────────────────────────────────────────────
+
+function ClaseMovil({ clase, nombre, sala, instructor, puedeCalendario, onRellenar }: {
+  clase: ClaseDelDia; nombre: string; sala: string | null; instructor: string | null; puedeCalendario: boolean; onRellenar: () => void;
+}) {
+  const cancelada = clase.estado === 'CANCELADA';
+  const sinInstructor = clase.estado === 'SIN_INSTRUCTORA';
+  const accion = textoAccion(clase);
+  const direccion = `/calendario?sesion=${encodeURIComponent(clase.sesionId)}`;
+  return (
+    <FilaConBoton
+      href={puedeCalendario ? direccion : undefined}
+      data-pasada={clase.finalizada || cancelada ? '' : undefined}
+      mosaico={<Mosaico><span className="mv-hora"><b>{horaEstudio(clase.inicio)}</b><small>{horaEstudio(clase.fin)}</small></span></Mosaico>}
+      titulo={nombre}
+      sello={cancelada ? <Sello>Cancelada</Sello> : clase.enCurso ? <Sello tono="verde">En curso</Sello> : sinInstructor ? <Sello tono="rosa">Sin instructor</Sello> : clase.huecos === 0 ? <Sello tono="azul">Llena</Sello> : undefined}
+      datos={[
+        !sinInstructor && (instructor ?? 'Sin asignar'), sala, `${clase.ocupadas} de ${clase.aforo} plazas`,
+        !cancelada && clase.finalizada && clase.asistidas > 0 && `${clase.asistidas} asistieron`,
+        !cancelada && !clase.finalizada && clase.pendientes > 0 && `${clase.pendientes} sin confirmar`,
+        ...(cancelada ? [] : clase.motivos.filter(m => m.clave !== 'pendientes' && m.clave !== 'completa' && m.clave !== 'huecos' && !(sinInstructor && m.tono === 'PROBLEMA')).slice(0, 2).map(m => m.texto)),
+      ]}
+      abajo={esRellenable(clase) || (accion && puedeCalendario) ? (
+        <span className="mv-pastillas">
+          {accion && puedeCalendario && <Link href={direccion} className="mv-pastilla" data-negra="">{accion}</Link>}
+          {esRellenable(clase) && <button type="button" className="mv-pastilla" onClick={onRellenar}>{clase.huecos > 1 ? 'Rellenar huecos' : 'Rellenar hueco'}</button>}
+        </span>
+      ) : undefined}
+    />
+  );
+}
+
+const esRellenable = (clase: ClaseDelDia) => !clase.finalizada && clase.estado !== 'CANCELADA' && clase.huecos > 0;
+const textoAccion = (clase: ClaseDelDia) => (clase.accion === 'CUBRIR' ? 'Buscar sustituta'
+  : clase.accion === 'PASAR_LISTA' ? 'Pasar lista'
+  : clase.accion === 'RESOLVER' ? 'Ver incidencia'
+  : clase.accion === 'MOVER' ? 'Resolver choque'
+  : clase.accion === 'AJUSTAR_AFORO' ? 'Ajustar aforo'
+  : null);
+
 // ─── Una clase ────────────────────────────────────────────────────────────────
 
 function FilaClase({
@@ -761,9 +831,7 @@ function AccionClase({
 
   // Rellenar el hueco es lo único que se resuelve aquí mismo; todo lo demás
   // vive ya en la ficha de la clase y se abre allí en vez de duplicarse.
-  const rellenable = !clase.finalizada && clase.estado !== 'CANCELADA' && clase.huecos > 0;
-
-  if (rellenable) {
+  if (esRellenable(clase)) {
     return (
       <button
         type="button"
@@ -777,12 +845,7 @@ function AccionClase({
 
   if (!puedeCalendario) return null;
 
-  const texto = clase.accion === 'CUBRIR' ? 'Buscar sustituta'
-    : clase.accion === 'PASAR_LISTA' ? 'Pasar lista'
-    : clase.accion === 'RESOLVER' ? 'Ver incidencia'
-    : clase.accion === 'MOVER' ? 'Resolver choque'
-    : clase.accion === 'AJUSTAR_AFORO' ? 'Ajustar aforo'
-    : null;
+  const texto = textoAccion(clase);
 
   if (texto) {
     return (

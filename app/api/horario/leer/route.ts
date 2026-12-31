@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
+import { bloqueoIaDelEstudio } from '@/lib/ai/bloqueo-ia-estudio';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeGestionarSede } from '@/lib/permisos-reglas';
 import { enforceRateLimit, topeEstricto } from '@/lib/rate-limit';
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
 
   const limited = await enforceRateLimit(req, 'horario-leer', { max: 5, windowSeconds: 60 }, studioId);
   if (limited) return limited;
+  const iaApagada = await bloqueoIaDelEstudio(studioId);
+  if (iaApagada) return iaApagada;
   // Antes de leer el cuerpo: lo enorme ni se lee.
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES_IMAGEN + 64 * 1024) {
     return NextResponse.json({ error: 'La imagen pesa demasiado (máximo 3 MB).' }, { status: 413 });

@@ -1,5 +1,5 @@
 import { decisionEnAppManager, esAppManager } from './lib/app-manager/reglas';
-import { CABECERA_DEMO, claseEnOrdenador, esMovilDelEquipo, pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { COOKIE_PANEL_COMPLETO, CABECERA_DEMO, claseEnOrdenador, esMovilDelEquipo, pantallaEnMovil } from '@/lib/gestion/direcciones';
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizDeAdmin } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
@@ -134,7 +134,7 @@ export async function proxy(req: NextRequest) {
 
   // En el móvil, el panel es Tentare Manager en sus mismas direcciones: se reescribe por dentro y la barra no cambia.
   const movil = esMovilDelEquipo(req.headers.get('user-agent')) && !req.headers.has(CABECERA_DEMO);
-  const enMovil = movil ? pantallaEnMovil(req.nextUrl.pathname, req.nextUrl.searchParams) : null;
+  const enMovil = movil ? pantallaEnMovil(req.nextUrl.pathname, req.nextUrl.searchParams, req.cookies.get(COOKIE_PANEL_COMPLETO)?.value === '1') : null;
   const otra = enMovil?.tipo === 'ir' ? enMovil.ruta : movil ? null : claseEnOrdenador(req.nextUrl.pathname);
   if (otra) return NextResponse.redirect(new URL(otra, req.url));
 

@@ -35,6 +35,7 @@ import { PantallaBloqueo } from '@/components/billing/pantalla-bloqueo';
 import { decidirReactivacion, rutaReactivar, textosImpago } from '@/lib/billing/reactivar';
 import type { OpcionesDePlan } from '@/lib/billing/sede-incluida-en-cadena';
 import type { PlanSueltoQueCancelaCadena } from '@/lib/billing/cancelar-suscripcion-anterior';
+import { TEXTO_BAJAR_DE_PLAN } from '@/lib/billing/texto-bajada-de-plan';
 
 // Suscripción del estudio a Tentare.
 //
@@ -579,7 +580,7 @@ export function SuscripcionVista({ embebida = false }: { embebida?: boolean }) {
                 </button>
                 <p className="mt-2 text-[12.5px] text-muted-foreground">Se abre el portal seguro de Stripe.</p>
                 {estado?.plan !== 'BASE' && (
-                  <p className="mt-1 text-[12.5px] text-muted-foreground">Para bajar de plan, escríbenos a soporte@tentare.app.</p>
+                  <p className="mt-1 text-[12.5px] text-muted-foreground">{TEXTO_BAJAR_DE_PLAN}</p>
                 )}
               </>
             ) : (

@@ -3,6 +3,7 @@
 // Si este dispositivo está en modo kiosco. Se guarda en él: recargar, o quedarse sin luz, no lo saca de ahí.
 
 import { useMemo, useSyncExternalStore } from 'react';
+import { marcarPanelCompleto } from '@/lib/gestion/panel-completo';
 import { CLAVE_KIOSCO, leerMarca, type MarcaKiosco } from '@/lib/gestion/kiosco-reglas';
 
 const oyentes = new Set<() => void>();
@@ -20,6 +21,8 @@ function leer(): string | null {
 /** Enciende el kiosco (o guarda sus intentos); con `null`, lo apaga. `false` si el navegador no deja guardar. */
 export function guardarKiosco(marca: MarcaKiosco | null): boolean {
   try {
+    // En la puerta, solo Manager: sus pantallas piden el PIN y las del panel no.
+    if (marca) marcarPanelCompleto(false);
     if (marca) window.localStorage.setItem(CLAVE_KIOSCO, JSON.stringify(marca));
     else window.localStorage.removeItem(CLAVE_KIOSCO);
   } catch {

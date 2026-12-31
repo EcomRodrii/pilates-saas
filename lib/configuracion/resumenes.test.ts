@@ -90,6 +90,7 @@ test('cada sección resume lo guardado, y las que no se pueden saber no dicen na
 });
 
 test('cambiar un valor guardado cambia su resumen', () => {
+  assert.equal(valor(con({ requiereAprobacion: true }), 'reservas'), 'Cancelar 12 h · la plaza libre la das tú');
   // «Cancelar sin plazo · lista de espera al momento» no cabe: la lista de espera se salta.
   assert.equal(valor(con({ cancelacionVentanaHoras: 0 }), 'reservas'), 'Cancelar sin plazo');
   assert.equal(valor(con({ cancelacionVentanaHoras: 0, permiteListaEspera: false }), 'reservas'), 'Cancelar sin plazo · sin lista de espera');
@@ -626,6 +627,7 @@ test('reglas de reserva: lo principal delante, y los tipos que la cambian antes 
   assert.equal(resumenRegla('si-se-cancela-una-clase', { ...r, cancelacionClaseDevuelveBono: false, minimoAsistentesPorClase: 3 }, sin), 'No devuelve la sesión · mínimo 3 clientes');
   assert.equal(resumenRegla('lista-de-espera', r, sin), 'Plaza al momento');
   assert.equal(resumenRegla('lista-de-espera', { ...r, listaEsperaPlazoAceptacionMinutos: 30 }, sin), 'Oferta de 30 min');
+  assert.equal(resumenRegla('lista-de-espera', { ...r, requiereAprobacion: true }, sin), 'La plaza la das tú');
   assert.equal(resumenRegla('lista-de-espera', { ...r, permiteListaEspera: false, listaEsperaPlazoAceptacionMinutos: 30 }, sin), 'Sin lista de espera');
   assert.equal(resumenRegla('asistencia', r, { excepciones: 0, pideConfirmacion: true }), 'Se pasa lista · pide confirmar a quien falta');
   // Sin leer la confirmación (su endpoint), no se dice nada de ella.

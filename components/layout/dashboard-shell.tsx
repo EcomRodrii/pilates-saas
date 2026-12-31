@@ -1,5 +1,6 @@
 'use client';
 
+import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import dynamic from 'next/dynamic';
@@ -16,6 +17,11 @@ import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos, nombreAppPorRol } from '@/lib/permisos';
 import { PanelThemeProvider } from '@/lib/panel-theme';
+import { MEDIO_PANEL_MOVIL, PanelMovilContext } from '@/lib/panel/panel-movil';
+import { EsqueletoMovil } from '@/components/movil/esqueleto';
+import { useCoincideMedio } from '@/lib/hooks/use-coincide-medio';
+import { hayMarcaPanelCompleto, usePanelCompleto } from '@/lib/gestion/panel-completo';
+import { CONFIGURACION_DEL_TELEFONO, enTelefono } from '@/lib/gestion/direcciones';
 import { PanelPrivacyProvider } from '@/lib/panel-privacy';
 import { TourProvider, useTour } from '@/lib/tour-context';
 import { TutorialProvider } from '@/lib/tutorial-context';
@@ -112,6 +118,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { rol, puedeVer } = usePermisos();
   const router = useRouter();
   const pathname = usePathname();
+  // Un teléfono que se quedó con la marca del piloto y abre otro estudio vuelve a sus pantallas de Manager.
+  const panelMovil = useInterruptorConEspera('panelMovil', studio?.id);
+  const estrecho = useCoincideMedio(MEDIO_PANEL_MOVIL);
+  usePanelCompleto(studio && panelMovil === false ? false : null);
 
   useEffect(() => {
     if (!loading && !session) router.replace('/login');
@@ -277,12 +287,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   // excepción, con la lista blanca vacía, rebotaría a /dashboard en bucle.
   const esInstructora = rolResuelto && rol === 'INSTRUCTOR';
   useEffect(() => {
-    if (!loading && session && rolResuelto && !autorizado && !esInstructora) router.replace('/dashboard');
-  }, [loading, session, rolResuelto, autorizado, esInstructora, router]);
+    if (!loading && session && rolResuelto && !autorizado && !esInstructora) {
+      // En el teléfono del piloto, quien no abre Configuración sí tiene la de su aparato y su cuenta.
+      router.replace(pathname === '/configuracion' && enTelefono() && hayMarcaPanelCompleto() ? CONFIGURACION_DEL_TELEFONO : '/dashboard');
+    }
+  }, [loading, session, rolResuelto, autorizado, esInstructora, router, pathname]);
 
   // Quien acaba de crear su estudio llega con el dibujo de la entrada puesto (lib/alta/entrada-panel.ts): se retira cuando
   // debajo ya hay algo que ver, sea el panel, la carga lenta o el rebote al login. En cualquier otra visita no hace nada.
-  const nadaQueVer = loading || (!!session && !estudioTarda && !cuentaSinEstudio && (cargandoDatos || shellNuevoEspera === null));
+  const nadaQueVer = loading || (!!session && !estudioTarda && !cuentaSinEstudio && (cargandoDatos || shellNuevoEspera === null || (estrecho && !!studio && panelMovil === null)));
   const selladaEn = studio?.bienvenidaVistaEn;
   useEffect(() => { if (!nadaQueVer) soltarEntrada(); }, [nadaQueVer, selladaEn]);
 
@@ -406,7 +419,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return (
       <PanelPrivacyProvider>
         <PanelThemeProvider className="panel-app min-h-dvh bg-background">
-          <Sidebar />
+          {/* El menú pregunta por la visita guiada: sin su proveedor se rompía la pantalla entera durante la redirección. */}
+          <TourProvider><Sidebar /></TourProvider>
           <main className="lg:pl-[var(--sidebar-w)] min-h-dvh transition-[padding] duration-200" />
         </PanelThemeProvider>
       </PanelPrivacyProvider>
@@ -452,13 +466,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   // Aún no se sabe si este estudio ve el panel nuevo: ni el antiguo ni el nuevo, un fondo neutro (la pregunta tarda unas décimas y solo
   // pasa la primera vez; después se pinta con lo recordado). Sin esto se enseñaba un instante el panel antiguo.
+  if (estrecho && studio && panelMovil === null) return <EsqueletoMovil />;
   if (shellNuevoEspera === null) {
     return <div aria-hidden className="panel-app min-h-dvh bg-background" />;
   }
 
+  const movilNuevo = shellNuevo && panelMovil === true && estrecho;
   return (
+    <PanelMovilContext value={movilNuevo}>
     <PanelPrivacyProvider>
-      <PanelThemeProvider className="panel-app min-h-dvh bg-background" panelNuevo={panelNuevo} shellNuevo={shellNuevo}>
+      <PanelThemeProvider className="panel-app min-h-dvh bg-background" panelNuevo={panelNuevo} shellNuevo={shellNuevo} movilNuevo={movilNuevo}>
         <TourProvider>
           {/* El tutorial de cada pantalla (P1.1): dentro de la visita, que manda sobre él. */}
           <TutorialProvider>
@@ -529,5 +546,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </TourProvider>
       </PanelThemeProvider>
     </PanelPrivacyProvider>
+    </PanelMovilContext>
   );
 }

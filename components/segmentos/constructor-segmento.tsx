@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus, Trash2, X, Bookmark } from 'lucide-react';
+import { Bookmark, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Boton, Campo, Hoja, Renglon, RenglonSelector, Tarjeta, Vacio } from '@/components/movil/piezas';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { MenuAcciones } from '@/components/ui/menu-acciones';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import type { CampoPersonalizado } from '@/lib/types';
@@ -40,14 +43,16 @@ function metaDeCampo(campo: CampoSegmento, camposPersonalizados: CampoPersonaliz
   return CAMPOS_FIJOS_META[campo as keyof typeof CAMPOS_FIJOS_META];
 }
 
-function condicionVacia(camposDisponibles: { valor: CampoSegmento }[]): CondicionSegmento {
+function condicionVacia(camposDisponibles: { valor: CampoSegmento }[], camposPersonalizados: CampoPersonalizado[]): CondicionSegmento {
   const primero = camposDisponibles[0]?.valor ?? 'sin_bono_activo';
-  return { campo: primero, comparador: 'es_verdadero', valor: null };
+  // El comparador es del campo: con uno que no lo es, el selector enseñaba uno y se guardaba otro.
+  const meta = metaDeCampo(primero, camposPersonalizados);
+  return { campo: primero, comparador: meta.comparadores[0], valor: meta.tipo === 'booleano' ? null : '' };
 }
 
 function FilaCondicion({
-  cond, onChange, onEliminar, camposPersonalizados,
-}: {
+  cond, onChange, onEliminar, camposPersonalizados, movil }: {
+  movil?: boolean;
   cond: CondicionSegmento;
   onChange: (c: CondicionSegmento) => void;
   onEliminar: () => void;
@@ -60,6 +65,25 @@ function FilaCondicion({
     const nuevaMeta = metaDeCampo(campo, camposPersonalizados);
     onChange({ campo, comparador: nuevaMeta.comparadores[0], valor: nuevaMeta.tipo === 'booleano' ? null : '' });
   }
+
+  if (movil) return (
+    <Tarjeta>
+      <RenglonSelector texto="Dato" valor={cond.campo} alCambiar={v => cambiarCampo(v as CampoSegmento)} opciones={opciones.map(o => ({ valor: o.valor, texto: o.etiqueta }))} />
+      <RenglonSelector texto="Condición" valor={cond.comparador} alCambiar={v => onChange({ ...cond, comparador: v as Comparador })} opciones={meta.comparadores.map(c => ({ valor: c, texto: ETIQUETA_COMPARADOR[c] }))} />
+      {meta.tipo === 'booleano' ? null : meta.opciones ? (
+        <RenglonSelector texto="Valor" vacio="Elige…" valor={String(cond.valor ?? '')} alCambiar={v => onChange({ ...cond, valor: v })} opciones={meta.opciones.map(o => typeof o === 'string' ? { valor: o, texto: o } : { valor: o.valor, texto: o.etiqueta })} />
+      ) : (
+        <label className="mv-renglon">
+          <span data-centro>{meta.tipo === 'numero' ? 'Días' : 'Valor'}</span>
+          <input
+            className="mv-en-renglon" type={meta.tipo === 'numero' ? 'number' : 'text'} inputMode={meta.tipo === 'numero' ? 'numeric' : undefined} placeholder={meta.tipo === 'numero' ? '30' : 'Escribe…'}
+            value={cond.valor === null ? '' : String(cond.valor)} onChange={e => onChange({ ...cond, valor: meta.tipo === 'numero' ? Number(e.target.value) : e.target.value })}
+          />
+        </label>
+      )}
+      <button type="button" className="mv-renglon mv-mal" onClick={onEliminar}><span data-centro>Quitar la condición</span></button>
+    </Tarjeta>
+  );
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
@@ -102,8 +126,10 @@ function FilaCondicion({
 
 /** Modal de listar/crear/editar/borrar segmentos, más el botón "Segmentos" que lo abre. */
 export function ConstructorSegmentos({
-  segmentos, camposPersonalizados, onCrear, onActualizar, onEliminar, onAplicar,
+  segmentos, camposPersonalizados, onCrear, onActualizar, onEliminar, onAplicar, movil,
 }: {
+  /** En el teléfono: un renglón de ajustes y su hoja. */
+  movil?: boolean;
   segmentos: SegmentoCliente[];
   camposPersonalizados: CampoPersonalizado[];
   onCrear: (nombre: string, condiciones: DefinicionSegmento) => Promise<{ ok: boolean; error?: string }>;
@@ -118,6 +144,7 @@ export function ConstructorSegmentos({
   const [condiciones, setCondiciones] = useState<CondicionSegmento[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [borrando, setBorrando] = useState<SegmentoCliente | null>(null);
 
   const opciones = opcionesCampo(camposPersonalizados);
 
@@ -125,7 +152,7 @@ export function ConstructorSegmentos({
     setEditando(null);
     setNombre('');
     setOperador('AND');
-    setCondiciones([condicionVacia(opciones)]);
+    setCondiciones([condicionVacia(opciones, camposPersonalizados)]);
     setError(null);
   }
 
@@ -152,6 +179,59 @@ export function ConstructorSegmentos({
     setNombre('');
     setCondiciones([]);
   }
+
+  const abrir = () => { setAbierto(true); if (condiciones.length === 0 && !editando) empezarNuevo(); };
+  const escribiendo = !!editando || condiciones.length > 0;
+  const volver = () => { setEditando(null); setCondiciones([]); setError(null); };
+  if (movil) return (
+    <>
+      <Renglon Icono={Bookmark} texto="Segmentos" valor={segmentos.length || undefined} alPulsar={() => { setAbierto(true); if (segmentos.length === 0) abrir(); }} />
+      <Hoja
+        grande abierta={abierto} titulo={!escribiendo ? 'Segmentos' : editando ? 'Editar segmento' : 'Nuevo segmento'} alCerrar={() => setAbierto(false)}
+        accion={escribiendo ? <button type="button" className="mv-redondo mv-listo" aria-label={editando ? 'Guardar cambios' : 'Crear segmento'} disabled={guardando} onClick={() => void guardar()}><Check size={22} aria-hidden /></button>
+          : <button type="button" className="mv-redondo mv-vidrio" aria-label="Nuevo segmento" onClick={empezarNuevo}><Plus size={22} aria-hidden /></button>}
+      >
+        {escribiendo ? (
+          <>
+            {error && <p role="alert" className="mv-mal mv-texto-largo">{error}</p>}
+            <Campo etiqueta="Nombre"><input value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Riesgo de baja" /></Campo>
+            <Tarjeta><RenglonSelector texto="Cumple" valor={operador} alCambiar={v => setOperador(v as 'AND' | 'OR')} opciones={[{ valor: 'AND', texto: 'Todas las condiciones' }, { valor: 'OR', texto: 'Alguna condición' }]} /></Tarjeta>
+            {condiciones.map((c, i) => (
+              <FilaCondicion
+                key={i} movil cond={c} camposPersonalizados={camposPersonalizados}
+                onChange={nueva => setCondiciones(prev => prev.map((p, idx) => idx === i ? nueva : p))}
+                onEliminar={() => setCondiciones(prev => prev.filter((_, idx) => idx !== i))}
+              />
+            ))}
+            <div className="mv-botones">
+              <Boton onClick={() => setCondiciones(prev => [...prev, condicionVacia(opciones, camposPersonalizados)])}><Plus size={18} aria-hidden />Añadir condición</Boton>
+              {editando && <Boton onClick={() => { onAplicar(editando); setAbierto(false); }}>Aplicar</Boton>}
+              {segmentos.length > 0 && <Boton onClick={volver}>Volver a la lista</Boton>}
+            </div>
+          </>
+        ) : segmentos.length === 0 ? <Vacio titulo="Sin segmentos" accion={<Boton onClick={empezarNuevo}>Nuevo segmento</Boton>}>Aún no has creado ningún segmento.</Vacio> : (
+          <Tarjeta rayas>
+            {segmentos.map(seg => (
+              <div key={seg.id} className="mv-renglon">
+                <button type="button" data-centro className="mv-plano" onClick={() => { onAplicar(seg); setAbierto(false); }}>
+                  <b>{seg.nombre}</b>
+                  <small>{seg.condiciones.condiciones.length} {seg.condiciones.condiciones.length === 1 ? 'condición' : 'condiciones'} · {seg.condiciones.operador === 'AND' ? 'todas' : 'alguna'}</small>
+                </button>
+                <MenuAcciones etiqueta={`Más acciones de ${seg.nombre}`} claseBoton="mv-mas" acciones={[
+                  { texto: 'Editar', icono: Pencil, onClick: () => empezarEdicion(seg) },
+                  { texto: 'Borrar', icono: Trash2, peligro: true, onClick: () => setBorrando(seg) },
+                ]} />
+              </div>
+            ))}
+          </Tarjeta>
+        )}
+      </Hoja>
+      <ConfirmDialog
+        open={borrando !== null} onOpenChange={o => { if (!o) setBorrando(null); }} titulo={`¿Borrar el segmento «${borrando?.nombre ?? ''}»?`} textoConfirmar="Borrar" destructivo
+        onConfirm={() => { const b = borrando; setBorrando(null); if (b) void onEliminar(b.id); }}
+      />
+    </>
+  );
 
   return (
     <>
@@ -225,7 +305,7 @@ export function ConstructorSegmentos({
 
               <button
                 type="button"
-                onClick={() => setCondiciones(prev => [...prev, condicionVacia(opciones)])}
+                onClick={() => setCondiciones(prev => [...prev, condicionVacia(opciones, camposPersonalizados)])}
                 className="text-[12px] font-medium text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
               >
                 <Plus size={14} /> Añadir condición

@@ -209,7 +209,7 @@ jobs:
     name: RLS — base de datos real
     needs: [calidad-tipos, calidad-lint, calidad-test]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -410,7 +410,11 @@ jobs:
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
             nextjs-${{ runner.os }}-
 
+      # Next revisa los tipos dentro del build y con el montón por defecto de Node
+      # (~4 GB) se quedaba sin memoria a ratos. El runner tiene de sobra.
       - name: Build de producción
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: npm run build
 
       # El artefacto NO incluye .next/cache (solo sirve para recompilar, y son
@@ -739,16 +743,17 @@ jobs:
   # Mix 4 en un navegador real contra app montada y Supabase local real. Focal y
   # NO obligatorio (no está en `needs` de `test`): solo corre en el PR que lo trae
   # o en uno con la etiqueta `mix4-base-real`. Reutiliza el artefacto de `build`.
-  # Datos inventados, sin Stripe.
+  # Datos inventados, sin Stripe. En `claude/mix4-compra-encadenada` no se repite ese
+  # recorrido: se hace el de comprar → reservar → cancelar, con cobros simulados.
   # ---------------------------------------------------------------------------
   mix4-base-real:
     name: Mix 4 — navegador y base reales
     if: >-
       github.event_name == 'pull_request' &&
-      (github.head_ref == 'claude/mix4-base-real' || contains(github.event.pull_request.labels.*.name, 'mix4-base-real'))
+      (github.head_ref == 'claude/mix4-base-real' || github.head_ref == 'claude/mix4-compra-encadenada' || contains(github.event.pull_request.labels.*.name, 'mix4-base-real'))
     needs: [build]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -802,6 +807,7 @@ jobs:
           node scripts/ci/mix4-base-real/preparar-app.mjs
 
       - name: Recorrido de Mix 4
+        if: github.head_ref != 'claude/mix4-compra-encadenada'
         run: |
           export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_LOCAL_URL"
           export NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_LOCAL_ANON_KEY"
@@ -815,6 +821,12 @@ jobs:
           for _ in $(seq 60); do curl -s -o /dev/null "$NEXT_PUBLIC_APP_URL" && break; sleep 1; done
           set -o pipefail
           node scripts/ci/mix4-base-real/prueba.mjs 2>&1 | tee mix4-evidencia/resultado.txt
+
+      - name: Recorrido de compra, reserva y cancelación (motor de iPhone, cobros simulados)
+        if: github.head_ref == 'claude/mix4-compra-encadenada'
+        run: |
+          npx playwright install --with-deps webkit
+          scripts/ci/mix4-compra/lanzar.sh
 
       - name: Guardar la evidencia
         if: always()

@@ -33,3 +33,20 @@ test('si la IA la ha elegido, se respeta; y si no hay ninguna, se queda sin asig
   mapeoDeLaIA = { email: 0, plan: 1 };
   assert.equal((await analizar('Notas', 'Caducada')).mapeo?.estado, -1);
 });
+
+test('sin IA la importación sigue: lo reconocible sale entero, y nada se pide fuera', async () => {
+  const { analizarArchivos } = await import('./analizador.ts');
+  const antes = globalThis.fetch;
+  globalThis.fetch = (async () => { throw new Error('no debería salir ninguna petición'); }) as typeof fetch;
+  try {
+    const plan = await analizarArchivos([
+      { nombre: 'clientes.csv', contenido: 'Nombre;Apellidos;Email\nAna;Prueba;ana@example.com\n' },
+      { nombre: 'raro.csv', contenido: 'Contacto;Lo contratado;Notas\nana@example.com;Bono 10;x\n' },
+    ], { planes: [], instructores: [], salas: [], servicios: [], sinIA: true });
+    assert.equal(plan.archivos[0].entidad, 'socias');
+    assert.ok(plan.archivos.every(x => x.origen !== 'ia'));
+    assert.equal(plan.archivos.length >= 2, true);
+  } finally {
+    globalThis.fetch = antes;
+  }
+});

@@ -19,7 +19,7 @@ export function estadoTemporalDeFila(
   if (yaTermino(c, ahoraMs)) return 'terminada';
   // Aún no se abre (hora fija del estudio): se dice en vez de las plazas, para que no pulse y se encuentre el «no». Si
   // ya es suya, no aplica. Sin reloj todavía (hidratación) no se pinta nada temporal.
-  if (c.seAbreEl && ahoraMs !== null && disp !== 'reservada' && disp !== 'lista-espera' && ahoraMs < Date.parse(c.seAbreEl)) return 'se-abre';
+  if (c.seAbreEl && ahoraMs !== null && disp !== 'reservada' && disp !== 'lista-espera' && disp !== 'por-aprobar' && ahoraMs < Date.parse(c.seAbreEl)) return 'se-abre';
   return 'plazas';
 }
 
