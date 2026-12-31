@@ -75,7 +75,7 @@ export function TirarParaActualizar() {
       ocupado = true;
       setRefrescando(true);
       setTiro(UMBRAL_PX);
-      void Promise.all([refrescar.current({ aMano: true }), new Promise((r) => setTimeout(r, MINIMO_MS))])
+      void Promise.all([refrescar.current(), new Promise((r) => setTimeout(r, MINIMO_MS))])
         .finally(() => { ocupado = false; setRefrescando(false); setTiro(0); });
     };
 

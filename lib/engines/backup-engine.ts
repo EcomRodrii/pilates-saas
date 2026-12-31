@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
+import { FILTRO_COPIA_SUBIENDO, copiasCompletas, esCopiaSubiendo } from '../backups/marca-subida.ts';
 import { r2Configurado, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
 import { leerCatalogoCompleto } from '../migracion/catalogo.ts';
 import { uid } from '../utils.ts';
@@ -45,6 +46,12 @@ export const RETENCION_MANUAL_DIAS = 90;
 
 export interface FilaBackupPoda { id: string; creado_en: string; storage_key: string | null }
 
+// Fase 1 (I-128): solo se LEE la marca de lib/backups/marca-subida.ts; todavía nadie la escribe. Los lectores van
+// desplegados antes que el escritor, para que ni el servidor anterior a él ni una vuelta atrás traten una subida a
+// medias como copia. Una marcada no se lista, no cuenta para la retención ni se restaura.
+/** Pasado esto, una marcada ya no está subiendo (la función vive minutos): la poda la retira. */
+export const MARGEN_SUBIDA_MS = 24 * 3_600_000;
+
 /**
  * Qué copias sobran: las que pasan del tope por número de su tipo y, si son
  * MANUAL, además las que superan `RETENCION_MANUAL_DIAS`. Una fecha ilegible no
@@ -74,14 +81,22 @@ const avisarEnSentry: AvisoPoda = ({ motivo, cuantas }) => {
 export async function podarBackupsAntiguos(
   admin: SupabaseClient, studioId: string, tipo: TipoBackup, avisar: AvisoPoda = avisarEnSentry,
 ): Promise<void> {
-  const { data } = await admin
-    .from('backups')
-    .select('id, creado_en, storage_key')
-    .eq('studio_id', studioId)
+  const { data } = await copiasCompletas(admin, studioId, 'id, creado_en, storage_key')
     .eq('tipo', tipo)
     .order('creado_en', { ascending: false });
   if (!data) return;
-  const sobran = backupsAPodar(data as FilaBackupPoda[], tipo);
+  // Subidas a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los estudios). Solo las de más
+  // de 24 h: ninguna subida viva llega ahí, así que confirmar y retirar la misma fila no pueden cruzarse.
+  const { data: marcadas } = await admin
+    .from('backups')
+    .select('id, creado_en, storage_key')
+    .eq('studio_id', studioId)
+    .eq('datos', FILTRO_COPIA_SUBIENDO);
+  if (!marcadas) return;
+  const limite = Date.now() - MARGEN_SUBIDA_MS;
+  // Las antiguas siguen el mismo camino que las que sobran: primero R2 y luego la fila.
+  const cortadas = (marcadas as FilaBackupPoda[]).filter(f => Date.parse(f.creado_en) < limite);
+  const sobran = [...backupsAPodar(data as unknown as FilaBackupPoda[], tipo), ...cortadas];
   if (sobran.length === 0) return;
   // Primero R2, luego la fila, y solo la de lo que consta borrado: la que queda es el pendiente que reintenta la
   // siguiente poda. Sin fila, el objeto sería invisible para volver a purgarlo.
@@ -385,6 +400,7 @@ export async function guardarBackup(
 // Obtiene el snapshot de un backup, venga de R2 (nuevo) o de la columna datos
 // (antiguo). Lo usa el restore.
 export async function cargarSnapshot(row: BackupRow): Promise<BackupSnapshot> {
+  if (esCopiaSubiendo(row.datos)) throw new Error('La copia no terminó de subirse');
   if (row.storage_key) return descargarSnapshot(row.storage_key);
   if (row.datos) return row.datos;
   throw new Error('El backup no tiene datos ni objeto en R2');
