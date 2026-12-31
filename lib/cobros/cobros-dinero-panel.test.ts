@@ -28,7 +28,7 @@ test('«Cobrar varias» entra todo lo que se debe (no solo lo pendiente de un pl
 test('«Cobrar todos» del Resumen pregunta el método antes de cobrar', () => {
   const resumen = sinComentarios(leer('app/(dashboard)/dashboard/page.tsx'));
   assert.doesNotMatch(resumen, /cobrarTodosPendientes\(\)/, 'sin método ni confirmación cobraba todo lo pendiente del estudio');
-  assert.match(resumen, /cobrarTodosPendientes\(undefined, metodo, ids\)/, 'solo lo que se ha dejado marcado en el diálogo');
+  assert.match(resumen, /cobrarTodosPendientes\(undefined, metodo, ids, fecha\)/, 'solo lo que se ha dejado marcado en el diálogo');
   assert.match(resumen, /recibos=\{cobrarTodos\.recibos\}/);
 });
 

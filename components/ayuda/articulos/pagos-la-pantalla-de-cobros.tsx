@@ -19,7 +19,9 @@ export default function Contenido() {
         cada recibo, cómo se le puede cobrar (su tarjeta, su domiciliación o en el mostrador) y, si el cobro automático
         lo va a intentar solo, cuándo. Desde ahí cobras todo lo suyo de una vez o un recibo suelto. Para cobrar a varios
         clientes a la vez, «Seleccionar varias» y eliges cómo te han pagado. Siempre que vas a marcar varios recibos, los
-        ves uno a uno con su casilla: quita el que no hayas cobrado.
+        ves uno a uno con su casilla: quita el que no hayas cobrado. Si te pagó otro día y lo apuntas ahora, cambia la
+        «Fecha del cobro» (hasta 90 días atrás): queda cobrado ese día y no se apunta en la caja de hoy. La factura, si
+        se emite, lleva la fecha en que se emite.
       </p>
       <p>
         Si una tarjeta falló, el recibo sigue aquí marcado como «No se pudo cobrar». No hay que buscarlo en otro sitio: lo que no ha

@@ -15,6 +15,7 @@
 // lib/verifactu-cadena.ts. La query y el aviso viven en
 // lib/inngest/conciliar-cobros.ts.
 import { emiteFacturaAutomatica } from './factura-automatica.ts';
+import { hoyEnEstudio } from './utils.ts';
 export interface ReciboCobrado {
   id: string; studioId: string; fechaCobro: string | null;
   /** Cómo se cobró. `null` = no consta (cobros antiguos y de pasarela). */
@@ -26,6 +27,18 @@ export interface ReciboCobrado {
   facturaPendienteSellar?: boolean | null;
   /** Instante del cobro (`fechaCobro` es solo el día). */
   cobradoEn?: string | null;
+  /** Solo de un cobro apuntado a mano: cuándo se registró (`conciliado_en`). */
+  registradoEn?: string | null;
+}
+
+/**
+ * Un cobro apuntado OTRO día («Fecha del cobro») pide su factura al registrarlo, no el día del
+ * cobro: ese instante, o `null` si se registró el mismo día.
+ */
+export function registradoMasTarde(r: Pick<ReciboCobrado, 'fechaCobro' | 'registradoEn'>): string | null {
+  const t = r.registradoEn ? Date.parse(r.registradoEn) : NaN;
+  if (!r.fechaCobro || !Number.isFinite(t)) return null;
+  return hoyEnEstudio(new Date(t)) > r.fechaCobro.slice(0, 10) ? r.registradoEn! : null;
 }
 
 /** «Facturar automáticamente» de un estudio a lo largo del tiempo (migr 20261229183000). */
@@ -71,9 +84,10 @@ export interface HistorialFacturaAutomatica {
 export const FACTURA_SIEMPRE_DESDE = '2026-10-03T22:00:00Z';
 
 /** ¿Este cobro entra en la vigilancia? Sin fecha de cobro, no: no se sabe si es de antes. */
-export function cobradoConFacturaSiempre(r: Pick<ReciboCobrado, 'fechaCobro'>): boolean {
+export function cobradoConFacturaSiempre(r: Pick<ReciboCobrado, 'fechaCobro' | 'registradoEn'>): boolean {
   if (!r.fechaCobro) return false;
-  const t = Date.parse(r.fechaCobro.length === 10 ? `${r.fechaCobro}T00:00:00Z` : r.fechaCobro);
+  const cuando = registradoMasTarde(r) ?? r.fechaCobro;
+  const t = Date.parse(cuando.length === 10 ? `${cuando}T00:00:00Z` : cuando);
   return Number.isFinite(t) && t >= Date.parse(FACTURA_SIEMPRE_DESDE);
 }
 
@@ -140,7 +154,9 @@ export function separarPorAjuste(
   for (const r of candidatos) {
     // Marcado como pendiente = se intentó sellar y falló: es avería sin mirar el ajuste.
     const h = historiales.get(r.studioId);
+    const tarde = registradoMasTarde(r);
     const encendido = r.facturaPendienteSellar === true ? true
+      : tarde ? ajusteEncendidoEn(h, tarde)
       : r.cobradoEn ? ajusteEncendidoEn(h, r.cobradoEn) : ajusteSinInstante(h, r.fechaCobro);
     (encendido === null ? reparto.noVerificable : encendido ? reparto.averia : reparto.ajusteApagado).push(r);
   }
@@ -166,7 +182,7 @@ export function averiasRecientes(averia: ReciboCobrado[], ahora: Date): ReciboCo
   const hasta = ahora.getTime() - HORAS_REINTENTO_FACTURA * 3600_000;
   const desde = ahora.getTime() - DIAS_AVERIA_RECIENTE * 86_400_000;
   return averia.filter(r => {
-    const t = r.fechaCobro ? Date.parse(r.fechaCobro) : NaN;
+    const t = r.fechaCobro ? Date.parse(registradoMasTarde(r) ?? r.fechaCobro) : NaN;
     return Number.isFinite(t) && t < hasta && t >= desde;
   });
 }

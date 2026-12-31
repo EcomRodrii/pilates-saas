@@ -13,6 +13,7 @@
 // Puro: se prueba con `node --test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fechaFiscal } from '../fiscal/fecha-fiscal.ts';
 import { aCentimos } from '../billing/situacion-recibo.ts';
 import { sumarDias, tramo, type Tramo } from './lo-cobrado.ts';
 
@@ -45,6 +46,7 @@ export function bloquesDeGestoria(hoy: string): { anterior: BloqueGestoria; enCu
 
 export interface FacturaParaResumen {
   fechaEmision: string;
+  fechaOperacion?: string | null;
   baseImponible: number | string;
   tipoIVA: number | string;
   cuotaIVA: number | string;
@@ -73,7 +75,7 @@ export function resumenFacturado(facturas: readonly FacturaParaResumen[], t: Tra
   let base = 0, cuota = 0, total = 0, nFacturas = 0, nAnuladas = 0;
   const iva = new Map<number, { tipoIva: number; base: number; cuota: number }>();
   for (const f of facturas) {
-    const fecha = (f.fechaEmision ?? '').slice(0, 10);
+    const fecha = fechaFiscal(f);
     if (fecha < t.desde || fecha > t.hasta) continue;
     if (f.verifactuEstado === 'ANULADA') { nAnuladas++; continue; }
     nFacturas++;

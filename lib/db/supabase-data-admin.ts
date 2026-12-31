@@ -7616,6 +7616,7 @@ export async function facturaDeSociaPublica(params: {
     factura: {
       numeroCompleto: completa.numeroCompleto,
       fechaEmision: completa.fechaEmision,
+      fechaOperacion: completa.fechaOperacion ?? null,
       receptorNombre: completa.receptorNombre,
       receptorNIF: completa.receptorNIF,
       baseImponible: completa.baseImponible,
