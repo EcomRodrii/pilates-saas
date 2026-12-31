@@ -8,12 +8,13 @@ import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { COLA_VALORACIONES_ESTUDIO, manejadorValoraciones } from '@/lib/inngest/valoraciones';
 import { manejadoresConfirmacion } from '@/lib/inngest/confirmacion-riesgo';
+import { COLA_AUTOMATIZACIONES, manejadorAutomatizaciones } from '@/lib/inngest/automatizaciones';
 
 async function drenarSinFiltrar(): Promise<ResumenDrenado> {
   try {
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Service role no configurada');
-    return await drenar(almacenSupabase(admin), { ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones }, {
+    return await drenar(almacenSupabase(admin), { [COLA_AUTOMATIZACIONES]: manejadorAutomatizaciones, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones }, {
       alFallar: (error, t, codigo) => {
         Sentry.captureException(error, { tags: { area: 'cola', tipo: t.tipo, codigo }, extra: { trabajoId: t.id } });
       },

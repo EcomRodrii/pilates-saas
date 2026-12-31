@@ -27,6 +27,9 @@ create table public.cola_tareas (
 );
 -- Idempotencia del encolado: una sola viva por clave.
 create unique index cola_tareas_viva on public.cola_tareas (tipo, clave) where estado in ('pendiente','en_curso');
+-- Las de clave `estudio@día` son únicas para siempre, también hechas: es el registro de que ese día ya
+-- está encolado.
+create unique index cola_tareas_dia on public.cola_tareas (tipo, clave) where position('@' in clave) > 0;
 create index cola_tareas_listas on public.cola_tareas (tipo, disponible_en) where estado in ('pendiente','en_curso');
 alter table public.cola_tareas enable row level security;
 revoke all on public.cola_tareas from public, anon, authenticated;
@@ -36,6 +39,19 @@ language plpgsql security definer set search_path = '' as $$
 begin
   insert into public.cola_tareas (tipo, clave, carga) values (p_tipo, p_clave, p_carga)
   on conflict (tipo, clave) where estado in ('pendiente','en_curso') do nothing;
+  return found;
+end $$;
+
+-- Crea la de ese día si no existe en ningún estado. Si murió, la reabre con sus pasos (lo hecho no se
+-- repite), como mucho una vez por hora.
+create function public.cola_encolar_dia(p_tipo text, p_clave text, p_carga jsonb) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.cola_tareas (tipo, clave, carga) values (p_tipo, p_clave, p_carga) on conflict do nothing;
+  if found then return true; end if;
+  update public.cola_tareas set estado = 'pendiente', intentos = 0, codigo_error = null, disponible_en = now()
+   where tipo = p_tipo and clave = p_clave and estado = 'muerta' and caducada_en is null
+     and codigo_error in ('paso_fallido', 'sin_intentos') and disponible_en <= now() - interval '1 hour';
   return found;
 end $$;
 
@@ -75,7 +91,7 @@ create function public.cola_completar(p_id uuid, p_ficha uuid) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   -- Minimización: hecha la tarea, no queda ni carga ni resultados.
-  update public.cola_tareas set estado = 'hecha', carga = '{}', pasos = '{}', clave = id::text, ficha = null, reclamada_hasta = null
+  update public.cola_tareas set estado = 'hecha', carga = '{}', pasos = '{}', clave = case when position('@' in clave) > 0 then clave else id::text end, ficha = null, reclamada_hasta = null
    where id = p_id and ficha = p_ficha and estado = 'en_curso';
   return found;
 end $$;
@@ -119,7 +135,11 @@ begin
     return (select coalesce(jsonb_agg(public.cola_sin(a.value, p_ids) order by a.ordinality), '[]'::jsonb)
               from jsonb_array_elements(p_v) with ordinality a
              where coalesce(a.value ->> 'socio_id', a.value #>> '{}') is null
-                or not (coalesce(a.value ->> 'socio_id', a.value #>> '{}') = any (p_ids)));
+                or not (coalesce(a.value ->> 'socio_id', a.value #>> '{}') = any (p_ids)
+                  -- claves compuestas de automatizaciones: `c:regla:socia:recibo:acción`
+                  or exists (select 1 from unnest(p_ids) i
+                              where jsonb_typeof(a.value) = 'string'
+                                and position(':' || i || ':' in ':' || (a.value #>> '{}') || ':') > 0)));
   end if;
   return p_v;
 end $$;
@@ -178,7 +198,7 @@ declare n int;
 begin
   -- La petición se hace sobre clases de las últimas 48 h: menos cortaría trabajo vigente.
   if p_dias is null or p_dias < 2 then raise exception 'cola_caducar: mínimo 2 días'; end if;
-  update public.cola_tareas set estado = 'muerta', recuento = public.cola_recuento(pasos), carga = '{}', pasos = '{}', clave = id::text,
+  update public.cola_tareas set estado = 'muerta', recuento = public.cola_recuento(pasos), carga = '{}', pasos = '{}', clave = case when position('@' in clave) > 0 then clave else id::text end,
          ficha = null, reclamada_hasta = null, caducada_en = now()
    where tipo = p_tipo and caducada_en is null and estado <> 'hecha'
      and (estado <> 'en_curso' or reclamada_hasta <= now())
@@ -192,10 +212,10 @@ revoke all on function public.cola_recuento(jsonb), public.cola_sin(jsonb,text[]
   from public, anon, authenticated;
 grant execute on function public.cola_olvidar_socias(text,text[]), public.cola_caducar(text,int) to service_role;
 
-revoke all on function public.cola_encolar(text,text,jsonb), public.cola_reclamar(text,int,int),
+revoke all on function public.cola_encolar(text,text,jsonb), public.cola_encolar_dia(text,text,jsonb), public.cola_reclamar(text,int,int),
   public.cola_guardar_paso(uuid,uuid,text,jsonb,int), public.cola_completar(uuid,uuid),
   public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s(), public.cola_hay_lista(text) from public, anon, authenticated;
-grant execute on function public.cola_encolar(text,text,jsonb), public.cola_reclamar(text,int,int),
+grant execute on function public.cola_encolar(text,text,jsonb), public.cola_encolar_dia(text,text,jsonb), public.cola_reclamar(text,int,int),
   public.cola_guardar_paso(uuid,uuid,text,jsonb,int), public.cola_completar(uuid,uuid),
   public.cola_soltar(uuid,uuid,int,boolean,boolean,text), public.cola_proximo_en_s(), public.cola_hay_lista(text) to service_role;
 -- Antes de aplicar: decidir plazos (7 días propuestos) y prueba en supabase/tests.

@@ -362,6 +362,11 @@ jobs:
       - name: Tests de RLS contra la base de datos real
         run: node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types "supabase/tests/**/*.test.ts"
 
+      # Aparte y después: instala en `public` el SQL propuesto de la cola, y las pruebas de arriba que
+      # revisan el esquema entero no deben verlo a medias.
+      - name: Prueba integrada de la cola (sola)
+        run: node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types "supabase/tests-aislados/*.test.ts"
+
   build:
     name: Build de producción
     runs-on: ubuntu-latest
