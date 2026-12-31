@@ -24,7 +24,7 @@ import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
 import { contactoDeMensaje, esBaja, refsDeBusqueda, type ContactoWebhook, refsAnuladasPorAviso, type MensajeSistema } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappAutorizadas } from '@/lib/whatsapp-chat/interruptor';
-import { anularPorAvisoDeMeta, retirarPorBaja, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { anularPorAvisoDeMeta, avisarCupoAgotado, menuDisponible, retirarPorBaja } from '@/lib/whatsapp-chat/reservas-servidor';
 import { pausarPorEcos, puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import type { EcoMensaje } from '@/lib/whatsapp-chat/pausa';
 import { anotarEntregado } from '@/lib/whatsapp-chat/contador-servidor';
@@ -260,7 +260,8 @@ export async function POST(req: NextRequest) {
         if (!cfg) return NextResponse.json({ ok: false }, { status: 503 });
         const wa = whatsappDelEstudio(cfg);
         // Con el móvil en uso y sin el menú (que respeta lo que contesta el estudio), el bot no habla encima.
-        if (wa?.chatReservas && (!wa.enElMovil || reservasWhatsappActivas(wa, studioId))) {
+        const hayMenu = !!wa && await menuDisponible(admin, wa, studioId);
+        if (wa?.chatReservas && (!wa.enElMovil || hayMenu)) {
           const baseUrl = req.nextUrl.origin;
           for (const mensaje of mensajes) {
             const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);
@@ -269,12 +270,13 @@ export async function POST(req: NextRequest) {
             if (!reclamado) continue;
             // Quién escribe, por teléfono o por BSUID (Meta puede mandar solo el BSUID). Sin ninguno de los dos no hay a quién contestar.
             const contacto = contactoDeMensaje(mensaje, value.contacts);
-            const conMenu = reservasWhatsappActivas(wa, studioId) && contacto
+            const conMenu = hayMenu && contacto
               ? { contacto } : undefined;
             after(async () => {
               // Vale para los dos chats (con menú y el anterior). Con el interruptor apagado no toca las tablas nuevas.
               if (contacto && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId)
-                && !(await puedeContestar(admin, studioId, refsDeBusqueda(contacto), phoneNumberId, wa.topeServicio))) {
+                && !(await puedeContestar(admin, studioId, refsDeBusqueda(contacto), phoneNumberId, wa.topeServicio,
+                  () => avisarCupoAgotado(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, contacto.destino, baseUrl)))) {
                 await marcarWebhookProcesado(admin, clave);
                 return;
               }

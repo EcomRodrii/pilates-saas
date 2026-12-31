@@ -34,6 +34,8 @@ import {
 } from './motor.ts';
 import { controlesWhatsapp, fichaVerificada, reservasWhatsappAutorizadas } from './interruptor.ts';
 import { pausar } from './pausa-servidor.ts';
+import { mesFacturacion } from './contador.ts';
+import { COLUMNAS_PLAN, planDeFila, tieneFeature } from '../billing/entitlements.ts';
 import { enviarUnaVez } from './salidas.ts';
 import { almacenSalidasSupabase } from './salidas-servidor.ts';
 
@@ -51,6 +53,26 @@ const MAX_CANDIDATAS = 40;
 /** Las dos condiciones: la plataforma autoriza a ESTE estudio y el estudio encendió el menú. */
 export function reservasWhatsappActivas(config: { reservasMenu: boolean }, studioId: string): boolean {
   return config.reservasMenu && reservasWhatsappAutorizadas(process.env.WHATSAPP_RESERVAS_ACTIVO, studioId);
+}
+
+/** Lo anterior y además que el plan del estudio lo incluya. Sin poder leer el plan, no. */
+export async function menuDisponible(admin: SupabaseClient, config: { reservasMenu: boolean }, studioId: string): Promise<boolean> {
+  if (!reservasWhatsappActivas(config, studioId)) return false;
+  const { data } = await admin.from('studios').select(COLUMNAS_PLAN).eq('id', studioId).maybeSingle();
+  return tieneFeature(planDeFila(data), 'chatWhatsapp');
+}
+
+/** Cupo del mes gastado: una vez por chat y mes, el enlace para seguir en la app. No se le habla de cupos. */
+export async function avisarCupoAgotado(
+  admin: SupabaseClient, studioId: string, creds: WhatsAppCredenciales, destino: string, baseUrl: string,
+): Promise<void> {
+  const { data } = await admin.from('studios').select('slug').eq('id', studioId).maybeSingle();
+  const slug = data?.slug as string | null | undefined;
+  if (!slug) return;
+  await enviarAcciones(admin, studioId, creds, destino, `tope:${mesFacturacion(new Date())}:${hashDestino(destino)}`, [{
+    t: 'enlace', texto: 'Ahora mismo no podemos seguir por aquí. Puedes reservar y cancelar en la app del estudio.',
+    boton: 'Entrar en mi app', url: urlAbsoluta(baseUrl, rutaApp(slug)),
+  }]);
 }
 
 export interface EntradaReservas {
@@ -471,7 +493,7 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
  */
 export async function clasesParaFlow(admin: SupabaseClient, studioId: string, contactoRef: string): Promise<Clase[] | null> {
   const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
-  if (!wa || !reservasWhatsappActivas(wa, studioId)) return null;
+  if (!wa || !await menuDisponible(admin, wa, studioId)) return null;
   let c: Contacto;
   if (contactoRef.startsWith('tel:+')) c = { ref: contactoRef, telefono: contactoRef.slice(4), bsuid: null, destino: contactoRef.slice(4) };
   else if (contactoRef.startsWith('bsuid:')) c = { ref: contactoRef, telefono: null, bsuid: contactoRef.slice(6), destino: contactoRef };

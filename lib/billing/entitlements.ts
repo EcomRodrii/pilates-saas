@@ -44,6 +44,8 @@ export interface Entitlements {
                            // Studio (fundador, 15-oct-2026: «estudio incluye la app
                            // alumna»). ⚠️ No es `marca` (la app web instalable con los
                            // colores y el logo del estudio), que va en todos los planes.
+    chatWhatsapp: boolean; // reservar dentro de WhatsApp. Solo Estudio y Cadena. Los
+                           // recordatorios por WhatsApp no son esto y van en todos.
   };
   /**
    * Consultas del asistente al mes (mes de Madrid). Espejo de
@@ -65,17 +67,17 @@ export const PLAN_ENTITLEMENTS: Record<Plan, Entitlements> = {
   // `entitlementsDe` con `regimenAddons` (BASE_COMPLETO), no esta tabla.
   BASE: {
     maxSocios: Infinity,
-    features: { gamificacion: true, marketing: true, ia: false, multiCentro: false, decisiones: false, marca: true, sustitucionesAutonomas: false, asistente: true, appPropia: false },
+    features: { gamificacion: true, marketing: true, ia: false, multiCentro: false, decisiones: false, marca: true, sustitucionesAutonomas: false, asistente: true, appPropia: false, chatWhatsapp: false },
     consultasAsistenteMes: 50,
   },
   ESTUDIO: {
     maxSocios: Infinity,
-    features: { gamificacion: true, marketing: true, ia: true, multiCentro: false, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: true },
+    features: { gamificacion: true, marketing: true, ia: true, multiCentro: false, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: true, chatWhatsapp: true },
     consultasAsistenteMes: 200,
   },
   CADENA: {
     maxSocios: Infinity,
-    features: { gamificacion: true, marketing: true, ia: true, multiCentro: true, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: true },
+    features: { gamificacion: true, marketing: true, ia: true, multiCentro: true, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: true, chatWhatsapp: true },
     consultasAsistenteMes: 500,
   },
 };
@@ -225,7 +227,7 @@ export function addonsDe(studio: EstudioConPlan): Addon[] {
  */
 export const ENTITLEMENTS_GRATIS: Entitlements = {
   maxSocios: Infinity,
-  features: { gamificacion: true, marketing: true, ia: true, multiCentro: false, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: false },
+  features: { gamificacion: true, marketing: true, ia: true, multiCentro: false, decisiones: true, marca: true, sustitucionesAutonomas: true, asistente: true, appPropia: false, chatWhatsapp: false },
   consultasAsistenteMes: 50,
 };
 

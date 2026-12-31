@@ -28,7 +28,7 @@ test('aviso a los 950 y tope configurable', () => {
   assert.equal(estadoContador(950, 5000).avisar, true);
   assert.equal(estadoContador(190, 200).avisar, true);
   assert.equal(estadoContador(0, 0).agotado, true);
-  assert.deepEqual([leerTope(undefined), leerTope(''), leerTope('-1'), leerTope('x'), leerTope('0'), leerTope('2500')], [1000, 1000, 1000, 1000, 0, 2500]);
+  assert.deepEqual([leerTope(undefined), leerTope(''), leerTope('-1'), leerTope('x'), leerTope('0'), leerTope('200'), leerTope('2500')], [995, 995, 995, 995, 0, 200, 995]);
 });
 
 test('el mes se corta en la zona de facturación, no en UTC', () => {
@@ -54,4 +54,33 @@ test('la puerta calla ante cualquier duda: pausado, cupo gastado o lectura falli
   assert.equal(await puede({ whatsapp_servicio_entregados: { count: 1000 } }), false);
   assert.equal(await puede({ whatsapp_servicio_entregados: { error: { message: 'x' }, count: null } }), false);
   assert.equal(await puede({ whatsapp_conversaciones: { error: { message: 'x' } } }), false);
+});
+
+test('al llegar al tope se despide una vez con el enlace, solo mientras quede cupo de Meta', async () => {
+  const { puedeContestar } = await import('./pausa-servidor.ts');
+  const despedidas = async (usados: number, tope: number) => {
+    let n = 0;
+    const admin = {
+      from(tabla: string) {
+        const q: unknown = new Proxy({}, {
+          get: (_, k: string) => (k === 'then'
+            ? (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], count: tabla === 'whatsapp_servicio_entregados' ? usados : 0, error: null }).then(ok)
+            : () => q),
+        });
+        return q;
+      },
+    } as never;
+    await puedeContestar(admin, 'e', ['tel:+34600000001'], '1', tope, async () => { n++; });
+    return n;
+  };
+  assert.equal(await despedidas(994, 995), 0);
+  assert.equal(await despedidas(995, 995), 1);
+  assert.equal(await despedidas(1000, 995), 0);
+  assert.equal(await despedidas(0, 0), 0);
+});
+
+test('reservar por WhatsApp va con Estudio y Cadena, no con Founding ni con el gratis', async () => {
+  const { tieneFeature } = await import('../billing/entitlements.ts');
+  const tiene = (plan: string, subscriptionStatus = 'active') => tieneFeature({ plan, subscriptionStatus }, 'chatWhatsapp');
+  assert.deepEqual([tiene('BASE'), tiene('ESTUDIO'), tiene('CADENA'), tiene('BASE', 'gratis'), tiene('ESTUDIO', 'canceled')], [false, true, true, false, false]);
 });
