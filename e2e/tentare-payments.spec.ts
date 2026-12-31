@@ -89,6 +89,7 @@ const pago = {
   fallo: null,
   siguientePaso: null,
   movimientoId: "txn_ficticio",
+  comisiones: [{ tipo: "stripe_fee", importe: 114, moneda: "eur" }],
 };
 const ingreso = {
   id: "po_ficticio",
@@ -645,6 +646,13 @@ for (const ancho of [390, 320])
     await captura(page, { path: `${prefijo}-transacciones.png`, fullPage: true });
     await fila.tap();
     await expect(page.getByRole("dialog")).toContainText("57,86");
+    // La comisión queda a la derecha de su etiqueta, como las demás filas.
+    const comision = page.getByTestId("payments-fee");
+    const caja = (await comision.locator("xpath=ancestor-or-self::div[dt]").last().boundingBox())!;
+    const dato = (await comision.locator("xpath=ancestor-or-self::dd").boundingBox())!;
+    expect(dato.x + dato.width).toBeGreaterThan(caja.x + caja.width - 2);
+    // La única comisión de Stripe se dice una vez.
+    await expect(page.getByRole("dialog").getByText("Comisión de Stripe", { exact: true })).toHaveCount(0);
     await captura(page, { path: `${prefijo}-detalle.png` });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -659,9 +667,16 @@ for (const ancho of [390, 320])
     await expect(page.locator(".mv-saldo-stripe").first()).not.toHaveCSS("font-size", "24px");
     await enteras();
     await captura(page, { path: `${prefijo}-ingresos.png`, fullPage: true });
+    const filtros = page.getByRole("radiogroup", { name: "Mostrar" }).getByRole("radio");
+    await expect(filtros).toHaveCount(4);
+    for (const filtro of await filtros.all()) await expect(filtro).toBeInViewport({ ratio: 1 });
     await page.getByRole("radiogroup", { name: "Mostrar" }).getByRole("radio", { name: "Fallidos" }).tap();
     await expect(page.getByText("Ningún ingreso de los cargados está en este estado.")).toBeVisible();
     await page.getByRole("button", { name: "Atrás" }).tap();
     await expect(page.getByText("Más formas de pago")).toBeVisible();
+    // En la portada queda un solo «volver».
+    await expect(page.getByRole("link", { name: "Cobros y facturas" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Atrás" })).toHaveCount(1);
+    await captura(page, { path: `${prefijo}-portada.png` });
     await contexto.close();
   });

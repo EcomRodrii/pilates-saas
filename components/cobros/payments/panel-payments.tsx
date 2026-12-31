@@ -168,8 +168,9 @@ function FilaDato({
 }) {
   return (
     <div className="flex flex-wrap justify-between gap-2 border-b border-border py-3 last:border-0">
-      <dt className="text-muted-foreground">{titulo}</dt>
-      <dd className="font-medium tabular-nums">{children}</dd>
+      {/* La etiqueta cede y se parte; el dato se queda a su derecha. */}
+      <dt className="flex-[1_1_8rem] text-muted-foreground">{titulo}</dt>
+      <dd className="ml-auto text-right font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -1131,7 +1132,8 @@ export function PanelPayments() {
                   {t.siguientePaso}
                 </p>
               )}
-              {t.comisiones?.length ? (
+              {/* Una sola comisión de Stripe ya está arriba: el desglose solo si añade algo. */}
+              {t.comisiones?.length && (t.comision === null || t.comisiones.length > 1 || t.comisiones[0].tipo !== "stripe_fee") ? (
                 <ul className="space-y-1 text-sm text-muted-foreground">
                   {t.comisiones.map((f, i) => (
                     <li key={i} className="flex justify-between gap-3">

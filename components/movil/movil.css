@@ -841,4 +841,9 @@ html:has(.mv-tirar), html:has(.mv-tirar) body { overscroll-behavior-y: none; }
 .mv-renglon.mv-saldo-stripe { flex-wrap: wrap; justify-content: space-between; }
 .mv-renglon.mv-saldo-stripe > [data-centro] { flex: 1 1 9rem; }
 .mv-renglon.mv-saldo-stripe > [data-valor] { max-width: none; margin-left: auto; }
-div:has(> [data-pagos-movil]) > a[data-volver-a-cobros] { display: none; }
+/* En el teléfono ya está el «Atrás» de la cabecera (o el de la lista): el enlace sobra. */
+.panel-app[data-panel-movil] [data-volver-a-cobros] { display: none; }
+/* Los cuatro filtros de ingresos se ven de una vez: si no caben, pasan de línea. */
+[data-pagos-movil] .mv-chips { flex-wrap: wrap; row-gap: 8px; }
+[data-pagos-movil] .mv-chips > button { flex: 1 1 auto; padding: 0 0.5rem; }
+@media (max-width: 359px) { [data-pagos-movil] .mv-chips > button { flex-basis: 40%; } }

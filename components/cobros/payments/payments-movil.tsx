@@ -10,7 +10,7 @@ import type { IngresoPayments, TransaccionPayments } from "@/lib/payments/modelo
 
 export const FILTROS_BANCO = [
   { id: "todos", texto: "Todos" },
-  { id: "pendientes", texto: "Pendientes y en camino" },
+  { id: "pendientes", texto: "Pendientes" },
   { id: "enviados", texto: "Enviados" },
   { id: "fallidos", texto: "Fallidos" },
 ] as const;
