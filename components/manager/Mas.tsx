@@ -21,7 +21,7 @@ import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
 import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
 import { CONFIGURACION_DEL_TELEFONO } from '@/lib/gestion/direcciones';
-import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
+import { ETIQUETA_ROL, puedeVer } from '@/lib/permisos-reglas';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 
@@ -57,7 +57,8 @@ export function Mas() {
     <Pantalla clase="gm-menu mv-negro">
       <h1 className="sr-only">Más</h1>
       <MenuCompleto menu={menu} estaba={estaba}>
-        <Fila href={CONFIGURACION_DEL_TELEFONO} texto="Este teléfono y tu cuenta" Icono={Settings} empuja />
+        {/* Con Configuración en el menú sobra: su pantalla ya lleva a «Este teléfono» (sesión, avisos, borrar la cuenta). */}
+        {!puedeVer(sesion.rol, '/configuracion') && <Fila href={CONFIGURACION_DEL_TELEFONO} texto="Este teléfono y tu cuenta" Icono={Settings} empuja />}
         {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         <li>
           <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>

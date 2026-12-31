@@ -1,6 +1,8 @@
 // La decisión de `pasoDelPortal` (./doble-factor-portal.ts), pura, para
 // probarla con node --test sin navegador.
 
+import { esVincularWhatsapp } from './destino-propio.ts';
+
 export type PasoPortal = 'ok' | 'dos-pasos';
 
 /**
@@ -28,6 +30,7 @@ export function decidirPasoPortal(p: { actual: string | null; siguiente: string 
 export function destinoTrasDosPasos(next: string | null | undefined, slug: string): string {
   const inicio = `/portal/${encodeURIComponent(slug)}`;
   if (!next || /[\u0000-\u001f\u007f\\]/.test(next) || next.startsWith('//')) return inicio;
+  if (esVincularWhatsapp(next)) return next;
   const base = 'https://origen.invalid';
   let url: URL;
   try { url = new URL(next, base); } catch { return inicio; }

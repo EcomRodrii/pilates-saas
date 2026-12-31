@@ -40,8 +40,7 @@ await ok(db.from('studios').insert({
   id: S, slug: S, nombre: 'Estudio Ficticio', plan: 'ESTUDIO', owner_auth_user_id: await cuenta(correoDe('duena')), stripe_account_id: CUENTA,
   nif: 'B12345674', razon_social: 'Estudio Ficticio SL', direccion: 'Calle Inventada 1', ciudad: 'Ciudad de Prueba', codigo_postal: '00000', iva_por_defecto: 21,
   politica_privacidad: 'Privacidad de prueba.', terminos_servicio: 'Condiciones de prueba.',
-  bonos_combinados_activo: true, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR',
-  bonos_combinados_venta_abierta: true, reserva_exigir_plan: true, cancelacion_ventana_horas: 1,
+  cancelacion_ventana_horas: 1, // Ningún interruptor de los bonos a mano: así nace cualquier estudio.
 }));
 for (const [t, nombre] of [['reformer', 'Reformer'], ['yoga', 'Yoga'], ['fuerza', 'Pilates Fuerza']]) {
   await ok(db.from('tipos_clase').insert({ id: id(t), studio_id: S, nombre }));
@@ -96,6 +95,13 @@ const correos = async (n) => (await (await fetch(`${BUZON}/control`)).json()).co
 const cobrado = async (desde) => (await stripe.paymentIntents.list({ limit: 100, created: { gte: desde } }, { stripeAccount: CUENTA })).data.filter((p) => p.status === 'succeeded').map((p) => p.amount);
 const cuentas = async (n) => ({ bonos: (await bonos(n)).length, recibos: (await recibos(n)).length, facturas: (await facturas(n)).length, correos: (await correos(n)).length });
 const UNO = { bonos: 1, recibos: 1, facturas: 1, correos: 1 };
+
+const nacido = await ok(db.from('studios').select('*').eq('id', S).single());
+igual('el estudio nace con el editor de bonos combinados, la venta cerrada y pidiendo plan para reservar, sin tocar nada',
+  [nacido.bonos_combinados_activo, nacido.bonos_combinados_venta_abierta, nacido.bonos_combinados_tarifa_cerrada, nacido.bonos_combinados_cobro_abierto, nacido.reserva_exigir_plan],
+  [true, false, 'OCULTAS', 'RESPETAR', true]);
+// Lo único que hace el paso 2 (supabase/verificacion/bonos-combinados/abrir-venta-en-todos.sql). Desde aquí, todo es a la venta.
+await ok(db.from('studios').update({ bonos_combinados_venta_abierta: true }).eq('id', S));
 
 // ── Navegador ──
 const PUENTE = `(() => {

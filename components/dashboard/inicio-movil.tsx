@@ -10,13 +10,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Bell, Check, ChevronDown, CircleHelp, ExternalLink, Eye, EyeOff, Headset, LayoutGrid, LogOut, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
+  Bell, Check, ChevronDown, CircleHelp, Eye, EyeOff, Headset, LayoutGrid, LogOut, Settings, UserRound,
 } from 'lucide-react';
 import { Cifra, Cifras, Hoja, HojaAcciones } from '@/components/movil/piezas';
 import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos } from '@/lib/permisos';
-import { usePanelTheme } from '@/lib/panel-theme';
 import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
 import { fetchMisEstudios, type SedeSeleccionable } from '@/lib/supabase-data';
 import { irASede } from '@/components/layout/sede-activa';
@@ -28,7 +27,6 @@ import { CompositorInicio } from '@/components/asistente/compositor-inicio';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
 import type { Ocupacion } from '@/lib/inicio/cifras';
 import type { ResumenNuevoProps } from '@/components/dashboard/resumen-nuevo';
-import { rutaApp } from '@/lib/enlaces-estudio';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
@@ -95,10 +93,9 @@ function Cima() {
   const { user, signOut } = useAuth();
   const { studio, instructores } = useCore();
   const { rol } = usePermisos();
-  const { dark, setDark } = usePanelTheme();
   const ocultas = useCifrasOcultas();
   const router = useRouter();
-  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | null>(null);
+  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | 'ayuda' | null>(null);
   const [sedes, setSedes] = useState<SedeSeleccionable[]>([]);
   const [cambiando, setCambiando] = useState(false);
   const [sinLeer, setSinLeer] = useState(0);
@@ -150,19 +147,17 @@ function Cima() {
         acciones={[
           { texto: 'Mi perfil', icono: UserRound, href: '/mi-perfil' },
           { texto: ocultas ? 'Mostrar cifras' : 'Ocultar cifras', icono: ocultas ? Eye : EyeOff, alElegir: () => cambiarCifrasOcultas(!ocultas) },
-          { texto: dark ? 'Modo claro' : 'Modo oscuro', icono: dark ? Sun : Moon, alElegir: () => setDark(!dark) },
-          ...(studio?.slug ? [{ texto: 'Ver tu app', icono: ExternalLink, href: rutaApp(studio.slug), externo: true }] : []),
-          ...(rol === 'PROPIETARIO' ? [
-            { texto: 'Apariencia de tu app', icono: Palette, href: '/configuracion/apariencia' },
-            { texto: 'Personalizar tu panel', icono: SlidersHorizontal, href: '/configuracion?tab=panel' },
-          ] : []),
           { texto: 'Configuración', icono: Settings, href: '/configuracion' },
           { texto: 'Módulos', icono: LayoutGrid, href: '/explorar-funciones' },
-          { texto: 'Centro de ayuda', icono: CircleHelp, href: '/ayuda', externo: true },
-          ...(soporte ? [{ texto: 'Hablar con una persona', icono: Headset, href: soporte, externo: true }] : []),
+          { texto: 'Ayuda', icono: CircleHelp, alElegir: () => setHoja('ayuda') },
           { texto: 'Cerrar sesión', icono: LogOut, peligro: true, alElegir: () => setHoja('salir') },
         ]}
       />
+      <HojaAcciones abierta={hoja === 'ayuda'} titulo="Ayuda" sub={soporte ? 'Por WhatsApp te responde una persona del equipo.' : undefined} alCerrar={cerrar}
+        acciones={[
+          ...(soporte ? [{ texto: 'Hablar con una persona', icono: Headset, href: soporte, externo: true }] : []),
+          { texto: 'Centro de ayuda', icono: CircleHelp, href: '/ayuda', externo: true },
+        ]} />
       <Hoja abierta={hoja === 'sede'} titulo="Cambiar de sede" alCerrar={cerrar}>
         <div role="radiogroup" aria-label="Sedes">
           {sedes.map((s) => (

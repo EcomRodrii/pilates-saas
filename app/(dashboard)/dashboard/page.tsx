@@ -741,10 +741,10 @@ function Dashboard() {
         sinEspecificar={false}
         detalle="Todo lo pendiente del estudio"
         recibos={cobrarTodos.recibos}
-        onCobrar={(metodo, ids) => {
+        onCobrar={(metodo, ids, fecha) => {
           if (cobrandoTodos) return;
           setCobrandoTodos(true);
-          return cobrarTodosPendientes(undefined, metodo, ids)
+          return cobrarTodosPendientes(undefined, metodo, ids, fecha)
             .then(res => {
               // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
               if (res.ok) showToast(textoLoteCobrado(res, res.saltados), res.sinRenovar ? { variant: 'error' } : undefined);
@@ -760,7 +760,7 @@ function Dashboard() {
   const botonCobrar = (r: (typeof pendientes)[number]) => (
     <BotonCobrarConMetodo
         detalle={<>{r.socio!.nombre} {r.socio!.apellidos} · <span className="font-semibold text-foreground">{r.importe} €</span></>}
-        onCobrar={metodo => marcarCobrado(r.id, metodo).then(res => {
+        onCobrar={(metodo, _ids, fecha) => marcarCobrado(r.id, metodo, fecha).then(res => {
           if (res.ok) showToast(res.yaEstaba ? MENSAJE_YA_ESTABA : `Cobro registrado: ${r.importe} €`);
           // La renovación completándose sola es un aviso, no un fallo: en verde.
           else showToast(res.error, motivoDeCobroRegistrado(res) === 'RENOVACION_EN_CURSO' ? undefined : { variant: 'error' });
