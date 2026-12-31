@@ -18,10 +18,11 @@ interface PropsMarco {
   pagina: PaginaEditor; onPagina: PropsPagina['onPagina']; modos?: ReactNode;
   historia?: { puedeDeshacer: boolean; puedeRehacer: boolean; deshacer: () => void; rehacer: () => void };
   movil?: { activo: boolean; alternar: () => void }; verHref: string;
-  guardar: { onClick: () => void; disabled: boolean; guardando: boolean }; hayCambios: boolean;
+  guardar: { onClick: () => void; disabled: boolean; guardando: boolean; texto?: string }; hayCambios: boolean;
+  secundario?: ReactNode;
   aviso: { texto: string; error: boolean } | null; izquierda: ReactNode; derecha?: ReactNode; children: ReactNode;
 }
-type DatosCabecera = Pick<PropsMarco, 'modos' | 'historia' | 'movil' | 'verHref' | 'guardar'>;
+type DatosCabecera = Pick<PropsMarco, 'modos' | 'historia' | 'movil' | 'verHref' | 'guardar' | 'secundario'>;
 function crearCabeceras() {
   const datos = new Map<PaginaEditor, DatosCabecera>();
   const oyentes = new Set<() => void>();
@@ -71,7 +72,7 @@ function CabeceraEditor() {
           onChange={(e) => editor.cambiar(e.target.value as PaginaEditor)}
           className="mx-auto h-11 min-w-[140px] max-w-full flex-1 rounded-lg border border-border bg-background px-2 text-[13px] font-semibold md:h-8"
         >
-          {PAGINAS.map((p) => <option key={p.id} value={p.id} disabled={!editor.disponibles.includes(p.id)}>{p.nombre}</option>)}
+          {PAGINAS.filter((p) => p.id !== 'bio' || editor.disponibles.includes('bio')).map((p) => <option key={p.id} value={p.id} disabled={!editor.disponibles.includes(p.id)}>{p.nombre}</option>)}
         </select>
         {datos?.movil && (
           <button type="button" onClick={datos.movil.alternar} className={cn(icono, datos.movil.activo && 'bg-muted')} aria-label={datos.movil.activo ? 'Ver como escritorio' : 'Ver como móvil'} aria-pressed={datos.movil.activo}>
@@ -85,29 +86,30 @@ function CabeceraEditor() {
           </>
         )}
         <a href={datos?.verHref ?? '#'} target="_blank" rel="noreferrer" className={icono} aria-label="Ver la página"><ExternalLink size={18} /></a>
+        {datos?.secundario}
         <button
           type="button" onClick={datos?.guardar.onClick} disabled={!datos || datos.guardar.disabled}
           className={cn('h-8 rounded-lg px-4 text-[13px] font-semibold', !datos || datos.guardar.disabled ? '!bg-muted !text-muted-foreground' : '!bg-foreground !text-background')}
         >
-          {datos?.guardar.guardando ? 'Guardando…' : 'Guardar'}
+          {datos?.guardar.guardando ? 'Guardando…' : datos?.guardar.texto ?? 'Guardar'}
         </button>
       </header>
 
   );
 }
-export function Marco({ pagina, modos, historia, movil, verHref, guardar, hayCambios, aviso, izquierda, derecha, children }: PropsMarco) {
+export function Marco({ pagina, modos, historia, movil, verHref, guardar, secundario, hayCambios, aviso, izquierda, derecha, children }: PropsMarco) {
   const editor = useEditorComun();
   const cabeceras = useContext(Cabeceras)!;
   const visible = editor.activa === pagina;
   const marcarPendiente = editor.pendiente;
   useEffect(() => { marcarPendiente(pagina, hayCambios); }, [marcarPendiente, pagina, hayCambios]);
   // El almacén solo repinta la cabecera; no fuerza a remontar los formularios.
-  useLayoutEffect(() => { cabeceras.poner(pagina, { modos, historia, movil, verHref, guardar }); });
+  useLayoutEffect(() => { cabeceras.poner(pagina, { modos, historia, movil, verHref, guardar, secundario }); });
   return <section className="min-h-0 flex-1 flex-col" data-modo-editor={pagina} data-cambios-pendientes={hayCambios}
     style={{ display: visible ? 'flex' : 'none' }} aria-hidden={!visible} inert={!visible}>
     <p role={aviso?.error ? 'alert' : 'status'} className={cn('shrink-0 px-4 text-[12px]', aviso ? 'py-1.5' : 'sr-only', aviso?.error ? 'bg-destructive/10 text-destructive' : 'bg-background text-muted-foreground')}>{aviso?.texto ?? ''}</p>
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 md:flex-row">
-      {izquierda != null && <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' ? 'md:w-[272px]' : pagina === 'app' ? 'md:w-[232px]' : 'md:w-[380px]')}>{izquierda}</aside>}
+      {izquierda != null && <aside className={cn('max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none', pagina === 'reservas' || pagina === 'bio' ? 'md:w-[272px]' : pagina === 'app' ? 'md:w-[232px]' : 'md:w-[380px]')}>{izquierda}</aside>}
       <main className={cn('flex min-h-0 min-w-0 flex-1 justify-center', derecha ? 'order-3 md:order-none' : '')}>{children}</main>{derecha}
     </div>
   </section>;

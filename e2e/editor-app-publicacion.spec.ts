@@ -21,6 +21,7 @@ test.beforeAll(async () => {
     '@/lib/studio-context': `export const useStudio=()=>({studio:{id:'sintetico',slug:'estudio',nombre:'Mi estudio',plan:'ESTUDIO',subscriptionStatus:'active',logoUrl:'/logo-del-estudio.svg'}});`,
     '@/lib/permisos': `export const useRol=()=>new URLSearchParams(location.search).get('rol')==='manager'?'MANAGER':'PROPIETARIO';`,
     '@/lib/estudio/interruptores-cliente': `export const useInterruptor=nombre=>nombre==='miWebNueva';`,
+    './pagina-bio': 'export const PaginaBioEditor=()=>null;',
     '@/lib/billing/entitlements': `export const tieneFeature=()=>true;`,
     '@/lib/api-client': `export const fetchThemeParaEditar=async()=>structuredClone(window.__tema);export const publicarThemeApi=async campos=>{window.__envios.push(structuredClone(campos));window.__tema={...window.__tema,...campos};return {ok:true,theme:structuredClone(window.__tema)}};`,
     '@/lib/pagina-publica-cliente': `export const leerPaginaPublica=async()=>({oculta:false});`,

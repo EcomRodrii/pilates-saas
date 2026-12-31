@@ -36,7 +36,9 @@ export async function bundleEditorReal({ constructorCompleto = false }: { constr
     'next/link': `import React from 'react';export default function Link(p){return <a {...p}/>}`,
     '@/lib/studio-context': `import {useSyncExternalStore} from 'react';const sub=f=>{addEventListener('estudio-cambiado',f);return()=>removeEventListener('estudio-cambiado',f)};export const useStudio=()=>({studio:useSyncExternalStore(sub,()=>window.__estudio,()=>null)});`,
     '@/lib/permisos': `import {useSyncExternalStore} from 'react';const sub=f=>{addEventListener('estudio-cambiado',f);return()=>removeEventListener('estudio-cambiado',f)};export const useRol=()=>useSyncExternalStore(sub,()=>window.__rol,()=>null);export const usePermisos=()=>({rol:useRol()});`,
-    '@/lib/estudio/interruptores-cliente': `export const useInterruptor=nombre=>nombre==='miWebNueva';export const useInterruptorConEspera=()=>true;`,
+    '@/lib/estudio/interruptores-cliente': `export const useInterruptor=nombre=>nombre==='miWebNueva';export const useInterruptorConEspera=nombre=>nombre!=='bio';`,
+    // Bio va apagada y tiene su propia pantalla: fuera de este empaquetado.
+    './pagina-bio': 'export const PaginaBioEditor=()=>null;',
     '@/lib/estudio/panel-nuevo-cliente': `export const usePanelNuevo=()=>true;export const useMiWebNueva=()=>true;export const useShellNuevo=()=>false;`,
     '@/lib/billing/entitlements': `export const tieneFeature=()=>true;`,
     '@/lib/api-client': `import {leerWidgetWeb,mismoWidgetWeb} from ${JSON.stringify(resolve(raiz, 'lib/reservar/estilo-web-tipos.ts'))};
