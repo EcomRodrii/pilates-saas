@@ -2536,9 +2536,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   <div className="mv-botones">
                     {pendientesDeGolpe(pendientes).length > 0 && (
                         <BotonCobrarConMetodo
-                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
-                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
-                          onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
+                          detalle={pendientes.length > pendientesDeGolpe(pendientes).length ? 'Los que tienen un cobro programado o en marcha no entran: míralos en su fila.' : 'Sus recibos pendientes'}
+                          recibos={pendientesDeGolpe(pendientes)}
+                          onCobrar={(metodo, ids) => cobrarTodosPendientes(id, metodo, ids).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}
@@ -2587,9 +2587,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       </button>
                       {pendientesDeGolpe(pendientes).length > 0 && (
                         <BotonCobrarConMetodo
-                          detalle={<>{pendientesDeGolpe(pendientes).length} {pendientesDeGolpe(pendientes).length === 1 ? 'recibo' : 'recibos'}: <span className="font-semibold text-foreground">{formatEuro(pendientesDeGolpe(pendientes).reduce((t, r) => t + r.importe, 0))}</span>
-                            {pendientes.length > pendientesDeGolpe(pendientes).length && <> · los que tienen un cobro programado o en marcha no entran: míralos en su fila</>}</>}
-                          onCobrar={metodo => cobrarTodosPendientes(id, metodo).then(res => {
+                          detalle={pendientes.length > pendientesDeGolpe(pendientes).length ? 'Los que tienen un cobro programado o en marcha no entran: míralos en su fila.' : 'Sus recibos pendientes'}
+                          recibos={pendientesDeGolpe(pendientes)}
+                          onCobrar={(metodo, ids) => cobrarTodosPendientes(id, metodo, ids).then(res => {
                             // Un plan sin entregar («renuévalo a mano») pide actuar: en rojo aunque el cobro entrara.
                             (res.ok && !res.sinRenovar ? setToast : setToastError)(res.ok ? textoLoteCobrado(res, res.saltados) : res.error);
                           })}

@@ -674,7 +674,7 @@ interface StudioContextValue {
    * cuáles no; `saltados` son los que se dejaron fuera a propósito (penalización
    * anulada), para decir su importe.
    */
-  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
+  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro, soloIds?: string[]) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
   /** `idsActualizados`: los que se marcaron de verdad. Solo esos van en la remesa. */
   /** `cargoPedidoPara`: el día de cargo que fijó la base de datos para cada uno (va en el fichero). */
   marcarRecibosEnviadosAlBanco: (ids: string[]) => Promise<ResultadoEscritura & { idsActualizados?: string[]; cargoPedidoPara?: ReadonlyMap<string, string | null> }>;
@@ -5214,7 +5214,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: true, idsActualizados: [...devueltos] };
   }
 
-  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
+  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro, soloIds?: string[]): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
     // Con socioId, cobra SOLO los pendientes de esa socia (botón de la ficha de
     // socia). Sin él, cobra todos los del estudio (dashboard). Antes ignoraba
     // cualquier filtro y desde la ficha cobraba —y sellaba una factura
@@ -5225,7 +5225,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // el día anterior) y el sellado de cada factura sin esperar.
     // Fuera lo que el cobro automático ya tiene programado (se cobraría dos veces);
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
-    const pendientes = pendientesDeGolpe(recibos, socioId);
+    // `soloIds`: lo que se ha dejado marcado en el diálogo (puede quitarse el que no se haya cobrado).
+    const pendientes = pendientesDeGolpe(recibos, socioId).filter(r => !soloIds || soloIds.includes(r.id));
     const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };
