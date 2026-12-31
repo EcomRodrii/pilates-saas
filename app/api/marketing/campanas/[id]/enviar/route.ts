@@ -3,6 +3,7 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { envioDeCampanasEnPausa, MENSAJE_CAMPANAS_EN_PAUSA } from '@/lib/marketing/campanas-pausadas';
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { mapCampana } from '@/lib/supabase-data';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
     return NextResponse.json({ error: 'Solo el propietario puede enviar campañas' }, { status: 403 });
+  }
+  // En pausa no se lee ni se toca la campaña: se queda como estaba.
+  if (envioDeCampanasEnPausa(sesion.studioId)) {
+    return NextResponse.json({ error: MENSAJE_CAMPANAS_EN_PAUSA, codigo: 'CAMPANAS_EN_PAUSA' }, { status: 403 });
   }
   // R7: mismo gate que el resto de marketing (canal premium).
   const bloqueoMkt = await bloqueoPorFeature(sesion.studioId, 'marketing');
