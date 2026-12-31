@@ -269,6 +269,10 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
       await purgarEnviosDeSocias(admin, socias.data.map(f => f.id)).catch(e => Sentry.captureException(e, {
         tags: { area: 'rgpd', tipo: 'purga-constancia-envios' },
       }));
+      // Las copias, otra vez, ya sin filas: una subida en marcha pudo aterrizar en R2 entre la primera pasada y el
+      // borrado de las filas, y quedarse sin nada que la nombrara. La que aterrice después la borra quien la sube
+      // (`guardarBackup`: no encuentra su fila). Si no consta, lanza: la purga no se anota y se reintenta.
+      await borrarCopiasDelEstudio(admin, s.id);
       // La confirmación por correo (contrato de encargo): best-effort y a la
       // vista en `resumen`; el borrado ya está hecho y no se deshace si falla.
       const to = s.owner_auth_user_id ? await emailDeLaPropietaria(admin, s.owner_auth_user_id, s.email).catch(() => null) : null;

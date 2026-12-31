@@ -58,4 +58,8 @@ test('la purga llama antes a las copias que al borrado de las filas, y sigue apa
   const copias = codigo.indexOf('await borrarCopiasDelEstudio(admin, s.id)');
   assert.ok(copias > 0 && copias < codigo.indexOf('await purgaEnBd(admin, s.id, true)'));
   assert.match(codigo, /if \(!activa\) \{/);
+  // Y vuelve a vaciar R2 con las filas ya borradas (subida en marcha), sin tragarse el fallo y antes de dar la purga.
+  const bd = codigo.indexOf('await purgaEnBd(admin, s.id, true)');
+  const otra = codigo.indexOf('await borrarCopiasDelEstudio(admin, s.id);', bd);
+  assert.ok(otra > bd && otra < codigo.indexOf("modo: 'activa', recuentos: hecho"));
 });

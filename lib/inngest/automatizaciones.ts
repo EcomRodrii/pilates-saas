@@ -1,4 +1,5 @@
 import { minimizarSocios } from '@/lib/socios/minimizar-socio';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -30,7 +31,7 @@ import {
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { enColaElEstudio, modoColaAutomatizaciones, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
+import { hayProtegidos, modoColaAutomatizaciones, vaPorCola, ticks, type Manejador, type Paso } from '@/lib/cola/cola';
 import { encolarDia } from '@/lib/cola/supabase';
 import { hoyEnEstudio } from '@/lib/utils';
 import type { AutomationLog, ResultadoLog, TriggerRule } from '@/lib/types';
@@ -585,25 +586,29 @@ export const automatizacionesDispatcher = inngest.createFunction(
     const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
       const nowISO = new Date().toISOString();
       const studios = await estudiosConAlgoActivo();
-      if (modo === 'off') return { nowISO, studios };
       const dia = hoyEnEstudio(new Date(nowISO));
-      if (modo === 'on') return { nowISO, studios: studios.filter(s => !enColaElEstudio(s.id, dia)) };
+      const fuera = studios.filter(s => !vaPorCola(modo, s.id, dia));
+      if (modo !== 'drenar') return { nowISO, studios: fuera };
       // `drenar`: quien ya tiene tarea de hoy la termina en la cola; no corre también aquí.
       const conTarea = await estudiosConTareaDe(dia);
-      return { nowISO, studios: studios.filter(s => !conTarea.has(s.id)) };
+      return { nowISO, studios: fuera.filter(s => !conTarea.has(s.id)) };
     });
 
+    const hoy = hoyEnEstudio(new Date());
+    const porInngest = (s: { id: string }) => !vaPorCola(modo, s.id, hoy);
     await enviarFanOutEnLotes(
       step, 'fan-out-estudios', EVENTS.AUTOMATIZACIONES_ESTUDIO, studios,
       (s: { id: string; nombre: string; color_primario: string | null; logo_url: string | null }) =>
         ({ studioId: s.id, studioNombre: s.nombre, studioColor: s.color_primario, studioLogo: s.logo_url, nowISO, dry: false }),
+      porInngest,
     );
+    if (!studios.every(porInngest)) await encolarTardios(step, () => encolarAutomatizacionesDelDia(new Date()));
 
-    if (modo === 'off') return { estudios: studios.length, ejecutadoEn: nowISO };
+    if (modo === 'off' && !hayProtegidos()) return { estudios: studios.length, ejecutadoEn: nowISO };
     // Los de la cola, en su paso y DESPUÉS del reparto: si la cola falla, los demás ya salieron.
     let enCola = 0;
     let falloCola: unknown = null;
-    if (modo === 'on') {
+    if (modo === 'on' || hayProtegidos()) {
       try {
         enCola = await step.run('encolar-automatizaciones', async () => {
           try {
@@ -803,10 +808,12 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     concurrency: { limit: CONCURRENCIA },
     retries: 3,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, studioNombre, nowISO, dry } = event.data as {
       studioId: string; studioNombre: string; studioColor: string | null; studioLogo: string | null; nowISO: string; dry: boolean;
     };
+    if (retirado(ctx, studioId)) return { retirado: 1 };
     return procesarAutomatizacionesDeEstudio(step as unknown as Paso, studioId, studioNombre, nowISO, dry);
   }
 );
@@ -986,13 +993,13 @@ async function corrioHoyEnInngest(studioId: string, dia: string): Promise<boolea
  */
 export async function encolarAutomatizacionesDelDia(ahora: Date = new Date()): Promise<number> {
   const modo = modoColaAutomatizaciones();
-  if (modo === 'off') return 0;
+  if (modo === 'off' && !hayProtegidos()) return 0;
   const dia = hoyEnEstudio(ahora);
   const conTarea = await estudiosConTareaDe(dia);
   // En `drenar` no se crea ninguna: solo se reabre la de hoy que haya muerto.
-  const ids = modo === 'drenar'
-    ? [...conTarea]
-    : (await estudiosConAlgoActivo()).map(s => s.id).filter(id => enColaElEstudio(id, dia));
+  const enCola = modo === 'on' || hayProtegidos()
+    ? (await estudiosConAlgoActivo()).map(s => s.id).filter(id => vaPorCola(modo, id, dia)) : [];
+  const ids = modo === 'drenar' ? [...new Set([...conTarea, ...enCola])] : enCola;
 
   let creadas = 0, fallidos = 0;
   for (const id of ids) {

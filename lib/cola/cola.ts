@@ -43,7 +43,7 @@ export function modoColaSustituciones(env: Record<string, string | undefined> = 
 
 /** Con todo apagado no se consulta nada: la tabla puede no existir todavía. */
 export function colaApagada(env: Record<string, string | undefined> = process.env): boolean {
-  return [modoColaValoraciones, modoColaConfirmacion, modoColaAutomatizaciones, modoColaImpagos, modoColaCampanas,
+  return !hayProtegidos(env) && [modoColaValoraciones, modoColaConfirmacion, modoColaAutomatizaciones, modoColaImpagos, modoColaCampanas,
     modoColaSugerencias, modoColaSustituciones].every(m => m(env) === 'off');
 }
 
@@ -53,8 +53,10 @@ export function colaApagada(env: Record<string, string | undefined> = process.en
  * fecha o con otra forma, no cuenta; no hay comodín. Lo usan automatizaciones, impagos, campañas,
  * sugerencias y sustituciones.
  */
-export function primerDiaEnCola(studioId: string, env: Record<string, string | undefined> = process.env): string | null {
-  for (const entrada of (env.COLA_ESTUDIOS ?? '').split(',')) {
+export function primerDiaEnCola(
+  studioId: string, env: Record<string, string | undefined> = process.env, variable = 'COLA_ESTUDIOS',
+): string | null {
+  for (const entrada of (env[variable] ?? '').split(',')) {
     const m = /^([^@*\s]+)@(\d{4}-\d{2}-\d{2})$/.exec(entrada.trim());
     if (m && m[1] === studioId) return m[2];
   }
@@ -65,6 +67,30 @@ export function enColaElEstudio(studioId: string, dia: string, env: Record<strin
   const desde = primerDiaEnCola(studioId, env);
   return desde !== null && dia >= desde;
 }
+
+/**
+ * RETENIDO (`COLA_RETENIDOS=<id>,…`): sus tareas se guardan en la cola y no se ejecutan. Incluye protegido.
+ */
+export function estaRetenido(studioId: string, env: Record<string, string | undefined> = process.env): boolean {
+  return (env.COLA_RETENIDOS ?? '').split(',').map(s => s.trim()).filter(Boolean).includes(studioId);
+}
+
+/**
+ * PROTEGIDO (`COLA_PROTEGIDOS=<id>@AAAA-MM-DD`, o retenido): desde ese día su trabajo va SIEMPRE por la cola, digan
+ * lo que digan los modos. No se «vuelve atrás» a Inngest.
+ */
+export function estaProtegido(studioId: string, dia: string, env: Record<string, string | undefined> = process.env): boolean {
+  if (estaRetenido(studioId, env)) return true;
+  const desde = primerDiaEnCola(studioId, env, 'COLA_PROTEGIDOS');
+  return desde !== null && dia >= desde;
+}
+
+export function vaPorCola(modo: ModoCola, studioId: string, dia: string, env: Record<string, string | undefined> = process.env): boolean {
+  return estaProtegido(studioId, dia, env) || (modo === 'on' && enColaElEstudio(studioId, dia, env));
+}
+
+export const hayProtegidos = (env: Record<string, string | undefined> = process.env): boolean =>
+  Boolean(env.COLA_PROTEGIDOS?.trim() || env.COLA_RETENIDOS?.trim());
 
 /** Lo que un flujo usa de `step` de Inngest. */
 export type Paso = { run<T>(id: string, fn: () => Promise<T>): Promise<T> };
@@ -128,10 +154,16 @@ class Corte extends Error {
   constructor(motivo: 'aplazar' | 'perdido' | 'dormir', esperaS = 0) { super(motivo); this.motivo = motivo; this.esperaS = esperaS; }
 }
 
+const ESPERA_RETENIDA_S = 900;
+
 export async function drenar(
   almacen: Almacen,
   manejadores: Record<string, Manejador>,
-  opciones: { ahora?: () => number; presupuestoMs?: number; alFallar?: (e: unknown, t: Trabajo, codigo: CodigoError) => void } = {},
+  opciones: {
+    ahora?: () => number; presupuestoMs?: number; alFallar?: (e: unknown, t: Trabajo, codigo: CodigoError) => void;
+    /** Tareas que no se deben ejecutar todavía: se devuelven sin gastar intento. */
+    retener?: (t: Trabajo) => boolean;
+  } = {},
 ): Promise<ResumenDrenado> {
   const ahora = opciones.ahora ?? Date.now;
   const empieza = ahora();
@@ -147,6 +179,12 @@ export async function drenar(
     while (ahora() < limite) {
       const t = await almacen.reclamar(tipo, m.concurrencia, PLAZO_S);
       if (!t) break;
+      // No cuenta como reclamada: que una cadena de despertadores no viva solo de retenidas.
+      if (opciones.retener?.(t)) {
+        await almacen.soltar(t.id, t.ficha, { esperaS: ESPERA_RETENIDA_S, gastaIntento: false, muerto: false, codigo: null });
+        r.aplazados++;
+        continue;
+      }
       r.reclamados++;
 
       // Se llega aquí cuando el proceso murió una y otra vez sin avanzar: no hubo error que capturar.

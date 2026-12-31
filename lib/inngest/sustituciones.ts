@@ -16,7 +16,7 @@
 // es la red de seguridad final contra el doble-booking.
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { modoColaSustituciones, type Manejador } from '@/lib/cola/cola';
-import { COLA_SUSTITUCION, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { COLA_SUSTITUCION, encolarYDespertar, retirado, porCola } from '@/lib/cola/producir';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import {
@@ -40,13 +40,26 @@ export const escalarSustitucion = inngest.createFunction(
     concurrency: { limit: 5 },
     retries: 3,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { sustitucionId, studioId, instructorId } = event.data as {
       sustitucionId: string; studioId: string; instructorId: string; idx?: number;
+    };
+    // Protegido: sigue en la cola desde donde iba. Se mira dentro de cada paso aún sin hacer, para no repetir los hechos.
+    const { recordada } = event.data as { recordada?: boolean };
+    const traspasar = async (quien: string, yaRecordada: boolean) => {
+      await encolarYDespertar(getSupabaseAdmin(), COLA_SUSTITUCION, [{
+        clave: `${sustitucionId}:${quien}`,
+        carga: { sustitucionId, studioId, instructorId: quien, ...(yaRecordada ? { recordada: true } : {}) },
+      }]);
     };
 
     // ── Plan: vigencia + modo + ventanas (memoizado; las sleeps quedan estables) ──
     const plan = await step.run('plan', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, false);
+        return { correr: false as const, motivo: 'traspasada' as const };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -75,9 +88,13 @@ export const escalarSustitucion = inngest.createFunction(
     if (!plan.correr) return { fin: 'no_arranca', motivo: plan.motivo };
 
     // ── 1. Espera → recordatorio ────────────────────────────────────────────
-    await step.sleep('espera-recordatorio', plan.recordatorioMs);
+    if (!recordada) await step.sleep('espera-recordatorio', plan.recordatorioMs);
 
-    const recordatorio = await step.run('recordatorio', async () => {
+    const recordatorio = recordada ? { hecho: true } : await step.run('recordatorio', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, false);
+        return { hecho: false, motivo: 'traspasada' };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -95,6 +112,10 @@ export const escalarSustitucion = inngest.createFunction(
     await step.sleep('espera-avance', plan.avanceMs);
 
     const decision = await step.run('decidir', async () => {
+      if (retirado(ctx, studioId)) {
+        await traspasar(instructorId, true);
+        return { accion: 'traspasada' as const };
+      }
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
       const v = await escalacionVigente(admin, sustitucionId, instructorId);
@@ -132,6 +153,10 @@ export const escalarSustitucion = inngest.createFunction(
 
     // Avanzó a otra candidata → nueva instancia de escalado para ella.
     if (decision.accion === 'contactada') {
+      if (retirado(ctx, studioId)) {
+        await step.run('traspasar-siguiente', async () => { await traspasar(decision.instructorId!, false); return null; });
+        return { fin: 'ok', decision: decision.accion };
+      }
       await step.sendEvent('siguiente-candidata', {
         name: EVENTS.SUSTITUCION_CONTACTADA,
         data: { sustitucionId, studioId, instructorId: decision.instructorId, idx: decision.idx },
@@ -142,13 +167,13 @@ export const escalarSustitucion = inngest.createFunction(
   },
 );
 
-type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown }) => Promise<unknown> };
+type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown> };
 type Candidata = { sustitucionId: string; studioId: string; instructorId: string; idx?: number };
 
 export const manejadorSustituciones: Manejador = {
   concurrencia: 5, intentos: 4,
   ejecutar: (carga, paso) => (escalarSustitucion as unknown as Ejecutable).fn({
-    event: { data: carga },
+    event: { data: carga }, enCola: true,
     step: {
       ...paso,
       // La siguiente candidata no sale hacia Inngest: es otra tarea de la cola.

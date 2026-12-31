@@ -3,7 +3,8 @@
 // guarda mensaje y pila de lo que se lanza.
 import * as Sentry from '@sentry/nextjs';
 import { inngest } from '@/lib/inngest/client';
-import { drenar, EVENTO_TICK, type Manejador, type ResumenDrenado } from '@/lib/cola/cola';
+import { drenar, estaRetenido, EVENTO_TICK, type Manejador, type ResumenDrenado, type Trabajo } from '@/lib/cola/cola';
+import { envioDeCampanasEnPausa } from '@/lib/marketing/campanas-pausadas';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { COLA_VALORACIONES_ESTUDIO, manejadorValoraciones } from '@/lib/inngest/valoraciones';
@@ -29,6 +30,12 @@ function deDia(ahora = new Date()): boolean {
   return ahora.getUTCHours() >= desde && ahora.getUTCHours() < hasta;
 }
 
+/** Estudio retenido, o campañas en pausa (también las que ya estaban encoladas). */
+export function retenida(t: Trabajo): boolean {
+  const id = String(t.carga.studioId ?? '');
+  return estaRetenido(id) || (t.tipo === COLA_CAMPANAS && envioDeCampanasEnPausa(id));
+}
+
 async function drenarSinFiltrar(): Promise<ResumenDrenado> {
   try {
     const admin = getSupabaseAdmin();
@@ -37,6 +44,7 @@ async function drenarSinFiltrar(): Promise<ResumenDrenado> {
     // Sustituciones primero: tienen la hora de la clase encima y los demás pueden agotar el presupuesto.
     return await drenar(almacenSupabase(admin), { [COLA_SUSTITUCION]: manejadorSustituciones, ...conHorario, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones, [COLA_CAMPANAS]: manejadorCampanas,
       [COLA_DECISION_ANALIZAR]: manejadorDecisionAnalizar, [COLA_DECISION_EJECUTAR]: manejadorDecisionEjecutar, [COLA_DECISION_MEDIR]: manejadorDecisionMedir }, {
+      retener: retenida,
       alFallar: (error, t, codigo) => {
         Sentry.captureException(error, { tags: { area: 'cola', tipo: t.tipo, codigo }, extra: { trabajoId: t.id } });
       },
