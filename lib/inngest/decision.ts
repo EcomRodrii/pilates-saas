@@ -1,6 +1,7 @@
 // Pipeline Inngest del Decision OS (DECISION-OS-ARQUITECTURA.md §6). Clona el
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio } from '@/lib/utils';
 import { enColaElEstudio, modoColaSugerencias, ticks, type Manejador } from '@/lib/cola/cola';
 import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, porCola } from '@/lib/cola/producir';
@@ -142,11 +143,31 @@ async function encolarSugerenciasDelDia(estudioIds: string[], nowISO: string): P
   }
 }
 
+/**
+ * La salida a FALLIDA de una ejecución muerta, repetida hasta que conste (en Inngest `onFailure` tiene sus propios
+ * reintentos). No vuelve a ejecutar nada: solo actúa sobre una recomendación que sigue APROBADA.
+ */
+async function cerrarEjecucionesMuertas(hoy: string): Promise<void> {
+  const { data, error } = await (requireSupabaseAdmin() as unknown as SupabaseClient).from('cola_tareas').select('carga')
+    .eq('tipo', COLA_DECISION_EJECUTAR).eq('estado', 'muerta')
+    .gte('creada_en', new Date(Date.now() - 7 * MS_DIA).toISOString()).limit(200);
+  if (error) throw new Error('No se han podido leer las ejecuciones muertas');
+  for (const { carga } of (data ?? []) as { carga: { studioId?: string; recomendacionId?: string } }[]) {
+    if (!carga.studioId || !enColaElEstudio(carga.studioId, hoy)) continue;
+    try {
+      await cerrarEjecucionInterrumpida({ data: carga });
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_EJECUTAR } });
+    }
+  }
+}
+
 /** Una vez al día en vez de una función dormida 3–21 días: la tarea mide si la ventana ya pasó y, si no, no hace nada. */
 async function encolarPendientesDeSugerencias(): Promise<number> {
   const admin = requireSupabaseAdmin();
   const hoy = hoyEnEstudio(new Date());
   const almacen = almacenSupabase(admin);
+  await cerrarEjecucionesMuertas(hoy);
   const { data: medir, error } = await fetchAllRows<{ studio_id: string; recomendacion_id: string }>(
     '(global)', 'recomendacion_outcomes',
     (from, to) => admin.from('recomendacion_outcomes').select('studio_id, recomendacion_id')

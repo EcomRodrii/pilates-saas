@@ -205,3 +205,5 @@ que en Inngest; la cola solo cambia quién guarda cada paso.
   (margen de 10 min), así que `cola-campanas-cron.sql` es requisito. Un rechazo encola a la siguiente y despierta.
 - `drenar`: lo nuevo va por Inngest y lo encolado termina. Las mediciones pendientes de un estudio que sale de la cola
   no se programan solas en Inngest.
+- El día del corte, lo que ya corre en Inngest sigue encadenando allí (siguiente candidata, medición) con sus ids:
+  «solo despertadores» se cumple cuando eso termina.

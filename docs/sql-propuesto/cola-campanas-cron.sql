@@ -15,6 +15,7 @@ select cron.schedule(
     timeout_milliseconds := 30000
   )
   where public.cola_hay_lista('campanas-enviar') or public.cola_hay_lista('sustitucion-escalar')
-     or public.cola_hay_lista('decision-ejecutar');
+     or public.cola_hay_lista('decision-ejecutar')
+     or public.cola_hay_lista('decision-analizar');
   $$
 );

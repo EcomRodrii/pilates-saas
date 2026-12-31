@@ -158,7 +158,9 @@ begin
          intentos = case when estado = 'en_curso' then greatest(intentos - 1, 0) else intentos end,
          disponible_en = case when estado = 'en_curso' then greatest(reclamada_hasta, now()) else disponible_en end,
          ficha = null, reclamada_hasta = null
-   where carga ->> 'studioId' = p_studio and estado in ('pendiente','en_curso','muerta');
+   where carga ->> 'studioId' = p_studio and estado in ('pendiente','en_curso','muerta')
+     -- Sustituciones no lleva datos de clientas, y retirarle la ficha a mitad dejaría a la candidata sin seguimiento.
+     and tipo <> 'sustitucion-escalar';
   get diagnostics n = row_count;
   return n;
 end $$;

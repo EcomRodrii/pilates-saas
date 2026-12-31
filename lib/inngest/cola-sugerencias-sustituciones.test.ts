@@ -129,3 +129,17 @@ test('despachador de sugerencias: el estudio en la cola no sale hacia Inngest', 
   assert.ok(json.includes('cola/tick'));
   assert.deepEqual(encolados().map(e => e.p_clave).sort(), [`est-1@${dia}`, 'rec-9']);
 });
+
+test('el barrido diario cierra como FALLIDA la ejecución muerta que se quedó aprobada, sin ejecutarla', async () => {
+  activar();
+  reiniciar((ruta, metodo) => ruta === 'cola_tareas' ? [{ carga: { studioId: 'est-1', recomendacionId: 'rec-1' } }]
+    : ruta === 'recomendaciones' && metodo === 'GET' && !peticiones.at(-1)!.consulta.includes('tipo=eq.INVITAR') ? [recomendacion('APROBADA', null)]
+    : ruta.startsWith('rpc/') ? (ruta === 'rpc/cola_proximo_en_s' ? 0 : true)
+    : metodo === 'PATCH' ? [recomendacion('FALLIDA', null)] : []);
+  await (decisionDispatcher as unknown as { fn: (c: unknown) => Promise<unknown> }).fn({
+    step: { run: (_id: string, fn: () => Promise<unknown>) => fn(), async sendEvent() {} },
+  });
+  apagar();
+  assert.ok(peticiones.some(p => p.metodo === 'PATCH' && p.ruta === 'recomendaciones' && p.cuerpo.includes('FALLIDA')));
+  assert.deepEqual(encolados(), []);
+});
