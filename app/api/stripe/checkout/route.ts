@@ -563,6 +563,8 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         if (!socioId) {
           return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
         }
+        // Su sesión de usuario es la de la titular: quien paga puede guardar ahí su tarjeta.
+        pagadorVerificado = true;
       }
       // Mismo cierre que /api/public/checkout-embebido: con ficha y preguntas por
       // contestar, no se cobra un plan nuevo. Pagar un recibo que ya debe (rama
@@ -867,10 +869,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   }
   if (socioId) metadata.socioId = socioId;
   // PAY-3: solo se marca cuando el JWT de esta petición resolvió a la MISMA
-  // titular del recibo — nunca a partir de `recibo.socio_id` a secas. El
+  // titular (del recibo o del plan) — nunca a partir de `recibo.socio_id` ni de
+  // un enlace de WhatsApp. El
   // webhook y el conciliador solo guardan la tarjeta del pagador con esta
   // marca presente.
-  if (body.reciboId && pagadorVerificado) metadata.pagadorVerificado = '1';
+  if (pagadorVerificado) metadata.pagadorVerificado = '1';
   // Stripe exige valores de metadata como string no vacío.
   const origenLead = normalizarOrigen(body.origenLead);
   if (origenLead) metadataVolatil.origenLead = origenLead;

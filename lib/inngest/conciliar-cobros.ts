@@ -48,6 +48,7 @@ import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-
 import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, reservarClaseSiElCobroSigue } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
+import { socioIdVerificadoDeSesion } from '../billing/identidad-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
 import { liberarCupoMatriculaUnaVez } from '../billing/matricula-online.ts';
 import {
@@ -984,19 +985,13 @@ async function entregar(
     // la socia sin tarjeta guardada: la siguiente renovación automática nunca
     // vuelve a cobrar sola (lib/inngest/renovaciones.ts exige un método no
     // nulo para entrar al dunning).
-    // ⚠️ PAY-3 (auditoría 2026-09-16), CORRECCIÓN de la nota anterior:
-    // `sesion.metadata.socioId` NO viene "ya de confianza" para una sesión de
-    // recibo — sale de `recibo.socio_id` sin JWT (pagar por enlace nunca exige
-    // sesión), y guardarlo sin más deja la tarjeta de CUALQUIERA que conozca
-    // el reciboId como método de la titular. Mismo guard que ahora usa Modo A
-    // en el webhook: solo demostrada con la marca explícita del checkout.
-    const pagadorVerificado = sesion?.metadata?.pagadorVerificado === '1';
+    // ⚠️ PAY-3 (auditoría 2026-09-16): `metadata.socioId` de una sesión de recibo
+    // sale de `recibo.socio_id` sin JWT. Misma prueba de identidad que el webhook.
     if (sesion?.metadata?.socioId && typeof sesion.customer === 'string') {
       const resMetodo = await guardarMetodoDeCompra(admin, stripe, {
         studioId: p.studioId, socioId: sesion.metadata.socioId, customerId: sesion.customer,
-        stripeAccount: cuenta, paymentIntentId: piId, exigirIdentidadDemostrada: true,
-        socioIdVerificado: pagadorVerificado ? sesion.metadata.socioId : null,
-        clienteDeEstaCompra: !sesion.metadata.whatsappPagoId,
+        stripeAccount: cuenta, paymentIntentId: piId,
+        socioIdVerificado: socioIdVerificadoDeSesion(sesion.metadata), clienteDeEstaCompra: true,
       });
       if (!resMetodo.ok) {
         Sentry.captureMessage('[conciliador] cobrado pero no se pudo guardar el método de pago', {
@@ -1121,22 +1116,17 @@ async function entregar(
   });
 
   // Auditoría 26ª pasada, P-2: mismo gemelo que faltaba, esta vez del guardado
-  // de tarjeta. Modo B (`pi`) exige el guard de identidad — la misma invitada
-  // por email que ya protege el webhook del checkout embebido; Modo A
-  // (`sesion`) no, porque su socioId ya viene verificado desde la creación.
+  // de tarjeta. Las dos vías con la MISMA identidad que el webhook: rescatar una
+  // compra no puede vincular una tarjeta que el camino normal no vincularía.
   const customerId = pi ? pi.customer : sesion?.customer;
   if (typeof customerId === 'string') {
-    const resMetodo = pi
-      ? await guardarMetodoDeCompra(admin, stripe, {
-          studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
-          paymentIntent: pi, exigirIdentidadDemostrada: true,
-          socioIdVerificado: pi.metadata?.socioId, fichaCreada: entrega.fichaCreada,
-          clienteDeEstaCompra: !pi.metadata?.socioId,
-        })
-      : await guardarMetodoDeCompra(admin, stripe, {
-          studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
-          paymentIntentId: datos.paymentIntentId, exigirIdentidadDemostrada: false,
-        });
+    const resMetodo = await guardarMetodoDeCompra(admin, stripe, {
+      studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
+      ...(pi
+        ? { paymentIntent: pi, socioIdVerificado: pi.metadata?.socioId, clienteDeEstaCompra: !pi.metadata?.socioId }
+        : { paymentIntentId: datos.paymentIntentId, socioIdVerificado: socioIdVerificadoDeSesion(sesion?.metadata), clienteDeEstaCompra: true }),
+      fichaCreada: entrega.fichaCreada,
+    });
     if (!resMetodo.ok) {
       Sentry.captureMessage('[conciliador] entregado pero no se pudo guardar el método de pago', {
         level: 'error', tags: { area: 'cobros', tipo: 'conciliado-sin-metodo' },

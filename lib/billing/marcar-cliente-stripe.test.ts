@@ -48,12 +48,12 @@ test('si Stripe falla no lanza', async () => {
 test('tras el cobro solo se marca con la identidad demostrada', async () => {
   const admin = { from: () => ({ update: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) }) } as never;
   const casos = [
-    { exigirIdentidadDemostrada: true, socioIdVerificado: 'soc-1', marcado: 1 },
-    { exigirIdentidadDemostrada: true, fichaCreada: true, marcado: 1 },
-    { exigirIdentidadDemostrada: true, socioIdVerificado: null, marcado: 0 }, // recibo pagado por enlace
-    { exigirIdentidadDemostrada: false, marcado: 0 },
+    { socioIdVerificado: 'soc-1', marcado: 1 },
+    { fichaCreada: true, marcado: 1 },
+    { socioIdVerificado: null, marcado: 0 }, // recibo pagado por enlace
+    { marcado: 0 },
     // Cliente reutilizado de la ficha, o pago por un enlace reenviable.
-    { exigirIdentidadDemostrada: true, socioIdVerificado: 'soc-1', clienteDeEstaCompra: false, marcado: 0 },
+    { socioIdVerificado: 'soc-1', clienteDeEstaCompra: false, marcado: 0 },
   ];
   for (const { marcado, ...caso } of casos) {
     const { stripe, marcas } = fakeStripe({ created: Date.now() / 1000, metadata: {} });
