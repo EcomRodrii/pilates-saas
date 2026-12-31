@@ -249,3 +249,28 @@ test('al volver de una ficha, la búsqueda sigue ahí', async ({ page }) => {
   await expect(page.getByRole('searchbox', { name: 'Buscar clientes' })).toHaveValue('noa');
   await expect(page.getByRole('link', { name: 'Noa Prieto' })).toBeVisible();
 });
+
+test('clase cancelada: a mano solo se explica; por un festivo ya retirado se reabre tras confirmar', async ({ page }) => {
+  const cancelada = clase('c-cerrada', 26 * 60, { cancelada: true });
+  await montar(page, { rol: 'PROPIETARIO', clases: [cancelada] });
+  await page.route((u) => u.pathname === '/api/gestion/lista', (r) => json(r, {
+    clase: cancelada, alumnas: [], instructora: null, espera: [], porAprobar: [], hueco: false,
+  }));
+  let estado = 'manual';
+  const enviado: unknown[] = [];
+  await page.route((u) => u.pathname === '/api/clases/reabrir', (r) => {
+    if (r.request().method() === 'GET') return json(r, { estado });
+    enviado.push(r.request().postDataJSON());
+    return json(r, { ok: true });
+  });
+  await page.goto('/manager/clase/c-cerrada');
+  const caja = page.getByTestId('reabrir-clase');
+  await expect(caja).toContainText('a mano', { timeout: 60_000 });
+  await expect(caja.getByRole('button')).toHaveCount(0);
+  estado = 'se_puede';
+  await page.reload();
+  await caja.getByRole('button', { name: 'Reabrir esta clase' }).tap({ timeout: 60_000 });
+  expect(enviado).toEqual([]);
+  await caja.getByRole('button', { name: 'Sí, reabrir esta clase' }).tap();
+  await expect.poll(() => enviado).toEqual([{ sesionId: 'c-cerrada' }]);
+});
