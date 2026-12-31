@@ -12,7 +12,7 @@ import { importeIngresado } from '@/lib/billing/situacion-recibo';
 import { AVISO_VERIFACTU_APAGADO, cobrosSinFactura, fraseVerifactu, resumenFacturado } from '@/lib/cobros/gestoria';
 import { emiteFacturas } from '@/lib/factura-automatica';
 import { cobradoEnTramo } from '@/lib/cobros/lo-cobrado';
-import { useRol } from '@/lib/permisos';
+import { useRol, puedeVerCifrasDelNegocio } from '@/lib/permisos';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { urlQrVerifactu, fechaExpedicionDesdeISO } from '@/lib/verifactu-qr';
 import { conceptoDeFactura } from '@/lib/facturas/concepto';
@@ -38,7 +38,9 @@ type AgrupadorFact = 'mes' | 'cliente';
 
 export function PanelFacturas() {
   const { facturas, recibos, socios, studio } = useStudio();
-  const esPropietaria = useRol() === 'PROPIETARIO';
+  const rol = useRol();
+  const esPropietaria = rol === 'PROPIETARIO';
+  const negocio = puedeVerCifrasDelNegocio(rol);
   // ¿Emite facturas este estudio? (`Studio.modoFacturacion`). Mientras carga,
   // como si sí: la pantalla de siempre, sin un aviso que parpadee.
   const emite = studio ? emiteFacturas(studio.modoFacturacion) : true;
@@ -227,7 +229,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
     const nombreMes = MESES[Number(hoy.slice(5, 7)) - 1];
     return (
       <>
-        {emite && (
+        {emite && negocio && (
           <div data-testid="facturado-mes" role="group" aria-label={`Facturado en ${nombreMes}`}>
             <Cifras>
               <Cifra que={`Facturado en ${nombreMes}`} cuanto={<CifraPrivada inline>{kpi(mes.facturado.total)} €</CifraPrivada>} />
@@ -250,7 +252,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
             <section key={grupo.key} aria-label={grupo.label}>
               <button type="button" className="mv-renglon mv-grupo-lista" aria-expanded={abierto} onClick={() => toggleGrupo(grupo.key)}>
                 <span data-centro><b>{grupo.label.charAt(0).toUpperCase() + grupo.label.slice(1)}</b><small>{grupo.items.length} factura{grupo.items.length === 1 ? '' : 's'}</small></span>
-                <span data-valor="fuerte"><CifraPrivada inline>{kpi(grupo.total)} €</CifraPrivada></span>
+                {negocio && <span data-valor="fuerte"><CifraPrivada inline>{kpi(grupo.total)} €</CifraPrivada></span>}
                 <ChevronDown size={20} data-flecha aria-hidden />
               </button>
               {abierto && (
@@ -273,12 +275,12 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
         })}
         {filtradas.length > 0 && (
           <>
-            <Seccion titulo="Total" n={filtradas.length} />
+            {negocio && <><Seccion titulo="Total" n={filtradas.length} />
             <Tarjeta>
               <Renglon texto="Base" valor={<CifraPrivada inline>{kpi(baseTotal)} €</CifraPrivada>} />
               <Renglon texto="IVA" valor={<CifraPrivada inline>{kpi(ivaTotal)} €</CifraPrivada>} />
               <Renglon texto="Total" fuerte valor={<CifraPrivada inline>{kpi(totalGeneral)} €</CifraPrivada>} />
-            </Tarjeta>
+            </Tarjeta></>}
             <Boton onClick={() => exportarCSV()}><Download size={18} aria-hidden />Exportar CSV</Boton>
           </>
         )}

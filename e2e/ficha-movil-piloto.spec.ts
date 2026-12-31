@@ -18,7 +18,7 @@ async function abrir(page: Page, studioId: string, rol = 'PROPIETARIO', shellNue
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo, panelMovil: true })));
   page.on('request', (r) => {
     if (r.method() !== 'GET' && /\/rest\/v1\/(socios|reservas|suscripciones|recibos|notas)/.test(r.url())) escrituras.push(`${r.method()} ${r.url()}`);
   });
@@ -79,13 +79,6 @@ test('estudio piloto: volver y «Más acciones» van en la misma línea', async 
   const cabecera = page.locator('header').filter({ has: page.getByRole('button', { name: 'Atrás' }) });
   await expect(cabecera.getByRole('button', { name: 'Más acciones' })).toBeVisible();
   expect((await cabecera.boundingBox())!.height).toBeLessThanOrEqual(72);
-});
-
-test('otro estudio: la ficha sigue como estaba (el «antes»)', async ({ page }) => {
-  await abrir(page, STUDIO_ID);
-  await expect(page.getByTestId('ficha-movil')).toHaveCount(0);
-  await expect(page.getByTestId('ficha-cliente')).toBeVisible();
-  await fotos(page, 'antes-ficha');
 });
 
 test('estudio piloto sin el marco nuevo (SHELL_NUEVO apagado): la ficha de siempre, entera y con sus acciones', async ({ page }) => {
@@ -151,5 +144,16 @@ for (const c of [
     const hoja = page.getByRole('menu', { name: /María García/ });
     for (const n of c.acciones) await expect(hoja.getByRole('menuitem', { name: n })).toBeVisible();
     for (const n of c.nunca) await expect(hoja.getByRole('menuitem', { name: n })).toHaveCount(0);
+  });
+}
+
+for (const rol of ['PROPIETARIO', 'RECEPCION']) {
+  test(`otro estudio (${rol}): la ficha nueva, sin escribir nada`, async ({ page }) => {
+    const escrituras = await abrir(page, STUDIO_ID, rol);
+    await expect(page.getByTestId('ficha-movil')).toBeVisible();
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible();
+    await page.getByRole('button', { name: 'Más acciones' }).tap();
+    await expect(page.getByRole('menu', { name: /María García/ }).getByRole('menuitem', { name: 'Editar sus datos' })).toBeVisible();
+    expect(escrituras).toEqual([]);
   });
 }

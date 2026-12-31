@@ -27,7 +27,7 @@ const baja = (id: string, estado: string, dias: number) => ({
 async function abrir(page: Page, ruta: string, studioId = 'studio-1', serie?: { id: string; inicio: string; cancelada?: boolean }[]) {
   await montar(page);
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true })));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill(json({ panelNuevo: true, shellNuevo: true, panelMovil: true })));
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
   await page.route('**/rest/v1/studios**', (r) => r.fulfill(json({ ...STUDIO_ROW, id: studioId })));
   await page.route('**/rest/v1/instructores**', (r) => r.fulfill(json(EQUIPO)));
@@ -256,13 +256,13 @@ test('mensajería: la bandeja y el hilo a pantalla completa, a 390 y 320', async
   await expect(hilo).toBeHidden();
 });
 
-test('otro estudio: las mismas pantallas, como estaban (el «antes»)', async ({ page }) => {
+test('otro estudio: el día a día con el panel nuevo, sin escribir nada', async ({ page }) => {
   test.setTimeout(240_000);
-  await abrir(page, 'calendario?completo=1', STUDIO_ID);
-  for (const [nombre, ruta] of [['calendario', 'calendario?completo=1'], ['equipo', 'equipo?completo=1'], ['citas', 'citas'], ['sustituciones', 'sustituciones'], ['mensajeria', 'mensajeria?tab=conversaciones']]) {
+  const escrituras = await abrir(page, 'calendario?completo=1', STUDIO_ID);
+  for (const ruta of ['calendario?completo=1', 'equipo?completo=1', 'citas', 'sustituciones', 'mensajeria?tab=conversaciones']) {
     await ir(page, ruta);
-    await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .pm-redondo')).toHaveCount(0);
-    await fotos(page, `f3-antes-${nombre}`);
+    await expect(page.locator('.panel-app[data-panel-movil]'), ruta).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first(), ruta).toBeVisible({ timeout: 60_000 });
   }
+  expect(escrituras).toEqual([]);
 });

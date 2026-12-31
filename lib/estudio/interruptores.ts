@@ -100,6 +100,12 @@ export const INTERRUPTORES = {
    * árbol de secciones, vista previa real y ajustes a la derecha. Apagado de serie.
    */
   editorWeb: 'EDITOR_PAGINA_RESERVAS',
+  /**
+   * El panel en el teléfono con la forma de la app de Shopify (`app/estilos/panel-movil.css`). Se estrenó en un estudio y
+   * el 30-dic-2026 se abrió a todos. `PANEL_MOVIL=off` devuelve las pantallas de Manager a todos (exige un despliegue).
+   * ⚠️ No va en el «diseño vigente» del navegador: mientras no lo diga el servidor, apagado.
+   */
+  panelMovil: 'PANEL_MOVIL',
 } as const;
 
 export type Interruptor = keyof typeof INTERRUPTORES;
@@ -123,6 +129,7 @@ export const ENCENDIDOS_DE_SERIE: readonly Interruptor[] = [
   'miWebNueva',
   'miWebShopify',
   'inicioAdaptativo',
+  'panelMovil',
 ];
 
 export function interruptoresDe(studioId: string, entorno: Record<string, string | undefined>): Record<Interruptor, boolean> {

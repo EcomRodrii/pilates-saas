@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { authHeader } from '@/lib/api-client';
 import { enTelefono } from '@/lib/gestion/direcciones';
+import { MEDIO_PANEL_MOVIL } from '@/lib/panel/panel-movil';
 import type { Interruptor } from './interruptores';
 
 // Lo que el servidor dice de los interruptores de ESTE estudio, recordado en la
@@ -67,6 +68,14 @@ function guardar(studioId: string, d: Valores | null) {
   avisar();
 }
 
+/**
+ * Una respuesta que no vale (401, 500, JSON roto) es un «no» para casi todo. Pero si el servidor había apagado la forma
+ * del teléfono, no la vuelve a encender un fallo: se deja lo recordado como está, y se preguntará en la siguiente carga.
+ */
+function sinRespuestaValida(studioId: string) {
+  if (leerGuardado(studioId)?.d.panelMovil !== false) guardar(studioId, null);
+}
+
 function preguntar(studioId: string) {
   if (enCurso.has(studioId)) return;
   enCurso.add(studioId);
@@ -78,10 +87,12 @@ function preguntar(studioId: string) {
       } catch {
         return; // Sin red: ni se recuerda ni se borra lo que hubiera.
       }
-      if (!res.ok) { guardar(studioId, null); return; }
+      if (!res.ok) { sinRespuestaValida(studioId); return; }
       // Una respuesta que no se entiende es un «no», no un fallo de red.
       const d = (await res.json().catch(() => null)) as unknown;
-      guardar(studioId, d && typeof d === 'object' && !Array.isArray(d) ? (d as Valores) : null);
+      // Una respuesta que no nombra `panelMovil` es un «no»: así solo queda sin él lo recordado de antes de que existiera.
+      if (d && typeof d === 'object' && !Array.isArray(d)) guardar(studioId, { panelMovil: false, ...(d as Valores) });
+      else sinRespuestaValida(studioId);
     } finally {
       enCurso.delete(studioId);
       respondidos.add(studioId);
@@ -96,11 +107,19 @@ function useSuscripcion(studioId: string | null | undefined) {
   // desuscribiría y volvería a suscribir en cada uno.
   return useCallback((alCambiar: () => void) => {
     oyentes.add(alCambiar);
-    if (studioId) {
+    if (!studioId) return () => { oyentes.delete(alCambiar); };
+    const estrecho = window.matchMedia(MEDIO_PANEL_MOVIL);
+    // Lo recordado de antes de existir `panelMovil` no dice nada de él: se vuelve a preguntar en un teléfono (a cualquier
+    // ancho: Manager lo espera) y en cuanto la pantalla es estrecha, también si se estrecha con la página ya abierta.
+    const preguntarSiFalta = () => {
       const g = leerGuardado(studioId);
-      if (!g || Date.now() - g.t >= VIGENCIA_MS) preguntar(studioId);
-    }
-    return () => { oyentes.delete(alCambiar); };
+      if (g && !('panelMovil' in g.d) && !respondidos.has(studioId) && (estrecho.matches || enTelefono())) preguntar(studioId);
+    };
+    const g = leerGuardado(studioId);
+    if (!g || Date.now() - g.t >= VIGENCIA_MS) preguntar(studioId);
+    else preguntarSiFalta();
+    estrecho.addEventListener('change', preguntarSiFalta);
+    return () => { oyentes.delete(alCambiar); estrecho.removeEventListener('change', preguntarSiFalta); };
   }, [studioId]);
 }
 
@@ -131,6 +150,12 @@ export function useInterruptorConEspera(nombre: Interruptor, studioId: string | 
   const leer = useCallback(() => {
     if (!studioId) return null;
     const g = leerGuardado(studioId);
+    // `panelMovil` cambia la pantalla entera del teléfono: ni la nueva ni la de antes hasta que se sepa. Si la pregunta
+    // termina sin respuesta manda la nueva, que es la vigente; la de antes solo sale con un «no» del servidor.
+    if (nombre === 'panelMovil') {
+      if (typeof g?.d.panelMovil === 'boolean') return g.d.panelMovil;
+      return respondidos.has(studioId) ? true : null;
+    }
     if (g) return valorDe(g, nombre);
     if (enSuTelefono(nombre)) return true;
     return respondidos.has(studioId) ? DISENO_VIGENTE.has(nombre) : null;

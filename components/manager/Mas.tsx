@@ -3,6 +3,7 @@
 // «Más» de Tentare Manager: el menú. Las secciones de esta persona y nada más; para el equipo, también el modo kiosco. El
 // instructor tiene además lo de su trabajo, su sede y su cuenta (el equipo, la sede y la cuenta las tiene en «Hoy»).
 
+import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { useState } from 'react';
 import { CalendarOff, CalendarCheck, Check, CircleHelp, Clock3, Eye, EyeOff, LayoutGrid, LogOut, Settings, type LucideIcon } from 'lucide-react';
 import Link from './enlace';
@@ -19,7 +20,6 @@ import { AJUSTES_MANAGER, hayKiosco, KIOSCO, seccionesDe } from './pestanas';
 import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
 import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
-import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { CONFIGURACION_DEL_TELEFONO } from '@/lib/gestion/direcciones';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
@@ -43,6 +43,7 @@ function Fila({ href, texto, Icono, empuja, actual }: { href: string; texto: str
 
 export function Mas() {
   const { sesion } = useManager();
+  const panelMovil = useInterruptor('panelMovil', sesion.studioId);
   const secciones = seccionesDe(sesion);
   const enApp = useAppManager();
   const ocultas = useCifrasOcultas();
@@ -51,7 +52,7 @@ export function Mas() {
   const [estaba] = useState(() => seccionDeAntes(secciones.map((s) => s.href)));
 
   // El piloto lleva el menú del ordenador entero, con sus iconos: sus pantallas en el teléfono son ya las del panel.
-  const entero = menu && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId);
+  const entero = menu && sesion.capacidades.equipo && panelMovil;
   if (entero) return (
     <Pantalla clase="gm-menu mv-negro">
       <h1 className="sr-only">Más</h1>
@@ -86,7 +87,7 @@ export function Mas() {
       </nav>
       {menu && <MenuDelPanel grupos={gruposDelPanel(sesion, menu, enApp)} />}
       {/* El ojo del panel en el ordenador: aquí, porque ni el teléfono ni la tableta de pie tienen su menú. Si ya están ocultas, siempre. */}
-      {sesion.capacidades.equipo && (ocultas || esPilotoPanelMovil(sesion.studioId)) && (
+      {sesion.capacidades.equipo && (ocultas || panelMovil) && (
         <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>
           {ocultas ? <Eye aria-hidden size={20} /> : <EyeOff aria-hidden size={20} />}<span className="gm-menu-texto">{ocultas ? 'Mostrar cifras' : 'Ocultar cifras'}</span>
         </button>

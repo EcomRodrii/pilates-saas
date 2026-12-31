@@ -17,6 +17,7 @@ import { Baldosa, CabeceraTarjeta, PantallaVacia, Pildoras, TONOS, TarjetaCifra,
 import { cn, formatFechaHora as formatFecha } from '@/lib/utils';
 import { aprobarCobroAutonomo, enviarPruebaAutomatizacion, pedirAutomatizacionesDisponibles, type AlcanceCumpleCliente } from '@/lib/api-client';
 import { resultadoDeCobro } from '@/lib/billing/resultado-cobro';
+import { ASUNTOS_DE_PROPUESTA } from '@/lib/privacidad/oposicion';
 import { registrosDeHoy, saludoDelEstudio } from '@/lib/automatizaciones-hoy';
 import type { AutomationRule, AutomationLog, AccionAutomatica, ResultadoLog } from '@/lib/types';
 import { mensajeSeguro } from '@/lib/errores';
@@ -1181,8 +1182,7 @@ export function PantallaAutomatizaciones() {
   // plan") — las dos son acciones con aprobación humana que, al aprobarse,
   // mandan log.mensajeCliente (nunca log.detalle) como email a la socia.
   const ASUNTO_POR_ACCION: Partial<Record<AutomationLog['accion'], string>> = {
-    OFRECER_DESCUENTO: 'Te guardamos un hueco 💛',
-    PROPONER_PLAN: 'Una idea para tu plan 💡',
+    ...ASUNTOS_DE_PROPUESTA,
   };
 
   async function handleAprobarYEnviar(log: AutomationLog) {

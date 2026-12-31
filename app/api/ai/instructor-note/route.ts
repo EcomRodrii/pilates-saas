@@ -1,3 +1,4 @@
+import { bloqueoIaDelEstudio } from '@/lib/ai/bloqueo-ia-estudio';
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const bloqueoIA = await bloqueoPorFeature(sesion.studioId, 'ia');
   if (bloqueoIA) return bloqueoIA;
+  const iaApagada = await bloqueoIaDelEstudio(sesion.studioId);
+  if (iaApagada) return iaApagada;
   // Datos de salud: no salen hacia la IA mientras no haya acuerdo con el proveedor.
   const bloqueoSalud = bloqueoIaDatosDeSalud();
   if (bloqueoSalud) return bloqueoSalud;

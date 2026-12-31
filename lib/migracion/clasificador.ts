@@ -126,6 +126,8 @@ export interface ContextoEstudio {
   instructores: string[];
   salas: string[];
   servicios: string[];
+  /** El estudio no envía nada a la IA: lo que no se reconoce de serie se queda sin clasificar. */
+  sinIA?: boolean;
   /**
    * Quien importa puede dar de alta instructoras (propietaria o gerencia): el
    * horario las crea al importar. Sin permiso (recepción) las clases entran sin
