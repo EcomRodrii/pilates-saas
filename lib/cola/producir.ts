@@ -36,3 +36,23 @@ export async function encolarYDespertar(
     Sentry.captureException(e, { tags: { area: 'cola', tipo } });
   }
 }
+
+/**
+ * Los que un reparto memorizado traía y ya van por la cola: se guardan en un paso propio, porque los pasos de encolado
+ * de esa ejecución pueden estar memorizados sin ellos.
+ */
+export async function encolarTardios(
+  step: { run: (id: string, fn: () => Promise<null>) => Promise<unknown>; sendEvent: (id: string, eventos: ReturnType<typeof ticks>) => Promise<unknown> },
+  encolar: () => Promise<unknown>,
+): Promise<void> {
+  await step.run('encolar-tardios', async () => {
+    try {
+      await encolar();
+      return null;
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'cola' } });
+      throw new Error('cola_no_disponible');
+    }
+  });
+  await step.sendEvent('despertar-cola-tardios', ticks(1));
+}

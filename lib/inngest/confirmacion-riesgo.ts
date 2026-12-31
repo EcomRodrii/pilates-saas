@@ -15,7 +15,7 @@
 //    sí pensaba venir — antes de rendirse, se vuelve a avisar (mismo principio
 //    que el motor de escalado de sustituciones).
 import { hoyEnEstudio } from '@/lib/utils';
-import { retirado } from '@/lib/cola/producir';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import { limpiarTexto } from '@/lib/sentry-scrub';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -170,7 +170,10 @@ export const confirmacionRiesgoAskDispatcher = inngest.createFunction(
       const dia = hoyEnEstudio(new Date(r.nowISO));
       return { nowISO: r.nowISO, studios: r.studios.filter(s => !estaProtegido(s.id, dia)) };
     });
-    await enviarFanOutEnLotes(step, 'fan-out-confirmacion-ask', EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    const hoy = hoyEnEstudio(new Date());
+    await enviarFanOutEnLotes(step, 'fan-out-confirmacion-ask', EVENTS.CONFIRMACION_RIESGO_ASK_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), s => !estaProtegido(s.id, hoy));
+    const tardios = studios.filter(s => estaProtegido(s.id, hoy) && !estaRetenido(s.id));
+    if (tardios.length) await encolarTardios(step, () => encolar(COLA_CONFIRMACION_ASK, tardios, new Date().toISOString()));
     return { estudios: studios.length, ejecutadoEn: nowISO };
   },
 );

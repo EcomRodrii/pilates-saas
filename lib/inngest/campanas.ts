@@ -120,7 +120,7 @@ export const procesarEnvioCampana = inngest.createFunction(
         await encolarYDespertar(getSupabaseAdmin(), COLA_CAMPANAS, [{ clave: campanaId, carga: { campanaId, studioId } }]);
         return null;
       });
-      return { campanaId, traspasada: 1 };
+      return { traspasada: 1 };
     }
     // Determinismo entre reintentos (mismo patrón que automatizacionesDispatcher):
     // usada por resolverDestinatariasCampana (BONO_CADUCA_PRONTO/CUMPLE_ESTE_MES),

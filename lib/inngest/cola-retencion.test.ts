@@ -12,6 +12,7 @@ delete process.env.RESEND_API_KEY;
 const peticiones: { metodo: string; ruta: string; cuerpo: string }[] = [];
 let fallaRpc = false;
 let recomendacion: (() => Response) | null = null;
+let estudiosEnBase: string[] = [];
 globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) => {
   const req = new Request(entrada as never, init);
   const url = new URL(req.url);
@@ -20,10 +21,11 @@ globalThis.fetch = (async (entrada: string | URL | Request, init?: RequestInit) 
   peticiones.push(p);
   if (recomendacion && p.ruta === 'recomendaciones') return recomendacion();
   if (fallaRpc && p.ruta.startsWith('rpc/')) return Response.json({ message: 'base caída' }, { status: 500 });
+  if (p.ruta === 'studios' && estudiosEnBase.length) return Response.json(estudiosEnBase.map(id => ({ id })));
   return Response.json(p.ruta.startsWith('rpc/') ? true : []);
 }) as typeof fetch;
 
-const { inngest } = await import('./client.ts');
+const { inngest, enviarFanOutEnLotes } = await import('./client.ts');
 const enviados: unknown[] = [];
 (inngest as unknown as { send: (e: unknown) => Promise<unknown> }).send = async e => { enviados.push(e); return { ids: [] }; };
 
@@ -32,11 +34,11 @@ const { porCola } = await import('../cola/producir.ts');
 const { retenida } = await import('./cola-tick.ts');
 const { emitirSustitucionContactada, escalarSustitucion } = await import('./sustituciones.ts');
 const { procesarEnvioCampana } = await import('./campanas.ts');
-const { procesarDunningEstudio } = await import('./dunning.ts');
-const { procesarEstudioAutomatizaciones } = await import('./automatizaciones.ts');
-const { procesarValoracionesEstudio } = await import('./valoraciones.ts');
-const { procesarConfirmacionAskEstudio, confirmacionRiesgoCorteDispatcher } = await import('./confirmacion-riesgo.ts');
-const { medirOutcomeFn } = await import('./decision.ts');
+const { dunningDispatcher, procesarDunningEstudio } = await import('./dunning.ts');
+const { automatizacionesDispatcher, procesarEstudioAutomatizaciones } = await import('./automatizaciones.ts');
+const { valoracionesDispatcher, procesarValoracionesEstudio } = await import('./valoraciones.ts');
+const { confirmacionRiesgoAskDispatcher, procesarConfirmacionAskEstudio, confirmacionRiesgoCorteDispatcher } = await import('./confirmacion-riesgo.ts');
+const { decisionDispatcher, medirOutcomeFn } = await import('./decision.ts');
 const { hoyEnEstudio } = await import('../utils.ts');
 
 type Fn = { fn: (c: unknown) => Promise<unknown> };
@@ -44,7 +46,7 @@ const fn = (f: unknown) => (f as Fn).fn;
 const dia = hoyEnEstudio(new Date());
 const limpiar = () => {
   for (const v of ['COLA_PROTEGIDOS', 'COLA_RETENIDOS', 'COLA_CAMPANAS', 'COLA_SUSTITUCIONES', 'CAMPANAS_PAUSADAS_ESTUDIOS']) delete process.env[v];
-  peticiones.length = 0; enviados.length = 0; fallaRpc = false;
+  peticiones.length = 0; enviados.length = 0; fallaRpc = false; estudiosEnBase = [];
 };
 const step = () => ({ run: async (_id: string, f: () => Promise<unknown>) => f(), sleep: async () => {}, sendEvent: async () => {} });
 const rpcs = (nombre: string) => peticiones.filter(p => p.ruta === `rpc/${nombre}`).map(p => JSON.parse(p.cuerpo) as Record<string, unknown>);
@@ -187,3 +189,71 @@ test('retenida: se devuelve sin gastar intento y sin ejecutar; al liberar se eje
   await drenar(almacenLibre, manejadores, { retener: retenida });
   assert.equal(ejecutadas, 1);
 });
+
+// Replay: el paso de la lista se calculó ANTES de proteger al estudio e Inngest devuelve lo guardado.
+async function replay(funcion: unknown, memo: Record<string, unknown>) {
+  const salen: { id: string; name: string; data: Record<string, unknown> }[] = [];
+  const pasos: string[] = [];
+  const resultado = await fn(funcion)({
+    event: { data: {} },
+    step: {
+      run: async (id: string, f: () => Promise<unknown>) => { pasos.push(id); return id in memo ? memo[id] : f(); },
+      sleep: async () => {},
+      sendEvent: async (id: string, eventos: unknown) => {
+        for (const e of [eventos].flat() as { name: string; data: Record<string, unknown> }[]) salen.push({ id, ...e });
+      },
+    },
+  });
+  return { resultado, pasos, salen };
+}
+
+const ANTES = '2000-01-01T06:00:00.000Z';
+const lista = (clave: 'studios' | 'estudios') => ({ nowISO: ANTES, [clave]: [{ id: 'est-1' }, { id: 'est-2' }], enCola: 0 });
+const repartos = [
+  ['valoraciones', valoracionesDispatcher, { 'list-studios-con-hora': lista('studios'), 'reintentar-purgas-supresion': 0 }, true],
+  ['confirmación', confirmacionRiesgoAskDispatcher, { 'list-studios-con-hora': lista('studios') }, true],
+  ['impagos', dunningDispatcher, { 'list-studios-con-hora': lista('studios') }, true],
+  ['automatizaciones', automatizacionesDispatcher, { 'list-studios-con-hora': lista('studios') }, false],
+  ['sugerencias', decisionDispatcher, { 'list-estudios-con-hora': lista('estudios') }, true],
+] as const;
+
+for (const [nombre, funcion, memo, guarda] of repartos) {
+  test(`replay de ${nombre}: la lista guardada de antes no saca al protegido por Inngest y queda en la cola`, async () => {
+    limpiar();
+    process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+    estudiosEnBase = ['est-1'];
+    const { pasos, salen } = await replay(funcion, memo);
+    const repartidos = salen.filter(e => e.data.studioId !== undefined);
+    assert.deepEqual(repartidos.map(e => e.data.studioId), ['est-2']);
+    assert.ok(!JSON.stringify(salen).includes('est-1'));
+    assert.ok(pasos.includes('encolar-tardios'));
+    const guardadas = [...rpcs('cola_encolar'), ...rpcs('cola_encolar_dia')];
+    if (guarda) assert.ok(guardadas.some(g => JSON.stringify(g).includes('est-1')), 'no se pierde');
+  });
+}
+
+test('replay: invitaciones guardadas de un protegido no se reavisan por Inngest', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const { salen } = await replay(decisionDispatcher, {
+    'list-estudios-con-hora': { nowISO: ANTES, estudios: [], enCola: 0 },
+    'invitaciones-por-cerrar': [{ id: 'rec-1', studioId: 'est-1' }, { id: 'rec-2', studioId: 'est-2' }],
+  });
+  const json = JSON.stringify(salen);
+  assert.ok(json.includes('rec-2') && !json.includes('rec-1'));
+});
+
+test('el filtro de un reparto no mueve a nadie de lote', async () => {
+  const lotes: [string, unknown[]][] = [];
+  const items = Array.from({ length: 501 }, (_, i) => i);
+  await enviarFanOutEnLotes({ sendEvent: async (id, e) => { lotes.push([id, e.map(x => x.data.n)]); } }, 'f', 'x', items, n => ({ n }), n => n !== 0);
+  assert.deepEqual(lotes.map(([id, v]) => [id, v.length]), [['f-0', 499], ['f-1', 1]]);
+});
+
+test('traspasar una campaña de un protegido no devuelve su id a Inngest', async () => {
+  limpiar();
+  process.env.COLA_PROTEGIDOS = `est-1@${dia}`;
+  const r = await fn(procesarEnvioCampana)({ event: { data: { campanaId: 'camp-1', studioId: 'est-1' } }, step: step() });
+  assert.deepEqual(r, { traspasada: 1 });
+});
+

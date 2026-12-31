@@ -4,7 +4,7 @@
 // se fija con compare-and-set ANTES de enviar, así una clase solo dispara una vez
 // aunque el barrido se solape o reintente.
 import { hoyEnEstudio } from '@/lib/utils';
-import { retirado } from '@/lib/cola/producir';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -131,7 +131,10 @@ export const valoracionesDispatcher = inngest.createFunction(
       return { nowISO, studios: (await estudiosConValoracionesPendientes(admin, nowISO)).filter(s => !estaProtegido(s.id, dia)) };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    const hoy = hoyEnEstudio(new Date());
+    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), s => !estaProtegido(s.id, hoy));
+    const tardios = studios.filter(s => estaProtegido(s.id, hoy) && !estaRetenido(s.id));
+    if (tardios.length) await encolarTardios(step, () => encolarValoraciones(getSupabaseAdmin(), tardios, new Date().toISOString()));
     const purgas = await reintentarPurgas(step);
     return { estudios: studios.length, ejecutadoEn: nowISO, purgas };
   },

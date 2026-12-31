@@ -16,9 +16,13 @@ export async function enviarFanOutEnLotes<T>(
   name: string,
   items: T[],
   aEvento: (item: T) => Record<string, unknown>,
+  // `items` suele salir de un step memorizado: lo que no deba salir hoy se quita aquí, DESPUÉS de cortar en lotes, para
+  // que un replay no mueva a nadie a un lote que ya se envió.
+  sigue: (item: T) => boolean = () => true,
 ): Promise<void> {
   for (let i = 0; i < items.length; i += TAMANO_LOTE_FAN_OUT) {
-    const lote = items.slice(i, i + TAMANO_LOTE_FAN_OUT);
+    const lote = items.slice(i, i + TAMANO_LOTE_FAN_OUT).filter(sigue);
+    if (!lote.length) continue;
     await step.sendEvent(`${idBase}-${i / TAMANO_LOTE_FAN_OUT}`, lote.map(item => ({ name, data: aEvento(item) })));
   }
 }

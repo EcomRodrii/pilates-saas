@@ -6,7 +6,7 @@
 // progresión del ciclo (contar intento, reprogramar o marcar FALLIDO, notificar)
 // se delegan en cobrarReciboOffSession + registrarFalloCobro, que también usa el
 // webhook para las devoluciones SEPA — así tarjeta y SEPA siguen el mismo flujo.
-import { retirado } from '@/lib/cola/producir';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
@@ -107,7 +107,9 @@ export const dunningDispatcher = inngest.createFunction(
       return { nowISO, studios, enCola: todos.length - studios.length };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-dunning', EVENTS.DUNNING_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    const hoy = hoyEnEstudio(new Date());
+    const porInngest = (s: { id: string }) => !vaPorCola(modoColaImpagos(), s.id, hoy);
+    await enviarFanOutEnLotes(step, 'fan-out-dunning', EVENTS.DUNNING_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), porInngest);
 
     // Después del fan-out: si la cola falla, los demás estudios ya están en marcha.
     if (enCola) {
@@ -128,6 +130,8 @@ export const dunningDispatcher = inngest.createFunction(
       const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
       if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
     }
+
+    if (!studios.every(porInngest)) await encolarTardios(step, () => encolarImpagosDelDia(new Date().toISOString()));
 
     return { estudios: studios.length + (enCola ?? 0), ejecutadoEn: nowISO };
   },

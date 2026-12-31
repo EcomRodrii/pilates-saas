@@ -4,7 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio } from '@/lib/utils';
 import { hayProtegidos, modoColaSugerencias, vaPorCola, ticks, type Manejador } from '@/lib/cola/cola';
-import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, encolarYDespertar, porCola, retirado } from '@/lib/cola/producir';
+import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, encolarTardios, encolarYDespertar, porCola, retirado } from '@/lib/cola/producir';
 import { almacenSupabase, encolarDia } from '@/lib/cola/supabase';
 import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
@@ -208,19 +208,22 @@ export const decisionDispatcher = inngest.createFunction(
       return { nowISO, estudios, enCola: todos.length - estudios.length };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }));
+    const porInngest = (studioId: string) => !porCola(modoColaSugerencias(), studioId);
+    await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }), e => porInngest(e.id));
 
     // Llenar clases: una invitación creada cuyo aviso al ejecutor no llegó a salir se
     // quedaría APROBADA para siempre. El ejecutor vuelve a comprobarlo todo, y si la
     // clase ya ha pasado la cierra sin enviar nada. Solo ids.
-    const sinCerrar = await step.run('invitaciones-sin-cerrar', async () => {
+    // Id nuevo: devuelve también el estudio, para poder filtrar fuera del paso.
+    const sinCerrar = await step.run('invitaciones-por-cerrar', async () => {
       const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id, studio_id')
         .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
         .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
       if (error) throw new Error('No se han podido leer las invitaciones sin cerrar');
-      return (data ?? []).filter(r => !porCola(modoColaSugerencias(), r.studio_id as string)).map(r => r.id as string);
+      return (data ?? []).map(r => ({ id: r.id as string, studioId: r.studio_id as string })).filter(r => porInngest(r.studioId));
     });
-    if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
+    const reavisar = sinCerrar.filter(r => porInngest(r.studioId)).map(r => r.id);
+    if (reavisar.length > 0) await step.sendEvent('reavisar-invitaciones', reavisar.map(eventoInvitacion));
 
     // Después de lo de Inngest: si la cola falla, los demás estudios ya están en marcha.
     if (modoColaSugerencias() !== 'off' || hayProtegidos()) {
@@ -242,6 +245,14 @@ export const decisionDispatcher = inngest.createFunction(
         }
       });
       if (tareas > 0) await step.sendEvent('despertar-cola', ticks(1));
+    }
+
+    const tardios = estudios.map(e => e.id).filter(id => !porInngest(id));
+    if (tardios.length || reavisar.length < sinCerrar.length) {
+      await encolarTardios(step, async () => {
+        await encolarSugerenciasDelDia(tardios, new Date().toISOString());
+        await encolarPendientesDeSugerencias();
+      });
     }
 
     return { estudios: estudios.length + (enCola ?? 0), ejecutadoEn: nowISO };

@@ -22,6 +22,11 @@ de Inngest **no cambia** y sigue como estaba.
   revisarlas al proteger.
 - Un estudio retenido no tiene barrido diario nuevo de valoraciones ni de confirmación de reservas.
 
+**Replay.** Inngest devuelve la lista que un reparto guardó antes de proteger al estudio. Por eso los repartos vuelven a
+filtrar fuera del paso, después de cortar en lotes, y guardan lo descartado en el paso `encolar-tardios`. No cubre los
+eventos que ya se habían enviado (esas ejecuciones se traspasan o retiran al arrancar) ni renovaciones, penalizaciones,
+conciliadores, review-boost y cierre de gestoría.
+
 ## Reparto
 
 | | Quién |

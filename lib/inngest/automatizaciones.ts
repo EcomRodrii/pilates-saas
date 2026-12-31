@@ -1,5 +1,5 @@
 import { minimizarSocios } from '@/lib/socios/minimizar-socio';
-import { retirado } from '@/lib/cola/producir';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -594,11 +594,15 @@ export const automatizacionesDispatcher = inngest.createFunction(
       return { nowISO, studios: fuera.filter(s => !conTarea.has(s.id)) };
     });
 
+    const hoy = hoyEnEstudio(new Date());
+    const porInngest = (s: { id: string }) => !vaPorCola(modo, s.id, hoy);
     await enviarFanOutEnLotes(
       step, 'fan-out-estudios', EVENTS.AUTOMATIZACIONES_ESTUDIO, studios,
       (s: { id: string; nombre: string; color_primario: string | null; logo_url: string | null }) =>
         ({ studioId: s.id, studioNombre: s.nombre, studioColor: s.color_primario, studioLogo: s.logo_url, nowISO, dry: false }),
+      porInngest,
     );
+    if (!studios.every(porInngest)) await encolarTardios(step, () => encolarAutomatizacionesDelDia(new Date()));
 
     if (modo === 'off' && !hayProtegidos()) return { estudios: studios.length, ejecutadoEn: nowISO };
     // Los de la cola, en su paso y DESPUÉS del reparto: si la cola falla, los demás ya salieron.
