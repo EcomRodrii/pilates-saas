@@ -865,3 +865,14 @@ html:has(.mv-tirar), html:has(.mv-tirar) body { overscroll-behavior-y: none; }
 .mv-huesos span { height: 68px; border-radius: 20px; background: color-mix(in srgb, var(--mv-tinta) 6%, transparent); animation: mv-late 1.1s ease-in-out infinite alternate; }
 @keyframes mv-late { to { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .mv-pagos-inicio, [data-pagos-movil] > .mv-pantalla, .mv-huesos span { animation: none; } }
+
+/* Configuración en el teléfono: el apartado entra desde la derecha y la lista vuelve desde la izquierda, sin partir nunca
+   de la pantalla vacía. `backwards`: al acabar no queda nada puesto, para que lo `fixed` de dentro siga en la ventana. */
+.mv-config section.tab-content-in { animation: mv-apartado-entra 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+.mv-config [data-config-inicio] { animation: mv-apartado-vuelve 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+@keyframes mv-apartado-entra { from { opacity: 0.4; translate: 1.75rem 0; } }
+@keyframes mv-apartado-vuelve { from { opacity: 0.4; translate: -1rem 0; } }
+/* El esqueleto solo asoma si de verdad hay que esperar. */
+.mv-config [aria-label='Cargando…'] { animation: mv-apartado-espera 160ms 180ms ease-out backwards; }
+@keyframes mv-apartado-espera { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mv-config section.tab-content-in, .mv-config [data-config-inicio] { animation: none; } }
