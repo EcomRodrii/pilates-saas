@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -112,6 +113,10 @@ export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => null) as { id?: unknown } | null;
   const id = typeof body?.id === 'string' ? body.id : '';
   if (!id) return NextResponse.json({ error: 'Falta el mandato' }, { status: 400 });
+  // Un mandato bloqueado no se toca desde la gestión ordinaria.
+  if (!await conservacionPermite(g.admin, g.sesion.studioId, 'mandatos_sepa', id, g.sesion.rol)) {
+    return NextResponse.json({ error: 'No encontramos ese mandato en tu estudio.' }, { status: 404 });
+  }
   const { data, error } = await g.admin.from('mandatos_sepa').update({ estado: 'CANCELADO' })
     .eq('id', id).eq('studio_id', g.sesion.studioId).select('id');
   if (error) return errorInterno('cobros/mandatos-sepa:PATCH', error, 'No se ha podido cancelar el mandato.');

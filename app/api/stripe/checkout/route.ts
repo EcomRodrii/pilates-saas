@@ -1,4 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
+import { crearConRegistro } from '@/lib/billing/compra-invitada';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -1356,10 +1357,12 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         // vuelto a reservar necesita otra sesión, no la caducada.
         ? (plaza ? claveStripe(clavePlan, plaza.intento) : clavePlan)
         : null;
-    const crearSesion = (clave: string | null) => stripe.checkout.sessions.create(parametrosSesion, {
-      stripeAccount: studio.stripe_account_id,
+    // Plan sin ficha: cada creación deja su rastro antes (lib/billing/compra-invitada).
+    const invitada = !socioId && !body.reciboId && body.planId ? { studioId: body.studioId!, email: socioEmail ?? null } : null;
+    const crearSesion = (clave: string | null) => crearConRegistro(admin, invitada, () => stripe.checkout.sessions.create(parametrosSesion, {
+      stripeAccount: studio.stripe_account_id!,
       ...(clave ? { idempotencyKey: clave } : {}),
-    });
+    }));
     // Las sesiones de ESTA compra (clase, plan y persona) en la cuenta del estudio.
     const enCuenta = { stripeAccount: studio.stripe_account_id! };
     const compra = body.sesionId && body.planId

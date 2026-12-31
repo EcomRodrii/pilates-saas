@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { filtrarConservacion } from "@/lib/socios/conservacion-acceso";
 import {
   contextoPayments,
   clientePayments,
@@ -112,7 +113,7 @@ export async function GET(req: NextRequest) {
         { expand: ["latest_charge.balance_transaction"] },
         { stripeAccount: cuenta },
       );
-      const { data: r, error: e } = await admin
+      const { data: recibo, error: e } = await admin
         .from("recibos")
         .select(
           "id,studio_id,socio_id,concepto,importe,estado,fecha_cobro,stripe_payment_intent_id,importe_devuelto",
@@ -121,6 +122,8 @@ export async function GET(req: NextRequest) {
         .eq("stripe_payment_intent_id", pi.id)
         .maybeSingle();
       if (e) throw new Error("No se pudo leer el recibo");
+      // Documento fiscal retenido: solo para sus roles (apagado, no filtra).
+      const [r = null] = recibo ? await filtrarConservacion(admin, sesion.studioId, "recibos", [recibo], sesion.rol) : [];
       let cliente = "Cliente sin vincular";
       if (r?.socio_id) {
         const { data: s } = await admin

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hoyEnEstudio } from '@/lib/utils';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { serializeCsv } from '@/lib/csv';
 import { catalogo } from '@/lib/migracion/catalogo';
@@ -125,14 +126,14 @@ export async function GET(req: NextRequest) {
 
   if (tabla === 'recibos') {
     const [{ data: recibos, error: eRec }, { data: socios, error: eS }] = await Promise.all([
-      catalogo<{ socio_id: string | null; concepto: string; importe: number; estado: string; fecha_vencimiento: string; fecha_cobro: string | null }>(
-        (d, h) => admin.from('recibos').select('socio_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro').eq('studio_id', studioId).range(d, h)),
+      catalogo<{ id: string; socio_id: string | null; concepto: string; importe: number; estado: string; fecha_vencimiento: string; fecha_cobro: string | null }>(
+        (d, h) => admin.from('recibos').select('id, socio_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro').eq('studio_id', studioId).range(d, h)),
       catalogo<{ id: string; email: string }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', studioId).range(d, h)),
     ]);
     if (eRec || eS) return NextResponse.json({ error: 'No se pudo leer recibos' }, { status: 500 });
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
     return csvResponse('recibos.csv', ['Email del cliente', 'Concepto', 'Importe', 'Estado', 'Fecha de vencimiento', 'Fecha de cobro'],
-      (recibos ?? []).map(r => [
+      (await filtrarConservacion(admin, studioId, 'recibos', recibos ?? [], sesion.rol)).map(r => [
         r.socio_id ? emailPorSocio.get(r.socio_id) ?? '' : '',
         r.concepto, r.importe.toFixed(2), r.estado, r.fecha_vencimiento, r.fecha_cobro ?? '',
       ]));
@@ -202,14 +203,19 @@ async function exportarSaludYNotas(
     csv = tablaNotasInternas({ socias, notas });
   } else {
     const [salud, contrato, marketing] = await Promise.all([
-      todas<Parameters<typeof tablaConsentimientos>[0]['salud'][number]>(admin, 'consentimientos_salud_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['salud'][number] & { id: string }>(admin, 'consentimientos_salud_eventos',
         'id, socio_id, tipo, en, origen, texto', studioId),
-      todas<Parameters<typeof tablaConsentimientos>[0]['contrato'][number]>(admin, 'aceptaciones_contrato_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['contrato'][number] & { id: string }>(admin, 'aceptaciones_contrato_eventos',
         'id, socio_id, en, origen, texto_hash', studioId),
-      todas<Parameters<typeof tablaConsentimientos>[0]['marketing'][number]>(admin, 'consentimientos_marketing_eventos',
+      todas<Parameters<typeof tablaConsentimientos>[0]['marketing'][number] & { id: string }>(admin, 'consentimientos_marketing_eventos',
         'id, socio_id, accion, en, origen, texto', studioId),
     ]);
-    csv = tablaConsentimientos({ socias, salud, contrato, marketing });
+    csv = tablaConsentimientos({
+      socias,
+      salud: await filtrarConservacion(admin, studioId, 'consentimientos_salud_eventos', salud, sesion.rol),
+      contrato: await filtrarConservacion(admin, studioId, 'aceptaciones_contrato_eventos', contrato, sesion.rol),
+      marketing: await filtrarConservacion(admin, studioId, 'consentimientos_marketing_eventos', marketing, sesion.rol),
+    });
   }
 
   // Datos de salud fuera del panel: una lectura de la ficha por cada clienta
