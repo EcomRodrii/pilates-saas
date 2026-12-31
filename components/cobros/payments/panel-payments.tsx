@@ -168,8 +168,9 @@ function FilaDato({
 }) {
   return (
     <div className="flex flex-wrap justify-between gap-2 border-b border-border py-3 last:border-0">
-      <dt className="text-muted-foreground">{titulo}</dt>
-      <dd className="font-medium tabular-nums">{children}</dd>
+      {/* La etiqueta cede y se parte; el dato se queda a su derecha. */}
+      <dt className="flex-[1_1_8rem] text-muted-foreground">{titulo}</dt>
+      <dd className="ml-auto text-right font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
