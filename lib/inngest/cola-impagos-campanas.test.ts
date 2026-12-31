@@ -101,3 +101,22 @@ test('campañas por la cola: mismo cuerpo, y al morir una de email vuelve a borr
   assert.equal(cambio?.ruta, 'campanas');
   assert.ok(cambio?.cuerpo.includes('BORRADOR'));
 });
+
+test('fuera de su franja, el despertador no toca automatizaciones ni impagos', async () => {
+  const { colaTick } = await import('./cola-tick.ts');
+  const tipos = async (franja: string) => {
+    process.env.COLA_FRANJA_UTC = franja;
+    peticiones.length = 0;
+    responder = () => [];
+    await (colaTick as unknown as { fn: (c: unknown) => Promise<unknown> }).fn({
+      step: { run: (_id: string, fn: () => Promise<unknown>) => fn(), async sleep() {}, async sendEvent() {} },
+    });
+    delete process.env.COLA_FRANJA_UTC;
+    return peticiones.filter(p => p.ruta === 'rpc/cola_reclamar').map(p => (JSON.parse(p.cuerpo) as { p_tipo: string }).p_tipo);
+  };
+  const deNoche = await tipos('0-0');
+  assert.ok(deNoche.includes('campanas-enviar'));
+  assert.ok(!deNoche.includes('automatizaciones-estudio') && !deNoche.includes('impagos-estudio'));
+  const deDia = await tipos('0-24');
+  assert.ok(deDia.includes('automatizaciones-estudio') && deDia.includes('impagos-estudio'));
+});

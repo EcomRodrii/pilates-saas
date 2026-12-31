@@ -3,7 +3,7 @@
 // guarda mensaje y pila de lo que se lanza.
 import * as Sentry from '@sentry/nextjs';
 import { inngest } from '@/lib/inngest/client';
-import { drenar, EVENTO_TICK, type ResumenDrenado } from '@/lib/cola/cola';
+import { drenar, EVENTO_TICK, type Manejador, type ResumenDrenado } from '@/lib/cola/cola';
 import { almacenSupabase } from '@/lib/cola/supabase';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { COLA_VALORACIONES_ESTUDIO, manejadorValoraciones } from '@/lib/inngest/valoraciones';
@@ -12,11 +12,21 @@ import { COLA_AUTOMATIZACIONES, manejadorAutomatizaciones } from '@/lib/inngest/
 import { COLA_IMPAGOS, manejadorImpagos } from '@/lib/inngest/dunning';
 import { COLA_CAMPANAS, manejadorCampanas } from '@/lib/inngest/campanas';
 
+/**
+ * Lo que escribe o cobra a alumnas por su cuenta solo se ejecuta de día: de noche el despertador de campañas no debe
+ * retomar una tarea que quedó a medias. `COLA_FRANJA_UTC` es `desde-hasta` en horas UTC (hasta, sin incluir).
+ */
+function deDia(ahora = new Date()): boolean {
+  const [desde, hasta] = (process.env.COLA_FRANJA_UTC ?? '7-19').split('-').map(Number);
+  return ahora.getUTCHours() >= desde && ahora.getUTCHours() < hasta;
+}
+
 async function drenarSinFiltrar(): Promise<ResumenDrenado> {
   try {
     const admin = getSupabaseAdmin();
     if (!admin) throw new Error('Service role no configurada');
-    return await drenar(almacenSupabase(admin), { [COLA_AUTOMATIZACIONES]: manejadorAutomatizaciones, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones, [COLA_IMPAGOS]: manejadorImpagos, [COLA_CAMPANAS]: manejadorCampanas }, {
+    const conHorario: Record<string, Manejador> = deDia() ? { [COLA_AUTOMATIZACIONES]: manejadorAutomatizaciones, [COLA_IMPAGOS]: manejadorImpagos } : {};
+    return await drenar(almacenSupabase(admin), { ...conHorario, ...manejadoresConfirmacion, [COLA_VALORACIONES_ESTUDIO]: manejadorValoraciones, [COLA_CAMPANAS]: manejadorCampanas }, {
       alFallar: (error, t, codigo) => {
         Sentry.captureException(error, { tags: { area: 'cola', tipo: t.tipo, codigo }, extra: { trabajoId: t.id } });
       },

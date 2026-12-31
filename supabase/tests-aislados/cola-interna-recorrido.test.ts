@@ -32,6 +32,7 @@ Object.assign(process.env, {
   RESEND_API_KEY: 're_ficticia', OAUTH_STATE_SECRET: 'secreto-de-test', SUSTITUCION_TOKEN_SECRET: 'secreto-de-test',
 });
 
+process.env.COLA_FRANJA_UTC = '0-24'; // la prueba corre a cualquier hora
 const hoy = hoyEnEstudio(new Date());
 const marca = `rec${process.pid}${Date.now()}`;
 const FUNCIONES = ['cola_encolar', 'cola_encolar_dia', 'cola_reclamar', 'cola_guardar_paso', 'cola_completar', 'cola_soltar',

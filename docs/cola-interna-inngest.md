@@ -184,7 +184,10 @@ que en Inngest; la cola solo cambia quién guarda cada paso.
 - **Impagos:** una tarea por estudio y día. Antes de cada cobro se comprueba que el recibo siga vencido: un paso
   cuyo resultado se perdió (supresión de una ficha, plazo vencido) no se vuelve a intentar cobrar.
 - **Campañas:** una tarea por campaña. La reserva de `campana_envios` impide repetir un envío.
-- Ninguno tiene cron propio: los despierta `cola-automatizaciones` (07–18 UTC), que debe estar aplicado.
+- Impagos lo despierta `cola-automatizaciones` (07–18 UTC). Campañas tiene además su propio despertador de 24 h
+  (`cola-campanas-cron.sql`).
+- Automatizaciones e impagos solo se ejecutan de 07:00 a 19:00 UTC (`COLA_FRANJA_UTC`), despierte quien despierte.
+  Confirmación y valoraciones no tienen franja.
 - El reparto por estudio decide al encolar. Lo que ya está en Inngest termina allí.
 - `cola_sin` limpia también `socioId`: sin eso, una supresión no alcanza las lecturas de impagos.
 - `COLA_ESTUDIOS` es común: con varios interruptores en `on`, añadir un estudio mueve todos esos flujos a la vez.
