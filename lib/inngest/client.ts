@@ -1,5 +1,6 @@
 import { Inngest } from 'inngest';
 import { encryptionMiddleware } from '@inngest/middleware-encryption';
+import { SanearErroresMiddleware } from './sanear-errores.ts';
 
 // Auditoría CTO: los dispatchers cron (fan-out por estudio) mandaban TODOS los
 // eventos en una sola llamada a step.sendEvent. Con pocos estudios no se nota,
@@ -51,7 +52,11 @@ export function middlewareCifradoInngest(env: NodeJS.ProcessEnv = process.env) {
   ];
 }
 
-export const inngest = new Inngest({ id: 'pilates-saas', middleware: middlewareCifradoInngest() });
+// El saneado va siempre, con o sin clave: el cifrado no cubre los errores.
+export const inngest = new Inngest({
+  id: 'pilates-saas',
+  middleware: [SanearErroresMiddleware, ...middlewareCifradoInngest()],
+});
 
 // Nombres de eventos, centralizados para no escribir strings sueltos.
 export const EVENTS = {
