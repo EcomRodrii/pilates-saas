@@ -21,7 +21,7 @@ import { EMPUJE, FUNDIDO, seccionDeAntes } from './recorrido';
 import { useSedes } from './use-sedes';
 import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
 import { CONFIGURACION_DEL_TELEFONO } from '@/lib/gestion/direcciones';
-import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
+import { ETIQUETA_ROL, puedeVer } from '@/lib/permisos-reglas';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 

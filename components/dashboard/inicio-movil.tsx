@@ -95,7 +95,7 @@ function Cima() {
   const { rol } = usePermisos();
   const ocultas = useCifrasOcultas();
   const router = useRouter();
-  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | null>(null);
+  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | 'ayuda' | null>(null);
   const [sedes, setSedes] = useState<SedeSeleccionable[]>([]);
   const [cambiando, setCambiando] = useState(false);
   const [sinLeer, setSinLeer] = useState(0);
