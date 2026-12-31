@@ -25,6 +25,7 @@ import {
   salidaDeCadenaLarga, cerrarOtrasDelIntento, hayEnlaceConOtroCorreo, type PeticionCheckout,
 } from '@/lib/billing/sesion-checkout';
 import { claveCheckoutPlanModoA } from '@/lib/billing/clave-checkout-embebido';
+import { cerrarPaginaDeAntes } from '@/lib/billing/plaza-de-antes';
 import { cerrarCobrosAnterioresDeCuota, bonoExigeCorreo, BONO_SIN_CORREO } from '@/lib/billing/cuota-un-solo-cobro';
 import { bonoYaPagadoSinEntregar, cobrosDeApp } from '@/lib/billing/cuota-un-solo-cobro-servidor';
 import { cobroCuotaOnline } from '@/lib/billing/cobro-cuota-online';
@@ -32,7 +33,7 @@ import { inicioFuturo, fraseServicio, ventaAnticipadaActiva, AVISO_VENTA_ANTICIP
 import { CODIGO_PAGO_EN_CURSO, esErrorDeIdempotencia, mensajePagoEnCurso } from '@/lib/billing/pago-en-curso';
 import { resolverDescuentoCheckout } from '@/lib/billing/descuento-checkout';
 import { totalHaCambiado } from '@/lib/billing/comprobacion-codigo';
-import { formatEuro, hoyEnEstudio } from '@/lib/utils';
+import { formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { esSociaNueva } from '@/lib/billing/socia-nueva';
 import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
@@ -1229,6 +1230,19 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   // intento. null = el plan no tiene cupo ahora y la compra sigue como siempre.
   let plaza: PlazaReservada | null = null;
   if (!body.reciboId && body.planId) {
+    // Transición de la clave: su página de antes del despliegue aún puede estar guardando la plaza (lib/billing/plaza-de-antes).
+    const deAntes = await cerrarPaginaDeAntes(admin, stripe, {
+      cuenta: studio.stripe_account_id, studioId: body.studioId, planId: body.planId, sesionId: body.sesionId ?? null,
+      socioId, correo: socioEmail, intento: intentoDelCobro,
+    });
+    if (deAntes.estado !== 'libre') {
+      if (cupoMatriculaReservado) {
+        await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+      }
+      return conCorsWidget(req, deAntes.estado === 'ya-pagada'
+        ? NextResponse.json({ error: MENSAJE_COMPRA_YA_PAGADA, codigo: 'ya-pagado' }, { status: 409 })
+        : NextResponse.json({ error: `Tienes un pago de esta compra abierto que no hemos podido cerrar. Termínalo allí o vuelve a intentarlo a las ${horaEstudio(deAntes.hasta)}. En este intento no se te ha cobrado nada.`, codigo: 'pago-en-curso' }, { status: 503 }));
+    }
     try {
       await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
       await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);

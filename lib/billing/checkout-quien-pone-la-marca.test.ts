@@ -5,15 +5,20 @@ import * as modulo from 'node:module';
 // Quién pone `pagadorVerificado`, ejecutando el POST real de /api/stripe/checkout y mirando lo que manda a Stripe.
 // Stripe, la base, la sesión de usuario y el enlace de WhatsApp son de mentira; los datos, inventados.
 type Fila = Record<string, unknown>;
-const t = { tablas: {} as Record<string, Fila[]>, creadas: [] as Record<string, any>[], claves: [] as (string | undefined)[], stripe: null as unknown, admin: null as unknown };
+const t = { tablas: {} as Record<string, Fila[]>, creadas: [] as Record<string, any>[], claves: [] as (string | undefined)[], stripe: null as unknown, admin: null as unknown, paginas: {} as Record<string, any>, stripeCaido: false, cupo: null as number | null };
 (globalThis as Record<string, unknown>).__co = t;
 
 const vacia = () => (async function* () {})();
 t.stripe = {
   checkout: { sessions: {
-    create: async (p: Record<string, any>, o?: { idempotencyKey?: string }) => { t.creadas.push(structuredClone(p)); t.claves.push(o?.idempotencyKey); return { id: `cs_${t.creadas.length}`, url: 'https://ejemplo.test/pagar', status: 'open' }; },
-    update: async () => ({}), list: vacia, expire: async () => ({}),
-    retrieve: async () => ({ id: 'cs_1', url: 'https://ejemplo.test/pagar', status: 'open' }),
+    create: async (p: Record<string, any>, o?: { idempotencyKey?: string }) => {
+      t.creadas.push(structuredClone(p)); t.claves.push(o?.idempotencyKey);
+      const s = { id: `cs_${t.creadas.length}`, url: 'https://ejemplo.test/pagar', status: 'open', metadata: p.metadata };
+      t.paginas[s.id] = s; return { ...s };
+    },
+    update: async () => ({}), list: vacia,
+    expire: async (id: string) => { if (t.stripeCaido) throw new Error('sin conexión'); t.paginas[id].status = 'expired'; },
+    retrieve: async (id: string) => { if (t.stripeCaido) throw new Error('sin conexión'); return { ...t.paginas[id] }; },
   } },
   paymentIntents: { list: vacia, search: async () => ({ data: [] }) },
   customers: { list: vacia },
@@ -66,25 +71,59 @@ type Ganchos = {
 function consulta(tabla: string) {
   const filtros: ((f: Fila) => boolean)[] = [];
   let una = false;
+  let cambio: Fila | null = null;
   const q: Record<string | symbol, unknown> = new Proxy({}, {
     get(_o, k) {
       if (k === 'then') {
         const filas = (t.tablas[tabla] ?? []).filter(f => filtros.every(x => x(f)));
+        if (cambio) filas.forEach(f => Object.assign(f, cambio));
         return (ok: (v: unknown) => void) => ok({ data: una ? filas[0] ?? null : filas, count: filas.length, error: null });
       }
       return (...a: unknown[]) => {
         if (k === 'eq') filtros.push(f => !((a[0] as string) in f) || f[a[0] as string] === a[1]);
         if (k === 'maybeSingle' || k === 'single') una = true;
+        if (k === 'lt') filtros.push(f => !((a[0] as string) in f) || String(f[a[0] as string]) < String(a[1]));
+        if (k === 'not') filtros.push(f => f[a[0] as string] != null);
+        if (k === 'update') cambio = a[0] as Fila;
         return q;
       };
     },
   });
   return q;
 }
-t.admin = { from: consulta, rpc: async (nombre: string) => ({ data: nombre === 'estado_venta_tarifa' ? 'ABIERTA' : null, error: null }) };
+// El cupo del plan como lo decide la base: cada clave aparta una plaza, y en una cuota su propia reserva con otra clave
+// cuenta como «ya tienes una» (`tarifa_altas_reservar` y `cuota_reserva_online`).
+const plazas = () => (t.tablas.tarifa_altas_plazas ??= []);
+const rpc = async (nombre: string, a: Record<string, any> = {}) => {
+  const si = (data: unknown) => ({ data, error: null });
+  if (nombre === 'estado_venta_tarifa') return si('ABIERTA');
+  if (nombre === 'tarifa_altas_reservar') {
+    const ocupan = plazas().filter(p => p.estado === 'RESERVADA' && p.clave !== a.p_clave);
+    const cuota = t.tablas.planes_tarifa[0].tipo === 'MENSUAL';
+    if (cuota && ocupan.some(p => p.socio_id === a.p_socio_id)) return { data: null, error: { message: 'CUOTA_YA_ACTIVA' } };
+    const suya = plazas().find(p => p.clave === a.p_clave && p.estado === 'RESERVADA');
+    if (suya) return si(suya.id);
+    if (t.cupo === null) return si(null);
+    if (ocupan.length >= t.cupo) return { data: null, error: { message: 'CUPO_ALTAS_LLENO' } };
+    const id = `plaza-${plazas().length + 1}`;
+    plazas().push({ id, studio_id: 'studio-t', plan_id: 'plan-t', socio_id: a.p_socio_id, clave: a.p_clave, estado: 'RESERVADA', stripe_ref: null, expira_en: a.p_expira_en, intento: 0 });
+    return si(id);
+  }
+  if (nombre === 'tarifa_altas_asignar_ref') {
+    const p = plazas().find(x => x.id === a.p_id && x.estado === 'RESERVADA' && (x.stripe_ref === null || x.stripe_ref === a.p_ref));
+    if (p) p.stripe_ref = a.p_ref;
+    return si(!!p);
+  }
+  if (nombre === 'tarifa_altas_liberar_por_ref') {
+    plazas().filter(x => x.stripe_ref === a.p_ref).forEach(x => { x.estado = 'LIBERADA'; });
+    return si(true);
+  }
+  return si(null);
+};
+t.admin = { from: consulta, rpc };
 
 beforeEach(() => {
-  t.creadas = []; t.claves = [];
+  t.creadas = []; t.claves = []; t.paginas = {}; t.stripeCaido = false; t.cupo = null;
   t.tablas = {
     studios: [{ id: 'studio-t', stripe_account_id: 'acct_test', slug: 'estudio-t', compra_publica_modo: 'PERMITIR_INVITADA' }],
     planes_tarifa: [{ id: 'plan-t', studio_id: 'studio-t', nombre: 'Cuota', precio: 69, activo: true, tipo: 'MENSUAL', matricula: 0, periodicidad_meses: 1 }],
@@ -157,4 +196,49 @@ test('recibo: solo la titular con su sesión lleva la marca y deja tarjeta', asy
 test('la clave del plan está versionada: no choca con la de una sesión abierta antes del despliegue', async () => {
   await pagar(compra, 'titular');
   assert.match(t.claves[0]!, /^checkout-plan-v2-/);
+});
+
+// Reintento tras desplegar: la clave del plan cambió, y la página abierta antes sigue guardando la última plaza.
+const enUnCuartoDeHora = () => new Date(Date.now() + 15 * 60_000).toISOString();
+function pagoAbiertoAntes(estado = 'open', socio = 'socia-1') {
+  t.cupo = 1;
+  t.paginas.cs_antes = { id: 'cs_antes', url: 'https://ejemplo.test/antes', status: estado, metadata: { studioId: 'studio-t', planId: 'plan-t', socioId: socio } };
+  t.tablas.tarifa_altas_plazas = [{ id: 'plaza-antes', studio_id: 'studio-t', plan_id: 'plan-t', socio_id: socio, clave: `checkout-plan-studio-t-plan-t-${socio}-dnone-card-29000000`, estado: 'RESERVADA', stripe_ref: 'cs_antes', expira_en: enUnCuartoDeHora(), intento: 0 }];
+}
+const reservadas = () => t.tablas.tarifa_altas_plazas.filter(p => p.estado === 'RESERVADA').map(p => p.stripe_ref);
+
+for (const tipo of ['BONO', 'MENSUAL']) {
+  test(`${tipo} con cupo: reintentar tras desplegar cierra su página de antes y no dice que no hay plaza`, async () => {
+    pagoAbiertoAntes(); t.tablas.planes_tarifa[0].tipo = tipo;
+    const r = await pagar(compra, 'titular');
+    assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+    assert.equal(t.paginas.cs_antes.status, 'expired');
+    // Un solo cobro pagable y una sola plaza apartada: la nueva.
+    assert.deepEqual(reservadas(), ['cs_1']);
+  });
+}
+
+test('si la de antes ya se pagó, no se abre otra', async () => {
+  pagoAbiertoAntes('complete');
+  const r = await pagar(compra, 'titular');
+  assert.equal(r.status, 409);
+  assert.equal(r.cuerpo.codigo, 'ya-pagado');
+  assert.equal(t.creadas.length, 0);
+});
+
+test('sin poder cerrar la de antes no se cobra, y se dice hasta qué hora queda guardada', async () => {
+  pagoAbiertoAntes(); t.stripeCaido = true;
+  const r = await pagar(compra, 'titular');
+  assert.equal(r.status, 503);
+  assert.match(String(r.cuerpo.error), /a las \d{1,2}:\d{2}.*no se te ha cobrado nada/);
+  assert.equal(t.creadas.length, 0);
+  assert.deepEqual(reservadas(), ['cs_antes']);
+});
+
+test('la plaza de otra persona no se toca: ahí sí está agotado', async () => {
+  pagoAbiertoAntes('open', 'socia-9');
+  const r = await pagar(compra, 'titular');
+  assert.equal(r.status, 409);
+  assert.equal(t.paginas.cs_antes.status, 'open');
+  assert.equal(t.creadas.length, 0);
 });
