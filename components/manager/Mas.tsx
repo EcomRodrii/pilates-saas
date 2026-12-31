@@ -57,7 +57,8 @@ export function Mas() {
     <Pantalla clase="gm-menu mv-negro">
       <h1 className="sr-only">Más</h1>
       <MenuCompleto menu={menu} estaba={estaba}>
-        <Fila href={CONFIGURACION_DEL_TELEFONO} texto="Este teléfono y tu cuenta" Icono={Settings} empuja />
+        {/* Con Configuración en el menú sobra: su pantalla ya lleva a «Este teléfono» (sesión, avisos, borrar la cuenta). */}
+        {!puedeVer(sesion.rol, '/configuracion') && <Fila href={CONFIGURACION_DEL_TELEFONO} texto="Este teléfono y tu cuenta" Icono={Settings} empuja />}
         {hayKiosco(sesion) && <Fila {...KIOSCO} empuja />}
         <li>
           <button type="button" className="gm-menu-fila" onClick={() => cambiarCifrasOcultas(!ocultas)}>

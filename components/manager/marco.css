@@ -202,8 +202,6 @@ html:not([data-teclado]) .panel-app.gm[data-shell-nuevo] :focus-visible { outlin
 @keyframes gm-se-va { to { transform: translateX(100%); } }
 @keyframes gm-regresa { from { transform: translateX(-30%); } }
 @keyframes gm-aflora { from { opacity: 0.35; } }
-/* Lo mismo con otro nombre: al cerrar el menú, Safari no arranca `gm-aflora` sobre la página entera y la pone de golpe. */
-@keyframes gm-aclara { from { opacity: 0.35; } to { opacity: 1; } }
 @keyframes gm-asoma { from { opacity: 0; transform: translateY(0.75rem); } }
 
 html:has(.gm)::view-transition { pointer-events: none; }
@@ -238,7 +236,10 @@ html[data-gm-vuelta='atras']::view-transition-old(root) { z-index: 1; animation:
 html[data-gm-vuelta='atras']::view-transition-new(root) { animation: gm-regresa 220ms var(--gm-empuje) both; }
 html[data-gm-vuelta='fundido']::view-transition { background-color: inherit; }
 html[data-gm-vuelta='fundido']::view-transition-old(root) { display: none; animation: none; }
-html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-aclara 200ms ease-out both; }
+html[data-gm-vuelta='fundido']::view-transition-new(root) { animation: gm-cierra 200ms ease-out both; }
+/* Otro nombre que `gm-aflora`: al cerrar el menú, Safari no arranca esa sobre la página entera y la pone de golpe. Casi
+   entero desde el principio: desde 0,35 se veía como un parpadeo gris. */
+@keyframes gm-cierra { from { opacity: 0.8; } to { opacity: 1; } }
 
 /* La barra. Mientras dura, es una foto: el cristal se le pone a su hueco. La pieza que está antes y después no se funde
    consigo misma (se veía doble); la que solo está en una de las dos se quita de golpe o aflora. */
