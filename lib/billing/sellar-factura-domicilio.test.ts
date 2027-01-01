@@ -14,18 +14,17 @@ const NIF = '12345678Z';
 const DOMICILIO = 'Calle Inventada 1, 00000 Ciudad';
 
 /** Base de mentira que aplica los `.eq()` de verdad: una consulta sin acotar vería la fila del otro estudio. */
-function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '' } = {}) {
+function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '', antesDeNumerar = () => {} } = {}) {
   const reservas: Fila[] = [];
   const admin = {
     async rpcDatos(args: Fila) {
       reservas.push(args);
       const numero = `A-2027-${reservas.length}`;
-      // Lo que hace el trigger de la base: copiar el domicilio de la ficha al insertar una completa.
-      const recibo = tablas.recibos.find(r => r.id === args.p_recibo_id);
-      const socio = tablas.socios.find(s => s.id === recibo?.socio_id && s.studio_id === args.p_studio_id);
+      // Lo que pueda pasar con la ficha entre que el servidor la lee y la base numera.
+      antesDeNumerar();
       tablas.facturas.push({
         id: args.p_factura_id, studio_id: args.p_studio_id, numero_completo: numero, recibo_id: args.p_recibo_id,
-        receptor_nif: args.p_receptor_nif, receptor_domicilio: args.p_receptor_nif ? socio?.direccion ?? null : null,
+        receptor_nif: args.p_receptor_nif, receptor_domicilio: args.p_receptor_domicilio ?? null,
         verifactu_hash: null, verifactu_seq: verifactu ? reservas.length : null,
       });
       return { numero_completo: numero, verifactu_seq: verifactu ? reservas.length : null, verifactu_prev_hash: '' };
@@ -165,4 +164,32 @@ test('retorno de un pendiente: el barrido la deja marcada sin domicilio, la emit
 
   assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
   assert.equal(reservas.length, 1);
+});
+
+test('la ficha cambia o se vacía entre la lectura y la numeración: la fila y el PDF llevan lo validado', async () => {
+  for (const verifactu of [false, true]) {
+    for (const despues of ['Otra calle 2', null]) {
+      const tablas = datos({ nif: NIF, direccion: DOMICILIO });
+      const { admin } = falsa(tablas, { verifactu, antesDeNumerar: () => { tablas.socios[1].direccion = despues; } });
+      const r = await sellarFacturaDeRecibo(admin, P);
+      assert.equal(r.ok, true, r.error);
+      assert.equal((tablas.facturas[0] as Fila).receptor_domicilio, DOMICILIO);
+      assert.equal(r.factura?.receptorDomicilio, DOMICILIO);
+      assert.match(imprimir(r.factura), /Calle Inventada 1/);
+    }
+  }
+});
+
+test('rectificativa: numera con el domicilio decidido; con otro NIF en la ficha conserva el de la original', async () => {
+  for (const [socio, orig, esperado] of [
+    [{ direccion: 'Corregida 3' }, original({ receptor_domicilio: DOMICILIO }), 'Corregida 3'],
+    [{ nif: '00000000T', direccion: 'De la empresa 4' }, original({ receptor_domicilio: DOMICILIO }), DOMICILIO],
+    [{ direccion: null }, original({ receptor_domicilio: DOMICILIO }), DOMICILIO],
+  ] as const) {
+    const tablas = datos({ nif: NIF, ...socio }, [orig]);
+    const { admin, reservas } = falsa(tablas, { antesDeNumerar: () => { tablas.socios[1].direccion = null; } });
+    assert.equal((await rectificar(admin)).ok, true);
+    assert.equal(reservas[0].p_receptor_domicilio, esperado);
+    assert.equal((tablas.facturas.at(-1) as Fila).receptor_domicilio, esperado);
+  }
 });

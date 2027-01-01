@@ -1,8 +1,9 @@
-// Domicilio del destinatario contra una base de datos real (migración 20270101120000): se copia de la ficha al
-// emitir una factura completa, no cambia después y la simplificada no lo lleva. Datos sintéticos.
+// Domicilio del destinatario contra una base de datos real (migración 20270101120000): se guarda al numerar
+// una factura completa, no cambia después y la simplificada no lo lleva. Datos sintéticos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { confirmarCobro } from '../../lib/billing/confirmar-cobro.ts';
+import { sellarFacturaDeRecibo, sellarRectificativaDeFactura } from '../../lib/billing/sellar-factura-server.ts';
 import { hoyEnEstudio } from '../../lib/utils.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 
@@ -68,23 +69,52 @@ test('sin NIF: simplificada, sin domicilio aunque la ficha lo tenga', async () =
   });
 });
 
-test('rectificativa: toma la ficha actual; restaurar una copia conserva el domicilio que traía', async () => {
+/** El mismo cliente, pero con algo que ocurre justo antes de numerar: la ficha cambia entre la lectura y la RPC. */
+const conCambioAlNumerar = (cambio: () => Promise<void>): typeof admin => new Proxy(admin, {
+  get(real, prop) {
+    if (prop !== 'rpc') { const v = Reflect.get(real, prop); return typeof v === 'function' ? v.bind(real) : v; }
+    return (nombre: string, args: Record<string, unknown>) => {
+      if (nombre !== 'reservar_factura_con_domicilio') return real.rpc(nombre as never, args as never);
+      return { single: async () => { await cambio(); return real.rpc(nombre as never, args as never).single(); } };
+    };
+  },
+});
+
+test('la dirección cambia o se borra entre la lectura y la numeración: la fila guarda la validada', async () => {
+  for (const despues of ['Otra calle 2', null]) {
+    await montar(async ({ studioId, recibo }) => {
+      await ficha(recibo, { nif: '00000000T', direccion: 'Calle validada 1' });
+      const r = await sellarFacturaDeRecibo(conCambioAlNumerar(() => ficha(recibo, { direccion: despues })), {
+        studioId, reciboId: recibo, facturaId: `fac-${recibo}`,
+      });
+      assert.equal(r.ok, true, r.error);
+      assert.equal(r.factura?.receptorDomicilio, 'Calle validada 1');
+      assert.equal((await factura(recibo)).receptor_domicilio, 'Calle validada 1');
+    });
+  }
+});
+
+test('rectificativa con la ficha corregida; una copia restaurada no hereda la dirección actual', async () => {
   await montar(async ({ studioId, recibo }) => {
     await ficha(recibo, { nif: '00000000T', direccion: 'Calle mal escrita' });
     assert.equal((await cobrar(studioId, recibo)).ok, true);
     const { id } = await factura(recibo);
-    const { data: original } = await admin.from('facturas').select('*').eq('id', id).single();
     await ficha(recibo, { direccion: 'Calle corregida 3' });
-    const insertar = async (cambios: Record<string, unknown>) => {
-      const fila = { ...original!, recibo_id: null, verifactu_seq: null, ...cambios };
-      const { data, error } = await admin.from('facturas').insert(fila).select('receptor_domicilio').single();
-      assert.equal(error, null, error?.message);
-      return data!.receptor_domicilio as string | null;
-    };
-    assert.equal(await insertar({
-      id: `${id}-r`, numero_completo: `R-${id}`, serie: 'R', tipo: 'R1', tipo_rectificativa: 'S',
-      rectifica_a: id, receptor_domicilio: null,
-    }), 'Calle corregida 3');
-    assert.equal(await insertar({ id: `${id}-c`, numero_completo: `C-${id}`, fecha_emision: '2026-01-15' }), 'Calle mal escrita');
+    const rect = await sellarRectificativaDeFactura(admin, {
+      studioId, facturaOriginalId: id, facturaRectificativaId: `${id}-r`, tipoFactura: 'R1', tipoRectificativa: 'S',
+      baseImponible: 37.19, cuotaIVA: 7.81, total: 45, importeRectificacion: 45,
+    });
+    assert.equal(rect.ok, true, rect.error);
+    const { data: r, error: errR } = await admin.from('facturas').select('receptor_domicilio').eq('id', `${id}-r`).single();
+    assert.equal(errR, null, errR?.message);
+    assert.equal(r!.receptor_domicilio, 'Calle corregida 3');
+    // Copia antigua de una completa emitida hoy, sin firma y sin domicilio: se queda sin él.
+    const { data: original } = await admin.from('facturas').select('*').eq('id', id).single();
+    const { data: copia, error } = await admin.from('facturas').insert({
+      ...original!, id: `${id}-c`, numero_completo: `C-${id}`, recibo_id: null,
+      verifactu_seq: null, verifactu_hash: null, receptor_domicilio: null,
+    }).select('receptor_domicilio').single();
+    assert.equal(error, null, error?.message);
+    assert.equal(copia!.receptor_domicilio, null);
   });
 });

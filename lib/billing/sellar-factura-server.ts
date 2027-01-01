@@ -94,6 +94,7 @@ interface FilaFacturaReservada {
   fecha_emision: string;
   receptor_nombre: string | null;
   receptor_nif: string | null;
+  receptor_domicilio: string | null;
   base_imponible: number | string | null;
   tipo_iva: number | string | null;
   cuota_iva: number | string | null;
@@ -112,7 +113,7 @@ export function facturaEmitida(row: { verifactu_hash: string | null; verifactu_s
 
 const MENSAJE_FALTA_NIF = 'Configura un NIF fiscal válido en Configuración → Cobros y facturas → Datos fiscales e IVA antes de emitir facturas (el actual está vacío o es de relleno).';
 
-const COLS_SELLO = 'id, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total';
+const COLS_SELLO = 'id, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, numero_completo, fecha_emision, receptor_nombre, receptor_nif, receptor_domicilio, base_imponible, tipo_iva, cuota_iva, total';
 
 export async function sellarFacturaDeRecibo(
   admin: SupabaseClient,
@@ -139,13 +140,6 @@ export async function sellarFacturaDeRecibo(
   if (!ID_VALIDO.test(facturaId) || !ID_VALIDO.test(reciboId)) {
     return { ok: false, error: 'Identificadores inválidos' };
   }
-
-  // El domicilio lo pone la base al insertar (trigger): se lee para que la factura recién emitida lo imprima.
-  const domicilioDe = async (numero: string): Promise<string | null> => {
-    const { data } = await admin.from('facturas').select('receptor_domicilio')
-      .eq('studio_id', studioId).eq('numero_completo', numero).maybeSingle();
-    return data?.receptor_domicilio ?? null;
-  };
 
   const cargarExistente = async (): Promise<FilaFacturaReservada | null> => {
     const { data: porId } = await admin
@@ -210,6 +204,7 @@ export async function sellarFacturaDeRecibo(
   let fechaOperacion: string | null = null;
   let receptorNombre: string;
   let receptorNIF: string | null;
+  let receptorDomicilio: string | null;
   let baseImponible: number;
   let cuotaIVA: number;
   let total: number;
@@ -234,6 +229,7 @@ export async function sellarFacturaDeRecibo(
     fechaEmision = existente.fecha_emision;
     receptorNombre = existente.receptor_nombre ?? 'Cliente';
     receptorNIF = existente.receptor_nif;
+    receptorDomicilio = existente.receptor_domicilio;
     baseImponible = Number(existente.base_imponible);
     cuotaIVA = Number(existente.cuota_iva);
     total = Number(existente.total);
@@ -258,6 +254,8 @@ export async function sellarFacturaDeRecibo(
 
     let receptorNombreCalc = 'Cliente de mostrador';
     let receptorNIFCalc: string | null = null;
+    // Sale de la MISMA fila que el nombre y el NIF y se guarda al numerar: lo que se valida es lo que se imprime.
+    let receptorDomicilioCalc: string | null = null;
     if (recibo.socio_id) {
       const { data: socio, error: errSocio } = await admin
         .from('socios').select('nombre, apellidos, nif, direccion, borrado_en').eq('id', recibo.socio_id).eq('studio_id', studioId).maybeSingle();
@@ -274,6 +272,7 @@ export async function sellarFacturaDeRecibo(
           return { ok: false, faltaDomicilio: true, error: MENSAJE_FALTA_DOMICILIO };
         }
         receptorNIFCalc = (socio.nif as string | null)?.trim() || null;
+        receptorDomicilioCalc = receptorNIFCalc ? (socio.direccion as string | null)?.trim() || null : null;
         // 34ª pasada de auditoría: `socio.nif` es texto libre sin validar en
         // el alta/edición de ficha — a diferencia del NIF EMISOR, que sí pasa
         // por `nifEmisorValido()` antes de sellar. Un NIF de receptor mal
@@ -307,7 +306,8 @@ export async function sellarFacturaDeRecibo(
     // Reserva atómica: numero_completo + verifactu_seq + verifactu_prev_hash +
     // el INSERT inicial, todo dentro de la RPC (advisory lock por estudio).
     const { data: reserva, error: errorReserva } = await admin
-      .rpc('reservar_numero_factura', {
+      .rpc('reservar_factura_con_domicilio', {
+        p_receptor_domicilio: receptorDomicilioCalc,
         p_factura_id: facturaId,
         p_studio_id: studioId,
         p_recibo_id: reciboId,
@@ -348,6 +348,7 @@ export async function sellarFacturaDeRecibo(
       fechaEmision = existente.fecha_emision;
       receptorNombre = existente.receptor_nombre ?? 'Cliente';
       receptorNIF = existente.receptor_nif;
+      receptorDomicilio = existente.receptor_domicilio;
       baseImponible = Number(existente.base_imponible);
       cuotaIVA = Number(existente.cuota_iva);
       total = Number(existente.total);
@@ -362,7 +363,7 @@ export async function sellarFacturaDeRecibo(
           verifactuHash: null, verifactuPrevHash: null, verifactuTs: null, verifactuSeq: null,
           numeroCompleto: reserva.numero_completo, fechaEmision: fechaEmisionCalc, fechaOperacion,
           receptorNombre: receptorNombreCalc, receptorNIF: receptorNIFCalc,
-          receptorDomicilio: await domicilioDe(reserva.numero_completo),
+          receptorDomicilio: receptorDomicilioCalc,
           baseImponible: baseCalc, cuotaIVA: cuotaCalc, total: totalCalc,
         },
       };
@@ -373,6 +374,7 @@ export async function sellarFacturaDeRecibo(
       fechaEmision = fechaEmisionCalc;
       receptorNombre = receptorNombreCalc;
       receptorNIF = receptorNIFCalc;
+      receptorDomicilio = receptorDomicilioCalc;
       baseImponible = baseCalc;
       cuotaIVA = cuotaCalc;
       total = totalCalc;
@@ -457,7 +459,7 @@ export async function sellarFacturaDeRecibo(
     aviso: null,
     factura: {
       ...salida, numeroCompleto, fechaEmision, fechaOperacion, receptorNombre, receptorNIF,
-      receptorDomicilio: await domicilioDe(numeroCompleto), baseImponible, cuotaIVA, total,
+      receptorDomicilio, baseImponible, cuotaIVA, total,
     },
   };
 }
@@ -551,26 +553,36 @@ export async function sellarRectificativaDeFactura(
     return { ok: false, error: 'La factura original no está sellada: no se puede rectificar algo que nunca se emitió de verdad.' };
   }
 
-  // Una rectificativa de una completa también es completa: sin domicilio (ni en la ficha ni en la original) no se
-  // emite. Si el cliente ya no existe o se ha borrado no hay ficha que completar, y no se bloquea.
-  const o = original as { recibo_id?: string | null; receptor_nif?: string | null; numero_completo?: string | null };
-  if (!existente && o.receptor_nif && o.recibo_id) {
+  // Una rectificativa de una completa también es completa. El domicilio se decide aquí y se guarda al numerar: el de
+  // la ficha actual (así se corrige uno equivocado) y, si no sirve, el de la original. Sin ninguno no se emite, salvo
+  // que el cliente ya no exista o esté borrado: no hay ficha que completar.
+  const o = original as { recibo_id?: string | null; receptor_nif?: string | null };
+  let receptorDomicilio: string | null = null;
+  if (!existente && o.receptor_nif) {
     const ilegible = { ok: false, error: 'No se han podido leer los datos del cliente. Vuelve a intentarlo.' };
-    const { data: rec, error: errRec } = await admin.from('recibos').select('socio_id')
-      .eq('id', o.recibo_id).eq('studio_id', studioId).maybeSingle();
-    if (errRec) return ilegible;
-    if (rec?.socio_id) {
-      const { data: socio, error: errSocio } = await admin.from('socios').select('direccion, borrado_en')
-        .eq('id', rec.socio_id).eq('studio_id', studioId).maybeSingle();
-      if (errSocio) return ilegible;
-      if (socio && !socio.borrado_en && !socio.direccion?.trim()) {
-        const { data: previa, error: errPrevia } = await admin.from('facturas').select('receptor_domicilio')
-          .eq('id', facturaOriginalId).eq('studio_id', studioId).maybeSingle();
-        if (errPrevia) return ilegible;
-        if (!previa?.receptor_domicilio) {
-          return { ok: false, faltaDomicilio: true, error: 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.' };
-        }
+    // Un fallo de lectura no es «sin domicilio»: no se emite.
+    const { data: previa, error: errPrevia } = await admin.from('facturas').select('receptor_domicilio')
+      .eq('id', facturaOriginalId).eq('studio_id', studioId).maybeSingle();
+    if (errPrevia) return ilegible;
+    const anterior = (previa?.receptor_domicilio as string | null | undefined) ?? null;
+    let socio: { nif: string | null; direccion: string | null; borrado_en: string | null } | null = null;
+    if (o.recibo_id) {
+      const { data: rec, error: errRec } = await admin.from('recibos').select('socio_id')
+        .eq('id', o.recibo_id).eq('studio_id', studioId).maybeSingle();
+      if (errRec) return ilegible;
+      if (rec?.socio_id) {
+        const { data, error: errSocio } = await admin.from('socios').select('nif, direccion, borrado_en')
+          .eq('id', rec.socio_id).eq('studio_id', studioId).maybeSingle();
+        if (errSocio) return ilegible;
+        socio = data;
       }
+    }
+    const actual = socio && !socio.borrado_en ? socio.direccion?.trim() || null : null;
+    // Si la ficha ya es de otro NIF, su dirección no es la de este destinatario mientras la original tenga la suya.
+    const mismoNif = socio?.nif?.trim().toUpperCase() === o.receptor_nif.trim().toUpperCase();
+    receptorDomicilio = actual && (mismoNif || !anterior) ? actual : anterior;
+    if (!receptorDomicilio && socio && !socio.borrado_en) {
+      return { ok: false, faltaDomicilio: true, error: 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.' };
     }
   }
 
@@ -618,7 +630,8 @@ export async function sellarRectificativaDeFactura(
   } else {
     const fechaEmisionCalc = fechaHoraHusoMadrid(new Date()).slice(0, 10);
     const { data: reserva, error: errorReserva } = await admin
-      .rpc('reservar_numero_factura', {
+      .rpc('reservar_factura_con_domicilio', {
+        p_receptor_domicilio: receptorDomicilio,
         p_factura_id: facturaRectificativaId,
         p_studio_id: studioId,
         p_recibo_id: null,
