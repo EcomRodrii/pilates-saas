@@ -31,8 +31,8 @@ import { Marco, campo, icono, type PropsPagina } from './marco';
 
 type Respuesta = { borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null; datos: DatosBio; urls: Record<string, string> };
 
-const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify', proximas: 'Próximas clases', precios: 'Bonos y tarifas' } as const;
-const iconoDe = (b: Bloque) => (b.tipo === 'enlace' ? (b.destino ? ICONOS[b.destino] : 'enlace') : ({ cuadricula: 'galeria', carrusel: 'galeria', video: 'galeria', spotify: 'musica', proximas: 'horario', precios: 'bonos' } as const)[b.tipo]);
+const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify', titulo: 'Título de sección', texto: 'Texto', pregunta: 'Pregunta frecuente', proximas: 'Próximas clases', precios: 'Bonos y tarifas' } as const;
+const iconoDe = (b: Bloque) => (b.tipo === 'enlace' ? (b.destino ? ICONOS[b.destino] : 'enlace') : ({ cuadricula: 'galeria', carrusel: 'galeria', video: 'galeria', spotify: 'musica', proximas: 'horario', precios: 'bonos', titulo: 'enlace', texto: 'enlace', pregunta: 'enlace' } as const)[b.tipo]);
 const MARCAS = ['#6b7f5e', '#b5634a', '#8a5a83', '#2f5d8a', '#1c1c1c'];
 const nombreDe = (b: Bloque) => (b.tipo === 'enlace' ? tituloEnlace(b) || 'Enlace' : NOMBRE_TIPO[b.tipo]);
 
@@ -135,12 +135,13 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
     } finally { setOcupado(false); }
   }
 
-  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify' | 'proximas' | 'precios') {
+  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify' | 'proximas' | 'precios' | 'titulo' | 'texto' | 'pregunta') {
     const id = uid();
     const nuevo: Bloque =
       tipo === 'enlace' || tipo === 'destacado' ? { ...enlaceNuevo(id, 'reservar'), vista: tipo === 'destacado' ? 'foto' : 'normal' }
       : tipo === 'cuadricula' || tipo === 'carrusel' ? { id, tipo, visible: true, fotos: [] }
       : tipo === 'proximas' || tipo === 'precios' ? { id, tipo, visible: true }
+      : tipo === 'titulo' || tipo === 'texto' || tipo === 'pregunta' ? { id, tipo, visible: true, titulo: '', texto: '' }
       : { id, tipo, visible: true, url: '' };
     cambiar((d) => ({ ...d, bloques: [...d.bloques, nuevo] }));
     setElegido(id);
@@ -184,6 +185,9 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
                     ver={() => bloque(b.id, { visible: !b.visible })}
                     quitar={() => cambiar((d) => ({ ...d, bloques: d.bloques.filter((x) => x.id !== b.id) }))}>
                     <Ajustes bloque={b} datos={datos} urls={urls} poner={(p, clave) => bloque(b.id, p, clave)} subir={subir} />
+                    <label className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">Ocultar después del
+                      <input type="date" className={cn(campo, 'w-auto')} value={b.hasta ?? ''} onChange={(e) => bloque(b.id, { hasta: e.target.value || undefined })} />
+                    </label>
                   </FilaBloque>
                 ))}
               </ul>
@@ -194,7 +198,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
           </button>
           {menu && (
             <div className="mx-3 rounded-xl border border-border bg-background p-1">
-              {([['proximas', 'Próximas clases'], ['precios', 'Bonos y tarifas'], ['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify']] as const).map(([t, n]) => (
+              {([['proximas', 'Próximas clases'], ['precios', 'Bonos y tarifas'], ['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify'], ['titulo', 'Título de sección'], ['texto', 'Texto'], ['pregunta', 'Pregunta frecuente']] as const).map(([t, n]) => (
                 <button key={t} type="button" onClick={() => anadir(t)} className="block min-h-9 w-full rounded-lg px-3 text-left text-[13px] hover:bg-muted">{n}</button>
               ))}
             </div>
@@ -358,6 +362,14 @@ function Ajustes({ bloque: b, datos, urls, poner, subir }: {
       </div>
       {b.fotos.length < BIO_FOTOS_MAX && <Archivo tipo="image/png,image/jpeg,image/webp" url={null} texto="Añadir foto" ocupado={false} quitar={() => {}}
         subir={(f) => void subir(f, (u) => poner({ fotos: [...b.fotos, u] }))} />}
+    </>
+  );
+  if (b.tipo === 'titulo' || b.tipo === 'texto' || b.tipo === 'pregunta') return (
+    <>
+      {b.tipo !== 'texto' && <input className={campo} maxLength={BIO_ETIQUETA_MAX} value={b.titulo} aria-label={b.tipo === 'pregunta' ? 'Pregunta' : 'Título'}
+        placeholder={b.tipo === 'pregunta' ? '¿Puedo ir sin experiencia?' : 'Empieza aquí'} onChange={(e) => poner({ titulo: e.target.value }, `${b.id}-titulo`)} />}
+      {b.tipo !== 'titulo' && <textarea className={campo} rows={3} maxLength={BIO_TEXTO_MAX} value={b.texto} aria-label={b.tipo === 'pregunta' ? 'Respuesta' : 'Texto'}
+        placeholder={b.tipo === 'pregunta' ? 'Respuesta' : 'Escribe aquí'} onChange={(e) => poner({ texto: e.target.value }, `${b.id}-texto`)} />}
     </>
   );
   if (b.tipo === 'proximas' || b.tipo === 'precios') return (
