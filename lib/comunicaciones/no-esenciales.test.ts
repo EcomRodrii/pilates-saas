@@ -29,15 +29,22 @@ process.env.SPACEMAIL_USER = 'buzon@correo-ficticio.es';
 process.env.SPACEMAIL_PASSWORD = 'ficticia';
 
 const enviados: string[] = [];
+/** Lo que debe pasar en el primer intento: Resend responde 429 y, entretanto, ocurre esto. */
+let alSaturar: (() => void) | null = null;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (!url.startsWith('https://api.resend.com/')) throw new Error(`host inesperado en el test: ${url}`);
+  if (alSaturar) {
+    alSaturar();
+    alSaturar = null;
+    return new Response(JSON.stringify({ name: 'rate_limit_exceeded', message: 'x' }), { status: 429, headers: { 'content-type': 'application/json' } });
+  }
   enviados.push(...(JSON.parse(String(init?.body)) as { to: string[] }).to);
   return new Response(JSON.stringify({ id: 're_1' }), { status: 200, headers: { 'content-type': 'application/json' } });
 }) as typeof fetch;
 const nodemailer = (await import('nodemailer')).default;
 nodemailer.createTransport = (() => ({ sendMail: async (m: { to: string }) => { enviados.push(m.to); } })) as never;
-beforeEach(() => { enviados.length = 0; });
+beforeEach(() => { enviados.length = 0; alSaturar = null; });
 
 const { enviarEmailInformeMensual } = await import('../emails/resumen-semanal-server.ts');
 const { enviarCorreoRecuperacion } = await import('../emails/recuperacion-server.ts');
@@ -58,7 +65,7 @@ function admin(tablas: Record<string, unknown> = {}, cuentas: Cuenta[] = [pide, 
   const cadena = (tabla: string) => {
     let op = 'select';
     const q: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'order', 'limit', 'is', 'in']) q[m] = () => q;
+    for (const m of ['select', 'eq', 'order', 'limit', 'is', 'in', 'ilike']) q[m] = () => q;
     for (const m of ['insert', 'update', 'delete']) q[m] = () => { op = m; apuntes.push({ tabla, op: m }); return q; };
     const resultado = () => ({ data: op === 'insert' ? { id: 'caso' } : tablas[tabla] ?? [], error: null });
     q.single = q.maybeSingle = async () => resultado();
@@ -73,10 +80,11 @@ function admin(tablas: Record<string, unknown> = {}, cuentas: Cuenta[] = [pide, 
         if (id === 'u-error') return { data: { user: null }, error: { message: 'timeout' } };
         return { data: { user: cuentas.find(c => c.id === id) ?? null }, error: null };
       },
-      listUsers: async () => ({ data: { users: cuentas }, error: null }),
+      listUsers: async () => { throw new Error('no se recorren las cuentas'); },
     } },
     from: cadena,
-    rpc: async (_n: string, p: { p_studio_id: string | null }) => {
+    rpc: async (n: string, p: { p_studio_id: string | null; p_email?: string }) => {
+      if (n === 'plataforma_uid_por_email') return { data: cuentas.find(c => c.email === p.p_email)?.id ?? null, error: null };
       const filas = (tablas.senales ?? []) as { studio_id: string }[];
       return { data: p.p_studio_id ? filas.filter(f => f.studio_id === p.p_studio_id) : filas, error: null };
     },
@@ -154,12 +162,34 @@ test('prospección comercial: ni cuenta con baja, ni interesado dado de baja, ni
   assert.equal((await envia(pide.email.toUpperCase(), admin().db)).ok, false);
   assert.equal((await envia(otra.email, admin({ plataforma_lead: [{ baja_en: '2027-01-01' }] }).db)).ok, false);
   // La dirección pública de su estudio, distinta de la de acceso.
-  assert.equal((await envia('hola@estudio-ficticio.es', admin({ studios: [{ email: 'Hola@estudio-ficticio.es' }] }).db)).ok, false);
+  assert.equal((await envia('hola@estudio-ficticio.es', admin({ studios: [{ email: 'Hola@estudio-ficticio.es ', owner_auth_user_id: pide.id }] }).db)).ok, false);
   const roto = { from: () => { throw new Error('caída'); } } as unknown as SupabaseClient;
   assert.equal((await envia(otra.email, roto)).ok, false);
   assert.deepEqual(enviados, []);
   assert.equal((await envia(otra.email, admin().db)).ok, true);
   assert.deepEqual(enviados, [otra.email]);
+});
+
+test('reintento: si pide solo lo esencial entre un intento y el siguiente, el segundo no sale', async () => {
+  const cuenta = { ...otra, app_metadata: {} as Record<string, unknown> };
+  const darDeBaja = () => { cuenta.app_metadata = { [CLAVE_SOLO_ESENCIALES]: true }; };
+  const { db } = admin({}, [cuenta]);
+
+  alSaturar = darDeBaja;
+  const alta = await enviarRecordatorioAlta({ to: cuenta.email, asunto: 'a', html: 'b', idempotencyKey: 'k', permiso: () => permisoNoEsencial(db, cuenta.id) });
+  assert.deepEqual(alta, { ok: false, skipped: true, error: 'no_esencial_baja' });
+
+  cuenta.app_metadata = {};
+  alSaturar = darDeBaja;
+  const motor = await CANALES.EMAIL!.enviar({ admin: db, notificacion: aviso(EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA), destinatario: propietaria(cuenta) });
+  assert.deepEqual(motor, { status: 'SKIPPED', error: 'no esencial: baja' });
+  assert.deepEqual(enviados, []);
+
+  // Sin baja de por medio, el reintento sí entrega.
+  cuenta.app_metadata = {};
+  alSaturar = () => {};
+  assert.equal((await enviarRecordatorioAlta({ to: cuenta.email, asunto: 'a', html: 'b', idempotencyKey: 'k2', permiso: () => permisoNoEsencial(db, cuenta.id) })).ok, true);
+  assert.deepEqual(enviados, [cuenta.email]);
 });
 
 test('barrido real de recuperación: dos estudios de la cuenta que lo pide no reciben nada; el de otra, sí', async () => {

@@ -45,23 +45,22 @@ export async function permisoComercialPorCorreo(admin: SupabaseClient, correo: s
     const leads = await admin.from('plataforma_lead').select('baja_en').eq('email', buscado);
     if (leads.error) return 'sin_saber';
     if ((leads.data ?? []).some(l => l.baja_en)) return 'baja';
-    const marcadas: string[] = [];
-    for (let page = 1; page <= 100; page++) {
-      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-      if (error || !data) return 'sin_saber';
-      for (const u of data.users.filter(pideSoloEsenciales)) {
-        if (u.email?.toLowerCase() === buscado) return 'baja';
-        marcadas.push(u.id);
-      }
-      if (data.users.length < 1000) {
-        if (marcadas.length === 0) return 'si';
-        // La dirección pública de un estudio suyo puede no ser la de acceso.
-        const suyos = await admin.from('studios').select('email').in('owner_auth_user_id', marcadas);
-        if (suyos.error) return 'sin_saber';
-        return (suyos.data ?? []).some(s => (s.email as string | null)?.trim().toLowerCase() === buscado) ? 'baja' : 'si';
-      }
+    // Dos consultas acotadas, nunca recorrer las cuentas: la de acceso con esa dirección y las propietarias de los
+    // estudios que la publican (puede no ser la de acceso).
+    const deAcceso = await admin.rpc('plataforma_uid_por_email', { p_email: buscado });
+    if (deAcceso.error) return 'sin_saber';
+    const patron = buscado.replace(/[\\%_]/g, '\\$&');
+    const estudios = await admin.from('studios').select('email, owner_auth_user_id').ilike('email', `%${patron}%`);
+    if (estudios.error) return 'sin_saber';
+    const cuentas = new Set<string>(deAcceso.data ? [deAcceso.data as string] : []);
+    for (const s of estudios.data ?? []) {
+      if (s.owner_auth_user_id && (s.email as string).trim().toLowerCase() === buscado) cuentas.add(s.owner_auth_user_id as string);
     }
-    return 'sin_saber';
+    for (const id of cuentas) {
+      const permiso = await permisoNoEsencial(admin, id);
+      if (permiso !== 'si') return permiso;
+    }
+    return 'si';
   } catch {
     return 'sin_saber';
   }

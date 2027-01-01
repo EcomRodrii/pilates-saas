@@ -385,15 +385,20 @@ const email: Canal = {
       // documenta que «un FAILED no se reintenta solo»: el primero que cayera en
       // el límite de tasa se perdía definitivamente. Reintentar no puede
       // duplicar: el `idempotencyKey` ya estaba puesto.
-      const veto = await vetoNoEsencial(admin, notificacion, destinatario.userId);
-      if (veto) return veto;
-      const { data, error } = await conReintentoResend(() => resend.emails.send(
-        {
-          from, to: [emailDestino], subject: notificacion.title, html,
-          ...(replyTo ? { replyTo } : {}),
-        },
-        { idempotencyKey: `noti-${notificacion.id}` },
-      ));
+      const veto: { r?: ResultadoCanal } = {};
+      const { data, error } = await conReintentoResend(async () => {
+        // Antes de CADA intento: entre uno y el siguiente puede haber pedido solo lo esencial.
+        veto.r = (await vetoNoEsencial(admin, notificacion, destinatario.userId)) ?? undefined;
+        if (veto.r) return { data: null, error: null };
+        return resend.emails.send(
+          {
+            from, to: [emailDestino], subject: notificacion.title, html,
+            ...(replyTo ? { replyTo } : {}),
+          },
+          { idempotencyKey: `noti-${notificacion.id}` },
+        );
+      });
+      if (veto.r) return veto.r;
       if (error) return { status: 'FAILED', error: error.message };
       return { status: 'SENT', providerId: data?.id };
     } catch (e) {

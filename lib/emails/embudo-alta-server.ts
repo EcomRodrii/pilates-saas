@@ -24,23 +24,26 @@ export async function enviarRecordatorioAlta(params: {
   if (esDominioReservado(params.to)) return { ok: false, permanente: true, error: 'dominio_de_ejemplo' };
 
   try {
-    if (params.permiso) {
-      const permiso = await params.permiso();
-      if (permiso !== 'si') return { ok: false, skipped: true, error: `no_esencial_${permiso}` };
-    }
     const resend = new Resend(apiKey);
     // La clave de idempotencia es por PERSONA: si una pasada llega a enviar y
     // muere antes de apuntarlo, la siguiente repite la llamada y Resend
     // devuelve el mismo envío en vez de mandar otro (ventana de 24 h).
-    const { data, error } = await conReintentoResend(() => resend.emails.send(
-      {
-        from: remitentePorMarca('Tentare'),
-        to: [params.to],
-        subject: params.asunto,
-        html: params.html,
-      },
-      { idempotencyKey: params.idempotencyKey },
-    ));
+    const veto: { permiso?: Permiso } = {};
+    const { data, error } = await conReintentoResend(async () => {
+      // Antes de CADA intento: entre uno y el siguiente puede haber pedido solo lo esencial.
+      if (params.permiso) veto.permiso = await params.permiso();
+      if (veto.permiso && veto.permiso !== 'si') return { data: null, error: null };
+      return resend.emails.send(
+        {
+          from: remitentePorMarca('Tentare'),
+          to: [params.to],
+          subject: params.asunto,
+          html: params.html,
+        },
+        { idempotencyKey: params.idempotencyKey },
+      );
+    });
+    if (veto.permiso && veto.permiso !== 'si') return { ok: false, skipped: true, error: `no_esencial_${veto.permiso}` };
     if (error) {
       // `validation_error` es el destinatario o el contenido: no se arregla solo.
       return { ok: false, permanente: error.name === 'validation_error', error: error.name || 'error_resend' };
