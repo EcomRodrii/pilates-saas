@@ -26,7 +26,7 @@ test('una tarjeta de saldo sigue siendo de euros enteros', () => {
 });
 
 test('la migración no deja las funciones nuevas al alcance del navegador y anular retira el bono', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20270101120000_regalo_bono_directo.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20270101145452_regalo_bono_directo.sql', import.meta.url), 'utf8');
   for (const f of ['regalo_crear_plan', 'regalo_entregar_plan', 'regalo_usar', 'regalo_anular']) {
     assert.match(sql, new RegExp(`revoke all on function public\\.${f}\\([^)]*\\) from public, anon, authenticated`));
   }
