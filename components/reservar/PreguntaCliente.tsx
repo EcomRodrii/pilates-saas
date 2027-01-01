@@ -6,8 +6,11 @@ import { useState } from 'react';
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from '@/lib/reservar/botones';
 import { marcarPrimeraVez, pedirAcceso } from '@/lib/student/acceso-ficha';
 
-export function PreguntaCliente({ studioId, estudio, nombre, telefono, pendiente, onPrimeraVez }: {
-  studioId: string; estudio: string; nombre: string; telefono: string; pendiente: boolean; onPrimeraVez: () => void;
+export function PreguntaCliente({ studioId, estudio, nombre, telefono, versionTexto, pendiente, onPrimeraVez }: {
+  studioId: string; estudio: string; nombre: string; telefono: string;
+  /** Las condiciones que ya ha aceptado en este formulario. */
+  versionTexto: string;
+  pendiente: boolean; onPrimeraVez: () => void;
 }) {
   const [enviada, setEnviada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -24,7 +27,7 @@ export function PreguntaCliente({ studioId, estudio, nombre, telefono, pendiente
   const soyCliente = async () => {
     if (!nombre.trim()) { setError('Escribe tu nombre para que el estudio te encuentre.'); return; }
     setOcupado(true); setError('');
-    const r = await pedirAcceso(studioId, { nombre: nombre.trim(), telefono: telefono.trim() });
+    const r = await pedirAcceso(studioId, { nombre: nombre.trim(), telefono: telefono.trim() }, versionTexto);
     setOcupado(false);
     if (r.ok) setEnviada(true); else setError(r.error);
   };

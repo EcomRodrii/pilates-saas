@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { heredarDeLaCuenta } from '@/lib/student/heredar-cuenta-servidor';
-import { proponerFicha, sinMigracion } from '@/lib/clientas/acceso-ficha-reglas';
+import { DIAS_SOLICITUD, proponerFicha, sinMigracion } from '@/lib/clientas/acceso-ficha-reglas';
 import { crearInvitacion, rechazarSolicitud, revocarInvitacion } from '@/lib/clientas/acceso-ficha-servidor';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,11 +15,16 @@ import { crearInvitacion, rechazarSolicitud, revocarInvitacion } from '@/lib/cli
 // otra ficha. Aquí no se vincula nada por nombre ni por móvil: eso solo propone.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** Lo que contesta `vincular_ficha_clienta` cuando no vincula. */
 const MENSAJES: Record<string, string> = {
   solicitud_no_pendiente: 'Esa solicitud ya está resuelta.',
   ficha_no_valida: 'Esa ficha ya no existe o no es de tu estudio.',
   la_ficha_ya_tiene_cuenta: 'Esa ficha ya tiene a alguien dentro. Elige otra o rechaza la solicitud.',
   esa_cuenta_ya_tiene_ficha: 'Esa persona ya tiene otra ficha en tu estudio. Únelas desde Clientas o rechaza la solicitud.',
+  correo_en_otra_ficha: 'Hay otra ficha con ese correo. Únela primero con la que has elegido y vuelve a confirmar.',
+  correo_distinto: 'Esa ficha tiene otro correo. Si confirmas, se sustituye por el de la solicitud.',
+  correo_cambiado: 'Ha cambiado su correo desde que lo pidió. Revisa la solicitud y vuelve a confirmar.',
+  correo_sin_confirmar: 'Todavía no ha confirmado su correo.',
 };
 
 async function sesionConPermiso(req: NextRequest) {
@@ -53,9 +58,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ activo: true, conCuenta: !!ficha.auth_user_id, caduca: (data?.[0]?.expira_en as string | undefined) ?? null });
     }
 
+    // Hasta el tope que admite la base (300 por estudio): ninguna queda escondida detrás de otras.
     const { data: pendientes, error } = await admin.from('accesos_ficha')
       .select('id, nombre, email, telefono, socio_id, creada_en')
-      .eq('studio_id', sesion.studioId).eq('estado', 'PENDIENTE').order('creada_en', { ascending: true }).limit(100);
+      .eq('studio_id', sesion.studioId).eq('estado', 'PENDIENTE')
+      .gte('creada_en', new Date(Date.now() - DIAS_SOLICITUD * 86_400_000).toISOString())
+      .order('creada_en', { ascending: true }).limit(300);
     if (sinMigracion(error)) return NextResponse.json({ activo: false, solicitudes: [], candidatas: [] });
     if (error) throw error;
     if (!pendientes?.length) return NextResponse.json({ activo: true, solicitudes: [], candidatas: [] });
@@ -82,8 +90,12 @@ export async function GET(req: NextRequest) {
           sugerida: sug.socioId, coincide: sug.coincide,
         };
       }),
-      // Para no confundir a dos con el mismo nombre: un dato de contacto de la ficha, que es del propio estudio.
-      candidatas: fichas.map((f) => ({ id: f.id, nombre: nombreDe(f), detalle: f.email?.trim() || f.telefono?.trim() || '' })),
+      // Para no confundir a dos con el mismo nombre, y para comparar con lo que ha escrito quien pide: los contactos de la
+      // ficha, que son del propio estudio.
+      candidatas: fichas.map((f) => ({
+        id: f.id, nombre: nombreDe(f), detalle: f.email?.trim() || f.telefono?.trim() || '',
+        email: f.email?.trim() || null, telefono: f.telefono?.trim() || null,
+      })),
     });
   } catch (err) {
     return errorInterno('clientas/acceso GET', err);
@@ -94,7 +106,8 @@ export async function POST(req: NextRequest) {
   const ctx = await sesionConPermiso(req);
   if ('error' in ctx) return ctx.error;
   const { sesion, admin } = ctx;
-  const body = (await req.json().catch(() => null)) as { accion?: unknown; id?: unknown; socioId?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as
+    { accion?: unknown; id?: unknown; socioId?: unknown; confirmaCorreo?: unknown } | null;
   const id = typeof body?.id === 'string' ? body.id : '';
   const socioId = typeof body?.socioId === 'string' ? body.socioId : '';
   const base = { studioId: sesion.studioId, por: sesion.userId };
@@ -103,13 +116,16 @@ export async function POST(req: NextRequest) {
     switch (body?.accion) {
       case 'aprobar': {
         if (!/^[0-9a-f-]{36}$/i.test(id) || !socioId) return falta();
-        const { error } = await admin.rpc('vincular_ficha_clienta', {
+        const { data: resultado, error } = await admin.rpc('vincular_ficha_clienta', {
           p_studio: base.studioId, p_acceso: id, p_socio: socioId, p_por: base.por,
+          p_confirma_correo: body.confirmaCorreo === true,
         });
-        if (error) {
-          const clave = Object.keys(MENSAJES).find((k) => error.message.includes(k));
-          if (clave) return NextResponse.json({ error: MENSAJES[clave] }, { status: 409 });
-          return errorInterno('clientas/acceso aprobar', error);
+        // 23505: la ficha o el correo se han cruzado entretanto. No se ha vinculado nada.
+        if (error?.code === '23505') return NextResponse.json({ error: MENSAJES.correo_en_otra_ficha }, { status: 409 });
+        if (error) return errorInterno('clientas/acceso aprobar', error);
+        if (resultado !== 'ok') {
+          const codigo = String(resultado);
+          return NextResponse.json({ error: MENSAJES[codigo] ?? MENSAJES.solicitud_no_pendiente, codigo }, { status: 409 });
         }
         await despuesDeVincular(admin, base.studioId, socioId);
         return NextResponse.json({ ok: true });
@@ -129,7 +145,7 @@ export async function POST(req: NextRequest) {
       }
       case 'revocar': {
         if (!socioId) return falta();
-        await revocarInvitacion(admin, { ...base, socioId });
+        await revocarInvitacion(admin, { ...base, socioId, yLoPedidoConElla: true });
         return NextResponse.json({ ok: true });
       }
       default:

@@ -1950,7 +1950,10 @@ export interface SolicitudAcceso {
   id: string; nombre: string; email: string; telefono: string | null; pedidaEn: string;
   sugerida: string | null; coincide: 'invitacion' | 'telefono' | 'nombre' | 'nombre_de_pila' | null;
 }
-export interface SolicitudesAccesoDatos { solicitudes: SolicitudAcceso[]; candidatas: { id: string; nombre: string; detalle: string }[] }
+export interface SolicitudesAccesoDatos {
+  solicitudes: SolicitudAcceso[];
+  candidatas: { id: string; nombre: string; detalle: string; email: string | null; telefono: string | null }[];
+}
 
 export async function fetchSolicitudesAcceso(): Promise<SolicitudesAccesoDatos> {
   const vacio = { solicitudes: [], candidatas: [] };
@@ -1974,8 +1977,8 @@ export async function fetchEnlaceFicha(socioId: string): Promise<{ activo: boole
 }
 
 export async function accionAccesoFicha(
-  cuerpo: { accion: 'aprobar' | 'rechazar' | 'invitar' | 'revocar'; id?: string; socioId?: string },
-): Promise<{ ok: true; token?: string; caduca?: string } | { ok: false; error: string }> {
+  cuerpo: { accion: 'aprobar' | 'rechazar' | 'invitar' | 'revocar'; id?: string; socioId?: string; confirmaCorreo?: boolean },
+): Promise<{ ok: true; token?: string; caduca?: string } | { ok: false; error: string; codigo?: string }> {
   try {
     const res = await fetch('/api/clientas/acceso', {
       method: 'POST',

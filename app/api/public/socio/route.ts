@@ -233,6 +233,11 @@ export async function POST(req: NextRequest) {
         origenLead: body.origenLead ?? null,
       });
       if ('error' in r) {
+        // La base no deja crear la ficha si esa cuenta acaba de pedir la suya (disparador; carrera con «Ya soy cliente»).
+        if (r.error?.includes('solicitud_pendiente')) {
+          return conCorsWidget(req, NextResponse.json(
+            { error: MENSAJE_SOLICITUD_PENDIENTE, codigo: CODIGO_SOLICITUD_PENDIENTE }, { status: 409 }));
+        }
         return conCorsWidget(req, NextResponse.json(r, { status: 400 }));
       }
 

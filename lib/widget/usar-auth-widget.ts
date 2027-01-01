@@ -218,9 +218,9 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
   }, [baseUrl]);
 
   // «Ya soy cliente»: el estudio confirma cuál es su ficha; no se crea otra.
-  const pedirFicha = useCallback(async (studioId: string, nombre: string, telefono: string) => {
+  const pedirFicha = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget) => {
     return postPublicoWidget(`${baseUrl}/api/public/acceso-ficha`, {
-      accion: 'solicitar', studioId, nombre: nombre.trim(), telefono: telefono.trim(),
+      accion: 'solicitar', studioId, nombre: nombre.trim(), telefono: telefono.trim(), aceptacion,
     }, { studioId });
   }, [baseUrl]);
 

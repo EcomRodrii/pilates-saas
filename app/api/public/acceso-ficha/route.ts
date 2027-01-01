@@ -9,6 +9,9 @@ import { esToken, limpio } from '@/lib/clientas/acceso-ficha-reglas';
 import {
   anularSolicitud, canjearInvitacion, estadoDeAcceso, solicitarAcceso, type ResultadoSolicitud,
 } from '@/lib/clientas/acceso-ficha-servidor';
+import { evidenciaDePeticion, textoContratoVigente } from '@/lib/db/aceptacion-contrato-admin';
+import { firmaCompleta, type FirmaMinima } from '@/lib/student/consentimiento-regla';
+import { normalizarFirma } from '@/lib/datos-salud/consentimiento';
 
 // «Ya soy cliente» e invitación personal. Siempre con sesión: el correo y la cuenta salen del token verificado y el
 // estudio se comprueba. Ninguna respuesta dice nada de ninguna ficha: solo el estado de lo que ha pedido esa cuenta.
@@ -17,6 +20,7 @@ const MENSAJES: Partial<Record<ResultadoSolicitud, { error: string; status: numb
   apagado: { error: 'Esta opción todavía no está disponible. Habla con el estudio.', status: 503 },
   demasiadas: { error: 'Ahora mismo no podemos recibir tu solicitud. Habla con el estudio.', status: 429 },
   enlace_no_valido: { error: 'Este enlace ya no vale. Pide otro al estudio o marca «Ya soy cliente».', status: 410 },
+  correo_sin_confirmar: { error: 'Confirma tu correo antes de seguir.', status: 409 },
 };
 
 export async function OPTIONS(req: NextRequest) {
@@ -50,7 +54,7 @@ export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-acceso-ficha', { max: 8, windowSeconds: 60 });
   if (limited) return limited;
   const body = (await req.json().catch(() => null)) as
-    { accion?: unknown; studioId?: unknown; nombre?: unknown; telefono?: unknown; token?: unknown } | null;
+    { accion?: unknown; studioId?: unknown; nombre?: unknown; telefono?: unknown; token?: unknown; aceptacion?: FirmaMinima } | null;
   try {
     const c = await contexto(req, typeof body?.studioId === 'string' ? body.studioId : null);
     if ('respuesta' in c) return conCorsWidget(req, c.respuesta!);
@@ -58,17 +62,27 @@ export async function POST(req: NextRequest) {
       await anularSolicitud(c.admin, c.cuenta);
       return conCorsWidget(req, NextResponse.json({ ok: true }));
     }
+    if (body!.accion !== 'solicitar' && body!.accion !== 'canjear') {
+      return conCorsWidget(req, NextResponse.json({ error: 'Acción no válida' }, { status: 400 }));
+    }
     const datos = { nombre: limpio(body!.nombre, 120), telefono: limpio(body!.telefono, 32) };
+    if (!datos.nombre) return conCorsWidget(req, NextResponse.json({ error: 'Escribe tu nombre' }, { status: 400 }));
+    // Las condiciones del estudio se aceptan al pedir: si al confirmar no constan, se sellan en la ficha con esa hora.
+    const ac = body!.aceptacion;
+    const firma = firmaCompleta(ac) ? normalizarFirma(ac.firma) : null;
+    if (!firmaCompleta(ac) || !firma) {
+      return conCorsWidget(req, NextResponse.json({ error: 'Acepta las condiciones para continuar.' }, { status: 400 }));
+    }
+    const texto = await textoContratoVigente(c.admin, c.cuenta.studioId);
+    if (!texto) return conCorsWidget(req, NextResponse.json({ error: 'Estudio no encontrado' }, { status: 400 }));
+    const aceptacion = { firma, texto, textoCliente: ac.versionTexto, ...evidenciaDePeticion(req) };
     let resultado: ResultadoSolicitud;
     if (body!.accion === 'solicitar') {
-      if (!datos.nombre) return conCorsWidget(req, NextResponse.json({ error: 'Escribe tu nombre' }, { status: 400 }));
-      resultado = await solicitarAcceso(c.admin, c.cuenta, datos);
-    } else if (body!.accion === 'canjear') {
-      resultado = esToken(body!.token)
-        ? await canjearInvitacion(c.admin, c.cuenta, body!.token, datos)
-        : 'enlace_no_valido';
+      resultado = await solicitarAcceso(c.admin, c.cuenta, datos, aceptacion);
     } else {
-      return conCorsWidget(req, NextResponse.json({ error: 'Acción no válida' }, { status: 400 }));
+      resultado = esToken(body!.token)
+        ? await canjearInvitacion(c.admin, c.cuenta, body!.token, datos, aceptacion)
+        : 'enlace_no_valido';
     }
     const fallo = MENSAJES[resultado];
     if (fallo) return conCorsWidget(req, NextResponse.json({ error: fallo.error }, { status: fallo.status }));

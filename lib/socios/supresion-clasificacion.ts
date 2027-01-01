@@ -51,7 +51,7 @@ export interface ClasificacionTabla {
 export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   accesos_ficha: {
     accion: 'BORRAR',
-    detalle: 'Solicitudes e invitaciones para entrar en su ficha (correo, nombre y móvil).',
+    detalle: 'Solicitudes e invitaciones para entrar en su ficha.',
     porDisparadorEn: '20270101200000_accesos_ficha_clienta.sql',
   },
   // ── Salud y notas (art. 9): sin base de retención ──────────────────────────

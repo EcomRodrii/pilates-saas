@@ -5434,7 +5434,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {preguntaCliente && studio && (
                   <PreguntaCliente
                     studioId={studio.id} estudio={studio.nombre} pendiente={preguntaCliente === 'pendiente'}
-                    nombre={loginForm.nombre} telefono={loginForm.telefono}
+                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoLegalCompleto(studioConfig)}
                     onPrimeraVez={() => { setPreguntaCliente(null); setGateError(''); }}
                   />
                 )}
@@ -5600,7 +5600,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {preguntaCliente && studio && (
                   <PreguntaCliente
                     studioId={studio.id} estudio={studio.nombre} pendiente={preguntaCliente === 'pendiente'}
-                    nombre={loginForm.nombre} telefono={loginForm.telefono}
+                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoLegalCompleto(studioConfig)}
                     onPrimeraVez={() => { setPreguntaCliente(null); setGateError(''); }}
                   />
                 )}

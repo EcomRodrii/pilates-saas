@@ -5604,6 +5604,12 @@ export interface RowAccesosFicha {
   telefono: string | null;
   token_hash: string | null;
   expira_en: string | null;
+  condiciones_firma: string | null;
+  condiciones_hash: string | null;
+  condiciones_en: string | null;
+  condiciones_coincide: boolean | null;
+  ip_hmac: string | null;
+  user_agent: string | null;
   creada_en: string;
   creada_por: string | null;
   resuelta_en: string | null;
@@ -15464,6 +15470,12 @@ export type AccesosFichaInsert = {
   telefono?: string | null | null;
   token_hash?: string | null | null;
   expira_en?: string | null | null;
+  condiciones_firma?: string | null | null;
+  condiciones_hash?: string | null | null;
+  condiciones_en?: string | null | null;
+  condiciones_coincide?: boolean | null | null;
+  ip_hmac?: string | null | null;
+  user_agent?: string | null | null;
   creada_en?: string | null;
   creada_por?: string | null | null;
   resuelta_en?: string | null | null;
@@ -15481,6 +15493,12 @@ export type AccesosFichaUpdate = {
   telefono?: string | null | null;
   token_hash?: string | null | null;
   expira_en?: string | null | null;
+  condiciones_firma?: string | null | null;
+  condiciones_hash?: string | null | null;
+  condiciones_en?: string | null | null;
+  condiciones_coincide?: boolean | null | null;
+  ip_hmac?: string | null | null;
+  user_agent?: string | null | null;
   creada_en?: string | null;
   creada_por?: string | null | null;
   resuelta_en?: string | null | null;

@@ -4,9 +4,10 @@ import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { escaparLike } from '../escapar-like.ts';
+import { hashTextoLegal } from '../legal-hash.ts';
 import {
-  DIAS_INVITACION, CODIGO_DI_SI_ERES_CLIENTE, CODIGO_SOLICITUD_PENDIENTE,
-  sinMigracion,
+  DIAS_INVITACION, DIAS_SOLICITUD, CODIGO_DI_SI_ERES_CLIENTE, CODIGO_SOLICITUD_PENDIENTE,
+  MENSAJE_SOLICITUD_PENDIENTE, MENSAJE_INICIA_SESION_PARA_PAGAR, sinMigracion,
 } from './acceso-ficha-reglas.ts';
 
 export function nuevoToken(): string {
@@ -17,7 +18,7 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 type Admin = SupabaseClient;
 interface Cuenta { studioId: string; authUserId: string; email: string }
 
-const TOPE_PENDIENTES_POR_ESTUDIO = 300;
+const desdeCuandoVale = () => new Date(Date.now() - DIAS_SOLICITUD * 86_400_000).toISOString();
 
 export interface EstadoAcceso {
   /** `false` sin la migración: todo como antes. */
@@ -51,19 +52,21 @@ async function hayFichasSinReclamar(admin: Admin, studioId: string): Promise<boo
   return !!data?.length;
 }
 
-/** La última solicitud de esta cuenta en este estudio. `null` en `activo` = sin migración. */
-async function ultimaSolicitud(admin: Admin, c: Cuenta): Promise<{ activo: boolean; id: string | null; estado: string | null }> {
-  const { data, error } = await admin.from('accesos_ficha').select('id, estado')
+/** La solicitud de esta cuenta en este estudio. Una pendiente que aún vale manda sobre cualquier rechazo. */
+async function suSolicitud(admin: Admin, c: Cuenta): Promise<{ activo: boolean; estado: 'PENDIENTE' | 'RECHAZADA' | null }> {
+  const { data, error } = await admin.from('accesos_ficha').select('estado, creada_en')
     .eq('studio_id', c.studioId).eq('auth_user_id', c.authUserId).in('estado', ['PENDIENTE', 'RECHAZADA'])
-    .order('creada_en', { ascending: false }).limit(1);
-  if (sinMigracion(error)) return { activo: false, id: null, estado: null };
+    .order('creada_en', { ascending: false }).limit(10);
+  if (sinMigracion(error)) return { activo: false, estado: null };
   if (error) throw error;
-  const f = data?.[0];
-  return { activo: true, id: (f?.id as string | undefined) ?? null, estado: (f?.estado as string | undefined) ?? null };
+  const filas = data ?? [];
+  const corte = desdeCuandoVale();
+  if (filas.some((f) => f.estado === 'PENDIENTE' && Date.parse(String(f.creada_en)) >= Date.parse(corte))) return { activo: true, estado: 'PENDIENTE' };
+  return { activo: true, estado: filas[0]?.estado === 'RECHAZADA' ? 'RECHAZADA' : null };
 }
 
 export async function estadoDeAcceso(admin: Admin, c: Cuenta): Promise<EstadoAcceso> {
-  const s = await ultimaSolicitud(admin, c);
+  const s = await suSolicitud(admin, c);
   if (!s.activo) return { activo: false, conFicha: false, solicitud: null, preguntar: false };
   if (await tieneFicha(admin, c) || await tieneFichaConSuCorreo(admin, c)) {
     return { activo: true, conFicha: true, solicitud: null, preguntar: false };
@@ -83,36 +86,72 @@ export async function puertaDeAlta(admin: Admin, c: Cuenta, primeraVez: boolean)
   return e.preguntar && !primeraVez ? CODIGO_DI_SI_ERES_CLIENTE : null;
 }
 
-/** Para el cobro: con una solicitud pendiente no se paga como si fuera nueva. */
-export async function tieneSolicitudPendiente(admin: Admin, c: Cuenta): Promise<boolean> {
-  const s = await ultimaSolicitud(admin, c);
-  return s.activo && s.estado === 'PENDIENTE' && !(await tieneFicha(admin, c));
+/** ¿Esta cuenta, o este correo, está esperando a que el estudio confirme su ficha? */
+async function haySolicitudPendiente(
+  admin: Admin, p: { studioId: string; authUserId: string | null; correos: readonly (string | null | undefined)[] },
+): Promise<boolean> {
+  const base = () => admin.from('accesos_ficha').select('id')
+    .eq('studio_id', p.studioId).eq('estado', 'PENDIENTE').gte('creada_en', desdeCuandoVale());
+  const correos = [...new Set(p.correos.map((c) => c?.trim().toLowerCase() ?? '').filter(Boolean))];
+  const consultas = [
+    ...(p.authUserId ? [base().eq('auth_user_id', p.authUserId).limit(1)] : []),
+    ...correos.map((c) => base().ilike('email', escaparLike(c)).limit(1)),
+  ];
+  for (const consulta of consultas) {
+    const { data, error } = await consulta;
+    if (sinMigracion(error)) return false;
+    if (error) throw error;
+    if (data?.length) return true;
+  }
+  return false;
 }
 
-export type ResultadoSolicitud = 'pendiente' | 'ya_tienes_ficha' | 'apagado' | 'demasiadas' | 'enlace_no_valido';
+/**
+ * Antes de cobrar SIN ficha, en las dos puertas de pago: quien espera a que el estudio confirme la suya no paga como si
+ * fuera nueva (acabaría en otra ficha). Con sesión se le dice; escribiendo solo el correo, se le pide que entre.
+ */
+export async function bloqueoDeCobroPorSolicitud(
+  admin: Admin, p: { studioId: string; authUserId: string | null; correos: readonly (string | null | undefined)[] },
+): Promise<{ error: string; codigo?: string } | null> {
+  if (!await haySolicitudPendiente(admin, p)) return null;
+  return p.authUserId
+    ? { error: MENSAJE_SOLICITUD_PENDIENTE, codigo: CODIGO_SOLICITUD_PENDIENTE }
+    : { error: MENSAJE_INICIA_SESION_PARA_PAGAR };
+}
+
+export type ResultadoSolicitud =
+  'pendiente' | 'ya_tienes_ficha' | 'apagado' | 'demasiadas' | 'enlace_no_valido' | 'correo_sin_confirmar';
 
 interface Datos { nombre: string; telefono: string }
+/** Lo que se guarda de la aceptación de las condiciones: el texto y la huella los pone el servidor. */
+export interface AceptacionPedida {
+  firma: string; texto: string; textoCliente: unknown; ipHmac: string | null; userAgent: string | null;
+}
 
-/** «Ya soy cliente». Idempotente: con una pendiente, la actualiza. No mira ni devuelve nada de ninguna ficha. */
-export async function solicitarAcceso(admin: Admin, c: Cuenta, d: Datos): Promise<ResultadoSolicitud> {
-  const s = await ultimaSolicitud(admin, c);
+/**
+ * «Ya soy cliente» y canje de invitación. La escritura es UNA función de la base (`pedir_ficha_clienta`): todo o nada, e
+ * idempotente si se pierde la respuesta. No mira ni devuelve nada de ninguna ficha.
+ */
+async function pedir(
+  admin: Admin, c: Cuenta, d: Datos, a: AceptacionPedida, tokenHash: string | null,
+): Promise<ResultadoSolicitud> {
+  const hash = hashTextoLegal(a.texto);
+  const { data, error } = await admin.rpc('pedir_ficha_clienta', {
+    p_studio: c.studioId, p_auth: c.authUserId, p_nombre: d.nombre, p_telefono: d.telefono || null,
+    p_token_hash: tokenHash, p_firma: a.firma, p_texto: a.texto, p_texto_hash: hash,
+    p_coincide: typeof a.textoCliente === 'string' && a.textoCliente.trim() ? hashTextoLegal(a.textoCliente) === hash : null,
+    p_ip_hmac: a.ipHmac, p_user_agent: a.userAgent,
+  });
+  if (sinMigracion(error)) return 'apagado';
+  if (error) throw error;
+  return data as ResultadoSolicitud;
+}
+
+export async function solicitarAcceso(admin: Admin, c: Cuenta, d: Datos, a: AceptacionPedida): Promise<ResultadoSolicitud> {
+  const s = await suSolicitud(admin, c);
   if (!s.activo) return 'apagado';
   if (await tieneFicha(admin, c) || await tieneFichaConSuCorreo(admin, c)) return 'ya_tienes_ficha';
-  const datos = { email: c.email.trim(), nombre: d.nombre, telefono: d.telefono || null };
-  if (s.estado === 'PENDIENTE' && s.id) {
-    const { error } = await admin.from('accesos_ficha').update(datos).eq('id', s.id).eq('estado', 'PENDIENTE');
-    if (error) throw error;
-    return 'pendiente';
-  }
-  const { count, error: errorCuenta } = await admin.from('accesos_ficha')
-    .select('id', { count: 'exact', head: true }).eq('studio_id', c.studioId).eq('estado', 'PENDIENTE');
-  if (errorCuenta) throw errorCuenta;
-  if ((count ?? 0) >= TOPE_PENDIENTES_POR_ESTUDIO) return 'demasiadas';
-  const { error } = await admin.from('accesos_ficha')
-    .insert({ studio_id: c.studioId, auth_user_id: c.authUserId, estado: 'PENDIENTE', ...datos });
-  // 23505: otra pestaña la ha creado a la vez.
-  if (error && error.code !== '23505') throw error;
-  return 'pendiente';
+  return pedir(admin, c, d, a, null);
 }
 
 /** La persona se arrepiente («es mi primera vez»). */
@@ -127,34 +166,13 @@ export async function anularSolicitud(admin: Admin, c: Cuenta): Promise<void> {
  * Canjea una invitación: la deja como solicitud apuntada a su ficha, para que el estudio la confirme. Un solo uso: dos
  * cuentas a la vez, solo una gana. Caducada, revocada, usada o de otro estudio contestan lo mismo.
  */
-export async function canjearInvitacion(admin: Admin, c: Cuenta, token: string, d: Datos): Promise<ResultadoSolicitud> {
-  const s = await ultimaSolicitud(admin, c);
+export async function canjearInvitacion(
+  admin: Admin, c: Cuenta, token: string, d: Datos, a: AceptacionPedida,
+): Promise<ResultadoSolicitud> {
+  const s = await suSolicitud(admin, c);
   if (!s.activo) return 'apagado';
   if (await tieneFicha(admin, c)) return 'ya_tienes_ficha';
-  const { data, error } = await admin.from('accesos_ficha').select('id, estado, socio_id, auth_user_id, expira_en')
-    .eq('studio_id', c.studioId).eq('token_hash', hashToken(token)).limit(1);
-  if (error) throw error;
-  const inv = data?.[0];
-  if (!inv) return 'enlace_no_valido';
-  // Repetir el canje con la misma cuenta (doble clic, recargar) no es un segundo uso.
-  if (inv.estado === 'PENDIENTE' && inv.auth_user_id === c.authUserId) return 'pendiente';
-  if (inv.estado !== 'INVITADA' || Date.parse(String(inv.expira_en)) <= Date.now()) return 'enlace_no_valido';
-
-  const yaPendiente = s.estado === 'PENDIENTE' ? s.id : null;
-  const cambio = yaPendiente
-    // Ya había pedido acceso: se gasta la invitación y su solicitud pasa a apuntar a la ficha.
-    ? { estado: 'ANULADA', resuelta_en: new Date().toISOString() }
-    : { estado: 'PENDIENTE', auth_user_id: c.authUserId, email: c.email.trim(), nombre: d.nombre, telefono: d.telefono || null };
-  const { data: gastada, error: errorGasto } = await admin.from('accesos_ficha')
-    .update(cambio).eq('id', inv.id).eq('estado', 'INVITADA').gt('expira_en', new Date().toISOString()).select('id');
-  if (errorGasto) throw errorGasto;
-  if (!gastada?.length) return 'enlace_no_valido';
-  if (yaPendiente) {
-    const { error: errorApuntar } = await admin.from('accesos_ficha')
-      .update({ socio_id: inv.socio_id }).eq('id', yaPendiente).eq('estado', 'PENDIENTE');
-    if (errorApuntar) throw errorApuntar;
-  }
-  return 'pendiente';
+  return pedir(admin, c, d, a, hashToken(token));
 }
 
 /** Enlace nuevo para una ficha; el anterior deja de valer. El token en claro solo existe en esta respuesta. */
@@ -177,13 +195,23 @@ export async function crearInvitacion(
   return { token, caduca };
 }
 
-/** `false` sin migración. */
-export async function revocarInvitacion(admin: Admin, p: { studioId: string; socioId: string; por: string }): Promise<boolean> {
-  const { error } = await admin.from('accesos_ficha')
-    .update({ estado: 'ANULADA', resuelta_en: new Date().toISOString(), resuelta_por: p.por })
+/**
+ * `false` sin migración. `yLoPedidoConElla`: el estudio retira el enlace a propósito, así que tampoco vale la solicitud
+ * que alguien haya hecho ya con él (puede que quien lo abrió no fuera la persona).
+ */
+export async function revocarInvitacion(
+  admin: Admin, p: { studioId: string; socioId: string; por: string; yLoPedidoConElla?: boolean },
+): Promise<boolean> {
+  const cambio = { estado: 'ANULADA', resuelta_en: new Date().toISOString(), resuelta_por: p.por };
+  const { error } = await admin.from('accesos_ficha').update(cambio)
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'INVITADA');
   if (sinMigracion(error)) return false;
   if (error) throw error;
+  if (p.yLoPedidoConElla) {
+    const { error: errorPedido } = await admin.from('accesos_ficha').update(cambio)
+      .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('estado', 'PENDIENTE').not('token_hash', 'is', null);
+    if (errorPedido) throw errorPedido;
+  }
   return true;
 }
 

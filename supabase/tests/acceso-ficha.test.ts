@@ -4,7 +4,10 @@
 //  · aislamiento entre estudios, cuenta con ficha en otro estudio, homónimos, correo ya en la ficha;
 //  · invitación: un uso, reenviada, caducada, revocada, de otro estudio;
 //  · dos confirmaciones a la vez: solo pasa una;
-//  · el navegador no toca la tabla ni la función.
+//  · carreras entre pedir, canjear y darse de alta; repetir tras perder la respuesta;
+//  · la aceptación de las condiciones queda en la ficha; correo cambiado o distinto al confirmar;
+//  · quien espera no paga como si fuera nueva; una pendiente caduca a los 30 días;
+//  · el navegador no toca la tabla ni las funciones.
 //
 // Ver `supabase/tests/rls-invariantes.test.ts` para por qué este fichero vive en `supabase/tests/`.
 import { after, before, test } from 'node:test';
@@ -94,12 +97,21 @@ const leer = async (r: Response) => ({ status: r.status, cuerpo: await r.json() 
 
 const estado = async (p: Persona, s: StudioFixture) =>
   leer(await publica.GET(peticion(`/api/public/acceso-ficha?studioId=${s.studioId}`, p.token)));
+const aceptar = () => ({ fecha: new Date().toISOString(), firma: 'Persona Prueba', versionTexto: 'texto' });
 const pedir = async (p: Persona, s: StudioFixture, cuerpo: Record<string, unknown>) =>
-  leer(await publica.POST(peticion('/api/public/acceso-ficha', p.token, { studioId: s.studioId, ...cuerpo })));
+  leer(await publica.POST(peticion('/api/public/acceso-ficha', p.token, {
+    studioId: s.studioId, nombre: 'Persona Prueba', aceptacion: aceptar(), ...cuerpo,
+  })));
+const filas = async (s: StudioFixture, p: Persona) =>
+  (await ok('solicitudes', admin.from('accesos_ficha').select('id, estado, socio_id, email, nombre').eq('studio_id', s.studioId).eq('auth_user_id', p.id))).data!;
+const invitar = async (s: StudioFixture, socioId: string) => {
+  const r = await delEstudio(s, { accion: 'invitar', socioId });
+  assert.equal(r.status, 200, JSON.stringify(r.cuerpo));
+  return r.cuerpo.token as string;
+};
 const registrar = async (p: Persona, s: StudioFixture, extra: Record<string, unknown> = {}) =>
   leer(await alta.POST(peticion('/api/public/socio', p.token, {
-    accion: 'registrar', studioId: s.studioId, id: idUnico('soc'), nombre: 'Persona Prueba',
-    aceptacion: { fecha: new Date().toISOString(), firma: 'Persona Prueba', versionTexto: 'texto' }, ...extra,
+    accion: 'registrar', studioId: s.studioId, id: idUnico('soc'), nombre: 'Persona Prueba', aceptacion: aceptar(), ...extra,
   })));
 const delEstudio = async (s: StudioFixture, cuerpo: Record<string, unknown>) =>
   leer(await panel.POST(peticion('/api/clientas/acceso', await tokenDeEquipo(s), cuerpo)));
@@ -140,17 +152,23 @@ test('ya soy cliente: sin ficha duplicada, y al confirmar conserva la ficha de s
 
   assert.deepEqual(await fichasDe(a.studioId, p.id), [suya]);
   assert.equal(await cuantasFichas(a.studioId), antes);
-  const { data: f } = await admin.from('socios').select('email, telefono').eq('id', suya).single();
+  const { data: f } = await admin.from('socios').select('email, telefono, aceptacion_firma, aceptacion_origen, aceptacion_fecha').eq('id', suya).single();
   assert.deepEqual([f!.email, f!.telefono], [p.email, '+34 600 11 22 33']);
+  // Las condiciones que aceptó al pedir, con su traza.
+  assert.deepEqual([f!.aceptacion_firma, f!.aceptacion_origen, !!f!.aceptacion_fecha], ['Persona Prueba', 'PORTAL', true]);
+  const { data: eventos } = await admin.from('aceptaciones_contrato_eventos').select('actor_uid, origen, texto_hash').eq('socio_id', suya);
+  assert.equal(eventos!.length, 1);
+  assert.deepEqual([eventos![0].actor_uid, eventos![0].origen, String(eventos![0].texto_hash).length], [p.id, 'PORTAL', 64]);
   const { data: cuota } = await admin.from('suscripciones').select('socio_id, estado').eq('id', susId).single();
   assert.deepEqual([cuota!.socio_id, cuota!.estado], [suya, 'ACTIVA']);
   assert.equal((await estado(p, a)).cuerpo.conFicha, true);
   const repetida = await registrar(p, a);
   assert.equal(repetida.status, 200, JSON.stringify(repetida.cuerpo));
   assert.equal(await cuantasFichas(a.studioId), antes);
-  // Resuelta, no conserva nombre ni móvil.
-  const { data: fila } = await admin.from('accesos_ficha').select('estado, nombre, telefono').eq('id', sol.id).single();
-  assert.deepEqual([fila!.estado, fila!.nombre, fila!.telefono], ['APROBADA', null, null]);
+  // Resuelta, la fila no conserva ningún dato de la persona.
+  const { data: fila } = await admin.from('accesos_ficha')
+    .select('estado, nombre, telefono, email, condiciones_firma, ip_hmac, user_agent').eq('id', sol.id).single();
+  assert.deepEqual(Object.values(fila!), ['APROBADA', null, null, null, null, null, null]);
 });
 
 test('aislamiento: el otro estudio ni la ve ni la confirma, y no se vincula a una ficha ajena', async () => {
@@ -188,15 +206,16 @@ test('dos confirmaciones a la vez: una ficha solo queda para una cuenta', async 
   assert.equal((await fichasDe(a.studioId, p.id)).length + (await fichasDe(a.studioId, q.id)).length, 1);
 });
 
-test('quien ya tiene una ficha no recibe una segunda al confirmar', async () => {
+test('si entra en una ficha por otro camino, la solicitud se anula y no se le da una segunda', async () => {
   const destino = await ficha(a.studioId, 'Olga Doble');
   const p = await persona();
   await pedir(p, a, { accion: 'solicitar', nombre: 'Olga Doble' });
   const sol = await solicitudDe(a, p);
-  const nueva = await ficha(a.studioId, 'Olga Doble');
-  await ok('ya con ficha', admin.from('socios').update({ auth_user_id: p.id }).eq('id', nueva));
+  const otra = await ficha(a.studioId, 'Olga Doble');
+  await ok('ya con ficha', admin.from('socios').update({ auth_user_id: p.id }).eq('id', otra));
+  assert.deepEqual((await filas(a, p)).map((x) => [x.estado, x.nombre, x.email]), [['ANULADA', null, null]]);
   assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: destino })).status, 409);
-  assert.deepEqual(await fichasDe(a.studioId, p.id), [nueva]);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [otra]);
 });
 
 test('con su correo ya en la ficha entra directa, y sin fichas por reclamar el alta es la de siempre', async () => {
@@ -263,6 +282,126 @@ test('invitación: anulada, sustituida, caducada o de otro estudio contestan lo 
   assert.equal((await delEstudio(b, { accion: 'invitar', socioId: suya })).status, 404, 'ficha de otro estudio');
 });
 
+test('con una solicitud pendiente la base no deja nacer otra ficha, y pedir y darse de alta a la vez no dejan las dos', async () => {
+  await ficha(a.studioId, 'Por Reclamar');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Vera Carrera' });
+  const directa = await admin.from('socios').insert({ id: idUnico('socio'), studio_id: a.studioId, nombre: 'Vera', apellidos: '', auth_user_id: p.id });
+  assert.match(directa.error?.message ?? '', /solicitud_pendiente/);
+
+  for (let i = 0; i < 4; i++) {
+    const q = await persona();
+    await Promise.all([pedir(q, a, { accion: 'solicitar', nombre: 'Vera Carrera' }), registrar(q, a, { primeraVez: true })]);
+    const pendientes = (await filas(a, q)).filter((x) => x.estado === 'PENDIENTE').length;
+    const creadas = (await fichasDe(a.studioId, q.id)).length;
+    assert.equal(pendientes + creadas, 1, `intento ${i}: ${pendientes} pendientes y ${creadas} fichas`);
+  }
+});
+
+test('enlace con solicitud ya hecha: un solo paso, y repetirlo tras perder la respuesta no cambia nada', async () => {
+  const suya = await ficha(a.studioId, 'Wanda Enlace');
+  const token = await invitar(a, suya);
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Wanda Enlace' });
+  // Dos toques a la vez y otro después: la misma solicitud, apuntada a la ficha.
+  const dos = await Promise.all([pedir(p, a, { accion: 'canjear', token }), pedir(p, a, { accion: 'canjear', token })]);
+  dos.push(await pedir(p, a, { accion: 'canjear', token }));
+  assert.deepEqual(dos.map((x) => x.status), [200, 200, 200]);
+  assert.deepEqual((await filas(a, p)).map((x) => [x.estado, x.socio_id]), [['PENDIENTE', suya]]);
+  assert.equal((await pedir(await persona(), a, { accion: 'canjear', token })).status, 410);
+
+  // El estudio retira el enlace: lo pedido con él tampoco vale.
+  const sol = await solicitudDe(a, p);
+  await delEstudio(a, { accion: 'revocar', socioId: suya });
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: suya })).status, 409);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), []);
+});
+
+test('un rechazo anterior no esconde la solicitud hecha después con un enlace', async () => {
+  const suya = await ficha(a.studioId, 'Xenia Rechazada');
+  const token = await invitar(a, suya);
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Xenia Rechazada' });
+  assert.equal((await delEstudio(a, { accion: 'rechazar', id: (await solicitudDe(a, p)).id })).status, 200);
+  assert.equal((await pedir(p, a, { accion: 'canjear', token })).status, 200);
+  assert.equal((await estado(p, a)).cuerpo.solicitud, 'pendiente');
+  assert.equal((await registrar(p, a, { primeraVez: true })).cuerpo.codigo, 'SOLICITUD_PENDIENTE');
+});
+
+test('sin aceptar las condiciones no se pide ni se gasta el enlace', async () => {
+  const suya = await ficha(a.studioId, 'Yaiza Sin Firma');
+  const token = await invitar(a, suya);
+  const p = await persona();
+  assert.equal((await pedir(p, a, { accion: 'solicitar', aceptacion: undefined })).status, 400);
+  assert.equal((await pedir(p, a, { accion: 'canjear', token, aceptacion: { fecha: 'x', firma: '', versionTexto: 'x' } })).status, 400);
+  assert.deepEqual(await filas(a, p), []);
+  assert.equal((await pedir(p, a, { accion: 'canjear', token })).status, 200);
+});
+
+test('al confirmar: un correo distinto en la ficha se confirma aparte y uno cambiado obliga a mirar otra vez', async () => {
+  const conOtro = await ficha(a.studioId, 'Zaira Correo', { email: `${idUnico('viejo')}@rls-test.invalid` });
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Zaira Correo' });
+  const sol = await solicitudDe(a, p);
+  const sinConfirmar = await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: conOtro });
+  assert.deepEqual([sinConfirmar.status, sinConfirmar.cuerpo.codigo], [409, 'correo_distinto']);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), []);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: conOtro, confirmaCorreo: true })).status, 200);
+  const { data: f } = await admin.from('socios').select('email').eq('id', conOtro).single();
+  assert.equal(f!.email, p.email);
+
+  const otraFicha = await ficha(a.studioId, 'Zoe Cambia');
+  const q = await persona();
+  await pedir(q, a, { accion: 'solicitar', nombre: 'Zoe Cambia' });
+  const solQ = await solicitudDe(a, q);
+  const nuevo = `${idUnico('nuevo')}@rls-test.invalid`;
+  const cambio = await admin.auth.admin.updateUserById(q.id, { email: nuevo, email_confirm: true });
+  assert.ok(!cambio.error, cambio.error?.message);
+  const primera = await delEstudio(a, { accion: 'aprobar', id: solQ.id, socioId: otraFicha });
+  assert.deepEqual([primera.status, primera.cuerpo.codigo], [409, 'correo_cambiado']);
+  assert.equal((await lista(a)).solicitudes.find((x) => x.id === solQ.id)!.email, nuevo);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: solQ.id, socioId: otraFicha })).status, 200);
+  const { data: g } = await admin.from('socios').select('email').eq('id', otraFicha).single();
+  assert.equal(g!.email, nuevo);
+});
+
+test('si entretanto ha nacido otra ficha con su correo, no se mezcla sola', async () => {
+  const destino = await ficha(a.studioId, 'Alba Compra');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Alba Compra' });
+  const sol = await solicitudDe(a, p);
+  await ficha(a.studioId, 'Cliente', { email: p.email }); // p. ej. un pago sin cuenta
+  const r = await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: destino });
+  assert.deepEqual([r.status, r.cuerpo.codigo], [409, 'correo_en_otra_ficha']);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), []);
+});
+
+test('quien espera no paga como si fuera nueva, ni con sesión ni escribiendo su correo', async () => {
+  const { bloqueoDeCobroPorSolicitud } = await import('../../lib/clientas/acceso-ficha-servidor.ts');
+  await ficha(a.studioId, 'Berta Paga');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Berta Paga' });
+  const mirar = (studioId: string, authUserId: string | null, correo: string) =>
+    bloqueoDeCobroPorSolicitud(admin, { studioId, authUserId, correos: [correo] });
+  assert.equal((await mirar(a.studioId, p.id, 'otro@rls-test.invalid'))?.codigo, 'SOLICITUD_PENDIENTE');
+  const soloCorreo = await mirar(a.studioId, null, p.email.toUpperCase());
+  assert.deepEqual([!!soloCorreo, soloCorreo?.codigo], [true, undefined], 'sin sesión no se dice por qué');
+  assert.equal(await mirar(b.studioId, p.id, p.email), null);
+  assert.equal(await mirar(a.studioId, null, 'nadie@rls-test.invalid'), null);
+});
+
+test('una solicitud sin contestar deja de valer a los 30 días', async () => {
+  const suya = await ficha(a.studioId, 'Celia Vieja');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Celia Vieja' });
+  const sol = await solicitudDe(a, p);
+  await ok('envejecer', admin.from('accesos_ficha').update({ creada_en: new Date(Date.now() - 31 * 86_400_000).toISOString() }).eq('id', sol.id));
+  assert.equal((await lista(a)).solicitudes.some((x) => x.id === sol.id), false);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: suya })).status, 409);
+  assert.equal((await estado(p, a)).cuerpo.solicitud, null);
+  assert.equal((await registrar(p, a, { primeraVez: true })).status, 200);
+});
+
 test('suprimir la ficha se lleva sus invitaciones', async () => {
   const suya = await ficha(a.studioId, 'Uma Borrada');
   await delEstudio(a, { accion: 'invitar', socioId: suya });
@@ -272,13 +411,17 @@ test('suprimir la ficha se lleva sus invitaciones', async () => {
   assert.deepEqual(data, []);
 });
 
-test('el navegador no toca la tabla ni la función', async () => {
+test('el navegador no toca la tabla ni las funciones', async () => {
+  const pedirSql = 'public.pedir_ficha_clienta(text, uuid, text, text, text, text, text, text, boolean, text, text)';
+  const vincularSql = 'public.vincular_ficha_clienta(text, uuid, text, uuid, boolean)';
   const [t] = await sql`
     select has_table_privilege('authenticated', 'public.accesos_ficha', 'select') as leer,
            has_table_privilege('anon', 'public.accesos_ficha', 'insert') as escribir,
-           has_function_privilege('authenticated', 'public.vincular_ficha_clienta(text, uuid, text, uuid)', 'execute') as equipo,
-           has_function_privilege('anon', 'public.vincular_ficha_clienta(text, uuid, text, uuid)', 'execute') as anonimo`;
-  assert.deepEqual({ ...t }, { leer: false, escribir: false, equipo: false, anonimo: false });
+           has_function_privilege('authenticated', ${pedirSql}::text, 'execute') as pide,
+           has_function_privilege('anon', ${pedirSql}::text, 'execute') as pide_anonimo,
+           has_function_privilege('authenticated', ${vincularSql}::text, 'execute') as equipo,
+           has_function_privilege('anon', ${vincularSql}::text, 'execute') as anonimo`;
+  assert.deepEqual({ ...t }, { leer: false, escribir: false, pide: false, pide_anonimo: false, equipo: false, anonimo: false });
   const { error } = await a.comoPropietaria.from('accesos_ficha').select('id');
   assert.ok(error, 'ni la propietaria la lee desde el navegador');
 });

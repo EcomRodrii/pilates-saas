@@ -163,8 +163,11 @@ export function FormularioAccesoWidget({
   async function onSoyCliente() {
     setError(null);
     if (!nombre.trim()) { setError('Escribe tu nombre.'); return; }
+    if (!aceptaContrato || !contratoTexto) { setError('Acepta las condiciones para continuar.'); return; }
     setEnviando(true);
-    const r = await auth.pedirFicha(studioId, nombre, telefono);
+    const r = await auth.pedirFicha(studioId, nombre, telefono, {
+      fecha: new Date().toISOString(), firma: nombre.trim(), versionTexto: contratoTexto,
+    });
     setEnviando(false);
     if (!r.ok) { setError(r.error ?? 'No se ha podido enviar la solicitud.'); return; }
     setCliente('pendiente');

@@ -8,6 +8,8 @@ import { encenderDisenoNuevo } from './diseno-nuevo';
 const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
 const CUOTA = { id: 'plan-mes', studioId: STUDIO_ID, nombre: 'Cuota ilimitada', tipo: 'MENSUAL', precio: 60, activo: true };
 const TOKEN = 'a'.repeat(43);
+// Pedir la ficha lleva la aceptación de las condiciones del estudio, firmada con el nombre escrito.
+const ACEPTADA = { fecha: expect.any(String), firma: 'Ana Test', versionTexto: expect.any(String) };
 
 test.describe.configure({ timeout: 150_000 });
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -49,10 +51,15 @@ test('al comprar sin ficha se le pregunta si ya es cliente: pide la suya, sin cr
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/cliente$`));
   await pregunta.getByLabel('Nombre y apellidos').fill('Ana Test');
   await pregunta.getByLabel('Móvil').fill('600111222');
+  // Sin aceptar las condiciones no se pide nada.
+  await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+  await expect(pregunta.getByRole('alert')).toContainText('Acepta las condiciones');
+  expect(c.acceso).toEqual([]);
+  await pregunta.getByRole('checkbox').check();
   await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
 
   await expect(page.getByTestId('solicitud-acceso-enviada')).toBeVisible();
-  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'solicitar', nombre: 'Ana Test', telefono: '600111222' }]);
+  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'solicitar', nombre: 'Ana Test', telefono: '600111222', aceptacion: ACEPTADA }]);
   expect([c.altas, c.pagos]).toEqual([1, 0]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -63,9 +70,10 @@ test('con enlace personal: el nombre se puede escribir entero y el código no se
   await expect(vista).toBeVisible({ timeout: 60_000 });
   expect(page.url()).not.toContain(TOKEN);
   await vista.getByLabel('Tu nombre').pressSequentially('Ana Test');
+  await vista.getByRole('checkbox').check();
   await vista.getByRole('button', { name: 'Continuar' }).click();
 
   await expect(page.getByTestId('solicitud-acceso-enviada')).toBeVisible();
-  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'canjear', token: TOKEN, nombre: 'Ana Test', telefono: '' }]);
+  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'canjear', token: TOKEN, nombre: 'Ana Test', telefono: '', aceptacion: ACEPTADA }]);
   expect(c.altas).toBe(0);
 });

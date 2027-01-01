@@ -76,7 +76,11 @@ async function enviar(cuerpo: Record<string, unknown>): Promise<RespuestaAcceso>
   }
 }
 
-export const pedirAcceso = (studioId: string, d: { nombre: string; telefono?: string }) => enviar({ accion: 'solicitar', studioId, ...d });
-export const canjearInvitacion = (studioId: string, token: string, d: { nombre?: string; telefono?: string }) =>
-  enviar({ accion: 'canjear', studioId, token, ...d });
+// Al pedir la ficha se aceptan las condiciones del estudio: `versionTexto` es lo que se ha podido leer y la firma, el
+// nombre escrito. La hora y el texto que se guarda los pone el servidor.
+const aceptacionDe = (nombre: string, versionTexto: string) => ({ fecha: new Date().toISOString(), firma: nombre, versionTexto });
+export const pedirAcceso = (studioId: string, d: { nombre: string; telefono?: string }, versionTexto: string) =>
+  enviar({ accion: 'solicitar', studioId, ...d, aceptacion: aceptacionDe(d.nombre, versionTexto) });
+export const canjearInvitacion = (studioId: string, token: string, d: { nombre: string; telefono?: string }, versionTexto: string) =>
+  enviar({ accion: 'canjear', studioId, token, ...d, aceptacion: aceptacionDe(d.nombre, versionTexto) });
 export const anularAcceso = (studioId: string) => enviar({ accion: 'anular', studioId });

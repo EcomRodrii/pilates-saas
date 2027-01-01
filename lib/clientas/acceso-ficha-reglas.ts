@@ -7,8 +7,12 @@ export const CODIGO_SOLICITUD_PENDIENTE = 'SOLICITUD_PENDIENTE';
 export const CODIGO_DI_SI_ERES_CLIENTE = 'ELIGE_SI_ERES_CLIENTE';
 export const MENSAJE_SOLICITUD_PENDIENTE = 'El estudio tiene que confirmar tu ficha. Podrás reservar en cuanto lo haga.';
 export const MENSAJE_DI_SI_ERES_CLIENTE = 'Antes de seguir, dinos si ya eres cliente del estudio.';
+/** Pago sin sesión con un correo que está esperando: no se dice por qué. */
+export const MENSAJE_INICIA_SESION_PARA_PAGAR = 'Para pagar con este correo, inicia sesión primero.';
 
 export const DIAS_INVITACION = 7;
+/** Una solicitud sin contestar deja de valer. Es el mismo plazo que en la migración. */
+export const DIAS_SOLICITUD = 30;
 
 /** El token de una invitación: 256 bits en base64url (43 caracteres). Solo se guarda su hash. */
 export const esToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);

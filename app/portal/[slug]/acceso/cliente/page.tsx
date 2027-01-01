@@ -9,6 +9,8 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { useAuthStudent } from '@/lib/student/auth';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { catalogo } from '@/lib/student/catalogo';
+import { textoLegalCompleto } from '@/lib/legal-textos';
 import {
   anularAcceso, canjearInvitacion, invitacionGuardada, leerEstadoAcceso, marcarPrimeraVez, olvidarInvitacion, pedirAcceso,
   recogerInvitacion,
@@ -33,6 +35,26 @@ export default function AccesoCliente() {
   const [telefono, setTelefono] = useState('');
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [acepto, setAcepto] = useState(false);
+  const [legal, setLegal] = useState<{ privacidad: string; terminos: string } | null>(null);
+
+  // Los documentos del estudio: pedir la ficha es aceptarlos.
+  useEffect(() => {
+    let vivo = true;
+    void catalogo(slug).then((d) => {
+      if (!vivo || !d?.studio) return;
+      const s = d.studio as { politicaPrivacidad?: string; terminosServicio?: string };
+      setLegal({ privacidad: s.politicaPrivacidad ?? '', terminos: s.terminosServicio ?? '' });
+    });
+    return () => { vivo = false; };
+  }, [slug]);
+  const textoLegal = legal ? textoLegalCompleto({ politicaPrivacidad: legal.privacidad, terminosServicio: legal.terminos }) : '';
+  /** `false` (y se dice) si falta algo para poder pedir la ficha. */
+  const puedePedir = () => {
+    if (!nombre.trim()) { setError('Escribe tu nombre'); return false; }
+    if (!acepto || !textoLegal) { setError(`Acepta las condiciones de ${estudio.nombre} para continuar`); return false; }
+    return true;
+  };
 
   const alAlta = useCallback(() => r.replace(href('/acceso/verificar')), [r, href]);
 
@@ -65,9 +87,9 @@ export default function AccesoCliente() {
   }, [isLoading, autenticado, segundoPaso, socia, slug, estudio.id, href, r, alAlta]);
 
   const soyCliente = async () => {
-    if (!nombre.trim()) { setError('Escribe tu nombre'); return; }
+    if (!puedePedir()) return;
     setOcupado(true); setError('');
-    const res = await pedirAcceso(estudio.id, { nombre: nombre.trim(), telefono: telefono.trim() });
+    const res = await pedirAcceso(estudio.id, { nombre: nombre.trim(), telefono: telefono.trim() }, textoLegal);
     setOcupado(false);
     if (!res.ok) { setError(res.error); return; }
     if (res.resultado === 'ya_tienes_ficha') { await refrescar(); alAlta(); return; }
@@ -77,8 +99,9 @@ export default function AccesoCliente() {
   const conEnlace = async () => {
     const token = invitacionGuardada(slug);
     if (!token) { setVista('elegir'); return; }
+    if (!puedePedir()) return;
     setOcupado(true); setError('');
-    const res = await canjearInvitacion(estudio.id, token, { nombre: nombre.trim(), telefono: telefono.trim() });
+    const res = await canjearInvitacion(estudio.id, token, { nombre: nombre.trim(), telefono: telefono.trim() }, textoLegal);
     setOcupado(false);
     if (!res.ok) {
       // Enlace gastado o caducado: se olvida y queda el camino de siempre. Un corte de red no lo gasta.
@@ -115,6 +138,24 @@ export default function AccesoCliente() {
   const aviso = error && <p role="alert" className="field-error" style={{ margin: 0 }}>{error}</p>;
   const columna: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14 };
 
+  const condiciones = (
+    <div>
+      <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+        <input
+          type="checkbox" checked={acepto} onChange={(e) => { setAcepto(e.target.checked); setError(''); }}
+          style={{ width: 20, height: 20, flexShrink: 0, accentColor: 'var(--accent)' }}
+        />
+        <span className="t-small">Acepto las condiciones y la política de privacidad de {estudio.nombre}.</span>
+      </label>
+      <details className="t-small" style={{ marginLeft: 30, marginTop: 6, color: 'var(--muted-foreground)' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--foreground)' }}>Leerlas</summary>
+        <div style={{ maxHeight: '30vh', overflowY: 'auto', whiteSpace: 'pre-wrap', marginTop: 6 }}>
+          {legal ? `${legal.privacidad}\n\n${legal.terminos}` : 'Cargando…'}
+        </div>
+      </details>
+    </div>
+  );
+
   if (vista === 'enviada') {
     return (
       <div style={columna} data-testid="solicitud-acceso-enviada">
@@ -142,7 +183,8 @@ export default function AccesoCliente() {
             {estudio.nombre} te ha mandado este enlace. Vas a pedir tu ficha con {correo}.
           </p>
         </div>
-        <Input label="Tu nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+        <Input label="Tu nombre" autoComplete="name" value={nombre} onChange={(e) => { setNombre(e.target.value); setError(''); }} />
+        {condiciones}
         {aviso}
         <Button full loading={ocupado} onClick={() => void conEnlace()}>Continuar</Button>
         <Button variant="ghost" full onClick={() => void otroCorreo()}>Usar otro correo</Button>
@@ -165,6 +207,7 @@ export default function AccesoCliente() {
         label="Móvil" type="tel" autoComplete="tel" value={telefono} hint="El que tiene el estudio, para encontrarte."
         onChange={(e) => setTelefono(e.target.value)}
       />
+      {condiciones}
       {aviso}
       <Button full loading={ocupado} onClick={() => void soyCliente()}>Sí, ya soy cliente</Button>
       <Button variant="secondary" full disabled={ocupado} onClick={() => void primeraVez()}>No, es mi primera vez</Button>
