@@ -495,7 +495,7 @@ async function combinado(nombre: keyof typeof COMBINADOS) {
   assert.ok(!act.error, act.error?.message);
   const tipos: Record<string, string> = {};
   const salas: Record<string, string> = {};
-  for (const t of ['reformer', 'yoga', 'fuerza']) {
+  for (const t of ['reformer', 'yoga', 'fuerza', 'otra']) {
     tipos[t] = idUnico('tipo'); salas[t] = idUnico('sala');
     await insertar('tipos_clase', { id: tipos[t], studio_id: e.id, nombre: t });
     await insertar('salas', { id: salas[t], studio_id: e.id, nombre: salas[t], capacidad: 10 });
@@ -526,14 +526,15 @@ async function combinado(nombre: keyof typeof COMBINADOS) {
 
 for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
   for (const canal of ['app', 'web'] as const) {
-    test(`combinado · ${nombre} por la ${canal}: cerrado no cobra; tarjeta rechazada, 3DS y aviso repetido dejan un cobro, un recibo, una factura y 2 + 2`, async () => {
+    test(`combinado · ${nombre} por la ${canal}: cerrado no cobra; ${canal === 'app' ? 'tarjeta rechazada, 3DS' : 'reintento'} y aviso repetido dejan un cobro, un recibo, una factura y dos saldos`, async () => {
       const c = await combinado(nombre);
       const socio = await nacerFicha(c.e);
+      const sinModelarAntes = sinModelar.length;
       const pulsar = () => (canal === 'app' ? app : web)(c.e, c.planId, socio);
 
       // Venta cerrada (como nace un estudio) y tarifa escondida: no se crea nada que cobrar.
       const cerrada = await pulsar();
-      assert.deepEqual([cerrada.status, pagables(c.e.cuenta).length], [409, 0], `venta cerrada: ${JSON.stringify(cerrada)}`);
+      assert.deepEqual([cerrada.status, cerrada.codigo, pagables(c.e.cuenta).length], [409, 'plan-no-disponible', 0], `venta cerrada: ${JSON.stringify(cerrada)}`);
       await c.venta(ABIERTA);
       await admin.from('planes_tarifa').update({ activo: false }).eq('id', c.planId);
       const escondida = await pulsar();
@@ -548,7 +549,7 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
       await nadaEntregado(c.e, 'tarjeta rechazada');
       const reintento = await pulsar();
       assert.equal(reintento.status, 200, JSON.stringify(reintento));
-      assert.equal(pagables(c.e.cuenta).length, 1, 'al reintentar sigue habiendo un solo cobro que pagar');
+      assert.deepEqual(pagables(c.e.cuenta).map((p) => p.id), [reintento.id], 'al reintentar sigue habiendo un solo cobro que pagar, y es el que se enseña');
 
       // 3DS a medias y abandonado: nada entregado, y volver a pulsar no deja dos cobros vivos.
       if (canal === 'app') {
@@ -560,6 +561,7 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
         assert.equal(tras.status, 200, JSON.stringify(tras));
         const vivos = [...cobros.values()].filter((p) => p.cuenta === c.e.cuenta && ['requires_payment_method', 'requires_action'].includes(p.status));
         assert.equal(vivos.length, 1, `un solo cobro vivo tras el 3DS: ${JSON.stringify(vivos.map((p) => p.status))}`);
+        assert.equal(tras.id, vivos[0].id, 'la app enseña el cobro que sigue vivo');
         vivos[0].status = 'requires_payment_method';
       }
 
@@ -568,6 +570,7 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
       pagar(cobro);
       const evento = `evt_Ens${process.pid}xcombinado${Date.now()}x${++serie}`;
       await llegaWebhook(cobro, evento);
+      assert.equal(await c.reservarConBono(socio, await c.clase(c.bolsas[0][0])), null);
       await llegaWebhook(cobro, evento);
       await llegaWebhook(cobro);
 
@@ -575,11 +578,35 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
       assert.deepEqual(recibos.map((r) => [r.estado, Number(r.importe)]), [['COBRADO', c.precio]]);
       assert.deepEqual((await filasDe(c.e, 'facturas', 'recibo_id, total')).map((f) => [f.recibo_id, Number(f.total)]), [[recibos[0].id, c.precio]]);
       const bonos = await filasDe(c.e, 'suscripciones', 'estado, sesiones_restantes, bolsas, fecha_inicio, fecha_fin');
-      assert.deepEqual(bonos.map((b) => [b.estado, b.sesiones_restantes, saldoDe(b)]), [['ACTIVA', 4, [2, 2]]]);
+      assert.deepEqual(bonos.map((b) => [b.estado, b.sesiones_restantes, saldoDe(b)]), [['ACTIVA', 3, [1, 2]]], 'dos saldos de 2, uno ya gastado: la reentrega no lo rellena');
       assert.equal((Date.parse(bonos[0].fecha_fin) - Date.parse(bonos[0].fecha_inicio)) / 86_400_000, 30, 'caduca a los 30 días');
-      assert.equal(cargos(c.e.cuenta).length, 1, 'un solo cargo');
+      assert.equal(pagables(c.e.cuenta).length, 0, 'no queda nada por cobrar');
+      assert.deepEqual(sinModelar.slice(sinModelarAntes).filter((x) => x.startsWith('POST ')), [], 'ninguna escritura en Stripe sin simular');
     });
   }
+
+  test(`combinado · ${nombre} comprado al reservar en la web: otra actividad no cobra; la suya queda reservada, y cerrar la venta a medias no pierde el pago`, async () => {
+    const c = await combinado(nombre);
+    await c.venta(ABIERTA);
+    const ajena = await reservar(c.e, c.planId, await c.clase('otra'));
+    assert.deepEqual([ajena.status, pagables(c.e.cuenta).length], [400, 0], JSON.stringify(ajena));
+    const pedida = await reservar(c.e, c.planId, await c.clase(c.bolsas[1][0]));
+    assert.equal(pedida.status, 200, JSON.stringify(pedida));
+    // Se para la venta con el pago en pantalla: ese se entrega igual, y no se abre ninguno nuevo.
+    await c.venta({ bonos_combinados_venta_abierta: false });
+    const [cobro, ...otros] = pagables(c.e.cuenta);
+    assert.ok(cobro && !otros.length, 'un solo cobro pagable');
+    pagar(cobro);
+    await llegaWebhook(cobro);
+    assert.deepEqual((await filasDe(c.e, 'suscripciones', 'bolsas')).map(saldoDe), [[2, 1]]);
+    await reservas(c.e, ['CONFIRMADA']);
+    assert.equal((await filasDe(c.e, 'recibos', 'id')).length, 1);
+    assert.equal((await filasDe(c.e, 'facturas', 'id')).length, 1);
+    const tarde = await reservar(c.e, c.planId, await c.clase(c.bolsas[0][0]));
+    assert.deepEqual([tarde.status, tarde.codigo], [409, 'plan-no-disponible'], JSON.stringify(tarde));
+    assert.equal(pagables(c.e.cuenta).length, 0, 'con la venta parada no hay cobro nuevo');
+    assert.equal(cargos(c.e.cuenta).length, 1, 'un solo cargo');
+  });
 
   test(`combinado · ${nombre} devuelto: avisa sin tocar nada y, al revertirlo el estudio, no queda saldo en ninguna actividad`, async () => {
     const c = await combinado(nombre);
@@ -592,6 +619,7 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
     await llegaWebhook(cobro);
     const primeraActividad = c.bolsas[0][0];
     assert.equal(await c.reservarConBono(socio, await c.clase(primeraActividad)), null);
+    const [previa] = await filasDe(c.e, 'reservas', 'id');
 
     const pi = cobro.object === 'payment_intent' ? cobro : cobros.get(cobro.payment_intent)!;
     const cargo = { id: `ch_${pi.id}`, object: 'charge', payment_intent: pi.id, refunded: true, amount: pi.amount, amount_refunded: pi.amount, cuenta: c.e.cuenta };
@@ -613,5 +641,9 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
     assert.deepEqual([bono.estado, bono.sesiones_restantes, saldoDe(bono)], ['CANCELADA', 0, [0, 0]]);
     assert.notEqual(await c.reservarConBono(socio, await c.clase(primeraActividad)), null, 'con el bono devuelto no se reserva');
     assert.notEqual(await c.reservarConBono(socio, await c.clase(c.bolsas[1][0])), null, 'tampoco la otra actividad');
+    const anulada = await admin.rpc('cancelar_reserva_plaza', { p_studio_id: c.e.id, p_reserva_id: previa.id, p_socio_id: null, p_omitir_penalizacion: false });
+    assert.ok(!anulada.error, anulada.error?.message);
+    assert.deepEqual((await filasDe(c.e, 'suscripciones', 'estado')).map((x) => x.estado), ['CANCELADA']);
+    assert.notEqual(await c.reservarConBono(socio, await c.clase(primeraActividad)), null, 'cancelar después no revive el bono');
   });
 }
