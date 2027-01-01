@@ -131,9 +131,12 @@ test('Nueva socia por la cola: un aviso a cada una, nada suyo en Inngest y sin r
   }))).json() as Promise<{ creadas: number }>;
 
   await ejecutar(automatizacionesDispatcher);
+  // El cron ejecuta él la tarea; al despertador que llegue después no le queda nada.
+  const enInngest = inngestRecibe.length;
   assert.deepEqual(await cron(), { creadas: 0 }, 'la creó el despachador');
+  assert.equal(inngestRecibe.length, enInngest, 'el cron no manda nada a Inngest');
   const resumen = await ejecutar(colaTick) as { completados: number; reintentos: number };
-  assert.deepEqual([resumen.completados, resumen.reintentos], [1, 0]);
+  assert.deepEqual([resumen.completados, resumen.reintentos], [0, 0]);
 
   // Repetir cron y cola no vuelve a enviar.
   assert.deepEqual(await cron(), { creadas: 0 });
