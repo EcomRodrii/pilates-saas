@@ -499,8 +499,10 @@ export function PantallaReserva({
                     No necesitas crear una cuenta: al reservar te creamos el acceso para gestionar tus próximas clases.
                   </p>
                   {onSoyCliente && (
-                    <button type="button" onClick={onSoyCliente} style={{
-                      marginTop: 2, minHeight: 44, padding: 0, border: 0, background: 'none', cursor: 'pointer', textAlign: 'left',
+                    // Con el cobro preparándose no se sale: la respuesta llegaría después y llevaría al pago de todos modos.
+                    <button type="button" onClick={onSoyCliente} disabled={datosCargando} style={{
+                      marginTop: 2, minHeight: 44, padding: 0, border: 0, background: 'none', textAlign: 'left',
+                      cursor: datosCargando ? 'default' : 'pointer', opacity: datosCargando ? 0.5 : 1,
                       font: 'inherit', fontSize: 13, fontWeight: 700, color: 'var(--portal-ink)', textDecoration: 'underline',
                     }}>
                       ¿Ya eres cliente? Entra antes de pagar
