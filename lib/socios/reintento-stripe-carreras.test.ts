@@ -2,6 +2,7 @@
 // compara la versión de la fila del filtro (no es PostgREST).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -125,9 +126,15 @@ test('en la ruta, borrar da 403 sin salir a la red, y el ensayo exige permiso in
     }
     assert.equal(salidas, 0);
     const sinSesion = await pedir({}, {});
-    assert.ok([401, 403, 503].includes(sinSesion.status), String(sinSesion.status));
+    assert.equal(sinSesion.status, 401);
     assert.equal(salidas, 0);
   } finally {
     globalThis.fetch = original;
   }
+});
+
+// Sin sesión interna real no se puede ejercitar el permiso: se fija en el fuente cuál exige.
+test('la ruta del reintento exige admin.full', () => {
+  const ruta = readFileSync(new URL('../../app/api/interno/supresiones/reintentar/route.ts', import.meta.url), 'utf8');
+  assert.match(ruta, /exigirPermiso\(req, 'admin\.full'\)/);
 });
