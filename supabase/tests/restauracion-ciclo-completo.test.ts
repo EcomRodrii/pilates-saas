@@ -14,7 +14,7 @@ assert.match(process.env.SUPABASE_LOCAL_URL ?? '', /^http:\/\/(127\.0\.0\.1|loca
 
 const REAL = process.env.ENSAYO_R2_REAL === '1';
 if (REAL) {
-  assert.match(process.env.R2_BUCKET_UE ?? '', /-ensayo$/, 'el bucket de ensayo tiene que acabar en -ensayo');
+  assert.match(process.env.R2_BUCKET_UE ?? '', /^[a-z0-9-]+-ensayo$/, 'el bucket de ensayo tiene que acabar en -ensayo');
 } else {
   Object.assign(process.env, {
     R2_ACCOUNT_ID: 'cuenta-ficticia', R2_ACCESS_KEY_ID: 'clave-ficticia', R2_SECRET_ACCESS_KEY: 'secreto-ficticio',
@@ -146,10 +146,10 @@ test('copia cifrada → restauración aislada: recupera lo perdido íntegro y no
 
     // Ni un objeto alterado ni otra clave llegan a dar una copia.
     alterar = true;
-    await assert.rejects(cargarSnapshot(fila as Parameters<typeof cargarSnapshot>[0]), 'objeto alterado');
+    await assert.rejects(cargarSnapshot(fila as Parameters<typeof cargarSnapshot>[0]), /no-descifra/, 'objeto alterado');
     alterar = false;
     process.env.BACKUPS_CLAVE_CIFRADO = randomBytes(32).toString('base64');
-    await assert.rejects(cargarSnapshot(fila as Parameters<typeof cargarSnapshot>[0]), 'clave equivocada');
+    await assert.rejects(cargarSnapshot(fila as Parameters<typeof cargarSnapshot>[0]), /clave-desconocida/, 'clave equivocada');
     process.env.BACKUPS_CLAVE_CIFRADO = CLAVE;
   } finally {
     alterar = false;

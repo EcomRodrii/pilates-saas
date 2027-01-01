@@ -22,6 +22,8 @@ jobs:
     environment: ensayo-restauracion-r2
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Reservar los puertos del Supabase local
         run: scripts/ci/reservar-puertos.sh 54320-54329
@@ -33,7 +35,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1
         with:
           version: 2.114.0
 
