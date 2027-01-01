@@ -143,9 +143,9 @@ test('sin nada a la venta se reserva sin pagar: «aprobar a mano» frena lo que 
 
 test('una tarifa encendida que no se puede comprar frena todas las actividades que piden plan, sin aprobar nada a mano', async () => {
   await conEstudio(async (c) => {
-    await c.ajustar({ bonos_combinados_activo: true, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR' });
+    await c.ajustar({ bonos_combinados_activo: true, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: false });
     await c.encender([c.combinado], true);
-    assert.equal(await c.venta(), 'CERRADA_OCULTA', 'nunca se ha abierto la venta');
+    assert.equal(await c.venta(), 'CERRADA_OCULTA', 'con la venta cerrada');
     await c.ajustarTipo('b', { requiere_aprobacion: false });
     for (const t of ['a', 'b', 'c']) assert.equal((await c.reservaSinPlan(t)).como, 'sin-plan', t);
     assert.equal((await c.reservaSinPlan('d')).como, 'CONFIRMADA', 'la que no pide plan nunca sigue igual');
