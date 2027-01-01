@@ -75,3 +75,11 @@ test('filtros: por nombre sin acentos, por estado y por día; quien se queda sin
   assert.deepEqual(filtrarClasesFijas(todas, { texto: '', estado: 'todas', dia: 1 }).map(a => a.socioId), ['carmen']);
   assert.deepEqual(filtrarClasesFijas(todas, { texto: 'nadie', estado: 'todas', dia: null }), []);
 });
+
+test('una plaza cuya fecha «hasta» ya pasó no sale como clase fija', () => {
+  const salida = clasesFijasPorAlumna({
+    plazasFijas: [plaza({ id: 'vencida', socioId: 'x', vigenciaHasta: '2020-01-01' })],
+    sesiones: [], suscripciones: [], planes: [], nombreDe: () => 'X', ahoraMs: Date.parse('2027-01-03T10:00:00Z'),
+  });
+  assert.deepEqual(salida, []);
+});

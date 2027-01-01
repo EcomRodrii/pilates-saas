@@ -914,7 +914,7 @@ export default function Socios() {
   // pregunta al darla. Con bono, o si ya tiene plaza fija, no se pregunta.
   function ofrecerPlazaFijaSiCuota(socioId: string, planId: string, nombre: string) {
     const plan = planesTarifa.find(p => p.id === planId);
-    const yaTiene = plazasFijas.some(p => p.socioId === socioId && p.estado !== 'BAJA');
+    const yaTiene = plazasFijas.some(p => p.socioId === socioId && plazaFijaViva(p, hoyEnEstudio()));
     if (plan?.tipo === 'MENSUAL' && !yaTiene) {
       setUltimaOferta({ nombre, plan: plan.nombre });
       setOfrecerPlazaFija({ socioId, nombre, plan: plan.nombre });

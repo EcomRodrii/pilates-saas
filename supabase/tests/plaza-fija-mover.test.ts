@@ -5,12 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 import { guardarPlazaFijaStaff } from '../../lib/db/supabase-data-admin.ts';
-import { hoyEnEstudio } from '../../lib/utils.ts';
+import { hoyEnEstudio, instanteEnEstudio, masDias } from '../../lib/utils.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
 const id = (p: string) => `${p}-pfmover-${process.pid}-${Date.now()}-${n++}`;
-const DIA = 86_400_000;
+
+// Misma hora de Madrid cada semana: el motor casa por hora local, y sumando 24 h en UTC un cambio de hora la mueve.
+const aMediodia = (dias: number) => new Date(instanteEnEstudio(masDias(hoyEnEstudio(), dias), '12:00')!);
 
 async function meter(tabla: string, fila: Record<string, unknown>) {
   const { error } = await admin.from(tabla).insert(fila);
@@ -30,12 +32,11 @@ test('cambiar de horario: suelta el viejo, reserva el nuevo dentro del aforo y r
     await meter('suscripciones', { id: id('sus'), studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoyEnEstudio() });
     await meter('suscripciones', { id: bono, studio_id: s, socio_id: socio, plan_id: planBono, estado: 'ACTIVA', fecha_inicio: hoyEnEstudio(), sesiones_restantes: 10 });
 
-    // Tres semanas de dos horarios, lejos del plazo de cancelación. 11:00 UTC no cambia de día en Madrid.
-    const base = Math.floor(Date.now() / DIA) * DIA + 11 * 3_600_000;
+    // Tres semanas de dos horarios, lejos del plazo de cancelación.
     const horario = async (primerDia: number, aforo: number) => {
       const ids: string[] = [];
       for (let semana = 0; semana < 3; semana++) {
-        const inicio = new Date(base + (primerDia + semana * 7) * DIA);
+        const inicio = aMediodia(primerDia + semana * 7);
         const ses = id('ses');
         ids.push(ses);
         await meter('sesiones', { id: ses, studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: aforo,
@@ -101,10 +102,9 @@ test('quitar la fecha de fin: reserva lo que faltaba sin duplicar, sin resucitar
     await meter('suscripciones', { id: id('sus'), studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoyEnEstudio() });
 
     // Cinco semanas de la misma franja; la cuarta tiene una sola plaza y es de otra persona.
-    const base = Math.floor(Date.now() / DIA) * DIA + 11 * 3_600_000;
     const clases: string[] = [];
     for (let semana = 0; semana < 5; semana++) {
-      const inicio = new Date(base + (14 + semana * 7) * DIA);
+      const inicio = aMediodia(14 + semana * 7);
       const ses = id('ses');
       clases.push(ses);
       await meter('sesiones', { id: ses, studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: semana === 3 ? 1 : 10,
@@ -113,7 +113,7 @@ test('quitar la fecha de fin: reserva lo que faltaba sin duplicar, sin resucitar
     const otra = await crearSocia(admin, s);
     await meter('reservas', { id: id('res'), studio_id: s, sesion_id: clases[3], socio_id: otra, estado: 'CONFIRMADA' });
 
-    const finCorto = hoyEnEstudio(new Date(base + 14 * DIA));
+    const finCorto = masDias(hoyEnEstudio(), 14);
     const datos = { socioId: socio, sesionId: clases[0], spotId: null, vigenciaDesde: hoyEnEstudio(), confirmarLimite: false };
     const alta = await guardarPlazaFijaStaff(admin, { studioId: s, datos: { ...datos, vigenciaHasta: finCorto } });
     assert.ok(alta.ok, JSON.stringify(alta));
