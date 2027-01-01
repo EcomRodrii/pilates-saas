@@ -131,7 +131,7 @@ test('cerrar el centro: dice qué pasa, pregunta, lo hace una vez, y se puede qu
 });
 
 for (const [rol, vende] of [['PROPIETARIO', true], ['RECEPCION', true], ['MANAGER', false]] as const) {
-  test(`Membresías (${rol}): qué se vende y a cuánto${vende ? ', y poner una a la venta' : ', sin tocarlo'}`, async ({ page }) => {
+  test(`Membresías (${rol}): qué se vende y a cuánto${vende ? ', y poner una a la venta y quitarla' : ', sin tocarlo'}`, async ({ page }) => {
     const { registro } = await montar(page, { rol });
     await page.goto('/productos');
     const filas = page.getByTestId('membresia-manager');
@@ -157,6 +157,10 @@ for (const [rol, vende] of [['PROPIETARIO', true], ['RECEPCION', true], ['MANAGE
       await poner.tap();
       await expect(verano).not.toContainText('No a la venta');
       expect(registro.delEstudio).toEqual([{ que: 'planes_tarifa', cuerpo: { activo: true } }]);
+      await verano.tap();
+      await hoja.getByRole('button', { name: 'Quitar de la venta' }).tap();
+      await expect(verano).toContainText('No a la venta');
+      expect(registro.delEstudio.at(-1)).toEqual({ que: 'planes_tarifa', cuerpo: { activo: false } });
     } else expect(registro.delEstudio).toEqual([]);
     expect(registro.sinSembrar).toEqual([]);
   });

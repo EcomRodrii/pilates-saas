@@ -413,6 +413,34 @@ test.describe('Editar una tarifa que ya existe', () => {
     expect(planes[0].validez_dias).toBe(90);
   });
 
+  test('dejar de vender una clase suelta: solo cambia eso, lo dice, y tampoco queda para el equipo', async ({ page }) => {
+    const SUELTA = {
+      id: 'plan-suelta', studio_id: STUDIO_ID, nombre: 'Reformer suelta', descripcion: null, precio: 25, tipo: 'PUNTUAL', sesiones: 1,
+      validez_dias: 30, limite_semanal: null, activo: true, venta_interna: false,
+    };
+    const { planes, vinculos } = await mockBackend(page, [SUELTA]);
+    vinculos.push({ studio_id: STUDIO_ID, plan_id: SUELTA.id, tipo_clase_id: 'tc-reformer' });
+    await seedSesionDeDuena(page);
+    await page.goto('/productos');
+    const fila = page.getByTestId('fila-plan').filter({ hasText: SUELTA.nombre });
+    await expect(fila).toContainText('A la venta', { timeout: 30_000 });
+    await editarLaPrimera(page);
+
+    const d = page.getByRole('dialog', { name: 'Editar tarifa' });
+    const vender = d.getByRole('switch', { name: 'Disponible para vender' });
+    await expect(vender).toHaveAttribute('aria-checked', 'true');
+    await vender.click();
+    await expect(d.getByRole('switch', { name: 'Asignable desde el panel' })).toHaveAttribute('aria-checked', 'false');
+    await d.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByText('"Reformer suelta" guardada, pero NO está a la venta: no sale en la Caja ni en la web')).toBeVisible();
+    await expect(fila).toContainText('No a la venta');
+
+    expect(planes).toHaveLength(1);
+    expect(planes[0]).toMatchObject({ ...SUELTA, activo: false });
+    expect([...new Set(vinculos.map(v => v.tipo_clase_id))]).toEqual(['tc-reformer']);
+  });
+
   test('⚠️ una clase suelta antigua sin sesiones se puede seguir guardando', async ({ page }) => {
     // Las creadas con el formulario viejo pueden tener `sesiones` a null. Aquí
     // el campo ya no se pinta (una clase suelta es UNA sesión), así que sin
