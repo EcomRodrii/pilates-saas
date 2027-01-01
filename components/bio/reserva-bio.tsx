@@ -1,10 +1,10 @@
 'use client';
 
-// Reservar y pagar una clase suelta sin salir de Tentare Bio.
+// Reservar y pagar sin salir de Tentare Bio: una clase suelta o un bono (este pide antes el código del correo).
 //
 // No hay cobro nuevo: el intento lo crea /api/public/checkout-embebido (el servidor decide importe, plaza, edad y
 // condiciones) y la tarjeta la pide <CheckoutEmbebido>. La plaza la da el webhook tras el pago, nunca esta pantalla.
-// Lo que no sea «clase suelta sin cuenta» (bono, lista de espera, clase sin precio) sigue en la página de reservas.
+// Quien ya tiene ficha, las cuotas, la lista de espera y las clases sin precio siguen en la página de reservas.
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Sheet } from '@/components/student/ui/Sheet';
@@ -19,6 +19,7 @@ import { CasillaLegal } from '@/components/checkout-widget/casilla-legal';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
 import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
+import { portalAuthHeader } from '@/lib/api-client';
 import { postPublicoWidget } from '@/lib/reservar/api-publica';
 import { ConfirmarCorreoCuota } from '@/components/reserva/confirmar-correo-cuota';
 import { useSociaSession } from '@/lib/use-socia-session';
@@ -154,8 +155,22 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
     return { ok: false, error: 'El pago anterior ya no se podía usar y no se te ha cobrado. Revisa el total y vuelve a poner la tarjeta.' };
   }
 
+  // Con el correo confirmado: quien ya tiene ficha puede tener bono o cuota, y eso lo sabe la página de reservas.
+  // Aquí solo paga quien el estudio todavía no conoce (404). Sin poder comprobarlo, no se cobra.
+  async function trasConfirmar(c: string) {
+    const ficha = await portalAuthHeader()
+      .then((auth) => fetch('/api/public/session', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ slug }) }))
+      .then((x) => x.status).catch(() => 0);
+    if (ficha === 200) return window.location.assign(enReservas);
+    setPorConfirmar(false);
+    if (ficha !== 404) return setFallo('No hemos podido comprobar tu cuenta. No te hemos cobrado nada. Vuelve a intentarlo.');
+    setConfirmado(true);
+    setDatos((d) => ({ ...d, email: c }));
+    void continuar(undefined, c);
+  }
+
   // Tras pagar, la hoja vuelve a empezar: para reservar otra clase no hace falta recargar.
-  const volver = () => { onCerrar(); elegir(null); setHecho(null); setEstado('en_proceso'); anterior.current = null; };
+  const volver = () => { onCerrar(); elegir(null); setHecho(null); setEstado('en_proceso'); anterior.current = null; setConfirmado(false); };
 
   async function continuar(e?: FormEvent, correoSocia?: string) {
     e?.preventDefault();
@@ -262,7 +277,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
                   <section className="reserva__caja">
                     <ConfirmarCorreoCuota planNombre={plan?.nombre} correoInicial={datos.email} radio="var(--r-control)"
                       enviar={(c, captcha) => enviarEnlace(c, slot.id, captcha)}
-                      onConfirmado={(c) => { setPorConfirmar(false); setConfirmado(true); setDatos((d) => ({ ...d, email: c })); void continuar(undefined, c); }} />
+                      onConfirmado={(c) => void trasConfirmar(c)} />
                   </section>
                 ) : !enPagina ? (
                   <section className="reserva__caja">
@@ -276,7 +291,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
                       <section className="reserva__caja" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <h3>Tus datos</h3>
                         <Input label="Nombre y apellidos" required autoComplete="name" value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} />
-                        <Input label="Correo" required type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} />
+                        <Input label="Correo" required readOnly={confirmado} type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} />
                         <Input label="Teléfono (opcional)" type="tel" autoComplete="tel" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} />
                         {pideEdad && (
                           <label className="t-meta" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} />Tengo 18 años o más</label>
