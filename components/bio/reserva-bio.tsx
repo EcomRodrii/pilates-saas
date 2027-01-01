@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Input } from '@/components/student/ui/Input';
+import { PagoExpres, type CobroCreado } from '@/components/student/domain/PagoExpres';
 import { FilaQueAbre, TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { CasillaLegal } from '@/components/checkout-widget/casilla-legal';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
@@ -44,7 +45,7 @@ const FINAL: Record<EstadoPagoPublico, [string, string]> = {
 };
 const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: TZ_ESTUDIO, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
 
-interface Pago { plan: PlanTarifa; clientSecret: string; total?: number; abierto: boolean }
+interface Pago { plan: PlanTarifa; clientSecret: string; total?: number; abierto: boolean; aviso?: string }
 
 export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abierta, onCerrar }: {
   slug: string; color: string; apariencia: unknown; aparienciaAplicada: boolean; abierta: boolean; onCerrar: () => void;
@@ -70,6 +71,8 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
   const [hecho, setHecho] = useState<{ enProceso: boolean; pi: string | null } | null>(null);
   const [estado, setEstado] = useState<EstadoPagoPublico>('en_proceso');
   const [confirmando, setConfirmando] = useState(false);
+  // Apple Pay o Google Pay, si este móvil lo tiene (el mismo botón que la app).
+  const [cartera, setCartera] = useState<string | null>(null);
   // El cobro anterior de esta pantalla: el servidor lo cancela antes de abrir otro, o dice que ya está pagado.
   const anterior = useRef<string | null>(null);
 
@@ -146,6 +149,28 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
     setPago({ plan, clientSecret: d.clientSecret, total: d.total, abierto: true });
   }
 
+  const listo = !!datos.nombre.trim() && /^\S+@\S+\.\S+$/.test(datos.email.trim()) && acepta && (!pideEdad || mayor);
+  // El botón apagado no recibe el toque: lo recoge su envoltorio y dice qué falta.
+  const pedirLoQueFalta = () => {
+    const formulario = document.getElementById('reserva-bio') as HTMLFormElement | null;
+    if (!formulario?.reportValidity()) return;
+    setFallo(!acepta ? 'Marca que aceptas las condiciones y la política de privacidad.'
+      : pideEdad && !mayor ? 'Marca que tienes 18 años o más.' : 'Revisa tu nombre y tu correo.');
+  };
+  // Apple Pay: el cobro lo crea el servidor al tocar, igual que con tarjeta.
+  async function cobroExpres(): Promise<CobroCreado> {
+    const r = await pedirCobro(plan!, true);
+    if (!r.ok) {
+      if (r.codigo === 'EDAD_NO_DECLARADA') setPideEdad(true);
+      return { ok: false, mensaje: r.error || 'No se ha podido iniciar el pago.' };
+    }
+    const d = r.datos as { clientSecret?: string; total?: number } | null;
+    if (!d?.clientSecret) return { ok: false, mensaje: 'No se ha podido iniciar el pago.' };
+    anterior.current = d.clientSecret;
+    // Sin total no se confirma a ciegas: -1 no coincide y sigue con tarjeta, viendo el importe.
+    return { ok: true, clientSecret: d.clientSecret, total: d.total ?? -1, matricula: 0, descuento: 0 };
+  }
+
   // Mientras Stripe confirma, cerrar dejaría a la persona sin saber si le han cobrado.
   const cerrar = () => { if (confirmando) return; if (hecho) volver(); else onCerrar(); };
   const dias = [...new Set(proximas.map((s) => dia(s.inicio)))];
@@ -155,9 +180,21 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
   };
   const pie = !hecho && slot && enPagina && !pago?.abierto ? (
     <div className="reserva__pie">
+      <div onClick={listo ? undefined : pedirLoQueFalta} style={cartera ? undefined : { position: 'absolute', left: 0, right: 0, visibility: 'hidden' }}>
+        <PagoExpres
+          key={`${plan!.id}:${slot.id}`}
+          publishableKey={CLAVE} stripeAccountId={stripeAccountId!} importe={plan!.precio}
+          deshabilitado={!listo || creando}
+          crearCobro={cobroExpres} onPagando={setConfirmando} onDisponible={setCartera}
+          onPagado={(pi, cobrado) => setHecho({ enProceso: !cobrado, pi })}
+          // El servidor cobraría otro importe: no se ha cobrado nada; se enseña ese total y se paga con tarjeta.
+          onTotalDistinto={(c) => setPago({ plan: plan!, clientSecret: anterior.current!, total: c.total >= 0 ? c.total : undefined, abierto: true, aviso: 'No se ha cobrado nada: el importe ha cambiado. Revisa el total y paga con tarjeta.' })}
+          onFallo={(m) => setFallo(m || null)}
+        />
+      </div>
       <div className="reserva__pie-fila">
         <span className="reserva__precio t-num">{eurosCortos(plan!.precio)}</span>
-        <span className="reserva__pagar"><Button type="submit" form="reserva-bio" loading={creando}>Continuar</Button></span>
+        <span className="reserva__pagar"><Button type="submit" form="reserva-bio" loading={creando}>{cartera ? 'Con tarjeta' : 'Continuar'}</Button></span>
       </div>
     </div>
   ) : undefined;
@@ -236,7 +273,7 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
                         resumenClase={{ nombre: slot.claseNombre, fecha: dia(slot.inicio), hora: horaEstudio(slot.inicio), instructor: slot.instructorNombre }}
                         datosPago={datos} textoBoton={`Pagar ${eurosCortos(pago.total ?? pago.plan.precio)} y reservar`}
                         onProcesando={(enVuelo) => setConfirmando(enVuelo)}
-                        antesDeReintentar={antesDeReintentar} ventanaCancelacionHoras={horas}
+                        antesDeReintentar={antesDeReintentar} ventanaCancelacionHoras={horas} cuotaFrase={pago.aviso}
                         onExito={(r) => { setConfirmando(false); setHecho({ enProceso: r.enProceso, pi: piDeClientSecret(pago.clientSecret) }); }}
                         onPagoCerrado={() => { setPago(null); setFallo('El pago anterior se cerró sin cobrarte. Vuelve a continuar.'); }}
                         onCerrar={() => setPago(null)}
