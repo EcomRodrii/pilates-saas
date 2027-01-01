@@ -20,6 +20,7 @@
 // así que se habla con nodemailer y se autentica con el usuario y la
 // contraseña del propio buzón.
 // ─────────────────────────────────────────────────────────────────────────────
+import { permisoComercialPorCorreo, type Permiso } from '../comunicaciones/no-esenciales.ts';
 import nodemailer from 'nodemailer';
 import { prospeccionActiva, MOTIVO_PROSPECCION_DESACTIVADA } from '../interno/prospeccion-activa.ts';
 
@@ -86,9 +87,14 @@ function aHtml(cuerpo: string): string {
   return `<div style="white-space:pre-wrap;font-size:15px;line-height:1.5">${escapado}</div>`;
 }
 
+const permisoDeEsteDestino = async (to: string): Promise<Permiso> => {
+  const { requireSupabaseAdmin } = await import('../db/supabase-admin.ts');
+  return permisoComercialPorCorreo(requireSupabaseAdmin(), to);
+};
+
 export async function enviarProspeccion(input: {
   to: string; asunto: string; cuerpo: string;
-}): Promise<ResultadoEnvio> {
+}, permisoDe: (to: string) => Promise<Permiso> = permisoDeEsteDestino): Promise<ResultadoEnvio> {
   // Última barrera: nada sale por SMTP con la prospección apagada, llame quien llame.
   if (!prospeccionActiva(process.env)) return { ok: false, error: MOTIVO_PROSPECCION_DESACTIVADA };
   const transporte = transporteSpacemail();
@@ -97,6 +103,11 @@ export async function enviarProspeccion(input: {
   }
   const cuerpoCompleto = input.cuerpo.trimEnd() + pieDeBaja();
   try {
+    // Justo antes de enviar, llame quien llame: lote, cola o reintento.
+    const permiso = await permisoDe(input.to);
+    if (permiso !== 'si') {
+      return { ok: false, error: permiso === 'baja' ? 'No se envía: pidió no recibir comunicaciones no esenciales.' : 'No se envía: no se ha podido comprobar su baja.' };
+    }
     await transporte.sendMail({
       from: remitenteProspeccion(),
       replyTo: buzonRespuesta(),

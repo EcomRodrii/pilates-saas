@@ -1,5 +1,5 @@
+import { permisoNoEsencial } from '../comunicaciones/no-esenciales.ts';
 import 'server-only';
-import { pideSoloEsenciales } from '../comunicaciones/no-esenciales.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { enviarCorreoAlta, enviarRecordatorioAlta } from '@/lib/emails/embudo-alta-server';
@@ -97,6 +97,7 @@ export async function enviarRecordatoriosAltas(admin: SupabaseClient, ahoraMs = 
       asunto: contenido.asunto,
       html: correoAltaSinTerminar(contenido),
       idempotencyKey: claveIdempotenciaRecordatorio(alta.authUserId),
+      permiso: () => permisoNoEsencial(admin, alta.authUserId),
     });
 
     if (res.ok) {
@@ -115,7 +116,14 @@ export async function enviarRecordatoriosAltas(admin: SupabaseClient, ahoraMs = 
       continue;
     }
 
-    // Resend sin configurar (preview, local): nada salió, se suelta sin gastar intento.
+    // Pidió solo lo esencial: se descarta para no volver a por ella cada hora.
+    if (res.error === 'no_esencial_baja') {
+      await soltar(admin, alta.authUserId, alta.recordatorioIntentos, null, 'solo_esenciales');
+      resumen.descartadas += 1;
+      continue;
+    }
+
+    // Resend sin configurar (preview, local) o cuenta ilegible: nada salió, se suelta sin gastar intento.
     if (res.skipped) {
       await soltar(admin, alta.authUserId, alta.recordatorioIntentos, null, null);
       resumen.esperando += 1;
@@ -231,7 +239,7 @@ export async function enviarCorreosPrimeraClase(
       const { data: cuenta, error: errCuenta } = await admin.auth.admin.getUserById(f.owner_auth_user_id!);
       if (errCuenta) throw new Error(errCuenta.message);
       const email = cuenta.user?.email ?? null;
-      if (!email || pideSoloEsenciales(cuenta.user)) { resumen.descartados += 1; continue; }
+      if (!email) { resumen.descartados += 1; continue; }
       const nombre = typeof cuenta.user?.user_metadata?.nombre === 'string' ? cuenta.user.user_metadata.nombre : null;
 
       const correo = correoPrimeraClase({
@@ -242,7 +250,7 @@ export async function enviarCorreosPrimeraClase(
           : { tipo: 'no_reservable', aviso: variante.aviso.texto },
         urlBoton: `${base}${variante.tipo === 'sin_clase' ? ENTRADA_PRIMERA_CLASE : variante.aviso.href}`,
       });
-      const res = await enviarCorreoAlta({ to: email, asunto: correo.asunto, html: correo.html, idempotencyKey: claveCorreoPrimeraClase(f.id) });
+      const res = await enviarCorreoAlta({ to: email, asunto: correo.asunto, html: correo.html, idempotencyKey: claveCorreoPrimeraClase(f.id), permiso: () => permisoNoEsencial(admin, f.owner_auth_user_id) });
       if (res.ok) {
         await apuntarPaso(admin, f.id, 'correo_primera_clase', { creadoEn: f.creado_en });
         resumen.enviados += 1;
@@ -356,13 +364,13 @@ export async function enviarCorreosEmpuje(
       const { data: cuenta, error: errCuenta } = await admin.auth.admin.getUserById(f.owner_auth_user_id!);
       if (errCuenta) throw new Error(errCuenta.message);
       const email = cuenta.user?.email ?? null;
-      if (pideSoloEsenciales(cuenta.user) || !decidirCorreoEmpuje({ ...comun, hayReservas, email }).enviar) { resumen.descartados += 1; continue; }
+      if (!decidirCorreoEmpuje({ ...comun, hayReservas, email }).enviar) { resumen.descartados += 1; continue; }
       const nombre = typeof cuenta.user?.user_metadata?.nombre === 'string' ? cuenta.user.user_metadata.nombre : null;
 
       const correo = correoEmpuje({
         variante, estudioNombre: f.nombre ?? '', nombre, urlBoton: `${base}/dashboard?compartir=1`,
       });
-      const res = await enviarCorreoAlta({ to: email!, asunto: correo.asunto, html: correo.html, idempotencyKey: claveCorreoEmpuje(variante, f.id) });
+      const res = await enviarCorreoAlta({ to: email!, asunto: correo.asunto, html: correo.html, idempotencyKey: claveCorreoEmpuje(variante, f.id), permiso: () => permisoNoEsencial(admin, f.owner_auth_user_id) });
       if (res.ok) {
         await apuntarPaso(admin, f.id, PASO_EMPUJE[variante], { creadoEn: f.creado_en });
         resumen.enviados += 1;

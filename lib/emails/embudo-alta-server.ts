@@ -1,3 +1,4 @@
+import type { Permiso } from '../comunicaciones/no-esenciales.ts';
 import { Resend } from 'resend';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from '@/lib/emails/remitente';
@@ -14,6 +15,8 @@ export async function enviarRecordatorioAlta(params: {
   asunto: string;
   html: string;
   idempotencyKey: string;
+  /** Obligatorio en lo no esencial; «Tu cuenta está activa» no lo lleva. Se pregunta justo antes de enviar. */
+  permiso?: () => Promise<Permiso>;
 }): Promise<{ ok: true; id: string | null } | { ok: false; skipped?: boolean; permanente?: boolean; error: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true, error: 'Resend sin configurar' };
@@ -21,6 +24,10 @@ export async function enviarRecordatorioAlta(params: {
   if (esDominioReservado(params.to)) return { ok: false, permanente: true, error: 'dominio_de_ejemplo' };
 
   try {
+    if (params.permiso) {
+      const permiso = await params.permiso();
+      if (permiso !== 'si') return { ok: false, skipped: true, error: `no_esencial_${permiso}` };
+    }
     const resend = new Resend(apiKey);
     // La clave de idempotencia es por PERSONA: si una pasada llega a enviar y
     // muere antes de apuntarlo, la siguiente repite la llamada y Resend

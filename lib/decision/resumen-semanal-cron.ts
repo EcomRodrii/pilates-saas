@@ -1,6 +1,6 @@
 // Informe mensual para propietarias: clases impartidas, ingresos netos y ocupación por día.
 // El nombre del módulo y endpoint se conserva para no cambiar el contrato del cron existente.
-import { cuentaPideSoloEsenciales } from '@/lib/comunicaciones/no-esenciales';
+import { permisoNoEsencial } from '@/lib/comunicaciones/no-esenciales';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { idsEstudios } from '@/lib/inngest/estudios.ts';
 import { dbListFeatureFlagRows } from '@/lib/decision/db';
@@ -101,7 +101,6 @@ async function procesarEstudio(admin: AdminClient, studioId: string, periodo: Re
   const { data: studio, error } = await admin.from('studios').select('nombre, email, owner_auth_user_id').eq('id', studioId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!studio) return { skipped: 'estudio no encontrado' };
-  if (studio.owner_auth_user_id && await cuentaPideSoloEsenciales(admin, studio.owner_auth_user_id as string)) return { skipped: 'opt-out' };
   const email = studio.owner_auth_user_id
     ? await emailDeLaPropietaria(admin, studio.owner_auth_user_id as string, studio.email as string | null)
     : (studio.email as string | null) ?? null;
@@ -114,8 +113,14 @@ async function procesarEstudio(admin: AdminClient, studioId: string, periodo: Re
     if (claimError.code === '23505') return { skipped: 'ya enviado este mes' };
     throw new Error(claimError.message);
   }
-  return enviarEmailInformeMensual({
+  const envio = await enviarEmailInformeMensual({
+    permiso: () => permisoNoEsencial(admin, studio.owner_auth_user_id as string | null),
     to: email, estudioNombre: (studio.nombre as string | null) ?? 'tu estudio',
     periodoTexto: periodo.texto, clases: informe.clases, ingresos: informe.ingresos, ocupacion: informe.ocupacion, dias: informe.dias,
   });
+  // Sin poder leer la cuenta no salió nada: se suelta el mes para poder repetirlo.
+  if (envio.vetado === 'sin_saber') {
+    await admin.from('resumen_mensual_envios').delete().eq('studio_id', studioId).eq('mes', periodo.desde);
+  }
+  return envio;
 }

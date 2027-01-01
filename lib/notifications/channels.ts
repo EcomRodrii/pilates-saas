@@ -8,6 +8,8 @@
 //
 // Fase 1: INAPP (la fila ya materializada) + PUSH (stub que se completa en PR2).
 // ─────────────────────────────────────────────────────────────────────────────
+import { permisoNoEsencial } from '../comunicaciones/no-esenciales.ts';
+import { EVENTOS } from './eventos.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LEGAL } from '../legal-info.ts';
 import type { DeliveryStatus, NotificationChannel, NotificationRow, Recipient } from './types.ts';
@@ -32,6 +34,16 @@ export interface Canal {
     notificacion: NotificationRow;
     destinatario: Recipient;
   }): Promise<ResultadoCanal>;
+}
+
+// Empujones de arranque: no son necesarios para el servicio, así que quien pidió solo lo esencial no los recibe
+// ni por correo ni en el móvil (dentro del panel sí se ven). Se pregunta justo antes de enviar, reintentos incluidos.
+const NO_ESENCIALES: ReadonlySet<string> = new Set([EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA]);
+
+async function vetoNoEsencial(admin: SupabaseClient, n: NotificationRow, userId: string | null): Promise<ResultadoCanal | null> {
+  if (!NO_ESENCIALES.has(n.eventType)) return null;
+  const permiso = await permisoNoEsencial(admin, userId);
+  return permiso === 'si' ? null : { status: 'SKIPPED', error: `no esencial: ${permiso}` };
 }
 
 // INAPP: la propia fila `notification` ES la entrega dentro de la app. No hay
@@ -236,6 +248,8 @@ const push: Canal = {
     // Leer mal NO es «no tiene suscripción»: se dice, no se calla.
     if (errSubs) return { status: 'FAILED', error: `no se pudieron leer sus suscripciones: ${errSubs.message}` };
     if (!todas || todas.length === 0) return { status: 'SKIPPED', error: 'sin suscripción push: la usuaria no ha activado los avisos en ningún dispositivo' };
+    const veto = await vetoNoEsencial(admin, notificacion, destinatario.userId);
+    if (veto) return veto;
     // La app de un estudio solo lleva los avisos de su estudio, y solo si sigue activa.
     const hayAppsDeEstudio = todas.some((s) => {
       const e = leerEndpointApns(s.endpoint as string);
@@ -320,7 +334,7 @@ const push: Canal = {
 // Import perezoso de `resend` para no cargarlo salvo cuando de verdad se envía.
 const email: Canal = {
   nombre: 'EMAIL',
-  async enviar({ notificacion, destinatario }) {
+  async enviar({ admin, notificacion, destinatario }) {
     if (!destinatario.email) return { status: 'SKIPPED', error: 'destinatario sin email' };
     // En un const: el estrechamiento de `destinatario.email` se pierde dentro
     // del callback de `conReintentoResend` (TS no puede saber que nadie lo ha
@@ -367,6 +381,8 @@ const email: Canal = {
       // documenta que «un FAILED no se reintenta solo»: el primero que cayera en
       // el límite de tasa se perdía definitivamente. Reintentar no puede
       // duplicar: el `idempotencyKey` ya estaba puesto.
+      const veto = await vetoNoEsencial(admin, notificacion, destinatario.userId);
+      if (veto) return veto;
       const { data, error } = await conReintentoResend(() => resend.emails.send(
         {
           from, to: [emailDestino], subject: notificacion.title, html,

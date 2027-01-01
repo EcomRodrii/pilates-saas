@@ -1,3 +1,4 @@
+import { permisoNoEsencial } from '@/lib/comunicaciones/no-esenciales';
 import { NextRequest, NextResponse, after } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -143,6 +144,7 @@ export async function POST(req: NextRequest) {
       });
       const res = await enviarCorreoAlta({
         to: sesion.email!, asunto: correo.asunto, html: correo.html, idempotencyKey: claveRecibirReservas(studioId),
+        permiso: () => permisoNoEsencial(admin, sesion.userId),
       });
       if (res.ok) {
         await apuntarPaso(admin, studioId, 'correo_recibir_reservas', { creadoEn: fila!.creado_en as string });
