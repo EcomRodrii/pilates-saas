@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Sentry from '@sentry/nextjs';
 // Imports relativos con extensión .ts explícita: es lo que necesita
 // `node --test --experimental-strip-types` para poder cargar este módulo (el
 // alias `@/` solo lo resuelve el bundler). Ver AGENTS.md / tentare-os.md.
-import { r2Configurado, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
+import { COPIA_SUBIENDO, FILTRO_COPIA_SUBIENDO, copiasCompletas, esCopiaSubiendo } from '../backups/marca-subida.ts';
+import { r2Configurado, claveBackup, subirSnapshot, descargarSnapshot, borrarSnapshots } from '../r2.ts';
 import { leerCatalogoCompleto } from '../migracion/catalogo.ts';
 import { uid } from '../utils.ts';
 
@@ -44,6 +46,12 @@ export const RETENCION_MANUAL_DIAS = 90;
 
 export interface FilaBackupPoda { id: string; creado_en: string; storage_key: string | null }
 
+// Con R2 la fila se apunta ANTES de subir, marcada (lib/backups/marca-subida.ts); al confirmar la subida `datos`
+// queda a NULL. Así el objeto no existe sin fila que lo nombre, ni si fallan a la vez el registro y el borrado, ni si
+// la función se corta a medias. Una marcada no es una copia: no se lista, no cuenta para la retención ni se restaura.
+/** Pasado esto, una marcada ya no está subiendo (la función vive minutos): la poda la retira. */
+export const MARGEN_SUBIDA_MS = 24 * 3_600_000;
+
 /**
  * Qué copias sobran: las que pasan del tope por número de su tipo y, si son
  * MANUAL, además las que superan `RETENCION_MANUAL_DIAS`. Una fecha ilegible no
@@ -57,26 +65,49 @@ export function backupsAPodar(filas: FilaBackupPoda[], tipo: TipoBackup, ahora: 
   return ordenadas.filter(f => porNumero.has(f) || (tipo === 'MANUAL' && !Number.isNaN(t(f)) && t(f) < corte));
 }
 
+/** Solo recuentos: ni estudio, ni copia, ni clave del objeto. */
+export type AvisoPoda = (aviso: { motivo: 'r2' | 'fila'; cuantas: number }) => void;
+
+const avisarEnSentry: AvisoPoda = ({ motivo, cuantas }) => {
+  Sentry.captureMessage(
+    motivo === 'r2' ? 'backups: R2 no confirmó el borrado; el registro queda pendiente' : 'backups: no se pudo borrar el registro de una copia ya borrada',
+    { level: 'error', tags: { area: 'backups' }, extra: { cuantas } },
+  );
+};
+
 // Evita que la tabla crezca sin límite: conserva solo los N backups más
 // recientes de cada tipo (14 diarios, 8 semanales, 12 mensuales, 100 manuales)
 // y ninguna manual de más de RETENCION_MANUAL_DIAS.
-export async function podarBackupsAntiguos(admin: SupabaseClient, studioId: string, tipo: TipoBackup): Promise<void> {
-  const { data } = await admin
-    .from('backups')
-    .select('id, creado_en, storage_key')
-    .eq('studio_id', studioId)
+export async function podarBackupsAntiguos(
+  admin: SupabaseClient, studioId: string, tipo: TipoBackup, avisar: AvisoPoda = avisarEnSentry,
+): Promise<void> {
+  const { data } = await copiasCompletas(admin, studioId, 'id, creado_en, storage_key')
     .eq('tipo', tipo)
     .order('creado_en', { ascending: false });
   if (!data) return;
-  const sobran = backupsAPodar(data as FilaBackupPoda[], tipo);
+  // Subidas a medias, de CUALQUIER tipo (la poda de manuales corre cada noche en todos los estudios). Solo las de más
+  // de 24 h: ninguna subida viva llega ahí, así que confirmar y retirar la misma fila no pueden cruzarse.
+  const { data: marcadas } = await admin
+    .from('backups')
+    .select('id, creado_en, storage_key')
+    .eq('studio_id', studioId)
+    .eq('datos', FILTRO_COPIA_SUBIENDO);
+  if (!marcadas) return;
+  const limite = Date.now() - MARGEN_SUBIDA_MS;
+  // Las antiguas siguen el mismo camino que las que sobran: primero R2 y luego la fila.
+  const cortadas = (marcadas as FilaBackupPoda[]).filter(f => Date.parse(f.creado_en) < limite);
+  const sobran = [...backupsAPodar(data as unknown as FilaBackupPoda[], tipo), ...cortadas];
   if (sobran.length === 0) return;
-  const aBorrar = sobran.map(b => b.id);
-  // Primero R2 (best-effort), luego la fila. Si R2 fallara y la fila quedara,
-  // la siguiente poda lo reintenta; nunca dejamos un objeto R2 huérfano sin
-  // su metadata (que sería invisible para volver a purgarlo).
+  // Primero R2, luego la fila, y solo la de lo que consta borrado: la que queda es el pendiente que reintenta la
+  // siguiente poda. Sin fila, el objeto sería invisible para volver a purgarlo.
   const claves = sobran.map(b => b.storage_key).filter((k): k is string => !!k);
-  if (claves.length > 0) await borrarSnapshots(claves);
-  await admin.from('backups').delete().in('id', aBorrar);
+  const pendientes = new Set(claves.length > 0 ? await borrarSnapshots(claves) : []);
+  if (pendientes.size > 0) avisar({ motivo: 'r2', cuantas: pendientes.size });
+  const aBorrar = sobran.filter(b => !b.storage_key || !pendientes.has(b.storage_key)).map(b => b.id);
+  if (aBorrar.length === 0) return;
+  // Si esto falla, el objeto ya no está: la siguiente poda lo encuentra ausente y borra la fila.
+  const { error } = await admin.from('backups').delete().in('id', aBorrar);
+  if (error) avisar({ motivo: 'fila', cuantas: aBorrar.length });
 }
 
 export interface BackupSnapshot {
@@ -335,6 +366,11 @@ export interface BackupRow {
 // configurado: sube el JSON a R2 y en la tabla deja solo metadata + clave. Si
 // no: cae al modo antiguo (snapshot inline en 'datos'), así nada se rompe
 // mientras R2 no esté puesto. Devuelve el id ya generado.
+//
+// Carrera con el borrado de un estudio: la purga vacía el prefijo de R2 antes y DESPUÉS de borrar las filas
+// (lib/retencion/avanzar-ciclo-estudios-vencidos.ts), y si al confirmar la fila ya no está, se borra el objeto.
+// ⚠️ Queda sin cubrir que R2 reciba el objeto después de la segunda pasada y la función muera, el PUT dé error por
+// tiempo o la consulta que confirma falle: ese huérfano lo detecta scripts/conciliar-copias-r2.ts (bucket principal, no borra).
 export async function guardarBackup(
   admin: SupabaseClient,
   opts: { studioId: string; tipo: TipoBackup; id?: string; creadoEn?: string }
@@ -345,16 +381,24 @@ export async function guardarBackup(
 
   let cifrada = false;
   if (r2Configurado()) {
-    const subida = await subirSnapshot(opts.studioId, id, snapshot);
-    const storageKey = subida.key;
-    cifrada = subida.cifrada;
+    const storageKey = claveBackup(opts.studioId, id);
     const { error } = await admin.from('backups').insert({
-      id, studio_id: opts.studioId, tipo: opts.tipo, storage_key: storageKey, datos: null, creado_en: creadoEn,
+      id, studio_id: opts.studioId, tipo: opts.tipo, storage_key: storageKey, datos: COPIA_SUBIENDO, creado_en: creadoEn,
     });
-    if (error) {
-      // Si la fila no entra, no dejamos el objeto huérfano en R2.
-      await borrarSnapshots([storageKey]);
-      throw new Error(error.message);
+    // Sin fila no se sube nada. Si la fila entró y se perdió la respuesta, la retira la poda.
+    if (error) throw new Error(error.message);
+
+    // Si la subida falla, la marcada se queda y la retira la poda. Borrarla ya no es seguro: tras un corte por tiempo,
+    // R2 podría aplicar el PUT después de un DELETE.
+    cifrada = (await subirSnapshot(opts.studioId, id, snapshot)).cifrada;
+
+    // Si no se puede confirmar, la marcada se queda: nombra el objeto hasta que la poda retire los dos.
+    const confirmada = await admin.from('backups').update({ datos: null }).eq('id', id).select('id');
+    if (confirmada.error) throw new Error(confirmada.error.message);
+    if (!confirmada.data?.length) {
+      // La fila desapareció mientras subía (estudio borrado): el objeto no puede quedarse.
+      if ((await borrarSnapshots([storageKey])).length > 0) avisarEnSentry({ motivo: 'r2', cuantas: 1 });
+      throw new Error('La copia dejó de estar registrada mientras se subía');
     }
   } else {
     const { error } = await admin.from('backups').insert({
@@ -369,6 +413,7 @@ export async function guardarBackup(
 // Obtiene el snapshot de un backup, venga de R2 (nuevo) o de la columna datos
 // (antiguo). Lo usa el restore.
 export async function cargarSnapshot(row: BackupRow): Promise<BackupSnapshot> {
+  if (esCopiaSubiendo(row.datos)) throw new Error('La copia no terminó de subirse');
   if (row.storage_key) return descargarSnapshot(row.storage_key);
   if (row.datos) return row.datos;
   throw new Error('El backup no tiene datos ni objeto en R2');

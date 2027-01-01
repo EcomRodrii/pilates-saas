@@ -7,6 +7,7 @@
 // diría «no hay nadie en riesgo» cuando lo que hay es un fallo.
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { cargarClientasServidor, todasLasFilas, type Pagina } from '@/lib/clientas/estado-servidor';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { hoyEnEstudio, masDias } from '@/lib/utils';
 import type { EstadoClienta } from '@/lib/clientas/estado';
@@ -44,7 +45,7 @@ export interface ListaRiesgo {
   /** false = el estudio no está pasando lista: no se puede saber quién ha dejado de venir. */
   hayRegistro: boolean;
   clientas: ClientaEnRiesgo[];
-  /** Se opusieron a que se analice su actividad (art. 21 RGPD): no se han mirado. */
+  /** Se opusieron o limitaron el uso de sus datos (arts. 21 y 18 RGPD): no se han mirado. */
   sinAnalizar: number;
 }
 
@@ -75,15 +76,17 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
 
   type FReserva = { socio_id: string | null; estado: string; asistencia_origen: string | null; sesiones: { inicio: string } };
   type FSus = { socio_id: string | null; plan_id: string | null; estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; baja_al_vencer: boolean | null; derechos_desde: string | null };
-  type FFicha = { id: string; nombre: string | null; apellidos: string | null; excluir_de_perfilado: boolean | null };
+  type FFicha = { id: string; nombre: string | null; apellidos: string | null };
   type FContacto = { socio_id: string | null; creado_en: string; resultado: string | null };
   type FPausa = { socio_id: string | null; desde: string; vuelve_el: string | null; finalizada_el: string | null };
   type FCongelada = { desde: string; hasta: string | null; suscripciones: { socio_id: string | null } };
   type FVeto = { socio_id: string | null; expira_en: string | null };
 
-  const [base, fichas, reservas, suscripciones, planes, cierres, pausas, congeladas, contactos, vetos, propuestas] = await Promise.all([
+  const [base, sin, fichas, reservas, suscripciones, planes, cierres, pausas, congeladas, contactos, vetos, propuestas] = await Promise.all([
     cargarClientasServidor(admin, studioId, { ahora }),
-    filas<FFicha>('las fichas', (d, h) => admin.from('socios').select('id, nombre, apellidos, excluir_de_perfilado')
+    // Oposición y limitación, por la ficha o por solicitud. Si no se puede leer, lanza.
+    leerSinMarketing(admin, studioId),
+    filas<FFicha>('las fichas', (d, h) => admin.from('socios').select('id, nombre, apellidos')
       .eq('studio_id', studioId).is('borrado_en', null).order('id').range(d, h)),
     filas<FReserva>('las reservas', (d, h) => admin.from('reservas').select('id, socio_id, estado, asistencia_origen, sesiones!inner(inicio, cancelada)')
       .eq('studio_id', studioId).in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO'])
@@ -110,7 +113,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
   const registroDesde = registroDeAsistencia(
     reservas.filter(r => r.estado === 'ASISTIDA' && r.sesiones.inicio <= ahoraIso).map(r => hoyEnEstudio(new Date(r.sesiones.inicio))), hoy, cerrados,
   );
-  const sinAnalizar = fichas.filter(f => f.excluir_de_perfilado === true).length;
+  const sinAnalizar = fichas.filter(f => sin.has(f.id)).length;
   if (!registroDesde) return { hayRegistro: false, clientas: [], sinAnalizar };
 
   const reservasDe = porClienta(reservas);
@@ -128,7 +131,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
 
   const lista: ClientaEnRiesgo[] = [];
   for (const f of fichas) {
-    if (f.excluir_de_perfilado === true) continue;
+    if (sin.has(f.id)) continue;
     const estado = base.estados.get(f.id);
     if (!estado) continue;
     const hechos = base.hechos.get(f.id);

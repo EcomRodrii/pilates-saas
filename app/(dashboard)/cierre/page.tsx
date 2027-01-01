@@ -21,6 +21,7 @@ import type { IngresoManual } from '@/lib/types';
 import { AVISO_VERIFACTU_APAGADO } from '@/lib/cobros/gestoria';
 import { cn } from '@/lib/utils';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
+import { fechaFiscal } from '@/lib/fiscal/fecha-fiscal';
 import { BotonVivo, CabeceraTarjeta, Pildoras, TONOS, TarjetaGrafica, Baldosa } from '@/components/dashboard/vivo';
 import { BOTON_BORDE } from '@/components/dashboard/vivo-seccion';
 import { BarrasMensualesNuevas, CifrasCierre } from '@/components/cierre/cierre-nuevo';
@@ -108,7 +109,7 @@ export default function CierreDeAnoPage() {
   // Años disponibles: los de las facturas + el año actual.
   const anios = useMemo(() => {
     const set = new Set<number>([new Date().getFullYear()]);
-    for (const f of facturas) { const y = Number((f.fechaEmision ?? '').slice(0, 4)); if (y > 2000) set.add(y); }
+    for (const f of facturas) { const y = Number(fechaFiscal(f).slice(0, 4)); if (y > 2000) set.add(y); }
     return [...set].sort((a, b) => b - a);
   }, [facturas]);
 
@@ -212,9 +213,9 @@ export default function CierreDeAnoPage() {
 
   // ── Exportar ─────────────────────────────────────────────────────────────────
   const descargarCsv = () => {
-    const headers = ['Fecha', 'Nº factura', 'Origen', 'Cliente', 'NIF', 'Base imponible', 'Tipo IVA', 'Cuota IVA', 'Total'];
+    const headers = ['Fecha', 'Fecha operación', 'Nº factura', 'Origen', 'Cliente', 'NIF', 'Base imponible', 'Tipo IVA', 'Cuota IVA', 'Total'];
     const rows = cierre.lineas.map((l: CierreLinea) => [
-      l.fecha, l.numero ?? '', l.origen === 'FACTURA' ? 'Factura Tentare' : 'Manual', l.nombre, l.nif ?? '',
+      l.fecha, l.fechaOperacion ?? '', l.numero ?? '', l.origen === 'FACTURA' ? 'Factura Tentare' : 'Manual', l.nombre, l.nif ?? '',
       l.base.toFixed(2), String(l.tipoIva), l.cuota.toFixed(2), l.total.toFixed(2),
     ]);
     const csv = serializeCsv(headers, rows);
@@ -363,7 +364,8 @@ export default function CierreDeAnoPage() {
             key={y}
             onClick={() => setAnio(y)}
             className="text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
-            style={y === anio ? { backgroundColor: 'var(--foreground)', color: 'var(--background)' } : { color: 'var(--muted-foreground)' }}
+            // Sobre `--border`, el texto apagado se quedaba en 3,44:1 en claro; el secundario pasa AA (en oscuro es el mismo color).
+            style={y === anio ? { backgroundColor: 'var(--foreground)', color: 'var(--background)' } : { color: 'var(--t-text-secondary)' }}
           >
             {y}
           </button>
@@ -714,7 +716,9 @@ export default function CierreDeAnoPage() {
                 {facturasAnio.slice(0, 8).map((l, i) => (
                   <tr key={i} className="border-t border-border">
                     <td className="text-left px-5 py-3 font-semibold">{l.numero}</td>
-                    <td className="text-left px-5 py-3 text-muted-foreground">{l.fecha.slice(8, 10)}/{l.fecha.slice(5, 7)}</td>
+                    <td className="text-left px-5 py-3 text-muted-foreground">{l.fecha.slice(8, 10)}/{l.fecha.slice(5, 7)}
+                      {l.fechaOperacion && <span className="block text-[11px]">operación {l.fechaOperacion.slice(8, 10)}/{l.fechaOperacion.slice(5, 7)}</span>}
+                    </td>
                     <td className="text-left px-5 py-3">{l.nombre}</td>
                     <td className="text-right px-5 py-3">{eur(l.base)}</td>
                     <td className="text-right px-5 py-3">{eur(l.cuota)}</td>

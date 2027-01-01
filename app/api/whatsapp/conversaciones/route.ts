@@ -5,6 +5,7 @@ import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { controlesWhatsapp } from '@/lib/whatsapp-chat/interruptor';
 import { leerContador, leerPausadas, reanudarPausadas, type RespuestaPausadas } from '@/lib/whatsapp-chat/pausadas-servidor';
 
 // Conversaciones de WhatsApp que atiende una persona (y el cupo del mes). Solo personal del estudio de la sesión (`studioId` siempre de
@@ -24,6 +25,8 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
   const r = await leerPausadas(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO);
   if (r.status === 200) {
+    // Si el chat puede cobrar lo decide la plataforma (variable del servidor): el panel lo dice tal cual.
+    r.body.pago = controlesWhatsapp(process.env, sesion.studioId).pago;
     // Sin contador no se inventa un cero: el panel lo dice.
     r.body.contador = await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP')
       .then((cfg) => leerContador(admin, sesion.studioId, process.env.WHATSAPP_RESERVAS_ACTIVO, whatsappDelEstudio(cfg)))

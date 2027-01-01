@@ -20,7 +20,9 @@ import { callarSinSesion } from '@/lib/app-manager/avisos';
 import { callarDispositivo, reanudarAvisos } from '@/lib/gestion/avisos-dispositivo';
 import { dudarDeLaSesion, leerSesionGestion, leerSesionGuardada, resolverDuda, sesionEnDuda, type SesionGestion } from '@/lib/gestion/cliente';
 import { claveCache, usuarioDeLaSesion, guardarCache, leerCache, vaciarCache } from '@/lib/gestion/cache-lectura';
-import { pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { enTelefono, esPantallaCompleta, pantallaEnMovil } from '@/lib/gestion/direcciones';
+import { EsqueletoMovil } from '@/components/movil/esqueleto';
+import { usePathname } from 'next/navigation';
 import { useRutaDeManager } from '@/lib/gestion/ruta-pintada';
 import { esRutaDeManager, INICIO_MANAGER } from '@/lib/gestion/rutas';
 import { PUESTA_EN_MARCHA } from '@/lib/gestion/alta-en-panel';
@@ -31,7 +33,6 @@ import { estiloBarraDeEstado } from '@/lib/nativo/puente';
 import { tintaBarraDeEstado } from '@/lib/nativo/barra-de-estado';
 import { useEscalaTexto } from '@/components/nativo/use-escala-texto';
 import { usePanelCompleto } from '@/lib/gestion/panel-completo';
-import { esPilotoPanelMovil } from '@/lib/pilotos';
 import { useInterruptorConEspera } from '@/lib/estudio/interruptores-cliente';
 import { BarraDelEquipo } from './BarraDelEquipo';
 import { direccion } from './enlace';
@@ -48,7 +49,7 @@ import { useAroDeTeclado } from './usos';
 type Arranque =
   | { tipo: 'mirando' }
   /** `porComprobar`: es la última sesión guardada y el servidor aún no ha dicho si sigue valiendo. */
-  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean; porComprobar?: boolean }
+  | { tipo: 'listo'; sesion: SesionGestion; sinRed: boolean; porComprobar?: boolean; haFallado?: boolean }
   | { tipo: 'sin-acceso' }
   | { tipo: 'sin-red' }
   | { tipo: 'error' };
@@ -187,7 +188,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
     if (r.tipo === 'sin-acceso') { vaciarCache(almacen()); resolverDuda(false); }
     // Un fallo del servidor no quita lo que ya se estaba viendo: queda por comprobar y se vuelve a probar.
     const fallo = r.tipo;
-    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? { ...a, porComprobar: true } : { tipo: fallo }));
+    setArranque((a) => (fallo === 'error' && a.tipo === 'listo' ? { ...a, porComprobar: true, haFallado: true } : { tipo: fallo }));
   }, []);
   /** Uno a la vez: sin red puede tardar más que lo que se espera entre dos intentos. */
   const abriendo = useRef(false);
@@ -224,11 +225,16 @@ export function ShellManager({ children }: { children: ReactNode }) {
   const kiosco = useKiosco(sesion?.userId ?? null);
   // Al salir de él se vuelve a preguntar todo: el segundo paso o un acceso que falte se habían quedado sin pedir.
   const enKiosco = kiosco !== null;
-  // El estudio piloto ve en el teléfono las pantallas del panel (lib/pilotos.ts). Solo el equipo, con la sesión confirmada y
+  const ruta = useRutaDeManager();
+  // La de la pantalla que se está pintando. `window.location` aún dice la de antes mientras se navega: viniendo del panel,
+  // el menú pintaba un instante el esqueleto de «aún no sé qué pantalla toca».
+  const direccionActual = usePathname();
+  // En el teléfono, las pantallas del panel (interruptor `panelMovil`). Solo el equipo, con la sesión confirmada y
   // sin kiosco; en cuanto algo de eso falla, vuelve a Manager.
   const shellNuevo = useInterruptorConEspera('shellNuevo', sesion?.studioId);
-  const piloto = !!sesion && sesion.capacidades.equipo && esPilotoPanelMovil(sesion.studioId) && shellNuevo === true;
-  usePanelCompleto(!sesion || deCopia || porComprobar || (shellNuevo === null && esPilotoPanelMovil(sesion.studioId)) ? null : piloto && !enKiosco && !cerrado);
+  const panelMovil = useInterruptorConEspera('panelMovil', sesion?.studioId);
+  const conPanel = !!sesion && sesion.capacidades.equipo && shellNuevo === true && panelMovil === true;
+  const sinPanel = usePanelCompleto(!sesion || deCopia || porComprobar || shellNuevo === null || panelMovil === null ? null : conPanel && !enKiosco && !cerrado, { ruta });
   const estaba = useRef(false);
   useEffect(() => {
     if (estaba.current && !enKiosco) void arrancar();
@@ -244,7 +250,6 @@ export function ShellManager({ children }: { children: ReactNode }) {
   useEffect(() => { if (avisarDe && !sinCerrar) void reanudarAvisos(avisarDe); }, [avisarDe, sinCerrar]);
 
   // Que está cerrado se dice sobre blanco, también desde la portada.
-  const ruta = useRutaDeManager();
   const enNegro = SOBRE_NEGRO.includes(ruta);
   const negro = kiosco !== null || (enNegro && !cerrado);
   useEffect(() => {
@@ -376,6 +381,14 @@ export function ShellManager({ children }: { children: ReactNode }) {
     );
   }
 
+  // Esta pantalla de Manager la va a sustituir la del panel (o aún no se sabe): no se monta. Sin red o sin cookies, la de Manager.
+  const esperaAlPanel = contexto.sesion.capacidades.equipo && !enKiosco && !cerrado && !contexto.sinRed && enTelefono() && navigator.cookieEnabled
+    // Si la comprobación de la sesión ya ha fallado, se sigue con Manager y lo guardado.
+    && !(arranque.tipo === 'listo' && arranque.haFallado) && sinPanel !== direccionActual
+    && esPantallaCompleta(direccionActual) && !new URLSearchParams(window.location.search).has('telefono')
+    && (shellNuevo === null || panelMovil === null || conPanel);
+  if (esperaAlPanel) return <EsqueletoMovil />;
+
   return (
     <Contexto.Provider value={contexto}>
       <div className="panel-app gm" data-shell-nuevo="" data-rol={contexto.sesion.rol} data-negro={negro || undefined} data-cifras-ocultas={cifrasOcultas || undefined}>
@@ -387,7 +400,7 @@ export function ShellManager({ children }: { children: ReactNode }) {
             : (
               <>
                 <Fragment key={`${contexto.sesion.studioId}:${contexto.sesion.rol}:${relectura}`}>{children}</Fragment>
-                <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} nueva={piloto} />
+                <BarraDelEquipo ruta={ruta} rol={contexto.sesion.rol} capacidades={contexto.sesion.capacidades} qrAcceso={contexto.sesion.qrAcceso} nueva={conPanel} />
               </>
             )}
         {hojaSinCerrar}

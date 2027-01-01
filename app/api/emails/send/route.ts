@@ -1,3 +1,4 @@
+import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -8,6 +9,9 @@ import { correoCambioClase } from '@/lib/emails/estudio/avisos';
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde, urlAppSocia } from '@/lib/emails/estudio/marca-correo';
 import { verificarSesionStaff } from '@/lib/auth-server';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esAsuntoDePropuesta } from '@/lib/privacidad/oposicion';
+import { esPropuestaRegistrada } from '@/lib/privacidad/propuesta-registrada';
 import { resolverPlantilla, envioDesactivado, interpolar, interpolarPersonalizacion, resolverMarcaEstudio, generarEnlaceAccesoSocia } from '@/lib/emails/plantillas-server';
 import { validarDatosEmail } from '@/lib/emails/validar-datos';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
@@ -85,6 +89,20 @@ export async function POST(req: NextRequest) {
     return json('Ese destinatario no es un cliente de tu estudio.', 403);
   }
 
+  // Aprobar una oferta o un plan ya redactado es una recomendación automática: la
+  // oposición se relee aquí. La propuesta se reconoce por lo que consta en el
+  // servidor (su texto en `automation_logs`), también desde un panel antiguo; el
+  // asunto del panel solo AÑADE bloqueo (texto retocado), nunca autoriza nada.
+  if (tipo === 'automatizacion') {
+    const sin = await Promise.all(socioIds.map(id => leerSinMarketing(admin, sesion.studioId, id)))
+      .then(listas => listas.some(l => l.size > 0), () => null);
+    if (sin !== false && (esAsuntoDePropuesta(dataCliente.titulo)
+      || await esPropuestaRegistrada(admin, sesion.studioId, socioIds, dataCliente.mensaje))) {
+      return json(sin ? 'Ha pedido que sus datos no se usen para recomendaciones: no se le ha enviado nada. Puedes escribirle tú desde Mensajería.'
+        : 'No se ha podido comprobar la propuesta: no se ha enviado nada. Inténtalo más tarde.', 409);
+    }
+  }
+
   // Red de seguridad de volumen: generoso a propósito (la mensajería masiva ya
   // manda a "todas" las socias de un estudio en una sola campaña) — no está
   // pensado para acotar el uso normal, solo para que una sesión comprometida
@@ -107,7 +125,7 @@ export async function POST(req: NextRequest) {
     const { data: recibo } = await admin.from('recibos')
       .select('concepto, importe, socio_id, fecha_cobro, estado')
       .eq('id', reciboId).eq('studio_id', sesion.studioId).maybeSingle();
-    if (!recibo) return json('Recibo no encontrado.', 404);
+    if (!recibo || !await conservacionPermite(admin, sesion.studioId, 'recibos', reciboId, sesion.rol)) return json('Recibo no encontrado.', 404);
     if (!socioIds.includes(recibo.socio_id as string)) return json('Ese recibo no es de ese cliente.', 403);
     if (recibo.estado !== 'COBRADO') return json('Ese recibo no está cobrado.', 409);
     // Puede no existir: la factura se sella aparte. El email sale sin número.

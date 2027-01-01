@@ -18,6 +18,7 @@ import {
 import { fetchEstudios, type EstudioFila, type SesionInterna } from '@/lib/interno/client';
 import type { Hoy } from '@/lib/interno/hoy';
 import { tieneAlguno, tienePermiso, type Permiso } from '@/lib/interno/permisos';
+import { CONSERVACION_ACTIVA } from '@/lib/socios/conservacion-acceso';
 
 type Seccion = { href: string; etiqueta: string; icono: typeof Home; permisos: Permiso[] };
 
@@ -40,6 +41,7 @@ export const GRUPOS: Array<{ titulo: string; secciones: Seccion[] }> = [
       // Veri*Factu: la declaración responsable y los poderes IZ860 los gestiona el
       // productor/apoderado en persona, así que solo `admin.full`.
       { href: '/interno/verifactu', etiqueta: 'Veri*Factu', icono: FileCheck2, permisos: ['admin.full'] },
+      ...(CONSERVACION_ACTIVA ? [{ href: '/interno/conservacion', etiqueta: 'Conservación', icono: FileCheck2, permisos: ['admin.full'] as Permiso[] }] : []),
     ],
   },
   {

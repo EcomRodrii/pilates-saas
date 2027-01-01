@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { uid } from '@/lib/utils';
-import { inngest, EVENTS } from '@/lib/inngest/client';
+import { emitirSustitucionContactada } from '@/lib/inngest/sustituciones';
 import { contactarDesde, alertarPropietaria, type RankingItem } from '@/lib/sustituciones/contacto';
 import { mensajeSeguro } from '@/lib/errores';
 import { tieneFeature, COLUMNAS_PLAN, planDeFila } from '@/lib/billing/entitlements';
@@ -35,7 +35,7 @@ export type ResultadoBaja =
 // debe tumbar la petición del usuario.
 async function emitirEscalado(data: { sustitucionId: string; studioId: string; instructorId: string; idx: number }) {
   try {
-    await inngest.send({ name: EVENTS.SUSTITUCION_CONTACTADA, data });
+    await emitirSustitucionContactada(data);
   } catch (e) {
     console.error('[sustituciones] no se pudo emitir el evento de escalado', e);
   }

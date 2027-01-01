@@ -18,7 +18,7 @@ test.beforeAll(async () => {
     absWorkingDir: raiz, bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic',
     plugins: [{ name: 'servicios-de-navegacion-y-sondas', setup(b) {
       b.onResolve({ filter: /^next\/(navigation|dynamic)$/ }, a => ({ path: a.path, namespace: 'test' }));
-      b.onResolve({ filter: /^\.\/pagina-(app|widgets|reservas)$/ }, a => a.importer.endsWith('/editor-web.tsx') ? ({ path: a.path, namespace: 'sonda' }) : undefined);
+      b.onResolve({ filter: /^\.\/pagina-(app|widgets|reservas|bio)$/ }, a => a.importer.endsWith('/editor-web.tsx') ? ({ path: a.path, namespace: 'sonda' }) : undefined);
       b.onLoad({ filter: /.*/, namespace: 'test' }, a => ({ contents: a.path.endsWith('dynamic') ? `
         import React,{lazy,Suspense} from 'react'; export default function dynamic(loader){const C=lazy(()=>loader().then(C=>({default:C})));return p=><Suspense fallback={<p>Cargando modo</p>}><C {...p}/></Suspense>;}` : `
         import {useSyncExternalStore} from 'react'; const sub=f=>{window.addEventListener('editor-url',f);window.addEventListener('popstate',f);return()=>{window.removeEventListener('editor-url',f);window.removeEventListener('popstate',f)}};
@@ -35,7 +35,8 @@ test.beforeAll(async () => {
         }
         export const PaginaApp=p=><Sonda {...p} modo="app"/>;
         export const PaginaWidgets=p=><Sonda {...p} modo="widgets"/>;
-        export const PaginaReservas=p=><Sonda {...p} modo="reservas"/>;`, loader: 'tsx', resolveDir: raiz }));
+        export const PaginaReservas=p=><Sonda {...p} modo="reservas"/>;
+        export const PaginaBioEditor=()=>null;`, loader: 'tsx', resolveDir: raiz }));
     } }],
   });
   bundle = r.outputFiles[0].text;

@@ -1,6 +1,12 @@
 // Pipeline Inngest del Decision OS (DECISION-OS-ARQUITECTURA.md §6). Clona el
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { hoyEnEstudio } from '@/lib/utils';
+import { hayProtegidos, modoColaSugerencias, vaPorCola, ticks, type Manejador } from '@/lib/cola/cola';
+import { COLA_DECISION_ANALIZAR, COLA_DECISION_EJECUTAR, COLA_DECISION_MEDIR, encolarTardios, encolarYDespertar, porCola, retirado } from '@/lib/cola/producir';
+import { almacenSupabase, encolarDia } from '@/lib/cola/supabase';
+import { ticksPendientes } from '@/lib/inngest/valoraciones';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +33,8 @@ import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
+import { esRecomendacionDeServicio } from '@/lib/decision/perfilado';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
@@ -60,7 +68,7 @@ import {
   dbListPendientes, dbUltimaEjecucionPorClave, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
   dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
-  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
+  dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
 import { seleccionarAutonomas, yaEscritaEnEstaAusencia } from '@/lib/decision/autonomia';
@@ -84,6 +92,106 @@ async function nombrePropietarioDe(studioId: string): Promise<{ nombrePropietari
 // perder señales reales. Desplazado del de automatizaciones (07:00) para no
 // competir por la concurrency del plan free.
 // ═══════════════════════════════════════════════════════════════════════════
+/** Estudios con plan y sin el análisis desactivado. */
+async function estudiosAAnalizar(): Promise<{ id: string }[]> {
+  // `suspendido_en`: un estudio suspendido no debe seguir generando/
+  // ejecutando decisiones autónomas.
+  // Paginado (`fetchAllRows`), no un select suelto: PostgREST corta a 1.000
+  // filas en silencio y pasado el estudio 1.001 los de fuera del corte
+  // dejarían de recibir análisis, sin ningún error que lo delatara.
+  const { data, error } = await fetchAllRows<{ id: string; nombre: string; plan: string; subscription_status: string | null; regimen_addons: boolean | null; addons: string[] | null }>(
+    '(global)', 'studios',
+    (from, to) => requireSupabaseAdmin().from('studios')
+      .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
+  const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
+  // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
+  // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
+  // estudio gratis sin ninguna alumna activa medida (un alta abandonada) no
+  // tiene nada que analizar y no se analiza.
+  const gratisIds = conPlanTodos.filter(s => s.subscription_status === 'gratis').map(s => s.id);
+  let gratisConAlumnas = new Set<string>();
+  if (gratisIds.length > 0) {
+    const { data: usos } = await requireSupabaseAdmin()
+      .from('uso_plan_gratis').select('studio_id, alumnas_activas').in('studio_id', gratisIds).gt('alumnas_activas', 0);
+    gratisConAlumnas = new Set((usos ?? []).map(u => u.studio_id as string));
+  }
+  const conPlan = conPlanTodos.filter(s => s.subscription_status !== 'gratis' || gratisConAlumnas.has(s.id));
+  if (conPlan.length === 0) return [];
+
+  // El flag DECISIONES es un KILL-SWITCH, no un opt-in. Antes el cron exigía
+  // flag `activo=true`, pero NADA lo activa nunca (dbSetFeatureFlag no tiene
+  // callers) → la lista salía vacía y el análisis diario NO corría para NINGÚN
+  // estudio; solo se poblaba con "Analizar ahora" manual. Ahora se analizan
+  // todos los estudios con el plan, salvo los explícitamente DESACTIVADOS con
+  // un flag activo=false. Coherente con GET /api/decisiones y /analizar, que
+  // solo gatean por plan.
+  const ids = conPlan.map(s => s.id);
+  const { data: flags } = await requireSupabaseAdmin()
+    .from('decision_feature_flags').select('studio_id, activo').eq('flag', 'DECISIONES').in('studio_id', ids);
+  const desactivados = new Set((flags ?? []).filter(f => f.activo === false).map(f => f.studio_id as string));
+  return conPlan.filter(s => !desactivados.has(s.id)).map(s => ({ id: s.id }));
+}
+
+/** Lo de cada día de los estudios que van por la cola: analizar, medir lo pendiente y repetir invitaciones sin cerrar. */
+async function encolarSugerenciasDelDia(estudioIds: string[], nowISO: string): Promise<void> {
+  const admin = requireSupabaseAdmin();
+  const dia = hoyEnEstudio(new Date(nowISO));
+  for (const studioId of estudioIds) {
+    await encolarDia(admin, COLA_DECISION_ANALIZAR, `${studioId}@${dia}`, { studioId, disparadoPor: 'CRON', nowISO });
+  }
+}
+
+/**
+ * La salida a FALLIDA de una ejecución muerta, repetida hasta que conste (en Inngest `onFailure` tiene sus propios
+ * reintentos). No vuelve a ejecutar nada: solo actúa sobre una recomendación que sigue APROBADA.
+ */
+async function cerrarEjecucionesMuertas(hoy: string): Promise<void> {
+  const { data, error } = await (requireSupabaseAdmin() as unknown as SupabaseClient).from('cola_tareas').select('carga')
+    .eq('tipo', COLA_DECISION_EJECUTAR).eq('estado', 'muerta')
+    .gte('creada_en', new Date(Date.now() - 7 * MS_DIA).toISOString()).limit(200);
+  if (error) throw new Error('No se han podido leer las ejecuciones muertas');
+  for (const { carga } of (data ?? []) as { carga: { studioId?: string; recomendacionId?: string } }[]) {
+    if (!carga.studioId || !vaPorCola(modoColaSugerencias(), carga.studioId, hoy)) continue;
+    try {
+      await cerrarEjecucionInterrumpida({ data: carga });
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_EJECUTAR } });
+    }
+  }
+}
+
+/** Una vez al día en vez de una función dormida 3–21 días: la tarea mide si la ventana ya pasó y, si no, no hace nada. */
+async function encolarPendientesDeSugerencias(): Promise<number> {
+  const admin = requireSupabaseAdmin();
+  const hoy = hoyEnEstudio(new Date());
+  const almacen = almacenSupabase(admin);
+  await cerrarEjecucionesMuertas(hoy);
+  const { data: medir, error } = await fetchAllRows<{ studio_id: string; recomendacion_id: string }>(
+    '(global)', 'recomendacion_outcomes',
+    (from, to) => admin.from('recomendacion_outcomes').select('studio_id, recomendacion_id')
+      .eq('evento', 'EJECUTADA').is('medido_en', null).order('id').range(from, to),
+  );
+  if (error) throw new Error('No se han podido leer las mediciones pendientes');
+  const { data: sinCerrar, error: errorInvitaciones } = await admin.from('recomendaciones').select('id, studio_id')
+    .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
+    .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
+  if (errorInvitaciones) throw new Error('No se han podido leer las invitaciones sin cerrar');
+  let n = 0;
+  for (const f of medir) {
+    if (!vaPorCola(modoColaSugerencias(), f.studio_id, hoy)) continue;
+    await almacen.encolar(COLA_DECISION_MEDIR, f.recomendacion_id, { studioId: f.studio_id, recomendacionId: f.recomendacion_id });
+    n++;
+  }
+  for (const f of (sinCerrar ?? []) as { id: string; studio_id: string }[]) {
+    if (!vaPorCola(modoColaSugerencias(), f.studio_id, hoy)) continue;
+    await almacen.encolar(COLA_DECISION_EJECUTAR, f.id, { studioId: f.studio_id, recomendacionId: f.id, efecto: 'ENVIAR_EMAIL' });
+    n++;
+  }
+  return n;
+}
+
 export const decisionDispatcher = inngest.createFunction(
   { id: 'decision-dispatcher', triggers: [{ cron: '30 14 * * *' }] },
   async ({ step }) => {
@@ -92,63 +200,62 @@ export const decisionDispatcher = inngest.createFunction(
     // sale de un step igualmente. Id nuevo a propósito: el step devuelve otra forma
     // ({ nowISO, estudios }), y con el id viejo una ejecución a medias durante un
     // despliegue recuperaría el array guardado y el fan-out fallaría para todos.
-    const { nowISO, estudios } = await step.run('list-estudios-con-hora', async () => {
+    const { nowISO, estudios, enCola } = await step.run('list-estudios-con-hora', async (): Promise<{ nowISO: string; estudios: { id: string }[]; enCola?: number }> => {
       const nowISO = new Date().toISOString();
-      // `suspendido_en`: un estudio suspendido no debe seguir generando/
-      // ejecutando decisiones autónomas.
-      // Paginado (`fetchAllRows`), no un select suelto: PostgREST corta a 1.000
-      // filas en silencio y pasado el estudio 1.001 los de fuera del corte
-      // dejarían de recibir análisis, sin ningún error que lo delatara.
-      const { data, error } = await fetchAllRows<{ id: string; nombre: string; plan: string; subscription_status: string | null; regimen_addons: boolean | null; addons: string[] | null }>(
-        '(global)', 'studios',
-        (from, to) => requireSupabaseAdmin().from('studios')
-          .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
-      );
-      if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
-      const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
-      // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
-      // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
-      // estudio gratis sin ninguna alumna activa medida (un alta abandonada) no
-      // tiene nada que analizar y no se analiza.
-      const gratisIds = conPlanTodos.filter(s => s.subscription_status === 'gratis').map(s => s.id);
-      let gratisConAlumnas = new Set<string>();
-      if (gratisIds.length > 0) {
-        const { data: usos } = await requireSupabaseAdmin()
-          .from('uso_plan_gratis').select('studio_id, alumnas_activas').in('studio_id', gratisIds).gt('alumnas_activas', 0);
-        gratisConAlumnas = new Set((usos ?? []).map(u => u.studio_id as string));
-      }
-      const conPlan = conPlanTodos.filter(s => s.subscription_status !== 'gratis' || gratisConAlumnas.has(s.id));
-      if (conPlan.length === 0) return { nowISO, estudios: [] as { id: string }[] };
-
-      // El flag DECISIONES es un KILL-SWITCH, no un opt-in. Antes el cron exigía
-      // flag `activo=true`, pero NADA lo activa nunca (dbSetFeatureFlag no tiene
-      // callers) → la lista salía vacía y el análisis diario NO corría para NINGÚN
-      // estudio; solo se poblaba con "Analizar ahora" manual. Ahora se analizan
-      // todos los estudios con el plan, salvo los explícitamente DESACTIVADOS con
-      // un flag activo=false. Coherente con GET /api/decisiones y /analizar, que
-      // solo gatean por plan.
-      const ids = conPlan.map(s => s.id);
-      const { data: flags } = await requireSupabaseAdmin()
-        .from('decision_feature_flags').select('studio_id, activo').eq('flag', 'DECISIONES').in('studio_id', ids);
-      const desactivados = new Set((flags ?? []).filter(f => f.activo === false).map(f => f.studio_id as string));
-      return { nowISO, estudios: conPlan.filter(s => !desactivados.has(s.id)).map(s => ({ id: s.id })) };
+      const todos = await estudiosAAnalizar();
+      // Los que van por la cola no salen de este paso: de ellos, solo cuántos.
+      const estudios = todos.filter(e => !porCola(modoColaSugerencias(), e.id));
+      return { nowISO, estudios, enCola: todos.length - estudios.length };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }));
+    const porInngest = (studioId: string) => !porCola(modoColaSugerencias(), studioId);
+    await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }), e => porInngest(e.id));
 
     // Llenar clases: una invitación creada cuyo aviso al ejecutor no llegó a salir se
     // quedaría APROBADA para siempre. El ejecutor vuelve a comprobarlo todo, y si la
     // clase ya ha pasado la cierra sin enviar nada. Solo ids.
-    const sinCerrar = await step.run('invitaciones-sin-cerrar', async () => {
-      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id')
+    // Id nuevo: devuelve también el estudio, para poder filtrar fuera del paso.
+    const sinCerrar = await step.run('invitaciones-por-cerrar', async () => {
+      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id, studio_id')
         .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
         .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
       if (error) throw new Error('No se han podido leer las invitaciones sin cerrar');
-      return (data ?? []).map(r => r.id as string);
+      return (data ?? []).map(r => ({ id: r.id as string, studioId: r.studio_id as string })).filter(r => porInngest(r.studioId));
     });
-    if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
+    const reavisar = sinCerrar.filter(r => porInngest(r.studioId)).map(r => r.id);
+    if (reavisar.length > 0) await step.sendEvent('reavisar-invitaciones', reavisar.map(eventoInvitacion));
 
-    return { estudios: estudios.length, ejecutadoEn: nowISO };
+    // Después de lo de Inngest: si la cola falla, los demás estudios ya están en marcha.
+    if (modoColaSugerencias() !== 'off' || hayProtegidos()) {
+      const tareas = await step.run('encolar-sugerencias', async () => {
+        try {
+          let n = 0;
+          if (enCola) {
+            const ids = (await estudiosAAnalizar()).map(e => e.id).filter(id => porCola(modoColaSugerencias(), id));
+            // El reparto cambió a mitad (redespliegue): alguno se quedaría sin análisis. Que se vea.
+            if (ids.length < enCola) throw new Error('cola_no_disponible');
+            await encolarSugerenciasDelDia(ids, nowISO);
+            n += ids.length;
+          }
+          if (modoColaSugerencias() === 'on' || hayProtegidos()) n += await encolarPendientesDeSugerencias();
+          return n + await ticksPendientes(requireSupabaseAdmin());
+        } catch (e) {
+          Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_DECISION_ANALIZAR } });
+          throw new Error('cola_no_disponible');
+        }
+      });
+      if (tareas > 0) await step.sendEvent('despertar-cola', ticks(1));
+    }
+
+    const tardios = estudios.map(e => e.id).filter(id => !porInngest(id));
+    if (tardios.length || reavisar.length < sinCerrar.length) {
+      await encolarTardios(step, async () => {
+        await encolarSugerenciasDelDia(tardios, new Date().toISOString());
+        await encolarPendientesDeSugerencias();
+      });
+    }
+
+    return { estudios: estudios.length + (enCola ?? 0), ejecutadoEn: nowISO };
   }
 );
 
@@ -210,7 +317,8 @@ async function leerYAnalizar(studioId: string, now: Date) {
     dbListResueltas90d(studioId, now),
     nombrePropietarioDe(studioId),
     dbListFeatureFlagRows(studioId),
-    dbListSociasExcluidasDePerfilado(studioId),
+    // Oposición y limitación, por la ficha o por solicitud. Si no se puede leer, lanza: no se analiza.
+    leerSinMarketing(requireSupabaseAdmin(), studioId).then(sin => [...sin]),
     // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
     dbRedaccionIaActiva(studioId),
   ]);
@@ -227,7 +335,7 @@ async function leerYAnalizar(studioId: string, now: Date) {
     flagsEspecialistas,
     sociasExcluidasDePerfilado,
   });
-  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA };
+  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA, sinPerfilado: new Set(sociasExcluidasDePerfilado) };
 }
 
 /**
@@ -311,8 +419,17 @@ export const analizarEstudio = inngest.createFunction(
     id: 'decision-analizar-estudio', triggers: [{ event: EVENTS.DECISION_ANALYZE }], concurrency: { limit: 3 }, retries: 3,
     onFailure: async ({ event }) => { await cerrarAnalisisInterrumpido(event); },
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, disparadoPor, nowISO } = event.data as { studioId: string; disparadoPor: 'CRON' | 'MANUAL' | 'REACTIVO'; nowISO: string };
+    if (retirado(ctx, studioId)) {
+      const data = event.data as Record<string, unknown> & { studioId: string; sessionId?: string };
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(requireSupabaseAdmin(), COLA_DECISION_ANALIZAR, [{ clave: data.sessionId ?? `${studioId}:${nowISO}`, carga: data }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
     const now = new Date(nowISO);
 
     // «Analizar ahora» crea la sesión antes de enviar el evento y manda su id
@@ -337,7 +454,7 @@ export const analizarEstudio = inngest.createFunction(
     // la memoria son upserts.
     const analisis: ContadoresAnalisis = await step.run('analizar-y-persistir', () =>
       conErrorSeguro('analizar-y-persistir', { studioId, sessionId }, async () => {
-        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA } = await leerYAnalizar(studioId, now);
+        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA, sinPerfilado } = await leerYAnalizar(studioId, now);
 
         // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
         // fuera del núcleo puro — Fase A no genera ids).
@@ -353,7 +470,9 @@ export const analizarEstudio = inngest.createFunction(
 
         // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
         const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
-        const paraRedactar: ItemARedactar[] = [...recomendaciones]
+        // Lo que queda de quien se opuso son avisos de servicio: con su texto del motor, sin mandarlo a la IA.
+        const paraRedactar: ItemARedactar[] = recomendaciones
+          .filter(r => !r.socioId || !sinPerfilado.has(r.socioId))
           .sort((a, b) => b.score - a.score)
           .slice(0, 10)
           .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
@@ -535,6 +654,27 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
   return codigo;
 }
 
+/** Los avisos de servicio ni preguntan. El resto no sale con oposición, ni sin poder comprobarla. */
+async function vetoDeMarketing(r: Recomendacion, socioId: string): Promise<'OPOSICION' | 'OPOSICION_SIN_COMPROBAR' | null> {
+  if (esRecomendacionDeServicio(r)) return null;
+  try {
+    return (await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId) ? 'OPOSICION' : null;
+  } catch {
+    return 'OPOSICION_SIN_COMPROBAR';
+  }
+}
+
+/** El aviso de servicio de quien se opuso sale con su texto fijo: sus datos no van a la IA. Sin saberlo, tampoco. */
+async function admiteIA(r: Recomendacion, socioId: string): Promise<boolean> {
+  // Lo que no es de servicio ya pasó `vetoDeMarketing`.
+  if (!esRecomendacionDeServicio(r)) return true;
+  try {
+    return !(await leerSinMarketing(requireSupabaseAdmin(), r.studioId, socioId)).has(socioId);
+  } catch {
+    return false;
+  }
+}
+
 // El `titulo`/`motivo` de una recomendación está redactado para el PROPIETARIO
 // ("¿Le ofrecemos una vuelta con descuento a Marta?"). Enviárselo tal cual a la
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
@@ -553,6 +693,8 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
@@ -602,7 +744,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     nombreEstudio: estudioNombre, tipo: r.tipo, datosUsados: datos,
     // El código debe sobrevivir intacto a la reescritura de la IA.
     literalesObligatorios: codigoDescuento ? [codigoDescuento] : [],
-    conIA: conIA && !invitacion,
+    conIA: conIA && !invitacion && await admiteIA(r, r.socioId),
   });
 
   const accion = base.comercial ? await botonReservar(r.studioId, studio.slug, invitacion ? r.sesionId : null) : null;
@@ -692,6 +834,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
+  const veto = await vetoDeMarketing(r, r.socioId);
+  if (veto) return { ok: false, codigo: veto };
   // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
   // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
   let datos = r.datosUsados;
@@ -733,7 +877,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
   const mensaje = await personalizarMensajeSocia(base, {
-    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA: conIA && await admiteIA(r, r.socioId),
     // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
     literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
   });
@@ -864,7 +1008,18 @@ export const ejecutarRecomendacion = inngest.createFunction(
     concurrency: { key: 'event.data.recomendacionId', limit: 1 },
     onFailure: async ({ event }) => { await cerrarEjecucionInterrumpida(event); },
   },
-  async ({ event, step, attempt }) => {
+  async (ctx) => {
+    const { event, step, attempt } = ctx;
+    const retirada = await estudioRetirado(ctx, (event.data as { recomendacionId: string }).recomendacionId, true);
+    if (retirada) {
+      // La ejecución sigue en la cola, que mira el estado y los recibos antes de cobrar o enviar.
+      const data = event.data as { recomendacionId: string } & Record<string, unknown>;
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(requireSupabaseAdmin(), COLA_DECISION_EJECUTAR, [{ clave: data.recomendacionId, carga: { ...data, studioId: retirada } }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
     // `efecto` y `reciboIds`: lo que enseñaba el botón que aprobó la propietaria
     // (app/api/decisiones/[id]/aprobar), comprobado allí contra la recomendación
     // de ese momento. El piloto automático no los manda —nadie vio un botón—, y
@@ -1186,8 +1341,11 @@ async function construirSenalMedicion(r: Recomendacion): Promise<SenalMedicion> 
 
 export const medirOutcomeFn = inngest.createFunction(
   { id: 'decision-medir-outcome', triggers: [{ event: EVENTS.DECISION_MEASURE }], retries: 3 },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { recomendacionId } = event.data as { recomendacionId: string };
+    // La medición la recoge el barrido diario de la cola.
+    if (await estudioRetirado(ctx, recomendacionId)) return { retirado: 1 };
 
     // Solo salen el tipo y la fecha de resolución (`controlMedicionDe`): la recomendación
     // se relee por id dentro del paso que mide. Id nuevo: el `fetch` de antes devolvía
@@ -1226,3 +1384,70 @@ export const medirOutcomeFn = inngest.createFunction(
     return { outcome, senalObservada, impactoReal, confianzaMedicion };
   }
 );
+
+// Por la cola se ejecutan los MISMOS cuerpos (y las mismas salidas de fallo) que en Inngest.
+type Ejecutable = {
+  fn: (c: { event: { data: unknown }; step: unknown; attempt: number; enCola?: boolean }) => Promise<unknown>;
+  opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
+};
+const morir = (f: unknown) => async (carga: Record<string, unknown>) =>
+  (f as Ejecutable).opts.onFailure?.({ event: { data: carga } });
+type Evento = { name: string; data: { recomendacionId: string } };
+
+export const manejadorDecisionAnalizar: Manejador = {
+  concurrencia: 3, intentos: 4, arranqueMaxMs: 30_000,
+  ejecutar: (carga, paso, attempt) => (analizarEstudio as unknown as Ejecutable).fn({
+    event: { data: carga }, attempt, enCola: true,
+    step: {
+      ...paso,
+      // Lo que aprobó el piloto automático: cada una, una tarea de ejecución.
+      sendEvent: (id: string, eventos: Evento[]) => paso.run(id, async () => {
+        const almacen = almacenSupabase(requireSupabaseAdmin());
+        for (const { data } of eventos) {
+          await almacen.encolar(COLA_DECISION_EJECUTAR, data.recomendacionId, { studioId: carga.studioId as string, ...data });
+        }
+        return null;
+      }),
+    },
+  }),
+  alMorir: morir(analizarEstudio),
+};
+
+export const manejadorDecisionEjecutar: Manejador = {
+  concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
+  ejecutar: (carga, paso, attempt) => (ejecutarRecomendacion as unknown as Ejecutable).fn({
+    event: { data: carga }, attempt, enCola: true,
+    // La medición no se programa aquí: la recoge el barrido diario.
+    step: { ...paso, sendEvent: async () => {} },
+  }),
+  // Agotados los intentos, FALLIDA: terminal, no se vuelve a ejecutar sola.
+  alMorir: morir(ejecutarRecomendacion),
+};
+
+class VentanaAbierta extends Error {}
+
+export const manejadorDecisionMedir: Manejador = {
+  concurrencia: 5, intentos: 4,
+  async ejecutar(carga, paso, attempt) {
+    try {
+      return await (medirOutcomeFn as unknown as Ejecutable).fn({
+        event: { data: carga }, attempt, enCola: true,
+        step: { ...paso, sleepUntil: async (_id: string, cuando: Date) => { if (cuando.getTime() > Date.now()) throw new VentanaAbierta(); } },
+      });
+    } catch (e) {
+      // Aún no toca: se cierra la tarea y mañana el barrido la vuelve a crear.
+      if (e instanceof VentanaAbierta) return { pendiente: 1 };
+      throw e;
+    }
+  },
+};
+
+/** El estudio de un evento que solo trae la recomendación, si hay que retirar esa ejecución; si no, `null`. */
+async function estudioRetirado(ctx: unknown, recomendacionId: string, ejecutando = false): Promise<string | null> {
+  if ((ctx as { enCola?: boolean }).enCola || !hayProtegidos()) return null;
+  const r = await dbGetRecomendacion(recomendacionId);
+  // Sin saber de quién es no se sigue: podría ser de un estudio protegido.
+  if (r === undefined) throw new Error('No se ha podido leer la recomendación');
+  if (ejecutando && (r?.estado === 'EJECUTADA' || r?.estado === 'FALLIDA')) return null;
+  return r && retirado(ctx, r.studioId) ? r.studioId : null;
+}

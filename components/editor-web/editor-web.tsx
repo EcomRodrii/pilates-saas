@@ -10,6 +10,7 @@ import { hrefEditor, paginaDe, seccionDe, origenDe, retornoEditor, type PaginaEd
 
 const PaginaApp = dynamic(() => import('./pagina-app').then(m => m.PaginaApp));
 const PaginaWidgets = dynamic(() => import('./pagina-widgets').then(m => m.PaginaWidgets));
+const PaginaBioEditor = dynamic(() => import('./pagina-bio').then(m => m.PaginaBioEditor));
 const PaginaReservas = dynamic(() => import('./pagina-reservas').then(m => m.PaginaReservas));
 
 export function EditorWeb({ slug, disponibles = ['app', 'widgets', 'reservas'] }: { slug: string; disponibles?: readonly PaginaEditor[] }) {
@@ -56,7 +57,7 @@ export function EditorWeb({ slug, disponibles = ['app', 'widgets', 'reservas'] }
     salir: () => { if (puedeSalir()) router.push(retornoEditor(origen)); }, pendiente: marcarPendiente,
     version, publicado: () => setVersion(v => v + 1) }}>
     <MarcoRaiz>{modos.filter(m => disponibles.includes(m)).map(m => {
-      const Pagina = m === 'widgets' ? PaginaWidgets : m === 'app' ? PaginaApp : PaginaReservas;
+      const Pagina = m === 'widgets' ? PaginaWidgets : m === 'bio' ? PaginaBioEditor : m === 'app' ? PaginaApp : PaginaReservas;
       return <Pagina key={m} slug={slug} onPagina={cambiar} />;
     })}</MarcoRaiz>
   </ContextoEditor.Provider>;

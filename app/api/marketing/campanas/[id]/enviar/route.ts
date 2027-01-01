@@ -3,12 +3,17 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { envioDeCampanasEnPausa, MENSAJE_CAMPANAS_EN_PAUSA } from '@/lib/marketing/campanas-pausadas';
 import { inngest, EVENTS } from '@/lib/inngest/client';
 import { mapCampana } from '@/lib/supabase-data';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import type { RowCampanas } from '@/lib/db-types';
 import * as Sentry from '@sentry/nextjs';
+import { modoColaCampanas, ticks, vaPorCola } from '@/lib/cola/cola';
+import { almacenSupabase } from '@/lib/cola/supabase';
+import { COLA_CAMPANAS } from '@/lib/inngest/campanas';
+import { hoyEnEstudio } from '@/lib/utils';
 
 // POST /api/marketing/campanas/[id]/enviar — encola el envío real en
 // servidor (lib/inngest/campanas.ts) y devuelve inmediato. El envío ya no se
@@ -22,6 +27,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
     return NextResponse.json({ error: 'Solo el propietario puede enviar campañas' }, { status: 403 });
+  }
+  // En pausa no se lee ni se toca la campaña: se queda como estaba.
+  if (envioDeCampanasEnPausa(sesion.studioId)) {
+    return NextResponse.json({ error: MENSAJE_CAMPANAS_EN_PAUSA, codigo: 'CAMPANAS_EN_PAUSA' }, { status: 403 });
   }
   // R7: mismo gate que el resto de marketing (canal premium).
   const bloqueoMkt = await bloqueoPorFeature(sesion.studioId, 'marketing');
@@ -82,8 +91,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   // queda en «Enviando…» para siempre: el propio CAS impide reintentarla, no
   // hay barrido de ENVIANDO atascadas y ninguna pantalla la devuelve a
   // BORRADOR. Devolverla es lo que le da una SALIDA a la propietaria.
+  const porCola = vaPorCola(modoColaCampanas(), sesion.studioId, hoyEnEstudio(new Date()));
   try {
-    await inngest.send({ name: EVENTS.CAMPANA_ENVIAR, data: { campanaId, studioId: sesion.studioId } });
+    if (porCola) await almacenSupabase(admin).encolar(COLA_CAMPANAS, campanaId, { campanaId, studioId: sesion.studioId });
+    else await inngest.send({ name: EVENTS.CAMPANA_ENVIAR, data: { campanaId, studioId: sesion.studioId } });
   } catch (e) {
     await admin.from('campanas').update({ estado: 'BORRADOR' })
       .eq('id', campanaId).eq('studio_id', sesion.studioId).eq('estado', 'ENVIANDO');
@@ -91,6 +102,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       level: 'error', tags: { area: 'marketing' }, extra: { campanaId, studioId: sesion.studioId },
     });
     return NextResponse.json({ error: 'No se ha podido encolar el envío. Vuelve a intentarlo.' }, { status: 503 });
+  }
+
+  // La tarea ya está guardada: si el despertador falla no se deshace (la recoge el cron de la cola).
+  if (porCola) {
+    try {
+      await inngest.send(ticks(1));
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_CAMPANAS } });
+    }
   }
 
   return NextResponse.json({ ok: true });

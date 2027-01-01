@@ -1,5 +1,5 @@
-// Bonos combinados con la venta cerrada de serie, y su renovación fuera de la remesa SEPA. Contra una base de datos real, con las
-// migraciones 20261228130000 y 20261228131000 ya aplicadas. Datos inventados y sin red. Lo de antes, en bonos-combinados.test.ts.
+// Bonos combinados: la venta cerrada y abierta, encenderlos en todos los estudios, y su renovación fuera de la remesa SEPA. Contra una
+// base de datos real, con las migraciones 20261228130000, 20261228131000 y 20261231020000 ya aplicadas. Datos inventados y sin red. Lo de antes, en bonos-combinados.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,9 @@ import {
 import { entregarPlanComprado } from '../../lib/billing/entregar-plan-comprado.ts';
 import { entregarVentaPOS } from '../../lib/pos/venta-servidor.ts';
 import { leerPresupuesto } from '../../lib/pos/total-esperado.ts';
+import { erroresPlan, formularioAPlan, planVacio } from '../../lib/planes/formulario.ts';
+import { planTarifaToDb } from '../../lib/supabase-data.ts';
+import type { PlanTarifa } from '../../lib/types.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
@@ -18,15 +21,21 @@ const HOY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).form
 // Sin su espera de 5 s: aquí manda la de `ddlSinBloquear`, que cede antes ante los demás ficheros.
 const sqlDe = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/^set lock_timeout = '5s';$/m, '');
 const VENTA = 'migrations/20261228131000_venta_bonos_combinados_cerrada.sql', REMESA = 'migrations/20261228130000_remesa_bono_pago_unico.sql';
+const EDITOR = 'migrations/20261231020000_bonos_combinados_editor_en_todos.sql';
 const REVERTIR = 'verificacion/bonos-combinados/';
+const ABRIR = `${REVERTIR}abrir-venta-en-todos.sql`, CERRAR = `${REVERTIR}cerrar-venta-en-todos.sql`, DESHACER = `${REVERTIR}revertir-encendido.sql`;
+/** Cómo nace hoy un estudio: el editor sí, la venta no. */
+const NACE = { bonos_combinados_en_todos: true, bonos_combinados_activo: true, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR' };
+const CERRADO_SIN_DECIDIR = { bonos_combinados_en_todos: false, bonos_combinados_activo: true, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: null, bonos_combinados_cobro_abierto: null };
 /** El error, con su código y el recibo que lo paró. */
 const rechazo = (r: { error: { code: string; message: string; details: string } | null }) => [r.error?.code, r.error?.message, r.error?.details];
 const RECHAZO = (id: string) => ['P0001', 'BONO_DE_PAGO_UNICO', `recibo=${id}`];
 type Fila = Record<string, unknown>;
 
-async function conEstudio(prueba: (c: Awaited<ReturnType<typeof montar>>) => Promise<void>) {
+/** Sin decir nada, con la función encendida y la venta cerrada y sin decidir. Con `interruptores: {}`, como nace de verdad. */
+async function conEstudio(prueba: (c: Awaited<ReturnType<typeof montar>>) => Promise<void>, interruptores: Fila = CERRADO_SIN_DECIDIR) {
   const studio = await crearStudioConPropietaria(admin);
-  try { await prueba(await montar(studio)); } finally {
+  try { await prueba(await montar(studio, interruptores)); } finally {
     // Sus ventas y recibos no caen con el estudio (`on delete restrict`): primero las líneas.
     const ventas = ((await admin.from('ventas_pos').select('id').eq('studio_id', studio.studioId)).data ?? []).map((v) => v.id as string);
     if (ventas.length) await admin.from('ventas_pos_lineas').delete().in('venta_id', ventas);
@@ -35,7 +44,7 @@ async function conEstudio(prueba: (c: Awaited<ReturnType<typeof montar>>) => Pro
   }
 }
 
-async function montar(studio: StudioFixture) {
+async function montar(studio: StudioFixture, interruptores: Fila) {
   const studioId = studio.studioId;
   const meter = async (tabla: string, fila: Fila) => {
     const { error } = await admin.from(tabla).insert(fila);
@@ -44,7 +53,7 @@ async function montar(studio: StudioFixture) {
   };
   const ajustar = (cambios: Fila) => admin.from('studios').update(cambios).eq('id', studioId);
   const bien = async (p: PromiseLike<{ error: { message: string } | null }>) => { const { error } = await p; assert.ok(!error, error?.message); };
-  await bien(ajustar({ bonos_combinados_activo: true, cancelacion_ventana_horas: 1 }));
+  await bien(ajustar({ ...interruptores, cancelacion_ventana_horas: 1 }));
   const [a, b] = [idUnico('tc'), idUnico('tc')];
   for (const id of [a, b]) await meter('tipos_clase', { id, studio_id: studioId, nombre: id });
   const socio = await crearSocia(admin, studioId);
@@ -191,7 +200,7 @@ test('convertir la tarifa y mandar al banco a la vez: espera y decide con la tar
 
 // ── Venta ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-test('de serie cerrada y sin decidir; no se abre sin las dos decisiones, ni apagado, ni desde el panel; encender no abre', async () => {
+test('cerrada y sin decidir: no se abre sin las dos decisiones, ni apagado, ni desde el panel; encender no abre', async () => {
   await conEstudio(async (c) => {
     const plan = await c.combinada();
     assert.equal(await c.estadoVenta(plan), 'CERRADA_SIN_DECIDIR');
@@ -255,6 +264,39 @@ test('cerrada: ni Caja, ni alta, ni ciclo nuevo; abierta, los tres. Lo que no es
   });
 });
 
+test('con la venta cerrada, la API no convierte en combinado lo que hoy se vende; retirándolo antes, sí; lo comprado no cambia', () => conEstudio(async (c) => {
+  const como = c.studio.comoPropietaria;
+  const cambios = { reparto_sesiones: c.REPARTO, sesiones: 4, validez_dias: 30 };
+  const convertir = (id: string, extra: Fila = {}) => como.from('planes_tarifa').update({ ...cambios, ...extra }).eq('id', id).select('id');
+  const no = async (p: PromiseLike<{ error: { message: string } | null }>) => assert.equal((await p).error?.message, 'CONVERSION_RETIRA_DE_LA_VENTA');
+  const tarifa = async (id: string) => (await admin.from('planes_tarifa').select('tipo, activo, venta_interna, reparto_sesiones').eq('id', id).single()).data!;
+
+  const bono = await c.bono();
+  const compra = await c.comprar(bono, { estado: 'CANCELADA' });
+  const comprada = async () => (await admin.from('suscripciones').select('*').eq('id', compra).single()).data!;
+  const [antes, compraAntes] = [await tarifa(bono), await comprada()];
+
+  await no(convertir(bono));
+  // La escritura que la retiraba en silencio: se oculta y se convierte a la vez.
+  await no(convertir(bono, { activo: false }));
+  // Por el guardado completo, que cambia la tarifa desde una función.
+  await no(como.rpc('guardar_tarifa', { p_plan_id: bono, p_cambios: { ...cambios, activo: false }, p_tipos: null, p_huella: null }));
+  assert.deepEqual(await tarifa(bono), antes, 'no se ha escrito nada');
+
+  // La que solo se asigna desde el panel, y una cuota que pasa a bono.
+  await no(convertir(await c.plan({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, activo: false, venta_interna: true })));
+  await no(convertir(await c.cuota(), { tipo: 'BONO', periodicidad_meses: null }));
+
+  // Retirada antes a propósito, se convierte.
+  await c.bien(como.from('planes_tarifa').update({ activo: false }).eq('id', bono));
+  await c.bien(convertir(bono));
+  assert.deepEqual(await comprada(), compraAntes, 'lo comprado sigue igual');
+
+  // Con la venta abierta no hay nada que proteger.
+  await c.abrir();
+  await c.bien(convertir(await c.bono()));
+}));
+
 test('cerrar un estudio no cierra otro', async () => {
   await conEstudio((uno) => conEstudio(async (otro) => {
     const [a, b] = [await uno.combinada(), await otro.combinada()];
@@ -264,14 +306,27 @@ test('cerrar un estudio no cierra otro', async () => {
   }));
 });
 
-test('lo empezado antes de cerrar se entrega: Caja a medias, su reintento, el pago online y el aviso repetido', async () => {
+/** El `update` de un fichero de «en todos», palabra por palabra pero solo en un estudio: así se puede dejar hecho sin tocar los de otras pruebas. */
+async function soloEn(fichero: string, id: string) {
+  const texto = sqlDe(fichero), desde = texto.slice(texto.indexOf('with c as ('));
+  const acotado = desde.replace(/\n {2}returning 1\)/, `\n     and s.id = '${id}'\n  returning 1)`);
+  assert.ok(desde.startsWith('with c as (') && acotado !== desde, `${fichero}: no se ha podido acotar`);
+  const sql = sqlLocal();
+  try { return Number(Object.values((await sql.unsafe(acotado))[0])[0]); } finally { await sql.end(); }
+}
+
+for (const [como, apagar] of [
+  ['apagar la función', (c: Awaited<ReturnType<typeof montar>>) => c.bien(c.ajustar({ bonos_combinados_activo: false }))],
+  ['cerrar-venta-en-todos.sql', async (c) => assert.equal(await soloEn(CERRAR, c.studioId), 1)],
+  ['revertir-encendido.sql', async (c) => assert.equal(await soloEn(DESHACER, c.studioId), 1)],
+] as [string, (c: Awaited<ReturnType<typeof montar>>) => Promise<unknown>][]) test(`${como}: lo empezado antes se entrega (Caja a medias, su reintento, el pago online y el aviso repetido) y lo nuevo no se vende`, async () => {
   await conEstudio(async (c) => {
     const plan = await c.combinada();
-    await c.abrir();
+    await c.bien(c.ajustar({ bonos_combinados_venta_abierta: true }));
     const clave = idUnico('clave');
     const v = await c.venta(plan, 'PENDIENTE_PAGO', clave);
     assert.equal(v.error, null);
-    await c.bien(c.ajustar({ bonos_combinados_activo: false }));
+    await apagar(c);
     // El mismo cobro, repetido por un doble toque: devuelve la venta que ya había, no un «no».
     assert.equal((await c.venta(plan, 'PENDIENTE_PAGO', clave)).error, null);
     // Se paga como en el mostrador: la confirmación del cobro, y su aviso repetido no aplica dos veces.
@@ -298,7 +353,10 @@ test('lo empezado antes de cerrar se entrega: Caja a medias, su reintento, el pa
     assert.ok((await online()).ok); assert.ok((await online()).ok);
     const compras = await c.compras();
     assert.deepEqual(compras.map((s) => [s.estado, s.sesiones_restantes, (s.bolsas as unknown[]).length]), Array(2).fill(['ACTIVA', 4, 2]));
-  });
+    assert.match((await c.venta(plan, 'PAGADA')).error ?? 'vendió', /PLAN_INACTIVO/);
+    assert.equal((await c.asignar(plan)).error, 'PLAN_NO_VALIDO');
+    assert.deepEqual(await c.compras(), compras);
+  }, {});
 });
 
 test('lo ya comprado sigue entero con todo apagado: reactivar el periodo pagado, reservar, cancelar y subir de la lista de espera', async () => {
@@ -370,7 +428,164 @@ test('ida, vuelta y otra vez ida: quitar las dos no deja nada suyo, y volver a p
     sqlDe(`${REVERTIR}revertir-venta.sql`), sqlDe(`${REVERTIR}revertir-remesa.sql`),
     comprobar(`${suyo} = 0`, 'queda algo sin quitar'),
     comprobar(`strpos(${definiciones}, 'estado_venta_tarifa') = 0`, 'queda un parche'),
+    comprobar(`not exists (select 1 from pg_trigger where tgname = 'trg_planes_tarifa_no_retirar_al_combinar')`, 'el freno se queda sin su columna'),
     sqlDe(REMESA), sqlDe(VENTA),
     comprobar(`${suyo} = 10 and ${definiciones} = (select texto from antes)`, 'al volver a ponerlas no queda igual'),
   ].join('\n')), 'ENSAYO_OK');
+});
+
+// ── En todos los estudios: el editor (paso 1) y la venta (paso 2). Lo que recorre estudios ajenos, en una transacción que se deshace. ──
+
+const INTERRUPTORES = Object.keys(NACE).join(', ');
+const si = (que: string, paso: string) => `do $$ begin if not coalesce((${que}), false) then raise exception '${paso}'; end if; end $$;`;
+const lista = (ids: string[]) => ids.map((id) => `'${id}'`).join(', ');
+/** Que nadie más cree, borre ni abra nada mientras se cuenta. */
+const SOLO = 'lock table public.studios, public.planes_tarifa in share row exclusive mode;';
+/** Todo lo que se vende, se ha vendido o se ha reservado en esos estudios, en un texto. */
+const foto = (ids: string[]) => `(select string_agg(t.fila, '|' order by t.fila) from (${['planes_tarifa', 'suscripciones', 'recibos', 'ventas_pos', 'reservas']
+  .map((t) => `select '${t}' || to_jsonb(x)::text as fila from public.${t} as x where x.studio_id in (${lista(ids)})`).join(' union all ')}) as t)`;
+const filas = (ids: string[]) => `(select string_agg(to_jsonb(s)::text, '|' order by s.id) from public.studios as s where s.id in (${lista(ids)}))`;
+const TODOS = `(select md5(string_agg(to_jsonb(s)::text, '|' order by s.id)) from public.studios as s)`;
+/** Función, venta, qué se ve cerrada, pagos abiertos y si sigue los cambios de todos. */
+const estan = (id: string, valores: string) => `select concat_ws(' ', bonos_combinados_activo, bonos_combinados_venta_abierta, coalesce(bonos_combinados_tarifa_cerrada, '-'), coalesce(bonos_combinados_cobro_abierto, '-'), bonos_combinados_en_todos) = '${valores}'
+  from public.studios where id = '${id}'`;
+const nuevo = (id: string) => `insert into public.studios (id, nombre) values ('${id}', 'Nuevo');`;
+const APAGADO = { bonos_combinados_en_todos: false, bonos_combinados_activo: false, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: null, bonos_combinados_cobro_abierto: null };
+
+test('un estudio nuevo nace con el editor y con la venta cerrada, también si lo da de alta el navegador', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  const id = idUnico('alta');
+  try {
+    const leido = await studio.comoPropietaria.from('studios').select(INTERRUPTORES).eq('id', studio.studioId).single();
+    assert.deepEqual(leido.data, NACE, `lo que lee el panel: ${leido.error?.message}`);
+    // Lo que manda `dbCreateStudio`: ninguna de estas columnas, porque no puede.
+    const alta = await studio.comoPropietaria.from('studios').insert({ id, nombre: 'Alta', plan: 'BASE', owner_auth_user_id: studio.authUserId, slug: id, tipo_cuenta: 'ESTUDIO' });
+    assert.ok(!alta.error, alta.error?.message);
+    assert.deepEqual((await admin.from('studios').select(INTERRUPTORES).eq('id', id).single()).data, NACE);
+  } finally {
+    await admin.from('studios').delete().eq('id', id);
+    await limpiarFixtures(admin, [studio]);
+  }
+});
+
+test('en un estudio nuevo la dueña lo crea en Productos sin que nadie toque nada; no se vende hasta el paso 2 y que ella lo publique', async () => {
+  await conEstudio(async (c) => {
+    const formulario = {
+      ...planVacio(), nombre: 'Combinado 4', precio: '69', tipo: 'BONO' as const, validezDias: '30',
+      reparto: [{ id: 'g1', sesiones: '2', tipos: [c.a] }, { id: 'g2', sesiones: '2', tipos: [c.b] }],
+    };
+    assert.deepEqual(erroresPlan(formulario), {});
+    // En borrador: con la venta cerrada, el formulario no lo deja publicar (`publicable`).
+    const plan = { ...formularioAPlan(formulario), activo: false, id: idUnico('plan'), studioId: c.studioId } as PlanTarifa;
+    // Con su sesión y sus permisos: lo mismo que manda `dbInsertPlanTarifa`.
+    const suya = c.studio.comoPropietaria;
+    await c.bien(suya.from('planes_tarifa').insert(planTarifaToDb(plan)));
+    await c.bien(suya.from('plan_tipos_clase').insert([c.a, c.b].map((t) => ({ plan_id: plan.id, tipo_clase_id: t, studio_id: c.studioId, limite_semanal: null }))));
+    assert.equal(await c.estadoVenta(plan.id), 'CERRADA_OCULTA');
+    assert.match((await c.venta(plan.id, 'PAGADA')).error ?? 'vendió', /PLAN_INACTIVO/);
+    assert.equal((await c.asignar(plan.id)).error, 'PLAN_NO_VALIDO');
+    assert.deepEqual(await c.compras(), []);
+
+    // Abrir la venta no lo publica: lo publica ella.
+    assert.equal(await soloEn(ABRIR, c.studioId), 1);
+    assert.equal(await c.estadoVenta(plan.id), 'ABIERTA');
+    assert.match((await c.venta(plan.id, 'PAGADA')).error ?? 'vendió', /PLAN_INACTIVO/);
+    await c.bien(suya.from('planes_tarifa').update({ activo: true }).eq('id', plan.id));
+    const enCaja = await c.venta(plan.id, 'PAGADA');
+    assert.deepEqual([enCaja.calculo, enCaja.error], [null, null]);
+    assert.equal((await entregarVentaPOS(admin, { studioId: c.studioId, ventaId: enCaja.id })).suscripcionesCreadas, 1);
+    assert.equal((await c.asignar(plan.id)).error, null);
+    const bolsas = [c.a, c.b].map((t, i) => ({ id: `g${i + 1}`, tipos: [t], sesiones: 2, restantes: 2 }));
+    assert.deepEqual((await c.compras()).map((s) => [s.plan_id, s.estado, s.sesiones_restantes, s.bolsas]), Array(2).fill([plan.id, 'ACTIVA', 4, bolsas]));
+  }, {});
+});
+
+type Estudio = Awaited<ReturnType<typeof montar>>;
+/** Varios estudios a la vez, cada uno con sus interruptores. */
+const conEstudios = (interruptores: Fila[], prueba: (...e: Estudio[]) => Promise<void>, ya: Estudio[] = []): Promise<void> => (ya.length === interruptores.length
+  ? prueba(...ya) : conEstudio((c) => conEstudios(interruptores, prueba, [...ya, c]), interruptores[ya.length]));
+/** Abierto a mano con los mismos valores que pondrían los dos pasos: solo se distingue por ir aparte. */
+const A_MANO = { ...NACE, bonos_combinados_en_todos: false, bonos_combinados_venta_abierta: true };
+
+test('los dos pasos y su vuelta atrás: no publican, no venden y no tocan al que ya tiene uno creado ni a ninguno tocado a mano', async () => {
+  // Uno vende lo de siempre. Los demás van aparte: apagado con un bono combinado guardado sin publicar; con el editor a mano, la venta
+  // cerrada y uno publicado; cerrado a propósito con todo decidido; decidido y apagado; y abierto a mano.
+  await conEstudios([APAGADO, APAGADO, CERRADO_SIN_DECIDIR, { ...A_MANO, bonos_combinados_venta_abierta: false }, { ...A_MANO, bonos_combinados_activo: false, bonos_combinados_venta_abierta: false }, A_MANO],
+    async (normal, preparado, cerrado, decidido, apagado, abierto) => {
+      await normal.comprar(await normal.bono()); await normal.cuota();
+      const guardado = await preparado.combinada();
+      assert.equal((await admin.from('planes_tarifa').select('activo').eq('id', guardado).single()).data?.activo, false, 'apagado, entra sin publicar');
+      for (const e of [cerrado, decidido, abierto]) await e.combinada();
+      const ids = [normal, preparado, cerrado, decidido, apagado, abierto].map((e) => e.studioId), aparte = ids.slice(1);
+      const resto = `(select (to_jsonb(s) - '{${Object.keys(NACE).join(',')}}'::text[])::text from public.studios as s where s.id = '${ids[0]}')`;
+      const vendibles = `(select count(*) from public.planes_tarifa as p where p.tipo = 'BONO' and p.reparto_sesiones is not null and public.estado_venta_tarifa(p.studio_id, p.id) = 'ABIERTA')`;
+      const uno = idUnico('nuevo'), dos = idUnico('nuevo');
+      const igual = (paso: string) => [
+        si(`select resto = ${resto} from antes`, `${paso}: cambia algo más del estudio`),
+        si(`select aparte = ${filas(aparte)} from antes`, `${paso}: toca un estudio que va aparte`),
+        si(`select todo = ${foto(ids)} from antes`, `${paso}: cambia una tarifa, una compra, un recibo o una reserva`),
+      ];
+      assert.equal(await ensayar([
+        SOLO,
+        `create temp table antes on commit drop as select ${foto(ids)} as todo, ${filas(aparte)} as aparte, ${resto} as resto, ${vendibles} as vendibles;`,
+        sqlDe(EDITOR),
+        si(estan(ids[0], 't f OCULTAS RESPETAR t'), 'paso 1: el normal no queda con el editor y la venta cerrada'),
+        si(`select vendibles = ${vendibles} from antes`, 'paso 1: pone a la venta un bono combinado'),
+        nuevo(uno), si(estan(uno, 't f OCULTAS RESPETAR t'), 'paso 1: el nuevo no nace con el editor y la venta cerrada'),
+        ...igual('paso 1'),
+        `create temp table tras_uno on commit drop as select ${TODOS} as todos;`,
+        sqlDe(EDITOR), si(`select todos = ${TODOS} from tras_uno`, 'repetir el paso 1 cambia algo'),
+
+        sqlDe(ABRIR),
+        si(estan(ids[0], 't t OCULTAS RESPETAR t'), 'paso 2: el normal no queda a la venta'),
+        nuevo(dos), si(estan(dos, 't t OCULTAS RESPETAR t'), 'paso 2: el nuevo no nace a la venta'),
+        ...igual('paso 2'),
+        `create temp table tras_dos on commit drop as select ${TODOS} as todos;`,
+        sqlDe(ABRIR), si(`select todos = ${TODOS} from tras_dos`, 'repetir el paso 2 cambia algo'),
+
+        sqlDe(DESHACER), si(estan(ids[0], 'f f - - f'), 'deshacer: el normal no vuelve a estar apagado'), ...igual('deshacer'),
+      ].join('\n')), 'ENSAYO_OK');
+    });
+});
+
+test('cerrar la venta y deshacerlo todo: ninguno a la venta, lo comprado igual, los nuevos nacen cerrados o apagados y se puede repetir', async () => {
+  await conEstudios([{ ...NACE, bonos_combinados_venta_abierta: true }, A_MANO], async (c, aMano) => {
+    const plan = await c.combinada();
+    assert.equal((await c.asignar(plan)).error, null);
+    const [uno, dos] = [idUnico('nuevo'), idUnico('nuevo')];
+    const estado = (cual: string) => si(`select public.estado_venta_tarifa('${c.studioId}', '${plan}') = '${cual}'`, `no está en ${cual}`);
+    assert.equal(await ensayar([
+      SOLO,
+      `create temp table antes on commit drop as select ${foto([c.studioId])} as todo, ${filas([c.studioId])} as fila;`, estado('ABIERTA'),
+      sqlDe(CERRAR), sqlDe(CERRAR),
+      si('select not exists (select 1 from public.studios where bonos_combinados_venta_abierta)', 'queda alguno a la venta'),
+      si(estan(c.studioId, 't f OCULTAS RESPETAR t'), 'cerrar la venta toca algo más'), estado('CERRADA_OCULTA'),
+      nuevo(uno), si(estan(uno, 't f OCULTAS RESPETAR t'), 'el nuevo no nace cerrado'),
+      sqlDe(ABRIR), si(`select fila = ${filas([c.studioId])} from antes`, 'cerrar y volver a abrir no deja lo mismo'),
+      si(estan(aMano.studioId, 't f OCULTAS RESPETAR f'), 'volver a abrir toca al que va aparte'),
+      sqlDe(DESHACER), sqlDe(DESHACER),
+      si(estan(c.studioId, 'f f - - f'), 'no queda apagado'), estado('CERRADA_SIN_DECIDIR'),
+      nuevo(dos), si(estan(dos, 'f f - - f'), 'el nuevo no nace apagado'),
+      si(`select todo = ${foto([c.studioId])} from antes`, 'cambia una tarifa, una compra, un recibo o una reserva'),
+    ].join('\n')), 'ENSAYO_OK');
+  });
+});
+
+test('la comprobación solo da números, cada estudio cae en una línea, y el paso 2 no abre a los que van aparte', async () => {
+  await conEstudios([APAGADO, { ...A_MANO, bonos_combinados_venta_abierta: false }, {}], async (preparado, cerrado, listo) => {
+    await preparado.combinada(); await listo.combinada();
+    const sql = sqlLocal();
+    try {
+      const r = await sql.unsafe(sqlDe(`${REVERTIR}estado-encendido.sql`)) as unknown as { n: number; que: string; cuantos: string }[];
+      assert.deepEqual(r.map((f) => [f.n, ...Object.keys(f)]), Array.from({ length: 10 }, (_, k) => [k + 1, 'n', 'que', 'cuantos']));
+      const texto = JSON.stringify(r);
+      assert.ok(!texto.includes('RLS test studio') && [preparado, cerrado, listo].every((e) => !texto.includes(e.studioId)), 'ni nombres ni identificadores');
+      const de = (n: number) => Number(r[n - 1].cuantos);
+      assert.equal(de(2) + de(3) + de(4) + de(5) + de(6), de(1), texto);
+      assert.ok([3, 5, 6, 8].every((n) => de(n) >= 1), texto);
+      assert.equal(r[8].cuantos, 'con el editor y la venta cerrada');
+    } finally { await sql.end(); }
+    // Lo que promete: el paso 2 abre a los de la línea 3 y a ninguno de los que van aparte.
+    assert.deepEqual([await soloEn(ABRIR, listo.studioId), await soloEn(ABRIR, preparado.studioId), await soloEn(ABRIR, cerrado.studioId)], [1, 0, 0]);
+  });
 });

@@ -87,13 +87,19 @@ test('panel: se crean las dos ofertas, con el total calculado, la caducidad de e
   await expect(d).toContainText(/Si lo compra hoy, vale hasta el \d{1,2} de [a-z]+ de \d{4}, incluido\./);
   await expect(d.getByTestId('resumen-reparto')).toContainText('No se renueva');
 
+  // Con la venta cerrada no se puede dejar publicado, y se dice.
+  const vender = d.getByRole('switch', { name: 'Disponible para vender' });
+  await expect(vender).toBeDisabled();
+  await expect(vender).not.toBeChecked();
+  await expect(d).toContainText('Se guarda sin poner a la venta: cuando se abra, actívalo aquí.');
+
   for (const ancho of ANCHOS) await cabe(page, d, ancho);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await d.getByRole('button', { name: /^(Crear|Guardar)/ }).last().click();
   await expect.poll(() => guardadas.length).toBe(1);
   const [mix] = guardadas;
-  expect(mix).toMatchObject({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, es_prueba: false });
+  expect(mix).toMatchObject({ tipo: 'BONO', precio: 69, sesiones: 4, validez_dias: 30, es_prueba: false, activo: false });
   expect((mix.reparto_sesiones as { sesiones: number; tipos: string[] }[]).map((g) => [g.sesiones, g.tipos]))
     .toEqual([[2, ['t-ref']], [2, ['t-yoga', 't-fue']]]);
 
@@ -121,6 +127,45 @@ test('panel: con la función apagada, un bono no ofrece repartir por actividad',
   const { dialogo } = await abrirEditor(page, false);
   await expect(dialogo.getByRole('radio', { name: /Solo algunas clases/ })).toBeVisible();
   await expect(dialogo.getByRole('radio', { name: /Repartir por actividad/ })).toHaveCount(0);
+});
+
+test('panel: con la venta cerrada, un bono publicado no se convierte en combinado, ni se guarda oculto', async ({ page }) => {
+  // Las dos vías por las que se guarda una tarifa: la tabla y, si cambia qué cubre, la función de la base.
+  const escrituras: string[] = [];
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await montar(page);
+  await panelActual(page);
+  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, bonos_combinados_activo: true }));
+  await page.route('**/rest/v1/tipos_clase**', (r) => json(r, TIPOS));
+  await page.route('**/rest/v1/rpc/guardar_tarifa**', (r) => {
+    escrituras.push('guardar_tarifa');
+    return json(r, null);
+  });
+  await page.route('**/rest/v1/planes_tarifa**', (r) => {
+    if (r.request().method() !== 'GET') escrituras.push(r.request().method());
+    return json(r, [{ id: 'p-1', studio_id: STUDIO_ID, nombre: 'Bono publicado', precio: 40, tipo: 'BONO', sesiones: 4, validez_dias: 30, activo: true }]);
+  });
+  await ir(page, 'productos');
+  await page.getByRole('button', { name: 'Editar plan' }).or(page.getByRole('button', { name: /Bono publicado/ })).first().click({ timeout: 30_000 });
+  const d = page.getByRole('dialog');
+  await d.getByRole('radio', { name: /Repartir por actividad/ }).click();
+  await fila(d, 1).getByRole('spinbutton').fill('2');
+  await fila(d, 1).getByRole('button', { name: 'Reformer' }).click();
+  await d.getByRole('button', { name: '+ Añadir otra fila' }).click();
+  await fila(d, 2).getByRole('spinbutton').fill('2');
+  await fila(d, 2).getByRole('button', { name: 'Yoga' }).click();
+
+  // Se avisa antes de guardar, y el interruptor sigue como está guardado.
+  await expect(d).toContainText('al convertirla dejaría de venderse');
+  const vender = d.getByRole('switch', { name: 'Disponible para vender' });
+  await expect(vender).toBeChecked();
+  await expect(vender).toBeDisabled();
+
+  await d.getByRole('button', { name: /^Guardar/ }).last().click();
+  await expect(d).toContainText('No se ha guardado: Esta tarifa hoy se puede vender');
+  await expect(d).toBeVisible();
+  expect(escrituras).toEqual([]);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/conversion-bloqueada.png`, fullPage: true, animations: 'disabled' });
 });
 
 test('panel: la ficha de la clienta dice lo que queda de cada actividad y hasta cuándo', async ({ page }) => {

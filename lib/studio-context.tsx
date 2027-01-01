@@ -505,7 +505,7 @@ interface StudioContextValue {
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
-  deleteSocio: (id: string) => Promise<void>;
+  deleteSocio: (id: string) => Promise<string | undefined>;
   /**
    * Dar de baja de verdad (app/api/socios/[id]/baja): su cuota deja de
    * renovarse, su plaza fija se quita y, si se pide, sus reservas futuras se
@@ -641,18 +641,19 @@ interface StudioContextValue {
   /** Marca un recibo cobrado POR EL SERVIDOR (`/api/cobros/marcar-cobrado`).
    *  Devuelve `numeroFactura` cuando el cobro emitió factura: el llamador NO
    *  debe buscarla en el estado — todavía no está ahí. `yaEstaba` no es un error. */
-  marcarCobrado: (reciboId: string, metodo?: MetodoCobro) => Promise<ResultadoMarcarCobrado>;
+  /** `fechaCobro`: cobrado otro día (anterior); sin ella, hoy. Igual en los tres siguientes. */
+  marcarCobrado: (reciboId: string, metodo?: MetodoCobro, fechaCobro?: string) => Promise<ResultadoMarcarCobrado>;
   /**
    * Varios a la vez (cobro masivo), con el desenlace de cada uno. El método es
    * obligatorio: sin él, el cobro no entra en la caja ni en el desglose por método.
    */
-  marcarCobradoVarios: (ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void) => Promise<DesenlaceCobroManual[]>;
+  marcarCobradoVarios: (ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void, fechaCobro?: string) => Promise<DesenlaceCobroManual[]>;
   /**
    * «Cobrar X €» de la ficha de «Quién me debe»: toda la deuda de UNA clienta, que le
    * ha pagado en el mostrador. No es un lote (lo que tiene un reintento programado
    * también se cobra: ella está delante), y manda un justificante por recibo cobrado.
    */
-  cobrarRecibosDeUnaClienta: (ids: string[], metodo: MetodoCobro) => Promise<DesenlaceCobroManual[]>;
+  cobrarRecibosDeUnaClienta: (ids: string[], metodo: MetodoCobro, fechaCobro?: string) => Promise<DesenlaceCobroManual[]>;
   /** «El banco lo ha cobrado»: cierra un recibo que salió en una remesa (EN_CURSO). */
   marcarCobradoPorElBanco: (reciboId: string) => Promise<ResultadoMarcarCobrado>;
   /**
@@ -674,7 +675,7 @@ interface StudioContextValue {
    * cuáles no; `saltados` son los que se dejaron fuera a propósito (penalización
    * anulada), para decir su importe.
    */
-  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
+  cobrarTodosPendientes: (socioId?: string, metodo?: MetodoCobro, soloIds?: string[], fechaCobro?: string) => Promise<ResumenCobroEnLote & { saltados: Recibo[] }>;
   /** `idsActualizados`: los que se marcaron de verdad. Solo esos van en la remesa. */
   /** `cargoPedidoPara`: el día de cargo que fijó la base de datos para cada uno (va en el fichero). */
   marcarRecibosEnviadosAlBanco: (ids: string[]) => Promise<ResultadoEscritura & { idsActualizados?: string[]; cargoPedidoPara?: ReadonlyMap<string, string | null> }>;
@@ -875,7 +876,8 @@ interface StudioContextValue {
   actualizarLog: (id: string, changes: Partial<Pick<AutomationLog, 'resultado' | 'detalle'>>) => void;
 
   // Studio management
-  resetDatosPilates: () => void;
+  /** Relee el estudio. Si algo no llega, no toca nada; y nunca vacía lo que se carga aparte. */
+  resetDatosPilates: () => Promise<void>;
   /**
    * Carga las tablas de gamificación, que NO vienen en el arranque.
    *
@@ -1750,7 +1752,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         if (snapshots.status === 'fulfilled') setDependencySnapshots(snapshots.value);
         if (plantillasSalud.status === 'fulfilled') { setPlantillasCuestionarioSalud(plantillasSalud.value); setCuestionarioSaludCargado(true); }
         if (respuestasSalud.status === 'fulfilled') setRespuestasCuestionarioSalud(respuestasSalud.value);
-        if (likes.status === 'fulfilled') content.setLikedPostIds(new Set(likes.value));
+        if (likes.status === 'fulfilled' && likes.value) content.setLikedPostIds(new Set(likes.value));
       });
 
       // 2ª ola (Fase C): historial/logs. No bloquea el primer pintado; estas
@@ -1858,6 +1860,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // importes, receptor y fecha se recalculan allí desde el recibo).
         numeroCompleto: s.numeroCompleto ?? f.numeroCompleto,
         fechaEmision: s.fechaEmision ?? f.fechaEmision,
+        fechaOperacion: s.fechaOperacion !== undefined ? s.fechaOperacion : f.fechaOperacion,
         receptorNombre: s.receptorNombre ?? f.receptorNombre,
         receptorNIF: s.receptorNIF !== undefined ? s.receptorNIF : f.receptorNIF,
         baseImponible: s.baseImponible ?? f.baseImponible,
@@ -3062,7 +3065,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Se hace pesimista en vez de con rollback a propósito: dar de baja es una
     // acción rara y deliberada, y restaurar cinco trozos de estado a mano es
     // justo donde se cuelan los bugs.
-    const { error } = await dbDeleteSocio(id);
+    const { error, aviso } = await dbDeleteSocio(id);
     if (error) throw new Error(error);
 
     // A-3/A-4: baja lógica con anonimización. La socia sale del roster, sus
@@ -3075,6 +3078,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     setCondicionesSalud(prev => prev.filter(c => c.socioId !== id));
     setRespuestasSesion(prev => prev.filter(r => r.socioId !== id));
     if (socio) addActividadReciente('SOCIA_ELIMINADA', `${actorNombre ?? 'Alguien'} borró los datos de ${socio.nombre} ${socio.apellidos}`);
+    return aviso;
   }
 
   async function darDeBajaSocia(id: string, { cancelarReservas, motivo }: { cancelarReservas: boolean; motivo: MotivoBaja }): Promise<RespuestaBaja | { ok: false; error: string }> {
@@ -4942,6 +4946,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     esLote = false,
     /** «Hacerle factura» de un cobro en efectivo: la emite el servidor al cobrar. */
     conFactura = false,
+    /** Cobrado otro día (anterior). Sin ella, hoy. */
+    fechaCobro?: string,
   ): Promise<DesenlaceCobroManual[]> {
     // Re-entrada (doble clic, el mismo recibo en dos botones a la vez): el que
     // ya está en vuelo no se vuelve a mandar.
@@ -4957,7 +4963,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       for (let i = 0; i < lotes.length; i++) {
         const lote = lotes[i];
         const lectura = leerRespuestaMarcarCobrado(
-          await marcarCobradoEnServidor(lote, porElBanco ? null : (metodo ?? null), undefined, porElBanco ? 'banco' : undefined, esLote, conFactura), lote,
+          await marcarCobradoEnServidor(lote, porElBanco ? null : (metodo ?? null), undefined, porElBanco ? 'banco' : undefined, esLote, conFactura, fechaCobro), lote,
         );
         let errorResto: string | null = null;
         if (lectura.tipo === 'resultados') {
@@ -4979,7 +4985,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         onProgreso?.(desenlaces.length);
         if (errorResto !== null) break;
       }
-      await reflejarCobrosConfirmados(desenlaces, porElBanco ? 'SEPA' : metodo);
+      await reflejarCobrosConfirmados(desenlaces, porElBanco ? 'SEPA' : metodo, fechaCobro);
     } finally {
       propios.forEach(id => enVuelo.delete(id));
     }
@@ -4990,12 +4996,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // del estudio (no UTC); lo demás que hizo el servidor —la factura sellada, el
   // bono recargado, la nueva `fecha_fin`— se relee de la BD en vez de imitarlo
   // aquí, que es justo lo que divergía.
-  async function reflejarCobrosConfirmados(desenlaces: DesenlaceCobroManual[], metodo?: MetodoCobro) {
+  async function reflejarCobrosConfirmados(desenlaces: DesenlaceCobroManual[], metodo?: MetodoCobro, fecha?: string) {
     const confirmados = desenlaces.filter(esCobroConfirmado);
     if (confirmados.length === 0) return;
     const todos = new Set(confirmados.map(d => d.reciboId));
     const aplicados = new Set(confirmados.filter(d => d.resultado === 'aplicada').map(d => d.reciboId));
-    const fechaCobro = hoyEnEstudio();
+    const fechaCobro = fecha ?? hoyEnEstudio();
     setRecibos(prev => prev.map(r => {
       if (!todos.has(r.id)) return r;
       // Solo se rellena lo que ESTA petición escribió; lo que ya estaba cobrado
@@ -5033,8 +5039,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function marcarCobrado(reciboId: string, metodo?: MetodoCobro): Promise<ResultadoMarcarCobrado> {
-    const [d] = await cobrarEnServidor([reciboId], metodo);
+  async function marcarCobrado(reciboId: string, metodo?: MetodoCobro, fechaCobro?: string): Promise<ResultadoMarcarCobrado> {
+    const [d] = await cobrarEnServidor([reciboId], metodo, undefined, false, false, false, fechaCobro);
     if (d?.resultado === 'aplicada') {
       // El dinero SÍ entró pero el plan (bono o mensual) no se pudo entregar: no es
       // «no pasó nada» ni un éxito limpio. Mismo cauce que la factura pendiente
@@ -5060,15 +5066,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: false, error: d?.error ?? 'No se ha podido cobrar este recibo.' };
   }
 
-  function marcarCobradoVarios(ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void) {
-    return cobrarEnServidor(ids, metodo, onProgreso, false, true);
+  function marcarCobradoVarios(ids: string[], metodo: MetodoCobro, onProgreso?: (hechos: number) => void, fechaCobro?: string) {
+    return cobrarEnServidor(ids, metodo, onProgreso, false, true, false, fechaCobro);
   }
 
-  async function cobrarRecibosDeUnaClienta(ids: string[], metodo: MetodoCobro): Promise<DesenlaceCobroManual[]> {
+  async function cobrarRecibosDeUnaClienta(ids: string[], metodo: MetodoCobro, fechaCobro?: string): Promise<DesenlaceCobroManual[]> {
     // Lo mismo que pulsar «Cobrar» en cada recibo, en una sola petición y sin lote:
     // ella está delante y paga lo que debe, también lo que el cobro automático iba a
     // reintentar. El servidor decide recibo a recibo (compare-and-set de siempre).
-    const desenlaces = await cobrarEnServidor(ids, metodo);
+    const desenlaces = await cobrarEnServidor(ids, metodo, undefined, false, false, false, fechaCobro);
     // Un justificante por recibo cobrado AHORA (no por lo que ya estaba cobrado), con los
     // datos que lee el servidor del recibo ya cobrado.
     const cobrados = new Set(desenlaces.filter(d => d.resultado === 'aplicada').map(d => d.reciboId));
@@ -5212,7 +5218,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: true, idsActualizados: [...devueltos] };
   }
 
-  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
+  async function cobrarTodosPendientes(socioId?: string, metodo?: MetodoCobro, soloIds?: string[], fechaCobro?: string): Promise<ResumenCobroEnLote & { saltados: Recibo[] }> {
     // Con socioId, cobra SOLO los pendientes de esa socia (botón de la ficha de
     // socia). Sin él, cobra todos los del estudio (dashboard). Antes ignoraba
     // cualquier filtro y desde la ficha cobraba —y sellaba una factura
@@ -5223,8 +5229,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // el día anterior) y el sellado de cada factura sin esperar.
     // Fuera lo que el cobro automático ya tiene programado (se cobraría dos veces);
     // y el servidor, como lote, deja fuera lo que tenga otro cobro en marcha.
-    const pendientes = pendientesDeGolpe(recibos, socioId);
-    const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true);
+    // `soloIds`: lo que se ha dejado marcado en el diálogo (puede quitarse el que no se haya cobrado).
+    const pendientes = pendientesDeGolpe(recibos, socioId).filter(r => !soloIds || soloIds.includes(r.id));
+    const desenlaces = await cobrarEnServidor(pendientes.map(r => r.id), metodo, undefined, false, true, false, fechaCobro);
     const anulados = new Set(desenlaces.filter(d => d.resultado === 'penalizacion_anulada').map(d => d.reciboId));
     return { ...resumenDeLote(desenlaces), saltados: pendientes.filter(r => anulados.has(r.id)) };
   }
@@ -6594,8 +6601,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     authUserId, publicSlug, studioIdOverride,
   ]);
 
-  function resetDatosPilates() {
-    fetchAllStudioData().then(data => {
+  function resetDatosPilates(): Promise<void> {
+    return fetchAllStudioData().then(async data => {
+      // Una lectura que no llega viene como lista vacía: antes de vaciar la pantalla, se deja lo que había.
+      if (data.lecturaFallida || !data.studio) return;
+      // Otra sede a mitad de la lectura (aquí o en otra pestaña): lo leído llega vacío y sin error.
+      const ahora = await resolverEstudioDeLaSesion();
+      if (ahora.fallo || ahora.studioId !== data.studio.id) return;
+      // Lo que se pide aparte, al abrir su pantalla (`cargarUnaVez`: notas, respuestas, citas, gamificación, gráficos),
+      // no viene en esta lectura: ponerlo aquí lo vaciaba y ya no se volvía a pedir.
       setPlanesTarifa(data.planesTarifa);
       setSalas(data.salas);
       setTiposClase(data.tiposClase);
@@ -6613,38 +6627,22 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       setReservas(data.reservas);
       setRecibos(data.recibos);
       setFacturas(data.facturas);
-      setNotasInternas(data.notasInternas);
       setCondicionesSalud(data.condicionesSalud);
-      setRespuestasSesion(data.respuestasSesion);
       setCitas(data.citas);
-      setCitasServicios(data.citasServicios ?? []);
-      setCitasDisponibilidad(data.citasDisponibilidad ?? []);
       setProductosPOS(data.productosPOS);
       setVentasPOS(data.ventasPOS);
       setCampanas(data.campanas);
       setAutomatizaciones(data.automatizaciones);
       discountCodes.setCodigosDescuento(data.codigosDescuento);
       setActividadReciente(data.actividadReciente);
-      content.setVideosOnDemand(data.videosOnDemand);
       content.setPostsComunidad(data.postsComunidad);
-      dbMisLikesComunidad().then(ids => content.setLikedPostIds(new Set(ids)));
+      dbMisLikesComunidad().then(ids => { if (ids) content.setLikedPostIds(new Set(ids)); });
       integrationsStore.setIntegraciones(data.integraciones ?? []);
       integrationsStore.setActivasDelServidor(data.integracionesActivas ?? []);
-      setRewardRules(data.rewardRules ?? []);
-      setRewardActions(data.rewardActions ?? []);
       setRewardHistory(data.rewardHistory ?? []);
       setCreditTransactions(data.creditTransactions ?? []);
-      setMemberCredits(data.memberCredits ?? []);
-      setRewardCatalog(data.rewardCatalog ?? []);
-      setRewardRedemptions(data.rewardRedemptions ?? []);
-      setAchievementDefinitions(data.achievementDefinitions ?? []);
-      setAchievementProgress(data.achievementProgress ?? []);
       setAchievementHistory(data.achievementHistory ?? []);
-      setLevelDefinitions(data.levelDefinitions ?? []);
-      setChallengeDefinitions(data.challengeDefinitions ?? []);
-      setChallengeProgress(data.challengeProgress ?? []);
       setChallengeHistory(data.challengeHistory ?? []);
-      dashboardChartsStore.setDashboardCharts(data.dashboardCharts ?? []);
       setBackups(data.backups ?? []);
       setAutomationRules(data.automationRules);
       setAutomationLogs(data.automationLogs);

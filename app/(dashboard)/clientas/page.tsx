@@ -1,5 +1,6 @@
 'use client';
 
+import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
 import { Suspense, useState, useMemo, useEffect, useRef, useId, isValidElement, cloneElement, type ReactElement, type ReactNode, type ElementType, type MouseEvent } from 'react';
 import { asignableEnPanel } from '@/lib/planes/asignable';
@@ -61,6 +62,8 @@ import { ProfileAvatar } from '@/components/ui/profile-avatar';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { PageHeader } from '@/components/ui/page-header';
 import { SolicitudesDerechosPendientes } from '@/components/socios/solicitudes-derechos-pendientes';
+import { ConservacionSupresiones } from '@/components/socios/conservacion-supresiones';
+import { ConservacionAccesos } from '@/components/socios/conservacion-accesos';
 import { listarConsultas, marcarAtendida, type ConsultaContacto, type ConsultasListadas } from '@/lib/contacto/consultas-cliente';
 import { useAuth } from '@/lib/auth-context';
 import { ConstructorSegmentos } from '@/components/segmentos/constructor-segmento';
@@ -259,6 +262,13 @@ export default function Socios() {
   // Estudio sin menores: el alta manual pide confirmar «18 años o más» (sí/no público; decide también la BD).
   const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const rol = useRol();
+  // Lo que deja un borrado con Stripe sin comprobar: la ficha se cierra con recarga y el aviso se lee aquí.
+  const [avisoSupresion, setAvisoSupresion] = useState<string | null>(null);
+  useEffect(() => {
+    const texto = sessionStorage.getItem(CLAVE_AVISO_SUPRESION);
+    if (texto) queueMicrotask(() => setAvisoSupresion(texto));
+  }, []);
+  const cerrarAvisoSupresion = () => { sessionStorage.removeItem(CLAVE_AVISO_SUPRESION); setAvisoSupresion(null); };
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
   // pestañas y estados en píldora, la gráfica de altas y un vacío que enseña.
   // Apagado, la pantalla es la de siempre: todo lo nuevo va detrás de esto.
@@ -2325,6 +2335,7 @@ export default function Socios() {
           ]}
         />
         {errorFila && <Aviso tono="amarillo" alCerrar={() => setErrorFila(null)}><b>{errorFila}</b></Aviso>}
+        {avisoSupresion && <Aviso alCerrar={cerrarAvisoSupresion}>{avisoSupresion}</Aviso>}
         {avisoPlazaFija && <Aviso alCerrar={() => setAvisoPlazaFija(null)}>{avisoPlazaFija}</Aviso>}
         {!sinNingunaNueva && vista === 'clientas' && <CifrasClientas movil estados={estados} verFinanzas={puedeVerFinanzas(rol)} irACobros={puedeVer(rol, '/cobros')} activa={cifraActiva} onCifra={alPulsarCifra} />}
         {vista === 'clientas' && gestionaClientas && dataLoaded && <FichasPorUnir puede />}
@@ -2332,6 +2343,8 @@ export default function Socios() {
           <AvisoSinCorreo studioId={studio.id} n={sinCorreo.ids.size} onVer={() => { setFiltroEstado('TODAS'); setFiltroMas('sin_correo'); }} />
         )}
         {gestionaClientas && <SolicitudesDerechosPendientes />}
+        {gestionaClientas && <ConservacionSupresiones />}
+        {gestionaClientas && <ConservacionAccesos />}
 
         {vista === 'interesadas' ? interesadasYPruebas : sinNingunaNueva ? (
           <Vacio
@@ -2476,6 +2489,14 @@ export default function Socios() {
           <span>{errorFila}</span>
         </p>
       )}
+      {avisoSupresion && (
+        <p role="status" className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-muted text-[12px] text-foreground">
+          <span>{avisoSupresion}</span>
+          <button onClick={cerrarAvisoSupresion} className="shrink-0 font-semibold text-muted-foreground hover:text-foreground">
+            Cerrar
+          </button>
+        </p>
+      )}
       {avisoPlazaFija && (
         <p role="status" className="flex items-start justify-between gap-2 p-2.5 rounded-lg bg-muted text-[12px] text-foreground">
           <span>{avisoPlazaFija}</span>
@@ -2586,6 +2607,8 @@ export default function Socios() {
 
       {/* RGPD: solicitudes de las clientas desde su app, por plazo. Se atienden en la ficha. */}
       {gestionaClientas && <SolicitudesDerechosPendientes />}
+      {gestionaClientas && <ConservacionSupresiones />}
+      {gestionaClientas && <ConservacionAccesos />}
 
       {vista === 'interesadas' ? (
         interesadasYPruebas

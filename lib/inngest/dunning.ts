@@ -6,6 +6,7 @@
 // progresión del ciclo (contar intento, reprogramar o marcar FALLIDO, notificar)
 // se delegan en cobrarReciboOffSession + registrarFalloCobro, que también usa el
 // webhook para las devoluciones SEPA — así tarjeta y SEPA siguen el mismo flujo.
+import { encolarTardios, retirado } from '@/lib/cola/producir';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
@@ -22,6 +23,65 @@ import { reintentarRechazados } from '@/lib/notifications/process';
 import {
   desprogramarReciboDePenalizacion, leerPenalizacionDelRecibo, seguirPenalizacionAlRecibo,
 } from '@/lib/billing/penalizacion-recibo-server';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { vaPorCola, modoColaImpagos, ticks, type Manejador } from '@/lib/cola/cola';
+import { encolarDia } from '@/lib/cola/supabase';
+import { ticksPendientes } from '@/lib/inngest/valoraciones';
+import { hoyEnEstudio } from '@/lib/utils';
+
+export const COLA_IMPAGOS = 'impagos-estudio';
+type Ejecutable = { fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown> };
+const CONCURRENCIA_IMPAGOS = 3;
+
+// Solo estudios con Stripe conectado: sin cuenta conectada no hay cobro posible.
+// `suspendido_en`: un estudio suspendido no debe seguir persiguiendo
+// cobros de sus socias en su nombre.
+// Paginado: PostgREST corta a 1.000 filas en silencio, y aquí eso serían
+// estudios que dejan de perseguir sus cobros impagados sin avisar.
+async function estudiosQueCobran(admin: SupabaseClient): Promise<{ id: string }[]> {
+  const { data, error } = await fetchAllRows<{ id: string }>(
+    '(global)', 'studios',
+    (from, to) => admin
+      .from('studios')
+      .select('id')
+      .not('stripe_account_id', 'is', null)
+      .is('suspendido_en', null)
+      .order('id').range(from, to),
+  );
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/**
+ * Deja creada la tarea de HOY de cada estudio que va por la cola y devuelve cuántos son. Se puede repetir (cron de
+ * 10 min): la clave `estudio@día` no se duplica, y el fallo de un estudio no deja sin encolar a los siguientes.
+ */
+export async function encolarImpagosDelDia(nowISO: string): Promise<number> {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('Service role no configurada');
+  const dia = hoyEnEstudio(new Date(nowISO));
+  const ids = (await estudiosQueCobran(admin)).map(s => s.id).filter(id => vaPorCola(modoColaImpagos(), id, dia));
+  let fallidos = 0;
+  for (const id of ids) {
+    try {
+      await encolarDia(admin, COLA_IMPAGOS, `${id}@${dia}`, { studioId: id, dia, nowISO });
+    } catch (e) {
+      fallidos++;
+      Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_IMPAGOS } });
+    }
+  }
+  if (fallidos) throw new Error('cola_no_disponible');
+  return ids.length;
+}
+
+/** El recibo sigue esperando este barrido. Solo por la cola, donde un paso hecho puede perder su resultado. */
+async function sigueVencido(admin: SupabaseClient, studioId: string, reciboId: string, nowISO: string): Promise<boolean> {
+  const { data, error } = await admin.from('recibos').select('id')
+    .eq('id', reciboId).eq('studio_id', studioId).eq('estado', 'PENDIENTE')
+    .not('proximo_reintento', 'is', null).lte('proximo_reintento', nowISO).is('checkout_session_id', null).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data !== null;
+}
 
 // Dispatcher: a las 08:30 UTC (evita las 07:00 de automatizaciones y las
 // 14:30 del Decision OS, para no competir por la concurrencia del plan free).
@@ -36,31 +96,44 @@ export const dunningDispatcher = inngest.createFunction(
     // Id nuevo a propósito: el step devuelve otra forma ({ nowISO, studios }), y
     // con el id viejo una ejecución a medias durante un despliegue recuperaría el
     // array guardado y el fan-out fallaría para todos los estudios.
-    const { nowISO, studios } = await step.run('list-studios-con-hora', async () => {
+    const { nowISO, studios, enCola } = await step.run('list-studios-con-hora', async (): Promise<{ nowISO: string; studios: { id: string }[]; enCola?: number }> => {
       const nowISO = new Date().toISOString();
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
-      // Solo estudios con Stripe conectado: sin cuenta conectada no hay cobro posible.
-      // `suspendido_en`: un estudio suspendido no debe seguir persiguiendo
-      // cobros de sus socias en su nombre.
-      // Paginado: PostgREST corta a 1.000 filas en silencio, y aquí eso serían
-      // estudios que dejan de perseguir sus cobros impagados sin avisar.
-      const { data, error } = await fetchAllRows<{ id: string }>(
-        '(global)', 'studios',
-        (from, to) => admin
-          .from('studios')
-          .select('id')
-          .not('stripe_account_id', 'is', null)
-          .is('suspendido_en', null)
-          .order('id').range(from, to),
-      );
-      if (error) throw new Error(error.message);
-      return { nowISO, studios: data };
+      const todos = await estudiosQueCobran(admin);
+      // Los que van por la cola no salen de este paso: de ellos, solo cuántos.
+      const dia = hoyEnEstudio(new Date(nowISO));
+      const studios = todos.filter(s => !vaPorCola(modoColaImpagos(), s.id, dia));
+      return { nowISO, studios, enCola: todos.length - studios.length };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-dunning', EVENTS.DUNNING_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
+    const hoy = hoyEnEstudio(new Date());
+    const porInngest = (s: { id: string }) => !vaPorCola(modoColaImpagos(), s.id, hoy);
+    await enviarFanOutEnLotes(step, 'fan-out-dunning', EVENTS.DUNNING_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), porInngest);
 
-    return { estudios: studios.length, ejecutadoEn: nowISO };
+    // Después del fan-out: si la cola falla, los demás estudios ya están en marcha.
+    if (enCola) {
+      await step.run('encolar-impagos', async () => {
+        let encolados: number;
+        try {
+          encolados = await encolarImpagosDelDia(nowISO);
+        } catch (e) {
+          Sentry.captureException(e, { tags: { area: 'cola', tipo: COLA_IMPAGOS } });
+          throw new Error('cola_no_disponible');
+        }
+        // El reparto cambió a mitad (redespliegue): alguno se quedaría sin ninguna de las dos vías. Que se vea.
+        if (encolados < enCola) throw new Error('cola_no_disponible');
+        return null;
+      });
+      await step.sendEvent('despertar-cola', ticks(Math.min(enCola, CONCURRENCIA_IMPAGOS)));
+    } else if (modoColaImpagos() === 'drenar') {
+      const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
+      if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
+    }
+
+    if (!studios.every(porInngest)) await encolarTardios(step, () => encolarImpagosDelDia(new Date().toISOString()));
+
+    return { estudios: studios.length + (enCola ?? 0), ejecutadoEn: nowISO };
   },
 );
 
@@ -72,11 +145,14 @@ export const procesarDunningEstudio = inngest.createFunction(
   {
     id: 'dunning-estudio',
     triggers: [{ event: EVENTS.DUNNING_ESTUDIO }],
-    concurrency: { limit: 3 }, // conservador dentro del máximo (5) del plan free
+    concurrency: { limit: CONCURRENCIA_IMPAGOS }, // conservador dentro del máximo (5) del plan free
     retries: 3,
   },
-  async ({ event, step }) => {
-    const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+  async (ctx) => {
+    const { event, step } = ctx;
+    const { studioId, nowISO, enCola } = event.data as { studioId: string; nowISO: string; enCola?: boolean };
+    // Lo de mañana lo hace la tarea del día en la cola.
+    if (retirado(ctx, studioId)) return { retirado: 1 };
 
     // Pagos que esperan a que ella los confirme (3DS): se cierran los pagados sin webhook y
     // se aplica el impago a los que vencieron la gracia.
@@ -196,6 +272,11 @@ export const procesarDunningEstudio = inngest.createFunction(
       const r = recibos[i] as { id: string; socio_id: string };
       const esDePenalizacion = penalizacionDelRecibo(r.id) !== null;
       const res = await step.run(`dunning-${r.id}`, async () => {
+        if (enCola) {
+          const admin = getSupabaseAdmin();
+          if (!admin) throw new Error('Service role no configurada');
+          if (!(await sigueVencido(admin, studioId, r.id, nowISO))) return { tipo: 'omitido' as const, errorCode: 'YA_ATENDIDO' as const };
+        }
         // El recibo de una penalización solo se cobra con el cobro ya decidido
         // (`dunningPuedeCobrarPenalizacion`). Uno armado de otra forma (código
         // anterior, un desarme que no se pudo confirmar) tendría detrás una
@@ -405,3 +486,19 @@ export const procesarDunningEstudio = inngest.createFunction(
     return { studioId, candidatos: recibos.length, cobrados, enCurso, reprogramados, fallidos, omitidos, stripeNoDeja, stripeSinAcceso, stripeNoContesta, sepaReconciliados, sepaSiguenEnCurso, caducidadesRellenadas };
   },
 );
+
+export const manejadorImpagos: Manejador = {
+  concurrencia: CONCURRENCIA_IMPAGOS, intentos: 4, arranqueMaxMs: 30_000,
+  async ejecutar(carga, paso) {
+    const { studioId, dia, nowISO } = carga as { studioId: string; dia: string; nowISO: string };
+    // De otro día: los recibos vencidos los recoge la tarea de hoy.
+    if (dia !== hoyEnEstudio(new Date())) return { caducada: 1 };
+    const admin = getSupabaseAdmin();
+    if (!admin) throw new Error('Service role no configurada');
+    const { data, error } = await admin.from('studios').select('suspendido_en').eq('id', studioId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data || data.suspendido_en) return { omitido: 1 };
+    // El mismo cuerpo que ejecuta Inngest, con la cola guardando cada paso.
+    return (procesarDunningEstudio as unknown as Ejecutable).fn({ event: { data: { studioId, nowISO, enCola: true } }, step: paso, enCola: true });
+  },
+};

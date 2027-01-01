@@ -26,7 +26,7 @@ export default async function PagarPage({ params }: { params: Promise<{ token: s
   const e = r.enlace;
   const [{ data: ses }, { data: estudio }] = await Promise.all([
     admin.from('sesiones').select('inicio, tipo_clase_id, cancelada').eq('id', e.sesionId).eq('studio_id', e.studioId).maybeSingle(),
-    admin.from('studios').select('nombre').eq('id', e.studioId).maybeSingle(),
+    admin.from('studios').select('nombre, slug').eq('id', e.studioId).maybeSingle(),
   ]);
   if (!ses || ses.cancelada || yaPaso(ses.inicio as string)) {
     return <Aviso icono={CalendarX} titulo="Esta clase ya no está disponible" texto="No se te ha cobrado nada. Elige otra clase en WhatsApp." />;
@@ -38,6 +38,7 @@ export default async function PagarPage({ params }: { params: Promise<{ token: s
   return (
     <PagarForm
       token={token}
+      slug={(estudio?.slug as string | null | undefined) ?? null}
       estudio={(estudio?.nombre as string | undefined) ?? 'tu estudio'}
       clase={(tipo?.nombre as string | undefined) ?? 'Clase'}
       cuando={`${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${horaEstudio(ses.inicio as string)}`}

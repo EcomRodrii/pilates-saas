@@ -17,7 +17,7 @@ interface Marca {
 
 type EnvioResultado = { ok: true; id?: string } | { ok: false; skipped: true } | { ok: false; error: string };
 
-async function enviar(to: string, subject: string, html: string, estudioNombre: string, replyTo?: string): Promise<EnvioResultado> {
+async function enviar(to: string, subject: string, html: string, estudioNombre: string, replyTo?: string, idempotencyKey?: string): Promise<EnvioResultado> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
   if (!to) return { ok: false, error: 'Sin destinatario' };
@@ -31,7 +31,9 @@ async function enviar(to: string, subject: string, html: string, estudioNombre: 
       to: [to],
       subject,
       html,
-    });
+    }, idempotencyKey ? { idempotencyKey } : undefined);
+    // La clave ya se usó con otro contenido: aquel envío se aceptó, repetirlo duplicaría.
+    if (error && idempotencyKey && error.name === 'invalid_idempotent_request') return { ok: true };
     if (error) { console.error('[confirmacion-riesgo/email]', error); return { ok: false, error: error.message }; }
     return { ok: true, id: data?.id };
   } catch (err) {
@@ -55,7 +57,9 @@ export async function enviarEmailRecordatorioConfirmacion(params: Marca & {
 
 export async function enviarEmailPlazaLiberada(params: Marca & {
   to: string; toName: string; claseNombre: string; cuando: string; url?: string;
+  /** El único de los tres que se reintenta: sin clave, una respuesta perdida lo duplica. */
+  idempotencyKey?: string;
 }): Promise<EnvioResultado> {
   const estudio = params.marca.estudioNombre;
-  return enviar(params.to, `Hemos liberado tu plaza en ${params.claseNombre} · ${estudio}`, correoPlazaLiberadaSinConfirmar(params), estudio, params.replyTo);
+  return enviar(params.to, `Hemos liberado tu plaza en ${params.claseNombre} · ${estudio}`, correoPlazaLiberadaSinConfirmar(params), estudio, params.replyTo, params.idempotencyKey);
 }

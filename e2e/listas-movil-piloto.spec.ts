@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, EQUIPO, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, EQUIPO, RECIBOS, SOCIOS, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 import { retratar } from './manager-sembrado';
 
 // Dinero en el teléfono (piloto): Cobros, Facturas, Membresías, Clientes con plan y Tarjeta regalo. Los demás estudios, como
@@ -12,9 +12,10 @@ test.use({
   viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
 });
 
-async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO') {
+async function abrir(page: Page, studioId: string, ruta: string, rol = 'PROPIETARIO', tablas: Record<string, unknown[]> = {}) {
   await montar(page);
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true }) }));
+  for (const [tabla, filas] of Object.entries(tablas)) await page.route(`**/rest/v1/${tabla}**`, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(filas) }));
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ panelNuevo: true, shellNuevo: true, panelMovil: true }) }));
   const escrituras: string[] = [];
   const json = (b: unknown) => ({ contentType: 'application/json', body: JSON.stringify(b) });
   await page.route('**/rest/v1/rpc/current_studio_id', (r) => r.fulfill(json(studioId)));
@@ -76,11 +77,21 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   await page.getByRole('button', { name: 'Más acciones de Cobros' }).tap();
   await expect(page.getByRole('menuitem', { name: 'Abrir la caja' })).toBeVisible();
   await page.keyboard.press('Escape');
+  const resumen = page.getByRole('region', { name: 'Resumen de lo cobrado' });
+  await expect(resumen.getByRole('button', { name: 'Descargar para la gestoría' })).toBeVisible();
+  // Todas las formas de pago siguen dichas, también las que no tienen ningún cobro.
+  for (const n of ['Domiciliación', 'Bizum', 'Transferencia']) await expect(page.getByRole('region', { name: 'Cómo te han pagado' })).toContainText(n);
+  for (const n of ['Hoy', 'Semana', 'Mes']) await expect(page.getByRole('radiogroup', { name: 'Periodo' }).getByRole('radio', { name: n })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Buscar cliente o concepto' })).toBeVisible();
   await fotos(page, 'f2-despues-cobrado');
 
   await ir(page, 'cobros?tab=mes');
   await expect(page.getByRole('region', { name: 'Cuotas mes a mes' })).toBeVisible({ timeout: 60_000 });
   await fotos(page, 'f2-despues-mes-a-mes');
+  await page.getByRole('radiogroup', { name: 'Filtrar' }).getByRole('radio', { name: /^Sin pagar/ }).tap();
+  await page.getByRole('button', { name: /^Mes: / }).tap();
+  await expect(page.getByRole('dialog', { name: 'Mes' })).toBeVisible();
+  await page.keyboard.press('Escape');
 
   await ir(page, 'productos?tab=planes');
   for (const n of ['Cuotas activas', 'Bonos vendidos', 'A la venta']) await expect(page.getByText(n, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
@@ -96,6 +107,52 @@ test('el resto de Dinero: cada vista entera, a 390 y 320', async ({ page }) => {
   await expect(page.locator('main h1').first()).toBeVisible({ timeout: 60_000 });
   await fotos(page, 'f2-despues-regalo');
   expect(escrituras).toEqual([]);
+});
+
+test('mes a mes a 320: la cifra y «Marcar pagado» enteros, con un importe grande y un nombre largo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  // La pantalla solo enseña el mes en curso en Madrid: con el vencimiento sembrado (hace 4 días), del 1 al 4 caía en el anterior.
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
+  await abrir(page, 'studio-1', 'cobros?tab=mes', 'PROPIETARIO', {
+    socios: SOCIOS.map((s) => (s.id === 'soc-2' ? { ...s, nombre: 'María de los Ángeles', apellidos: 'Fernández-Villaverde Echevarría' } : s)),
+    recibos: RECIBOS.map((r) => (r.id === 'rec-2' ? { ...r, importe: 12345.67, fecha_vencimiento: hoy } : r)),
+  });
+  const seccion = page.getByRole('region', { name: 'Cuotas mes a mes' });
+  const importe = seccion.locator('.mv-cuota-importe').filter({ hasText: '12.345,67' });
+  await expect(importe).toBeVisible({ timeout: 60_000 });
+  const boton = seccion.getByRole('button', { name: /^Marcar pagado a María/ });
+  await expect(boton).toBeVisible();
+  // Ni la cifra, ni el nombre, ni el botón se salen de su sitio, se parten o quedan recortados.
+  const fila = seccion.locator('.mv-cuota').filter({ has: page.locator('.mv-cuota-importe').filter({ hasText: '12.345,67' }) });
+  await expect(fila).toHaveCount(1);
+  const medidas = await fila.evaluate((fila) => {
+    const caja = (e: Element) => e.getBoundingClientRect();
+    const cifra = fila.querySelector('.mv-cuota-importe')!;
+    const texto = fila.querySelector<HTMLElement>('.mv-texto')!;
+    const nombre = texto.querySelector<HTMLElement>(':scope > b')!;
+    const boton = fila.querySelector<HTMLElement>('button')!;
+    const c = caja(cifra), t = caja(texto), b = caja(boton), f = caja(fila);
+    return {
+      lineasCifra: cifra.getClientRects().length,
+      cifraDentro: c.left >= t.left - 0.5 && c.right <= t.right + 0.5,
+      nombreEntero: nombre.scrollWidth <= nombre.clientWidth,
+      botonEntero: boton.scrollWidth <= boton.clientWidth && b.right <= f.right + 0.5,
+      sinPisarse: b.left >= t.right - 0.5 || b.top >= t.bottom - 0.5,
+    };
+  });
+  expect(medidas).toEqual({ lineasCifra: 1, cifraDentro: true, nombreEntero: true, botonEntero: true, sinPisarse: true });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await retratar(page, `${CAPTURAS}/f2-mes-a-mes-largo-320.png`);
+});
+
+test('sin cobros ni cuotas, a 320: las dos vistas lo dicen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await abrir(page, 'studio-1', 'cobros?tab=mes', 'PROPIETARIO', { recibos: [], suscripciones: [] });
+  await expect(page.getByText('Ninguna cuota mensual en este mes.')).toBeVisible({ timeout: 60_000 });
+  await retratar(page, `${CAPTURAS}/f2-mes-a-mes-vacio-320.png`);
+  await ir(page, 'cobros?tab=cobrado');
+  await expect(page.getByText('No hay cobros en este periodo.')).toBeVisible({ timeout: 60_000 });
+  await retratar(page, `${CAPTURAS}/f2-cobrado-vacio-320.png`);
 });
 
 test('facturas: tocar la fila, PDF y exportar, a 390 y 320', async ({ page }) => {
@@ -135,15 +192,6 @@ test('clientes con plan: cifras, buscar, asignar y filtrar, a 390 y 320', async 
   expect(escrituras).toEqual([]);
 });
 
-for (const [nombre, ruta, marca] of [['facturas', 'facturas', 'facturado-mes'], ['contratadas', 'productos?tab=contratadas', 'membresias-contratadas']] as const) {
-  test(`otro estudio: ${nombre} como estaba (el «antes»)`, async ({ page }) => {
-    await abrir(page, STUDIO_ID, ruta);
-    await expect(page.getByTestId(marca)).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-panel-movil], .mv, .pm-redondo')).toHaveCount(0);
-    await fotos(page, `f2-antes-${nombre}`);
-  });
-}
-
 // La disposición no reparte permisos: recepción asigna, manager no ve lo que ya no veía.
 test('por rol: recepción asigna desde su lista', async ({ page }) => {
   await abrir(page, 'studio-1', 'productos?tab=contratadas', 'RECEPCION');
@@ -156,4 +204,36 @@ test('por rol: el manager sigue sin la lista ni asignar', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
   await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
+
+for (const [nombre, ruta, rol] of [['facturas', 'facturas', 'PROPIETARIO'], ['contratadas', 'productos?tab=contratadas', 'RECEPCION']]) {
+  test(`otro estudio (${rol}): ${nombre} con el panel nuevo, sin escribir nada`, async ({ page }) => {
+    const escrituras = await abrir(page, STUDIO_ID, ruta, rol);
+    await expect(page.locator('.panel-app[data-panel-movil]')).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(escrituras).toEqual([]);
+  });
+}
+
+// Los permisos no cambian al abrirlo: el manager sigue sin la lista ni asignar, en cualquier estudio.
+test('otro estudio: el manager sigue sin la lista ni asignar', async ({ page }) => {
+  await abrir(page, STUDIO_ID, 'productos?tab=contratadas', 'MANAGER');
+  await expect(page.getByRole('heading', { level: 1, name: 'Membresías' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
+  await expect(page.getByTestId('asignar-membresia')).toHaveCount(0);
+});
+
+test.describe('en el ordenador las dos vistas siguen como estaban', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' });
+  test('lo cobrado y mes a mes, sin la forma del teléfono', async ({ page }) => {
+    const escrituras = await abrir(page, 'studio-1', 'cobros?tab=cobrado');
+    await expect(page.getByTestId('cobrado-neto')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('region', { name: 'Resumen de lo cobrado' })).toHaveCount(0);
+    for (const n of ['Descargar para la gestoría', 'Periodo anterior']) await expect(page.getByRole('button', { name: n })).toBeVisible();
+    await retratar(page, `${CAPTURAS}/f2-escritorio-cobrado-1440.png`);
+    await ir(page, 'cobros?tab=mes');
+    await expect(page.getByRole('region', { name: 'Cuotas mes a mes' }).getByRole('checkbox', { name: 'Solo sin pagar' })).toBeVisible({ timeout: 60_000 });
+    await retratar(page, `${CAPTURAS}/f2-escritorio-mes-a-mes-1440.png`);
+    expect(escrituras).toEqual([]);
+  });
 });

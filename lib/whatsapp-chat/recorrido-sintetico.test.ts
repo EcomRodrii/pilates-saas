@@ -62,7 +62,7 @@ before(async () => {
     }
     if (ruta === 'rpc/reservar_salida_whatsapp') return json('RESERVADO');
     if (ruta.startsWith('rpc/')) return json(true);
-    if (ruta === 'studios') return lista([{ nombre: 'Estudio ficticio', slug: 'ficticio' }]);
+    if (ruta === 'studios') return lista([{ nombre: 'Estudio ficticio', slug: 'ficticio', plan: 'ESTUDIO', subscription_status: 'active' }]);
     if (ruta !== 'integraciones') return lista([]);
     if (sinBase) return json({ message: 'caída simulada' }, 500);
     const casan = filas.filter((f) => [...url.searchParams].every(([k, v]) => {

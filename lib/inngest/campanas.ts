@@ -1,4 +1,7 @@
 import { inngest, EVENTS } from './client';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { envioDeCampanasEnPausa } from '@/lib/marketing/campanas-pausadas';
+import { encolarYDespertar, retirado } from '@/lib/cola/producir';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -10,6 +13,8 @@ import { enviarUnaDestinataria, seleccionarDestinatariasCampana, type ResultadoE
 import { mapCampana } from '@/lib/supabase-data';
 import { fetchAllStudioDataServidor } from '@/lib/db/supabase-data-admin';
 import { resolverDestinatariasCampana } from '@/lib/marketing/segmentos';
+import { segmentoPerfila } from '@/lib/privacidad/oposicion';
+import { leerSinMarketing } from '@/lib/privacidad/sin-marketing';
 import { estadosDeClientas } from '@/lib/clientas/estado';
 import { filtrarPorConsentimientoMarketing, tieneConsentimientoMarketingVigente } from '@/lib/marketing/consentimiento';
 import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
@@ -25,6 +30,13 @@ import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import type { RowCampanas } from '@/lib/db-types';
 import { limpiarTexto } from '@/lib/sentry-scrub';
+import type { Manejador } from '@/lib/cola/cola';
+
+export const COLA_CAMPANAS = 'campanas-enviar';
+type Ejecutable = {
+  fn: (c: { event: { data: unknown }; step: unknown; enCola?: boolean }) => Promise<unknown>;
+  opts: { onFailure?: (c: { event: unknown }) => Promise<void> };
+};
 
 // Envío server-side de una campaña — reemplaza el mapLimit(8) que orquestaba
 // el envío destinataria a destinataria desde el navegador (P0-24). Un evento
@@ -97,8 +109,19 @@ export const procesarEnvioCampana = inngest.createFunction(
       }
     },
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { campanaId, studioId } = event.data as { campanaId: string; studioId: string };
+
+    // Lo que seguía en Inngest de un estudio protegido o en pausa pasa a la cola, que lo guarda hasta que toque
+    // (la reserva por destinataria impide repetir).
+    if (retirado(ctx, studioId) || (!(ctx as { enCola?: boolean }).enCola && envioDeCampanasEnPausa(studioId))) {
+      await step.run('traspasar-a-cola', async () => {
+        await encolarYDespertar(getSupabaseAdmin(), COLA_CAMPANAS, [{ clave: campanaId, carga: { campanaId, studioId } }]);
+        return null;
+      });
+      return { traspasada: 1 };
+    }
     // Determinismo entre reintentos (mismo patrón que automatizacionesDispatcher):
     // usada por resolverDestinatariasCampana (BONO_CADUCA_PRONTO/CUMPLE_ESTE_MES),
     // si se calculara fuera de un step.run un replay tras un fallo a mitad
@@ -253,7 +276,9 @@ export const procesarEnvioCampana = inngest.createFunction(
             if (error) throw new Error(`socios: ${error.message}`);
             if (!data) return null;
             const f = data as { nombre: string | null; email: string | null; telefono: string | null; consentimiento_marketing_texto: string | null };
-            return { nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
+            // Se relee en cada envío, y solo si la campaña elige por comportamiento. Si falla, lanza: el envío espera.
+            const opuesta = segmentoPerfila(campana.destinatarios) && (await leerSinMarketing(admin, studioId, socioId)).has(socioId);
+            return { opuesta, nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
           },
           consentimientoVigente: texto => tieneConsentimientoMarketingVigente(texto ?? undefined, textoVigente),
           // Reserva atómica en Postgres ANTES de llamar al proveedor (migración 20261220192943): solo quien recibe
@@ -302,7 +327,8 @@ export const procesarEnvioCampana = inngest.createFunction(
             const env = await whatsappMetaProvider(whatsapp).enviar({ to: socio.telefono, cuerpo });
             return { ok: env.ok, error: env.error, meta: true, clase: env.clase, providerId: env.ok ? env.id : undefined };
           },
-        });
+        // Esto lo guarda Inngest: solo indicadores, nunca el texto del proveedor (ese se queda en la base).
+        }).then(r => { delete r.error; return r; });
     };
 
     // Un reenvío (tras arreglar Resend o Meta) empieza con los intentos de los rechazos explícitos a cero. Solo devuelve un número.
@@ -318,7 +344,7 @@ export const procesarEnvioCampana = inngest.createFunction(
       if (r.omitida) omitidasAlEnviar++;
       if (r.incierta) inciertas++;
       // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un email fallido no dice nada del token de WhatsApp.
-      if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: r.error ?? 'Error al enviar por WhatsApp' });
+      if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: 'Error al enviar por WhatsApp' });
     };
     let pendientes: string[] = [];
     for (let i = 0; i < destinatariasIds.length; i++) {
@@ -343,8 +369,16 @@ export const procesarEnvioCampana = inngest.createFunction(
     // servicio, sobrescribir la salud borraría la que sí valía.
     const resultadoSalud = salud.resultado();
     if (resultadoSalud) {
-      await step.run('salud-whatsapp', () =>
-        registrarSaludIntegracion(requireSupabaseAdmin(), studioId, 'WHATSAPP', resultadoSalud));
+      await step.run('salud-whatsapp', async () => {
+        const admin = requireSupabaseAdmin();
+        if (resultadoSalud.ok) return registrarSaludIntegracion(admin, studioId, 'WHATSAPP', resultadoSalud);
+        // El motivo que ve la propietaria se lee aquí dentro, del rastro (ya enmascarado).
+        const { data } = await admin.from('campana_envios').select('detalle')
+          .eq('campana_id', campanaId).eq('studio_id', studioId).eq('canal', 'WHATSAPP').in('estado', ['FALLIDO', 'INCIERTO'])
+          .not('detalle', 'is', null).order('actualizado_en', { ascending: false }).limit(1).maybeSingle();
+        const motivo = (data as { detalle: string } | null)?.detalle;
+        await registrarSaludIntegracion(admin, studioId, 'WHATSAPP', motivo ? { ok: false, error: motivo } : resultadoSalud);
+      });
     }
 
     // ⚠️ Auditoría 2026-09-23 (AUT-5): AU-7 cerró UN camino (Resend sin
@@ -389,3 +423,10 @@ export const procesarEnvioCampana = inngest.createFunction(
     return { campanaId, enviados, total: destinatariasIds.length };
   }
 );
+
+export const manejadorCampanas: Manejador = {
+  concurrencia: 5, intentos: 4, arranqueMaxMs: 30_000,
+  // El mismo cuerpo (y la misma salida de fallo) que ejecuta Inngest.
+  ejecutar: (carga, paso) => (procesarEnvioCampana as unknown as Ejecutable).fn({ event: { data: carga }, step: paso, enCola: true }),
+  alMorir: async carga => (procesarEnvioCampana as unknown as Ejecutable).opts.onFailure?.({ event: { data: carga } }),
+};

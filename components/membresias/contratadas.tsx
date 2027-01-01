@@ -20,7 +20,7 @@ import { useStudio } from '@/lib/studio-context';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { CabeceraMembresias } from '@/components/membresias/membresias-movil';
 import { Aviso, Boton, Buscador, Chips, Fila, Hoja, HojaElegir, Mosaico, Sello, type Vista } from '@/components/movil/piezas';
-import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
+import { useRol, puedeMoverDinero, puedeVerFinanzas, puedeVerCifrasDelNegocio } from '@/lib/permisos';
 import type { Recibo, TipoPlan } from '@/lib/types';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
 import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
@@ -86,8 +86,10 @@ export function MembresiasContratadas({ avisos, planId, onPlanId, vistas = [] }:
   onPlanId: (id: string | null) => void;
 }) {
   const { suscripciones, planesTarifa, socios, recibos } = useStudio();
-  const mueveDinero = puedeMoverDinero(useRol());
+  const rol = useRol();
+  const mueveDinero = puedeMoverDinero(rol);
   const movil = usePanelMovil();
+  const sinTotales = movil && !puedeVerCifrasDelNegocio(rol);
   const [verFiltros, setVerFiltros] = useState(false);
   const [hoy] = useState(() => hoyEnEstudio());
   const [filtro, setFiltro] = useState<FiltroContratadas>('vigentes');
@@ -149,9 +151,9 @@ export function MembresiasContratadas({ avisos, planId, onPlanId, vistas = [] }:
   const cifras = (
     <TiraMetricas metricas={[
         { etiqueta: 'En vigor', valor: cuentas.vigentes, pie: 'Activas, con baja programada o pendientes de pago', onClick: () => cambiarFiltro('vigentes'), activa: filtro === 'vigentes' },
-        { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? `${formatEuro(deudaTotal)} pendientes de cobro` : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
+        { etiqueta: 'Requieren atención', valor: cuentas.atencion, pie: deudaTotal > 0 ? (sinTotales ? 'Con pagos pendientes' : `${formatEuro(deudaTotal)} pendientes de cobro`) : 'Sin pagos pendientes', onClick: () => cambiarFiltro('atencion'), activa: filtro === 'atencion' },
         { etiqueta: 'En pausa', valor: cuentas.pausadas, pie: 'No reservan ni pagan cuota mientras dure', onClick: () => cambiarFiltro('pausadas'), activa: filtro === 'pausadas' },
-        { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
+        { etiqueta: 'Renuevan en 7 días', valor: enSieteDias.length, pie: enSieteDias.length ? sinTotales ? 'Por renovar' : `${formatEuro(enSieteDias.reduce((n, f) => n + (f.proximoCobro.importe ?? 0), 0))} a cobrar (sin contar Stripe)` : 'Ninguna en los próximos 7 días' },
       ]} />
   );
 

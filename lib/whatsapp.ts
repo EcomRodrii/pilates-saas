@@ -301,6 +301,19 @@ export async function enviarWhatsAppPlantilla(
   }
 }
 
+/** El número del estudio en dígitos, para volver a su chat con `wa.me`. `null` si Meta no lo da. */
+export async function numeroWhatsApp(creds: WhatsAppCredenciales): Promise<string | null> {
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}?fields=display_phone_number`, {
+      headers: { Authorization: `Bearer ${creds.token}` },
+    });
+    const data = (await res.json().catch(() => null)) as { display_phone_number?: string } | null;
+    return (res.ok && data?.display_phone_number?.replace(/\D/g, '')) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Comprobación de conexión: valida credenciales consultando el número. */
 export async function probarWhatsApp(creds: WhatsAppCredenciales): Promise<{ ok: true } | { ok: false; error: string }> {
   try {

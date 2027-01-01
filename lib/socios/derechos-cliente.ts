@@ -4,6 +4,7 @@
 // sus solicitudes, y ejecutar la supresión. Cada función devuelve lo que dijo
 // el servidor; ninguna anuncia éxito por su cuenta.
 
+import { resultadoSupresion } from '@/lib/socios/resultado-supresion';
 import { authHeader } from '@/lib/api-client';
 import { descargarBlob, nombreDeDescarga } from '@/lib/descargar-blob';
 import type { SolicitudDerechosVista } from '@/lib/socios/solicitudes-derechos';
@@ -57,14 +58,19 @@ Promise<{ solicitudes: SolicitudConSocia[]; excluirDePerfilado: boolean | null }
   }
 }
 
-export async function cerrarSolicitudDerechos(id: string, accion: 'resolver' | 'rechazar', nota?: string): Promise<Resultado> {
+export async function cerrarSolicitudDerechos(
+  id: string, accion: 'resolver' | 'rechazar', nota?: string, constancia?: boolean,
+): Promise<Resultado & { admiteConstancia?: boolean }> {
   try {
     const res = await fetch('/api/socios/solicitudes-derechos', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ id, accion, nota }),
+      body: JSON.stringify({ id, accion, nota, constancia }),
     });
-    if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se ha podido cerrar la solicitud.') };
+    if (!res.ok) {
+      const admite = ((await res.clone().json().catch(() => null)) as { admiteConstancia?: unknown } | null)?.admiteConstancia;
+      return { ok: false, error: await mensajeDe(res, 'No se ha podido cerrar la solicitud.'), admiteConstancia: admite === true };
+    }
     return { ok: true };
   } catch {
     return { ok: false, error: 'Error de conexión' };
@@ -72,7 +78,7 @@ export async function cerrarSolicitudDerechos(id: string, accion: 'resolver' | '
 }
 
 /** La supresión real es la ruta de siempre; esto solo la llama y lee su respuesta. */
-export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado> {
+export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado & { aviso?: string; porRevisar?: string[] }> {
   try {
     const res = await fetch('/api/socios/eliminar', {
       method: 'POST',
@@ -80,7 +86,12 @@ export async function ejecutarSupresionSocia(socioId: string): Promise<Resultado
       body: JSON.stringify({ socioId }),
     });
     if (!res.ok) return { ok: false, error: await mensajeDe(res, 'No se han podido eliminar sus datos.') };
-    return { ok: true };
+    // Un 200 puede venir a medias (`completa: false`): entonces no se da por hecha.
+    const cuerpo = await res.json().catch(() => null) as { pendientes?: { motivo?: unknown; ref?: unknown }[] } | null;
+    const { error, aviso } = resultadoSupresion(cuerpo);
+    if (error) return { ok: false, error };
+    const porRevisar = (cuerpo?.pendientes ?? []).map((p) => `${String(p.motivo ?? '')}${typeof p.ref === 'string' ? ` (${p.ref})` : ''}`);
+    return { ok: true, aviso, porRevisar };
   } catch {
     return { ok: false, error: 'Error de conexión' };
   }

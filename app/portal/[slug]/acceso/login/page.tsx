@@ -1,5 +1,6 @@
 'use client';
 
+import { destinoPropio } from '@/lib/student/destino-propio';
 import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { consultarAppDeEstudio } from '@/lib/app-nativa/consulta-app';
@@ -44,7 +45,7 @@ export default function LoginPage() {
   // convierte la pantalla de acceso en un redirector abierto.
   const destino = (() => {
     const n = params.get('next');
-    return n && n.startsWith(href() + '/') ? n : href();
+    return destinoPropio(n, href());
   })();
 
   return (

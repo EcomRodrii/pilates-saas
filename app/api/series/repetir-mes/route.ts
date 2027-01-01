@@ -6,7 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { repetirMesEncendido } from '@/lib/interruptor-por-estudio';
 import { hoyEnEstudio } from '@/lib/utils';
 import { esMes, mesSiguiente, ultimoDia } from '@/lib/series/repetir-mes';
-import { crearRepetir, MAX_FECHAS, MAX_SERIES, proponerRepetir, repetirDisponible } from '@/lib/series/repetir-mes-servidor';
+import { crearRepetir, MAX_FECHAS, MAX_SERIES, proponerRepetir } from '@/lib/series/repetir-mes-servidor';
 
 export const dynamic = 'force-dynamic';
 // Crear un mes entero son varias series, una transacción cada una.
@@ -21,7 +21,7 @@ export const maxDuration = 120;
 // (`/api/series/renovar`): `puedeGestionarCalendario`.
 //
 // Apagado mientras el interruptor `CALENDARIO_REPETIR_MES` no lo encienda para
-// el estudio Y la migración 20261012210100 no esté aplicada (la sonda lo mira).
+// el estudio.
 /** YYYY-MM-DD que existe: un 30 de febrero haría fallar la serie entera en la RPC. */
 const fechaReal = (f: unknown): f is string =>
   typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) && new Date(`${f}T12:00:00Z`).toISOString().slice(0, 10) === f;
@@ -40,8 +40,7 @@ async function puerta(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const p = await puerta(req);
   if ('error' in p) return p.error;
-  const disponible = repetirMesEncendido(p.sesion.studioId) && await repetirDisponible(p.admin, p.sesion.studioId);
-  return NextResponse.json({ disponible });
+  return NextResponse.json({ disponible: repetirMesEncendido(p.sesion.studioId) });
 }
 
 export async function POST(req: NextRequest) {

@@ -1490,6 +1490,8 @@ export interface Factura {
   reciboId: string;
   numeroCompleto: string;
   fechaEmision: string;
+  /** Solo si la operación es de un día anterior al de expedición. Manda en el IVA. */
+  fechaOperacion?: string | null;
   receptorNombre: string;
   receptorNIF: string | null;
   baseImponible: number;

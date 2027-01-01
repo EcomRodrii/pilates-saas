@@ -1,5 +1,6 @@
 import { Inngest } from 'inngest';
 import { encryptionMiddleware } from '@inngest/middleware-encryption';
+import { SanearErroresMiddleware } from './sanear-errores.ts';
 
 // Auditoría CTO: los dispatchers cron (fan-out por estudio) mandaban TODOS los
 // eventos en una sola llamada a step.sendEvent. Con pocos estudios no se nota,
@@ -16,9 +17,13 @@ export async function enviarFanOutEnLotes<T>(
   name: string,
   items: T[],
   aEvento: (item: T) => Record<string, unknown>,
+  // `items` suele salir de un step memorizado: lo que no deba salir hoy se quita aquí, DESPUÉS de cortar en lotes, para
+  // que un replay no mueva a nadie a un lote que ya se envió.
+  sigue: (item: T) => boolean = () => true,
 ): Promise<void> {
   for (let i = 0; i < items.length; i += TAMANO_LOTE_FAN_OUT) {
-    const lote = items.slice(i, i + TAMANO_LOTE_FAN_OUT);
+    const lote = items.slice(i, i + TAMANO_LOTE_FAN_OUT).filter(sigue);
+    if (!lote.length) continue;
     await step.sendEvent(`${idBase}-${i / TAMANO_LOTE_FAN_OUT}`, lote.map(item => ({ name, data: aEvento(item) })));
   }
 }
@@ -51,7 +56,11 @@ export function middlewareCifradoInngest(env: NodeJS.ProcessEnv = process.env) {
   ];
 }
 
-export const inngest = new Inngest({ id: 'pilates-saas', middleware: middlewareCifradoInngest() });
+// El saneado va siempre, con o sin clave: el cifrado no cubre los errores.
+export const inngest = new Inngest({
+  id: 'pilates-saas',
+  middleware: [SanearErroresMiddleware, ...middlewareCifradoInngest()],
+});
 
 // Nombres de eventos, centralizados para no escribir strings sueltos.
 export const EVENTS = {

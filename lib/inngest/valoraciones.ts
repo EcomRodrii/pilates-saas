@@ -3,15 +3,21 @@
 // estudio → un step.run por clase). Idempotente: `sesiones.valoracion_pedida_en`
 // se fija con compare-and-set ANTES de enviar, así una clase solo dispara una vez
 // aunque el barrido se solape o reintente.
+import { hoyEnEstudio } from '@/lib/utils';
+import { encolarTardios, retirado } from '@/lib/cola/producir';
+import * as Sentry from '@sentry/nextjs';
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
 import { marcarYPreparar, retomable } from '@/lib/valoraciones/flujo';
 import { ajustesConfirmados, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
-import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
+import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, situacionEnvioCorreo, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
-import { enviarCorreoValoracionAlumna } from '@/lib/valoraciones/enviar-correo-alumna';
+import { CONCILIAR, ENVIADO, enviarCorreoValoracionAlumna } from '@/lib/valoraciones/enviar-correo-alumna';
+import { marcarClasePedida } from '@/lib/valoraciones/marca-clase';
+import { sociasOpuestas } from '@/lib/valoraciones/oposicion';
+import { abrirEnvio, anotarEnvio, cerrarNoEnviada, leerEnvio, purgarEnviosDeSocias } from '@/lib/valoraciones/marcador-envio';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { emitirValorarClase } from '@/lib/notifications/emit';
@@ -19,7 +25,49 @@ import { limitesDeBarrido } from '@/lib/valoraciones/momento';
 import { sociasQueYaRecibenElAviso } from '@/lib/valoraciones/sin-correo';
 import { BUNDLE_MANAGER } from '@/lib/app-manager/reglas';
 import { EVENTOS } from '@/lib/notifications/eventos';
+import { reintentarPurgasConstancia } from '@/lib/socios/purga-constancia-supresion';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
+import { estaProtegido, estaRetenido, hayProtegidos, modoColaValoraciones, type Manejador, type Paso, ticks } from '@/lib/cola/cola';
+import { almacenSupabase } from '@/lib/cola/supabase';
+
+export const COLA_VALORACIONES_ESTUDIO = 'valoraciones-estudio';
+const CONCURRENCIA = 3;
+const REINTENTOS = 3;
+// Forma de lo que devuelve `pedir-…`. Sin ella, la clase la preparó el código anterior (sin clave de idempotencia).
+const VERSION_PEDIDA = 2;
+
+// Cola interna: encola un trabajo por estudio y devuelve cuántos «despierta» mandar
+// (tantos como puedan ir a la vez). Uno vivo por estudio: el repetido no se apila.
+export async function encolarValoraciones(admin: unknown, estudios: { id: string }[], nowISO: string): Promise<number> {
+  const almacen = almacenSupabase(admin);
+  for (const s of estudios) {
+    await almacen.encolar(COLA_VALORACIONES_ESTUDIO, s.id, { studioId: s.id, nowISO });
+  }
+  return Math.min(estudios.length, CONCURRENCIA);
+}
+
+export { ticks };
+
+// Mientras queden trabajos encolados tras apagar (`drenar`), se sigue despertando la cola.
+// No lanza: el camino de Inngest no puede caerse porque la cola no conteste.
+export async function ticksPendientes(admin: unknown): Promise<number> {
+  try {
+    return (await almacenSupabase(admin).proximoEnS()) === null ? 0 : CONCURRENCIA;
+  } catch (err) {
+    Sentry.captureException(err, { tags: { area: 'cola' } });
+    return 0;
+  }
+}
+
+// Purgas de constancia que quedaron sin confirmar en una supresión. Aparte: no frena las
+// valoraciones. Corre por los dos transportes.
+function reintentarPurgas(step: { run(id: string, fn: () => Promise<unknown>): Promise<unknown> }) {
+  return step.run('reintentar-purgas-supresion', async () => {
+    const admin = getSupabaseAdmin();
+    if (!admin) throw new Error('Service role no configurada');
+    return reintentarPurgasConstancia(admin);
+  });
+}
 
 // Dispatcher: cada 12 h, ahora solo RED DE SEGURIDAD. La petición normal sale unos
 // 20-30 min tras la clase por `/api/cron/valoraciones` (pg_cron cada 10 min, migración
@@ -30,6 +78,48 @@ import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-p
 export const valoracionesDispatcher = inngest.createFunction(
   { id: 'valoraciones-dispatcher', triggers: [{ cron: '15 */12 * * *' }] },
   async ({ step }) => {
+    const modo = modoColaValoraciones();
+    if (modo === 'on') {
+      // La lista de estudios no sale del paso: solo el número.
+      const r = await step.run('encolar-estudios', async () => {
+        const nowISO = new Date().toISOString();
+        const admin = getSupabaseAdmin();
+        if (!admin) throw new Error('Service role no configurada');
+        try {
+          const studios = await estudiosConValoracionesPendientes(admin, nowISO);
+          await encolarValoraciones(admin, studios, nowISO);
+          return { nowISO, estudios: studios.length };
+        } catch (err) {
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          throw new Error('cola_no_disponible');
+        }
+      });
+      // Siempre: es la red de seguridad de reintentos cuya cadena se hubiera perdido.
+      await step.sendEvent('despertar-cola', ticks(CONCURRENCIA));
+      const purgas = await reintentarPurgas(step);
+      return { estudios: r.estudios, ejecutadoEn: r.nowISO, purgas };
+    }
+    if (modo === 'drenar' || hayProtegidos()) {
+      // Los protegidos, a la cola aunque el modo esté apagado; los retenidos no acumulan días atrasados.
+      await step.run('encolar-protegidos', async () => {
+        try {
+          const nowISO = new Date().toISOString();
+          const admin = getSupabaseAdmin();
+          if (!admin) throw new Error('Service role no configurada');
+          const dia = hoyEnEstudio(new Date(nowISO));
+          const suyos = (await estudiosConValoracionesPendientes(admin, nowISO))
+            .filter(s => estaProtegido(s.id, dia) && !estaRetenido(s.id));
+          await encolarValoraciones(admin, suyos, nowISO);
+          return suyos.length;
+        } catch (err) {
+          // Que no deje sin reparto a los demás: lo recoge la pasada siguiente.
+          Sentry.captureException(err, { tags: { area: 'cola' } });
+          return 0;
+        }
+      });
+      const n = await step.run('cola-pendiente', async () => ticksPendientes(getSupabaseAdmin()));
+      if (n > 0) await step.sendEvent('despertar-cola', ticks(n));
+    }
     // La hora va dentro del step de la lista (un step menos por tic). Id nuevo a
     // propósito: devuelve otra forma, y con el id viejo una ejecución a medias
     // durante un despliegue recuperaría el array guardado y el fan-out fallaría.
@@ -37,11 +127,16 @@ export const valoracionesDispatcher = inngest.createFunction(
       const nowISO = new Date().toISOString();
       const admin = getSupabaseAdmin();
       if (!admin) throw new Error('Service role no configurada');
-      return { nowISO, studios: await estudiosConValoracionesPendientes(admin, nowISO) };
+      const dia = hoyEnEstudio(new Date(nowISO));
+      return { nowISO, studios: (await estudiosConValoracionesPendientes(admin, nowISO)).filter(s => !estaProtegido(s.id, dia)) };
     });
 
-    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }));
-    return { estudios: studios.length, ejecutadoEn: nowISO };
+    const hoy = hoyEnEstudio(new Date());
+    await enviarFanOutEnLotes(step, 'fan-out-valoraciones', EVENTS.VALORACIONES_ESTUDIO, studios, (s: { id: string }) => ({ studioId: s.id, nowISO }), s => !estaProtegido(s.id, hoy));
+    const tardios = studios.filter(s => estaProtegido(s.id, hoy) && !estaRetenido(s.id));
+    if (tardios.length) await encolarTardios(step, () => encolarValoraciones(getSupabaseAdmin(), tardios, new Date().toISOString()));
+    const purgas = await reintentarPurgas(step);
+    return { estudios: studios.length, ejecutadoEn: nowISO, purgas };
   },
 );
 
@@ -51,11 +146,30 @@ export const procesarValoracionesEstudio = inngest.createFunction(
   {
     id: 'valoraciones-estudio',
     triggers: [{ event: EVENTS.VALORACIONES_ESTUDIO }],
-    concurrency: { limit: 3 },
-    retries: 3,
+    concurrency: { limit: CONCURRENCIA },
+    retries: REINTENTOS,
   },
-  async ({ event, step }) => {
+  async (ctx) => {
+    const { event, step } = ctx;
     const { studioId, nowISO } = event.data as { studioId: string; nowISO: string };
+    if (retirado(ctx, studioId)) return { retirado: 1 };
+    return valorarClasesDeEstudio(step as unknown as Paso, studioId, nowISO);
+  },
+);
+
+export const manejadorValoraciones: Manejador = {
+  concurrencia: CONCURRENCIA,
+  intentos: REINTENTOS + 1,
+  // Parada más de un día (retenida): pediría valoraciones atrasadas; el barrido actual crea la suya.
+  ejecutar: async (carga, paso) => {
+    const { studioId, nowISO } = carga as { studioId: string; nowISO: string };
+    if (Date.now() - Date.parse(nowISO) > 24 * 3_600_000) return { caducada: 1 };
+    return valorarClasesDeEstudio(paso, studioId, nowISO);
+  },
+};
+
+// El flujo, igual para los dos transportes: solo cambia quién guarda cada paso.
+async function valorarClasesDeEstudio(step: Paso, studioId: string, nowISO: string) {
     // Las clases que ya toca pedir: terminadas hace más de 20 min y menos de 48 h.
     const { desdeISO, hastaISO } = limitesDeBarrido(Date.parse(nowISO));
 
@@ -97,7 +211,10 @@ export const procesarValoracionesEstudio = inngest.createFunction(
       return sesiones.filter(s => conAsistencia.has(s.id as string));
     });
 
-    let clasesPedidas = 0, emailsEnviados = 0;
+    let clasesPedidas = 0, emailsEnviados = 0, porConciliar = 0;
+  // De una ejecución empezada con la versión anterior solo PUDO intentarse el primer envío que no está guardado (van en
+  // serie): ese se concilia y los siguientes salen con normalidad. El `2` guardado lo recuerda al reanudar.
+  let dudaResuelta = false;
 
     for (const c of clases as { id: string; inicio: string; tipo_clase_id: string | null; instructor_id: string }[]) {
       // I-2 (auditoría 2026-07-29): antes, marcar la clase como "pedida" y
@@ -147,27 +264,22 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         // así un fallo transitorio no deja la clase «pedida» sin que nadie haya recibido nada.
         const resultado = await marcarYPreparar({
           leer: () => hayEsquemaSolicitudes(admin),
-          marcar: async () => {
-            const { data: marcada, error } = await admin
-              .from('sesiones')
-              .update({ valoracion_pedida_en: nowISO })
-              .eq('id', c.id).eq('studio_id', studioId).is('valoracion_pedida_en', null)
-              .select('id');
-            if (error) throw new Error(error.message);
-            return !!marcada && marcada.length > 0;
-          },
+          marcar: () => marcarClasePedida(admin, { studioId, sesionId: c.id, tanda: nowISO }),
           liberar: async () => {
             await admin.from('sesiones').update({ valoracion_pedida_en: null })
               .eq('id', c.id).eq('studio_id', studioId).eq('valoracion_pedida_en', nowISO);
           },
           preparar: async (conEsquema) => {
+            // Con la clase ya marcada: si todas se oponen, no se vuelve a mirar cada 10 minutos.
+            const opuestas = await sociasOpuestas(admin, studioId, asistentes.map(a => a.socio_id));
+            const aQuienes = asistentes.filter(a => !opuestas.has(a.socio_id));
             // Una sola vez cada combinación (tipo de clase + profesional) por cliente. GANADOR de la distribución: quien
             // CREA la petición. Aquí solo reciben aviso y correo quienes la crea ESTE barrido (canal CORREO). Si la app ya
             // la creó (canal APP, la clienta abrió la app tras la clase) la distribuye la app y no se le escribe; si ya
             // está valorada o descartada, tampoco.
             // Migración sin aplicar: como antes (a todas las asistentes, sin reclamar combinación).
-            const lista: (typeof asistentes[number] & { solicitudId: string })[] = conEsquema ? [] : asistentes.map((a) => ({ ...a, solicitudId: '' }));
-            for (const a of conEsquema ? asistentes : []) {
+            const lista: (typeof asistentes[number] & { solicitudId: string })[] = conEsquema ? [] : aQuienes.map((a) => ({ ...a, solicitudId: '' }));
+            for (const a of conEsquema ? aQuienes : []) {
               const combinacion = { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id };
               const r = await reclamarPeticion(admin, { ...combinacion, sesionId: c.id, estadoReserva: 'ASISTIDA', canal: 'CORREO' });
               if (r.ganada) { lista.push({ ...a, solicitudId: r.solicitud.id }); continue; }
@@ -190,6 +302,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
             // Inngest (EE. UU.) guarda lo que devuelve el paso: solo ids y booleanos. Nombre, email y cuenta de la
             // alumna y el nombre de la instructora se releen dentro de los pasos que los usan.
             return {
+              v: VERSION_PEDIDA,
               pedida: true,
               lista: lista.map(a => ({ socio_id: a.socio_id, reserva_id: a.reserva_id, conCuenta: a.conCuenta, tieneEmail: !!a.email, solicitudId: a.solicitudId })),
               ajustes,
@@ -215,6 +328,12 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         // coste en Inngest sin dar reintentos. Solo a quien tiene cuenta
         // reclamada: sin `auth_user_id` no hay bandeja ni push que ver.
         const inapp = await step.run(`valorar-inapp-${c.id}`, async () => {
+          const adminOp = getSupabaseAdmin();
+          if (!adminOp) throw new Error('Service role no configurada');
+          // `pedida.lista` puede venir guardada de hace rato: la oposición se vuelve a mirar antes de avisar.
+          const opuestas = await sociasOpuestas(adminOp, studioId, pedida.lista.map(a => a.socio_id));
+          const lista = pedida.lista.filter(a => !opuestas.has(a.socio_id));
+          if (lista.length === 0) return { creadas: 0, conAviso: [] as string[] };
           const admin = getSupabaseAdmin();
           if (!admin) return { creadas: 0, conAviso: [] as string[] };
           // El estudio no pide valoraciones dentro de la app: ni bandeja ni push (y entonces el correo sale a todas).
@@ -223,12 +342,12 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           // Nombre de la instructora y cuenta de cada alumna: se leen aquí dentro, no viajan en el resultado del paso anterior.
           const { data: instr } = await admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle();
           const instructorNombre = (instr?.nombre as string | null) ?? '';
-          const idsConCuenta = pedida.lista.filter(a => a.conCuenta).map(a => a.socio_id);
+          const idsConCuenta = lista.filter(a => a.conCuenta).map(a => a.socio_id);
           const { data: cuentas } = idsConCuenta.length
             ? await admin.from('socios').select('id, auth_user_id').eq('studio_id', studioId).in('id', idsConCuenta)
             : { data: [] as { id: string; auth_user_id: string | null }[] };
           const authDe = new Map((cuentas ?? []).map(f => [f.id as string, (f.auth_user_id as string | null) ?? null]));
-          for (const a of pedida.lista) {
+          for (const a of lista) {
             if (!a.conCuenta) continue;
             // Revalida: si ya la valoró o la descartó desde que se creó la petición, no se le avisa.
             const vigente = !a.solicitudId ? null : await solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id });
@@ -237,7 +356,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           }
           // A quien le va a llegar al móvil no se le manda además el correo (cuota de correo).
           // Si algo no se puede leer, la lista queda vacía y el correo sale como siempre.
-          const userIds = pedida.lista.map(a => authDe.get(a.socio_id) ?? null).filter((id): id is string => !!id);
+          const userIds = lista.map(a => authDe.get(a.socio_id) ?? null).filter((id): id is string => !!id);
           if (userIds.length === 0) return { creadas, conAviso: [] as string[] };
           const [subs, prefs, estudio] = await Promise.all([
             // Tentare Manager no cuenta: por ella no sale lo que alguien recibe como clienta (`suscripcionesDelAviso`).
@@ -249,7 +368,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           return {
             creadas,
             conAviso: sociasQueYaRecibenElAviso({
-              destinatarias: pedida.lista.map(a => ({ socio_id: a.socio_id, authUserId: authDe.get(a.socio_id) ?? null })),
+              destinatarias: lista.map(a => ({ socio_id: a.socio_id, authUserId: authDe.get(a.socio_id) ?? null })),
               conDispositivo: (subs.data ?? []).map(f => f.user_id as string),
               preferencias: (prefs.data ?? []) as { user_id: string; push: boolean; push_eventos: unknown }[],
               apagadosPorElEstudio: (estudio.data?.avisos_push_apagados as string[] | null) ?? [],
@@ -273,14 +392,26 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           // `?? !!email`: una ejecución a medias puede traer el resultado antiguo del paso (con `email` y sin `tieneEmail`).
           const conEmail = a.tieneEmail ?? !!(a as { email?: string | null }).email;
           if (!pedirEmail || !conEmail || conAviso.has(a.socio_id)) continue;
+          const dudoso = (pedida as { v?: number }).v !== VERSION_PEDIDA && !dudaResuelta;
           const enviado = await step.run(`valorar-${c.id}-${a.socio_id}`, async () => {
             const admin = getSupabaseAdmin();
             if (!admin) throw new Error('Service role no configurada');
-            return enviarCorreoValoracionAlumna(admin, { studioId, clase: c, alumna: a, datos }, {
-              solicitudDeCombinacion, reclamarEnvioCorreo, liberarEnvioCorreo, enviar: enviarEmailPedirValoracion,
+            const r = await enviarCorreoValoracionAlumna(admin, { studioId, clase: c, alumna: a, datos, tanda: nowISO, dudoso }, {
+              solicitudDeCombinacion, reclamarEnvioCorreo, situacionEnvioCorreo, liberarEnvioCorreo, sociasOpuestas,
+              leerEnvio, anotarEnvio, abrirEnvio, cerrarNoEnviada, purgarEnvios: purgarEnviosDeSocias,
+              enviar: enviarEmailPedirValoracion,
             });
+            // Aviso de cortesía: la constancia ya está en la base y no depende de que esto llegue.
+            if (r === CONCILIAR) {
+              try {
+                Sentry.captureMessage('Valoración: correo por conciliar', { level: 'error', tags: { area: 'valoraciones', tipo: 'correo-por-conciliar' }, extra: { studioId, sesionId: c.id } });
+              } catch { /* la lista está en webhook_events */ }
+            }
+            return r;
           });
-          if (enviado) enviados++;
+          // `true` = resultado guardado por la versión anterior.
+          if (enviado === ENVIADO || (enviado as unknown) === true) enviados++;
+          if (enviado === CONCILIAR) { porConciliar++; dudaResuelta = true; }
         }
       }
       const res = { pedida: pedida.pedida, enviados };
@@ -288,6 +419,5 @@ export const procesarValoracionesEstudio = inngest.createFunction(
       emailsEnviados += res.enviados;
     }
 
-    return { studioId, clases: clases.length, clasesPedidas, emailsEnviados };
-  },
-);
+    return { studioId, clases: clases.length, clasesPedidas, emailsEnviados, porConciliar };
+}

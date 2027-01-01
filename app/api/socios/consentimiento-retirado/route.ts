@@ -1,3 +1,4 @@
+import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -22,9 +23,11 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await admin
     .from('consentimientos_marketing_eventos')
-    .select('en, accion, origen')
+    .select('id, en, accion, origen')
     .eq('studio_id', sesion.studioId).eq('socio_id', socioId)
     .order('en', { ascending: false }).limit(20);
   if (error) return NextResponse.json({ error: 'No se pudo leer' }, { status: 500 });
-  return NextResponse.json({ retiro: retiroVigente((data ?? []) as EventoConsentimiento[]) });
+  const visibles = await filtrarConservacion(admin, sesion.studioId, 'consentimientos_marketing_eventos',
+    (data ?? []) as (EventoConsentimiento & { id: string })[], sesion.rol);
+  return NextResponse.json({ retiro: retiroVigente(visibles) });
 }

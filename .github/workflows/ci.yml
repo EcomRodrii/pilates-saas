@@ -111,8 +111,11 @@ jobs:
             exit 1
           fi
 
+      # Con `npm run typecheck` (8 GB de heap), no con `npx tsc`: una revisión completa ocupa unos 4,1 GiB y el límite por
+      # defecto de Node ronda los 4. La caché lo tapa hasta que cambia un fichero muy importado, como `lib/db-types.ts`.
+      # `--extendedDiagnostics` deja escrita la memoria usada («Memory used»), para ver venir el siguiente límite.
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck -- --extendedDiagnostics
 
   calidad-lint:
     name: Lint (ESLint)
@@ -209,7 +212,7 @@ jobs:
     name: RLS — base de datos real
     needs: [calidad-tipos, calidad-lint, calidad-test]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -361,6 +364,11 @@ jobs:
 
       - name: Tests de RLS contra la base de datos real
         run: node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types "supabase/tests/**/*.test.ts"
+
+      # Aparte y después: instala en `public` el SQL propuesto de la cola, y las pruebas de arriba que
+      # revisan el esquema entero no deben verlo a medias.
+      - name: Prueba integrada de la cola (sola)
+        run: node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types "supabase/tests-aislados/*.test.ts"
 
   build:
     name: Build de producción
@@ -737,6 +745,104 @@ jobs:
           name: capturas-apariencia
           path: capturas-apariencia/
           retention-days: 7
+          if-no-files-found: warn
+
+  # ---------------------------------------------------------------------------
+  # Mix 4 en un navegador real contra app montada y Supabase local real. Focal y
+  # NO obligatorio (no está en `needs` de `test`): solo corre en el PR que lo trae
+  # o en uno con la etiqueta `mix4-base-real`. Reutiliza el artefacto de `build`.
+  # Datos inventados, sin Stripe. En `claude/bonos-combinados-en-todos` no se repite ese
+  # recorrido: se hace el de comprar → reservar → cancelar, con cobros simulados.
+  # ---------------------------------------------------------------------------
+  mix4-base-real:
+    name: Mix 4 — navegador y base reales
+    if: >-
+      github.event_name == 'pull_request' &&
+      (github.head_ref == 'claude/mix4-base-real' || github.head_ref == 'claude/bonos-combinados-en-todos' || contains(github.event.pull_request.labels.*.name, 'mix4-base-real'))
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reservar los puertos del Supabase local
+        run: scripts/ci/reservar-puertos.sh 54320-54329
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Restaurar node_modules
+        id: cache-nm
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependencias
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.114.0
+
+      - name: Preparar las migraciones para partir de cero
+        run: bash scripts/ci/mix4-base-real/preparar-migraciones.sh
+
+      - name: Arrancar Supabase local con todas las migraciones
+        run: |
+          supabase start
+          supabase db reset --no-seed
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_LOCAL_URL=$API_URL"
+            echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Bajar la app ya montada
+        uses: actions/download-artifact@v4
+        with:
+          name: next-build
+
+      - name: Apuntar la app al Supabase local
+        run: |
+          tar -xf build.tar
+          NEXT_PUBLIC_SUPABASE_URL_RELLENO="$NEXT_PUBLIC_SUPABASE_URL" \
+          NEXT_PUBLIC_SUPABASE_ANON_KEY_RELLENO="$NEXT_PUBLIC_SUPABASE_ANON_KEY" \
+          node scripts/ci/mix4-base-real/preparar-app.mjs
+
+      - name: Recorrido de Mix 4
+        if: github.head_ref != 'claude/bonos-combinados-en-todos'
+        run: |
+          export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_LOCAL_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_LOCAL_ANON_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_LOCAL_SERVICE_ROLE_KEY"
+          # Cadena inventada, no es una clave: la compra con venta cerrada se rechaza antes de hablar con Stripe.
+          export STRIPE_SECRET_KEY=sk_test_ficticia_sin_red
+          # Con base de datos de verdad, el servidor no puede sembrar estudios de mentira.
+          unset E2E_TEST
+          mkdir -p mix4-evidencia
+          npm run start > mix4-evidencia/servidor.log 2>&1 &
+          for _ in $(seq 60); do curl -s -o /dev/null "$NEXT_PUBLIC_APP_URL" && break; sleep 1; done
+          set -o pipefail
+          node scripts/ci/mix4-base-real/prueba.mjs 2>&1 | tee mix4-evidencia/resultado.txt
+
+      - name: Recorrido de compra, reserva y cancelación (motor de iPhone, cobros simulados)
+        if: github.head_ref == 'claude/bonos-combinados-en-todos'
+        run: |
+          npx playwright install --with-deps webkit
+          scripts/ci/mix4-compra/lanzar.sh
+
+      - name: Guardar la evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mix4-evidencia
+          path: mix4-evidencia
+          retention-days: 14
           if-no-files-found: warn
 
   test:

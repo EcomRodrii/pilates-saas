@@ -48,6 +48,7 @@ import { barrerPagosDeClase, borrarIntencionesViejas } from '../billing/barrido-
 import { abrirPagoDeClaseDeSesion, cerrarPagoDeClaseSinReserva, reservarClaseSiElCobroSigue } from '../billing/pago-de-clase-sesion.ts';
 import { selloDelCobro } from '../billing/sello-del-cobro.ts';
 import { guardarMetodoDeCompra } from '../billing/guardar-metodo-de-compra.ts';
+import { socioIdVerificadoDeSesion } from '../billing/identidad-compra.ts';
 import { pendientesDeEntregar, pendientesDeEntregarPI, queEntregarPI, type SesionCobrada, type CobroPI, type Pendiente } from '../billing/conciliar-sesiones.ts';
 import { liberarCupoMatriculaUnaVez } from '../billing/matricula-online.ts';
 import {
@@ -725,10 +726,10 @@ export async function vigilarCadenaVerifactu(admin: SupabaseClient): Promise<num
 // mismo criterio que `detectarPendientes` en este mismo fichero, que ya
 // compara sets en TS en vez de forzar un JOIN por PostgREST.
 export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): Promise<number> {
-  const { data: cobrados } = await fetchAllRows<{ id: string; studio_id: string; fecha_cobro: string | null; metodo_cobro: string | null; factura_pendiente_sellar: boolean | null; cobrado_en: string | null }>(
+  const { data: cobrados } = await fetchAllRows<{ id: string; studio_id: string; fecha_cobro: string | null; metodo_cobro: string | null; factura_pendiente_sellar: boolean | null; cobrado_en: string | null; conciliado_en: string | null; conciliado_por: string | null }>(
     '(global)', 'recibos',
     (from, to) => admin
-      .from('recibos').select('id, studio_id, fecha_cobro, metodo_cobro, factura_pendiente_sellar, cobrado_en').eq('estado', 'COBRADO').order('id').range(from, to),
+      .from('recibos').select('id, studio_id, fecha_cobro, metodo_cobro, factura_pendiente_sellar, cobrado_en, conciliado_en, conciliado_por').eq('estado', 'COBRADO').order('id').range(from, to),
   );
   const { data: facturadas } = await fetchAllRows<{ recibo_id: string | null }>(
     '(global)', 'facturas',
@@ -749,7 +750,7 @@ export async function vigilarRecibosCobradosSinFactura(admin: SupabaseClient): P
 
   const filas = cobrados
     .filter(r => emiten.has(r.studio_id))
-    .map(r => ({ id: r.id, studioId: r.studio_id, fechaCobro: r.fecha_cobro, metodoCobro: r.metodo_cobro, facturaPendienteSellar: r.factura_pendiente_sellar, cobradoEn: r.cobrado_en }))
+    .map(r => ({ id: r.id, studioId: r.studio_id, fechaCobro: r.fecha_cobro, metodoCobro: r.metodo_cobro, facturaPendienteSellar: r.factura_pendiente_sellar, cobradoEn: r.cobrado_en, registradoEn: r.conciliado_por === 'manual' ? r.conciliado_en : null }))
     .filter(cobradoConFacturaSiempre);
   // Dos preguntas distintas, dos cifras (C-3, 60ª pasada). Antes esta
   // vigilancia filtraba por `emiteFacturaAutomatica` y por eso NUNCA podía
@@ -984,18 +985,13 @@ async function entregar(
     // la socia sin tarjeta guardada: la siguiente renovación automática nunca
     // vuelve a cobrar sola (lib/inngest/renovaciones.ts exige un método no
     // nulo para entrar al dunning).
-    // ⚠️ PAY-3 (auditoría 2026-09-16), CORRECCIÓN de la nota anterior:
-    // `sesion.metadata.socioId` NO viene "ya de confianza" para una sesión de
-    // recibo — sale de `recibo.socio_id` sin JWT (pagar por enlace nunca exige
-    // sesión), y guardarlo sin más deja la tarjeta de CUALQUIERA que conozca
-    // el reciboId como método de la titular. Mismo guard que ahora usa Modo A
-    // en el webhook: solo demostrada con la marca explícita del checkout.
-    const pagadorVerificado = sesion?.metadata?.pagadorVerificado === '1';
+    // ⚠️ PAY-3 (auditoría 2026-09-16): `metadata.socioId` de una sesión de recibo
+    // sale de `recibo.socio_id` sin JWT. Misma prueba de identidad que el webhook.
     if (sesion?.metadata?.socioId && typeof sesion.customer === 'string') {
       const resMetodo = await guardarMetodoDeCompra(admin, stripe, {
         studioId: p.studioId, socioId: sesion.metadata.socioId, customerId: sesion.customer,
-        stripeAccount: cuenta, paymentIntentId: piId, exigirIdentidadDemostrada: true,
-        socioIdVerificado: pagadorVerificado ? sesion.metadata.socioId : null,
+        stripeAccount: cuenta, paymentIntentId: piId,
+        socioIdVerificado: socioIdVerificadoDeSesion(sesion.metadata), clienteDeEstaCompra: true,
       });
       if (!resMetodo.ok) {
         Sentry.captureMessage('[conciliador] cobrado pero no se pudo guardar el método de pago', {
@@ -1120,21 +1116,17 @@ async function entregar(
   });
 
   // Auditoría 26ª pasada, P-2: mismo gemelo que faltaba, esta vez del guardado
-  // de tarjeta. Modo B (`pi`) exige el guard de identidad — la misma invitada
-  // por email que ya protege el webhook del checkout embebido; Modo A
-  // (`sesion`) no, porque su socioId ya viene verificado desde la creación.
+  // de tarjeta. Las dos vías con la MISMA identidad que el webhook: rescatar una
+  // compra no puede vincular una tarjeta que el camino normal no vincularía.
   const customerId = pi ? pi.customer : sesion?.customer;
   if (typeof customerId === 'string') {
-    const resMetodo = pi
-      ? await guardarMetodoDeCompra(admin, stripe, {
-          studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
-          paymentIntent: pi, exigirIdentidadDemostrada: true,
-          socioIdVerificado: pi.metadata?.socioId, fichaCreada: entrega.fichaCreada,
-        })
-      : await guardarMetodoDeCompra(admin, stripe, {
-          studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
-          paymentIntentId: datos.paymentIntentId, exigirIdentidadDemostrada: false,
-        });
+    const resMetodo = await guardarMetodoDeCompra(admin, stripe, {
+      studioId: p.studioId, socioId: entrega.socioId, customerId, stripeAccount: cuenta,
+      ...(pi
+        ? { paymentIntent: pi, socioIdVerificado: pi.metadata?.socioId, clienteDeEstaCompra: !pi.metadata?.socioId }
+        : { paymentIntentId: datos.paymentIntentId, socioIdVerificado: socioIdVerificadoDeSesion(sesion?.metadata), clienteDeEstaCompra: true }),
+      fichaCreada: entrega.fichaCreada,
+    });
     if (!resMetodo.ok) {
       Sentry.captureMessage('[conciliador] entregado pero no se pudo guardar el método de pago', {
         level: 'error', tags: { area: 'cobros', tipo: 'conciliado-sin-metodo' },
@@ -1236,6 +1228,15 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
+      // Lo que devuelve el paso lo guarda Inngest: de las entregas pendientes solo salen números. Los ids de recibo
+      // y el error de la base van a Sentry, arriba.
+      const resumenEntregas = entregasPendientes && {
+        ...entregasPendientes,
+        atascadas: entregasPendientes.atascadas.length,
+        fallidas: entregasPendientes.fallidas.length,
+        errorLectura: Boolean(entregasPendientes.errorLectura),
+      };
+
       // Solo estudios que pueden cobrar. Hoy son un puñado; si algún día son
       // cientos, esto pasa a fan-out — pero no antes, que es cuando duele la
       // cuota de Inngest sin motivo.
@@ -1270,7 +1271,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         Sentry.captureException(e instanceof Error ? e : new Error('barrerPacksSinAcreditar'), { level: 'error', tags: { area: 'cobros', tipo: 'ia-pack-conciliado' } });
       }
 
-      if (!studios.length) return { entregados: 0, sumup, packs, entregasPendientes };
+      if (!studios.length) return { entregados: 0, sumup, packs, entregasPendientes: resumenEntregas };
 
       let entregados = 0;
       for (const s of studios) {
@@ -1296,7 +1297,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
-      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs, entregasPendientes };
+      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs, entregasPendientes: resumenEntregas };
     });
   },
 );

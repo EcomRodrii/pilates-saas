@@ -73,10 +73,8 @@ export type CierreValidado =
   | { ok: false; status: 400 | 409; error: string };
 
 /**
- * Decide si una solicitud se puede cerrar así. Espejo en TS de la policy
- * `solicitudes_derechos_resolver` y de los CHECK de la tabla: la ruta escribe
- * con service-role, que se salta la RLS, así que la regla tiene que valer
- * también aquí.
+ * Decide si una solicitud se puede cerrar así. Se cierra solo por el servidor
+ * (service-role), así que la regla vive aquí, junto a los CHECK de la tabla.
  *
  * - Solo se cierra una PENDIENTE (una resuelta o rechazada no se reabre).
  * - Rechazar exige nota (p. ej. «hay facturas que la ley obliga a conservar»).

@@ -5,17 +5,17 @@
 // (Marcos, 30-dic-2026): lo demás del Inicio del ordenador está en su sección. Las deudas y las ventas, en Cobros; las gráficas,
 // en Informes; lo último, en los avisos. No calcula ni decide nada nuevo: recibe lo mismo que `ResumenNuevo`.
 
+import { TirarParaActualizar } from '@/components/movil/tirar';
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Bell, Check, ChevronDown, CircleHelp, ExternalLink, Eye, EyeOff, Headset, LayoutGrid, LogOut, Moon, Palette, Settings, SlidersHorizontal, Sun, UserRound,
+  Bell, Check, ChevronDown, CircleHelp, Eye, EyeOff, Headset, LayoutGrid, LogOut, Settings, UserRound,
 } from 'lucide-react';
 import { Cifra, Cifras, Hoja, HojaAcciones } from '@/components/movil/piezas';
 import { useAuth } from '@/lib/auth-context';
 import { useCore } from '@/lib/core-context';
 import { usePermisos } from '@/lib/permisos';
-import { usePanelTheme } from '@/lib/panel-theme';
 import { cambiarCifrasOcultas, useCifrasOcultas } from '@/lib/cifras-ocultas';
 import { fetchMisEstudios, type SedeSeleccionable } from '@/lib/supabase-data';
 import { irASede } from '@/components/layout/sede-activa';
@@ -27,7 +27,6 @@ import { CompositorInicio } from '@/components/asistente/compositor-inicio';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
 import type { Ocupacion } from '@/lib/inicio/cifras';
 import type { ResumenNuevoProps } from '@/components/dashboard/resumen-nuevo';
-import { rutaApp } from '@/lib/enlaces-estudio';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { SOPORTE_WHATSAPP } from '@/lib/soporte';
 import { ETIQUETA_ROL } from '@/lib/permisos-reglas';
@@ -47,6 +46,7 @@ export function InicioMovil(p: InicioMovilProps) {
   const router = useRouter();
   const abre = (href: string) => (puedeIr(href.split('?')[0]) ? () => router.push(href) : undefined);
   const [nombre] = p.titulo.split('.');
+  const negocio = verFinanzas && puedeIr('/informes');
 
   return (
     <div className="mv mv-portada" data-tour="resumen-vista" data-testid="resumen-nuevo">
@@ -55,8 +55,8 @@ export function InicioMovil(p: InicioMovilProps) {
         <Cifra que="Clases" cuanto={p.ocupacionHoy.clases} alPulsar={abre('/calendario')} />
         <Cifra que="Reservas" cuanto={p.ocupacionHoy.ocupadas} alPulsar={abre('/calendario')} />
         <Cifra que="Ocupación hoy" cuanto={porciento(p.ocupacionHoy)} alPulsar={abre('/calendario')} />
-        {verFinanzas && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
-        {verFinanzas && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
+        {negocio && <Cifra que="Cobrado hoy" cuanto={<CifraPrivada inline>{formatoEuros(p.cobradoHoy)}</CifraPrivada>} alPulsar={abre('/cobros?tab=cobrado')} />}
+        {negocio && <Cifra que="Este mes" cuanto={<CifraPrivada inline>{formatoEuros(p.ingresosMes)}</CifraPrivada>} alPulsar={abre('/informes')} />}
         {verFinanzas && <Cifra que="Recibos sin cobrar" cuanto={p.pendientesTotal} alPulsar={abre('/cobros?tab=pendientes')} />}
         <Cifra que="Ocupación semana" cuanto={porciento(p.ocupacionSemana)} alPulsar={abre('/calendario')} />
         {p.sociasActivas !== null && <Cifra que="Clientes activos" cuanto={p.sociasActivas} alPulsar={abre('/clientas')} />}
@@ -93,10 +93,9 @@ function Cima() {
   const { user, signOut } = useAuth();
   const { studio, instructores } = useCore();
   const { rol } = usePermisos();
-  const { dark, setDark } = usePanelTheme();
   const ocultas = useCifrasOcultas();
   const router = useRouter();
-  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | null>(null);
+  const [hoja, setHoja] = useState<'cuenta' | 'sede' | 'salir' | 'ayuda' | null>(null);
   const [sedes, setSedes] = useState<SedeSeleccionable[]>([]);
   const [cambiando, setCambiando] = useState(false);
   const [sinLeer, setSinLeer] = useState(0);
@@ -113,7 +112,14 @@ function Cima() {
   const yo = instructores.find((i) => i.authUserId === user?.id);
   const nombre = yo?.nombre ?? (user?.user_metadata?.nombre as string | undefined) ?? '';
   const estudio = studio?.nombre?.trim() || 'Mi estudio';
-  const titular = <><i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i><span>{estudio}</span></>;
+  // Su logo; sin él, la inicial.
+  const titular = <>
+    {studio?.logoUrl
+      // eslint-disable-next-line @next/next/no-img-element
+      ? <img src={studio.logoUrl} alt="" />
+      : <i aria-hidden>{estudio.slice(0, 1).toUpperCase()}</i>}
+    <span>{estudio}</span>
+  </>;
   const elegir = (s: SedeSeleccionable) => {
     cerrar();
     if (!user || s.id === studio?.id || cambiando) return;
@@ -132,6 +138,7 @@ function Cima() {
           : <p className="mv-cima-estudio">{titular}</p>}
         <Link href="/notificaciones" className="mv-cima-boton" aria-label={sinLeer ? `Avisos, ${sinLeer} sin leer` : 'Avisos'} data-n={sinLeer > 0 ? Math.min(sinLeer, 99) : undefined}><Bell size={24} strokeWidth={2} aria-hidden /></Link>
       </header>
+      <TirarParaActualizar />
       <HojaAcciones
         abierta={hoja === 'cuenta'}
         titulo={nombre || estudio}
@@ -140,19 +147,17 @@ function Cima() {
         acciones={[
           { texto: 'Mi perfil', icono: UserRound, href: '/mi-perfil' },
           { texto: ocultas ? 'Mostrar cifras' : 'Ocultar cifras', icono: ocultas ? Eye : EyeOff, alElegir: () => cambiarCifrasOcultas(!ocultas) },
-          { texto: dark ? 'Modo claro' : 'Modo oscuro', icono: dark ? Sun : Moon, alElegir: () => setDark(!dark) },
-          ...(studio?.slug ? [{ texto: 'Ver tu app', icono: ExternalLink, href: rutaApp(studio.slug), externo: true }] : []),
-          ...(rol === 'PROPIETARIO' ? [
-            { texto: 'Apariencia de tu app', icono: Palette, href: '/configuracion/apariencia' },
-            { texto: 'Personalizar tu panel', icono: SlidersHorizontal, href: '/configuracion?tab=panel' },
-          ] : []),
           { texto: 'Configuración', icono: Settings, href: '/configuracion' },
           { texto: 'Módulos', icono: LayoutGrid, href: '/explorar-funciones' },
-          { texto: 'Centro de ayuda', icono: CircleHelp, href: '/ayuda', externo: true },
-          ...(soporte ? [{ texto: 'Hablar con una persona', icono: Headset, href: soporte, externo: true }] : []),
+          { texto: 'Ayuda', icono: CircleHelp, alElegir: () => setHoja('ayuda') },
           { texto: 'Cerrar sesión', icono: LogOut, peligro: true, alElegir: () => setHoja('salir') },
         ]}
       />
+      <HojaAcciones abierta={hoja === 'ayuda'} titulo="Ayuda" sub={soporte ? 'Por WhatsApp te responde una persona del equipo.' : undefined} alCerrar={cerrar}
+        acciones={[
+          ...(soporte ? [{ texto: 'Hablar con una persona', icono: Headset, href: soporte, externo: true }] : []),
+          { texto: 'Centro de ayuda', icono: CircleHelp, href: '/ayuda', externo: true },
+        ]} />
       <Hoja abierta={hoja === 'sede'} titulo="Cambiar de sede" alCerrar={cerrar}>
         <div role="radiogroup" aria-label="Sedes">
           {sedes.map((s) => (

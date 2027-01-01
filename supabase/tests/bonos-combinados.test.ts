@@ -20,7 +20,7 @@ const FUSION: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2',
 const madrid = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d);
 const sumar = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const HOY = madrid(new Date());
-/** Encender no abre la venta. Los dos ajustes son de prueba: la decisión comercial está sin tomar. */
+/** De serie nacen con la función encendida, la venta cerrada y OCULTAS. Aquí se fija todo a mano, para no depender de eso. */
 const VENTA_ABIERTA = { bonos_combinados_tarifa_cerrada: 'VISIBLES', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: true };
 
 interface Ctx {
@@ -130,7 +130,7 @@ async function conEstudio(prueba: (c: Ctx) => Promise<void>, o: { activo?: boole
 
 const dia = (n: number) => sumar(HOY, n);
 
-test('apagado de serie: no se puede crear la tarifa, y el panel no puede encenderlo', async () => {
+test('apagado: no se puede crear la tarifa, y el panel no puede encenderlo', async () => {
   await conEstudio(async c => {
     const fila = {
       id: idUnico('plan'), studio_id: c.studioId, nombre: 'Combinado', precio: 69, tipo: 'BONO', validez_dias: 30, sesiones: 2,

@@ -29,6 +29,8 @@
 
 import type { Rol } from '../types.ts';
 import { leerBolsas } from '../bolsas.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { filtrarConservacion, type TablaConservada } from './conservacion-acceso.ts';
 
 export const VERSION_EXPORTACION = 1;
 
@@ -269,6 +271,10 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
   const delSocia: Filtro[] = [['eq', 'studio_id', studioId], ['eq', 'socio_id', socioId]];
   const tabla = (nombre: string, columnas: string, orden = 'id', extra: Filtro[] = []) =>
     leer(db, nombre, columnas, [...delSocia, ...extra], orden);
+  // Lo bloqueado (art. 32 LOPDGDD) no sale por ninguna vista ordinaria; apagado, no filtra ni consulta.
+  const sinBloqueadas = (nombre: TablaConservada, columnas: string, orden = 'id') =>
+    tabla(nombre, columnas, orden).then((filas) =>
+      filtrarConservacion(db as unknown as SupabaseClient, studioId, nombre, filas as (Fila & { id: string })[], null) as Promise<Fila[]>);
 
   const [sociaFilas, estudioFilas] = await Promise.all([
     leer(db, 'socios', COLUMNAS_SOCIA, [['eq', 'studio_id', studioId], ['eq', 'id', socioId]], 'id'),
@@ -298,15 +304,15 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
     tabla('reservas_eventos', 'id, reserva_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues', 'id'),
     tabla('suscripciones', 'id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, bolsas'),
-    tabla('recibos', 'id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, metodo_cobro, importe_devuelto, terminos_aceptados_en'),
+    sinBloqueadas('recibos', 'id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, metodo_cobro, importe_devuelto, terminos_aceptados_en'),
     tabla('pagos_historicos', 'id, fecha, concepto, importe, medio_pago'),
     tabla('ventas_pos', 'id, numero, items, subtotal, descuento, total, metodo_pago, estado, realizada_en, devuelta_en, importe_devuelto, anulada_en'),
     tabla('devoluciones', 'id, recibo_id, importe_cobrado, importe_devuelto, estado, detectada_en, resuelta_en'),
     tabla('penalizaciones', 'id, reserva_id, tipo, importe, estado, detectada_en, procesada_en'),
     // El IBAN va cifrado (2-oct-2026): sale enmascarado desde sus 4 últimos dígitos.
-    tabla('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en, evidencia_tipo, evidencia_referencia, registrado_en'),
+    sinBloqueadas('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en, evidencia_tipo, evidencia_referencia, registrado_en'),
     // Autorizaciones, modificaciones, revocaciones y evidencia, con su referencia y los 4 últimos dígitos del IBAN.
-    tabla('mandatos_sepa_historial', 'id, mandato_id, evento, ref_mandato, fecha_firma, iban_ultimos4, estado, evidencia_tipo, evidencia_referencia, registrado_en, en', 'id'),
+    sinBloqueadas('mandatos_sepa_historial', 'id, mandato_id, evento, ref_mandato, fecha_firma, iban_ultimos4, estado, evidencia_tipo, evidencia_referencia, registrado_en, en', 'id'),
     // Sin `studio_id` en la tabla: se acota por la socia (ids globales únicos).
     // Un consumo es de un recibo (online) o de una venta de la Caja (16-oct-2026).
     leer(db, 'codigos_descuento_consumos', 'recibo_id, venta_pos_id, consumido_en', [['eq', 'socio_id', socioId]], 'consumido_en'),
@@ -337,17 +343,17 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     leer(db, 'post_evento_asistentes', 'post_id, creado_en', [['eq', 'socio_id', socioId]], 'post_id'),
     tabla('solicitudes_derechos', 'id, tipo, estado, solicitada_en, plazo_hasta, resuelta_en, nota'),
     // Historial de su consentimiento de salud (migr 20260913214142). Sin `actor_uid`: es la cuenta del personal.
-    tabla('consentimientos_salud_eventos', 'id, tipo, en, origen, texto, firma', 'en'),
+    sinBloqueadas('consentimientos_salud_eventos', 'id, tipo, en, origen, texto, firma', 'en'),
     // Historial de su aceptación del contrato (migr 20260914015133). Sin `ip_hmac`,
     // `user_agent`, `introducida_por` ni `actor_uid`: son prueba técnica o datos del personal.
-    tabla('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
+    sinBloqueadas('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
     // Sus firmas de acuerdos al reservar (migr 20261215120000). Con `plantilla_id` (qué documento) y `origen`
     // (app o recepción; migr 20261219170000 y 20261219171500). Sin `ip_hmac` ni `user_agent`: prueba técnica,
     // ni `registrada_por`: es la cuenta del personal.
-    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, plantilla_id, origen, trazo', 'firmado_en'),
+    sinBloqueadas('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, plantilla_id, origen, trazo', 'firmado_en'),
     // Historial de su consentimiento de marketing (migr 20260922004313). Sin
     // `ip_hmac` ni `user_agent`: prueba técnica, no algo que necesite ver de sí misma.
-    tabla('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),
+    sinBloqueadas('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),
     tabla('memoria_socio', 'id, clave, origen, evidencia, activa, creado_en, expira_en'),
     tabla('recomendaciones', 'id, tipo, titulo, motivo, estado, creado_en'),
     // Sin quién escaneó (`actor_uid`): es la cuenta del personal.
@@ -405,7 +411,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     Promise.all([
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'recibo_id', recibos.map(f => f.id)),
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'venta_pos_id', ventas.map(f => f.id)),
-    ]).then(([a, b]) => [...porId([...a, ...b]).values()]),
+    ]).then(([a, b]) => filtrarConservacion(db as unknown as SupabaseClient, studioId, 'facturas',
+      [...porId([...a, ...b]).values()] as (Fila & { id: string })[], null) as Promise<Fila[]>),
     // Devoluciones y rechazos que el banco comunicó sobre sus recibos (conciliación bancaria).
     leerPorIds(db, 'banco_lineas', 'clave, recibo_id, tipo, resultado, motivo, importe_centimos, fecha_banco, creada_en', studioId, 'recibo_id', recibos.map(f => f.id)),
     // Solo lo que ELLA escribió: los mensajes del personal son de otras personas.

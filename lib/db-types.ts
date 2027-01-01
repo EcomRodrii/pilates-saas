@@ -330,6 +330,8 @@ export interface RowFacturas {
   venta_pos_id: string | null;
   // migr 20260910205055.
   concepto: string | null;
+  // migr 20261231090000.
+  fecha_operacion: string | null;
 }
 
 export interface RowInstructores {
@@ -1310,6 +1312,8 @@ export interface RowStudios {
   facturar_automatico_historial: any | null;
   // migr 20261229193000.
   factura_muestra_nombre_comercial: boolean | null;
+  // migr 20261231020000.
+  bonos_combinados_en_todos: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -3265,6 +3269,12 @@ export interface RowSupresiones {
   origen: string;
   terceros_pendientes: any;
   reaplicada_en: string | null;
+  // migr 20261229210000.
+  terceros_verificados_en: string | null;
+  // migr 20261229210000.
+  terceros_revisados_en: string | null;
+  // migr 20261229210000.
+  correo_comprobado_en: string | null;
 }
 
 export interface RowSolicitudesDerechos {
@@ -5532,6 +5542,43 @@ export interface RowPosReembolsosApuntados {
   creado_en: string;
 }
 
+export interface RowComprasInvitada {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  referencia: string | null;
+  recibo_id: string | null;
+  creado_en: string;
+}
+
+export interface RowColaTareas {
+  id: string;
+  tipo: string;
+  clave: string;
+  carga: any;
+  pasos: any;
+  estado: string;
+  intentos: number;
+  disponible_en: string;
+  reclamada_hasta: string | null;
+  ficha: string | null;
+  codigo_error: string | null;
+  creada_en: string;
+  minimizada_en: string | null;
+  caducada_en: string | null;
+  recuento: any | null;
+  retener_hasta: string | null;
+  retener_motivo: string | null;
+}
+
+export interface RowStudioBio {
+  studio_id: string;
+  borrador: any;
+  publicado: any | null;
+  actualizado_en: string;
+  publicado_en: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6059,6 +6106,7 @@ export type FacturasInsert = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type FacturasUpdate = {
@@ -6089,6 +6137,7 @@ export type FacturasUpdate = {
   importe_rectificacion?: number | null | null;
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
+  fecha_operacion?: string | null | null;
 }
 
 export type InstructoresInsert = {
@@ -7158,6 +7207,7 @@ export type StudiosInsert = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -7371,6 +7421,7 @@ export type StudiosUpdate = {
   facturar_automatico_historial_desde?: string | null | null;
   facturar_automatico_historial?: any | null | null;
   factura_muestra_nombre_comercial?: boolean | null | null;
+  bonos_combinados_en_todos?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -10874,6 +10925,9 @@ export type SupresionesInsert = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SupresionesUpdate = {
@@ -10887,6 +10941,9 @@ export type SupresionesUpdate = {
   origen?: string | null;
   terceros_pendientes?: any | null;
   reaplicada_en?: string | null | null;
+  terceros_verificados_en?: string | null | null;
+  terceros_revisados_en?: string | null | null;
+  correo_comprobado_en?: string | null | null;
 }
 
 export type SolicitudesDerechosInsert = {
@@ -15277,6 +15334,80 @@ export type PosReembolsosApuntadosUpdate = {
   creado_en?: string | null;
 }
 
+export type ComprasInvitadaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ComprasInvitadaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  referencia?: string | null | null;
+  recibo_id?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ColaTareasInsert = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
+export type ColaTareasUpdate = {
+  id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  carga?: any | null;
+  pasos?: any | null;
+  estado?: string | null;
+  intentos?: number | null;
+  disponible_en?: string | null;
+  reclamada_hasta?: string | null | null;
+  ficha?: string | null | null;
+  codigo_error?: string | null | null;
+  creada_en?: string | null;
+  minimizada_en?: string | null | null;
+  caducada_en?: string | null | null;
+  recuento?: any | null | null;
+  retener_hasta?: string | null | null;
+  retener_motivo?: string | null | null;
+}
+
+export type StudioBioInsert = {
+  studio_id?: string | null;
+  borrador?: any | null;
+  publicado?: any | null | null;
+  actualizado_en?: string | null;
+  publicado_en?: string | null | null;
+}
+
+export type StudioBioUpdate = {
+  studio_id?: string | null;
+  borrador?: any | null;
+  publicado?: any | null | null;
+  actualizado_en?: string | null;
+  publicado_en?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17014,6 +17145,21 @@ export type Database = {
         Row: RowPosReembolsosApuntados;
         Insert: PosReembolsosApuntadosInsert;
         Update: PosReembolsosApuntadosUpdate;
+      };
+      compras_invitada: {
+        Row: RowComprasInvitada;
+        Insert: ComprasInvitadaInsert;
+        Update: ComprasInvitadaUpdate;
+      };
+      cola_tareas: {
+        Row: RowColaTareas;
+        Insert: ColaTareasInsert;
+        Update: ColaTareasUpdate;
+      };
+      studio_bio: {
+        Row: RowStudioBio;
+        Insert: StudioBioInsert;
+        Update: StudioBioUpdate;
       };
     };
     Functions: {

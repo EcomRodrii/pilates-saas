@@ -4,6 +4,7 @@
 // `usePanelMovil()`: el ordenador y los demás estudios no las ven. Su aspecto y sus medidas, en `movil.css`.
 // Aquí no hay datos ni permisos: cada pantalla trae los suyos y los mismos manejadores que usa en el ordenador.
 
+import { TirarParaActualizar } from '@/components/movil/tirar';
 import './movil.css';
 import { Fragment, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import Link from 'next/link';
@@ -38,6 +39,7 @@ export function Cabecera({ titulo, sub, vistas, vista, atras, tour, children }: 
   const [abierto, setAbierto] = useState(false);
   const conVistas = vistas && vistas.length > 1;
   return (
+    <>
     <header className="mv-cabecera" data-dentro={atras ? '' : undefined}>
       {atras && <button type="button" className="mv-redondo mv-vidrio" aria-label="Atrás" onClick={atras}><ChevronLeft size={24} aria-hidden /></button>}
       <h1>
@@ -61,6 +63,9 @@ export function Cabecera({ titulo, sub, vistas, vista, atras, tour, children }: 
         </MenuCristal>
       )}
     </header>
+    {/* En las de dentro no: ahí se está rellenando algo. */}
+    {!atras && <TirarParaActualizar />}
+    </>
   );
 }
 

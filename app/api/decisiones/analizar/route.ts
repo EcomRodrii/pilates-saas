@@ -1,3 +1,6 @@
+import { modoColaSugerencias } from '@/lib/cola/cola';
+import { COLA_DECISION_ANALIZAR, encolarYDespertar, porCola } from '@/lib/cola/producir';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorPlan } from '@/lib/decision/plan-servidor';
@@ -42,10 +45,12 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await inngest.send({
-      name: EVENTS.DECISION_ANALYZE,
-      data: { studioId: sesion.studioId, disparadoPor: 'MANUAL', nowISO, sessionId },
-    });
+    const data = { studioId: sesion.studioId, disparadoPor: 'MANUAL', nowISO, sessionId };
+    if (porCola(modoColaSugerencias(), sesion.studioId)) {
+      await encolarYDespertar(getSupabaseAdmin(), COLA_DECISION_ANALIZAR, [{ clave: sessionId ?? `${sesion.studioId}:${nowISO}`, carga: data }]);
+    } else {
+      await inngest.send({ name: EVENTS.DECISION_ANALYZE, data });
+    }
   } catch {
     // Sin evento no hay análisis: la sesión se cierra para que la pantalla no
     // se quede «analizando» y para que el próximo intento no choque con ella.

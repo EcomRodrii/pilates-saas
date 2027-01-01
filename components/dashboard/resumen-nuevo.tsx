@@ -189,7 +189,7 @@ export function ResumenNuevo(props: ResumenNuevoProps) {
         guia={adaptativo === null ? null : adaptativo ? (
           <InicioAdaptativo
             soloGuia saludo={props.titulo} fecha={props.fecha} ahora={ahora} visible={visible} puedeIr={props.puedeIr} verPrimerosPasos={Boolean(conPrimerosPasos)}
-            gestionaClientas={props.gestionaClientas} sinVenir30d={props.sinVenir30d} avisos={null} verFinanzas={verFinanzas} centroDeControl={props.centroDeControl} tuPlan={tuPlan} masDetalle={null}
+            gestionaClientas={props.gestionaClientas} sinVenir30d={props.sinVenir30d} avisos={null} verFinanzas={verFinanzas && props.puedeIr('/informes')} centroDeControl={props.centroDeControl} tuPlan={tuPlan} masDetalle={null}
           />
         ) : (
           <>{conPrimerosPasos && (altaNueva === true ? <EmpiezaTarjetas /> : altaNueva === false ? <PrimerosPasosTarjeta /> : null)}{tuPlan}</>

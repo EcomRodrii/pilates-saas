@@ -83,7 +83,7 @@ test('POST /analizar crea la sesión MANUAL ANTES de enviar el evento, y pasa su
   const envia = src.indexOf('inngest.send(');
   assert.ok(crea > 0 && envia > crea, 'la sesión va antes del evento');
   assert.match(src, /disparadoPor: 'MANUAL'/);
-  assert.match(src, /data: \{ studioId: sesion\.studioId, disparadoPor: 'MANUAL', nowISO, sessionId \}/);
+  assert.match(src, /const data = \{ studioId: sesion\.studioId, disparadoPor: 'MANUAL', nowISO, sessionId \};/);
   // El rate-limit, con su motivo.
   assert.match(src, /const noAhora = motivoParaNoAnalizar\(recientes, ahora\);\s*if \(noAhora\) return NextResponse\.json\(noAhora, \{ status: 429 \}\);/);
 });

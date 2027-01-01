@@ -151,3 +151,28 @@ test('ya decidida por otra vía: no cuenta como entregada en esta pasada', async
   assert.equal(r.entregadas, 0);
   assert.equal(r.yaDecididas, 1);
 });
+
+// La marca que deja un cobro de diciembre registrado en enero (proceso muerto antes de entregar).
+test('un cobro fechado atrás que se quedó a medias: una entrega, y la segunda pasada ya no lo encuentra', async () => {
+  const filas = [{ id: 'rec-1', studio_id: 's1', estado: 'COBRADO', entrega_pendiente_desde: '2027-01-05T10:00:00.000Z' }];
+  const { admin, quitadas } = fakeAdmin(filas);
+  let entregas = 0;
+  const deps = { renovar: async () => { entregas++; return entregada; }, ahora: () => new Date('2027-01-05T11:00:00Z') };
+  const primera = await repararEntregasPendientes(admin, deps);
+  assert.equal(primera.entregadas, 1);
+  assert.equal(quitadas[0].valorLeido, '2027-01-05T10:00:00.000Z');
+  filas.length = 0; // la marca quitada deja de salir en la consulta
+  const segunda = await repararEntregasPendientes(admin, deps);
+  assert.equal(segunda.revisadas, 0);
+  assert.equal(entregas, 1);
+});
+
+test('el paso del conciliador no devuelve a Inngest los ids de recibo ni el error de la base', () => {
+  const fuente = readFileSync(new URL('../inngest/conciliar-cobros.ts', import.meta.url), 'utf8');
+  const devueltos = fuente.match(/return \{[^}]*\bsumup, packs, entregasPendientes[^}]*\}/g) ?? [];
+  assert.equal(devueltos.length, 2);
+  for (const d of devueltos) assert.match(d, /entregasPendientes: resumenEntregas\b/);
+  for (const campo of ['atascadas: entregasPendientes.atascadas.length', 'fallidas: entregasPendientes.fallidas.length', 'errorLectura: Boolean(']) {
+    assert.ok(fuente.includes(campo), campo);
+  }
+});

@@ -6,9 +6,10 @@ import { dbGetIntegracionConfig, socioAutenticado } from '@/lib/db/supabase-data
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { numeroWhatsApp } from '@/lib/whatsapp';
 import { hashToken, pedidoDesde, TOKEN_VINCULACION_VALIDO } from '@/lib/whatsapp-chat/enlaces';
 import { telefonoE164 } from '@/lib/decision/mensajes-socia';
-import { enviarAcciones, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+import { avisarCupoAgotado, enviarAcciones, menuDisponible } from '@/lib/whatsapp-chat/reservas-servidor';
 import { puedeContestar } from '@/lib/whatsapp-chat/pausa-servidor';
 import { fichaVerificada } from '@/lib/whatsapp-chat/interruptor';
 
@@ -68,19 +69,24 @@ export async function POST(req: NextRequest) {
 
     // Se lo cuenta el chat (una sola vez: la clave es el id de la vinculación).
     const ref = fila.contacto_ref as string;
+    // La vinculación ya está hecha: si esto falla, solo falta el botón para volver al chat.
+    const wa = await dbGetIntegracionConfig(studioId, 'WHATSAPP').then(whatsappDelEstudio).catch(() => null);
+    const numero = wa ? await numeroWhatsApp(wa) : null;
     after(async () => {
       try {
-        const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
-        if (!wa || !reservasWhatsappActivas(wa, studioId)) return;
-        if (!(await puedeContestar(admin, studioId, [ref], wa.phoneId, wa.topeServicio))) return;
-        await enviarAcciones(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, ref.startsWith('tel:') ? ref.slice(4) : ref, `vinc:${fila.id as string}`, [
-          { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:menu', titulo: 'Ver el menú' }] },
+        if (!wa || !await menuDisponible(admin, wa, studioId)) return;
+        const creds = { token: wa.token, phoneId: wa.phoneId };
+        const destino = ref.startsWith('tel:') ? ref.slice(4) : ref;
+        if (!(await puedeContestar(admin, studioId, [ref], wa.phoneId, wa.topeServicio,
+          () => avisarCupoAgotado(admin, studioId, creds, destino, req.nextUrl.origin)))) return;
+        await enviarAcciones(admin, studioId, creds, destino, `vinc:${fila.id as string}`, [
+          { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:ini:r', titulo: 'Ver huecos' }, { id: 'w:menu', titulo: 'Ver el menú' }] },
         ]);
       } catch (e) {
         Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'vinculacion-aviso' } });
       }
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, numero });
   } catch (err) {
     return errorInterno('public/whatsapp/vincular:POST', err, 'No hemos podido vincular tu WhatsApp. Inténtalo de nuevo.');
   }

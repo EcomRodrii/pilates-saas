@@ -48,7 +48,7 @@ function adminFalso(porTabla: Record<string, { count: number | null; error: { me
   const encadenable = (tabla: string) => {
     const r = respuesta(tabla);
     const self: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) self[m] = () => self;
+    for (const m of ['select', 'eq', 'neq', 'in', 'lte', 'gte', 'gt', 'like', 'not', 'is', 'limit', 'or']) self[m] = () => self;
     // `then` lo hace awaitable: es lo que consume `contar`.
     self.then = (res: (v: typeof r) => unknown) => Promise.resolve(r).then(res);
     return self;
@@ -106,7 +106,7 @@ test('cada comprobación explica su impacto en lenguaje de negocio', () => {
 function adminQueGraba(resultado: { count: number | null; error: { message: string } | null }) {
   const llamadas: Array<[string, ...unknown[]]> = [];
   const self: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'lte', 'gte', 'like', 'not', 'is', 'limit', 'or']) {
+  for (const m of ['select', 'eq', 'neq', 'in', 'lte', 'gte', 'gt', 'like', 'not', 'is', 'limit', 'or']) {
     self[m] = (...args: unknown[]) => { llamadas.push([m, ...args]); return self; };
   }
   self.then = (res: (v: typeof resultado) => unknown) => Promise.resolve(resultado).then(res);
@@ -369,4 +369,31 @@ test('asistencias-sin-premio: el cron diario de bonos la vigila y la vista solo 
   assert.match(mig, /revoke all on public\.gamificacion_asistencias_sin_premio from public, anon, authenticated/);
   assert.match(mig, /grant select on public\.gamificacion_asistencias_sin_premio to service_role/);
   assert.match(mig, /rr\.creado_en <= r\.check_in_en/, 'una regla creada después no es una pérdida');
+});
+
+test('cola interna: apagada no consulta nada; encendida, sin tabla es un fallo', async () => {
+  let consultas = 0;
+  const admin = { from: () => {
+    consultas++;
+    const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => ok({ count: null, error: { code: 'PGRST205', message: 'no existe' } }) };
+    for (const m of ['select', 'eq', 'neq', 'in', 'lte', 'gte', 'gt', 'is', 'limit', 'or']) q[m] = () => q;
+    return q;
+  } };
+  const defs = DEFINICIONES.filter(d => d.id.startsWith('cola-tareas-'));
+  assert.equal(defs.length, 4);
+  const antes = [process.env.COLA_VALORACIONES, process.env.COLA_CONFIRMACION];
+  try {
+    for (const d of defs) {
+      delete process.env.COLA_VALORACIONES; delete process.env.COLA_CONFIRMACION;
+      assert.deepEqual(await d.contar(admin as never, new Date()), { count: 0, error: null });
+      assert.equal(consultas, 0);
+      process.env.COLA_CONFIRMACION = 'on';
+      assert.ok((await d.contar(admin as never, new Date())).error);
+      consultas = 0;
+    }
+  } finally {
+    for (const [i, k] of ['COLA_VALORACIONES', 'COLA_CONFIRMACION'].entries()) {
+      if (antes[i] === undefined) delete process.env[k]; else process.env[k] = antes[i];
+    }
+  }
 });
