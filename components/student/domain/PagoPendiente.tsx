@@ -139,7 +139,7 @@ export function PagoPendienteCard({ porPagar, hoy, preparando, confirmando, onPa
               <p className="t-meta" style={{ margin: 0 }}>No se ha podido cobrar sola porque no tienes una tarjeta guardada.</p>
               <p className="t-meta" style={{ margin: 0 }}>Al pagarla con tarjeta, queda guardada y las próximas renovaciones se cobran solas.</p>
             </>
-          ) : uno.vence && <p className="t-meta" style={{ margin: 0 }}>{textoVence(uno.vence, hoy)}</p>}
+          ) : uno.vence && <p className="t-meta" style={{ margin: 0 }}>{textoVence(uno.vence, hoy, uno.reciboId)}</p>}
           {confirmando.has(uno.reciboId) ? (
             <p role="status" className="note note--info" style={{ marginTop: 'var(--s-1)' }}>Confirmando tu pago… No vuelvas a pagar.</p>
           ) : (

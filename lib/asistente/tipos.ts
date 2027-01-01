@@ -50,7 +50,7 @@ export type BloqueAsistente =
   | { tipo: 'clases'; titulo: string; href: string; total: number; clases: ClaseDelBloque[] }
   | { tipo: 'alumnas'; titulo: string; href: string; total: number; alumnas: { ref: string; socioId: string; detalle: string }[] }
   | { tipo: 'recibos'; titulo: string; href: '/cobros'; total: number; importeTotal: string;
-      recibos: { reciboId: string; alumna: string | null; importe: string; situacion: 'POR_COBRAR' | 'IMPAGADO' | 'EN_CURSO'; vence: string }[] }
+      recibos: { reciboId: string; alumna: string | null; importe: string; situacion: 'POR_COBRAR' | 'IMPAGADO' | 'EN_CURSO'; vence: string; rotulo?: string }[] }
   | { tipo: 'bonos'; titulo: string; href: string; total: number; bonos: { suscripcionId: string; alumna: string; plan: string; restantes: number; caduca: string }[] }
   | { tipo: 'franjas'; titulo: string; href: string; franjas: { clave: string; texto: string; tipoClase: string; ocupacion: number | null; nClases: number; enEspera: number }[] }
   | { tipo: 'revisar'; lineas: { id: string; n: number; texto: string; href: string | null; bandeja: 'decidir' | 'enMarcha' }[]; veredicto: { titulo: string; href: string } | null };

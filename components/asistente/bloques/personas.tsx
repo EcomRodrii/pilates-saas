@@ -71,7 +71,7 @@ export function BloqueRecibos({ bloque }: { bloque: Extract<BloqueAsistente, { t
         : <Filas>{bloque.recibos.map(r => {
           const s = SITUACION[r.situacion];
           return (
-            <Fila key={r.reciboId} referencia={r.alumna} principal="Venta sin cliente" detalle={`Vence el ${r.vence}`} derecha={<>
+            <Fila key={r.reciboId} referencia={r.alumna} principal="Venta sin cliente" detalle={r.rotulo ?? `Vence el ${r.vence}`} derecha={<>
               <CifraPrivada inline className="block font-mono text-[13.5px] font-semibold tabular-nums text-foreground">{r.importe}</CifraPrivada>
               <span className={cn('mt-0.5 inline-block rounded-full px-2 py-px text-[11px] font-medium', s.clase)}>{s.texto}</span>
             </>} />

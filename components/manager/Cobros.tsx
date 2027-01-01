@@ -4,6 +4,7 @@
 // Se llega desde las cifras de «Hoy» y de Informes: no es una sección del menú. Cobrar una deuda abre la pantalla del panel;
 // facturas, devoluciones y cierre, en el ordenador. Nada se guarda en el móvil.
 
+import { esRenovacionDeCuota } from '@/lib/billing/fecha-del-ciclo';
 import { useCallback, useState } from 'react';
 import { ChevronRight, UserRound, Wallet } from 'lucide-react';
 import { useRouter } from './enlace';
@@ -127,7 +128,7 @@ function Contenido({ datos }: { datos: CobrosNegocio }) {
             <li key={r.id}>
               <span className="gm-fila-centro">
                 <span className="gm-fila-titulo">{r.concepto}</span>
-                <span className="gm-fila-detalle">{[r.estado && TEXTO_ESTADO[r.estado], r.fecha && `del ${fechaCorta(r.fecha, hoy)}`].filter(Boolean).join(' · ')}</span>
+                <span className="gm-fila-detalle">{[r.estado && TEXTO_ESTADO[r.estado], r.fecha && `${esRenovacionDeCuota(r.id) ? 'periodo desde el' : 'del'} ${fechaCorta(r.fecha, hoy)}`].filter(Boolean).join(' · ')}</span>
               </span>
               <span className="gm-importe">{formatEuro(r.importe)}</span>
             </li>

@@ -5,6 +5,7 @@
 // que de verdad se renueva (el cron renueva las MENSUAL activas sin `baja_al_vencer`, el día siguiente a su fin), y
 // «Lo cobrará tu banco» solo cuando el servidor dice que lo cobra el banco.
 
+import { esRenovacionDeCuota } from '../billing/fecha-del-ciclo.ts';
 import { addDias, etiquetaDia, euros, fechaCorta } from './formato.ts';
 import { cubreTipo, esCuota } from './bono-cubre.ts';
 import { primerDiaDeCobro } from '../billing/renovacion-adoptable.ts';
@@ -226,15 +227,17 @@ export function textoCobro(c: CobroDeReciboAlumna, hoy: string): string | null {
   }
 }
 
-/** «Vence el 5 oct» / «Venció el 5 oct». */
-export function textoVence(vence: string, hoy: string): string {
+/** «Vence el 5 oct» / «Venció el 5 oct»; en una renovación de cuota la fecha es el inicio: «Periodo desde el 5 oct». */
+export function textoVence(vence: string, hoy: string, reciboId?: string): string {
+  if (esRenovacionDeCuota(reciboId)) return `Periodo desde el ${diaMes(vence)}`;
   return `${vence < hoy ? 'Venció' : 'Vence'} el ${diaMes(vence)}`;
 }
 
 /** «Cuota de octubre · vence el 5 oct», o solo el concepto si no hay vencimiento. */
-export function lineaRecibo(p: Pick<Pago, 'concepto' | 'vence'>, hoy: string): string {
+export function lineaRecibo(p: Pick<Pago, 'concepto' | 'vence'> & { id?: string }, hoy: string): string {
   if (!p.vence) return p.concepto;
-  return `${p.concepto} · ${textoVence(p.vence, hoy).toLowerCase()}`;
+  const cuando = textoVence(p.vence, hoy, p.id);
+  return `${p.concepto} · ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}`;
 }
 
 /** «Ver tu cuota» o «Ver tu bono» según lo que es (la palabra de cada cosa, nunca «bono» para una cuota). */

@@ -9,7 +9,7 @@ import { recibosCobradosEnTramo, recibosSinCobrar } from '@/lib/cobros/recibos-s
 import { dineroDelTramo, type ReciboDeInforme } from '@/lib/informes/dinero';
 import { ORDEN_MOTIVOS, TEXTO_MOTIVO, tipoDePlanPorSuscripcion } from '@/lib/informes/motivo-cobro';
 import { importeAdeudado, importeEnCurso, resumirRecibos, situacionRecibo } from '@/lib/billing/situacion-recibo';
-import { fechaDelCiclo } from '@/lib/billing/fecha-del-ciclo';
+import { fechaDelCiclo, rotuloDeFecha } from '@/lib/billing/fecha-del-ciclo';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { todasLasFilas, type Pagina } from '@/lib/clientas/estado-servidor';
 import type { TipoPlan } from '@/lib/types';
@@ -104,6 +104,7 @@ export async function pagosPendientes(input: EntradaPendientes, ctx: ContextoHer
       importe: euros(importeAdeudado(x) || importeEnCurso(x)),
       situacion: s,
       vence: x.fechaVencimiento ? diaLargo(fechaDelCiclo(x)!) : 'sin fecha',
+      rotulo: rotuloDeFecha(x, diaLargo),
     };
   });
   const pendiente = r.porCobrar + r.impagado;
@@ -116,11 +117,11 @@ export async function pagosPendientes(input: EntradaPendientes, ctx: ContextoHer
       enElBancoSinConfirmar: euros(r.enCurso),
       clientasConDeuda: r.nClientasConDeuda,
       recibosSinCobrar: recibos.length,
-      recibos: filas.map(f => ({ alumna: f.ref ? marca(f.ref) : 'venta sin cliente', importe: f.importe, situacion: SITUACION[f.situacion], vence: f.vence })),
+      recibos: filas.map(f => ({ alumna: f.ref ? marca(f.ref) : 'venta sin cliente', importe: f.importe, situacion: SITUACION[f.situacion], fecha: f.rotulo })),
     },
     bloques: [{
       tipo: 'recibos', titulo: 'Sin cobrar', href: '/cobros', total: recibos.length, importeTotal: euros(pendiente),
-      recibos: filas.map(f => ({ reciboId: f.id, alumna: f.ref, importe: f.importe, situacion: f.situacion, vence: f.vence })),
+      recibos: filas.map(f => ({ reciboId: f.id, alumna: f.ref, importe: f.importe, situacion: f.situacion, vence: f.vence, rotulo: f.rotulo })),
     }],
   };
 }

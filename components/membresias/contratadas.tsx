@@ -11,7 +11,7 @@
 // asignar, cambiar, pausar, reactivar y dar de baja van por los flujos de siempre.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { fechaDelCiclo } from '@/lib/billing/fecha-del-ciclo';
+import { fechaDelCiclo, rotuloDeFecha } from '@/lib/billing/fecha-del-ciclo';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -501,7 +501,7 @@ function FilaRecibo({ r }: { r: Recibo }) {
     <li className="flex items-center gap-3 px-3 py-2">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] text-foreground">{r.concepto}</span>
-        <span className="block text-[12px] text-muted-foreground">{s === 'COBRADO' && r.fechaCobro ? `Cobrado el ${dia(r.fechaCobro)}` : `Vence el ${dia(fechaDelCiclo(r))}`}</span>
+        <span className="block text-[12px] text-muted-foreground">{s === 'COBRADO' && r.fechaCobro ? `Cobrado el ${dia(r.fechaCobro)}` : rotuloDeFecha(r, dia)}</span>
       </span>
       <span className="text-right">
         <span className="block text-[13px] font-semibold tabular-nums text-foreground">{formatEuro(r.importe)}</span>

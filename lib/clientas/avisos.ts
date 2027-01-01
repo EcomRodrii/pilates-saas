@@ -8,6 +8,7 @@
 //
 // Puro: se prueba con `node --test`.
 
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { euros } from './euros.ts';
 
 export interface AvisoClienta {
@@ -79,6 +80,8 @@ export interface ReciboParaAviso {
   estado: string;
   importe: number;
   fechaVencimiento: string | null;
+  /** Para saber si es una renovación de cuota, cuya fecha guardada es el día anterior al periodo. */
+  id?: string;
 }
 
 
@@ -90,13 +93,13 @@ export function avisosDeCobro(recibos: readonly ReciboParaAviso[], hoyISO: strin
   const deuda = new Map<string, { n: number; total: number; fallido: boolean; desde: string | null }>();
   for (const r of recibos) {
     if (!r.socioId) continue;
-    const vencido = r.estado === 'FALLIDO' || (r.estado === 'PENDIENTE' && !!r.fechaVencimiento && r.fechaVencimiento.slice(0, 10) < hoyISO);
+    const venc = fechaDelCiclo({ id: r.id ?? '', fechaVencimiento: r.fechaVencimiento });
+    const vencido = r.estado === 'FALLIDO' || (r.estado === 'PENDIENTE' && !!venc && venc < hoyISO);
     if (!vencido) continue;
     const d = deuda.get(r.socioId) ?? { n: 0, total: 0, fallido: false, desde: null };
     d.n++;
     d.total += Number(r.importe) || 0;
     d.fallido ||= r.estado === 'FALLIDO';
-    const venc = r.fechaVencimiento?.slice(0, 10) ?? null;
     if (venc && (!d.desde || venc < d.desde)) d.desde = venc;
     deuda.set(r.socioId, d);
   }

@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fechaDelCiclo } from './fecha-del-ciclo.ts';
+import { fechaDelCiclo, rotuloDeFecha } from './fecha-del-ciclo.ts';
+import { avisosDeCobro } from '../clientas/avisos.ts';
+import { textoVence, lineaRecibo } from '../student/mi-plan-vista.ts';
 import { mesDeLaCuota } from '../cobros/cuotas-del-mes.ts';
 import { proximoFinAlineadoDia1 } from '../bono-logic.ts';
 
@@ -43,4 +45,27 @@ test('quien crea la renovación y quien la cobra siguen usando el ancla: ni rein
   for (const p of ['./dunning.ts', './dunning-server.ts', './confirmacion-plazo.ts', './renovacion-server.ts']) {
     assert.doesNotMatch(leer(p), /fechaDelCiclo/, p);
   }
+});
+
+test('el día 1: la renovación dice periodo, no «vence», y no sale como vencida', () => {
+  const recibo = { id: ID, socioId: 'a', estado: 'PENDIENTE', importe: 45, fechaVencimiento: '2026-12-31' };
+  assert.equal(rotuloDeFecha(recibo, f => f), 'Periodo desde el 2027-01-01');
+  assert.match(textoVence('2027-01-01', '2027-01-01', ID), /^Periodo desde el /);
+  assert.match(lineaRecibo({ id: ID, concepto: 'Cuota', vence: '2027-01-01' }, '2027-01-01'), /^Cuota · periodo desde el /);
+  assert.equal(avisosDeCobro([recibo], '2027-01-01').size, 0);
+  assert.equal(avisosDeCobro([recibo], '2027-01-02').get('a')?.desde, '2027-01-01');
+});
+
+test('un pago fallido antiguo sigue saliendo como deuda, fechado en su periodo y sin «venció»', () => {
+  const recibo = { id: 'rec-renov-sus-a-2026-10', socioId: 'a', estado: 'FALLIDO', importe: 45, fechaVencimiento: '2026-09-30' };
+  assert.equal(avisosDeCobro([recibo], '2027-01-01').get('a')?.desde, '2026-10-01');
+  assert.equal(rotuloDeFecha(recibo, f => f), 'Periodo desde el 2026-10-01');
+  assert.doesNotMatch(textoVence('2026-10-01', '2027-01-01', recibo.id), /enci/);
+  assert.equal(recibo.fechaVencimiento, '2026-09-30');
+});
+
+test('un recibo que no es renovación conserva «vence» y «venció»', () => {
+  assert.equal(rotuloDeFecha({ id: 'rec-abc', fechaVencimiento: '2027-01-01' }, f => f), 'Vence el 2027-01-01');
+  assert.match(textoVence('2027-01-01', '2027-01-01', 'rec-abc'), /^Vence el /);
+  assert.match(textoVence('2026-12-31', '2027-01-01', 'rec-abc'), /^Venció el /);
 });

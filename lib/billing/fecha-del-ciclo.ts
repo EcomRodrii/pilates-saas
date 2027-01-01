@@ -10,6 +10,18 @@ import { primerDiaDeCobro } from './renovacion-adoptable.ts';
 
 const RENOVACION_DE_CUOTA = /^(rec-renov-.+-\d{4}-\d{2}(-sa)?|rec-venc-.+|rec-aline-.+)$/;
 
+export const esRenovacionDeCuota = (reciboId: string | null | undefined): boolean => RENOVACION_DE_CUOTA.test(reciboId ?? '');
+
+/**
+ * La fecha de un recibo con su palabra. En una renovación de cuota lo que se enseña es el inicio del periodo, así
+ * que no se le puede llamar vencimiento.
+ */
+export function rotuloDeFecha(r: { id: string; fechaVencimiento?: string | null }, formato: (iso: string) => string): string {
+  const fecha = fechaDelCiclo(r);
+  if (!fecha) return 'Sin fecha';
+  return `${esRenovacionDeCuota(r.id) ? 'Periodo desde el' : 'Vence el'} ${formato(fecha)}`;
+}
+
 export function fechaDelCiclo(r: { id: string; fechaVencimiento?: string | null }): string | null {
   const venc = r.fechaVencimiento?.slice(0, 10);
   if (!venc) return null;
