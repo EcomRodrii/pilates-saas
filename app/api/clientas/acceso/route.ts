@@ -21,7 +21,7 @@ const MENSAJES: Record<string, string> = {
   ficha_no_valida: 'Esa ficha ya no existe o no es de tu estudio.',
   la_ficha_ya_tiene_cuenta: 'Esa ficha ya tiene a alguien dentro. Elige otra o rechaza la solicitud.',
   esa_cuenta_ya_tiene_ficha: 'Esa persona ya tiene otra ficha en tu estudio. Únelas desde Clientas o rechaza la solicitud.',
-  correo_en_otra_ficha: 'Hay otra ficha con ese correo. Únela primero con la que has elegido y vuelve a confirmar.',
+  correo_en_otra_ficha: 'Hay otra ficha con ese correo, quizá de una compra sin cuenta. Revísala: si es la buena, elígela; si sobra, cámbiale o quítale el correo y vuelve a confirmar.',
   correo_distinto: 'Esa ficha tiene otro correo. Si confirmas, se sustituye por el de la solicitud.',
   correo_cambiado: 'Ha cambiado su correo desde que lo pidió. Revisa la solicitud y vuelve a confirmar.',
   correo_sin_confirmar: 'Todavía no ha confirmado su correo.',

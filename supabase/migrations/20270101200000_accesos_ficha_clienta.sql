@@ -16,9 +16,9 @@
 -- Supresión (RGPD): BORRAR. Al marcar la ficha como borrada (suprimir o anonimizar) un disparador se lleva sus filas, sin
 -- tocar `anonimizar_socio`; al borrar la cuenta, en cascada.
 --
--- Retención: una solicitud pendiente caduca a los 30 días. Al resolverse, caducar o anularse, la fila se queda sin
--- correo, nombre, móvil ni firma. Esta migración NO programa ningún borrado: la purga es una decisión aparte
--- (docs/acceso-clientes-retencion.md, que lleva también la vuelta atrás).
+-- Retención: al resolverse o anularse, la fila se queda sin correo, nombre, móvil ni firma. Una solicitud sin contestar
+-- caduca a los 30 días, pero CONSERVA esos datos hasta que esa cuenta vuelva a pedir. Esta migración NO programa ningún
+-- borrado: la purga es una decisión aparte (docs/acceso-clientes-retencion.md, que lleva también la vuelta atrás).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create table if not exists public.accesos_ficha (
@@ -59,6 +59,10 @@ create index if not exists idx_accesos_ficha_socio on public.accesos_ficha (soci
 create index if not exists idx_accesos_ficha_auth on public.accesos_ficha (auth_user_id);
 
 alter table public.accesos_ficha enable row level security;
+-- Invariante del repo (20261003102845): toda tabla con RLS lleva la restrictiva del segundo factor.
+drop policy if exists exige_doble_factor on public.accesos_ficha;
+create policy exige_doble_factor on public.accesos_ficha as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 -- `revoke ... from public` no basta: pg_default_acl da permisos directos a anon/authenticated.
 revoke all on public.accesos_ficha from public, anon, authenticated;
 grant all on public.accesos_ficha to service_role;
