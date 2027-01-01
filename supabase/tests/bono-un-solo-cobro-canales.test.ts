@@ -491,7 +491,7 @@ async function combinado(nombre: keyof typeof COMBINADOS) {
   const e = await estudio();
   const propietaria = fixtures[fixtures.length - 1].comoPropietaria;
   // Sin NIF válido no se emite factura; «facturas» sin cadena Veri*Factu.
-  const act = await admin.from('studios').update({ nif: 'B12345674', modo_facturacion: 'facturas', bonos_combinados_activo: true, cancelacion_ventana_horas: 1 }).eq('id', e.id);
+  const act = await admin.from('studios').update({ nif: 'B12345674', modo_facturacion: 'facturas', bonos_combinados_activo: true, bonos_combinados_venta_abierta: false, cancelacion_ventana_horas: 1 }).eq('id', e.id);
   assert.ok(!act.error, act.error?.message);
   const tipos: Record<string, string> = {};
   const salas: Record<string, string> = {};
@@ -532,7 +532,7 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
       const sinModelarAntes = sinModelar.length;
       const pulsar = () => (canal === 'app' ? app : web)(c.e, c.planId, socio);
 
-      // Venta cerrada (como nace un estudio) y tarifa escondida: no se crea nada que cobrar.
+      // Venta cerrada y tarifa escondida: no se crea nada que cobrar.
       const cerrada = await pulsar();
       assert.deepEqual([cerrada.status, cerrada.codigo, pagables(c.e.cuenta).length], [409, 'plan-no-disponible', 0], `venta cerrada: ${JSON.stringify(cerrada)}`);
       await c.venta(ABIERTA);
