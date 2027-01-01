@@ -142,7 +142,7 @@ export default function AccesoCliente() {
             {estudio.nombre} te ha mandado este enlace. Vas a pedir tu ficha con {correo}.
           </p>
         </div>
-        {!nombre && <Input label="Tu nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />}
+        <Input label="Tu nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />
         {aviso}
         <Button full loading={ocupado} onClick={() => void conEnlace()}>Continuar</Button>
         <Button variant="ghost" full onClick={() => void otroCorreo()}>Usar otro correo</Button>

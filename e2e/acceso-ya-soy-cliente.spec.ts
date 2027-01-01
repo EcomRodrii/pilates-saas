@@ -1,0 +1,71 @@
+import { test, expect, type Page } from '@playwright/test';
+import { SLUG, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+// Quien ya va al estudio pero no tiene su correo en la ficha: pide entrar en ella y NO se le crea otra. A tamaño de
+// móvil. La API es simulada; las reglas del servidor se prueban en supabase/tests/acceso-ficha.test.ts.
+
+const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
+const CUOTA = { id: 'plan-mes', studioId: STUDIO_ID, nombre: 'Cuota ilimitada', tipo: 'MENSUAL', precio: 60, activo: true };
+const TOKEN = 'a'.repeat(43);
+
+test.describe.configure({ timeout: 150_000 });
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+async function montar(page: Page, ruta: string) {
+  await sembrarSociaLista(page);
+  await encenderDisenoNuevo(page);
+  const c = { altas: 0, pagos: 0, acceso: [] as Record<string, unknown>[] };
+  const f = fixtureSociaLista() as unknown as Record<string, unknown>;
+  f.planesTarifa = [CUOTA];
+  // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ ...f, socia: null })));
+  await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
+  await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ error: 'sin ficha' }, 404)));
+  await page.route((u) => u.pathname === '/api/public/socio', (r) => {
+    c.altas += 1;
+    return r.fulfill(json({ error: '¿Ya eres cliente?', codigo: 'ELIGE_SI_ERES_CLIENTE' }, 409));
+  });
+  await page.route((u) => u.pathname === '/api/public/checkout-embebido', (r) => { c.pagos += 1; return r.fulfill(json({}, 500)); });
+  await page.route((u) => u.pathname === '/api/public/acceso-ficha', (r) => {
+    if (r.request().method() !== 'POST') return r.fulfill(json({ activo: true, conFicha: false, solicitud: null, preguntar: true }));
+    c.acceso.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill(json({ ok: true, resultado: 'pendiente' }));
+  });
+  await page.goto(ruta, { waitUntil: 'domcontentloaded' });
+  return c;
+}
+
+test('al comprar sin ficha se le pregunta si ya es cliente: pide la suya, sin crear otra ni pagar', async ({ page }) => {
+  const c = await montar(page, `/portal/${SLUG}/comprar`);
+  await page.locator('main').getByRole('button', { name: /^(Contratar|Comprar)/ }).first().click({ timeout: 60_000 });
+  const condiciones = page.getByTestId('alta-al-reservar');
+  await condiciones.getByLabel('Tu nombre').fill('Ana Test');
+  await condiciones.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
+
+  const pregunta = page.getByTestId('pregunta-cliente');
+  await expect(pregunta).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/acceso/cliente$`));
+  await pregunta.getByLabel('Nombre y apellidos').fill('Ana Test');
+  await pregunta.getByLabel('Móvil').fill('600111222');
+  await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+
+  await expect(page.getByTestId('solicitud-acceso-enviada')).toBeVisible();
+  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'solicitar', nombre: 'Ana Test', telefono: '600111222' }]);
+  expect([c.altas, c.pagos]).toEqual([1, 0]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('con enlace personal: el nombre se puede escribir entero y el código no se queda en la dirección', async ({ page }) => {
+  const c = await montar(page, `/portal/${SLUG}/acceso/cliente#invita=${TOKEN}`);
+  const vista = page.getByTestId('acceso-con-enlace');
+  await expect(vista).toBeVisible({ timeout: 60_000 });
+  expect(page.url()).not.toContain(TOKEN);
+  await vista.getByLabel('Tu nombre').pressSequentially('Ana Test');
+  await vista.getByRole('button', { name: 'Continuar' }).click();
+
+  await expect(page.getByTestId('solicitud-acceso-enviada')).toBeVisible();
+  expect(c.acceso).toEqual([{ studioId: STUDIO_ID, accion: 'canjear', token: TOKEN, nombre: 'Ana Test', telefono: '' }]);
+  expect(c.altas).toBe(0);
+});
