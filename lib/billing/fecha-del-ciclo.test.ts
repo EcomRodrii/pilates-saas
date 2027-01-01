@@ -69,3 +69,9 @@ test('un recibo que no es renovación conserva «vence» y «venció»', () => {
   assert.match(textoVence('2027-01-01', '2027-01-01', 'rec-abc'), /^Vence el /);
   assert.match(textoVence('2026-12-31', '2027-01-01', 'rec-abc'), /^Venció el /);
 });
+
+test('la línea de «Pago pendiente» de la app trae reciboId, no id', () => {
+  const porPagar = { reciboId: ID, concepto: 'Cuota', vence: '2027-01-01' };
+  assert.equal(lineaRecibo(porPagar, '2027-01-02').includes('enci'), false);
+  assert.match(lineaRecibo(porPagar, '2027-01-02'), /periodo desde el/);
+});

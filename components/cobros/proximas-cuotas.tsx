@@ -138,7 +138,7 @@ export function ProximasCuotasNueva({ datos, diasIniciales = 30, movil = false }
           Icono={CalendarClock}
           titulo="Próximas cuotas"
           id="proximas-cuotas-titulo"
-          sub="Las que vencen y cómo se cobrará cada una"
+          sub="Las que se renuevan y cómo se cobrará cada una"
           derecha={resumen.n > 0 ? (
             <span className="shrink-0 text-right leading-tight">
               <CifraPrivada inline className="block text-[15px] font-semibold tabular-nums text-foreground">{formatEuro(resumen.importe)}</CifraPrivada>

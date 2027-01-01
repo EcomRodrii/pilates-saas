@@ -234,9 +234,9 @@ export function textoVence(vence: string, hoy: string, reciboId?: string): strin
 }
 
 /** «Cuota de octubre · vence el 5 oct», o solo el concepto si no hay vencimiento. */
-export function lineaRecibo(p: Pick<Pago, 'concepto' | 'vence'> & { id?: string }, hoy: string): string {
+export function lineaRecibo(p: Pick<Pago, 'concepto' | 'vence'> & { id?: string; reciboId?: string }, hoy: string): string {
   if (!p.vence) return p.concepto;
-  const cuando = textoVence(p.vence, hoy, p.id);
+  const cuando = textoVence(p.vence, hoy, p.reciboId ?? p.id);
   return `${p.concepto} · ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}`;
 }
 

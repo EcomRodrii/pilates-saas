@@ -212,7 +212,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'pagos_pendientes',
     clase: 'lectura',
-    descripcion: 'Lo que está sin cobrar: lo que se debe (por cobrar más impagado), aparte lo que está en el banco sin confirmar, cuántos clientes deben algo y hasta 20 recibos con su importe, su situación y su vencimiento. Es la misma lista que «Sin cobrar» de Cobros. Úsala para «¿qué pagos tengo pendientes?» o «¿quién me debe dinero?».',
+    descripcion: 'Lo que está sin cobrar: lo que se debe (por cobrar más impagado), aparte lo que está en el banco sin confirmar, cuántos clientes deben algo y hasta 20 recibos con su importe, su situación y su fecha (cópiala con su rótulo: en una renovación de cuota es el inicio del periodo, no un vencimiento). Es la misma lista que «Sin cobrar» de Cobros. Úsala para «¿qué pagos tengo pendientes?» o «¿quién me debe dinero?».',
     esquema: objeto({ orden: enumerado(['mas_antiguos', 'mayor_importe'], 'mas_antiguos: primero los que vencieron antes; mayor_importe: primero los más grandes.') }),
     zod: zPendientes,
     permitida: rol => delAsistente(rol) && puedeVerFinanzas(rol),
