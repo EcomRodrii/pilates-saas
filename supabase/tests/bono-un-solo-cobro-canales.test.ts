@@ -94,7 +94,7 @@ function atender(metodo: string, ruta: string, q: Obj, cuenta: string): { estado
     const o = cobros.get(x[1]);
     if (!o || o.cuenta !== cuenta) return fallo(404, 'resource_missing');
     if (x[2]) {
-      if (o.status !== 'requires_payment_method') return fallo(400, 'payment_intent_unexpected_state');
+      if (!['requires_payment_method', 'requires_action'].includes(o.status)) return fallo(400, 'payment_intent_unexpected_state');
       o.status = 'canceled';
     } else if (metodo === 'POST') mezcla(o);
     const cargo = o.status === 'succeeded' ? { id: `ch_${o.id}`, object: 'charge', refunded: false } : null;
@@ -104,7 +104,7 @@ function atender(metodo: string, ruta: string, q: Obj, cuenta: string): { estado
   if (metodo === 'POST' && ruta === '/v1/checkout/sessions') {
     const id = `cs_test_Ens${process.pid}x${++serie}`;
     const total = Object.values(q.line_items ?? {}).reduce((s: number, l: any) => s + Number(l.price_data.unit_amount) * Number(l.quantity ?? 1), 0);
-    const o = { id, object: 'checkout.session', mode: 'payment', status: 'open', payment_status: 'unpaid', url: `https://checkout.stripe.com/${id}`, client_secret: `${id}_secret_ensayo`, metadata: q.metadata ?? {}, customer: null, customer_email: q.customer_email ?? null, created: creado, amount_total: total, payment_intent: null, cuenta };
+    const o = { id, object: 'checkout.session', mode: 'payment', status: 'open', payment_status: 'unpaid', url: `https://checkout.stripe.com/${id}`, client_secret: `${id}_secret_ensayo`, metadata: q.metadata ?? {}, customer: null, customer_email: q.customer_email ?? null, created: creado, amount_total: total, payment_intent: null, metadatosDelCobro: q.payment_intent_data?.metadata ?? {}, cuenta };
     sesiones.set(id, o);
     return ok(o);
   }
@@ -123,6 +123,11 @@ function atender(metodo: string, ruta: string, q: Obj, cuenta: string): { estado
   if ((x = /^\/v1\/accounts\/([^/]+)$/.exec(ruta))) return ok({ id: x[1], object: 'account', charges_enabled: true, capabilities: { card_payments: 'active', bizum_payments: 'active' } });
   if (ruta === '/v1/customer_sessions') return ok({ object: 'customer_session', client_secret: 'cuss_ensayo' });
   if (ruta.startsWith('/v1/customers')) return ok({ id: 'cus_Ensayo', object: 'customer', metadata: {} });
+  if (metodo === 'GET' && ruta === '/v1/refunds') {
+    const cargo = String(q.charge ?? '');
+    const pi = cobros.get(cargo.replace(/^ch_/, ''));
+    return ok({ object: 'list', url: ruta, has_more: false, data: pi ? [{ id: `re_${cargo}`, object: 'refund', status: 'succeeded', amount: pi.amount, charge: cargo }] : [] });
+  }
   sinModelar.push(`${metodo} ${ruta}`);
   return ok({ id: 'x_ensayo', object: 'desconocido', data: [], has_more: false });
 }
@@ -179,7 +184,7 @@ function pagar(o: Obj) {
     return;
   }
   const pi = `pi_de_${o.id}`;
-  cobros.set(pi, { id: pi, object: 'payment_intent', status: 'succeeded', amount: o.amount_total, amount_received: o.amount_total, metadata: {}, customer: 'cus_Ensayo', created: o.created, cuenta: o.cuenta, deSesion: true });
+  cobros.set(pi, { id: pi, object: 'payment_intent', status: 'succeeded', amount: o.amount_total, amount_received: o.amount_total, metadata: { ...o.metadatosDelCobro }, customer: 'cus_Ensayo', created: o.created, cuenta: o.cuenta, deSesion: true });
   Object.assign(o, { status: 'complete', payment_status: 'paid', payment_intent: pi, customer: 'cus_Ensayo', customer_details: { email: o.customer_email, name: 'Persona Ensayo' } });
 }
 
@@ -275,12 +280,12 @@ const reservarBizum = (e: Estudio, planId: string, sesionId: string) =>
   pedir(hospedado, '/api/stripe/checkout', { ...datosDeReserva(e, planId, sesionId), bizum: true, totalMostradoCentimos: 7000 });
 
 /** El webhook de Stripe: firmado, por la ruta real, esperando a lo que procesa tras responder. */
-async function llegaWebhook(o: Obj, eventoId?: string) {
+async function llegaWebhook(o: Obj, eventoId?: string, tipo?: string) {
   const esCobro = o.object === 'payment_intent';
-  const { cuenta, deSesion: _d, ...objeto } = o;
+  const { cuenta, deSesion: _d, metadatosDelCobro: _m, ...objeto } = o;
   const payload = JSON.stringify({
     id: eventoId ?? `evt_Ens${process.pid}x${Date.now()}x${++serie}`, object: 'event', account: cuenta, created: Math.floor(Date.now() / 1000),
-    type: esCobro ? 'payment_intent.succeeded' : 'checkout.session.completed', data: { object: objeto },
+    type: tipo ?? (esCobro ? 'payment_intent.succeeded' : 'checkout.session.completed'), data: { object: objeto },
   });
   const firma = new Stripe('sk_test_ensayo_no_es_real').webhooks.generateTestHeaderString({ payload, secret: SECRETO_CONNECT });
   const res = await webhook.POST(new NextRequest('http://localhost:3001/api/stripe/webhook', { method: 'POST', headers: { 'stripe-signature': firma }, body: payload }));
@@ -457,5 +462,156 @@ for (const caso of [
     await reservas(e, ['CONFIRMADA']);
     assert.deepEqual((await filas('pagos_clase', 'estado')).map((x) => x.estado), ['RESERVADA']);
     assert.equal(cargos(e.cuenta).length, 1, 'un solo cargo');
+  });
+}
+
+// ── Bonos combinados: el circuito de dinero por las rutas reales, en los dos canales ──
+const COMBINADOS = {
+  'Mix 4': { precio: 69, bolsas: [['reformer'], ['yoga', 'fuerza']] },
+  'Fusión 4': { precio: 55, bolsas: [['yoga'], ['fuerza']] },
+} as const;
+const ABIERTA = { bonos_combinados_venta_abierta: true, bonos_combinados_tarifa_cerrada: 'VISIBLES', bonos_combinados_cobro_abierto: 'RESPETAR' };
+
+async function filasDe(e: Estudio, tabla: string, columnas: string): Promise<Obj[]> {
+  const q = await admin.from(tabla).select(columnas).eq('studio_id', e.id);
+  assert.ok(!q.error, `${tabla}: ${q.error?.message}`);
+  return q.data as unknown as Obj[];
+}
+const saldoDe = (s: Obj) => (s.bolsas as { restantes: number }[]).map((b) => b.restantes);
+const nadaEntregado = async (e: Estudio, cuando: string) => {
+  assert.deepEqual(await filasDe(e, 'suscripciones', 'id'), [], `${cuando}: sin bono`);
+  assert.deepEqual((await filasDe(e, 'recibos', 'estado')).filter((r) => r.estado === 'COBRADO'), [], `${cuando}: sin recibo cobrado`);
+  assert.deepEqual(await filasDe(e, 'facturas', 'id'), [], `${cuando}: sin factura`);
+  assert.equal(cargos(e.cuenta).length, 0, `${cuando}: sin cargo`);
+};
+
+/** Estudio sintético con su tarifa combinada publicada y una clase de cada actividad. */
+async function combinado(nombre: keyof typeof COMBINADOS) {
+  const { precio, bolsas } = COMBINADOS[nombre];
+  const e = await estudio();
+  const propietaria = fixtures[fixtures.length - 1].comoPropietaria;
+  // Sin NIF válido no se emite factura; «facturas» sin cadena Veri*Factu.
+  const act = await admin.from('studios').update({ nif: 'B12345674', modo_facturacion: 'facturas', bonos_combinados_activo: true, cancelacion_ventana_horas: 1 }).eq('id', e.id);
+  assert.ok(!act.error, act.error?.message);
+  const tipos: Record<string, string> = {};
+  const salas: Record<string, string> = {};
+  for (const t of ['reformer', 'yoga', 'fuerza']) {
+    tipos[t] = idUnico('tipo'); salas[t] = idUnico('sala');
+    await insertar('tipos_clase', { id: tipos[t], studio_id: e.id, nombre: t });
+    await insertar('salas', { id: salas[t], studio_id: e.id, nombre: salas[t], capacidad: 10 });
+  }
+  const planId = idUnico('plan');
+  await insertar('planes_tarifa', {
+    id: planId, studio_id: e.id, nombre, precio, tipo: 'BONO', sesiones: 4, validez_dias: 30, activo: true, matricula: 0,
+    reparto_sesiones: bolsas.map((b, i) => ({ id: `g${i + 1}`, sesiones: 2, tipos: b.map((t) => tipos[t]) })),
+  });
+  for (const t of bolsas.flat()) await insertar('plan_tipos_clase', { studio_id: e.id, plan_id: planId, tipo_clase_id: tipos[t] });
+  let hora = 0;
+  const clase = async (t: string) => {
+    const id = idUnico('ses');
+    const inicio = Date.now() + 3 * 86_400_000 + ++hora * 3_600_000;
+    await insertar('sesiones', { id, studio_id: e.id, tipo_clase_id: tipos[t], sala_id: salas[t], inicio: new Date(inicio).toISOString(), fin: new Date(inicio + 50 * 60_000).toISOString(), aforo_maximo: 10 });
+    return id;
+  };
+  const reservarConBono = async (socio: string, sesion: string) => {
+    const r = await admin.rpc('reservar_plaza', { p_studio_id: e.id, p_sesion_id: sesion, p_socio_id: socio, p_reserva_id: idUnico('res'), p_suscripcion_id: 'elige-la-base' });
+    return r.error?.message ?? null;
+  };
+  const venta = async (valores: Obj) => {
+    const r = await admin.from('studios').update(valores).eq('id', e.id);
+    assert.ok(!r.error, r.error?.message);
+  };
+  return { e, propietaria, planId, precio, bolsas, clase, reservarConBono, venta };
+}
+
+for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
+  for (const canal of ['app', 'web'] as const) {
+    test(`combinado · ${nombre} por la ${canal}: cerrado no cobra; tarjeta rechazada, 3DS y aviso repetido dejan un cobro, un recibo, una factura y 2 + 2`, async () => {
+      const c = await combinado(nombre);
+      const socio = await nacerFicha(c.e);
+      const pulsar = () => (canal === 'app' ? app : web)(c.e, c.planId, socio);
+
+      // Venta cerrada (como nace un estudio) y tarifa escondida: no se crea nada que cobrar.
+      const cerrada = await pulsar();
+      assert.deepEqual([cerrada.status, pagables(c.e.cuenta).length], [409, 0], `venta cerrada: ${JSON.stringify(cerrada)}`);
+      await c.venta(ABIERTA);
+      await admin.from('planes_tarifa').update({ activo: false }).eq('id', c.planId);
+      const escondida = await pulsar();
+      assert.deepEqual([escondida.status, pagables(c.e.cuenta).length], [409, 0], `tarifa sin publicar: ${JSON.stringify(escondida)}`);
+      await admin.from('planes_tarifa').update({ activo: true }).eq('id', c.planId);
+
+      const primera = await pulsar();
+      assert.equal(primera.status, 200, JSON.stringify(primera));
+      const [intento] = pagables(c.e.cuenta);
+      // Tarjeta rechazada: el cobro sigue abierto y no se entrega nada.
+      if (canal === 'app') await llegaWebhook(intento, undefined, 'payment_intent.payment_failed');
+      await nadaEntregado(c.e, 'tarjeta rechazada');
+      const reintento = await pulsar();
+      assert.equal(reintento.status, 200, JSON.stringify(reintento));
+      assert.equal(pagables(c.e.cuenta).length, 1, 'al reintentar sigue habiendo un solo cobro que pagar');
+
+      // 3DS a medias y abandonado: nada entregado, y volver a pulsar no deja dos cobros vivos.
+      if (canal === 'app') {
+        const [conDesafio] = pagables(c.e.cuenta);
+        conDesafio.status = 'requires_action';
+        await llegaWebhook(conDesafio, undefined, 'payment_intent.requires_action');
+        await nadaEntregado(c.e, '3DS a medias');
+        const tras = await pulsar();
+        assert.equal(tras.status, 200, JSON.stringify(tras));
+        const vivos = [...cobros.values()].filter((p) => p.cuenta === c.e.cuenta && ['requires_payment_method', 'requires_action'].includes(p.status));
+        assert.equal(vivos.length, 1, `un solo cobro vivo tras el 3DS: ${JSON.stringify(vivos.map((p) => p.status))}`);
+        vivos[0].status = 'requires_payment_method';
+      }
+
+      const [cobro, ...otros] = pagables(c.e.cuenta);
+      assert.ok(cobro && !otros.length, 'un solo cobro pagable');
+      pagar(cobro);
+      const evento = `evt_Ens${process.pid}xcombinado${Date.now()}x${++serie}`;
+      await llegaWebhook(cobro, evento);
+      await llegaWebhook(cobro, evento);
+      await llegaWebhook(cobro);
+
+      const recibos = await filasDe(c.e, 'recibos', 'id, estado, importe');
+      assert.deepEqual(recibos.map((r) => [r.estado, Number(r.importe)]), [['COBRADO', c.precio]]);
+      assert.deepEqual((await filasDe(c.e, 'facturas', 'recibo_id, total')).map((f) => [f.recibo_id, Number(f.total)]), [[recibos[0].id, c.precio]]);
+      const bonos = await filasDe(c.e, 'suscripciones', 'estado, sesiones_restantes, bolsas, fecha_inicio, fecha_fin');
+      assert.deepEqual(bonos.map((b) => [b.estado, b.sesiones_restantes, saldoDe(b)]), [['ACTIVA', 4, [2, 2]]]);
+      assert.equal((Date.parse(bonos[0].fecha_fin) - Date.parse(bonos[0].fecha_inicio)) / 86_400_000, 30, 'caduca a los 30 días');
+      assert.equal(cargos(c.e.cuenta).length, 1, 'un solo cargo');
+    });
+  }
+
+  test(`combinado · ${nombre} devuelto: avisa sin tocar nada y, al revertirlo el estudio, no queda saldo en ninguna actividad`, async () => {
+    const c = await combinado(nombre);
+    await c.venta(ABIERTA);
+    const socio = await nacerFicha(c.e);
+    const compra = await (nombre === 'Mix 4' ? app : web)(c.e, c.planId, socio);
+    assert.equal(compra.status, 200, JSON.stringify(compra));
+    const [cobro] = pagables(c.e.cuenta);
+    pagar(cobro);
+    await llegaWebhook(cobro);
+    const primeraActividad = c.bolsas[0][0];
+    assert.equal(await c.reservarConBono(socio, await c.clase(primeraActividad)), null);
+
+    const pi = cobro.object === 'payment_intent' ? cobro : cobros.get(cobro.payment_intent)!;
+    const cargo = { id: `ch_${pi.id}`, object: 'charge', payment_intent: pi.id, refunded: true, amount: pi.amount, amount_refunded: pi.amount, cuenta: c.e.cuenta };
+    await llegaWebhook(cargo, undefined, 'charge.refunded');
+    await llegaWebhook(cargo, undefined, 'charge.refunded');
+    const [dev, ...mas] = await filasDe(c.e, 'devoluciones', 'id, estado');
+    assert.ok(dev && !mas.length, `una sola devolución anotada · sin modelar: ${sinModelar.join(' | ')}`);
+    assert.equal(dev.estado, 'PENDIENTE_REVISION');
+    assert.deepEqual((await filasDe(c.e, 'suscripciones', 'bolsas')).map(saldoDe), [[1, 2]], 'la devolución sola no quita nada');
+
+    const { data: sesion } = await c.propietaria.auth.getSession();
+    const revertir = await import('../../app/api/devoluciones/revertir/route.ts');
+    const res = await revertir.POST(new NextRequest('http://localhost:3001/api/devoluciones/revertir', {
+      method: 'POST', body: JSON.stringify({ devolucionId: dev.id, accion: 'REVERTIR' }),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${sesion.session!.access_token}` },
+    }));
+    assert.equal(res.status, 200, await res.clone().text());
+    const [bono] = await filasDe(c.e, 'suscripciones', 'estado, sesiones_restantes, bolsas');
+    assert.deepEqual([bono.estado, bono.sesiones_restantes, saldoDe(bono)], ['CANCELADA', 0, [0, 0]]);
+    assert.notEqual(await c.reservarConBono(socio, await c.clase(primeraActividad)), null, 'con el bono devuelto no se reserva');
+    assert.notEqual(await c.reservarConBono(socio, await c.clase(c.bolsas[1][0])), null, 'tampoco la otra actividad');
   });
 }
