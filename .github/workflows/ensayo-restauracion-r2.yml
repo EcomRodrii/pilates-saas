@@ -1,0 +1,85 @@
+name: Ensayo de restauración con R2
+
+# Copia cifrada SINTÉTICA subida a un bucket de ensayo de R2 y restaurada en un Supabase desechable del runner.
+# Solo se lanza subiendo a esta rama y, por el entorno protegido, con aprobación. Nunca en pull requests.
+# Los secretos viven en el entorno y solo los ve el último paso. Los pasos de arranque son los del job RLS de ci.yml.
+on:
+  push:
+    branches: [claude/ensayo-restauracion-r2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensayo-restauracion-r2
+  cancel-in-progress: false
+
+jobs:
+  ensayo:
+    name: Copia sintética por R2 real
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ensayo-restauracion-r2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reservar los puertos del Supabase local
+        run: scripts/ci/reservar-puertos.sh 54320-54329
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.114.0
+
+      - name: Reordenar panel_interno antes de 0135 (solo para este job)
+        run: mv supabase/migrations/20260725170000_panel_interno.sql supabase/migrations/01340_panel_interno.sql
+
+      - name: Reordenar el revoke de tiene_consentimiento_salud tras su creación (solo para este job)
+        run: mv supabase/migrations/20260729161000_tiene_consentimiento_salud_revoca_anon.sql supabase/migrations/20260804201831_tiene_consentimiento_salud_revoca_anon.sql
+
+      - name: Saltar el ALTER de RLS sobre la tabla huérfana respaldo_sereno_studio1 (solo para este job)
+        run: rm supabase/migrations/20260819211544_respaldo_sereno_studio1_rls.sql
+
+      - name: Saltar el PAY-4 original, roto de origen — el sustituto ya crea la tabla de verdad (solo para este job)
+        run: rm supabase/migrations/20260918000200_pay4_cobros_intentos.sql
+
+      - name: Quitar el revoke/grant prematuro y redundante de reservar_plaza(9) en 20260919074101 (solo para este job)
+        run: |
+          sed -i \
+            -e '/^revoke execute on function public\.reservar_plaza(text, text, text, text, boolean, boolean, text, boolean, boolean) from public, anon, authenticated;$/d' \
+            -e '/^grant execute on function public\.reservar_plaza(text, text, text, text, boolean, boolean, text, boolean, boolean) to service_role, postgres;$/d' \
+            supabase/migrations/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
+
+      - name: Apartar el seed de desarrollo antes de arrancar (solo para este job)
+        run: mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
+
+      - name: Arrancar Supabase local
+        run: supabase start
+
+      - name: Aplicar migraciones desde cero (sin el seed de desarrollo)
+        run: supabase db reset --no-seed
+
+      - name: Exportar credenciales del Supabase local
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_LOCAL_URL=$API_URL"
+            echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_LOCAL_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+
+      - name: Ensayo de restauración
+        env:
+          ENSAYO_R2_REAL: '1'
+          R2_ACCOUNT_ID: ${{ secrets.ENSAYO_R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.ENSAYO_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.ENSAYO_R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET_UE: ${{ secrets.ENSAYO_R2_BUCKET }}
+        run: node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types supabase/tests/restauracion-ciclo-completo.test.ts
