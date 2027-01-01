@@ -19,6 +19,9 @@ export interface DatosBio {
   nombre: string;
   logoUrl: string | null;
   color: string;
+  /** La «Apariencia» de su app de alumna: la reserva desde Bio se ve igual. */
+  apariencia: unknown;
+  aparienciaAplicada: boolean;
   estudio: EstudioBio;
   valoraciones: { media: number; total: number } | null;
   verificado: boolean;
@@ -161,6 +164,8 @@ export async function datosBio(admin: SupabaseClient, slug: string): Promise<(Da
     nombre: seo.nombre,
     logoUrl: seo.logoUrl,
     color: seo.colorPrimario,
+    apariencia: seo.aparienciaApp,
+    aparienciaAplicada: seo.aparienciaAplicada !== false,
     estudio: {
       slug: seo.slug, telefono: seo.telefono, email: seo.email, direccion: seo.direccion, ciudad: seo.ciudad,
       sitioWeb: f.sitio_web as string | null, redesSociales: tema.redesSociales ?? null,

@@ -3,6 +3,7 @@
 // La página de Tentare Bio. La misma pieza para la vista previa del editor y la
 // página pública, así la vista previa no puede mentir.
 
+import dynamic from 'next/dynamic';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BadgeCheck, CalendarDays, ChevronRight, Clock, Globe, Home, Mail, MapPin, MessageCircle, Phone, Smartphone, Tag, Users, Link2 } from 'lucide-react';
 import { tipografiaPorId, type TipografiaId } from '@/lib/student/apariencia';
@@ -14,6 +15,9 @@ import type { DatosBio } from '@/lib/bio/servidor';
 import { cn } from '@/lib/utils';
 import type { CanalId } from '@/lib/canales-estudio';
 
+// Clases, Stripe y el formulario solo se descargan si alguien va a reservar.
+const ReservaBio = dynamic(() => import('./reserva-bio').then((m) => m.ReservaBio), { ssr: false });
+
 const ICONOS: Record<Destino, typeof Clock> = {
   reservar: CalendarDays, horario: Clock, bonos: Tag, equipo: Users, estudio: Home, app: Smartphone,
   whatsapp: MessageCircle, llamar: Phone, correo: Mail, 'como-llegar': MapPin,
@@ -23,6 +27,8 @@ const TITULO = { s: '18px', m: '22px', l: '28px' } as const;
 
 export function PaginaBio({ doc, datos, urls, previa, className }: { doc: DocumentoBio; datos: DatosBio; urls: Record<string, string>; previa?: boolean; className?: string }) {
   const d = doc.diseno;
+  // `null` = aún no se ha pedido; después se queda montada para no perder lo escrito.
+  const [reserva, setReserva] = useState<boolean | null>(null);
   const url = (archivo: string | null) => (archivo ? urls[archivo] : undefined);
   const fondoUrl = url(d.fondoArchivo);
   const cabecera = url(d.cabeceraArchivo) ?? datos.logoUrl;
@@ -45,8 +51,14 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
     <div
       className={cn('relative w-full overflow-hidden', className)}
       style={{ ...fondo, color: d.texto, fontFamily: fuente.texto }}
-      // En la vista previa nada navega.
-      onClickCapture={previa ? (e) => { if ((e.target as Element).closest('a')) e.preventDefault(); } : undefined}
+      // En la vista previa nada navega. En la página, «reservar» se abre aquí mismo.
+      onClickCapture={(e) => {
+        const enlace = (e.target as Element).closest('a');
+        if (previa) { if (enlace) e.preventDefault(); return; }
+        if (!enlace?.hasAttribute('data-reservar') || e.metaKey || e.ctrlKey) return;
+        e.preventDefault();
+        setReserva(true);
+      }}
     >
       {d.fondo === 'video' && fondoUrl && (
         <video src={fondoUrl} autoPlay muted loop playsInline aria-hidden className="absolute inset-0 size-full object-cover motion-reduce:hidden" />
@@ -85,6 +97,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         </div>
         {(d.verMarca || !datos.puedeOcultarMarca) && <p className="mt-2 text-[11px] opacity-55">Hecho con Tentare</p>}
       </main>
+      {reserva !== null && <ReservaBio slug={s.slug} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva} onCerrar={() => setReserva(false)} />}
     </div>
   );
 }
@@ -134,7 +147,7 @@ function EnlaceBio({ enlace: e, datos, urls, tarjeta, cta }: { enlace: Enlace; d
   const imagen = e.imagen ? urls[e.imagen] : undefined;
   const grande = e.vista === 'foto' && imagen;
   return (
-    <a href={href} target={externo ? '_blank' : undefined} rel="noopener noreferrer" className={cn('block w-full overflow-hidden text-left', grande && '!rounded-[22px]')} style={tarjeta}>
+    <a href={href} data-reservar={e.destino === 'reservar' || e.destino === 'horario' ? '' : undefined} target={externo ? '_blank' : undefined} rel="noopener noreferrer" className={cn('block w-full overflow-hidden text-left', grande && '!rounded-[22px]')} style={tarjeta}>
       {grande && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imagen} alt="" className="h-36 w-full object-cover" />
