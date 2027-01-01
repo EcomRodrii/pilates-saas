@@ -33,7 +33,7 @@ const RAIZ = join(import.meta.dirname, '..');
 
 /** La web comercial: lo que lee quien todavía no es cliente. */
 const WEB = [
-  'app/page.tsx', 'app/layout.tsx', 'app/precios', 'app/empieza', 'app/sobre-tentare', 'app/seguridad',
+  'app/page.tsx', 'app/layout.tsx', 'app/precios', 'app/empieza', 'app/sobre-tentare', 'app/prensa', 'app/seguridad',
   'app/(legal)', 'app/comparativa', 'app/soluciones', 'app/funcionalidades', 'app/recursos', 'app/glosario',
   'components/landing', 'components/web', 'components/comparativa', 'components/soluciones',
   'components/funcionalidades', 'components/recursos', 'lib/recursos', 'lib/seo', 'lib/landing',
