@@ -8,6 +8,8 @@
 //
 // Fase 1: INAPP (la fila ya materializada) + PUSH (stub que se completa en PR2).
 // ─────────────────────────────────────────────────────────────────────────────
+import { permisoNoEsencial } from '../comunicaciones/no-esenciales.ts';
+import { EVENTOS } from './eventos.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LEGAL } from '../legal-info.ts';
 import type { DeliveryStatus, NotificationChannel, NotificationRow, Recipient } from './types.ts';
@@ -32,6 +34,20 @@ export interface Canal {
     notificacion: NotificationRow;
     destinatario: Recipient;
   }): Promise<ResultadoCanal>;
+}
+
+// Empujones de arranque, el consejo del día y el resumen de la mañana de una apertura: no son necesarios para el
+// servicio, así que quien pidió solo lo esencial no los recibe ni por correo ni en el móvil (en el panel sí se ven).
+// Se pregunta justo antes de enviar, reintentos incluidos. Las ALERTAS (apertura, clases fijas) sí son esenciales.
+const NO_ESENCIALES: ReadonlySet<string> = new Set([
+  EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA,
+  EVENTOS.DECISION_MENSAJE_DIA, EVENTOS.OPENING_BRIEF,
+]);
+
+async function vetoNoEsencial(admin: SupabaseClient, n: NotificationRow, userId: string | null): Promise<ResultadoCanal | null> {
+  if (!NO_ESENCIALES.has(n.eventType)) return null;
+  const permiso = await permisoNoEsencial(admin, userId);
+  return permiso === 'si' ? null : { status: 'SKIPPED', error: `no esencial: ${permiso}` };
 }
 
 // INAPP: la propia fila `notification` ES la entrega dentro de la app. No hay
@@ -66,7 +82,8 @@ const inapp: Canal = {
 //  · El resultado por endpoint no se guardaba en ningún sitio: «no le llegó a esta
 //    alumna, ¿por qué?» no tenía respuesta.
 
-export type EstadoEndpoint = 'ok' | 'caducada' | 'transitorio' | 'rechazado';
+/** `vetado`: no se intentó (más) porque ya no se debe mandar; no dice nada del dispositivo. */
+export type EstadoEndpoint = 'ok' | 'caducada' | 'transitorio' | 'rechazado' | 'vetado';
 
 export interface ResultadoEndpoint {
   id: string;
@@ -174,6 +191,8 @@ export async function enviarAEndpoints(
   prioridad: string,
   enviar: Enviador,
   espera: (ms: number) => Promise<void> = dormir,
+  /** Se pregunta antes de CADA intento; `false` = no se manda más a ese endpoint. */
+  puedeEnviar: () => Promise<boolean> = async () => true,
 ): Promise<ResultadoEndpoint[]> {
   const opciones = { ...opcionesPush(prioridad), timeout: PLAZO_ENDPOINT_MS };
   return Promise.all(endpoints.map(async (e): Promise<ResultadoEndpoint> => {
@@ -182,6 +201,7 @@ export async function enviarAEndpoints(
     for (let intento = 0; intento <= REINTENTOS_TRANSITORIOS; intento++) {
       let codigo: number | undefined;
       let detalle: string | undefined;
+      if (!(await puedeEnviar())) return { id: e.id, host, estado: 'vetado' };
       try {
         const r = await enviar({ endpoint: e.endpoint, keys: { p256dh: e.p256dh, auth: e.auth } }, payload, opciones);
         codigo = r?.statusCode ?? 201;
@@ -236,6 +256,8 @@ const push: Canal = {
     // Leer mal NO es «no tiene suscripción»: se dice, no se calla.
     if (errSubs) return { status: 'FAILED', error: `no se pudieron leer sus suscripciones: ${errSubs.message}` };
     if (!todas || todas.length === 0) return { status: 'SKIPPED', error: 'sin suscripción push: la usuaria no ha activado los avisos en ningún dispositivo' };
+    const veto = await vetoNoEsencial(admin, notificacion, destinatario.userId);
+    if (veto) return veto;
     // La app de un estudio solo lleva los avisos de su estudio, y solo si sigue activa.
     const hayAppsDeEstudio = todas.some((s) => {
       const e = leerEndpointApns(s.endpoint as string);
@@ -290,11 +312,18 @@ const push: Canal = {
       icon: logoUrl || urlMonograma(st?.nombre as string | undefined, st?.color_primario as string | undefined, 192),
     });
 
+    const vetoEnEnvio: { r?: ResultadoCanal } = {};
     const resultados = await enviarAEndpoints(
       subs as EndpointPush[], payload, notificacion.priority,
       (sub, cuerpo, opciones) => (esEndpointApns(sub.endpoint)
         ? enviarApns(sub.endpoint, cuerpo, opciones, apns!)
         : webpush!.sendNotification(sub, cuerpo, opciones)),
+      undefined,
+      async () => {
+        const r = await vetoNoEsencial(admin, notificacion, destinatario.userId);
+        if (r) vetoEnEnvio.r = r;
+        return !r;
+      },
     );
 
     const caducadas = resultados.filter((r) => r.estado === 'caducada').map((r) => r.id);
@@ -311,6 +340,7 @@ const push: Canal = {
         else await admin.from('push_subscription').update({ failure_count: previa + 1 }).eq('id', r.id);
       }
     }
+    if (vetoEnEnvio.r && !resultados.some((r) => r.estado === 'ok')) return vetoEnEnvio.r;
     return resumirPush(resultados, caducadas.length);
   },
 };
@@ -320,7 +350,7 @@ const push: Canal = {
 // Import perezoso de `resend` para no cargarlo salvo cuando de verdad se envía.
 const email: Canal = {
   nombre: 'EMAIL',
-  async enviar({ notificacion, destinatario }) {
+  async enviar({ admin, notificacion, destinatario }) {
     if (!destinatario.email) return { status: 'SKIPPED', error: 'destinatario sin email' };
     // En un const: el estrechamiento de `destinatario.email` se pierde dentro
     // del callback de `conReintentoResend` (TS no puede saber que nadie lo ha
@@ -367,13 +397,20 @@ const email: Canal = {
       // documenta que «un FAILED no se reintenta solo»: el primero que cayera en
       // el límite de tasa se perdía definitivamente. Reintentar no puede
       // duplicar: el `idempotencyKey` ya estaba puesto.
-      const { data, error } = await conReintentoResend(() => resend.emails.send(
-        {
-          from, to: [emailDestino], subject: notificacion.title, html,
-          ...(replyTo ? { replyTo } : {}),
-        },
-        { idempotencyKey: `noti-${notificacion.id}` },
-      ));
+      const veto: { r?: ResultadoCanal } = {};
+      const { data, error } = await conReintentoResend(async () => {
+        // Antes de CADA intento: entre uno y el siguiente puede haber pedido solo lo esencial.
+        veto.r = (await vetoNoEsencial(admin, notificacion, destinatario.userId)) ?? undefined;
+        if (veto.r) return { data: null, error: null };
+        return resend.emails.send(
+          {
+            from, to: [emailDestino], subject: notificacion.title, html,
+            ...(replyTo ? { replyTo } : {}),
+          },
+          { idempotencyKey: `noti-${notificacion.id}` },
+        );
+      });
+      if (veto.r) return veto.r;
       if (error) return { status: 'FAILED', error: error.message };
       return { status: 'SENT', providerId: data?.id };
     } catch (e) {

@@ -131,7 +131,7 @@ Mira tres cosas antes de dar por bueno el primer lote de verdad:
 1. Que NO haya caído en spam. Si cayó, arréglalo antes de escribir a nadie.
 2. Que el remitente se vea como una persona: ${remitenteProspeccion()}
 3. Que el pie de abajo lleve tu identidad y la vía de baja.`,
-});
+}, async () => 'si'); // a nuestro propio buzón: no hay baja que consultar
 
 if (resultado.ok) {
   ok(`correo enviado a ${usuario}`);

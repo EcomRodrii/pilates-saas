@@ -1,3 +1,4 @@
+import type { Permiso } from '../comunicaciones/no-esenciales.ts';
 import { Resend } from 'resend';
 import { correoInformeMensual } from '@/lib/emails/tentare/cuenta';
 import { remitentePorMarca } from '@/lib/emails/remitente';
@@ -19,7 +20,9 @@ export async function enviarEmailInformeMensual(params: {
   ingresos: string;
   ocupacion: string;
   dias: { cuando: string; que: string }[];
-}): Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }> {
+  /** No esencial: se pregunta justo antes de enviar. */
+  permiso: () => Promise<Permiso>;
+}): Promise<{ ok: boolean; skipped?: boolean; vetado?: Exclude<Permiso, 'si'>; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
   if (!params.to) return { ok: false, error: 'Sin destinatario' };
@@ -39,6 +42,8 @@ export async function enviarEmailInformeMensual(params: {
     });
     const marca = nombreAppPorRol('PROPIETARIO');
     const resend = new Resend(apiKey);
+    const permiso = await params.permiso();
+    if (permiso !== 'si') return { ok: false, skipped: true, vetado: permiso };
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca(marca),
       to: [params.to],

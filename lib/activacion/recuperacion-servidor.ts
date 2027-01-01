@@ -1,3 +1,4 @@
+import { permisoNoEsencial, type Permiso } from '../comunicaciones/no-esenciales.ts';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
@@ -24,8 +25,8 @@ import {
 
 type Admin = SupabaseClient;
 
-export type Enviar = (p: { to: string; estudioNombre: string; tipo: TipoBloqueo; href: string }) =>
-  Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }>;
+export type Enviar = (p: { to: string; estudioNombre: string; tipo: TipoBloqueo; href: string; permiso: () => Promise<Permiso> }) =>
+  Promise<{ ok: boolean; skipped?: boolean; vetado?: Exclude<Permiso, 'si'>; error?: string; id?: string }>;
 
 export interface FilaSenales {
   studio_id: string; nombre: string | null; owner_auth_user_id: string | null; alta_en: string;
@@ -135,12 +136,17 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
       continue;
     }
 
-    const env = await opciones.enviar({ to: email, estudioNombre: f.nombre ?? 'tu estudio', tipo: bloqueo.tipo, href: bloqueo.href });
+    const env = await opciones.enviar({
+      to: email, estudioNombre: f.nombre ?? 'tu estudio', tipo: bloqueo.tipo, href: bloqueo.href,
+      permiso: () => permisoNoEsencial(admin, f.owner_auth_user_id),
+    });
     if (env.ok) {
       await admin.from('recuperacion_casos').update({ estado: 'enviado', enviado_en: new Date().toISOString(), mensaje_id: env.id ?? null }).eq('id', reclamo.id);
       r.enviados++;
       continue;
     }
+    // Vetado (pidió solo lo esencial, o no se pudo leer su cuenta): sin caso abierto, y se sigue con los demás.
+    if (env.vetado) { await admin.from('recuperacion_casos').delete().eq('id', reclamo.id); continue; }
     if (env.skipped) { await admin.from('recuperacion_casos').delete().eq('id', reclamo.id); break; } // Resend sin configurar: sin rastro
     r.fallidos++;
     await admin.from('recuperacion_casos').update({ estado: 'fallido', error: (env.error ?? 'No salió').slice(0, 200) }).eq('id', reclamo.id);
