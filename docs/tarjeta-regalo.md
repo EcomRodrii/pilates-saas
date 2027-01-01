@@ -81,3 +81,12 @@ Venta en Caja/POS; envío programado en una fecha (hay que decidir cron: cuota d
 concreto (choca con el motor de derechos y el contrato `res-pf-`); pagar una compra online con el saldo (checkout con
 cobertura parcial); PDF imprimible (hoy el correo imprime bien); widget incrustable (el catálogo de widgets lo dice);
 varias plantillas; transferir saldo.
+
+## Pendiente antes de activar el regalo de bono (revisión del 1-ene-2027)
+
+- No hay tests de `regalo_crear_plan` ni `regalo_entregar_plan`, ni de sus permisos en `rls-regalo.test.ts`.
+- `tarjetas_regalo.plan_id` no tiene índice ni obliga a que la tarifa sea del mismo estudio; solo lo comprueba `regalo_crear_plan`.
+- `regalo_entregar_plan` usa el `p_sesiones` que recibe, no `plan_sesiones`, y no rechaza de forma explícita un `p_socio_id` nulo.
+- Anular cancela la suscripción, pero no las reservas ya hechas con el bono.
+
+El SQL ya está aplicado en producción: cualquier corrección va en una migración nueva.
