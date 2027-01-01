@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sellarFacturaDeRecibo, sellarRectificativaDeFactura } from './sellar-factura-server.ts';
+import { reintentarFacturasPendientesDeSellar } from './confirmar-cobro.ts';
 import { generarFacturaHTML, type FacturaImprimible } from '../factura-pdf.ts';
 import { faltaDomicilioReceptor } from '../facturas/receptor.ts';
 import { nifValido } from '../nif.ts';
@@ -33,7 +34,8 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '' }
     from(tabla: string) {
       const filtros: [string, unknown][] = [];
       let cambios: Fila | null = null;
-      const filas = () => (tablas[tabla] ?? []).filter(f => filtros.every(([k, v]) => f[k] === v));
+      const dentro: [string, unknown[]][] = [];
+      const filas = () => (tablas[tabla] ?? []).filter(f => filtros.every(([k, v]) => f[k] === v) && dentro.every(([k, v]) => v.includes(f[k])));
       const una = async () => {
         if (tabla === falla) return { data: null, error: { message: 'corte' } };
         const f = filas()[0] ?? null;
@@ -41,12 +43,17 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '' }
         return { data: f, error: null };
       };
       const q = {
-        select() { return q; }, limit() { return q; }, or() { return q; },
+        select() { return q; }, limit() { return q; }, or() { return q; }, order() { return q; },
+        in(k: string, v: unknown[]) { dentro.push([k, v]); return q; },
         eq(k: string, v: unknown) { filtros.push([k, v]); return q; },
         is(k: string, v: unknown) { filtros.push([k, v]); return q; },
         update(c: Fila) { cambios = c; return q; },
         maybeSingle: una,
-        then(ok: (r: unknown) => unknown) { return Promise.resolve({ data: filas(), count: filas().length, error: null }).then(ok); },
+        then(ok: (r: unknown) => unknown) {
+          const vistas = filas();
+          if (cambios) for (const f of vistas) Object.assign(f, cambios);
+          return Promise.resolve({ data: vistas, count: vistas.length, error: null }).then(ok);
+        },
       };
       return q;
     },
@@ -142,4 +149,20 @@ test('datos suprimidos con la factura pendiente: no se emite como simplificada',
   const { admin, reservas } = falsa(tablas);
   assert.equal((await sellarFacturaDeRecibo(admin, P)).ok, false);
   assert.equal(reservas.length, 0);
+});
+
+test('retorno de un pendiente: el barrido la deja marcada sin domicilio, la emite una vez al completarlo y no repite', async () => {
+  const tablas = datos({ nif: NIF, direccion: null });
+  Object.assign(tablas.recibos[0], { estado: 'COBRADO', factura_pendiente_sellar: true, metodo_cobro: 'TARJETA' });
+  const { admin, reservas } = falsa(tablas);
+
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.deepEqual([reservas.length, tablas.recibos[0].factura_pendiente_sellar], [0, true]);
+
+  tablas.socios[1].direccion = DOMICILIO;
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 1);
+  assert.deepEqual([reservas.length, tablas.recibos[0].factura_pendiente_sellar], [1, false]);
+
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.equal(reservas.length, 1);
 });
