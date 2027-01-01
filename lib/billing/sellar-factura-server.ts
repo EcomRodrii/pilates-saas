@@ -134,6 +134,13 @@ export async function sellarFacturaDeRecibo(
     return { ok: false, error: 'Identificadores inválidos' };
   }
 
+  // El domicilio lo pone la base al insertar (trigger): se lee para que la factura recién emitida lo imprima.
+  const domicilioDe = async (numero: string): Promise<string | null> => {
+    const { data } = await admin.from('facturas').select('receptor_domicilio')
+      .eq('studio_id', studioId).eq('numero_completo', numero).maybeSingle();
+    return data?.receptor_domicilio ?? null;
+  };
+
   const cargarExistente = async (): Promise<FilaFacturaReservada | null> => {
     const { data: porId } = await admin
       .from('facturas').select(COLS_SELLO)
@@ -339,6 +346,7 @@ export async function sellarFacturaDeRecibo(
           verifactuHash: null, verifactuPrevHash: null, verifactuTs: null, verifactuSeq: null,
           numeroCompleto: reserva.numero_completo, fechaEmision: fechaEmisionCalc, fechaOperacion,
           receptorNombre: receptorNombreCalc, receptorNIF: receptorNIFCalc,
+          receptorDomicilio: await domicilioDe(reserva.numero_completo),
           baseImponible: baseCalc, cuotaIVA: cuotaCalc, total: totalCalc,
         },
       };
@@ -431,7 +439,10 @@ export async function sellarFacturaDeRecibo(
     ok: true,
     sellada: true,
     aviso: null,
-    factura: { ...salida, numeroCompleto, fechaEmision, fechaOperacion, receptorNombre, receptorNIF, baseImponible, cuotaIVA, total },
+    factura: {
+      ...salida, numeroCompleto, fechaEmision, fechaOperacion, receptorNombre, receptorNIF,
+      receptorDomicilio: await domicilioDe(numeroCompleto), baseImponible, cuotaIVA, total,
+    },
   };
 }
 

@@ -1863,6 +1863,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         fechaOperacion: s.fechaOperacion !== undefined ? s.fechaOperacion : f.fechaOperacion,
         receptorNombre: s.receptorNombre ?? f.receptorNombre,
         receptorNIF: s.receptorNIF !== undefined ? s.receptorNIF : f.receptorNIF,
+        receptorDomicilio: s.receptorDomicilio !== undefined ? s.receptorDomicilio : f.receptorDomicilio,
         baseImponible: s.baseImponible ?? f.baseImponible,
         cuotaIVA: s.cuotaIVA ?? f.cuotaIVA,
         total: s.total ?? f.total,

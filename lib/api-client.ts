@@ -2091,6 +2091,7 @@ export interface FacturaSellada {
   fechaOperacion?: string | null;
   receptorNombre?: string;
   receptorNIF?: string | null;
+  receptorDomicilio?: string | null;
   baseImponible?: number;
   cuotaIVA?: number;
   total?: number;

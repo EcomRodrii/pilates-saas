@@ -16,24 +16,23 @@ begin
     new.receptor_domicilio := old.receptor_domicilio;
     return new;
   end if;
-  new.receptor_domicilio := null;
-  -- Solo al emitir (hoy o ayer, sin sellar): restaurar una copia antigua no puede inventar un domicilio.
-  if coalesce(new.receptor_nif, '') = '' or new.verifactu_hash is not null
+  -- Lo que llega informado (restaurar una copia) se conserva: `authenticated` no inserta facturas, solo el servidor.
+  -- Solo se copia de la ficha al emitir (hoy o ayer, sin sellar): restaurar una antigua no puede inventar un domicilio.
+  if new.receptor_domicilio is not null or coalesce(new.receptor_nif, '') = '' or new.verifactu_hash is not null
      or new.fecha_emision < (now() at time zone 'Europe/Madrid')::date - 1 then
     return new;
   end if;
-  -- La rectificativa repite el de su original; si no tenía, toma el de la ficha (es como se corrige).
-  if new.rectifica_a is not null then
+  -- La rectificativa toma el de la ficha actual (así se corrige un domicilio equivocado)…
+  select nullif(btrim(s.direccion), '') into new.receptor_domicilio
+    from public.recibos r
+    join public.socios s on s.id = r.socio_id and s.studio_id = r.studio_id
+   where r.studio_id = new.studio_id
+     and r.id = coalesce(new.recibo_id,
+       (select o.recibo_id from public.facturas o where o.id = new.rectifica_a and o.studio_id = new.studio_id));
+  -- …y, si la ficha ya no lo tiene, repite el de su original.
+  if new.receptor_domicilio is null and new.rectifica_a is not null then
     select f.receptor_domicilio into new.receptor_domicilio
       from public.facturas f where f.id = new.rectifica_a and f.studio_id = new.studio_id;
-  end if;
-  if new.receptor_domicilio is null then
-    select nullif(btrim(s.direccion), '') into new.receptor_domicilio
-      from public.recibos r
-      join public.socios s on s.id = r.socio_id and s.studio_id = r.studio_id
-     where r.studio_id = new.studio_id
-       and r.id = coalesce(new.recibo_id,
-         (select o.recibo_id from public.facturas o where o.id = new.rectifica_a and o.studio_id = new.studio_id));
   end if;
   return new;
 end;

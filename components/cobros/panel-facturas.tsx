@@ -619,6 +619,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Receptor</p>
                   <p className="font-bold text-foreground">{previewFactura.receptorNombre}</p>
                   {previewFactura.receptorNIF && <p className="text-muted-foreground">{previewFactura.receptorNIF}</p>}
+                  {previewFactura.receptorDomicilio && <p className="text-muted-foreground">{previewFactura.receptorDomicilio}</p>}
                   {previewSocio?.telefono && <p className="text-muted-foreground">{previewSocio.telefono}</p>}
                 </div>
               </div>

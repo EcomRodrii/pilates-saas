@@ -67,3 +67,24 @@ test('sin NIF: simplificada, sin domicilio aunque la ficha lo tenga', async () =
     assert.deepEqual([f.tipo, f.receptor_domicilio], ['F2', null]);
   });
 });
+
+test('rectificativa: toma la ficha actual; restaurar una copia conserva el domicilio que traía', async () => {
+  await montar(async ({ studioId, recibo }) => {
+    await ficha(recibo, { nif: '00000000T', direccion: 'Calle mal escrita' });
+    assert.equal((await cobrar(studioId, recibo)).ok, true);
+    const { id } = await factura(recibo);
+    const { data: original } = await admin.from('facturas').select('*').eq('id', id).single();
+    await ficha(recibo, { direccion: 'Calle corregida 3' });
+    const insertar = async (cambios: Record<string, unknown>) => {
+      const fila = { ...original!, recibo_id: null, verifactu_seq: null, ...cambios };
+      const { data, error } = await admin.from('facturas').insert(fila).select('receptor_domicilio').single();
+      assert.equal(error, null, error?.message);
+      return data!.receptor_domicilio as string | null;
+    };
+    assert.equal(await insertar({
+      id: `${id}-r`, numero_completo: `R-${id}`, serie: 'R', tipo: 'R1', tipo_rectificativa: 'S',
+      rectifica_a: id, receptor_domicilio: null,
+    }), 'Calle corregida 3');
+    assert.equal(await insertar({ id: `${id}-c`, numero_completo: `C-${id}`, fecha_emision: '2026-01-15' }), 'Calle mal escrita');
+  });
+});
