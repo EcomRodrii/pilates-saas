@@ -364,7 +364,8 @@ export default function CierreDeAnoPage() {
             key={y}
             onClick={() => setAnio(y)}
             className="text-xs font-semibold px-3.5 py-1.5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground"
-            style={y === anio ? { backgroundColor: 'var(--foreground)', color: 'var(--background)' } : { color: 'var(--muted-foreground)' }}
+            // Sobre `--border`, el texto apagado se quedaba en 3,44:1 en claro; el secundario pasa AA (en oscuro es el mismo color).
+            style={y === anio ? { backgroundColor: 'var(--foreground)', color: 'var(--background)' } : { color: 'var(--t-text-secondary)' }}
           >
             {y}
           </button>

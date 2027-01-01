@@ -10,10 +10,11 @@ const STORAGE_KEY = 'sb-example-auth-token';
 const STUDIO_ROW = { id: STUDIO_ID, nombre: 'Pilates Centro', slug: 'pilates-centro', owner_auth_user_id: AUTH_UID, email: 'cloe@example.com', moneda: 'EUR' };
 const SOCIO = { id: 'soc-1', studio_id: STUDIO_ID, nombre: 'Ana', apellidos: 'Gil', email: 'ana@example.com', telefono: null, activo: true, fecha_alta: '2026-01-10T09:00:00+00:00', campos_extra: {} };
 
-const dosDig = (n: number) => String(n).padStart(2, '0');
-const hoy = new Date();
-const finDeMes = new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth() + 1, 0));
-const FIN = `${finDeMes.getUTCFullYear()}-${dosDig(finDeMes.getUTCMonth() + 1)}-${dosDig(finDeMes.getUTCDate())}`;
+// Las respuestas simuladas son de enero de 2027: el reloj del navegador y el ciclo de la cuota se fijan ahí, para que la
+// prueba no dependa del día en que corra. Antes de la fecha límite (25) para «en plazo»; después, para «fuera de plazo».
+const EN_ENERO = '2027-01-10T11:00:00Z';
+const PASADO_EL_LIMITE = '2027-01-28T11:00:00Z';
+const FIN = '2027-01-31';
 const PLAN = (preaviso: number | null) => ({
   id: 'plan-mix', studio_id: STUDIO_ID, nombre: 'Mix 4', descripcion: null, precio: 69, tipo: 'MENSUAL', sesiones: null, validez_dias: null,
   limite_semanal: null, activo: true, baja_preaviso_dias: preaviso,
@@ -29,7 +30,8 @@ const json = (route: Route, body: unknown, status = 200) =>
 const EN_PLAZO = { aplica: true, preavisoDias: 7, enPlazo: true, siguienteCobro: '2027-02-01', fechaLimite: '2027-01-25', fechaEfectiva: '2027-01-31', ultimoCobro: '2027-01-01', cobroPendiente: false, yaProgramada: false };
 const FUERA = { ...EN_PLAZO, enPlazo: false, fechaEfectiva: '2027-02-28', ultimoCobro: '2027-02-01' };
 
-async function montar(page: Page, preaviso: number | null, respuesta: unknown) {
+async function montar(page: Page, preaviso: number | null, respuesta: unknown, ahora = EN_ENERO) {
+  await page.clock.setFixedTime(new Date(ahora));
   await page.addInitScript(([key, uid]) => {
     localStorage.setItem(key, JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
@@ -85,7 +87,7 @@ test('en plazo: enseña plazo, fecha efectiva y último cobro ANTES de confirmar
 });
 
 test('fuera de plazo: dice que se aplica el siguiente ciclo, con un cobro más y sin segunda renovación', async ({ page }) => {
-  const { acciones } = await montar(page, 7, FUERA);
+  const { acciones } = await montar(page, 7, FUERA, PASADO_EL_LIMITE);
   await page.getByRole('button', { name: 'Cancelar suscripción' }).first().click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toContainText('Fuera de plazo: el último día para avisar era el 25 de enero de 2027', { timeout: 30_000 });
