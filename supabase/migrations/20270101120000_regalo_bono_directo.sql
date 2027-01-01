@@ -6,8 +6,9 @@
 alter table public.regalo_ajustes add column regala_planes boolean not null default false;
 
 alter table public.tarjetas_regalo
-  -- Sin `on delete`: una tarifa con regalos vendidos no se borra (se desactiva). Lo pagado tiene que poder entregarse.
-  add column plan_id        text references public.planes_tarifa(id),
+  -- Una tarifa con regalos vendidos no se borra (se desactiva). Diferida: restaurar una copia borra y repone las tarifas
+  -- en la misma transacción.
+  add column plan_id        text references public.planes_tarifa(id) deferrable initially deferred,
   -- Lo que se compró, congelado: cambiar la tarifa después no cambia el regalo.
   add column plan_sesiones     integer,
   add column plan_validez_dias integer,
