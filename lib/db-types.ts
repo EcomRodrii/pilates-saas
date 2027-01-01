@@ -5593,6 +5593,23 @@ export interface RowStudioBio {
   publicado_en: string | null;
 }
 
+export interface RowAccesosFicha {
+  id: string;
+  studio_id: string;
+  estado: string;
+  socio_id: string | null;
+  auth_user_id: string | null;
+  email: string | null;
+  nombre: string | null;
+  telefono: string | null;
+  token_hash: string | null;
+  expira_en: string | null;
+  creada_en: string;
+  creada_por: string | null;
+  resuelta_en: string | null;
+  resuelta_por: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -15436,6 +15453,40 @@ export type StudioBioUpdate = {
   publicado_en?: string | null | null;
 }
 
+export type AccesosFichaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  socio_id?: string | null | null;
+  auth_user_id?: string | null | null;
+  email?: string | null | null;
+  nombre?: string | null | null;
+  telefono?: string | null | null;
+  token_hash?: string | null | null;
+  expira_en?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+  resuelta_en?: string | null | null;
+  resuelta_por?: string | null | null;
+}
+
+export type AccesosFichaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  socio_id?: string | null | null;
+  auth_user_id?: string | null | null;
+  email?: string | null | null;
+  nombre?: string | null | null;
+  telefono?: string | null | null;
+  token_hash?: string | null | null;
+  expira_en?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+  resuelta_en?: string | null | null;
+  resuelta_por?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -17188,6 +17239,11 @@ export type Database = {
         Row: RowStudioBio;
         Insert: StudioBioInsert;
         Update: StudioBioUpdate;
+      };
+      accesos_ficha: {
+        Row: RowAccesosFicha;
+        Insert: AccesosFichaInsert;
+        Update: AccesosFichaUpdate;
       };
     };
     Functions: {

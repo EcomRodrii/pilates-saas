@@ -73,6 +73,7 @@ import {
 } from '@/lib/supabase-data';
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { mensajeDeFalloAlGuardar, mensajeHttp, mensajeSeguro, type ResultadoEscritura, type ResultadoAlta } from '@/lib/errores';
+import { primeraVezMarcada } from '@/lib/student/acceso-ficha';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
 import { pendientesDeGolpe } from '@/lib/cobros/cobro-en-lote';
 
@@ -502,7 +503,7 @@ interface StudioContextValue {
   /** `avisos`: lo que NO salió del todo bien con el alta ya hecha (la matrícula sin anotar, un cobro sin confirmar,
    *  una factura sin sellar). No es un fallo del alta —la socia existe—, y quien llama tiene que enseñarlos. */
   addSocio: (fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta; edadDeclaradaEquipo?: boolean }) => Promise<ResultadoEscritura & { id?: string; avisos?: string[] }>;
-  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }) => Promise<ResultadoEscritura>;
+  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }) => Promise<ResultadoEscritura & { codigo?: string }>;
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
@@ -2924,7 +2925,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const m = leerSociaLocal();
     return { studioId: studioIdOverride ?? '', socioId: m?.socioId ?? '', email: m?.email ?? '' };
   }
-  async function postPublico(url: string, body: Record<string, unknown>): Promise<ResultadoEscritura & { datos?: unknown }> {
+  async function postPublico(url: string, body: Record<string, unknown>): Promise<ResultadoEscritura & { datos?: unknown; codigo?: string }> {
     try {
       // La vista previa del constructor de widgets no escribe nada de verdad
       // (lib/reservar/vista-previa-sin-escrituras.ts): el camino de fallo de
@@ -2952,7 +2953,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // quiera enterarse ya puede; quien no, se comporta como siempre.
       if (!res.ok) {
         const cuerpo = await res.json().catch(() => ({}));
-        return { ok: false, error: mensajeDeFalloAlGuardar({ ...cuerpo, status: res.status }) };
+        // `codigo`: el alta lo usa para preguntar si ya es cliente.
+        const codigo = typeof cuerpo?.codigo === 'string' ? cuerpo.codigo as string : undefined;
+        return { ok: false, error: mensajeDeFalloAlGuardar({ ...cuerpo, status: res.status }), codigo };
       }
       // El cuerpo se devuelve porque hay respuestas que dicen algo: la reserva
       // contesta si quedó CONFIRMADA o en LISTA_ESPERA, y esa decisión la toma
@@ -2965,7 +2968,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }): Promise<ResultadoEscritura> {
+  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }): Promise<ResultadoEscritura & { codigo?: string }> {
     const cpub = ctxPublico();
     if (cpub) {
       // Alta pública vía endpoint (service-role). Se AWAITea para que la reserva
@@ -2973,7 +2976,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // se descartaba y un rechazo del servidor (un dato no válido, red, timeout) se
       // trataba como éxito silencioso — handleConfirm seguía adelante con una
       // socia que no existía y se quedaba colgado sin ningún aviso.
+      const primeraVez = await primeraVezMarcada(cpub.studioId);
       return postPublico('/api/public/socio', {
+        ...(primeraVez ? { primeraVez: true } : {}),
         accion: 'registrar', studioId: cpub.studioId, id: fields.id, nombre: fields.nombre, email: fields.email,
         telefono: fields.telefono || undefined,
         aceptacion: fields.aceptacionContrato, referidoPor: fields.referidoPor ?? null,

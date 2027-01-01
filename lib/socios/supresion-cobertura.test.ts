@@ -78,6 +78,7 @@ test('las tablas de PRs posteriores ya están clasificadas aunque aún no estén
 
 test('toda tabla BORRAR/ANONIMIZAR aparece en el cuerpo de anonimizar_socio', () => {
   const ausentes = [...tablasPorAccion('BORRAR'), ...tablasPorAccion('ANONIMIZAR')]
+    .filter(t => !CLASIFICACION_SUPRESION[t].porDisparadorEn)
     .filter(t => !new RegExp(`public\\.${escapar(t)}\\b`).test(cuerpoFuncion));
   assert.deepEqual(ausentes, [], `Clasificadas pero la función no las toca: ${ausentes.join(', ')}`);
 });
@@ -96,7 +97,7 @@ test('la cabecera de la migración documenta todas las tablas clasificadas', () 
   const cabecera = migracion.slice(0, migracion.indexOf('create or replace function'));
   const sinDocumentar = Object.keys(CLASIFICACION_SUPRESION)
     // Las CONSERVAR que documenta la migración que las crea (ver `documentadaEn`).
-    .filter(t => !CLASIFICACION_SUPRESION[t].documentadaEn)
+    .filter(t => !CLASIFICACION_SUPRESION[t].documentadaEn && !CLASIFICACION_SUPRESION[t].porDisparadorEn)
     .filter(t => !new RegExp(`\\b${escapar(t)}\\b`).test(cabecera));
   assert.deepEqual(sinDocumentar, []);
 });
@@ -109,6 +110,20 @@ test('una tabla documentada en su propia migración es CONSERVAR y esa migració
     assert.match(texto, new RegExp(`create table if not exists public\\.${escapar(t)}\\b`), `${c.documentadaEn} no crea ${t}`);
     assert.match(texto, /Supresión \(RGPD\): CONSERVAR/, `${c.documentadaEn} no documenta qué hace la supresión con ${t}`);
     assert.doesNotMatch(cuerpoFuncion, new RegExp(`public\\.${escapar(t)}\\b`), `anonimizar_socio toca ${t}, que dice CONSERVAR`);
+  }
+});
+
+test('una tabla que borra un disparador: se crea, se documenta y se borra de verdad en esa migración', () => {
+  // El disparador salta al marcar la ficha como borrada, que es lo que hace la función de supresión.
+  assert.match(cuerpoFuncion, /borrado_en = coalesce\(/);
+  for (const [t, c] of Object.entries(CLASIFICACION_SUPRESION)) {
+    if (!c.porDisparadorEn) continue;
+    assert.equal(c.accion, 'BORRAR', `${t}: el disparador solo sirve para BORRAR`);
+    const texto = readFileSync(new URL(c.porDisparadorEn, DIR_MIGRACIONES), 'utf8');
+    assert.match(texto, new RegExp(`create table if not exists public\\.${escapar(t)}\\b`), `${c.porDisparadorEn} no crea ${t}`);
+    assert.match(texto, /Supresión \(RGPD\): BORRAR/, `${c.porDisparadorEn} no documenta qué hace la supresión con ${t}`);
+    assert.match(texto, new RegExp(`delete from public\\.${escapar(t)}\\b`), `${c.porDisparadorEn} no borra ${t}`);
+    assert.match(texto, /after update of borrado_en on public\.socios/, `${c.porDisparadorEn} no cuelga el borrado de la ficha`);
   }
 });
 

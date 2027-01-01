@@ -1,6 +1,7 @@
 'use client';
 
 import { FacturasPendientesFicha } from '@/components/clientas/datos-factura';
+import { EnlaceAcceso } from '@/components/clientas/enlace-acceso';
 import { nifValido } from '@/lib/nif';
 import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
@@ -1408,6 +1409,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const avisos = (
     <>
         <FacturasPendientesFicha socioId={socio.id} onCompletar={gestionaClientas ? openEdit : undefined} />
+        {gestionaClientas && studio?.slug && (
+          <EnlaceAcceso socioId={socio.id} slug={studio.slug} nombre={socio.nombre} estudio={studio.nombre} />
+        )}
         {reboteCorreo && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
               {reboteCorreo && (

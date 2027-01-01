@@ -1945,6 +1945,50 @@ export async function reactivarBuzonRoto(email: string): Promise<{ ok: true } | 
 }
 
 
+// «Ya soy cliente» y enlaces personales (app/api/clientas/acceso).
+export interface SolicitudAcceso {
+  id: string; nombre: string; email: string; telefono: string | null; pedidaEn: string;
+  sugerida: string | null; coincide: 'invitacion' | 'telefono' | 'nombre' | 'nombre_de_pila' | null;
+}
+export interface SolicitudesAccesoDatos { solicitudes: SolicitudAcceso[]; candidatas: { id: string; nombre: string; detalle: string }[] }
+
+export async function fetchSolicitudesAcceso(): Promise<SolicitudesAccesoDatos> {
+  const vacio = { solicitudes: [], candidatas: [] };
+  try {
+    const res = await fetch('/api/clientas/acceso', { headers: await authHeader() });
+    if (!res.ok) return vacio;
+    const d = await res.json().catch(() => null);
+    return Array.isArray(d?.solicitudes) && Array.isArray(d?.candidatas) ? { solicitudes: d.solicitudes, candidatas: d.candidatas } : vacio;
+  } catch {
+    return vacio;
+  }
+}
+
+export async function fetchEnlaceFicha(socioId: string): Promise<{ activo: boolean; conCuenta: boolean; caduca: string | null } | null> {
+  try {
+    const res = await fetch(`/api/clientas/acceso?socioId=${encodeURIComponent(socioId)}`, { headers: await authHeader() });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function accionAccesoFicha(
+  cuerpo: { accion: 'aprobar' | 'rechazar' | 'invitar' | 'revocar'; id?: string; socioId?: string },
+): Promise<{ ok: true; token?: string; caduca?: string } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/clientas/acceso', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(cuerpo),
+    });
+    const d = await res.json().catch(() => null);
+    return res.ok ? { ok: true, token: d?.token, caduca: d?.caduca } : { ok: false, error: d?.error ?? 'No se ha podido hacer' };
+  } catch {
+    return { ok: false, error: 'No hay conexión. Inténtalo de nuevo.' };
+  }
+}
+
 // Clientes que entraron en la app con una ficha nueva porque el estudio importó la suya sin correo, y las fichas con las que
 // podrían casar (ver app/api/clientas/unir/route.ts). Fail-open: es información de apoyo.
 export interface FichaPorUnir { id: string; nombre: string; email: string | null; sugerido: string | null; seguridad: 'alta' | 'media' | 'ninguna' }

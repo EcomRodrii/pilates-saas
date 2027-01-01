@@ -55,5 +55,7 @@ export async function unirse(e: { slug: string }, firma: string): Promise<boolea
   }).catch(() => null);
   // Si allí es instructora no hay alta de alumna que hacer: no es un fallo.
   if (r?.ok) await apuntarAvisos(l.id, e.slug);
-  return !!r && (r.ok || r.motivo === 'es-instructora' || r.motivo === 'invitacion-instructora');
+  // «preguntar»/«pendiente»: aún no hay ficha que crear. Al entrar en el estudio se le pregunta si ya es cliente.
+  return !!r && (r.ok || r.motivo === 'es-instructora' || r.motivo === 'invitacion-instructora'
+    || r.motivo === 'preguntar' || r.motivo === 'pendiente');
 }

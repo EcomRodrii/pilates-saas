@@ -9,6 +9,10 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { firmaCompleta, type FirmaMinima } from '@/lib/student/consentimiento-regla';
+import {
+  CODIGO_SOLICITUD_PENDIENTE, MENSAJE_DI_SI_ERES_CLIENTE, MENSAJE_SOLICITUD_PENDIENTE,
+} from '@/lib/clientas/acceso-ficha-reglas';
+import { puertaDeAlta } from '@/lib/clientas/acceso-ficha-servidor';
 import { comprobarEdadAlta, MENSAJE_MENOR, MENSAJE_EDAD_NO_DECLARADA } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { normalizarFirma } from '@/lib/datos-salud/consentimiento';
@@ -54,6 +58,8 @@ export async function POST(req: NextRequest) {
     cambios?: Record<string, unknown>;
     /** Invitada como instructora que ha pulsado «Entrar como alumna». */
     eligioAlumna?: boolean;
+    /** «Es mi primera vez en este estudio», contestado por la persona cuando se le pregunta. */
+    primeraVez?: boolean;
     /** «Tengo 18 años o más» (sí/no, no se guarda). Solo cuenta si el estudio activó el control de menores. */
     mayorDeEdad?: boolean;
     /**
@@ -177,6 +183,17 @@ export async function POST(req: NextRequest) {
               { status: 409 }));
           }
         }
+      }
+
+      // Quien ya es cliente y no tiene su correo en la ficha no se crea otra: la pide y el estudio la vincula
+      // (`lib/clientas/acceso-ficha-servidor.ts`). Sin ficha propia, se pregunta antes de crear una nueva.
+      const puerta = await puertaDeAlta(
+        getSupabaseAdmin()!, { studioId: body.studioId, authUserId: user.userId, email: user.email }, body.primeraVez === true,
+      );
+      if (puerta) {
+        return conCorsWidget(req, NextResponse.json(
+          { error: puerta === CODIGO_SOLICITUD_PENDIENTE ? MENSAJE_SOLICITUD_PENDIENTE : MENSAJE_DI_SI_ERES_CLIENTE, codigo: puerta },
+          { status: 409 }));
       }
 
       // ⚠️ TRAZA LEGAL. `socios.aceptacion_origen` tiene un CHECK

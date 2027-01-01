@@ -1,0 +1,284 @@
+// «Ya soy cliente» e invitación personal, por las rutas reales contra una base de datos real, con DOS estudios ficticios:
+//  · no nace una ficha duplicada ni con la solicitud pendiente;
+//  · el estudio vincula la cuenta a la ficha que ya tenía, que conserva id, cuota y recibos;
+//  · aislamiento entre estudios, cuenta con ficha en otro estudio, homónimos, correo ya en la ficha;
+//  · invitación: un uso, reenviada, caducada, revocada, de otro estudio;
+//  · dos confirmaciones a la vez: solo pasa una;
+//  · el navegador no toca la tabla ni la función.
+//
+// Ver `supabase/tests/rls-invariantes.test.ts` para por qué este fichero vive en `supabase/tests/`.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { NextRequest } from 'next/server';
+import {
+  clienteAdminLocal, clienteAnonLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
+
+// La app lee estas variables; apuntan al Supabase LOCAL (nunca a producción).
+process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_LOCAL_URL;
+process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_LOCAL_ANON_KEY;
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY;
+
+const admin = clienteAdminLocal();
+const sql = sqlLocal();
+const estudios: StudioFixture[] = [];
+const cuentas: string[] = [];
+let contador = 0;
+const idUnico = (p: string) => `${p}-acc-${process.pid}-${Date.now()}-${contador++}`;
+
+type Ruta = { GET: (req: NextRequest) => Promise<Response>; POST: (req: NextRequest) => Promise<Response> };
+let publica: Ruta;
+let panel: Ruta;
+let alta: Pick<Ruta, 'POST'>;
+let a: StudioFixture;
+let b: StudioFixture;
+
+before(async () => {
+  publica = await import('../../app/api/public/acceso-ficha/route.ts') as unknown as Ruta;
+  panel = await import('../../app/api/clientas/acceso/route.ts') as unknown as Ruta;
+  alta = await import('../../app/api/public/socio/route.ts') as unknown as Pick<Ruta, 'POST'>;
+  a = await crearStudioConPropietaria(admin); estudios.push(a);
+  b = await crearStudioConPropietaria(admin); estudios.push(b);
+});
+after(async () => {
+  await limpiarFixtures(admin, estudios);
+  for (const id of cuentas) await admin.auth.admin.deleteUser(id).catch(() => {});
+  await sql.end();
+});
+
+async function ok<T extends { error: { message: string } | null }>(que: string, p: PromiseLike<T>): Promise<T> {
+  const r = await p;
+  assert.ok(!r.error, `${que}: ${r.error?.message}`);
+  return r;
+}
+
+interface Persona { id: string; email: string; token: string }
+async function persona(email = `${idUnico('clienta')}@rls-test.invalid`): Promise<Persona> {
+  const password = 'rls-test-password-1234';
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  assert.ok(data.user && !error, error?.message);
+  cuentas.push(data.user.id);
+  const c = clienteAnonLocal();
+  const { data: s, error: e2 } = await c.auth.signInWithPassword({ email, password });
+  assert.ok(s.session && !e2, e2?.message);
+  return { id: data.user.id, email, token: s.session.access_token };
+}
+const tokenDeEquipo = async (s: StudioFixture) => (await s.comoPropietaria.auth.getSession()).data.session!.access_token;
+
+/** Una ficha importada: sin cuenta y, salvo que se diga, sin correo. */
+async function ficha(studioId: string, nombre: string, extra: { email?: string; telefono?: string } = {}): Promise<string> {
+  const id = idUnico('socio');
+  await ok('ficha', admin.from('socios').insert({
+    id, studio_id: studioId, nombre, apellidos: 'Prueba', email: extra.email ?? null, telefono: extra.telefono ?? null,
+  }));
+  return id;
+}
+const fichasDe = async (studioId: string, authUserId: string) =>
+  (await ok('fichas', admin.from('socios').select('id').eq('studio_id', studioId).eq('auth_user_id', authUserId))).data!.map((f) => f.id as string);
+const cuantasFichas = async (studioId: string) =>
+  (await admin.from('socios').select('id', { count: 'exact', head: true }).eq('studio_id', studioId)).count!;
+
+// Cada petición con su IP: el límite de peticiones es por IP.
+function peticion(url: string, token: string, cuerpo?: unknown): NextRequest {
+  contador++;
+  return new NextRequest(`http://localhost${url}`, {
+    method: cuerpo === undefined ? 'GET' : 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+      'x-forwarded-for': `10.${process.pid % 250}.${(contador >> 8) % 250}.${contador % 250}`,
+    },
+    ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
+  });
+}
+const leer = async (r: Response) => ({ status: r.status, cuerpo: await r.json() as Record<string, unknown> });
+
+const estado = async (p: Persona, s: StudioFixture) =>
+  leer(await publica.GET(peticion(`/api/public/acceso-ficha?studioId=${s.studioId}`, p.token)));
+const pedir = async (p: Persona, s: StudioFixture, cuerpo: Record<string, unknown>) =>
+  leer(await publica.POST(peticion('/api/public/acceso-ficha', p.token, { studioId: s.studioId, ...cuerpo })));
+const registrar = async (p: Persona, s: StudioFixture, extra: Record<string, unknown> = {}) =>
+  leer(await alta.POST(peticion('/api/public/socio', p.token, {
+    accion: 'registrar', studioId: s.studioId, id: idUnico('soc'), nombre: 'Persona Prueba',
+    aceptacion: { fecha: new Date().toISOString(), firma: 'Persona Prueba', versionTexto: 'texto' }, ...extra,
+  })));
+const delEstudio = async (s: StudioFixture, cuerpo: Record<string, unknown>) =>
+  leer(await panel.POST(peticion('/api/clientas/acceso', await tokenDeEquipo(s), cuerpo)));
+type Lista = { solicitudes: { id: string; email: string; sugerida: string | null; coincide: string | null }[]; candidatas: { id: string }[] };
+const lista = async (s: StudioFixture) =>
+  (await leer(await panel.GET(peticion('/api/clientas/acceso', await tokenDeEquipo(s))))).cuerpo as unknown as Lista;
+const solicitudDe = async (s: StudioFixture, p: Persona) => {
+  const x = (await lista(s)).solicitudes.find((v) => v.email === p.email);
+  assert.ok(x, 'no sale su solicitud');
+  return x;
+};
+
+test('ya soy cliente: sin ficha duplicada, y al confirmar conserva la ficha de siempre con su cuota y sus recibos', async () => {
+  const suya = await ficha(a.studioId, 'Lucía Importada', { telefono: '+34 600 11 22 33' });
+  await ficha(a.studioId, 'Lucía Importada'); // homónima
+  const planId = idUnico('plan');
+  const susId = idUnico('sus');
+  await ok('tarifa', admin.from('planes_tarifa').insert({ id: planId, studio_id: a.studioId, nombre: 'Mensual', precio: 60, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 }));
+  await ok('cuota', admin.from('suscripciones').insert({ id: susId, studio_id: a.studioId, socio_id: suya, plan_id: planId, estado: 'ACTIVA', fecha_inicio: '2026-12-01' }));
+  const p = await persona();
+
+  assert.deepEqual((await estado(p, a)).cuerpo, { activo: true, conFicha: false, solicitud: null, preguntar: true });
+  const antes = await cuantasFichas(a.studioId);
+  const sinContestar = await registrar(p, a);
+  assert.equal(sinContestar.status, 409);
+  assert.equal(sinContestar.cuerpo.codigo, 'ELIGE_SI_ERES_CLIENTE');
+
+  const pedida = await pedir(p, a, { accion: 'solicitar', nombre: 'Lucía Importada', telefono: '600112233' });
+  assert.deepEqual(pedida.cuerpo, { ok: true, resultado: 'pendiente' }, 'la respuesta no cuenta nada de ninguna ficha');
+  // Con la solicitud pendiente no se crea ficha ni diciendo que es la primera vez.
+  const pendiente = await registrar(p, a, { primeraVez: true });
+  assert.equal(pendiente.cuerpo.codigo, 'SOLICITUD_PENDIENTE');
+  assert.equal(await cuantasFichas(a.studioId), antes);
+
+  const sol = await solicitudDe(a, p);
+  assert.deepEqual([sol.sugerida, sol.coincide], [suya, 'telefono']);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: suya })).status, 200);
+
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [suya]);
+  assert.equal(await cuantasFichas(a.studioId), antes);
+  const { data: f } = await admin.from('socios').select('email, telefono').eq('id', suya).single();
+  assert.deepEqual([f!.email, f!.telefono], [p.email, '+34 600 11 22 33']);
+  const { data: cuota } = await admin.from('suscripciones').select('socio_id, estado').eq('id', susId).single();
+  assert.deepEqual([cuota!.socio_id, cuota!.estado], [suya, 'ACTIVA']);
+  assert.equal((await estado(p, a)).cuerpo.conFicha, true);
+  const repetida = await registrar(p, a);
+  assert.equal(repetida.status, 200, JSON.stringify(repetida.cuerpo));
+  assert.equal(await cuantasFichas(a.studioId), antes);
+  // Resuelta, no conserva nombre ni móvil.
+  const { data: fila } = await admin.from('accesos_ficha').select('estado, nombre, telefono').eq('id', sol.id).single();
+  assert.deepEqual([fila!.estado, fila!.nombre, fila!.telefono], ['APROBADA', null, null]);
+});
+
+test('aislamiento: el otro estudio ni la ve ni la confirma, y no se vincula a una ficha ajena', async () => {
+  const enB = await ficha(b.studioId, 'Marta Otra');
+  const enA = await ficha(a.studioId, 'Marta Otra');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Marta Otra' });
+  const sol = await solicitudDe(a, p);
+  assert.equal((await lista(b)).solicitudes.some((x) => x.id === sol.id), false);
+  assert.equal((await delEstudio(b, { accion: 'aprobar', id: sol.id, socioId: enB })).status, 409);
+  assert.equal((await delEstudio(b, { accion: 'rechazar', id: sol.id })).status, 409);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: enB })).status, 409);
+  assert.deepEqual(await fichasDe(b.studioId, p.id), []);
+
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: enA })).status, 200);
+  // Con ficha en A, en B sigue siendo alguien sin ficha: pide aparte y no arrastra nada.
+  assert.deepEqual((await estado(p, b)).cuerpo, { activo: true, conFicha: false, solicitud: null, preguntar: true });
+  await pedir(p, b, { accion: 'solicitar', nombre: 'Marta Otra' });
+  assert.equal((await delEstudio(b, { accion: 'aprobar', id: (await solicitudDe(b, p)).id, socioId: enB })).status, 200);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [enA]);
+  assert.deepEqual(await fichasDe(b.studioId, p.id), [enB]);
+});
+
+test('dos confirmaciones a la vez: una ficha solo queda para una cuenta', async () => {
+  const una = await ficha(a.studioId, 'Nora Disputada');
+  const [p, q] = [await persona(), await persona()];
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Nora Disputada' });
+  await pedir(q, a, { accion: 'solicitar', nombre: 'Nora Disputada' });
+  const [sp, sq] = [await solicitudDe(a, p), await solicitudDe(a, q)];
+  const r = await Promise.all([
+    delEstudio(a, { accion: 'aprobar', id: sp.id, socioId: una }),
+    delEstudio(a, { accion: 'aprobar', id: sq.id, socioId: una }),
+  ]);
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]);
+  assert.equal((await fichasDe(a.studioId, p.id)).length + (await fichasDe(a.studioId, q.id)).length, 1);
+});
+
+test('quien ya tiene una ficha no recibe una segunda al confirmar', async () => {
+  const destino = await ficha(a.studioId, 'Olga Doble');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Olga Doble' });
+  const sol = await solicitudDe(a, p);
+  const nueva = await ficha(a.studioId, 'Olga Doble');
+  await ok('ya con ficha', admin.from('socios').update({ auth_user_id: p.id }).eq('id', nueva));
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: destino })).status, 409);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [nueva]);
+});
+
+test('con su correo ya en la ficha entra directa, y sin fichas por reclamar el alta es la de siempre', async () => {
+  const p = await persona();
+  const suya = await ficha(a.studioId, 'Paula Con Correo', { email: p.email });
+  assert.equal((await estado(p, a)).cuerpo.conFicha, true);
+  assert.equal((await registrar(p, a)).status, 200);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [suya]);
+
+  const c = await crearStudioConPropietaria(admin); estudios.push(c);
+  const nueva = await persona();
+  assert.equal((await estado(nueva, c)).cuerpo.preguntar, false);
+  assert.equal((await registrar(nueva, c)).status, 200);
+  assert.equal((await fichasDe(c.studioId, nueva.id)).length, 1);
+});
+
+test('«es mi primera vez» y anular la solicitud dejan darse de alta', async () => {
+  await ficha(a.studioId, 'Quien Sea');
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Rosa Nueva' });
+  assert.equal((await pedir(p, a, { accion: 'anular' })).status, 200);
+  assert.equal((await registrar(p, a, { primeraVez: true })).status, 200);
+  assert.equal((await fichasDe(a.studioId, p.id)).length, 1);
+});
+
+test('invitación: vale una vez, reenviada no sirve y canjearla no vincula nada', async () => {
+  const suya = await ficha(a.studioId, 'Sara Invitada');
+  const r = await delEstudio(a, { accion: 'invitar', socioId: suya });
+  assert.equal(r.status, 200);
+  const token = r.cuerpo.token as string;
+  const { data: guardada } = await admin.from('accesos_ficha').select('token_hash').eq('socio_id', suya).eq('estado', 'INVITADA').single();
+  assert.notEqual(guardada!.token_hash, token, 'el enlace no se guarda en claro');
+
+  const p = await persona();
+  const canje = await pedir(p, a, { accion: 'canjear', token });
+  assert.deepEqual(canje.cuerpo, { ok: true, resultado: 'pendiente' });
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [], 'canjear no vincula');
+  assert.equal((await pedir(p, a, { accion: 'canjear', token })).status, 200, 'repetir con la misma cuenta');
+  const otra = await persona();
+  assert.equal((await pedir(otra, a, { accion: 'canjear', token })).status, 410, 'enlace reenviado o ya usado');
+
+  const sol = await solicitudDe(a, p);
+  assert.deepEqual([sol.sugerida, sol.coincide], [suya, 'invitacion']);
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: sol.id, socioId: suya })).status, 200);
+  assert.deepEqual(await fichasDe(a.studioId, p.id), [suya]);
+  assert.equal((await delEstudio(a, { accion: 'invitar', socioId: suya })).status, 409, 'ya tiene cuenta');
+});
+
+test('invitación: anulada, sustituida, caducada o de otro estudio contestan lo mismo', async () => {
+  const suya = await ficha(a.studioId, 'Tina Caduca');
+  const p = await persona();
+  const crear = async () => (await delEstudio(a, { accion: 'invitar', socioId: suya })).cuerpo.token as string;
+  const sustituida = await crear();
+  const anulada = await crear();
+  await delEstudio(a, { accion: 'revocar', socioId: suya });
+  const caducada = await crear();
+  await ok('caducar', admin.from('accesos_ficha').update({ expira_en: new Date(Date.now() - 1000).toISOString() }).eq('socio_id', suya).eq('estado', 'INVITADA'));
+  const respuestas = [];
+  for (const token of [sustituida, anulada, caducada, 'x'.repeat(43), 'corto']) respuestas.push(await pedir(p, a, { accion: 'canjear', token }));
+  const vigente = await crear();
+  respuestas.push(await pedir(p, b, { accion: 'canjear', token: vigente }));
+  assert.deepEqual(respuestas.map((x) => x.status), [410, 410, 410, 410, 410, 410]);
+  assert.equal(new Set(respuestas.map((x) => JSON.stringify(x.cuerpo))).size, 1);
+  assert.equal((await delEstudio(b, { accion: 'invitar', socioId: suya })).status, 404, 'ficha de otro estudio');
+});
+
+test('suprimir la ficha se lleva sus invitaciones', async () => {
+  const suya = await ficha(a.studioId, 'Uma Borrada');
+  await delEstudio(a, { accion: 'invitar', socioId: suya });
+  // Por la función real de supresión, no tocando la columna a mano.
+  await ok('suprimir', admin.rpc('anonimizar_socio', { p_studio_id: a.studioId, p_socio_id: suya }));
+  const { data } = await admin.from('accesos_ficha').select('id').eq('socio_id', suya);
+  assert.deepEqual(data, []);
+});
+
+test('el navegador no toca la tabla ni la función', async () => {
+  const [t] = await sql`
+    select has_table_privilege('authenticated', 'public.accesos_ficha', 'select') as leer,
+           has_table_privilege('anon', 'public.accesos_ficha', 'insert') as escribir,
+           has_function_privilege('authenticated', 'public.vincular_ficha_clienta(text, uuid, text, uuid)', 'execute') as equipo,
+           has_function_privilege('anon', 'public.vincular_ficha_clienta(text, uuid, text, uuid)', 'execute') as anonimo`;
+  assert.deepEqual({ ...t }, { leer: false, escribir: false, equipo: false, anonimo: false });
+  const { error } = await a.comoPropietaria.from('accesos_ficha').select('id');
+  assert.ok(error, 'ni la propietaria la lee desde el navegador');
+});

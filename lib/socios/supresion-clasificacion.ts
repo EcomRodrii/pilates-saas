@@ -40,9 +40,20 @@ export interface ClasificacionTabla {
    * pasó con `pagos_clase` frente a la de moderación, 6-oct-2026).
    */
   documentadaEn?: string;
+  /**
+   * SOLO para BORRAR: la migración que crea la tabla y el disparador de `socios` que borra sus filas al marcar la ficha
+   * como borrada (que es lo que hace `anonimizar_socio`, y también cualquier otro borrado). Misma razón que arriba para
+   * no recrear la función entera.
+   */
+  porDisparadorEn?: string;
 }
 
 export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
+  accesos_ficha: {
+    accion: 'BORRAR',
+    detalle: 'Solicitudes e invitaciones para entrar en su ficha (correo, nombre y móvil).',
+    porDisparadorEn: '20270101200000_accesos_ficha_clienta.sql',
+  },
   // ── Salud y notas (art. 9): sin base de retención ──────────────────────────
   condiciones_salud: { accion: 'BORRAR', detalle: 'Ficha clínica.' },
   respuestas_cuestionario_salud: { accion: 'BORRAR', detalle: 'Cuestionario de salud.' },

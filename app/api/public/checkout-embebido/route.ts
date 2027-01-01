@@ -15,6 +15,8 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
+import { CODIGO_SOLICITUD_PENDIENTE, MENSAJE_SOLICITUD_PENDIENTE } from '@/lib/clientas/acceso-ficha-reglas';
+import { tieneSolicitudPendiente } from '@/lib/clientas/acceso-ficha-servidor';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { claveDePagoDeClase, MENSAJE_PAGO_PREPARANDOSE, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
@@ -399,6 +401,10 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     // como invitada. Sin clase no se admite.
     if (!socioId && (body.socioId || !body.sesionId)) {
       return conCorsWidget(req, NextResponse.json({ error: 'No autorizado' }, { status: 403 }));
+    }
+    // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva.
+    if (!socioId && usuario.email && await tieneSolicitudPendiente(admin, { studioId: body.studioId, authUserId: usuario.userId, email: usuario.email })) {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_SOLICITUD_PENDIENTE, codigo: CODIGO_SOLICITUD_PENDIENTE }, { status: 409 }));
     }
     // Con ficha: si el estudio pide sus preguntas y le falta alguna, no se cobra.
     // Sin ficha (invitada) no hay a quién preguntar: se le pedirán al entrar.

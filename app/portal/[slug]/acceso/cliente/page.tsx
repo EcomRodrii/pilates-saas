@@ -1,0 +1,176 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { Input } from '@/components/student/ui/Input';
+import { Button } from '@/components/student/ui/Button';
+import { useSesionStudent } from '@/lib/student/sesion';
+import { useAuthStudent } from '@/lib/student/auth';
+import { supabasePortal } from '@/lib/db/supabase-portal';
+import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import {
+  anularAcceso, canjearInvitacion, invitacionGuardada, leerEstadoAcceso, marcarPrimeraVez, olvidarInvitacion, pedirAcceso,
+  recogerInvitacion,
+} from '@/lib/student/acceso-ficha';
+
+/**
+ * «¿Ya eres cliente?» — una sola pantalla para quien el estudio ya tiene en su lista pero sin su correo, y para quien llega
+ * con un enlace personal. No crea ninguna ficha ni enseña nada de ninguna: deja la petición y el estudio la confirma.
+ * «Es mi primera vez» sigue el alta de siempre.
+ */
+type Vista = 'cargando' | 'elegir' | 'invitacion' | 'enviada';
+
+export default function AccesoCliente() {
+  const r = useRouter();
+  const { estudio, slug } = useEstudio();
+  const href = usePortalHref();
+  const { socia, usuarioEmail, autenticado, isLoading, segundoPaso, refrescar } = useSesionStudent(slug);
+  const { logout } = useAuthStudent(slug);
+  const [vista, setVista] = useState<Vista>('cargando');
+  const [rechazada, setRechazada] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  const alAlta = useCallback(() => r.replace(href('/acceso/verificar')), [r, href]);
+
+  useEffect(() => {
+    // Antes de mandar a entrar: el enlace viene en la dirección y hay que guardarlo.
+    recogerInvitacion(slug);
+    if (isLoading) return;
+    if (!autenticado) {
+      try { sessionStorage.setItem(`st_next_${slug}`, href('/acceso/cliente')); } catch { /* sin almacén, acaba en Inicio */ }
+      r.replace(href('/acceso/login'));
+      return;
+    }
+    if (segundoPaso) { r.replace(`${href('/acceso/dos-pasos')}?next=${encodeURIComponent(href('/acceso/cliente'))}`); return; }
+    if (socia) { olvidarInvitacion(slug); r.replace(href()); return; }
+    let vivo = true;
+    void (async () => {
+      const [e, { data }] = await Promise.all([leerEstadoAcceso(estudio.id), supabasePortal.auth.getSession()]);
+      if (!vivo) return;
+      if (!e?.activo || e.conFicha) { alAlta(); return; }
+      const m = data.session?.user.user_metadata;
+      setNombre((v) => v || (nombreGuardado(m?.nombre) ?? nombreGuardado(m?.full_name) ?? ''));
+      setTelefono((v) => v || (nombreGuardado(m?.telefono) ?? ''));
+      setRechazada(e.solicitud === 'rechazada');
+      if (invitacionGuardada(slug)) setVista('invitacion');
+      else if (e.solicitud === 'pendiente') setVista('enviada');
+      else if (e.preguntar) setVista('elegir');
+      else alAlta();
+    })();
+    return () => { vivo = false; };
+  }, [isLoading, autenticado, segundoPaso, socia, slug, estudio.id, href, r, alAlta]);
+
+  const soyCliente = async () => {
+    if (!nombre.trim()) { setError('Escribe tu nombre'); return; }
+    setOcupado(true); setError('');
+    const res = await pedirAcceso(estudio.id, { nombre: nombre.trim(), telefono: telefono.trim() });
+    setOcupado(false);
+    if (!res.ok) { setError(res.error); return; }
+    if (res.resultado === 'ya_tienes_ficha') { await refrescar(); alAlta(); return; }
+    setVista('enviada');
+  };
+
+  const conEnlace = async () => {
+    const token = invitacionGuardada(slug);
+    if (!token) { setVista('elegir'); return; }
+    setOcupado(true); setError('');
+    const res = await canjearInvitacion(estudio.id, token, { nombre: nombre.trim(), telefono: telefono.trim() });
+    setOcupado(false);
+    if (!res.ok) {
+      // Enlace gastado o caducado: se olvida y queda el camino de siempre. Un corte de red no lo gasta.
+      if (res.status === 410) { olvidarInvitacion(slug); setVista('elegir'); }
+      setError(res.error);
+      return;
+    }
+    olvidarInvitacion(slug);
+    if (res.resultado === 'ya_tienes_ficha') { await refrescar(); alAlta(); return; }
+    setVista('enviada');
+  };
+
+  const primeraVez = async () => {
+    setOcupado(true); setError('');
+    if (vista === 'enviada') {
+      const res = await anularAcceso(estudio.id);
+      if (!res.ok) { setOcupado(false); setError(res.error); return; }
+    }
+    olvidarInvitacion(slug);
+    await marcarPrimeraVez(estudio.id);
+    alAlta();
+  };
+
+  const otroCorreo = async () => {
+    await logout();
+    r.replace(href('/acceso/login'));
+  };
+
+  if (vista === 'cargando') {
+    return <div aria-busy="true" style={{ minHeight: 220 }}><span className="sr-only">Cargando…</span></div>;
+  }
+
+  const correo = <b>{usuarioEmail ?? 'tu correo'}</b>;
+  const aviso = error && <p role="alert" className="field-error" style={{ margin: 0 }}>{error}</p>;
+  const columna: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 14 };
+
+  if (vista === 'enviada') {
+    return (
+      <div style={columna} data-testid="solicitud-acceso-enviada">
+        <div>
+          <h2 className="t-h1">Solicitud enviada</h2>
+          <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
+            {estudio.nombre} tiene que confirmar que eres tú. Cuando lo haga, entra con {correo} y verás tu cuota, tus clases
+            y tu historial.
+          </p>
+        </div>
+        {aviso}
+        <Button full onClick={() => r.push(href('/reservar'))}>Ver el horario</Button>
+        <Button variant="ghost" full disabled={ocupado} onClick={() => void primeraVez()}>No soy cliente: es mi primera vez</Button>
+        <Button variant="ghost" full onClick={() => void otroCorreo()}>Usar otro correo</Button>
+      </div>
+    );
+  }
+
+  if (vista === 'invitacion') {
+    return (
+      <div style={columna} data-testid="acceso-con-enlace">
+        <div>
+          <h2 className="t-h1">Tu enlace personal</h2>
+          <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
+            {estudio.nombre} te ha mandado este enlace. Vas a pedir tu ficha con {correo}.
+          </p>
+        </div>
+        {!nombre && <Input label="Tu nombre" autoComplete="name" value={nombre} onChange={(e) => setNombre(e.target.value)} />}
+        {aviso}
+        <Button full loading={ocupado} onClick={() => void conEnlace()}>Continuar</Button>
+        <Button variant="ghost" full onClick={() => void otroCorreo()}>Usar otro correo</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={columna} data-testid="pregunta-cliente">
+      <div>
+        <h2 className="t-h1">¿Ya eres cliente de {estudio.nombre}?</h2>
+        <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
+          {rechazada
+            ? <>No han podido confirmar tu ficha. Revisa tus datos o habla con el estudio.</>
+            : <>Si vienes a clase desde antes, pide tu ficha y no tendrás que empezar de cero.</>}
+        </p>
+      </div>
+      <Input label="Nombre y apellidos" autoComplete="name" value={nombre} onChange={(e) => { setNombre(e.target.value); setError(''); }} />
+      <Input
+        label="Móvil" type="tel" autoComplete="tel" value={telefono} hint="El que tiene el estudio, para encontrarte."
+        onChange={(e) => setTelefono(e.target.value)}
+      />
+      {aviso}
+      <Button full loading={ocupado} onClick={() => void soyCliente()}>Sí, ya soy cliente</Button>
+      <Button variant="secondary" full disabled={ocupado} onClick={() => void primeraVez()}>No, es mi primera vez</Button>
+      <p className="t-meta" style={{ margin: 0, lineHeight: 1.5 }}>
+        {estudio.nombre} verá tu nombre, tu correo ({usuarioEmail ?? 'el de tu cuenta'}) y tu móvil para encontrar tu ficha.
+      </p>
+    </div>
+  );
+}
