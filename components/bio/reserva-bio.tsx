@@ -47,8 +47,10 @@ const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: TZ_EST
 
 interface Pago { plan: PlanTarifa; clientSecret: string; total?: number; abierto: boolean; aviso?: string }
 
-export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abierta, onCerrar }: {
+export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, pedido, abierta, onCerrar }: {
   slug: string; color: string; apariencia: unknown; aparienciaAplicada: boolean; abierta: boolean; onCerrar: () => void;
+  /** Cada toque en la página es un pedido nuevo; `id` = la clase tocada en «Próximas clases». */
+  pedido: { id: string | null };
 }) {
   const app = resolverApariencia(apariencia);
   // El formulario de pago con los colores de su app. En hexadecimal: Stripe no entiende variables CSS.
@@ -84,6 +86,12 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
   const enReservas = `/reservar/${slug}?${slot ? `sesion=${encodeURIComponent(slot.id)}&directo=1&` : ''}ref=bio`;
 
   const elegir = (s: ReservaSlot | null) => { setSlot(s); setPago(null); setFallo(null); };
+  // Abre la clase tocada. Con un pago abierto o hecho no se cambia nada.
+  const [atendido, setAtendido] = useState<object | null>(null);
+  if (pedido !== atendido && (!pedido.id || slots.length > 0)) {
+    setAtendido(pedido);
+    if (pedido.id && !pago?.abierto && !hecho) elegir(slots.find((s) => s.id === pedido.id) ?? null);
+  }
   const horas = (slot && tiposClase.find((t) => t.id === slot.tipoClaseId)?.ventanaCancelacionHoras) ?? cancelacionVentanaHoras;
 
   // La plaza la crea el webhook: se pregunta hasta que el servidor dice qué ha pasado.

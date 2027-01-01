@@ -79,7 +79,7 @@ test('un destino sin dato no tiene enlace; los de reserva llevan su origen', () 
 test('mover no sale de los límites', () => {
   const { bloques } = bioDeSerie();
   assert.equal(moverBloque(bloques, 'reservar', -1), bloques);
-  assert.equal(moverBloque(bloques, 'bonos', 0)[0]!.id, 'bonos');
+  assert.equal(moverBloque(bloques, 'precios', 0)[0]!.id, 'precios');
 });
 
 test('WhatsApp no sale dos veces', () => {
