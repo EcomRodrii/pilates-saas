@@ -97,9 +97,21 @@ export function SolicitudesAcceso({ puede }: { puede: boolean }) {
       <b>{titulo}.</b> {explica}
       {datos.solicitudes.map((s) => (
         <Tarjeta key={s.id}>
-          <Renglon texto={s.nombre || s.email} nota={<>{contacto(s)}{pista(s) && ` · ${pista(s)}`}</>} />
+          {/* Un correo es una sola palabra: sin partirlo, en el teléfono se sale de la tarjeta y no se puede comprobar. */}
+          <Renglon
+            texto={<span className="[overflow-wrap:anywhere]">{s.nombre || s.email}</span>}
+            nota={<span className="[overflow-wrap:anywhere]">{contacto(s)}{pista(s) && ` · ${pista(s)}`}</span>}
+          />
           <RenglonSelector texto="Su ficha" vacio="Elige…" valor={elegida[s.id] ?? ''} opciones={opciones} alCambiar={(v) => elegir(s.id, v)} />
-          {casilla(s)}
+          {enConfirmacion(s) === 'aprobar' && (
+            <div className="px-4 pt-1">
+              {/* El selector corta el nombre y el contacto: antes de confirmar se leen enteros, que puede haber dos iguales. */}
+              <p className="text-[13px] leading-snug text-foreground [overflow-wrap:anywhere]">
+                Entrará en la ficha de {opciones.find((o) => o.valor === elegida[s.id])?.texto}.
+              </p>
+              {casilla(s)}
+            </div>
+          )}
           <div className="mv-botones mv-dentro">
             {enConfirmacion(s)
               ? <><Boton onClick={() => empezar(s.id, null)}>No</Boton><Boton tono="negro" disabled={bloqueada(s)} onClick={() => void resolver(s, enConfirmacion(s)!)}>{textoSi(s)}</Boton></>
@@ -123,8 +135,8 @@ export function SolicitudesAcceso({ puede }: { puede: boolean }) {
               <li key={s.id} className="rounded-lg bg-card p-2.5">
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 sm:w-56">
-                    <p className="truncate text-[13px] font-semibold text-foreground">{s.nombre || s.email}</p>
-                    <p className="truncate text-[12px] text-muted-foreground">{contacto(s)}</p>
+                    <p className="text-[13px] font-semibold text-foreground [overflow-wrap:anywhere]">{s.nombre || s.email}</p>
+                    <p className="text-[12px] text-muted-foreground [overflow-wrap:anywhere]">{contacto(s)}</p>
                   </div>
                   <select
                     aria-label={`Ficha de ${s.nombre || s.email}`}
