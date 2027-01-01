@@ -11,6 +11,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Eye, EyeOff, GripVertical, PlusCircle, Trash2, X } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { PaginaBio } from '@/components/bio/pagina-bio';
+import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
 import { authHeader } from '@/lib/api-client';
 import { supabase } from '@/lib/db/supabase';
 import { redimensionarImagen, LADO_BANNER } from '@/lib/imagen-cliente';
@@ -34,6 +35,7 @@ const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', 
 const nombreDe = (b: Bloque) => (b.tipo === 'enlace' ? tituloEnlace(b) || 'Enlace' : NOMBRE_TIPO[b.tipo]);
 
 export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
+  const escala = useEscalaIphone();
   const { studio } = useStudio();
   const [datos, setDatos] = useState<DatosBio | null>(null);
   const [hist, setHist] = useState<Historial<DocumentoBio> | null>(null);
@@ -242,9 +244,12 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
         </aside>
       )}
     >
-      <div className="h-full w-full max-w-[390px] overflow-y-auto rounded-[38px] border-[5px] border-foreground" aria-label="Vista previa">
-        {doc && datos && <PaginaBio doc={doc} urls={urls} datos={datos} previa className="min-h-full" />}
-      </div>
+      <MarcoIphone escala={escala} tinta="auto" indicador="auto" aria-label="Vista previa">
+        <div className="overflow-y-auto" style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto }}>
+          {/* Arriba, el hueco de la isla y la hora, como en el teléfono. */}
+          {doc && datos && <PaginaBio doc={doc} urls={urls} datos={datos} previa className="min-h-full pt-[54px]" />}
+        </div>
+      </MarcoIphone>
     </Marco>
   );
 }
