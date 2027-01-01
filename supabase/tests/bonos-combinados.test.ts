@@ -20,7 +20,7 @@ const FUSION: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2',
 const madrid = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(d);
 const sumar = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const HOY = madrid(new Date());
-/** De serie nacen con la función encendida, la venta cerrada y OCULTAS. Aquí se fija todo a mano, para no depender de eso. */
+/** De serie nacen con la función encendida, la venta abierta y OCULTAS. Aquí se fija todo a mano, para no depender de eso. */
 const VENTA_ABIERTA = { bonos_combinados_tarifa_cerrada: 'VISIBLES', bonos_combinados_cobro_abierto: 'RESPETAR', bonos_combinados_venta_abierta: true };
 
 interface Ctx {
