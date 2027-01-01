@@ -157,6 +157,23 @@ test('motor, push: el empujón no llega al móvil de quien pidió solo lo esenci
   }
 });
 
+test('motor, push: si pide solo lo esencial entre un intento y el siguiente, no se reintenta', async () => {
+  const webpush = (await import('web-push')).default;
+  const cuenta = { ...otra, app_metadata: {} as Record<string, unknown> };
+  let intentos = 0;
+  webpush.setVapidDetails = () => {};
+  webpush.sendNotification = (async () => {
+    intentos++;
+    cuenta.app_metadata = { [CLAVE_SOLO_ESENCIALES]: true };
+    throw Object.assign(new Error('saturado'), { statusCode: 429 });
+  }) as never;
+  const { db, apuntes } = admin({ push_subscription: [{ id: 's1', endpoint: 'https://push.invalid/1', p256dh: 'x', auth: 'y' }] }, [cuenta]);
+  const r = await CANALES.PUSH!.enviar({ admin: db, notificacion: aviso(EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA), destinatario: propietaria(cuenta) });
+  assert.deepEqual(r, { status: 'SKIPPED', error: 'no esencial: baja' });
+  assert.equal(intentos, 1);
+  assert.deepEqual(apuntes, [], 'un veto no cuenta como fallo del dispositivo');
+});
+
 test('prospección comercial: ni cuenta con baja, ni interesado dado de baja, ni sin poder comprobarlo', async () => {
   const envia = (to: string, db: SupabaseClient) => enviarProspeccion({ to, asunto: 'a', cuerpo: 'b' }, d => permisoComercialPorCorreo(db, d));
   assert.equal((await envia(pide.email.toUpperCase(), admin().db)).ok, false);

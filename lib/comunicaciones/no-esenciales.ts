@@ -49,7 +49,8 @@ export async function permisoComercialPorCorreo(admin: SupabaseClient, correo: s
     // estudios que la publican (puede no ser la de acceso).
     const deAcceso = await admin.rpc('plataforma_uid_por_email', { p_email: buscado });
     if (deAcceso.error) return 'sin_saber';
-    const patron = buscado.replace(/[\\%_]/g, '\\$&');
+    // PostgREST lee `*` como `%`: se cambia por el comodín de un carácter; la igualdad exacta se comprueba abajo.
+    const patron = buscado.replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_');
     const estudios = await admin.from('studios').select('email, owner_auth_user_id').ilike('email', `%${patron}%`);
     if (estudios.error) return 'sin_saber';
     const cuentas = new Set<string>(deAcceso.data ? [deAcceso.data as string] : []);

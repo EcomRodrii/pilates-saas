@@ -82,7 +82,8 @@ const inapp: Canal = {
 //  · El resultado por endpoint no se guardaba en ningún sitio: «no le llegó a esta
 //    alumna, ¿por qué?» no tenía respuesta.
 
-export type EstadoEndpoint = 'ok' | 'caducada' | 'transitorio' | 'rechazado';
+/** `vetado`: no se intentó (más) porque ya no se debe mandar; no dice nada del dispositivo. */
+export type EstadoEndpoint = 'ok' | 'caducada' | 'transitorio' | 'rechazado' | 'vetado';
 
 export interface ResultadoEndpoint {
   id: string;
@@ -190,6 +191,8 @@ export async function enviarAEndpoints(
   prioridad: string,
   enviar: Enviador,
   espera: (ms: number) => Promise<void> = dormir,
+  /** Se pregunta antes de CADA intento; `false` = no se manda más a ese endpoint. */
+  puedeEnviar: () => Promise<boolean> = async () => true,
 ): Promise<ResultadoEndpoint[]> {
   const opciones = { ...opcionesPush(prioridad), timeout: PLAZO_ENDPOINT_MS };
   return Promise.all(endpoints.map(async (e): Promise<ResultadoEndpoint> => {
@@ -198,6 +201,7 @@ export async function enviarAEndpoints(
     for (let intento = 0; intento <= REINTENTOS_TRANSITORIOS; intento++) {
       let codigo: number | undefined;
       let detalle: string | undefined;
+      if (!(await puedeEnviar())) return { id: e.id, host, estado: 'vetado' };
       try {
         const r = await enviar({ endpoint: e.endpoint, keys: { p256dh: e.p256dh, auth: e.auth } }, payload, opciones);
         codigo = r?.statusCode ?? 201;
@@ -308,11 +312,18 @@ const push: Canal = {
       icon: logoUrl || urlMonograma(st?.nombre as string | undefined, st?.color_primario as string | undefined, 192),
     });
 
+    const vetoEnEnvio: { r?: ResultadoCanal } = {};
     const resultados = await enviarAEndpoints(
       subs as EndpointPush[], payload, notificacion.priority,
       (sub, cuerpo, opciones) => (esEndpointApns(sub.endpoint)
         ? enviarApns(sub.endpoint, cuerpo, opciones, apns!)
         : webpush!.sendNotification(sub, cuerpo, opciones)),
+      undefined,
+      async () => {
+        const r = await vetoNoEsencial(admin, notificacion, destinatario.userId);
+        if (r) vetoEnEnvio.r = r;
+        return !r;
+      },
     );
 
     const caducadas = resultados.filter((r) => r.estado === 'caducada').map((r) => r.id);
@@ -329,6 +340,7 @@ const push: Canal = {
         else await admin.from('push_subscription').update({ failure_count: previa + 1 }).eq('id', r.id);
       }
     }
+    if (vetoEnEnvio.r && !resultados.some((r) => r.estado === 'ok')) return vetoEnEnvio.r;
     return resumirPush(resultados, caducadas.length);
   },
 };
