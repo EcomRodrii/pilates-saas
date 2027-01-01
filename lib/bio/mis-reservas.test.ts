@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { misReservasVisible } from './mis-reservas.ts';
 import { leerDocumentoBio, paraPublicar } from './documento.ts';
 
-const horario = (config?: unknown) => [{ kind: 'sistema', sistemaId: 'reservarHorario', config }];
+const horario = (config?: unknown) => [{ id: 'h', kind: 'sistema', sistemaId: 'reservarHorario', config }];
 
 test('«Mis reservas» solo se anuncia si la página de reservas tiene esa pestaña', () => {
   assert.equal(misReservasVisible([]), true);
   assert.equal(misReservasVisible(horario()), true);
   assert.equal(misReservasVisible(horario({ mostrarMisReservas: false })), false);
+  const [bloque] = horario({ mostrarMisReservas: false });
+  assert.equal(misReservasVisible({ bloques: { h: bloque }, orden: ['h'] }), false);
 });
 
 test('título, texto, pregunta y fecha de fin sobreviven a guardar y publicar', () => {
