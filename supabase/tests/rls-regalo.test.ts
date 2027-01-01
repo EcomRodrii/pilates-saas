@@ -168,7 +168,7 @@ test('regalar un bono: se entrega una vez, con lo comprado, no se gasta como sal
     const plan = `plan-regalo-${process.pid}-${Date.now()}`;
     const socia = `soc-regalo-${process.pid}-${Date.now()}`;
     await sql`insert into public.planes_tarifa (id, studio_id, nombre, precio, tipo, sesiones, validez_dias) values (${plan}, ${s.studioId}, 'Bono 5', 80, 'BONO', 5, 90)`;
-    await sql`insert into public.socios (id, studio_id, nombre, email) values (${socia}, ${s.studioId}, 'Bea', ${socia + '@example.com'})`;
+    await sql`insert into public.socios (id, studio_id, nombre, apellidos, email) values (${socia}, ${s.studioId}, 'Bea', 'Prueba', ${socia + '@example.com'})`;
     const { data, error } = await admin.rpc('regalo_crear_plan', {
       p_studio_id: s.studioId, p_session_id: sesion(), p_payment_intent: 'pi_bono', p_importe: 80,
       p_comprador_nombre: 'Ana', p_comprador_email: 'ana@example.com', p_destinatario_nombre: 'Bea',
