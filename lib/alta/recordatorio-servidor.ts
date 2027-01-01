@@ -1,4 +1,5 @@
 import 'server-only';
+import { pideSoloEsenciales } from '../comunicaciones/no-esenciales.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { enviarCorreoAlta, enviarRecordatorioAlta } from '@/lib/emails/embudo-alta-server';
@@ -230,7 +231,7 @@ export async function enviarCorreosPrimeraClase(
       const { data: cuenta, error: errCuenta } = await admin.auth.admin.getUserById(f.owner_auth_user_id!);
       if (errCuenta) throw new Error(errCuenta.message);
       const email = cuenta.user?.email ?? null;
-      if (!email) { resumen.descartados += 1; continue; }
+      if (!email || pideSoloEsenciales(cuenta.user)) { resumen.descartados += 1; continue; }
       const nombre = typeof cuenta.user?.user_metadata?.nombre === 'string' ? cuenta.user.user_metadata.nombre : null;
 
       const correo = correoPrimeraClase({
@@ -355,7 +356,7 @@ export async function enviarCorreosEmpuje(
       const { data: cuenta, error: errCuenta } = await admin.auth.admin.getUserById(f.owner_auth_user_id!);
       if (errCuenta) throw new Error(errCuenta.message);
       const email = cuenta.user?.email ?? null;
-      if (!decidirCorreoEmpuje({ ...comun, hayReservas, email }).enviar) { resumen.descartados += 1; continue; }
+      if (pideSoloEsenciales(cuenta.user) || !decidirCorreoEmpuje({ ...comun, hayReservas, email }).enviar) { resumen.descartados += 1; continue; }
       const nombre = typeof cuenta.user?.user_metadata?.nombre === 'string' ? cuenta.user.user_metadata.nombre : null;
 
       const correo = correoEmpuje({

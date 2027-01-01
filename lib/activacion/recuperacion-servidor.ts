@@ -1,3 +1,4 @@
+import { cuentaPideSoloEsenciales } from '../comunicaciones/no-esenciales.ts';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
@@ -116,6 +117,13 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
     const d = decidir(bloqueo);
     if (d.accion === 'esperar') { r.esperando++; continue; }
     if (d.accion !== 'enviar' || !email) continue;
+    // Quien pidió solo lo esencial no recibe esto, ni deja caso abierto.
+    try {
+      if (await cuentaPideSoloEsenciales(admin, f.owner_auth_user_id!)) continue;
+    } catch (e) {
+      Sentry.captureException(e, { tags: { area: 'activacion' }, extra: { studioId: f.studio_id } });
+      continue;
+    }
     if (!opciones.enviar) { r.simulados++; continue; }
 
     // Reclamar ANTES de enviar.

@@ -1,5 +1,6 @@
 // Informe mensual para propietarias: clases impartidas, ingresos netos y ocupación por día.
 // El nombre del módulo y endpoint se conserva para no cambiar el contrato del cron existente.
+import { cuentaPideSoloEsenciales } from '@/lib/comunicaciones/no-esenciales';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { idsEstudios } from '@/lib/inngest/estudios.ts';
 import { dbListFeatureFlagRows } from '@/lib/decision/db';
@@ -100,6 +101,7 @@ async function procesarEstudio(admin: AdminClient, studioId: string, periodo: Re
   const { data: studio, error } = await admin.from('studios').select('nombre, email, owner_auth_user_id').eq('id', studioId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!studio) return { skipped: 'estudio no encontrado' };
+  if (studio.owner_auth_user_id && await cuentaPideSoloEsenciales(admin, studio.owner_auth_user_id as string)) return { skipped: 'opt-out' };
   const email = studio.owner_auth_user_id
     ? await emailDeLaPropietaria(admin, studio.owner_auth_user_id as string, studio.email as string | null)
     : (studio.email as string | null) ?? null;
