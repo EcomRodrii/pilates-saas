@@ -7,6 +7,7 @@
 // Quien ya tiene ficha, las cuotas, la lista de espera y las clases sin precio siguen en la página de reservas.
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Input } from '@/components/student/ui/Input';
@@ -58,6 +59,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
   /** Cada toque en la página es un pedido nuevo; `id` = la clase tocada en «Próximas clases». */
   pedido: { id: string | null };
 }) {
+  const router = useRouter();
   const app = resolverApariencia(apariencia);
   // El formulario de pago con los colores de su app. En hexadecimal: Stripe no entiende variables CSS.
   const e = estiloPorId(app.estilo);
@@ -161,7 +163,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
     const ficha = await portalAuthHeader()
       .then((auth) => fetch('/api/public/session', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ slug }) }))
       .then((x) => x.status).catch(() => 0);
-    if (ficha === 200) return window.location.assign(enReservas);
+    if (ficha === 200) return router.push(enReservas);
     setPorConfirmar(false);
     if (ficha !== 404) return setFallo('No hemos podido comprobar tu cuenta. No te hemos cobrado nada. Vuelve a intentarlo.');
     setConfirmado(true);
@@ -247,7 +249,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
             {hecho && estado === 'confirmada' ? (
               // La misma celebración que la app: sello, anillo y confeti. Solo cuando el servidor dice «confirmada».
               <BookingStatus state="confirmed" titulo={FINAL.confirmada[0]} mensaje={FINAL.confirmada[1]} contexto="fila"
-                onClose={volver} onVerReservas={() => window.location.assign(`/reservar/${slug}?ref=bio`)} />
+                onClose={volver} onVerReservas={() => router.push(`/reservar/${slug}?ref=bio`)} />
             ) : hecho ? (
               <section role="status" className="reserva__caja" style={{ textAlign: 'center' }}>
                 <Sello tono={estado === 'en_proceso' || estado === 'lista_espera' || estado === 'pendiente_aprobacion' ? 'warn' : 'error'} />

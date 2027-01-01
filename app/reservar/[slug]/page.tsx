@@ -84,6 +84,7 @@ import { cssDocumentoIncrustado, paletaEfectivaReservar, varsMarcaWidget, varsTi
 import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto as ContextoEstiloWeb } from '@/lib/reservar/estilo-web';
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
 import { RADIOS_KIT } from '@/lib/reservar/tema-app';
+import { LEGAL } from '@/lib/legal-info';
 import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
 import { MapaComoLlegar } from '@/components/reserva/ficha-clase-momence';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
@@ -4533,7 +4534,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             comportaba como "pie de página" ahí). */}
         {!enVistaReserva && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: `${cq(2, 0.6, 8)} 0 16px`, color: 'var(--portal-muted)', fontSize: 11 }}>
-          <a href="https://tentare.app" target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 32, color: 'inherit', textDecoration: 'none' }}>
+          <a href={LEGAL.url} target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 32, color: 'inherit', textDecoration: 'none' }}>
             Powered by
             <LogoTentare formato="horizontal" tinta={esNoche ? 'blanco' : 'tinta'} alto={16} decorativo />
             <span className="sr-only">Tentare</span>
