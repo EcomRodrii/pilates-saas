@@ -24,8 +24,10 @@ const VENTA = 'migrations/20261228131000_venta_bonos_combinados_cerrada.sql', RE
 const EDITOR = 'migrations/20261231020000_bonos_combinados_editor_en_todos.sql';
 const REVERTIR = 'verificacion/bonos-combinados/';
 const ABRIR = `${REVERTIR}abrir-venta-en-todos.sql`, CERRAR = `${REVERTIR}cerrar-venta-en-todos.sql`, DESHACER = `${REVERTIR}revertir-encendido.sql`;
-/** Cómo nace hoy un estudio: el editor sí, la venta no. */
-const NACE = { bonos_combinados_en_todos: true, bonos_combinados_activo: true, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR' };
+/** Cómo nace hoy un estudio: con el editor y la venta abierta. */
+const NACE = { bonos_combinados_en_todos: true, bonos_combinados_activo: true, bonos_combinados_venta_abierta: true, bonos_combinados_tarifa_cerrada: 'OCULTAS', bonos_combinados_cobro_abierto: 'RESPETAR' };
+/** El estudio de serie con la venta cerrada: como estaba antes del paso 2. */
+const VENTA_CERRADA = { bonos_combinados_venta_abierta: false };
 const CERRADO_SIN_DECIDIR = { bonos_combinados_en_todos: false, bonos_combinados_activo: true, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: null, bonos_combinados_cobro_abierto: null };
 /** El error, con su código y el recibo que lo paró. */
 const rechazo = (r: { error: { code: string; message: string; details: string } | null }) => [r.error?.code, r.error?.message, r.error?.details];
@@ -452,7 +454,7 @@ const estan = (id: string, valores: string) => `select concat_ws(' ', bonos_comb
 const nuevo = (id: string) => `insert into public.studios (id, nombre) values ('${id}', 'Nuevo');`;
 const APAGADO = { bonos_combinados_en_todos: false, bonos_combinados_activo: false, bonos_combinados_venta_abierta: false, bonos_combinados_tarifa_cerrada: null, bonos_combinados_cobro_abierto: null };
 
-test('un estudio nuevo nace con el editor y con la venta cerrada, también si lo da de alta el navegador', async () => {
+test('un estudio nuevo nace con el editor y con la venta abierta, también si lo da de alta el navegador', async () => {
   const studio = await crearStudioConPropietaria(admin);
   const id = idUnico('alta');
   try {
@@ -468,7 +470,7 @@ test('un estudio nuevo nace con el editor y con la venta cerrada, también si lo
   }
 });
 
-test('en un estudio nuevo la dueña lo crea en Productos sin que nadie toque nada; no se vende hasta el paso 2 y que ella lo publique', async () => {
+test('con la venta cerrada la dueña lo crea en Productos en borrador; abrirla no lo publica: lo publica ella', async () => {
   await conEstudio(async (c) => {
     const formulario = {
       ...planVacio(), nombre: 'Combinado 4', precio: '69', tipo: 'BONO' as const, validezDias: '30',
@@ -497,7 +499,7 @@ test('en un estudio nuevo la dueña lo crea en Productos sin que nadie toque nad
     assert.equal((await c.asignar(plan.id)).error, null);
     const bolsas = [c.a, c.b].map((t, i) => ({ id: `g${i + 1}`, tipos: [t], sesiones: 2, restantes: 2 }));
     assert.deepEqual((await c.compras()).map((s) => [s.plan_id, s.estado, s.sesiones_restantes, s.bolsas]), Array(2).fill([plan.id, 'ACTIVA', 4, bolsas]));
-  }, {});
+  }, VENTA_CERRADA);
 });
 
 type Estudio = Awaited<ReturnType<typeof montar>>;
@@ -527,6 +529,8 @@ test('los dos pasos y su vuelta atrás: no publican, no venden y no tocan al que
       ];
       assert.equal(await ensayar([
         SOLO,
+        // La base ya trae el paso 2: se ensaya desde como estaba antes, con la venta cerrada de serie.
+        'alter table public.studios alter column bonos_combinados_venta_abierta set default false;',
         `create temp table antes on commit drop as select ${foto(ids)} as todo, ${filas(aparte)} as aparte, ${resto} as resto, ${vendibles} as vendibles;`,
         sqlDe(EDITOR),
         si(estan(ids[0], 't f OCULTAS RESPETAR t'), 'paso 1: el normal no queda con el editor y la venta cerrada'),
@@ -572,7 +576,7 @@ test('cerrar la venta y deshacerlo todo: ninguno a la venta, lo comprado igual, 
 });
 
 test('la comprobación solo da números, cada estudio cae en una línea, y el paso 2 no abre a los que van aparte', async () => {
-  await conEstudios([APAGADO, { ...A_MANO, bonos_combinados_venta_abierta: false }, {}], async (preparado, cerrado, listo) => {
+  await conEstudios([APAGADO, { ...A_MANO, bonos_combinados_venta_abierta: false }, VENTA_CERRADA], async (preparado, cerrado, listo) => {
     await preparado.combinada(); await listo.combinada();
     const sql = sqlLocal();
     try {
@@ -583,7 +587,7 @@ test('la comprobación solo da números, cada estudio cae en una línea, y el pa
       const de = (n: number) => Number(r[n - 1].cuantos);
       assert.equal(de(2) + de(3) + de(4) + de(5) + de(6), de(1), texto);
       assert.ok([3, 5, 6, 8].every((n) => de(n) >= 1), texto);
-      assert.equal(r[8].cuantos, 'con el editor y la venta cerrada');
+      assert.equal(r[8].cuantos, 'con el editor y la venta abierta');
     } finally { await sql.end(); }
     // Lo que promete: el paso 2 abre a los de la línea 3 y a ninguno de los que van aparte.
     assert.deepEqual([await soloEn(ABRIR, listo.studioId), await soloEn(ABRIR, preparado.studioId), await soloEn(ABRIR, cerrado.studioId)], [1, 0, 0]);

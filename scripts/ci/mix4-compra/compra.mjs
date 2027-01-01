@@ -97,11 +97,9 @@ const cuentas = async (n) => ({ bonos: (await bonos(n)).length, recibos: (await 
 const UNO = { bonos: 1, recibos: 1, facturas: 1, correos: 1 };
 
 const nacido = await ok(db.from('studios').select('*').eq('id', S).single());
-igual('el estudio nace con el editor de bonos combinados, la venta cerrada y pidiendo plan para reservar, sin tocar nada',
+igual('el estudio nace con el editor de bonos combinados, la venta abierta y pidiendo plan para reservar, sin tocar nada',
   [nacido.bonos_combinados_activo, nacido.bonos_combinados_venta_abierta, nacido.bonos_combinados_tarifa_cerrada, nacido.bonos_combinados_cobro_abierto, nacido.reserva_exigir_plan],
-  [true, false, 'OCULTAS', 'RESPETAR', true]);
-// Lo único que hace el paso 2 (supabase/verificacion/bonos-combinados/abrir-venta-en-todos.sql). Desde aquí, todo es a la venta.
-await ok(db.from('studios').update({ bonos_combinados_venta_abierta: true }).eq('id', S));
+  [true, true, 'OCULTAS', 'RESPETAR', true]);
 
 // ── Navegador ──
 const PUENTE = `(() => {
