@@ -198,7 +198,7 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
   // socia todavía — mismos tres campos que crearAltaWalkIn en
   // app/reservar/[slug]/page.tsx, mismo endpoint (/api/public/socio, ya
   // CORS-aware desde PR #1090). No pasa por gotrue: no lleva captcha.
-  const registrar = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget, marketing = false, mayorDeEdad = false) => {
+  const registrar = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget, marketing = false, mayorDeEdad = false, primeraVez = false) => {
     return postPublicoWidget(`${baseUrl}/api/public/socio`, {
       accion: 'registrar',
       studioId,
@@ -212,6 +212,15 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
       ...(marketing ? { marketing: true } : {}),
       // Estudio sin menores: solo viaja el «sí» a «tengo 18 años o más» (no se guarda).
       ...(mayorDeEdad ? { mayorDeEdad: true } : {}),
+      // Contestó que es su primera vez (si no, y el estudio tiene fichas sin reclamar, el servidor pregunta).
+      ...(primeraVez ? { primeraVez: true } : {}),
+    }, { studioId });
+  }, [baseUrl]);
+
+  // «Ya soy cliente»: el estudio confirma cuál es su ficha; no se crea otra.
+  const pedirFicha = useCallback(async (studioId: string, nombre: string, telefono: string, aceptacion: AceptacionWidget) => {
+    return postPublicoWidget(`${baseUrl}/api/public/acceso-ficha`, {
+      accion: 'solicitar', studioId, nombre: nombre.trim(), telefono: telefono.trim(), aceptacion,
     }, { studioId });
   }, [baseUrl]);
 
@@ -221,5 +230,5 @@ export function useAuthWidget(slug: string, baseUrl: string, alResultadoTardio?:
     await supabasePortal.auth.signOut({ scope: 'local' });
   }, [baseUrl]);
 
-  return { acceder, registrar, logout };
+  return { acceder, registrar, pedirFicha, logout };
 }

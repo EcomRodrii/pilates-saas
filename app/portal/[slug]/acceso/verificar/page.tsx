@@ -15,6 +15,7 @@ import { debeElegirComoEntrar, useSesionInstructora } from '@/lib/student/sesion
 import { leerFirma, olvidarFirma } from '@/lib/student/consentimiento';
 import { errorDeRetornoOAuth } from '@/lib/student/oauth-retorno';
 import { enviarAlta } from '@/lib/student/enviar-alta';
+import { debePasarPorAccesoCliente } from '@/lib/student/acceso-ficha';
 import { abiertaSinFicha } from '@/lib/student/sin-ficha';
 import { Sello } from '@/components/student/ui/Sello';
 import { CargandoEntrada } from '@/components/student/acceso/EntradaEstudio';
@@ -169,6 +170,8 @@ function Verificar() {
       // como tal: NO se la da de alta como alumna sin preguntar (15-sep-2026:
       // aparecía como clienta en el panel). Elige ella.
       if (await debeElegirComoEntrar(slug)) { r.replace(href('/acceso/elegir')); return; }
+      // ¿Ya es cliente del estudio y su ficha no tiene este correo? Se pregunta antes de crear otra.
+      if (await debePasarPorAccesoCliente(estudio.id, slug)) { r.replace(href('/acceso/cliente')); return; }
       // Autenticada pero sin ficha en este estudio: se intenta firmar el alta.
       // Un fallo de red aquí no puede dejarla en «Entrando…» para siempre: se
       // trata como un alta rechazada, que sí tiene mensaje y salida.
@@ -176,6 +179,7 @@ function Verificar() {
       if (res.ok) { r.replace(destinoTrasEntrar()); return; }
       if (res.motivo === 'invitacion-instructora') { r.replace(href('/acceso/elegir')); return; }
       if (res.motivo === 'es-instructora') { r.replace(href('/equipo')); return; }
+      if (res.motivo === 'preguntar' || res.motivo === 'pendiente') { r.replace(href('/acceso/cliente')); return; }
       // Sesión válida, sin ficha y sin firma: un alta a medias. Antes caía en
       // la pantalla de elegir contraseña, que no dice nada de lo que falta y
       // termina mandándola dentro sin ficha. Se le pide lo único que falta:

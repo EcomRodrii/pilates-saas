@@ -4,7 +4,8 @@
 // las condiciones de ese estudio (sin firma no hay ficha). Fundador, 8-dic-2026; app nueva.
 import { useEffect, useState, type ReactNode } from 'react';
 import { Input } from '@/components/student/ui/Input';
-import { useEstudio } from '@/components/student/contexto';
+import { useRouter } from 'next/navigation';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { avisarFichaCreada } from '@/lib/widget/usar-sesion-widget';
 import { catalogo } from '@/lib/student/catalogo';
@@ -35,6 +36,8 @@ export function ConAlta({ onFicha, children }: { onFicha?: () => unknown; childr
 function useAltaAlReservar(onFicha?: () => unknown): Alta {
   const { estudio, slug } = useEstudio();
   const { sinFicha, isLoading } = useSesionStudent(slug);
+  const router = useRouter();
+  const href = usePortalHref();
   const falta = sinFicha;
 
   const [cuenta, setCuenta] = useState<{ nombre: string; telefono: string } | null>(null);
@@ -74,6 +77,8 @@ function useAltaAlReservar(onFicha?: () => unknown): Alta {
     }).catch(() => ({ ok: false as const, motivo: 'servidor' as const }));
     if (!r.ok) {
       setCreando(false);
+      // Puede que ya sea cliente, o que su solicitud siga sin confirmar: se resuelve en su pantalla, no aquí.
+      if (r.motivo === 'preguntar' || r.motivo === 'pendiente') { router.push(href('/acceso/cliente')); return false; }
       setError(r.motivo === 'sin-sesion' ? 'Tu sesión ha caducado. Vuelve a entrar.' : r.motivo === 'edad' ? 'Este estudio solo admite a personas de 18 años o más. Crea tu cuenta desde «Crear cuenta» y confirma tu edad allí.' : 'No hemos podido darte de alta en este estudio. Inténtalo de nuevo o escríbeles.');
       return false;
     }

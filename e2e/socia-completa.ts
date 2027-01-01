@@ -174,6 +174,9 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   // Perfil global (marco, color, nivel): Perfil y Mi perfil lo piden. Por defecto, sin nada puesto.
   await page.route('**/api/public/perfil-global*', (r) => { contar(r); return r.fulfill(json({ nivel: 1, xp: 0, xpSiguiente: 100, pct: 0, color: null, marco: null, titulo: null, premio: null, retos: [], visible: true })); });
 
+  // «Ya soy cliente»: solo se pregunta al ir a dar de alta. Por defecto, apagado (el alta de siempre).
+  await page.route('**/api/public/acceso-ficha*', (r) => { contar(r); return r.fulfill(json({ activo: false })); });
+
   // Seguir el estudio: la cabecera del diseño nuevo lo pregunta. Por defecto, no lo sigue.
   await page.route('**/api/app/seguir*', (r) => { contar(r); return r.fulfill(json({ slugs: [], seguidores: null })); });
 

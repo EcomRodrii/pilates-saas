@@ -116,7 +116,7 @@ export function PantallaReserva({
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
   exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
-  onContinuar, pago, confirmarCorreo,
+  onContinuar, pago, confirmarCorreo, onSoyCliente,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
   spotPicker, infoAdicional, onChangeInfoAdicional,
   ventanaCancelacionHoras = null, radios = RADIOS_POR_DEFECTO, densidadEsc = 1, momence = false,
@@ -171,6 +171,8 @@ export function PantallaReserva({
   onContinuar: () => void;
   /** El paso del código por correo, cuando lo que se compra lo exige. */
   confirmarCorreo?: ReactNode;
+  /** «Ya soy cliente»: entrar antes de dar datos o pagar, para no acabar con otra ficha. Sin ella (ya tiene sesión), no sale. */
+  onSoyCliente?: () => void;
   /** Solo se necesita cuando `fase === 'pago'`. */
   pago?: {
     plan: PlanTarifa;
@@ -496,6 +498,16 @@ export function PantallaReserva({
                   <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--portal-muted-2)', lineHeight: 1.5 }}>
                     No necesitas crear una cuenta: al reservar te creamos el acceso para gestionar tus próximas clases.
                   </p>
+                  {onSoyCliente && (
+                    // Con el cobro preparándose no se sale: la respuesta llegaría después y llevaría al pago de todos modos.
+                    <button type="button" onClick={onSoyCliente} disabled={datosCargando} style={{
+                      marginTop: 2, minHeight: 44, padding: 0, border: 0, background: 'none', textAlign: 'left',
+                      cursor: datosCargando ? 'default' : 'pointer', opacity: datosCargando ? 0.5 : 1,
+                      font: 'inherit', fontSize: 13, fontWeight: 700, color: 'var(--portal-ink)', textDecoration: 'underline',
+                    }}>
+                      ¿Ya eres cliente? Entra antes de pagar
+                    </button>
+                  )}
                 </div>
 
                 {/* "Tus datos" — diseño "Tentare Portal Reservas": UN solo

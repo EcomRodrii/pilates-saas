@@ -476,6 +476,7 @@ function WidgetApp({ slug, tema = TEMA, config = CONFIG_WIDGET_POR_DEFECTO, filt
             terminosServicio={terminosServicio}
             nombreEstudio={nombreEstudio}
             onListo={() => { refrescarSesion(); setAccesoAbierto(false); }}
+            onCondicionesCambiadas={() => recargar({ silencioso: true })}
           />
         </div>
       )}

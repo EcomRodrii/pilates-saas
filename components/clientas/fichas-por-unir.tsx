@@ -12,8 +12,14 @@ import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useEffect, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import { fetchFichasPorUnir, unirFichasClienta, type FichaPorUnir } from '@/lib/api-client';
+import { SolicitudesAcceso } from '@/components/clientas/solicitudes-acceso';
 
+/** Lo que el estudio tiene que resolver sobre quién entra en qué ficha: primero las solicitudes, luego las ya duplicadas. */
 export function FichasPorUnir({ puede }: { puede: boolean }) {
+  return <><SolicitudesAcceso puede={puede} /><FichasDuplicadas puede={puede} /></>;
+}
+
+function FichasDuplicadas({ puede }: { puede: boolean }) {
   const movil = usePanelMovil();
   const [datos, setDatos] = useState<{ nuevas: FichaPorUnir[]; candidatas: { id: string; nombre: string }[] } | null>(null);
   const [elegida, setElegida] = useState<Record<string, string>>({});

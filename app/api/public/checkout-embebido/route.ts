@@ -15,6 +15,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
+import { bloqueoDeCobroPorSolicitud } from '@/lib/clientas/acceso-ficha-servidor';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { compraPagaLaClase, MENSAJES_PLAZA } from '@/lib/reservas/plaza-antes-de-cobrar';
 import { claveDePagoDeClase, MENSAJE_PAGO_PREPARANDOSE, type FilaPagoClase } from '@/lib/billing/pago-de-clase';
@@ -382,6 +383,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   // otra ficha por el email). Sin cabecera, el camino de invitada de siempre.
   // El correo de su sesión: casa las sesiones de Checkout que abrió en la web sin entrar.
   let emailDeSesion: string | null = null;
+  let cuentaDeSesion: string | null = null;
   if (body.socioId || req.headers.get('authorization')) {
     const conPaso = await usuarioSupabaseConPaso(req);
     if (!conPaso) {
@@ -394,6 +396,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     }
     const usuario = conPaso.usuario;
     emailDeSesion = usuario.email?.toLowerCase() ?? null;
+    cuentaDeSesion = usuario.userId;
     socioId = await socioAutenticado(usuario.userId, body.studioId);
     // Sin ficha y sin `socioId` en el body, y CON clase, es la visitante que acaba de confirmar su correo: sigue
     // como invitada. Sin clase no se admite.
@@ -452,6 +455,11 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
     } else if (bonoExigeCorreo(plan, body.sesionId)) {
       return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
     }
+  }
+  // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva.
+  if (!socioId) {
+    const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: cuentaDeSesion });
+    if (bloqueo) return conCorsWidget(req, NextResponse.json(bloqueo, { status: 409 }));
   }
   // Bono con identidad demostrada: su ficha, o el correo de su sesión.
   const bonoIdentificado = plan.tipo === 'BONO' && !!(socioId || (emailDeSesion && emailDeSesion === socioEmail));

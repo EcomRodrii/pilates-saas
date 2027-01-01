@@ -15,6 +15,9 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { verificarCodigoApp } from '@/lib/auth/codigo-app';
 import type { ModoTokens } from '@/lib/portal-modo';
 import { useAuthWidget, type AceptacionWidget, type ResultadoAcceso } from '@/lib/widget/usar-auth-widget';
+import {
+  CODIGO_CONDICIONES_CAMBIADAS, CODIGO_DI_SI_ERES_CLIENTE, CODIGO_SOLICITUD_PENDIENTE,
+} from '@/lib/clientas/acceso-ficha-reglas';
 import { MENSAJE_CUENTA_DE_EQUIPO, urlReservarCompleta } from '@/lib/widget/puente-sesion';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 // Auditoría 2026-09-22 (F-6/E-22): aquí la divergencia no descartaba el dato,
@@ -43,7 +46,7 @@ const botonTexto = (): React.CSSProperties => ({
 });
 
 export function FormularioAccesoWidget({
-  t, slug, baseUrl, studioId, autenticado, segundoPaso = false, politicaPrivacidad, terminosServicio, nombreEstudio, onListo,
+  t, slug, baseUrl, studioId, autenticado, segundoPaso = false, politicaPrivacidad, terminosServicio, nombreEstudio, onListo, onCondicionesCambiadas,
 }: {
   /** El texto del consentimiento de marketing lleva el nombre del estudio, como el del servidor. */
   nombreEstudio?: string;
@@ -63,6 +66,8 @@ export function FormularioAccesoWidget({
   politicaPrivacidad: string;
   terminosServicio: string;
   onListo: () => void;
+  /** El servidor dice que las condiciones ya son otras: hay que traer las de ahora. */
+  onCondicionesCambiadas: () => void;
 }) {
 
   const [modo, setModo] = useState<'password' | 'magic-link' | 'magic-enviado'>('password');
@@ -70,7 +75,9 @@ export function FormularioAccesoWidget({
   const [password, setPassword] = useState('');
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
-  const [aceptaContrato, setAceptaContrato] = useState(false);
+  // El texto que había al marcar la casilla: si el catálogo se refresca después, el nuevo no pasa por aceptado.
+  const [textoAceptado, setTextoAceptado] = useState('');
+  const aceptaContrato = textoAceptado !== '';
   // Consentimiento de marketing: aparte, desmarcado y opcional (RGPD art. 7).
   const [aceptaMarketing, setAceptaMarketing] = useState(false);
   // Estudio sin menores: declaración «18 años o más». Si la consulta falla no se muestra y decide el servidor (422).
@@ -95,6 +102,8 @@ export function FormularioAccesoWidget({
   const [sinVentana, setSinVentana] = useState<'bloqueada' | 'cerrada' | null>(null);
   // La cuenta es de un equipo: la ventana no entrega su sesión aquí.
   const [cuentaDeEquipo, setCuentaDeEquipo] = useState(false);
+  // «¿Ya eres cliente?»: solo cuando el servidor no crea la ficha sin saberlo.
+  const [cliente, setCliente] = useState<'elegir' | 'pendiente' | null>(null);
   // La ventana puede decir que no DESPUÉS de «correo enviado» (al abrir el
   // enlace o escribir el código): se vuelve al formulario con el porqué.
   const auth = useAuthWidget(slug, baseUrl, (r) => {
@@ -137,7 +146,7 @@ export function FormularioAccesoWidget({
     if ('enviado' in r) setModo('magic-enviado');
   }
 
-  async function onRegistrar() {
+  async function onRegistrar(primeraVez = false) {
     setError(null);
     if (!nombre.trim()) { setError('Escribe tu nombre.'); return; }
     if (!telefonoAceptable(telefono, altaMinima)) { setError('Escribe un teléfono válido.'); return; }
@@ -146,10 +155,32 @@ export function FormularioAccesoWidget({
     setEnviando(true);
     const r = await auth.registrar(studioId, nombre, telefono, {
       fecha: new Date().toISOString(), firma: nombre.trim(), versionTexto: contratoTexto,
-    } satisfies AceptacionWidget, aceptaMarketing, exigeMayorDeEdad && mayorDeEdad);
+    } satisfies AceptacionWidget, aceptaMarketing, exigeMayorDeEdad && mayorDeEdad, primeraVez);
     setEnviando(false);
-    if (!r.ok) { setError(r.error ?? 'No se ha podido completar el registro.'); return; }
+    if (!r.ok) {
+      if (r.codigo === CODIGO_DI_SI_ERES_CLIENTE) setCliente('elegir');
+      else if (r.codigo === CODIGO_SOLICITUD_PENDIENTE) setCliente('pendiente');
+      setError(r.error ?? 'No se ha podido completar el registro.');
+      return;
+    }
     onListo();
+  }
+
+  async function onSoyCliente() {
+    setError(null);
+    if (!nombre.trim()) { setError('Escribe tu nombre.'); return; }
+    if (!aceptaContrato || !contratoTexto) { setError('Acepta las condiciones para continuar.'); return; }
+    setEnviando(true);
+    const r = await auth.pedirFicha(studioId, nombre, telefono, {
+      fecha: new Date().toISOString(), firma: nombre.trim(), versionTexto: textoAceptado,
+    });
+    setEnviando(false);
+    if (!r.ok) {
+      if (r.codigo === CODIGO_CONDICIONES_CAMBIADAS) { setTextoAceptado(''); onCondicionesCambiadas(); }
+      setError(r.error ?? 'No se ha podido enviar la solicitud.');
+      return;
+    }
+    setCliente('pendiente');
   }
 
   const contenedorEstilo: React.CSSProperties = {
@@ -169,7 +200,7 @@ export function FormularioAccesoWidget({
         <input style={inputStyle(t)} value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder={altaMinima ? 'Teléfono (opcional)' : 'Tu teléfono'} type="tel" autoComplete="tel" />
         {contratoTexto && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: t.muted }}>
-            <input type="checkbox" checked={aceptaContrato} onChange={(e) => setAceptaContrato(e.target.checked)} style={{ marginTop: 2 }} />
+            <input type="checkbox" checked={aceptaContrato} onChange={(e) => setTextoAceptado(e.target.checked ? contratoTexto : '')} style={{ marginTop: 2 }} />
             <span>He leído y acepto la política de privacidad y las condiciones del estudio.</span>
           </label>
         )}
@@ -187,10 +218,26 @@ export function FormularioAccesoWidget({
           <summary style={{ cursor: 'pointer' }}>Qué acepto</summary>
           {textoConsentimientoMarketing({ nombre: nombreEstudio || undefined })}
         </details>
-        {error && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--destructive)' }}>{error}</p>}
-        <button type="button" onClick={onRegistrar} disabled={enviando} style={botonPrimario(t, enviando)}>
-          {enviando ? 'Guardando…' : 'Continuar'}
-        </button>
+        {error && cliente === null && <p style={{ margin: 0, fontSize: 12.5, color: 'var(--destructive)' }}>{error}</p>}
+        {cliente === 'pendiente' ? (
+          <p role="status" data-testid="solicitud-acceso-enviada" style={{ margin: 0, fontSize: 13, color: t.ink }}>
+            Solicitud enviada. {nombreEstudio || 'El estudio'} tiene que confirmar que eres tú.
+          </p>
+        ) : cliente === 'elegir' ? (
+          <div data-testid="pregunta-cliente" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p style={{ margin: 0, fontSize: 13, color: t.ink, fontWeight: 600 }}>¿Ya eres cliente de {nombreEstudio || 'este estudio'}?</p>
+            {error && <p role="alert" style={{ margin: 0, fontSize: 12.5, color: t.muted }}>{error}</p>}
+            <button type="button" onClick={() => void onSoyCliente()} disabled={enviando} style={botonPrimario(t, enviando)}>Sí, ya soy cliente</button>
+            <button type="button" onClick={() => { setCliente(null); void onRegistrar(true); }} disabled={enviando}
+              style={{ background: 'none', border: 'none', color: t.muted, fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}>
+              No, es mi primera vez
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => void onRegistrar()} disabled={enviando} style={botonPrimario(t, enviando)}>
+            {enviando ? 'Guardando…' : 'Continuar'}
+          </button>
+        )}
       </div>
     );
   }

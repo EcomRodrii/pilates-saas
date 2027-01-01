@@ -42,6 +42,7 @@ import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
 import { vigiaDeDevoluciones, MENSAJE_DEVOLUCION_SIN_CONFIRMAR } from '@/lib/billing/devolucion-del-pago';
 import { idsDe } from '@/lib/billing/ids-compra';
+import { bloqueoDeCobroPorSolicitud } from '@/lib/clientas/acceso-ficha-servidor';
 import {
   asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
   esCuotaYaActiva, MENSAJE_CUOTA_YA_ACTIVA, recuperarReservasDeCuotaDeSocia,
@@ -616,6 +617,12 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
       } else if (bonoExigeCorreo(plan, body.sesionId)) {
         return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
       }
+    }
+    // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva.
+    if (!socioId) {
+      const sesion = req.headers.get('authorization') ? await verificarUsuarioSupabase(req) : null;
+      const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: sesion?.userId });
+      if (bloqueo) return conCorsWidget(req, NextResponse.json(bloqueo, { status: 409 }));
     }
     // Sin ficha en la petición, la sesión puede demostrar que el correo con el que paga la clase es suyo: entonces manda en sus
     // pagos, y con la ficha que tenga, que es con la que el canal de la tarjeta le abre los suyos.
