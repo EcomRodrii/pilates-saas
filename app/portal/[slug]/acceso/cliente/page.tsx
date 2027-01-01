@@ -11,6 +11,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { catalogo } from '@/lib/student/catalogo';
 import { textoLegalCompleto } from '@/lib/legal-textos';
+import { CODIGO_CONDICIONES_CAMBIADAS } from '@/lib/clientas/acceso-ficha-reglas';
 import {
   anularAcceso, canjearInvitacion, invitacionGuardada, leerEstadoAcceso, marcarPrimeraVez, olvidarInvitacion, pedirAcceso,
   recogerInvitacion,
@@ -41,15 +42,23 @@ export default function AccesoCliente() {
   const [legal, setLegal] = useState<{ privacidad: string; terminos: string } | null>(null);
 
   // Los documentos del estudio: pedir la ficha es aceptarlos.
+  const traerCondiciones = useCallback(async (forzar = false) => {
+    const d = await catalogo(slug, { forzar });
+    if (!d?.studio) return null;
+    const st = d.studio as { politicaPrivacidad?: string; terminosServicio?: string };
+    return { privacidad: st.politicaPrivacidad ?? '', terminos: st.terminosServicio ?? '' };
+  }, [slug]);
   useEffect(() => {
     let vivo = true;
-    void catalogo(slug).then((d) => {
-      if (!vivo || !d?.studio) return;
-      const s = d.studio as { politicaPrivacidad?: string; terminosServicio?: string };
-      setLegal({ privacidad: s.politicaPrivacidad ?? '', terminos: s.terminosServicio ?? '' });
-    });
+    void traerCondiciones().then((t) => { if (vivo && t) setLegal(t); });
     return () => { vivo = false; };
-  }, [slug]);
+  }, [traerCondiciones]);
+  /** El servidor dice que ya no son las que ha leído: se traen las de ahora y se vuelven a aceptar. */
+  const releerCondiciones = async () => {
+    setAcepto(false);
+    setLegal(null);
+    setLegal(await traerCondiciones(true));
+  };
   const textoLegal = legal ? textoLegalCompleto({ politicaPrivacidad: legal.privacidad, terminosServicio: legal.terminos }) : '';
   /** `false` (y se dice) si falta algo para poder pedir la ficha. */
   const puedePedir = () => {
@@ -93,7 +102,11 @@ export default function AccesoCliente() {
     setOcupado(true); setError('');
     const res = await pedirAcceso(estudio.id, { nombre: nombre.trim(), telefono: telefono.trim() }, textoLegal);
     setOcupado(false);
-    if (!res.ok) { setError(res.error); return; }
+    if (!res.ok) {
+      setError(res.error);
+      if (res.codigo === CODIGO_CONDICIONES_CAMBIADAS) await releerCondiciones();
+      return;
+    }
     if (res.resultado === 'ya_tienes_ficha') { await refrescar(); alAlta(); return; }
     setVista('enviada');
   };
@@ -109,6 +122,7 @@ export default function AccesoCliente() {
       // Enlace gastado o caducado: se olvida y queda el camino de siempre. Un corte de red no lo gasta.
       if (res.status === 410) { olvidarInvitacion(slug); setVista('elegir'); }
       setError(res.error);
+      if (res.codigo === CODIGO_CONDICIONES_CAMBIADAS) await releerCondiciones();
       return;
     }
     olvidarInvitacion(slug);
@@ -144,7 +158,7 @@ export default function AccesoCliente() {
     <div>
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
         <input
-          type="checkbox" checked={acepto} onChange={(e) => { setAcepto(e.target.checked); setError(''); }}
+          type="checkbox" checked={acepto} disabled={!legal} onChange={(e) => { setAcepto(e.target.checked); setError(''); }}
           style={{ width: 20, height: 20, flexShrink: 0, accentColor: 'var(--accent)' }}
         />
         <span className="t-small">Acepto las condiciones y la política de privacidad de {estudio.nombre}.</span>

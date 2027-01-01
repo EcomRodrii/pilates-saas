@@ -16,9 +16,10 @@
 -- Supresión (RGPD): BORRAR. Al marcar la ficha como borrada (suprimir o anonimizar) un disparador se lleva sus filas, sin
 -- tocar `anonimizar_socio`; al borrar la cuenta, en cascada.
 --
--- Retención: al resolverse o anularse, la fila se queda sin correo, nombre, móvil ni firma. Una solicitud sin contestar
--- caduca a los 30 días, pero CONSERVA esos datos hasta que esa cuenta vuelva a pedir. Esta migración NO programa ningún
--- borrado: la purga es una decisión aparte (docs/acceso-clientes-retencion.md, que lleva también la vuelta atrás).
+-- Retención: al resolverse o anularse, la fila se queda sin correo, nombre, móvil, firma ni huella, pero CONSERVA los
+-- identificadores de la cuenta, la ficha y quién la creó o resolvió (seudonimizados, no anónimos). Una solicitud sin
+-- contestar caduca a los 30 días y CONSERVA todos sus datos hasta que esa cuenta vuelva a pedir. Esta migración NO
+-- programa ningún borrado: la purga es una decisión aparte (docs/acceso-clientes-retencion.md, con la vuelta atrás).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 create table if not exists public.accesos_ficha (
@@ -183,6 +184,10 @@ begin
     raise exception 'falta_aceptacion' using errcode = 'P0001';
   end if;
 
+  -- Solo se firma lo que se ha visto: si el texto que traía quien pide no es el vigente, se le pide que lo lea otra vez.
+  -- No se guarda nada ni se gasta el enlace.
+  if p_coincide is not true then return 'condiciones_cambiadas'; end if;
+
   update public.accesos_ficha set estado = 'ANULADA', resuelta_en = now()
    where studio_id = p_studio and auth_user_id = p_auth and estado = 'PENDIENTE' and creada_en < now() - interval '30 days';
   select * into v_pendiente from public.accesos_ficha
@@ -194,7 +199,12 @@ begin
     select * into v_invitacion from public.accesos_ficha
      where studio_id = p_studio and token_hash = p_token_hash and estado = 'INVITADA' and expira_en > now() for update;
     if v_invitacion.id is null then return 'enlace_no_valido'; end if;
-  elsif v_pendiente.id is null then
+  end if;
+
+  -- Tope de solicitudes en espera por estudio, para TODA la que vaya a nacer (con enlace o sin él). Van de una en una por
+  -- estudio, así que varias cuentas a la vez no lo saltan. Repetir la propia no cuenta, y un enlace que no cabe no se gasta.
+  if v_pendiente.id is null then
+    perform pg_advisory_xact_lock(hashtextextended('acceso-ficha-estudio:' || p_studio, 0));
     if (select count(*) from public.accesos_ficha
          where studio_id = p_studio and estado = 'PENDIENTE' and creada_en >= now() - interval '30 days') >= 300 then
       return 'demasiadas';

@@ -106,7 +106,7 @@ export async function bloqueoDeCobroPorSolicitud(
 }
 
 export type ResultadoSolicitud =
-  'pendiente' | 'ya_tienes_ficha' | 'apagado' | 'demasiadas' | 'enlace_no_valido' | 'correo_sin_confirmar';
+  'pendiente' | 'ya_tienes_ficha' | 'apagado' | 'demasiadas' | 'enlace_no_valido' | 'correo_sin_confirmar' | 'condiciones_cambiadas';
 
 interface Datos { nombre: string; telefono: string }
 /** Lo que se guarda de la aceptación de las condiciones: el texto y la huella los pone el servidor. */

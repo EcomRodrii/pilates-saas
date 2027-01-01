@@ -68,6 +68,30 @@ test('al comprar sin ficha se le pregunta si ya es cliente: pide la suya, sin cr
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('si las condiciones han cambiado, se leen y se aceptan otra vez', async ({ page }) => {
+  const c = await montar(page, `/portal/${SLUG}/acceso/cliente`);
+  let intentos = 0;
+  await page.route((u) => u.pathname === '/api/public/acceso-ficha', (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    intentos += 1;
+    return intentos > 1 ? r.fallback() : r.fulfill(json({
+      error: 'Las condiciones del estudio han cambiado. Léelas y acéptalas de nuevo.', codigo: 'CONDICIONES_CAMBIADAS',
+    }, 409));
+  });
+  const pregunta = page.getByTestId('pregunta-cliente');
+  await expect(pregunta).toBeVisible({ timeout: 60_000 });
+  await pregunta.getByLabel('Nombre y apellidos').fill('Ana Test');
+  await pregunta.getByRole('checkbox').check();
+  await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+
+  await expect(pregunta.getByRole('alert')).toContainText('han cambiado');
+  await expect(pregunta.getByRole('checkbox')).not.toBeChecked();
+  await pregunta.getByRole('checkbox').check();
+  await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+  await expect(page.getByTestId('solicitud-acceso-enviada')).toBeVisible();
+  expect([intentos, c.acceso.length]).toEqual([2, 1]);
+});
+
 test('con enlace personal: el nombre se puede escribir entero y el código no se queda en la dirección', async ({ page }) => {
   const c = await montar(page, `/portal/${SLUG}/acceso/cliente#invita=${TOKEN}`);
   const vista = page.getByTestId('acceso-con-enlace');

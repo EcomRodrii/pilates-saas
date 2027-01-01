@@ -60,7 +60,7 @@ export async function debePasarPorAccesoCliente(studioId: string, slug: string):
   return e.preguntar && !(await primeraVezMarcada(studioId));
 }
 
-export type RespuestaAcceso = { ok: true; resultado?: string } | { ok: false; error: string; status?: number };
+export type RespuestaAcceso = { ok: true; resultado?: string } | { ok: false; error: string; status?: number; codigo?: string };
 
 async function enviar(cuerpo: Record<string, unknown>): Promise<RespuestaAcceso> {
   try {
@@ -69,8 +69,8 @@ async function enviar(cuerpo: Record<string, unknown>): Promise<RespuestaAcceso>
     const res = await fetch('/api/public/acceso-ficha', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(cuerpo),
     });
-    const d = (await res.json().catch(() => null)) as { error?: string; resultado?: string } | null;
-    return res.ok ? { ok: true, resultado: d?.resultado } : { ok: false, error: d?.error ?? 'No se ha podido enviar. Inténtalo de nuevo.', status: res.status };
+    const d = (await res.json().catch(() => null)) as { error?: string; resultado?: string; codigo?: string } | null;
+    return res.ok ? { ok: true, resultado: d?.resultado } : { ok: false, error: d?.error ?? 'No se ha podido enviar. Inténtalo de nuevo.', status: res.status, codigo: d?.codigo };
   } catch {
     return { ok: false, error: 'No hay conexión. Inténtalo de nuevo.' };
   }

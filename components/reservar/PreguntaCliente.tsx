@@ -5,12 +5,15 @@
 import { useState } from 'react';
 import { BOTON_PRIMARIO, BOTON_SECUNDARIO } from '@/lib/reservar/botones';
 import { marcarPrimeraVez, pedirAcceso } from '@/lib/student/acceso-ficha';
+import { CODIGO_CONDICIONES_CAMBIADAS } from '@/lib/clientas/acceso-ficha-reglas';
 
-export function PreguntaCliente({ studioId, estudio, nombre, telefono, versionTexto, pendiente, onPrimeraVez }: {
+export function PreguntaCliente({ studioId, estudio, nombre, telefono, versionTexto, pendiente, onPrimeraVez, onCondicionesCambiadas }: {
   studioId: string; estudio: string; nombre: string; telefono: string;
   /** Las condiciones que ya ha aceptado en este formulario. */
   versionTexto: string;
   pendiente: boolean; onPrimeraVez: () => void;
+  /** Ya no son las que aceptó: hay que enseñarle las de ahora. */
+  onCondicionesCambiadas: (mensaje: string) => void;
 }) {
   const [enviada, setEnviada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -29,7 +32,9 @@ export function PreguntaCliente({ studioId, estudio, nombre, telefono, versionTe
     setOcupado(true); setError('');
     const r = await pedirAcceso(studioId, { nombre: nombre.trim(), telefono: telefono.trim() }, versionTexto);
     setOcupado(false);
-    if (r.ok) setEnviada(true); else setError(r.error);
+    if (r.ok) setEnviada(true);
+    else if (r.codigo === CODIGO_CONDICIONES_CAMBIADAS) onCondicionesCambiadas(r.error);
+    else setError(r.error);
   };
 
   return (

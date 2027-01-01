@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { heredarDeLaCuenta } from '@/lib/student/heredar-cuenta-servidor';
-import { DIAS_SOLICITUD, proponerFicha, sinMigracion } from '@/lib/clientas/acceso-ficha-reglas';
+import { DIAS_SOLICITUD, TOPE_PENDIENTES, proponerFicha, sinMigracion } from '@/lib/clientas/acceso-ficha-reglas';
 import { crearInvitacion, rechazarSolicitud, revocarInvitacion } from '@/lib/clientas/acceso-ficha-servidor';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -58,12 +58,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ activo: true, conCuenta: !!ficha.auth_user_id, caduca: (data?.[0]?.expira_en as string | undefined) ?? null });
     }
 
-    // Hasta el tope que admite la base (300 por estudio): ninguna queda escondida detrás de otras.
+    // La base no deja pasar de TOPE_PENDIENTES en espera; se pide el doble para que un desfase de reloj en el filtro de
+    // caducidad no deje ninguna fuera.
     const { data: pendientes, error } = await admin.from('accesos_ficha')
       .select('id, nombre, email, telefono, socio_id, creada_en')
       .eq('studio_id', sesion.studioId).eq('estado', 'PENDIENTE')
       .gte('creada_en', new Date(Date.now() - DIAS_SOLICITUD * 86_400_000).toISOString())
-      .order('creada_en', { ascending: true }).limit(300);
+      .order('creada_en', { ascending: true }).limit(TOPE_PENDIENTES * 2);
     if (sinMigracion(error)) return NextResponse.json({ activo: false, solicitudes: [], candidatas: [] });
     if (error) throw error;
     if (!pendientes?.length) return NextResponse.json({ activo: true, solicitudes: [], candidatas: [] });

@@ -17,14 +17,22 @@ puede saber quién es quien paga sin iniciar sesión:
 
 Quien dice «ya soy cliente» en «Tus datos» pasa a iniciar sesión antes de dar datos o pagar.
 
-| Fila | Datos de la persona | Hasta cuándo | Por qué |
+| Fila | Datos de contacto y de la aceptación | Identificadores que quedan | Hasta cuándo |
 |---|---|---|---|
-| Invitación sin usar | Ninguno (hash del enlace y la ficha) | Deja de valer a los 7 días | Comprobar el enlace |
-| Solicitud pendiente | Correo, nombre, móvil, firma de las condiciones, huella de IP y navegador | Deja de valer a los 30 días | Que el estudio la reconozca y sellar la aceptación al confirmar |
-| Resuelta (confirmada, rechazada, anulada) | Ninguno: se vacían en el momento | Sin plazo todavía | Rastro de quién vinculó qué cuenta a qué ficha |
+| Invitación sin usar | Ninguno (hash del enlace) | Ficha y quién la creó | Deja de valer a los 7 días; la fila no se borra |
+| Solicitud pendiente | Correo, nombre, móvil, firma de las condiciones, huella de IP y navegador | Cuenta y, con enlace, ficha y quién lo creó | Deja de valer a los 30 días |
+| Caducada sin contestar | **Los mismos que la pendiente** | Los mismos | Hasta que esa cuenta vuelva a pedir. No hay borrado programado |
+| Resuelta (confirmada, rechazada, anulada) | Se vacían en el momento | Cuenta, ficha (salvo rechazada) y quién la creó o resolvió | Sin plazo todavía |
 
-La aceptación de una solicitud confirmada pasa a la ficha y a `aceptaciones_contrato_eventos`, con la hora en que se dio, y
-sigue la retención de esa tabla.
+Esos identificadores son **seudónimos, no anónimos**: con la base delante se sabe de quién son. Sirven de rastro de quién
+vinculó qué cuenta a qué ficha. Suprimir la ficha o borrar la cuenta se los lleva.
+
+La aceptación de una solicitud confirmada pasa a la ficha (si no constaba otra) y a `aceptaciones_contrato_eventos`, con la
+hora en que se dio, y sigue la retención de esa tabla. Solo se admite el texto vigente: si las condiciones han cambiado, se
+pide leerlas y aceptarlas otra vez, y no se guarda nada ni se gasta el enlace.
+
+Cada estudio tiene como mucho 300 solicitudes en espera, con enlace o sin él; con el cupo lleno no entra otra hasta que
+confirme o rechace alguna. El panel las enseña todas.
 
 ## Pendiente de decidir: la purga
 

@@ -7,12 +7,15 @@
 //  · carreras entre pedir, canjear y darse de alta; repetir tras perder la respuesta;
 //  · la aceptación de las condiciones queda en la ficha; correo cambiado o distinto al confirmar;
 //  · por las rutas de cobro: la cuenta que espera no paga como nueva, y sin sesión no se distingue quién espera;
+//  · solo se firma el texto vigente de las condiciones;
+//  · tope de 300 en espera por estudio, con y sin enlace y con cuentas a la vez;
 //  · una pendiente caduca a los 30 días;
 //  · el navegador no toca la tabla ni las funciones.
 //
 // Ver `supabase/tests/rls-invariantes.test.ts` para por qué este fichero vive en `supabase/tests/`.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import {
   clienteAdminLocal, clienteAnonLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
@@ -41,12 +44,24 @@ let alta: Pick<Ruta, 'POST'>;
 let a: StudioFixture;
 let b: StudioFixture;
 
+// El texto que vería en pantalla: el vigente del estudio, compuesto como lo compone el servidor.
+let textoVigente: (studioId: string) => Promise<string>;
+const textos = new Map<string, string>();
+async function estudio(): Promise<StudioFixture> {
+  const s = await crearStudioConPropietaria(admin);
+  estudios.push(s);
+  textos.set(s.studioId, await textoVigente(s.studioId));
+  return s;
+}
+
 before(async () => {
+  const { componerTextoLegalVigente } = await import('../../lib/legal-sellado.ts');
+  textoVigente = async (id) => (await componerTextoLegalVigente(admin, id))!;
   publica = await import('../../app/api/public/acceso-ficha/route.ts') as unknown as Ruta;
   panel = await import('../../app/api/clientas/acceso/route.ts') as unknown as Ruta;
   alta = await import('../../app/api/public/socio/route.ts') as unknown as Pick<Ruta, 'POST'>;
-  a = await crearStudioConPropietaria(admin); estudios.push(a);
-  b = await crearStudioConPropietaria(admin); estudios.push(b);
+  a = await estudio();
+  b = await estudio();
 });
 after(async () => {
   await limpiarFixtures(admin, estudios);
@@ -102,10 +117,10 @@ const leer = async (r: Response) => ({ status: r.status, cuerpo: await r.json() 
 
 const estado = async (p: Persona, s: StudioFixture) =>
   leer(await publica.GET(peticion(`/api/public/acceso-ficha?studioId=${s.studioId}`, p.token)));
-const aceptar = () => ({ fecha: new Date().toISOString(), firma: 'Persona Prueba', versionTexto: 'texto' });
+const aceptar = (s: StudioFixture) => ({ fecha: new Date().toISOString(), firma: 'Persona Prueba', versionTexto: textos.get(s.studioId)! });
 const pedir = async (p: Persona, s: StudioFixture, cuerpo: Record<string, unknown>) =>
   leer(await publica.POST(peticion('/api/public/acceso-ficha', p.token, {
-    studioId: s.studioId, nombre: 'Persona Prueba', aceptacion: aceptar(), ...cuerpo,
+    studioId: s.studioId, nombre: 'Persona Prueba', aceptacion: aceptar(s), ...cuerpo,
   })));
 const filas = async (s: StudioFixture, p: Persona) =>
   (await ok('solicitudes', admin.from('accesos_ficha').select('id, estado, socio_id, email, nombre').eq('studio_id', s.studioId).eq('auth_user_id', p.id))).data!;
@@ -116,7 +131,7 @@ const invitar = async (s: StudioFixture, socioId: string) => {
 };
 const registrar = async (p: Persona, s: StudioFixture, extra: Record<string, unknown> = {}) =>
   leer(await alta.POST(peticion('/api/public/socio', p.token, {
-    accion: 'registrar', studioId: s.studioId, id: idUnico('soc'), nombre: 'Persona Prueba', aceptacion: aceptar(), ...extra,
+    accion: 'registrar', studioId: s.studioId, id: idUnico('soc'), nombre: 'Persona Prueba', aceptacion: aceptar(s), ...extra,
   })));
 const delEstudio = async (s: StudioFixture, cuerpo: Record<string, unknown>) =>
   leer(await panel.POST(peticion('/api/clientas/acceso', await tokenDeEquipo(s), cuerpo)));
@@ -230,7 +245,7 @@ test('con su correo ya en la ficha entra directa, y sin fichas por reclamar el a
   assert.equal((await registrar(p, a)).status, 200);
   assert.deepEqual(await fichasDe(a.studioId, p.id), [suya]);
 
-  const c = await crearStudioConPropietaria(admin); estudios.push(c);
+  const c = await estudio();
   const nueva = await persona();
   assert.equal((await estado(nueva, c)).cuerpo.preguntar, false);
   assert.equal((await registrar(nueva, c)).status, 200);
@@ -341,6 +356,63 @@ test('sin aceptar las condiciones no se pide ni se gasta el enlace', async () =>
   assert.equal((await pedir(p, a, { accion: 'canjear', token, aceptacion: { fecha: 'x', firma: '', versionTexto: 'x' } })).status, 400);
   assert.deepEqual(await filas(a, p), []);
   assert.equal((await pedir(p, a, { accion: 'canjear', token })).status, 200);
+});
+
+test('un texto que no es el vigente no se da por firmado: ni solicitud ni enlace gastado', async () => {
+  const c = await estudio();
+  const suya = await ficha(c.studioId, 'Nuria Condiciones');
+  const token = await invitar(c, suya);
+  const p = await persona();
+  const viejo = { ...aceptar(c), versionTexto: `${textos.get(c.studioId)}\n\nCláusula que ya no está.` };
+  for (const cuerpo of [{ accion: 'solicitar' }, { accion: 'canjear', token }]) {
+    const r = await pedir(p, c, { ...cuerpo, aceptacion: viejo });
+    assert.deepEqual([r.status, r.cuerpo.codigo], [409, 'CONDICIONES_CAMBIADAS']);
+  }
+  assert.deepEqual(await filas(c, p), []);
+  // El estudio cambia sus términos: lo que se leyó antes deja de valer, y lo de ahora sí.
+  const antes = aceptar(c);
+  await ok('términos', admin.from('studios').update({ terminos_servicio: 'Términos nuevos del estudio de prueba.' }).eq('id', c.studioId));
+  assert.equal((await pedir(p, c, { accion: 'canjear', token, aceptacion: antes })).status, 409);
+  textos.set(c.studioId, await textoVigente(c.studioId));
+  assert.equal((await pedir(p, c, { accion: 'canjear', token })).status, 200);
+});
+
+test('tope de espera: 300 por estudio, con enlace o sin él y con cuentas a la vez, y ninguna se esconde', async (t) => {
+  const c = await estudio();
+  const invitaciones: string[] = [];
+  for (const nombre of ['Una', 'Dos', 'Tres']) invitaciones.push(await invitar(c, await ficha(c.studioId, `Tope ${nombre}`)));
+  const ids = Array.from({ length: 299 }, () => randomUUID());
+  t.after(async () => { await sql`delete from auth.users where id = any(${ids}::uuid[])`; });
+  await sql`insert into auth.users (id, email) select x, 'tope-' || x::text || '@rls-test.invalid' from unnest(${ids}::uuid[]) as x`;
+  await sql`
+    insert into public.accesos_ficha (studio_id, estado, auth_user_id, email, nombre)
+    select ${c.studioId}, 'PENDIENTE', id, email, 'En cola' from auth.users where id = any(${ids}::uuid[])`;
+  const enEspera = async () => (await admin.from('accesos_ficha').select('id', { count: 'exact', head: true })
+    .eq('studio_id', c.studioId).eq('estado', 'PENDIENTE')).count!;
+
+  // Queda un hueco y llegan cuatro cuentas a la vez, dos pidiendo y dos canjeando.
+  const gente = [await persona(), await persona(), await persona(), await persona()];
+  const cuerpos = [
+    { accion: 'solicitar' }, { accion: 'solicitar' },
+    { accion: 'canjear', token: invitaciones[0] }, { accion: 'canjear', token: invitaciones[1] },
+  ];
+  const r = await Promise.all(gente.map((p, i) => pedir(p, c, cuerpos[i])));
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 429, 429, 429]);
+  assert.equal(await enEspera(), 300);
+  assert.equal((await lista(c)).solicitudes.length, 300, 'el panel las enseña todas');
+
+  // La 301 no entra ni con enlace, y el enlace no se gasta. Repetir la que ya está sí se puede.
+  const tarde = await persona();
+  assert.equal((await pedir(tarde, c, { accion: 'solicitar' })).status, 429);
+  assert.equal((await pedir(tarde, c, { accion: 'canjear', token: invitaciones[2] })).status, 429);
+  const dentro = r.findIndex((x) => x.status === 200);
+  assert.equal((await pedir(gente[dentro], c, cuerpos[dentro])).status, 200);
+  assert.equal(await enEspera(), 300);
+
+  // Al resolver una hay hueco otra vez, y el mismo enlace vale.
+  await ok('una menos', admin.from('accesos_ficha').update({ estado: 'RECHAZADA' }).eq('studio_id', c.studioId).eq('auth_user_id', ids[0]));
+  assert.equal((await pedir(tarde, c, { accion: 'canjear', token: invitaciones[2] })).status, 200);
+  assert.equal(await enEspera(), 300);
 });
 
 test('si la ficha ya tenía condiciones firmadas no se pisan, y lo que acepta la cuenta queda igualmente en el historial', async () => {

@@ -8,6 +8,11 @@ export const CODIGO_DI_SI_ERES_CLIENTE = 'ELIGE_SI_ERES_CLIENTE';
 export const MENSAJE_SOLICITUD_PENDIENTE = 'El estudio tiene que confirmar tu ficha. Podrás reservar en cuanto lo haga.';
 export const MENSAJE_DI_SI_ERES_CLIENTE = 'Antes de seguir, dinos si ya eres cliente del estudio.';
 
+export const CODIGO_CONDICIONES_CAMBIADAS = 'CONDICIONES_CAMBIADAS';
+export const MENSAJE_CONDICIONES_CAMBIADAS = 'Las condiciones del estudio han cambiado. Léelas y acéptalas de nuevo.';
+
+/** Solicitudes en espera por estudio. Lo impone la base (`pedir_ficha_clienta`, mismo número) a toda la que nace. */
+export const TOPE_PENDIENTES = 300;
 export const DIAS_INVITACION = 7;
 /** Una solicitud sin contestar deja de valer. Es el mismo plazo que en la migración. */
 export const DIAS_SOLICITUD = 30;

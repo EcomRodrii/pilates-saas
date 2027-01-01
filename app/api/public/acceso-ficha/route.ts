@@ -5,7 +5,9 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { esToken, limpio } from '@/lib/clientas/acceso-ficha-reglas';
+import {
+  CODIGO_CONDICIONES_CAMBIADAS, MENSAJE_CONDICIONES_CAMBIADAS, esToken, limpio,
+} from '@/lib/clientas/acceso-ficha-reglas';
 import {
   anularSolicitud, canjearInvitacion, estadoDeAcceso, solicitarAcceso, type ResultadoSolicitud,
 } from '@/lib/clientas/acceso-ficha-servidor';
@@ -16,7 +18,8 @@ import { normalizarFirma } from '@/lib/datos-salud/consentimiento';
 // «Ya soy cliente» e invitación personal. Siempre con sesión: el correo y la cuenta salen del token verificado y el
 // estudio se comprueba. Ninguna respuesta dice nada de ninguna ficha: solo el estado de lo que ha pedido esa cuenta.
 
-const MENSAJES: Partial<Record<ResultadoSolicitud, { error: string; status: number }>> = {
+const MENSAJES: Partial<Record<ResultadoSolicitud, { error: string; status: number; codigo?: string }>> = {
+  condiciones_cambiadas: { error: MENSAJE_CONDICIONES_CAMBIADAS, status: 409, codigo: CODIGO_CONDICIONES_CAMBIADAS },
   apagado: { error: 'Esta opción todavía no está disponible. Habla con el estudio.', status: 503 },
   demasiadas: { error: 'Ahora mismo no podemos recibir tu solicitud. Habla con el estudio.', status: 429 },
   enlace_no_valido: { error: 'Este enlace ya no vale. Pide otro al estudio o marca «Ya soy cliente».', status: 410 },
@@ -67,7 +70,7 @@ export async function POST(req: NextRequest) {
     }
     const datos = { nombre: limpio(body!.nombre, 120), telefono: limpio(body!.telefono, 32) };
     if (!datos.nombre) return conCorsWidget(req, NextResponse.json({ error: 'Escribe tu nombre' }, { status: 400 }));
-    // Las condiciones del estudio se aceptan al pedir: si al confirmar no constan, se sellan en la ficha con esa hora.
+    // Las condiciones del estudio se aceptan al pedir, y solo las vigentes: la base rechaza un texto que no sea el de ahora.
     const ac = body!.aceptacion;
     const firma = firmaCompleta(ac) ? normalizarFirma(ac.firma) : null;
     if (!firmaCompleta(ac) || !firma) {
@@ -85,7 +88,7 @@ export async function POST(req: NextRequest) {
         : 'enlace_no_valido';
     }
     const fallo = MENSAJES[resultado];
-    if (fallo) return conCorsWidget(req, NextResponse.json({ error: fallo.error }, { status: fallo.status }));
+    if (fallo) return conCorsWidget(req, NextResponse.json({ error: fallo.error, codigo: fallo.codigo }, { status: fallo.status }));
     return conCorsWidget(req, NextResponse.json({ ok: true, resultado }));
   } catch (err) {
     return conCorsWidget(req, errorInterno('public/acceso-ficha POST', err));

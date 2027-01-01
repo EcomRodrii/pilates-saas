@@ -972,6 +972,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
 
   // Aceptación del contrato (clickwrap: checkbox + fecha + versión).
   const [terminosAceptados, setTerminosAceptados] = useState(false);
+  // El texto que tenía delante al marcar la casilla: es el único que puede ir como aceptado al pedir su ficha.
+  const [textoAceptado, setTextoAceptado] = useState('');
   // Consentimiento de marketing: aparte, desmarcado y opcional (no bloquea nada).
   const [marketingAceptado, setMarketingAceptado] = useState(false);
   // Casilla explícita del popup «pagar y reservar sin cuenta» (rediseño
@@ -2010,6 +2012,15 @@ function PaginaReservar({ epoca }: { epoca: number }) {
       }
     }
     return null;
+  }
+
+  /** Al pedir su ficha, las condiciones ya eran otras: se traen las de ahora y vuelve al paso de aceptarlas. */
+  function releerCondiciones(mensaje: string) {
+    recargarPublico();
+    setTerminosAceptados(false);
+    setPreguntaCliente(null);
+    setGateError(mensaje);
+    setLoginStep('contrato');
   }
 
   // Alta de la ficha de una walk-in (autenticada por magic link, sin ficha
@@ -5391,7 +5402,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                   <input
                     type="checkbox"
                     checked={terminosAceptados}
-                    onChange={e => setTerminosAceptados(e.target.checked)}
+                    onChange={e => { setTerminosAceptados(e.target.checked); setTextoAceptado(e.target.checked ? textoLegalCompleto(studioConfig) : ''); }}
                     className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--portal-ink)]"
                   />
                   <span className="text-[var(--portal-ink)] text-xs leading-relaxed">
@@ -5435,8 +5446,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {preguntaCliente && studio && (
                   <PreguntaCliente
                     studioId={studio.id} estudio={studio.nombre} pendiente={preguntaCliente === 'pendiente'}
-                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoLegalCompleto(studioConfig)}
+                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoAceptado}
                     onPrimeraVez={() => { setPreguntaCliente(null); setGateError(''); }}
+                    onCondicionesCambiadas={releerCondiciones}
                   />
                 )}
                 <div className="flex gap-2">
@@ -5601,8 +5613,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 {preguntaCliente && studio && (
                   <PreguntaCliente
                     studioId={studio.id} estudio={studio.nombre} pendiente={preguntaCliente === 'pendiente'}
-                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoLegalCompleto(studioConfig)}
+                    nombre={loginForm.nombre} telefono={loginForm.telefono} versionTexto={textoAceptado}
                     onPrimeraVez={() => { setPreguntaCliente(null); setGateError(''); }}
+                    onCondicionesCambiadas={releerCondiciones}
                   />
                 )}
                 {(() => {
