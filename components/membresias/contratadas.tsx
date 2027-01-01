@@ -11,6 +11,7 @@
 // asignar, cambiar, pausar, reactivar y dar de baja van por los flujos de siempre.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fechaDelCiclo } from '@/lib/billing/fecha-del-ciclo';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -500,7 +501,7 @@ function FilaRecibo({ r }: { r: Recibo }) {
     <li className="flex items-center gap-3 px-3 py-2">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] text-foreground">{r.concepto}</span>
-        <span className="block text-[12px] text-muted-foreground">{s === 'COBRADO' && r.fechaCobro ? `Cobrado el ${dia(r.fechaCobro)}` : `Vence el ${dia(r.fechaVencimiento)}`}</span>
+        <span className="block text-[12px] text-muted-foreground">{s === 'COBRADO' && r.fechaCobro ? `Cobrado el ${dia(r.fechaCobro)}` : `Vence el ${dia(fechaDelCiclo(r))}`}</span>
       </span>
       <span className="text-right">
         <span className="block text-[13px] font-semibold tabular-nums text-foreground">{formatEuro(r.importe)}</span>
@@ -519,7 +520,7 @@ function historiaDe(fila: FilaContratada, estado: string, recibos: Recibo[]): { 
   if (fila.estado === 'BAJA_PROGRAMADA' && fila.fin) h.push({ texto: 'Se dará de baja', fecha: fila.fin, orden: fila.fin });
   for (const r of recibos) {
     const s = situacionRecibo(r);
-    const fecha = s === 'COBRADO' && r.fechaCobro ? r.fechaCobro.slice(0, 10) : r.fechaVencimiento;
+    const fecha = s === 'COBRADO' && r.fechaCobro ? r.fechaCobro.slice(0, 10) : fechaDelCiclo(r);
     h.push({ texto: `${r.concepto} · ${formatEuro(r.importe)} · ${TEXTO_RECIBO[s].toLowerCase()}`, fecha, orden: fecha ?? '' });
   }
   h.push({ texto: fila.cortesia ? 'Alta de cortesía, sin cobro' : 'Alta', fecha: fila.inicio.slice(0, 10), orden: fila.inicio.slice(0, 10) });

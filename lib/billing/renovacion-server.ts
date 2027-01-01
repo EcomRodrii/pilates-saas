@@ -2,7 +2,7 @@ import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { proximoFinAlineadoDia1, proximoFinDesdeVencimiento, proximoFinNatural } from '../bono-logic.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
-import { terminaEnFinDeMes, finAnteriorDeAlineacion, PREFIJO_RECIBO_ALINEACION } from './prorrateo.ts';
+import { terminaEnFinDeMes, PREFIJO_RECIBO_ALINEACION } from './prorrateo.ts';
 import { finDeEntregaAlineacion } from './alineacion-dia1.ts';
 import { hoyEnEstudio } from '../utils.ts';
 import * as Sentry from '@sentry/nextjs';
@@ -354,7 +354,7 @@ async function entregarRenovacion(
       const esAlineacion = reciboId.startsWith(PREFIJO_RECIBO_ALINEACION);
       const precioPlanCentimos = plan.precio != null ? Math.round(Number(plan.precio) * 100) : null;
       const finAlineacion = esAlineacion
-        ? finDeEntregaAlineacion(finAnteriorDeAlineacion(reciboId, (rec.fecha_vencimiento ?? null) as string | null), hoyEnEstudio(), {
+        ? finDeEntregaAlineacion((rec.fecha_vencimiento ?? null) as string | null, hoyEnEstudio(), {
           importeCentimos: rec.importe != null ? Math.round(Number(rec.importe) * 100) : null,
           cuotaCentimos: precioPlanCentimos,
         })

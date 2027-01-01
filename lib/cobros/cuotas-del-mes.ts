@@ -1,8 +1,9 @@
 // «Mes a mes» en Cobros: quién ha pagado la cuota de un mes y quién no (la tabla que una propietaria lleva en su hoja
 // de cálculo). Solo cuotas MENSUALES; bonos y clases sueltas no son «el mes».
 
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { proximoFinAlineadoDia1 } from '../bono-logic.ts';
-import { finAnteriorDeAlineacion, PREFIJO_RECIBO_ALINEACION } from '../billing/prorrateo.ts';
+import { PREFIJO_RECIBO_ALINEACION } from '../billing/prorrateo.ts';
 import { masDias } from '../utils.ts';
 
 export interface ReciboCuota {
@@ -26,18 +27,18 @@ export interface FilaMes<R> {
 }
 
 /**
- * De qué mes es la cuota de un recibo ('YYYY-MM'). Una renovación vence el primer día de su ciclo nuevo (las
- * anteriores a ene-2027, el último del viejo). Con «cobrar el día 1» cuenta el mes en el que acabará la cuota: lo
- * dice la misma regla que la renueva. La parte proporcional paga desde el día siguiente al fin viejo hasta fin de ESE mes.
+ * De qué mes es la cuota de un recibo ('YYYY-MM'). Con «cobrar el día 1», una renovación vence al acabar el ciclo
+ * anterior (30 nov) y paga el mes en el que acabará la cuota (diciembre): lo dice la misma regla que la renueva.
+ * La parte proporcional de la alineación es la excepción: paga desde el día siguiente hasta fin de ESE mes.
  */
 export function mesDeLaCuota(r: ReciboCuota, alineadoDia1: boolean, periodicidadMeses?: number | null): string | null {
   if (!r.fechaVencimiento) return null;
   const venc = r.fechaVencimiento.slice(0, 10);
   // Antes que el ajuste: el recibo parcial sigue siendo de su mes aunque luego se apague «cobrar el día 1».
-  if (r.id.startsWith(PREFIJO_RECIBO_ALINEACION)) return masDias(finAnteriorDeAlineacion(r.id, venc) ?? venc, 1).slice(0, 7);
-  if (!alineadoDia1 || !r.esRenovacion) return venc.slice(0, 7);
-  const finViejo = venc.endsWith('-01') ? masDias(venc, -1) : venc;
-  return proximoFinAlineadoDia1(finViejo, { periodicidadMeses: periodicidadMeses ?? 1 }).slice(0, 7);
+  if (r.id.startsWith(PREFIJO_RECIBO_ALINEACION)) return masDias(venc, 1).slice(0, 7);
+  // Sin «cobrar el día 1», el mes en que empieza el ciclo (`venc` es el último día del anterior).
+  if (!alineadoDia1 || !r.esRenovacion) return (fechaDelCiclo(r) ?? venc).slice(0, 7);
+  return proximoFinAlineadoDia1(venc, { periodicidadMeses: periodicidadMeses ?? 1 }).slice(0, 7);
 }
 
 export function cuotasDelMes<R extends ReciboCuota>(p: {

@@ -14,7 +14,6 @@ import { ventaCajaConPlanSinEntregar } from '@/lib/billing/primer-plan';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { candidatasARenovar, esDePagoUnico } from '@/lib/bolsas';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
-import { primerDiaDeCobro } from '@/lib/billing/renovacion-adoptable';
 import {
   bloqueoRenovacionCuota, CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
   reciboPrevioDeRenovacion, renovacionPorLaAlumna, renovacionQuePagaElla,
@@ -248,9 +247,7 @@ export async function POST(req: NextRequest) {
       concepto: `Renovación ${plan.nombre}`, importe: plan.precio, estado: 'PENDIENTE',
       // «Renovar en un toque»: renueva un ciclo ya entregado.
       es_renovacion: true,
-      // Una cuota vence al empezar su ciclo nuevo, igual que la que crea el cron; el resto no tiene ciclo.
-      fecha_vencimiento: cicloEsMensual && sus.fecha_fin ? primerDiaDeCobro(sus.fecha_fin) : sus.fecha_fin ?? hoy,
-      fecha_cobro: null, fecha_devolucion: null,
+      fecha_vencimiento: sus.fecha_fin ?? hoy, fecha_cobro: null, fecha_devolucion: null,
       intentos_reintento: 0,
     });
     // 23505: otro camino (cron, doble toque) lo creó en paralelo — se reutiliza.

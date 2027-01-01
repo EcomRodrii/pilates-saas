@@ -4,7 +4,6 @@ import { faltaDomicilioReceptor, MENSAJE_FALTA_DOMICILIO } from '@/lib/facturas/
 import { anadirSiFalta } from '@/lib/equipo';
 import { estadoDeRespuesta, RESERVA_SIN_COMPROBAR } from '@/lib/reservar/api-publica';
 import { idReciboDeAlta, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
-import { primerDiaDeCobro } from '@/lib/billing/renovacion-adoptable';
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { fijarEtiqueta, capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
 import { MENSAJE_CLASE_DADA, sesionYaEmpezada, sinEmpezar } from '@/lib/calendario-estado';
@@ -4702,7 +4701,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // Esto sí renueva un ciclo ya entregado: al cobrarlo hay que extender
         // el mensual. Ver `Recibo.esRenovacion`.
         esRenovacion: true,
-        fechaVencimiento: primerDiaDeCobro(sus.fechaFin.slice(0, 10)),
+        fechaVencimiento: sus.fechaFin,
         fechaCobro: null,
         fechaDevolucion: null,
         intentosReintento: 0,
