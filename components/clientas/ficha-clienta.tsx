@@ -3087,13 +3087,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               <FF label="Teléfono">
                 <input className={inputCls} value={editForm.telefono} onChange={e => setEditForm(f => ({ ...f, telefono: e.target.value }))} />
               </FF>
+              {/* El aviso va fuera del campo: con dos hijos, la etiqueta deja de estar asociada a la casilla. */}
               {veDatosPrivados && (
-                <FF label="NIF (opcional)">
-                  <input className={inputCls} value={editForm.nif} onChange={e => setEditForm(f => ({ ...f, nif: e.target.value }))} />
+                <div>
+                  <FF label="NIF (opcional)">
+                    <input className={inputCls} value={editForm.nif} onChange={e => setEditForm(f => ({ ...f, nif: e.target.value }))} />
+                  </FF>
                   {editForm.nif.trim() && !nifValido(editForm.nif) && (
                     <p className="mt-1 text-[12px] text-muted-foreground">No parece un NIF o NIE español. Si es un pasaporte u otro documento, déjalo así.</p>
                   )}
-                </FF>
+                </div>
               )}
             </div>
             {veDatosPrivados && (
