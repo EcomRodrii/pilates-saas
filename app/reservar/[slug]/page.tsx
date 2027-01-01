@@ -3631,7 +3631,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         misReservas: { cuantas: misReservasCount, onAbrir: () => setMisReservasAbierta(true) },
         telefono: estudioTelefono || null,
       }}
-      socia={socia ? { nombre: socia.nombre } : null}
+      socia={socia ? { nombre: socia.nombre, email: socia.email, fotoUrl: socia.fotoUrl } : null}
+      slug={slug}
       onAcceder={() => openBooking('')}
       onCerrarSesion={logout}
     />
@@ -4532,8 +4533,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             comportaba como "pie de página" ahí). */}
         {!enVistaReserva && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: `${cq(2, 0.6, 8)} 0 16px`, color: 'var(--portal-muted)', fontSize: 11 }}>
-          Reservas seguras con
-          <LogoTentare formato="horizontal" tinta={esNoche ? 'blanco' : 'tinta'} alto={16} decorativo />
+          <a href="https://tentare.app" target="_blank" rel="noopener" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minHeight: 32, color: 'inherit', textDecoration: 'none' }}>
+            Powered by
+            <LogoTentare formato="horizontal" tinta={esNoche ? 'blanco' : 'tinta'} alto={16} decorativo />
+            <span className="sr-only">Tentare</span>
+          </a>
         </div>
         )}
       </Principal>
