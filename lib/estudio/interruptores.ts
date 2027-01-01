@@ -18,6 +18,9 @@
 import { encendidaPara } from '../interruptor-por-estudio.ts';
 
 export const INTERRUPTORES = {
+  /** Tentare Bio: la página de enlaces, cuarta entrada del editor web. Apagada de serie. Encenderla para otro estudio
+   *  pide además una migración: la subida a Storage solo admite los de la política `bio_borrador_del_estudio`. */
+  bio: 'BIO_ESTUDIO',
   /** Filtros y columnas nuevos de Clientas (P2.8). */
   filtrosClientas: 'CLIENTAS_FILTROS',
   /** Pegar desde una hoja en el importador de Clientas (P3.16). */

@@ -18,10 +18,12 @@ function EntradaEditor() {
   const { rol } = usePermisos();
   const encendido = useInterruptorConEspera('editorWeb', studio?.id);
 
-  if (encendido === null || !studio) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
+  const bio = useInterruptorConEspera('bio', studio?.id);
+
+  if (encendido === null || bio === null || !studio) return <p className="p-6 text-sm text-muted-foreground">Cargando…</p>;
   if (!puedeGestionarPortalHome(rol)) return <p className="p-6 text-sm">No tienes acceso a este editor. <Link href="/configuracion">Volver a Configuración</Link></p>;
   return studio.slug
-    ? <EditorWeb key={studio.id} slug={studio.slug} disponibles={encendido && rol === 'PROPIETARIO' ? ['app', 'widgets', 'reservas'] : ['app', 'widgets']} />
+    ? <EditorWeb key={studio.id} slug={studio.slug} disponibles={[...(encendido && rol === 'PROPIETARIO' ? ['app', 'widgets', 'reservas'] as const : ['app', 'widgets'] as const), ...(bio ? ['bio'] as const : [])]} />
     : (
       <PantallaVacia
         imagen="integraciones"

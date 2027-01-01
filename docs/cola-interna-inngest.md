@@ -16,7 +16,11 @@ de Inngest **no cambia** y sigue como estaba.
   en marcha al desplegar termina donde estaba.
 - Al liberar: impagos y automatizaciones de días pasados caducan; valoraciones de más de 24 h, también. Las
   campañas y las sugerencias aprobadas **sí se ejecutan**: revisarlas antes de quitar la variable.
-- Con todos los modos apagados, lo guardado solo lo despierta `cron/cola-automatizaciones` (cron aún sin aplicar).
+- Con todos los modos apagados, lo guardado solo lo ejecuta `cron/cola-automatizaciones` (cron aún sin aplicar).
+- Ese cron ejecuta la cola él mismo, por HTTP: no depende de Inngest ni de su cuota. Cada 10 min de 07 a 18 UTC.
+  Sí siguen en Inngest los repartos que encolan confirmación y sugerencias.
+- Proteger (`COLA_PROTEGIDOS`, privacidad) y retener (`COLA_RETENIDOS`, freno que para también los cobros) van
+  aparte: el corte usa solo la protección.
   Antes de soltar una retención, comprobar que ese cron o algún modo está activo.
 - Límite conocido: un análisis retirado justo entre aprobar por autonomía y emitir deja esas APROBADAS sin ejecutar;
   revisarlas al proteger.

@@ -249,8 +249,10 @@ test('encendida: el elegido sale entero de Inngest, recibe su aviso y el otro qu
 
   encender();
   await pasadaDeInngest();
+  // El cron ejecuta él la tarea: sin despertador de Inngest y sin mandarle nada.
+  const enInngest = inngestRecibe.length;
   assert.deepEqual(await cron(), { status: 200, cuerpo: { creadas: 0 } });
-  assert.equal((await tick()).completados, 1);
+  assert.equal(inngestRecibe.length, enInngest);
 
   assert.deepEqual(paraCada(), AMBAS);
   assert.equal(envios.filter(e => e.para.includes('resto')).length, correosAntes);
@@ -259,6 +261,17 @@ test('encendida: el elegido sale entero de Inngest, recibe su aviso y el otro qu
   assert.ok((JSON.parse(antes) as unknown[]).length >= 4, antes);
   assert.equal(delResto(), antes);
   assert.deepEqual(cola.map(t => [t.clave, t.estado, t.carga]), [[`${PILOTO}@${hoy}`, 'hecha', {}]]);
+});
+
+test('con Inngest sin cuota: el cron encola, ejecuta y entrega sin llamarle', async () => {
+  encender();
+  const enviar = (inngest as unknown as { send: unknown }).send;
+  (inngest as unknown as { send: () => Promise<never> }).send = async () => { throw new Error('cuota agotada'); };
+  try {
+    assert.deepEqual(await cron(), { status: 200, cuerpo: { creadas: 1 } });
+  } finally { (inngest as unknown as { send: unknown }).send = enviar; }
+  assert.deepEqual(envios.map(e => e.para), ['alumna-piloto@tentare.app']);
+  assert.deepEqual(cola.map(t => t.estado), ['hecha']);
 });
 
 test('falla el encolado de las 07:00: el cron crea la tarea una vez y el aviso sale una vez', async () => {
@@ -281,7 +294,7 @@ test('falla el encolado de las 07:00: el cron crea la tarea una vez y el aviso s
 
 test('el correo sale y falla el registro: el reintento repite la llamada con la MISMA clave, una sola entrega', async () => {
   encender();
-  await cron();
+  await automatizaciones.encolarAutomatizacionesDelDia();
   fallos.automation_logs = 1;
   assert.equal((await tick()).reintentos, 1);
   assert.equal(cola[0].codigo, 'paso_fallido');
@@ -298,7 +311,7 @@ test('el correo sale y falla el registro: el reintento repite la llamada con la 
 
 test('el correo y el registro salen y falla guardar el paso: el reintento ya no llama al proveedor', async () => {
   encender();
-  await cron();
+  await automatizaciones.encolarAutomatizacionesDelDia();
   // El primer guardado es el de la hora; se deja pasar y falla el del lote.
   const guardar = RPC.cola_guardar_paso;
   let fallado = false;

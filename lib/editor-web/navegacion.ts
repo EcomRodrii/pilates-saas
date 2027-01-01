@@ -2,6 +2,8 @@ export const PAGINAS = [
   { id: 'reservas', nombre: 'Página de reservas' },
   { id: 'widgets', nombre: 'Widgets de tu web' },
   { id: 'app', nombre: 'App de tus clientes' },
+  // Solo se ofrece con su interruptor (`bio`).
+  { id: 'bio', nombre: 'Tentare Bio' },
 ] as const;
 export type PaginaEditor = (typeof PAGINAS)[number]['id'];
 export const SECCIONES_APP = ['estilo', 'color', 'letra', 'entrada', 'fotos', 'inicio', 'instalar', 'banner'] as const;
