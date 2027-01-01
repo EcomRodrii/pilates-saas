@@ -10,6 +10,8 @@
 //
 // Puro y sin `@/`: lo prueba el runner de Node.
 
+import { fechaDelCiclo } from './fecha-del-ciclo.ts';
+
 export interface FilaReciboRenovacion {
   id: string;
   estado: string;
@@ -46,6 +48,6 @@ export function renovacionPorPagar(recibos: FilaReciboRenovacion[], pagableOnlin
   if (!r) return null;
   return {
     reciboId: r.id, concepto: r.concepto ?? 'tu cuota', importe: r.importe ?? 0,
-    vence: r.fecha_vencimiento ? r.fecha_vencimiento.slice(0, 10) : null, pagableOnline,
+    vence: fechaDelCiclo({ id: r.id, fechaVencimiento: r.fecha_vencimiento }), pagableOnline,
   };
 }

@@ -137,7 +137,7 @@ function Pagos() {
                     <li key={p.id} data-testid="recibo-por-pagar" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: '1px solid var(--border)', flexWrap: 'wrap' }}>
                       <span style={{ flex: '1 1 160px', minWidth: 0 }}>
                         <b style={{ display: 'block', fontSize: 'var(--t-small)' }}>{p.concepto} · {euros(p.importe)}</b>
-                        {p.vence && <span className="t-meta">{textoVence(p.vence, hoy)}</span>}
+                        {p.vence && <span className="t-meta">{textoVence(p.vence, hoy, p.id)}</span>}
                       </span>
                       <span style={{ flex: '0 1 auto' }}>{accionDe(p, false)}</span>
                     </li>

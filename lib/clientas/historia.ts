@@ -7,6 +7,7 @@
 // permisos, solo no incluye lo que no se le pide.
 //
 // Puro: se prueba con `node --test`.
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { hoyEnEstudio } from '../utils.ts';
 
 import { euros } from './euros.ts';
@@ -155,7 +156,7 @@ export function historiaDeClienta(
       if (r.estado === 'COBRADO' && r.fechaCobro) {
         ev.push({ id: `rec-${r.id}`, cuando: r.fechaCobro, tipo: 'COBRO', grupo: 'PAGOS', titulo: `Cobro de ${euros(r.importe)}`, detalle: r.concepto, tono: 'dinero' });
       } else if (r.estado === 'FALLIDO') {
-        ev.push({ id: `rec-${r.id}`, cuando: r.fechaVencimiento ?? r.fechaCobro ?? '', tipo: 'COBRO_FALLIDO', grupo: 'PAGOS', titulo: `No se pudo cobrar ${euros(r.importe)}`, detalle: r.concepto, tono: 'problema' });
+        ev.push({ id: `rec-${r.id}`, cuando: fechaDelCiclo(r) ?? r.fechaCobro ?? '', tipo: 'COBRO_FALLIDO', grupo: 'PAGOS', titulo: `No se pudo cobrar ${euros(r.importe)}`, detalle: r.concepto, tono: 'problema' });
       } else if (r.estado === 'DEVUELTO' && r.fechaDevolucion) {
         ev.push({ id: `rec-${r.id}`, cuando: r.fechaDevolucion, tipo: 'DEVOLUCION', grupo: 'PAGOS', titulo: `Devolución de ${euros(r.importe)}`, detalle: r.concepto, tono: 'problema' });
       }

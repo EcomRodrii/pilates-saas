@@ -11,6 +11,7 @@
 // Puro (sin `@/`): se prueba con `node --test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { aCentimos, importeAdeudado, situacionRecibo, type ReciboParaCifras } from '../billing/situacion-recibo.ts';
 import { diasEntre, fechaCorta } from '../clientas/textos.ts';
 
@@ -91,7 +92,7 @@ export function agruparDeudas<R extends ReciboDeDeuda>(
     grupos.push({
       clave, tipo: g.tipo, socioId: g.socioId, recibos: ordenados,
       total: aCentimos(ordenados.reduce((t, r) => t + importeAdeudado(r), 0)),
-      desde: ordenados[0].fechaVencimiento,
+      desde: fechaDelCiclo(ordenados[0]) ?? ordenados[0].fechaVencimiento,
       peor: ORDEN_ESTADOS.find(e => estados.has(e))!,
     });
   }

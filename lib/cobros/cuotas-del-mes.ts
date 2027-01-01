@@ -1,6 +1,7 @@
 // «Mes a mes» en Cobros: quién ha pagado la cuota de un mes y quién no (la tabla que una propietaria lleva en su hoja
 // de cálculo). Solo cuotas MENSUALES; bonos y clases sueltas no son «el mes».
 
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { proximoFinAlineadoDia1 } from '../bono-logic.ts';
 import { PREFIJO_RECIBO_ALINEACION } from '../billing/prorrateo.ts';
 import { masDias } from '../utils.ts';
@@ -35,7 +36,8 @@ export function mesDeLaCuota(r: ReciboCuota, alineadoDia1: boolean, periodicidad
   const venc = r.fechaVencimiento.slice(0, 10);
   // Antes que el ajuste: el recibo parcial sigue siendo de su mes aunque luego se apague «cobrar el día 1».
   if (r.id.startsWith(PREFIJO_RECIBO_ALINEACION)) return masDias(venc, 1).slice(0, 7);
-  if (!alineadoDia1 || !r.esRenovacion) return venc.slice(0, 7);
+  // Sin «cobrar el día 1», el mes en que empieza el ciclo (`venc` es el último día del anterior).
+  if (!alineadoDia1 || !r.esRenovacion) return (fechaDelCiclo(r) ?? venc).slice(0, 7);
   return proximoFinAlineadoDia1(venc, { periodicidadMeses: periodicidadMeses ?? 1 }).slice(0, 7);
 }
 

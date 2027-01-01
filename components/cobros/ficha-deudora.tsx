@@ -5,6 +5,7 @@
 // SOLO los botones que funcionan para ella. Al lado de la lista desde 1180 px; en
 // un cajón o una hoja por debajo (lo decide quien la pinta).
 
+import { rotuloDeFecha } from '@/lib/billing/fecha-del-ciclo';
 import { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -153,7 +154,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
           {grupo.recibos.map(r => {
             const nota = notaDeRecibo(r, datos.hoy);
             const estado = estadoVisible(r);
-            const vence = `Vence el ${fechaCorta(r.fechaVencimiento, datos.hoy)}`;
+            const vence = rotuloDeFecha(r, f => fechaCorta(f, datos.hoy));
             return (
               <div key={r.id} data-recibo={r.id}>
                 <MenuRecibo
@@ -307,7 +308,7 @@ export function FichaDeudora({ grupo, datos, acciones, avisos, onCerrar, movil =
                 <li key={r.id} data-recibo={r.id} className="flex items-start gap-2 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-medium text-foreground">{r.concepto}</p>
-                    <p className="mt-0.5 text-[12px] text-muted-foreground">Vence el {fechaCorta(r.fechaVencimiento, datos.hoy)}{nota ? ` · ${nota}` : ''}</p>
+                    <p className="mt-0.5 text-[12px] text-muted-foreground">{rotuloDeFecha(r, f => fechaCorta(f, datos.hoy))}{nota ? ` · ${nota}` : ''}</p>
                   </div>
                   <div className={cn('flex flex-col items-end gap-1')}>
                     <span className="text-[13px] font-semibold tabular-nums text-foreground"><CifraPrivada inline>{formatEuro(r.importe)}</CifraPrivada></span>

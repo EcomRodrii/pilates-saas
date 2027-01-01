@@ -18,6 +18,7 @@
 // `ahoraMs` inyectado (sin Date.now() aquí) para que los tests sean deterministas.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fechaDelCiclo } from './billing/fecha-del-ciclo.ts';
 import type {
   BloqueoMaquina, PlazaFija, Recuperacion, Recibo, SocioExcepcion,
   Sesion, Reserva, Socio, Sala,
@@ -151,7 +152,7 @@ function cobrosPendientes(e: EntradaBandeja, nombreSocia: (id: string | null) =>
 
   if (pend.length === 1) {
     const r = pend[0];
-    const dias = diasHasta(r.fechaVencimiento, e.ahoraMs);
+    const dias = diasHasta(fechaDelCiclo(r) ?? r.fechaVencimiento, e.ahoraMs);
     return [{
       id: `cobro-${r.id}`,
       categoria: 'COBRO',
@@ -166,7 +167,7 @@ function cobrosPendientes(e: EntradaBandeja, nombreSocia: (id: string | null) =>
   }
 
   const total = pend.reduce((a, r) => a + r.importe, 0);
-  const masVencido = Math.min(...pend.map(r => diasHasta(r.fechaVencimiento, e.ahoraMs)));
+  const masVencido = Math.min(...pend.map(r => diasHasta(fechaDelCiclo(r) ?? r.fechaVencimiento, e.ahoraMs)));
   return [{
     id: 'cobro-lote',
     categoria: 'COBRO',
