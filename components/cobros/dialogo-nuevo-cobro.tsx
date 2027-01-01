@@ -14,6 +14,7 @@
 // El dinero no se cobra dos veces: cerrojo síncrono además del estado, y un cobro
 // que el servidor no confirmó cierra el diálogo —reenviarlo crearía otro recibo—.
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -194,6 +195,8 @@ function Formulario({ onCerrar, onOcupado, avisos, socioFijo }: {
           </p>
         )}
       </Campo>
+
+      {factura && socioId && (!ahora || q.saleFactura) && <AvisoDatosFactura socioId={socioId} />}
 
       <fieldset>
         <legend className="mb-1.5 text-[12.5px] font-semibold text-foreground">¿Ya te lo ha pagado?</legend>

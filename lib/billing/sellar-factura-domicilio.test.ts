@@ -1,0 +1,128 @@
+// Factura completa sin domicilio: no se emite (ni se rebaja a simplificada); completada la ficha, sale una sola vez.
+// Datos sintéticos.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { sellarFacturaDeRecibo, sellarRectificativaDeFactura } from './sellar-factura-server.ts';
+import { generarFacturaHTML, type FacturaImprimible } from '../factura-pdf.ts';
+import { faltaDomicilioReceptor } from '../facturas/receptor.ts';
+import { nifValido } from '../nif.ts';
+
+type Fila = Record<string, unknown>;
+const NIF = '12345678Z';
+const DOMICILIO = 'Calle Inventada 1, 00000 Ciudad';
+
+/** Base de mentira que aplica los `.eq()` de verdad: una consulta sin acotar vería la fila del otro estudio. */
+function falsa(tablas: Record<string, Fila[]>, { verifactu = false } = {}) {
+  const reservas: Fila[] = [];
+  const admin = {
+    async rpcDatos(args: Fila) {
+      reservas.push(args);
+      const numero = `A-2027-${reservas.length}`;
+      // Lo que hace el trigger de la base: copiar el domicilio de la ficha al insertar una completa.
+      const recibo = tablas.recibos.find(r => r.id === args.p_recibo_id);
+      const socio = tablas.socios.find(s => s.id === recibo?.socio_id && s.studio_id === args.p_studio_id);
+      tablas.facturas.push({
+        id: args.p_factura_id, studio_id: args.p_studio_id, numero_completo: numero, recibo_id: args.p_recibo_id,
+        receptor_nif: args.p_receptor_nif, receptor_domicilio: args.p_receptor_nif ? socio?.direccion ?? null : null,
+        verifactu_hash: null, verifactu_seq: verifactu ? reservas.length : null,
+      });
+      return { numero_completo: numero, verifactu_seq: verifactu ? reservas.length : null, verifactu_prev_hash: '' };
+    },
+    rpc(_n: string, args: Fila) { return { single: async () => ({ data: await this.rpcDatos(args), error: null }) }; },
+    from(tabla: string) {
+      const filtros: [string, unknown][] = [];
+      let cambios: Fila | null = null;
+      const filas = () => (tablas[tabla] ?? []).filter(f => filtros.every(([k, v]) => f[k] === v));
+      const una = async () => {
+        const f = filas()[0] ?? null;
+        if (f && cambios) Object.assign(f, cambios);
+        return { data: f, error: null };
+      };
+      const q = {
+        select() { return q; }, limit() { return q; }, or() { return q; },
+        eq(k: string, v: unknown) { filtros.push([k, v]); return q; },
+        is(k: string, v: unknown) { filtros.push([k, v]); return q; },
+        update(c: Fila) { cambios = c; return q; },
+        maybeSingle: una,
+        then(ok: (r: unknown) => unknown) { return Promise.resolve({ data: filas(), count: filas().length, error: null }).then(ok); },
+      };
+      return q;
+    },
+  };
+  return { admin: admin as unknown as SupabaseClient, reservas };
+}
+
+const datos = (socio: Fila, facturas: Fila[] = []) => ({
+  studios: [{ id: 'e1', nif: '41725836X', iva_por_defecto: 21, modo_facturacion: 'facturas', nombre: 'Estudio' }],
+  recibos: [{ id: 'rec-1', studio_id: 'e1', socio_id: 's1', importe: 45, concepto: 'Bono', fecha_cobro: '2027-01-01' }],
+  socios: [
+    { id: 's1', studio_id: 'e2', nombre: 'De otro estudio', apellidos: '', nif: NIF, direccion: 'Ajena 9', borrado_en: null },
+    { id: 's1', studio_id: 'e1', nombre: 'Persona', apellidos: 'Inventada', borrado_en: null, ...socio },
+  ],
+  facturas,
+});
+const P = { studioId: 'e1', reciboId: 'rec-1', facturaId: 'fac-1' };
+const imprimir = (f: unknown) => generarFacturaHTML({ tipoIVA: 21, ...(f as object) } as FacturaImprimible, { nombre: 'Estudio', nif: '41725836X', direccion: 'Calle Emisor 1' }, null, null);
+
+test('los datos de la prueba son un NIF válido', () => assert.equal(nifValido(NIF), true));
+
+test('NIF sin domicilio: no reserva número ni emite simplificada; no usa el domicilio de otro estudio', async () => {
+  for (const verifactu of [false, true]) {
+    for (const direccion of [null, '', '   ']) {
+      const { admin, reservas } = falsa(datos({ nif: NIF, direccion }), { verifactu });
+      const r = await sellarFacturaDeRecibo(admin, P);
+      assert.deepEqual([r.ok, r.faltaDomicilio, reservas.length], [false, true, 0]);
+    }
+  }
+});
+
+test('completada la ficha, el reintento emite una sola completa y el PDF lleva el domicilio', async () => {
+  for (const verifactu of [false, true]) {
+    const tablas = datos({ nif: NIF, direccion: null });
+    const { admin, reservas } = falsa(tablas, { verifactu });
+    assert.equal((await sellarFacturaDeRecibo(admin, P)).faltaDomicilio, true);
+    tablas.socios[1].direccion = DOMICILIO;
+    const r = await sellarFacturaDeRecibo(admin, P);
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual([reservas.length, reservas[0].p_receptor_nif, r.factura?.receptorDomicilio], [1, NIF, DOMICILIO]);
+    assert.match(imprimir(r.factura), /Calle Inventada 1/);
+    // El registro Veri*Factu no cambia por el domicilio: con cadena hay huella, sin ella no.
+    assert.equal(!!r.factura?.verifactuHash, verifactu);
+  }
+});
+
+test('sin NIF es simplificada: se emite sin domicilio y sin pedirlo', async () => {
+  for (const nif of [null, '', '  ']) {
+    const { admin, reservas } = falsa(datos({ nif, direccion: null }));
+    const r = await sellarFacturaDeRecibo(admin, P);
+    assert.deepEqual([r.ok, reservas[0].p_receptor_nif, r.factura?.receptorDomicilio], [true, null, null]);
+    assert.equal(faltaDomicilioReceptor({ nif, direccion: null }), false);
+  }
+});
+
+const original = (extra: Fila = {}) => ({
+  id: 'orig', studio_id: 'e1', recibo_id: 'rec-1', numero_completo: 'A-2026-1', verifactu_seq: null, verifactu_hash: null,
+  receptor_nombre: 'Persona Inventada', receptor_nif: NIF, receptor_domicilio: null, fecha_emision: '2026-11-30', ...extra,
+});
+const rectificar = (admin: SupabaseClient) => sellarRectificativaDeFactura(admin, {
+  studioId: 'e1', facturaOriginalId: 'orig', facturaRectificativaId: 'rect-1', tipoFactura: 'R1', tipoRectificativa: 'S',
+  baseImponible: 37.19, cuotaIVA: 7.81, total: 45, importeRectificacion: 45,
+});
+
+test('rectificativa de una completa: pide el domicilio, salvo que lo traiga la original o la ficha esté borrada', async () => {
+  const sin = falsa(datos({ nif: NIF, direccion: null }, [original()]));
+  const r = await rectificar(sin.admin);
+  assert.deepEqual([r.ok, r.faltaDomicilio, sin.reservas.length], [false, true, 0]);
+
+  for (const [socio, orig] of [
+    [{ direccion: DOMICILIO }, original()],
+    [{ direccion: null }, original({ receptor_domicilio: DOMICILIO })],
+    [{ direccion: null, borrado_en: '2027-01-01' }, original()],
+  ] as const) {
+    const { admin, reservas } = falsa(datos({ nif: NIF, ...socio }, [orig]));
+    const ok = await rectificar(admin);
+    assert.equal(ok.ok, true, ok.error);
+    assert.equal(reservas.length, 1);
+  }
+});

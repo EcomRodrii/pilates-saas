@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
     importeRectificacion,
   });
   if (!r.ok) {
-    const status = r.error === 'Factura original no encontrada' ? 404 : 500;
+    const status = r.faltaDomicilio ? 409 : r.error === 'Factura original no encontrada' ? 404 : 500;
     return NextResponse.json({ error: r.error }, { status });
   }
 

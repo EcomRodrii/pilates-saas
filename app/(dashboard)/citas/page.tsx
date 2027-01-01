@@ -1,5 +1,6 @@
 'use client';
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement, type ReactNode } from 'react';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import { Plus, CheckCircle2, XCircle, Clock, User, Calendar, Filter, AlertTriangle, CircleDashed, Upload, Loader2 } from 'lucide-react';
@@ -983,6 +984,7 @@ export default function CitasPage() {
                   {' '}a nombre de <span className="font-semibold text-foreground">{socio ? `${socio.nombre} ${socio.apellidos}` : 'este cliente'}</span>.
                   No se puede deshacer con un clic: si te has equivocado, gestiónalo después desde Cobros.
                 </p>
+                {emiteFacturas && <AvisoDatosFactura socioId={cita.socioId} />}
                 {errorCobro && (
                   <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                     {errorCobro}

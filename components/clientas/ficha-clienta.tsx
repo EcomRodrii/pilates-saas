@@ -1,5 +1,7 @@
 'use client';
 
+import { FacturasPendientesFicha } from '@/components/clientas/datos-factura';
+import { nifValido } from '@/lib/nif';
 import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -1400,6 +1402,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // Los avisos de la ficha: arriba en el panel; en el teléfono, debajo del nombre y las acciones.
   const avisos = (
     <>
+        <FacturasPendientesFicha socioId={socio.id} onCompletar={gestionaClientas ? openEdit : undefined} />
         {reboteCorreo && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
               {reboteCorreo && (
@@ -3087,6 +3090,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {veDatosPrivados && (
                 <FF label="NIF (opcional)">
                   <input className={inputCls} value={editForm.nif} onChange={e => setEditForm(f => ({ ...f, nif: e.target.value }))} />
+                  {editForm.nif.trim() && !nifValido(editForm.nif) && (
+                    <p className="mt-1 text-[12px] text-muted-foreground">No parece un NIF o NIE español. Si es un pasaporte u otro documento, déjalo así.</p>
+                  )}
                 </FF>
               )}
             </div>

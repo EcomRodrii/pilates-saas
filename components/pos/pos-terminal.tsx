@@ -1,5 +1,6 @@
 'use client';
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { anfitrionPortal } from '@/lib/panel-portal';
@@ -906,6 +907,7 @@ export function PosTerminal() {
                 </button>
               )}
               {/* `key`: el aviso del último cobro es de esta clienta; al cambiar de clienta, se va. */}
+              <AvisoDatosFactura socioId={cliente.id} />
               <DeudaClienta key={cliente.id} socioId={cliente.id} onCobrado={refrescar} />
             </div>
           )}

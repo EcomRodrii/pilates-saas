@@ -52,9 +52,15 @@ export async function POST(req: NextRequest) {
 
   const r = await sellarFacturaDeRecibo(admin, { studioId: f.studioId, reciboId: f.reciboId, facturaId: f.id });
   if (!r.ok) {
+    // Queda a la vista como pendiente en la ficha, venga de donde venga la petición.
+    if (r.faltaDomicilio) {
+      const { error } = await admin.from('recibos').update({ factura_pendiente_sellar: true })
+        .eq('id', f.reciboId).eq('studio_id', sesion.studioId).eq('estado', 'COBRADO');
+      if (error) console.error('[facturas/sellar] no se pudo marcar la factura pendiente', f.reciboId, error.message);
+    }
     // 409: el estudio no emite facturas desde Tentare, o le falta el NIF. No es
     // un fallo del servidor y no se reintenta.
-    const status = r.desactivada || r.faltaNif ? 409 : r.error === 'Recibo no encontrado' ? 404 : 500;
+    const status = r.desactivada || r.faltaNif || r.faltaDomicilio ? 409 : r.error === 'Recibo no encontrado' ? 404 : 500;
     return NextResponse.json({ error: r.error }, { status });
   }
   return NextResponse.json(r);

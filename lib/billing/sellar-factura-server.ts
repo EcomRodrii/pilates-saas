@@ -1,3 +1,4 @@
+import { faltaDomicilioReceptor, MENSAJE_FALTA_DOMICILIO } from '../facturas/receptor.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 // Relativos y con `.ts` explícita, no `@/lib/...`: este módulo ahora lo
@@ -70,6 +71,11 @@ export interface ResultadoSellado {
    * pendiente (`factura_pendiente_sellar`) sin avisar a Sentry.
    */
   faltaNif?: boolean;
+  /**
+   * El cliente tiene NIF (factura completa) y no tiene domicilio: la factura no se emite todavía. Igual que
+   * `faltaNif`: el cobro no se toca, queda pendiente y sale cuando se completa la ficha.
+   */
+  faltaDomicilio?: boolean;
   /** Emitida sin Veri*Factu (`modo_facturacion = 'facturas'`): numerada, sin huella ni cola. */
   sinVerifactu?: boolean;
   yaExistia?: boolean;
@@ -254,10 +260,14 @@ export async function sellarFacturaDeRecibo(
     let receptorNIFCalc: string | null = null;
     if (recibo.socio_id) {
       const { data: socio } = await admin
-        .from('socios').select('nombre, apellidos, nif').eq('id', recibo.socio_id).maybeSingle();
+        .from('socios').select('nombre, apellidos, nif, direccion').eq('id', recibo.socio_id).eq('studio_id', studioId).maybeSingle();
       if (socio) {
         receptorNombreCalc = `${socio.nombre ?? ''} ${socio.apellidos ?? ''}`.trim() || 'Cliente';
-        receptorNIFCalc = (socio.nif as string | null) ?? null;
+        // Antes de reservar número: una completa sin domicilio no se emite, ni se rebaja a simplificada.
+        if (faltaDomicilioReceptor(socio)) {
+          return { ok: false, faltaDomicilio: true, error: MENSAJE_FALTA_DOMICILIO };
+        }
+        receptorNIFCalc = (socio.nif as string | null)?.trim() || null;
         // 34ª pasada de auditoría: `socio.nif` es texto libre sin validar en
         // el alta/edición de ficha — a diferencia del NIF EMISOR, que sí pasa
         // por `nifEmisorValido()` antes de sellar. Un NIF de receptor mal
@@ -526,13 +536,32 @@ export async function sellarRectificativaDeFactura(
   }
 
   const { data: original } = await admin
-    .from('facturas').select('id, verifactu_hash, verifactu_seq, numero_completo, receptor_nombre, receptor_nif, fecha_emision, concepto')
+    .from('facturas').select('id, recibo_id, verifactu_hash, verifactu_seq, numero_completo, receptor_nombre, receptor_nif, fecha_emision, concepto')
     .eq('id', facturaOriginalId).eq('studio_id', studioId).maybeSingle();
   if (!original) {
     return { ok: false, error: 'Factura original no encontrada' };
   }
   if (!facturaEmitida(original as { verifactu_hash: string | null; verifactu_seq: number | null; numero_completo: string | null })) {
     return { ok: false, error: 'La factura original no está sellada: no se puede rectificar algo que nunca se emitió de verdad.' };
+  }
+
+  // Una rectificativa de una completa también es completa: sin domicilio (ni en la ficha ni en la original) no se
+  // emite. Si el cliente ya no existe o se ha borrado no hay ficha que completar, y no se bloquea.
+  const o = original as { recibo_id?: string | null; receptor_nif?: string | null; numero_completo?: string | null };
+  if (!existente && o.receptor_nif && o.recibo_id) {
+    const { data: rec } = await admin.from('recibos').select('socio_id')
+      .eq('id', o.recibo_id).eq('studio_id', studioId).maybeSingle();
+    if (rec?.socio_id) {
+      const { data: socio } = await admin.from('socios').select('direccion, borrado_en')
+        .eq('id', rec.socio_id).eq('studio_id', studioId).maybeSingle();
+      if (socio && !socio.borrado_en && !socio.direccion?.trim()) {
+        const { data: previa } = await admin.from('facturas').select('receptor_domicilio')
+          .eq('id', facturaOriginalId).eq('studio_id', studioId).maybeSingle();
+        if (!previa?.receptor_domicilio) {
+          return { ok: false, faltaDomicilio: true, error: 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.' };
+        }
+      }
+    }
   }
 
   // Ya existe una rectificativa DISTINTA para esta original: no bloquea (una
