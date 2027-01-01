@@ -577,12 +577,19 @@ export async function sellarRectificativaDeFactura(
         socio = data;
       }
     }
-    const actual = socio && !socio.borrado_en ? socio.direccion?.trim() || null : null;
-    // Si la ficha ya es de otro NIF, su dirección no es la de este destinatario mientras la original tenga la suya.
-    const mismoNif = socio?.nif?.trim().toUpperCase() === o.receptor_nif.trim().toUpperCase();
-    receptorDomicilio = actual && (mismoNif || !anterior) ? actual : anterior;
+    // La dirección de la ficha solo vale si la ficha sigue siendo de este destinatario: mismo NIF (sin contar guiones
+    // ni espacios) o ninguno. Con otro NIF puede ser la de una empresa: vale la de la original y, si no tenía, se espera.
+    const limpio = (n: string | null | undefined) => (n ?? '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+    const otroNif = !!limpio(socio?.nif) && limpio(socio?.nif) !== limpio(o.receptor_nif);
+    const actual = socio && !socio.borrado_en && !otroNif ? socio.direccion?.trim() || null : null;
+    receptorDomicilio = actual ?? anterior;
     if (!receptorDomicilio && socio && !socio.borrado_en) {
-      return { ok: false, faltaDomicilio: true, error: 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.' };
+      return {
+        ok: false, faltaDomicilio: true,
+        error: otroNif
+          ? 'La ficha tiene otro NIF que la factura original, así que su dirección no sirve para rectificarla. Consúltalo con tu gestoría.'
+          : 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.',
+      };
     }
   }
 

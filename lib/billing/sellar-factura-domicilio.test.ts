@@ -193,3 +193,15 @@ test('rectificativa: numera con el domicilio decidido; con otro NIF en la ficha 
     assert.equal((tablas.facturas.at(-1) as Fila).receptor_domicilio, esperado);
   }
 });
+
+test('rectificativa: si la ficha ya es de otro NIF y la original no tenía dirección, espera sin consumir número', async () => {
+  const otra = falsa(datos({ nif: '00000000T', direccion: 'De la empresa 4' }, [original()]));
+  const r = await rectificar(otra.admin);
+  assert.deepEqual([r.ok, r.faltaDomicilio, otra.reservas.length], [false, true, 0]);
+  // El mismo NIF escrito con guion, o una ficha sin NIF, sí valen.
+  for (const nif of ['12345678-z', null]) {
+    const { admin, reservas } = falsa(datos({ nif, direccion: 'Corregida 3' }, [original({ receptor_domicilio: DOMICILIO })]));
+    assert.equal((await rectificar(admin)).ok, true);
+    assert.equal(reservas[0].p_receptor_domicilio, 'Corregida 3');
+  }
+});
