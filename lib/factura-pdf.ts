@@ -63,6 +63,7 @@ export interface FacturaImprimible {
   fechaOperacion?: string | null;
   receptorNombre: string;
   receptorNIF: string | null;
+  receptorDomicilio?: string | null;
   baseImponible: number;
   tipoIVA: number;
   cuotaIVA: number;
@@ -146,6 +147,7 @@ export function generarFacturaHTML(
     <div class="party-label">Receptor</div>
     <div class="party-name">${esc(f.receptorNombre)}</div>
     ${f.receptorNIF ? `<div class="party-detail">${esc(f.receptorNIF)}</div>` : ''}
+    ${f.receptorDomicilio ? `<div class="party-detail">${esc(f.receptorDomicilio)}</div>` : ''}
     ${receptor?.telefono ? `<div class="party-detail">${esc(receptor.telefono)}</div>` : ''}
     ${receptor?.email ? `<div class="party-detail">${esc(receptor.email)}</div>` : ''}
   </div>

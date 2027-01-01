@@ -79,6 +79,18 @@ export function normalizarNifSocia(valor: unknown): string | null | undefined {
   return v;
 }
 
+export const DIRECCION_SOCIA_MAX = 250;
+
+/** El domicilio tal como se guarda. Vacío → `null`; en una línea; `undefined` = no válido. */
+export function normalizarDireccionSocia(valor: unknown): string | null | undefined {
+  if (valor === null) return null;
+  if (typeof valor !== 'string') return undefined;
+  const v = valor.replace(/\s+/g, ' ').trim();
+  if (!v) return null;
+  if (v.length > DIRECCION_SOCIA_MAX || [...v].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return undefined;
+  return v;
+}
+
 /**
  * Lo que un formulario del panel puede mandar a `updateSocio`/`addSocio`.
  *

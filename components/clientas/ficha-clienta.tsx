@@ -393,9 +393,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [msgForm, setMsgForm] = useState({ asunto: '', cuerpo: '' });
   const [enviandoMsg, setEnviandoMsg] = useState(false);
   const [editForm, setEditForm] = useState<{
-    nombre: string; apellidos: string; email: string; telefono: string; nif: string; genero: Genero | '';
+    nombre: string; apellidos: string; email: string; telefono: string; nif: string; direccion: string; genero: Genero | '';
     camposExtra: Record<string, string | number | boolean | null>;
-  }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', genero: '', camposExtra: {} });
+  }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', direccion: '', genero: '', camposExtra: {} });
   const sinCambios = useSinCambios(editForm, showEdit);
   // `esRenovacion` sin marcar por defecto: un cobro suelto es una venta, no una renovación del plan.
 
@@ -691,6 +691,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       email: socio!.email,
       telefono: socio!.telefono ?? '',
       nif: socio!.nif ?? '',
+      direccion: socio!.direccion ?? '',
       genero: generoDe(socio!.genero) ?? '',
       camposExtra: socio!.camposExtra ?? {},
     });
@@ -706,6 +707,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       email: editForm.email.trim(),
       telefono: editForm.telefono || null,
       nif: editForm.nif || null,
+      direccion: editForm.direccion.trim() || null,
       genero: editForm.genero || null,
       camposExtra: editForm.camposExtra,
     }, { puedeVerPrivados: veDatosPrivados, original: socio }));
@@ -3088,6 +3090,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                 </FF>
               )}
             </div>
+            {veDatosPrivados && (
+              <FF label="Dirección para facturas (opcional)">
+                <input className={inputCls} value={editForm.direccion} autoComplete="off" placeholder="Calle, número, código postal y ciudad" onChange={e => setEditForm(f => ({ ...f, direccion: e.target.value }))} />
+              </FF>
+            )}
             {camposPersonalizados.some(c => c.activo) && (
               <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
                 <CamposExtraFields
