@@ -15,7 +15,7 @@ import { portalAuthHeader } from '@/lib/student/api-publica';
 import { euros, hoyISO } from '@/lib/student/formato';
 import { NOMBRE_ESTADO_REGALO, diasParaCaducar, type EstadoRegalo } from '@/lib/regalo/reglas';
 
-interface Tarjeta { id: string; importeInicial: number; saldo: number; caducaEn: string; estado: EstadoRegalo }
+interface Tarjeta { bono?: string; id: string; importeInicial: number; saldo: number; caducaEn: string; estado: EstadoRegalo }
 
 const AVISO_DIAS = 30;
 const fecha = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -70,10 +70,10 @@ export default function RegaloPage() {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
         body: JSON.stringify({ studioId: estudio.id, codigo, captchaToken: token }),
       });
-      const j = (await r.json().catch(() => ({}))) as { error?: string; saldo?: number };
+      const j = (await r.json().catch(() => ({}))) as { error?: string; saldo?: number; bono?: string };
       if (!r.ok) { setError(j.error ?? 'No hemos podido canjear la tarjeta.'); return; }
       setCodigo('');
-      toast(`Tarjeta añadida a tu cuenta · ${euros(j.saldo ?? 0)}`);
+      toast(j.bono ? `${j.bono} ya está en tu cuenta` : `Tarjeta añadida a tu cuenta · ${euros(j.saldo ?? 0)}`);
       const antes = new Set((tarjetas ?? []).map(t => t.id));
       const lista = await cargar();
       setNuevaId(lista?.find(t => !antes.has(t.id))?.id ?? null);
@@ -167,7 +167,7 @@ export default function RegaloPage() {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <p className="t-label" style={{ color: activa ? 'var(--accent-deep-muted)' : undefined }}>Tarjeta regalo · {estudio.nombre}</p>
+                    <p className="t-label" style={{ color: activa ? 'var(--accent-deep-muted)' : undefined }}>{t.bono ? `${t.bono} · pendiente de activar (canjea el código otra vez)` : `Tarjeta regalo · ${estudio.nombre}`}</p>
                     <Badge tone={TONO[t.estado]}>{NOMBRE_ESTADO_REGALO[t.estado] ?? t.estado}</Badge>
                   </div>
                   <p style={{ margin: 'var(--s-3) 0 0', fontSize: 'var(--t-display)', lineHeight: 1, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>

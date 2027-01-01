@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   try {
     const t = await tarjetasDeSocia(admin, studioId, socioId);
     return NextResponse.json({
-      tarjetas: t.map(x => ({ id: x.id, importeInicial: x.importe_inicial, saldo: x.saldo, caducaEn: x.caduca_en, estado: x.estado_efectivo })),
+      tarjetas: t.map(x => ({ id: x.id, importeInicial: x.importe_inicial, saldo: x.saldo, caducaEn: x.caduca_en, estado: x.estado_efectivo, ...(x.bono ? { bono: x.bono } : {}) })),
     });
   } catch (err) {
     return errorInterno('public/regalo/mis-tarjetas:GET', err, 'No hemos podido cargar tus tarjetas.');
