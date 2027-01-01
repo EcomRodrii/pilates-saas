@@ -102,7 +102,7 @@ export interface ClaseParaPantallaReserva {
 }
 
 /** Los radios del widget, ya resueltos (`radiosDe`). Sin pasarlos, los de la app. */
-const RADIOS_POR_DEFECTO = { tarjeta: R.card, boton: R.pill, input: 14 };
+const RADIOS_POR_DEFECTO = { tarjeta: R.card, boton: R.pillBtnMd, input: 14 };
 
 /** La micro-etiqueta en versales de la app (`.t-label`), con los tokens de /reservar. */
 const etiqueta: CSSProperties = {

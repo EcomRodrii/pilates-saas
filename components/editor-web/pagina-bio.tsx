@@ -8,16 +8,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Eye, EyeOff, GripVertical, PlusCircle, Trash2, X } from 'lucide-react';
+import { ChevronRight, Eye, EyeOff, GripVertical, PlusCircle, Trash2, X } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
-import { PaginaBio } from '@/components/bio/pagina-bio';
+import { ICONOS, IconoBio, PaginaBio } from '@/components/bio/pagina-bio';
+import { MarcoIphone, PANTALLA_IPHONE, useEscalaIphone } from '@/components/ui/marco-iphone';
 import { authHeader } from '@/lib/api-client';
 import { supabase } from '@/lib/db/supabase';
 import { redimensionarImagen, LADO_BANNER } from '@/lib/imagen-cliente';
 import { crearHistorial, deshacer, registrar, rehacer, type Historial } from '@/lib/editor-web/borrador';
 import {
   BIO_ETIQUETA_MAX, BIO_FOTOS_MAX, BIO_SUBTITULO_MAX, BIO_TEXTO_MAX, BUCKET_BORRADOR, DESTINOS, ETIQUETA_DESTINO,
-  archivosDe, comparable, embebidoDe, enlaceNuevo, hrefDestino, moverBloque, tituloEnlace, urlPropia,
+  TEMAS, archivosDe, comparable, embebidoDe, enlaceNuevo, hrefDestino, moverBloque, tituloEnlace, urlPropia,
   type Bloque, type Destino, type DisenoBio, type DocumentoBio,
 } from '@/lib/bio/documento';
 import type { DatosBio } from '@/lib/bio/servidor';
@@ -30,10 +31,13 @@ import { Marco, campo, icono, type PropsPagina } from './marco';
 
 type Respuesta = { borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null; datos: DatosBio; urls: Record<string, string> };
 
-const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify' } as const;
+const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify', proximas: 'Próximas clases', precios: 'Bonos y tarifas' } as const;
+const iconoDe = (b: Bloque) => (b.tipo === 'enlace' ? (b.destino ? ICONOS[b.destino] : 'enlace') : ({ cuadricula: 'galeria', carrusel: 'galeria', video: 'galeria', spotify: 'musica', proximas: 'horario', precios: 'bonos' } as const)[b.tipo]);
+const MARCAS = ['#6b7f5e', '#b5634a', '#8a5a83', '#2f5d8a', '#1c1c1c'];
 const nombreDe = (b: Bloque) => (b.tipo === 'enlace' ? tituloEnlace(b) || 'Enlace' : NOMBRE_TIPO[b.tipo]);
 
 export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
+  const escala = useEscalaIphone();
   const { studio } = useStudio();
   const [datos, setDatos] = useState<DatosBio | null>(null);
   const [hist, setHist] = useState<Historial<DocumentoBio> | null>(null);
@@ -131,11 +135,12 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
     } finally { setOcupado(false); }
   }
 
-  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify') {
+  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify' | 'proximas' | 'precios') {
     const id = uid();
     const nuevo: Bloque =
       tipo === 'enlace' || tipo === 'destacado' ? { ...enlaceNuevo(id, 'reservar'), vista: tipo === 'destacado' ? 'foto' : 'normal' }
       : tipo === 'cuadricula' || tipo === 'carrusel' ? { id, tipo, visible: true, fotos: [] }
+      : tipo === 'proximas' || tipo === 'precios' ? { id, tipo, visible: true }
       : { id, tipo, visible: true, url: '' };
     cambiar((d) => ({ ...d, bloques: [...d.bloques, nuevo] }));
     setElegido(id);
@@ -189,7 +194,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
           </button>
           {menu && (
             <div className="mx-3 rounded-xl border border-border bg-background p-1">
-              {([['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify']] as const).map(([t, n]) => (
+              {([['proximas', 'Próximas clases'], ['precios', 'Bonos y tarifas'], ['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify']] as const).map(([t, n]) => (
                 <button key={t} type="button" onClick={() => anadir(t)} className="block min-h-9 w-full rounded-lg px-3 text-left text-[13px] hover:bg-muted">{n}</button>
               ))}
             </div>
@@ -200,7 +205,39 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
       derecha={doc && datos && (
         <aside inert={enviando} className="max-h-[45%] shrink-0 overflow-y-auto rounded-xl border border-border bg-background md:max-h-none md:w-[300px]" aria-label="Diseño">
           <p className="px-4 py-3 text-[13px] font-semibold">Diseño</p>
-          <Grupo titulo="Fondo">
+          <Grupo titulo="Tema">
+            <div className="grid grid-cols-3 gap-2">
+              {TEMAS.map((t) => {
+                const puesto = Object.entries(t.diseno).every(([k, v]) => doc.diseno[k as keyof DisenoBio] === v);
+                return (
+                  <button key={t.id} type="button" aria-pressed={puesto} onClick={() => diseno(t.diseno)} className={cn('rounded-xl border p-1 text-[11.5px]', puesto ? 'border-foreground font-semibold' : 'border-border')}>
+                    <span aria-hidden className="mb-1 flex h-14 flex-col justify-end gap-1 rounded-lg p-1.5" style={{ background: 'fondoColor2' in t.diseno ? `linear-gradient(170deg, ${t.diseno.fondoColor}, ${t.diseno.fondoColor2})` : t.diseno.fondoColor, border: '1px solid rgba(0,0,0,.08)' }}>
+                      {[0, 1].map((i) => <span key={i} className="h-2.5 w-full" style={{ background: t.diseno.forma === 'contorno' ? 'transparent' : t.diseno.botonFondo, border: `1px solid ${t.diseno.forma === 'contorno' ? t.diseno.botonTexto : 'rgba(0,0,0,.1)'}`, borderRadius: t.diseno.forma === 'recto' ? 1 : 4 }} />)}
+                    </span>
+                    {t.nombre}
+                  </button>
+                );
+              })}
+            </div>
+          </Grupo>
+          <Grupo titulo="Color de marca">
+            <div className="flex flex-wrap items-center gap-2">
+              {[datos.color, ...MARCAS.filter((c) => c !== datos.color.toLowerCase())].map((c, i) => {
+                const puesto = i === 0 ? doc.diseno.marca === null : doc.diseno.marca === c;
+                return <button key={c} type="button" aria-pressed={puesto} aria-label={i === 0 ? 'El color de tu estudio' : `Color ${c}`} onClick={() => diseno({ marca: i === 0 ? null : c })}
+                  className={cn('size-8 rounded-full border border-black/10', puesto && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')} style={{ background: c }} />;
+              })}
+              <input type="color" aria-label="Otro color" value={doc.diseno.marca ?? '#6b7f5e'} onChange={(e) => diseno({ marca: e.target.value }, 'marca')} className="h-8 w-10 rounded-lg border border-border bg-background" />
+            </div>
+          </Grupo>
+          <p className="border-t border-border px-4 pb-1 pt-3 text-[13px] font-semibold">Personalizar</p>
+          <Plegable titulo="Cabecera">
+            <Opciones valor={doc.diseno.cabecera} opciones={[['portada', 'Portada'], ['foto', 'Foto circular'], ['banner', 'Logo o banner']]} elegir={(cabecera) => diseno({ cabecera })} />
+            <Archivo tipo="image/png,image/jpeg,image/webp" url={doc.diseno.cabeceraArchivo} texto="Subir otra imagen" ocupado={ocupado}
+              subir={(f) => void subir(f, (u) => diseno({ cabeceraArchivo: u }))} quitar={() => diseno({ cabeceraArchivo: null })} />
+            <Opciones etiqueta="Título" valor={doc.diseno.titulo} opciones={[['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]} elegir={(titulo) => diseno({ titulo })} />
+          </Plegable>
+          <Plegable titulo="Fondo">
             <Opciones valor={doc.diseno.fondo} opciones={[['plano', 'Color'], ['degradado', 'Degradado'], ['imagen', 'Imagen'], ['video', 'Vídeo']]}
               elegir={(fondo) => diseno(fondo === doc.diseno.fondo ? {} : { fondo, fondoArchivo: null })} />
             <Color etiqueta="Color" valor={doc.diseno.fondoColor} poner={(v) => diseno({ fondoColor: v }, 'fondoColor')} />
@@ -210,47 +247,49 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
                 texto={doc.diseno.fondo === 'video' ? 'Subir vídeo (máx. 8 MB)' : 'Subir imagen'} ocupado={ocupado}
                 subir={(f) => void subir(f, (u) => diseno({ fondoArchivo: u }))} quitar={() => diseno({ fondoArchivo: null })} />
             )}
-          </Grupo>
-          <Grupo titulo="Cabecera">
-            <Opciones valor={doc.diseno.cabecera} opciones={[['foto', 'Foto circular'], ['banner', 'Logo o banner']]} elegir={(cabecera) => diseno({ cabecera })} />
-            <Archivo tipo="image/png,image/jpeg,image/webp" url={doc.diseno.cabeceraArchivo} texto="Subir otra imagen" ocupado={ocupado}
-              subir={(f) => void subir(f, (u) => diseno({ cabeceraArchivo: u }))} quitar={() => diseno({ cabeceraArchivo: null })} />
-            <Opciones etiqueta="Título" valor={doc.diseno.titulo} opciones={[['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]} elegir={(titulo) => diseno({ titulo })} />
-          </Grupo>
-          <Grupo titulo="Forma de los botones">
-            <Opciones valor={doc.diseno.forma} opciones={[['recto', 'Recto'], ['redondo', 'Redondo'], ['pildora', 'Píldora'], ['contorno', 'Contorno']]} elegir={(forma) => diseno({ forma })} />
-          </Grupo>
-          <Grupo titulo="Sombra">
+          </Plegable>
+          <Plegable titulo="Botones">
+            <Opciones valor={doc.diseno.forma} opciones={[['recto', 'Recto'], ['redondo', 'Redondo'], ['contorno', 'Contorno']]} elegir={(forma) => diseno({ forma })} />
+            <p className="pt-1 text-[12px] text-muted-foreground">Sombra</p>
             <Opciones valor={doc.diseno.sombra} opciones={[['ninguna', 'Ninguna'], ['suave', 'Suave'], ['solida', 'Sólida']]} elegir={(sombra) => diseno({ sombra })} />
-          </Grupo>
-          <Grupo titulo="Colores">
             <Color etiqueta="Fondo del botón" valor={doc.diseno.botonFondo} poner={(v) => diseno({ botonFondo: v }, 'botonFondo')} />
             <Color etiqueta="Texto del botón" valor={doc.diseno.botonTexto} poner={(v) => diseno({ botonTexto: v }, 'botonTexto')} />
             <Color etiqueta="Texto de la página" valor={doc.diseno.texto} poner={(v) => diseno({ texto: v }, 'colorTexto')} />
-          </Grupo>
-          <Grupo titulo="Tipografía">
+          </Plegable>
+          <Plegable titulo="Tipografía">
             <select className={campo} aria-label="Tipografía" value={doc.diseno.fuente} onChange={(e) => diseno({ fuente: e.target.value })}>
               {TIPOGRAFIAS.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
             </select>
-          </Grupo>
-          <Grupo titulo="Marca de Tentare">
+          </Plegable>
+          <Plegable titulo="Marca de Tentare">
             <Fila etiqueta="Mostrar en la página y en el QR">
               <Interruptor on={doc.diseno.verMarca || !datos.puedeOcultarMarca} disabled={!datos.puedeOcultarMarca} ariaLabel="Mostrar la marca de Tentare" onChange={(verMarca) => diseno({ verMarca })} />
             </Fila>
             {!datos.puedeOcultarMarca && <p className="text-[12px] text-muted-foreground">En Founding Studio no se puede ocultar. Se puede con Estudio o Cadena.</p>}
-          </Grupo>
+          </Plegable>
         </aside>
       )}
     >
-      <div className="h-full w-full max-w-[390px] overflow-y-auto rounded-[38px] border-[5px] border-foreground" aria-label="Vista previa">
-        {doc && datos && <PaginaBio doc={doc} urls={urls} datos={datos} previa className="min-h-full" />}
-      </div>
+      <MarcoIphone escala={escala} tinta="auto" indicador="auto" aria-label="Vista previa">
+        <div className="overflow-y-auto" style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto }}>
+          {/* Arriba, el hueco de la isla y la hora, como en el teléfono. */}
+          {doc && datos && <PaginaBio doc={doc} urls={urls} datos={datos} previa className="min-h-full pt-[54px]" />}
+        </div>
+      </MarcoIphone>
     </Marco>
   );
 }
 
 function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   return <div className="space-y-2 border-t border-border px-4 py-3"><p className="text-[12px] font-semibold">{titulo}</p>{children}</div>;
+}
+function Plegable({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-border">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-[13px] [&::-webkit-details-marker]:hidden">{titulo}<ChevronRight size={16} aria-hidden className="text-muted-foreground group-open:rotate-90" /></summary>
+      <div className="space-y-2 px-4 pb-3">{children}</div>
+    </details>
+  );
 }
 function Fila({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return <div className="flex items-center justify-between gap-2 text-[13px]"><span>{etiqueta}</span>{children}</div>;
@@ -292,6 +331,7 @@ function FilaBloque({ bloque: b, datos, abierto, abrir, ver, quitar, children }:
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(abierto && 'bg-muted')}>
       <div className="flex min-h-10 items-center gap-1 px-2">
         <button type="button" {...attributes} {...listeners} className={cn(icono, 'cursor-grab touch-none')} aria-label={`Mover ${nombreDe(b)}`}><GripVertical size={14} /></button>
+        <IconoBio nombre={iconoDe(b)} className={cn('size-6', !b.visible && 'opacity-40')} />
         <button type="button" onClick={abrir} aria-expanded={abierto} className={cn('min-w-0 flex-1 truncate text-left text-[13px]', !b.visible && 'text-muted-foreground')}>
           {nombreDe(b)}{falta && <span className="block text-[11px] text-muted-foreground">Falta el dato: no se ve</span>}
         </button>
@@ -319,6 +359,9 @@ function Ajustes({ bloque: b, datos, urls, poner, subir }: {
       {b.fotos.length < BIO_FOTOS_MAX && <Archivo tipo="image/png,image/jpeg,image/webp" url={null} texto="Añadir foto" ocupado={false} quitar={() => {}}
         subir={(f) => void subir(f, (u) => poner({ fotos: [...b.fotos, u] }))} />}
     </>
+  );
+  if (b.tipo === 'proximas' || b.tipo === 'precios') return (
+    <p className="text-[12px] text-muted-foreground">{b.tipo === 'proximas' ? 'Sale solo con tus tres próximas clases publicadas.' : 'Sale solo con tus tarifas activas, hasta tres.'}</p>
   );
   if (b.tipo !== 'enlace') {
     const e = embebidoDe(b.url);

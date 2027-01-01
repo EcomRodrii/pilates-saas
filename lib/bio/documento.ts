@@ -23,9 +23,9 @@ export const ETIQUETA_DESTINO: Record<Destino, string> = {
 };
 
 export const FONDOS = ['plano', 'degradado', 'imagen', 'video'] as const;
-export const FORMAS = ['recto', 'redondo', 'pildora', 'contorno'] as const;
+export const FORMAS = ['recto', 'redondo', 'contorno'] as const;
 export const SOMBRAS = ['ninguna', 'suave', 'solida'] as const;
-export const CABECERAS = ['foto', 'banner'] as const;
+export const CABECERAS = ['portada', 'foto', 'banner'] as const;
 export const TAMANOS = ['s', 'm', 'l'] as const;
 export const VISTAS = ['normal', 'foto', 'miniatura'] as const;
 
@@ -45,6 +45,8 @@ export interface DisenoBio {
   texto: string;
   /** Id de `TIPOGRAFIAS` (lib/student/apariencia.ts). */
   fuente: string;
+  /** Color del botón de reservar; `null` = el del estudio. */
+  marca: string | null;
   /** Solo se puede apagar en Estudio y Cadena: lo decide el servidor al pintar. */
   verMarca: boolean;
 }
@@ -62,14 +64,16 @@ export interface Enlace extends Base {
 }
 export interface Fotos extends Base { tipo: 'cuadricula' | 'carrusel'; fotos: string[] }
 export interface Incrustado extends Base { tipo: 'video' | 'spotify'; url: string }
-export type Bloque = Enlace | Fotos | Incrustado;
+/** Se rellenan solos con las clases y las tarifas del estudio. */
+export type Vivo = (Base & { tipo: 'proximas' }) | (Base & { tipo: 'precios' });
+export type Bloque = Enlace | Fotos | Incrustado | Vivo;
 
 export interface DocumentoBio { texto: string; verRedes: boolean; diseno: DisenoBio; bloques: Bloque[] }
 
 export const DISENO_DE_SERIE: DisenoBio = {
-  fondo: 'plano', fondoColor: '#f6f5f4', fondoColor2: '#e9ddd8', fondoArchivo: null, cabecera: 'foto', cabeceraArchivo: null,
+  fondo: 'plano', fondoColor: '#f6f5f4', fondoColor2: '#e9ddd8', fondoArchivo: null, cabecera: 'portada', cabeceraArchivo: null,
   titulo: 'm', forma: 'redondo', sombra: 'suave', botonFondo: '#ffffff', botonTexto: '#1c1c1c', texto: '#1c1c1c',
-  fuente: 'moderna', verMarca: true,
+  fuente: 'moderna', marca: null, verMarca: true,
 };
 
 export const enlaceNuevo = (id: string, destino: Destino | null): Enlace =>
@@ -77,8 +81,24 @@ export const enlaceNuevo = (id: string, destino: Destino | null): Enlace =>
 
 export const bioDeSerie = (): DocumentoBio => ({
   texto: '', verRedes: true, diseno: { ...DISENO_DE_SERIE },
-  bloques: (['reservar', 'horario', 'bonos', 'whatsapp', 'como-llegar'] as const).map((d) => enlaceNuevo(d, d)),
+  bloques: [
+    enlaceNuevo('reservar', 'reservar'),
+    { id: 'proximas', tipo: 'proximas', visible: true },
+    { id: 'precios', tipo: 'precios', visible: true },
+    enlaceNuevo('whatsapp', 'whatsapp'),
+    enlaceNuevo('como-llegar', 'como-llegar'),
+  ],
 });
+
+/** Aspectos listos: cambian colores, forma y letra; no tocan textos, bloques ni fotos. */
+export const TEMAS = [
+  { id: 'luz', nombre: 'Luz', diseno: { fondo: 'plano', fondoColor: '#f6f5f4', texto: '#1c1c1c', botonFondo: '#ffffff', botonTexto: '#1c1c1c', forma: 'redondo', sombra: 'suave', fuente: 'moderna', cabecera: 'portada' } },
+  { id: 'noche', nombre: 'Noche', diseno: { fondo: 'plano', fondoColor: '#111214', texto: '#f5f5f5', botonFondo: '#1e2024', botonTexto: '#f5f5f5', forma: 'redondo', sombra: 'ninguna', fuente: 'moderna', cabecera: 'portada' } },
+  { id: 'editorial', nombre: 'Editorial', diseno: { fondo: 'plano', fondoColor: '#fbf8f3', texto: '#22201c', botonFondo: '#ffffff', botonTexto: '#22201c', forma: 'recto', sombra: 'ninguna', fuente: 'editorial', cabecera: 'portada' } },
+  { id: 'foto', nombre: 'Foto', diseno: { fondo: 'degradado', fondoColor: '#3a2d27', fondoColor2: '#15110f', texto: '#ffffff', botonFondo: '#ffffff', botonTexto: '#1c1c1c', forma: 'redondo', sombra: 'suave', fuente: 'elegante', cabecera: 'portada' } },
+  { id: 'arena', nombre: 'Arena', diseno: { fondo: 'plano', fondoColor: '#efe6da', texto: '#3a2e22', botonFondo: '#fbf7f1', botonTexto: '#3a2e22', forma: 'redondo', sombra: 'suave', fuente: 'redonda', cabecera: 'foto' } },
+  { id: 'minimo', nombre: 'Mínimo', diseno: { fondo: 'plano', fondoColor: '#ffffff', texto: '#111111', botonFondo: '#ffffff', botonTexto: '#111111', forma: 'contorno', sombra: 'ninguna', fuente: 'nitida', cabecera: 'foto' } },
+] as const satisfies readonly { id: string; nombre: string; diseno: Partial<DisenoBio> }[];
 
 const recortar = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const uno = <T extends string>(v: unknown, opciones: readonly T[], serie: T): T => ((opciones as readonly unknown[]).includes(v) ? (v as T) : serie);
@@ -131,7 +151,7 @@ function leerDiseno(v: unknown): DisenoBio {
     fondoArchivo: archivo(d.fondoArchivo), cabecera: uno(d.cabecera, CABECERAS, s.cabecera), cabeceraArchivo: archivo(d.cabeceraArchivo),
     titulo: uno(d.titulo, TAMANOS, s.titulo), forma: uno(d.forma, FORMAS, s.forma), sombra: uno(d.sombra, SOMBRAS, s.sombra),
     botonFondo: color(d.botonFondo, s.botonFondo), botonTexto: color(d.botonTexto, s.botonTexto), texto: color(d.texto, s.texto),
-    fuente: /^[a-z]{1,20}$/.test(String(d.fuente)) ? String(d.fuente) : s.fuente, verMarca: d.verMarca !== false,
+    fuente: /^[a-z]{1,20}$/.test(String(d.fuente)) ? String(d.fuente) : s.fuente, marca: typeof d.marca === 'string' && /^#[0-9a-f]{6}$/i.test(d.marca) ? d.marca.toLowerCase() : null, verMarca: d.verMarca !== false,
   };
 }
 
@@ -140,6 +160,7 @@ function leerBloque(v: unknown): Bloque | null {
   const id = recortar(b?.id, 64);
   if (!b || !id) return null;
   const comun = { id, visible: b.visible !== false };
+  if (b.tipo === 'proximas' || b.tipo === 'precios') return { ...comun, tipo: b.tipo } as Vivo;
   if (b.tipo === 'enlace') {
     const destino = (DESTINOS as readonly unknown[]).includes(b.destino) ? (b.destino as Destino) : null;
     const url = destino ? null : urlPropia(b.url);

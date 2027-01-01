@@ -5,30 +5,52 @@
 
 import dynamic from 'next/dynamic';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { BadgeCheck, CalendarDays, ChevronRight, Clock, Globe, Home, Mail, MapPin, MessageCircle, Phone, Smartphone, Tag, Users, Link2 } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Globe, MessageCircle, Share } from 'lucide-react';
+import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
 import { tipografiaPorId, type TipografiaId } from '@/lib/student/apariencia';
 import {
   embebidoDe, hrefEnlace, redesVisibles, tituloEnlace,
   type Bloque, type Destino, type DocumentoBio, type Enlace,
 } from '@/lib/bio/documento';
 import type { DatosBio } from '@/lib/bio/servidor';
-import { cn } from '@/lib/utils';
+import { cn, horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import type { CanalId } from '@/lib/canales-estudio';
 
 // Clases, Stripe y el formulario solo se descargan si alguien va a reservar.
 const ReservaBio = dynamic(() => import('./reserva-bio').then((m) => m.ReservaBio), { ssr: false });
 
-const ICONOS: Record<Destino, typeof Clock> = {
-  reservar: CalendarDays, horario: Clock, bonos: Tag, equipo: Users, estudio: Home, app: Smartphone,
-  whatsapp: MessageCircle, llamar: Phone, correo: Mail, 'como-llegar': MapPin,
+// Iconos Plump de Streamline (solo los gratuitos): la página lleva su enlace de crédito.
+export const ICONOS: Record<Destino, string> = {
+  reservar: 'reservar', horario: 'horario', bonos: 'bonos', equipo: 'contacto', estudio: 'estudio', app: 'enlace',
+  whatsapp: 'llamar', llamar: 'llamar', correo: 'correo', 'como-llegar': 'mapa',
 };
-const RADIO = { recto: '2px', redondo: '14px', pildora: '999px', contorno: '14px' } as const;
-const TITULO = { s: '18px', m: '22px', l: '28px' } as const;
+export const IconoBio = ({ nombre, className }: { nombre: string; className?: string }) => (
+  // eslint-disable-next-line @next/next/no-img-element
+  <img src={`/bio/iconos/${nombre}.png`} alt="" aria-hidden className={cn('size-7 shrink-0', className)} />
+);
+/** Texto legible encima del color de marca. */
+const sobre = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 160 ? '#111111' : '#ffffff';
+};
+// 8px, el radio de los botones de la app.
+const RADIO = { recto: '2px', redondo: '8px', contorno: '8px' } as const;
+const TITULO = { s: '20px', m: '26px', l: '32px' } as const;
+const nota = (media: number) => media.toLocaleString('es-ES', { minimumFractionDigits: 1 });
+async function compartir(titulo: string) {
+  const url = window.location.href;
+  if (navigator.share) await navigator.share({ title: titulo, url }).catch(() => {});
+  else await navigator.clipboard.writeText(url).catch(() => {});
+}
 
 export function PaginaBio({ doc, datos, urls, previa, className }: { doc: DocumentoBio; datos: DatosBio; urls: Record<string, string>; previa?: boolean; className?: string }) {
   const d = doc.diseno;
   // `null` = aún no se ha pedido; después se queda montada para no perder lo escrito.
-  const [reserva, setReserva] = useState<boolean | null>(null);
+  const [reserva, setReserva] = useState<{ abierta: boolean; pedido: { id: string | null } } | null>(null);
+  const abrir = (id: string | null) => setReserva({ abierta: true, pedido: { id } });
+  const vivos = useDatosWidget(datos.estudio.slug, '');
+  const marca = d.marca ?? (/^#[0-9a-f]{6}$/i.test(datos.color) ? datos.color : '#1c1c1c');
+  const cta: CSSProperties = { background: marca, color: sobre(marca) };
   const url = (archivo: string | null) => (archivo ? urls[archivo] : undefined);
   const fondoUrl = url(d.fondoArchivo);
   const cabecera = url(d.cabeceraArchivo) ?? datos.logoUrl;
@@ -47,6 +69,12 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
     boxShadow: d.sombra === 'suave' ? '0 2px 10px rgba(0,0,0,.12)' : d.sombra === 'solida' ? `4px 4px 0 ${d.botonTexto}` : 'none',
   };
   const redes = redesVisibles(doc, s);
+  const nombre = (
+    <h1 className={cn('flex items-center gap-1.5 leading-tight', d.cabecera !== 'portada' && 'justify-center')} style={{ fontFamily: fuente.titulos, fontWeight: fuente.pesoTitulo, fontSize: TITULO[d.titulo] }}>
+      {datos.nombre}
+      {datos.verificado && <BadgeCheck role="img" aria-label="Perfil verificado" className="size-6 shrink-0 fill-[#1d9bf0] text-white" />}
+    </h1>
+  );
   return (
     <div
       className={cn('relative w-full overflow-hidden', className)}
@@ -57,47 +85,66 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         if (previa) { if (enlace) e.preventDefault(); return; }
         if (!enlace?.hasAttribute('data-reservar') || e.metaKey || e.ctrlKey) return;
         e.preventDefault();
-        setReserva(true);
+        abrir(null);
       }}
     >
       {d.fondo === 'video' && fondoUrl && (
         <video src={fondoUrl} autoPlay muted loop playsInline aria-hidden className="absolute inset-0 size-full object-cover motion-reduce:hidden" />
       )}
       <main className="relative mx-auto flex w-full max-w-[460px] flex-col items-center gap-3 px-4 pb-8 pt-8 text-center">
-        {d.cabecera === 'banner' && cabecera
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={cabecera} alt="" className="-mt-8 h-36 w-[calc(100%+32px)] max-w-none object-cover" />
-          : cabecera
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={cabecera} alt="" className="size-24 rounded-full object-cover" />
-            : <span aria-hidden className="grid size-24 place-items-center rounded-full text-[34px] font-semibold text-white" style={{ background: datos.color }}>{datos.nombre.slice(0, 1)}</span>}
-        {usuario && !usuario.includes('/') && <p className="text-[13px] opacity-65">@{usuario}</p>}
-        <h1 className="flex items-center justify-center gap-1.5 leading-tight" style={{ fontFamily: fuente.titulos, fontWeight: fuente.pesoTitulo, fontSize: TITULO[d.titulo] }}>
-          {datos.nombre}
-          {datos.verificado && <BadgeCheck role="img" aria-label="Perfil verificado" className="size-5 shrink-0 fill-[#1d9bf0] text-white" />}
-        </h1>
-        {doc.texto && <p className="whitespace-pre-line text-[14px] leading-5">{doc.texto}</p>}
-        {(s.direccion || datos.valoraciones) && (
-          <div className="flex flex-wrap justify-center gap-2 text-[12.5px]">
-            {s.direccion && <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-3 py-1"><MapPin size={12} aria-hidden />{s.direccion}</span>}
-            {datos.valoraciones && (
-              <span className="rounded-full bg-[#e3f3e8] px-3 py-1 font-semibold text-[#17663a]">
-                ★ {datos.valoraciones.media.toLocaleString('es-ES', { minimumFractionDigits: 1 })} ({datos.valoraciones.total} valoraciones)
-              </span>
-            )}
+        {d.cabecera === 'portada' ? (
+          // Sin foto de portada se usa el color de marca: un logo estirado se ve mal.
+          <div className={cn('relative -mx-4 -mt-8 flex w-[calc(100%+32px)] flex-col items-start justify-end overflow-hidden p-5 text-left text-white', url(d.cabeceraArchivo) ? 'h-[340px]' : 'h-[220px]')} style={{ background: marca }}>
+            {url(d.cabeceraArchivo)
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={url(d.cabeceraArchivo)} alt="" className="absolute inset-0 size-full object-cover" />
+              : datos.logoUrl
+                // eslint-disable-next-line @next/next/no-img-element
+                && <img src={datos.logoUrl} alt="" className="absolute left-5 top-16 size-20 rounded-2xl bg-white object-contain p-2" />}
+            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <div className="relative">
+              {nombre}
+              {(datos.valoraciones || s.ciudad) && <p className="mt-1 text-[13px] font-medium">{[datos.valoraciones && `★ ${nota(datos.valoraciones.media)} (${datos.valoraciones.total})`, s.ciudad].filter(Boolean).join(' · ')}</p>}
+            </div>
           </div>
+        ) : (
+          <>
+            {d.cabecera === 'banner' && cabecera
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={cabecera} alt="" className="-mt-8 h-36 w-[calc(100%+32px)] max-w-none object-cover" />
+              : cabecera
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={cabecera} alt="" className="size-24 rounded-full object-cover" />
+                : <span aria-hidden className="grid size-24 place-items-center rounded-full text-[34px] font-semibold" style={cta}>{datos.nombre.slice(0, 1)}</span>}
+            {usuario && !usuario.includes('/') && <p className="text-[13px] opacity-65">@{usuario}</p>}
+            {nombre}
+            {(datos.valoraciones || s.ciudad) && <p className="text-[13px] opacity-75">{[datos.valoraciones && `★ ${nota(datos.valoraciones.media)} (${datos.valoraciones.total} valoraciones)`, s.ciudad].filter(Boolean).join(' · ')}</p>}
+          </>
         )}
+        <button type="button" aria-label="Compartir" onClick={() => { if (!previa) void compartir(datos.nombre); }}
+          className={cn('absolute right-3 grid size-11 place-items-center rounded-full bg-white/90 text-[#111] shadow-sm', d.cabecera === 'portada' ? 'top-3' : 'top-2')}>
+          <Share size={18} aria-hidden />
+        </button>
+        {doc.texto && <p className="whitespace-pre-line text-[14px] leading-5">{doc.texto}</p>}
         {redes.length > 0 && (
-          <nav aria-label="Redes del estudio" className="flex flex-wrap justify-center gap-1">
-            {redes.map((r) => <a key={r.id} href={r.href} target="_blank" rel="noopener noreferrer" aria-label={r.label} title={r.label} className="grid size-11 place-items-center"><IconoRed id={r.id} /></a>)}
+          <nav aria-label="Redes del estudio" className="flex flex-wrap justify-center gap-3">
+            {redes.map((r) => <a key={r.id} href={r.href} target="_blank" rel="noopener noreferrer" aria-label={r.label} title={r.label} className="grid size-11 place-items-center rounded-full bg-white text-[#111] shadow-sm"><IconoRed id={r.id} /></a>)}
           </nav>
         )}
         <div className="flex w-full flex-col gap-3">
-          {doc.bloques.map((b) => (b.visible ? <BloqueBio key={b.id} bloque={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={{ background: d.botonTexto, color: d.botonFondo }} /> : null))}
+          {doc.bloques.map((b) => {
+            if (!b.visible) return null;
+            if (b.tipo === 'proximas') return <Proximas key={b.id} slug={s.slug} slots={vivos.slots} tarjeta={tarjeta} cta={cta} abrir={(id) => { if (!previa) abrir(id); }} />;
+            if (b.tipo === 'precios') return <Precios key={b.id} slug={s.slug} planes={vivos.planesTarifa} tarjeta={tarjeta} cta={cta} />;
+            return <BloqueBio key={b.id} bloque={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
+          })}
         </div>
-        {(d.verMarca || !datos.puedeOcultarMarca) && <p className="mt-2 text-[11px] opacity-55">Hecho con Tentare</p>}
+        <p className="mt-2 text-[11px] opacity-55">
+          {(d.verMarca || !datos.puedeOcultarMarca) && 'Hecho con Tentare · '}
+          <a href="https://www.streamlinehq.com" target="_blank" rel="noopener" className="underline">Iconos de Streamline</a>
+        </p>
       </main>
-      {reserva !== null && <ReservaBio slug={s.slug} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva} onCerrar={() => setReserva(false)} />}
+      {reserva !== null && <ReservaBio slug={s.slug} estudio={datos.nombre} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva.abierta} pedido={reserva.pedido} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
     </div>
   );
 }
@@ -115,8 +162,73 @@ function IconoRed({ id }: { id: CanalId }) {
   );
 }
 
+const fechaCorta = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ_ESTUDIO }).format(new Date(iso));
+function cuando(iso: string) {
+  if (fechaCorta(iso) === fechaCorta(new Date().toISOString())) return 'Hoy';
+  if (fechaCorta(iso) === fechaCorta(new Date(Date.now() + 86_400_000).toISOString())) return 'Mañana';
+  return new Intl.DateTimeFormat('es-ES', { timeZone: TZ_ESTUDIO, weekday: 'short', day: 'numeric' }).format(new Date(iso));
+}
+const Titular = ({ texto, children }: { texto: string; children: ReactNode }) => (
+  <span className="flex items-center justify-between gap-2 px-1"><span className="text-[15px] font-semibold">{texto}</span>{children}</span>
+);
+
+// Sin clases publicadas (o mientras cargan) el bloque no se pinta.
+function Proximas({ slug, slots, tarjeta, cta, abrir }: { slug: string; slots: ReturnType<typeof useDatosWidget>['slots']; tarjeta: CSSProperties; cta: CSSProperties; abrir: (id: string | null) => void }) {
+  const ahora = new Date().toISOString();
+  const tres = slots.filter((s) => s.inicio > ahora).sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 3);
+  if (!tres.length) return null;
+  const enlace = `/reservar/${encodeURIComponent(slug)}?tab=clases&ref=bio`;
+  return (
+    <section aria-label="Próximas clases" className="flex w-full flex-col gap-2 text-left">
+      <Titular texto="Próximas clases"><a href={enlace} data-reservar="" className="min-h-9 content-center text-[13px] underline opacity-70">Ver horario</a></Titular>
+      {tres.map((s) => {
+        const libres = s.aforoMaximo - s.ocupadas;
+        return (
+          <div key={s.id} className="flex items-center gap-3 px-4 py-3" style={tarjeta}>
+            <span className="w-12 shrink-0">
+              <span className="block text-[17px] font-semibold leading-5 tabular-nums">{horaEstudio(s.inicio)}</span>
+              <span className="block text-[11.5px] opacity-60">{cuando(s.inicio)}</span>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-semibold">{s.claseNombre}</span>
+              <span className="block text-[12px] opacity-65">{s.abreEl ? 'Aún no abierta' : libres <= 0 ? 'Completa' : libres === 1 ? 'Queda 1 plaza' : `${libres} plazas`}</span>
+            </span>
+            <button type="button" onClick={() => abrir(s.id)} className="min-h-10 shrink-0 rounded-lg px-4 text-[13px] font-semibold" style={libres > 0 && !s.abreEl ? cta : { border: '1px solid currentColor' }}>
+              {s.abreEl ? 'Ver' : libres > 0 ? 'Reservar' : 'Lista de espera'}
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function Precios({ slug, planes, tarjeta, cta }: { slug: string; planes: ReturnType<typeof useDatosWidget>['planesTarifa']; tarjeta: CSSProperties; cta: CSSProperties }) {
+  const venta = planes.filter((p) => p.activo && p.precio > 0).sort((a, b) => Number(!!b.esPrueba) - Number(!!a.esPrueba) || a.precio - b.precio).slice(0, 3);
+  if (!venta.length) return null;
+  const href = `/reservar/${encodeURIComponent(slug)}?tab=planes&ref=bio`;
+  return (
+    <section aria-label="Bonos y tarifas" className="flex w-full flex-col gap-2 text-left">
+      <Titular texto="Bonos y tarifas"><a href={href} target="_blank" rel="noopener noreferrer" className="min-h-9 content-center text-[13px] underline opacity-70">Ver todos</a></Titular>
+      {venta.map((p) => (
+        <a key={p.id} href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-16 items-center gap-3 px-4 py-2.5" style={tarjeta}>
+          <IconoBio nombre={p.esPrueba ? 'prueba' : 'bonos'} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14px] font-semibold leading-5">{p.nombre}</span>
+            {p.esPrueba && <span className="mt-0.5 inline-block rounded-full px-2 text-[11px] font-semibold" style={cta}>Para probar</span>}
+          </span>
+          <span className="shrink-0 text-[15px] font-semibold tabular-nums">
+            {p.precio.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: p.precio % 1 ? 2 : 0 })}{p.tipo === 'MENSUAL' && <span className="text-[12px] font-normal opacity-60">/mes</span>}
+          </span>
+        </a>
+      ))}
+    </section>
+  );
+}
+
 function BloqueBio({ bloque: b, datos, urls, tarjeta, cta }: { bloque: Bloque; datos: DatosBio; urls: Record<string, string>; tarjeta: CSSProperties; cta: CSSProperties }) {
   if (b.tipo === 'enlace') return <EnlaceBio enlace={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
+  if (!('url' in b) && !('fotos' in b)) return null;
   if (!('fotos' in b)) return <Reproductor url={b.url} />;
   const fotos = b.fotos.filter((f) => urls[f]);
   if (!fotos.length) return null;
@@ -132,7 +244,7 @@ function BloqueBio({ bloque: b, datos, urls, tarjeta, cta }: { bloque: Bloque; d
 function EnlaceBio({ enlace: e, datos, urls, tarjeta, cta }: { enlace: Enlace; datos: DatosBio; urls: Record<string, string>; tarjeta: CSSProperties; cta: CSSProperties }) {
   const href = hrefEnlace(e, datos.estudio);
   if (!href) return null;
-  const Icono = e.destino ? ICONOS[e.destino] : Link2;
+  const icono = e.destino ? ICONOS[e.destino] : 'enlace';
   const accion = e.vista === 'normal' ? null : e.destino === 'bonos' ? 'Comprar' : e.destino === 'reservar' ? 'Reservar' : 'Ver';
   const texto: ReactNode = (
     <span className="min-w-0 flex-1">
@@ -143,6 +255,13 @@ function EnlaceBio({ enlace: e, datos, urls, tarjeta, cta }: { enlace: Enlace; d
   const fin = accion
     ? <span className="shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold" style={cta}>{accion}</span>
     : <ChevronRight size={18} aria-hidden className="shrink-0 opacity-40" />;
+  // Reservar es lo primero que se quiere hacer: botón grande con el color de marca.
+  if (e.destino === 'reservar' && e.vista === 'normal') return (
+    <a href={href} data-reservar="" className="flex min-h-16 w-full flex-col items-center justify-center px-4 py-2" style={{ ...cta, borderRadius: tarjeta.borderRadius, boxShadow: tarjeta.boxShadow }}>
+      <span className="text-[17px] font-semibold">{e.etiqueta || 'Reservar clase'}</span>
+      <span className="text-[12.5px] opacity-80">{e.subtitulo || 'Elige día y hora'}</span>
+    </a>
+  );
   const externo = href.startsWith('https:');
   const imagen = e.imagen ? urls[e.imagen] : undefined;
   const grande = e.vista === 'foto' && imagen;
@@ -156,7 +275,7 @@ function EnlaceBio({ enlace: e, datos, urls, tarjeta, cta }: { enlace: Enlace; d
         {!grande && (e.vista === 'miniatura' && imagen
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={imagen} alt="" className="size-12 shrink-0 rounded-lg object-cover" />
-          : <Icono size={22} aria-hidden className="shrink-0 opacity-80" />)}
+          : <IconoBio nombre={icono} />)}
         {texto}{fin}
       </span>
     </a>

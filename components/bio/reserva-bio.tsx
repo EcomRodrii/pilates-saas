@@ -1,23 +1,30 @@
 'use client';
 
-// Reservar y pagar una clase suelta sin salir de Tentare Bio.
+// Reservar y pagar sin salir de Tentare Bio: una clase suelta o un bono (este pide antes el código del correo).
 //
 // No hay cobro nuevo: el intento lo crea /api/public/checkout-embebido (el servidor decide importe, plaza, edad y
 // condiciones) y la tarjeta la pide <CheckoutEmbebido>. La plaza la da el webhook tras el pago, nunca esta pantalla.
-// Lo que no sea «clase suelta sin cuenta» (bono, lista de espera, clase sin precio) sigue en la página de reservas.
+// Quien ya tiene ficha, las cuotas, la lista de espera y las clases sin precio siguen en la página de reservas.
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Input } from '@/components/student/ui/Input';
 import { PagoExpres, type CobroCreado } from '@/components/student/domain/PagoExpres';
-import { FilaQueAbre, TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
+import { BookingStatus } from '@/components/student/domain/BookingStatus';
+import { Sello } from '@/components/student/ui/Sello';
+import { Icono } from '@/components/student/ui/Icono';
+import { DatosClase, ListaClases } from '@/components/reserva/lista-clases';
 import { CasillaLegal } from '@/components/checkout-widget/casilla-legal';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
 import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
+import { portalAuthHeader } from '@/lib/api-client';
 import { postPublicoWidget } from '@/lib/reservar/api-publica';
-import { planesComprablesParaReservar } from '@/lib/reserva-planes-comprables';
+import { ConfirmarCorreoCuota } from '@/components/reserva/confirmar-correo-cuota';
+import { useSociaSession } from '@/lib/use-socia-session';
+import { planCubreTipo, planesComprablesParaReservar } from '@/lib/reserva-planes-comprables';
 import { estiloPorId, resolverApariencia, temaAppCssText } from '@/lib/student/apariencia';
 import { esClavePublicable } from '@/lib/billing/modo-stripe';
 import { intentoDePago } from '@/lib/billing/intento-de-pago';
@@ -47,9 +54,12 @@ const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: TZ_EST
 
 interface Pago { plan: PlanTarifa; clientSecret: string; total?: number; abierto: boolean; aviso?: string }
 
-export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abierta, onCerrar }: {
-  slug: string; color: string; apariencia: unknown; aparienciaAplicada: boolean; abierta: boolean; onCerrar: () => void;
+export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicada, pedido, abierta, onCerrar }: {
+  slug: string; estudio: string; color: string; apariencia: unknown; aparienciaAplicada: boolean; abierta: boolean; onCerrar: () => void;
+  /** Cada toque en la página es un pedido nuevo; `id` = la clase tocada en «Próximas clases». */
+  pedido: { id: string | null };
 }) {
+  const router = useRouter();
   const app = resolverApariencia(apariencia);
   // El formulario de pago con los colores de su app. En hexadecimal: Stripe no entiende variables CSS.
   const e = estiloPorId(app.estilo);
@@ -73,17 +83,36 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
   const [confirmando, setConfirmando] = useState(false);
   // Apple Pay o Google Pay, si este móvil lo tiene (el mismo botón que la app).
   const [cartera, setCartera] = useState<string | null>(null);
+  // Con cartera disponible se elige entre las dos; el botón de abajo es el de lo elegido.
+  const [metodo, setMetodo] = useState<'tarjeta' | 'cartera'>('tarjeta');
+  const conCartera = !!cartera && metodo === 'cartera';
+  // Un bono sin cuenta pide antes el código del correo: lo decide el servidor (`confirma-correo`).
+  const { enviarEnlace } = useSociaSession(slug);
+  const [porConfirmar, setPorConfirmar] = useState(false);
+  const [confirmado, setConfirmado] = useState(false);
+  const [elegidoId, setElegidoId] = useState<string | null>(null);
   // El cobro anterior de esta pantalla: el servidor lo cancela antes de abrir otro, o dice que ya está pagado.
   const anterior = useRef<string | null>(null);
 
   const ahora = new Date().toISOString();
-  const proximas = slots.filter((s) => s.inicio > ahora).sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 20);
-  const plan = slot ? planesComprablesParaReservar(slot.tipoClaseId, planesTarifa, slot.inicio).find((p) => p.tipo === 'PUNTUAL') : undefined;
+  const proximas = slots.filter((s) => s.inicio > ahora).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  // Bonos delante de la clase suelta; la suelta sigue marcada de entrada (la compra mínima).
+  const opciones = slot ? planesComprablesParaReservar(slot.tipoClaseId, planesTarifa, slot.inicio) : [];
+  const plan = opciones.find((p) => p.id === elegidoId) ?? opciones.find((p) => p.tipo === 'PUNTUAL') ?? opciones[0];
+  const enOrden = [...opciones.filter((p) => p.tipo === 'BONO'), ...opciones.filter((p) => p.tipo !== 'BONO')];
+  // Las cuotas no se venden aquí: se contratan en la página de reservas, que es quien sabe hacerlo.
+  const hayCuotas = !!slot && planesTarifa.some((p) => p.activo && p.tipo === 'MENSUAL' && p.precio > 0 && planCubreTipo(p, slot.tipoClaseId));
   // Con sesión no: puede tener bono o cuota, y eso solo lo sabe la página de reservas.
-  const enPagina = !sesionCargando && !autenticado && !!plan && !!CLAVE && !!stripeAccountId && !!slot && slot.ocupadas < slot.aforoMaximo && !slot.abreEl;
+  const enPagina = (confirmado || (!sesionCargando && !autenticado)) && !!plan && !!CLAVE && !!stripeAccountId && !!slot && slot.ocupadas < slot.aforoMaximo && !slot.abreEl;
   const enReservas = `/reservar/${slug}?${slot ? `sesion=${encodeURIComponent(slot.id)}&directo=1&` : ''}ref=bio`;
 
-  const elegir = (s: ReservaSlot | null) => { setSlot(s); setPago(null); setFallo(null); };
+  const elegir = (s: ReservaSlot | null) => { setSlot(s); setPago(null); setFallo(null); setPorConfirmar(false); setElegidoId(null); };
+  // Abre la clase tocada. Con un pago abierto o hecho no se cambia nada.
+  const [atendido, setAtendido] = useState<object | null>(null);
+  if (pedido !== atendido && (!pedido.id || slots.length > 0)) {
+    setAtendido(pedido);
+    if (pedido.id && !pago?.abierto && !hecho) elegir(slots.find((s) => s.id === pedido.id) ?? null);
+  }
   const horas = (slot && tiposClase.find((t) => t.id === slot.tipoClaseId)?.ventanaCancelacionHoras) ?? cancelacionVentanaHoras;
 
   // La plaza la crea el webhook: se pregunta hasta que el servidor dice qué ha pasado.
@@ -107,9 +136,9 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
   }, [pi, studioId, correo]);
 
   // El mismo cuerpo para empezar y para reintentar: el servidor mira plaza y cobro anterior cada vez.
-  const pedirCobro = (p: PlanTarifa, abandona: boolean) => postPublicoWidget(`/api/public/checkout-embebido`, {
+  const pedirCobro = (p: PlanTarifa, abandona: boolean, correoSocia = datos.email.trim()) => postPublicoWidget(`/api/public/checkout-embebido`, {
     studioId, planId: p.id, sesionId: slot!.id,
-    socioNombre: datos.nombre.trim(), socioEmail: datos.email.trim(), socioTelefono: datos.telefono.trim() || null,
+    socioNombre: datos.nombre.trim(), socioEmail: correoSocia, socioTelefono: datos.telefono.trim() || null,
     aceptaCondiciones: true, mayorDeEdad: pideEdad ? mayor : undefined,
     pagoAnterior: anterior.current, ...(abandona && anterior.current ? { abandonaPagoAnterior: true } : {}),
     intentoDePago: intentoDePago(), origenLead: 'bio',
@@ -128,19 +157,34 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
     return { ok: false, error: 'El pago anterior ya no se podía usar y no se te ha cobrado. Revisa el total y vuelve a poner la tarjeta.' };
   }
 
-  // Tras pagar, la hoja vuelve a empezar: para reservar otra clase no hace falta recargar.
-  const volver = () => { onCerrar(); elegir(null); setHecho(null); setEstado('en_proceso'); anterior.current = null; };
+  // Con el correo confirmado: quien ya tiene ficha puede tener bono o cuota, y eso lo sabe la página de reservas.
+  // Aquí solo paga quien el estudio todavía no conoce (404). Sin poder comprobarlo, no se cobra.
+  async function trasConfirmar(c: string) {
+    const ficha = await portalAuthHeader()
+      .then((auth) => fetch('/api/public/session', { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ slug }) }))
+      .then((x) => x.status).catch(() => 0);
+    if (ficha === 200) return router.push(enReservas);
+    setPorConfirmar(false);
+    if (ficha !== 404) return setFallo('No hemos podido comprobar tu cuenta. No te hemos cobrado nada. Vuelve a intentarlo.');
+    setConfirmado(true);
+    setDatos((d) => ({ ...d, email: c }));
+    void continuar(undefined, c);
+  }
 
-  async function continuar(e: FormEvent) {
-    e.preventDefault();
+  // Tras pagar, la hoja vuelve a empezar: para reservar otra clase no hace falta recargar.
+  const volver = () => { onCerrar(); elegir(null); setHecho(null); setEstado('en_proceso'); anterior.current = null; setConfirmado(false); };
+
+  async function continuar(e?: FormEvent, correoSocia?: string) {
+    e?.preventDefault();
     if (!slot || !plan || !studioId) return;
     if (!acepta) return setFallo('Marca que aceptas las condiciones y la política de privacidad.');
     setFallo(null);
     setCreando(true);
-    const r = await pedirCobro(plan, true);
+    const r = await pedirCobro(plan, true, correoSocia);
     setCreando(false);
     if (!r.ok) {
       if (r.codigo === 'EDAD_NO_DECLARADA') setPideEdad(true);
+      if (r.codigo === 'confirma-correo') return setPorConfirmar(true);
       return setFallo(r.error || 'No se ha podido iniciar el pago.');
     }
     const d = r.datos as { clientSecret?: string; total?: number } | null;
@@ -162,6 +206,7 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
     const r = await pedirCobro(plan!, true);
     if (!r.ok) {
       if (r.codigo === 'EDAD_NO_DECLARADA') setPideEdad(true);
+      if (r.codigo === 'confirma-correo') setPorConfirmar(true);
       return { ok: false, mensaje: r.error || 'No se ha podido iniciar el pago.' };
     }
     const d = r.datos as { clientSecret?: string; total?: number } | null;
@@ -173,14 +218,9 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
 
   // Mientras Stripe confirma, cerrar dejaría a la persona sin saber si le han cobrado.
   const cerrar = () => { if (confirmando) return; if (hecho) volver(); else onCerrar(); };
-  const dias = [...new Set(proximas.map((s) => dia(s.inicio)))];
-  const clase: ClaseDeLaReserva | null = slot && {
-    id: slot.id, nombre: slot.claseNombre, fecha: slot.inicio.slice(0, 10), hora: horaEstudio(slot.inicio),
-    duracionMin: Math.round((Date.parse(slot.fin) - Date.parse(slot.inicio)) / 60000), instructora: slot.instructorNombre,
-  };
-  const pie = !hecho && slot && enPagina && !pago?.abierto ? (
+  const pie = !hecho && slot && enPagina && !pago?.abierto && !porConfirmar ? (
     <div className="reserva__pie">
-      <div onClick={listo ? undefined : pedirLoQueFalta} style={cartera ? undefined : { position: 'absolute', left: 0, right: 0, visibility: 'hidden' }}>
+      <div onClick={listo ? undefined : pedirLoQueFalta} style={conCartera ? undefined : { position: 'absolute', left: 0, right: 0, visibility: 'hidden' }}>
         <PagoExpres
           key={`${plan!.id}:${slot.id}`}
           publishableKey={CLAVE} stripeAccountId={stripeAccountId!} importe={plan!.precio}
@@ -192,10 +232,7 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
           onFallo={(m) => setFallo(m || null)}
         />
       </div>
-      <div className="reserva__pie-fila">
-        <span className="reserva__precio t-num">{eurosCortos(plan!.precio)}</span>
-        <span className="reserva__pagar"><Button type="submit" form="reserva-bio" loading={creando}>{cartera ? 'Con tarjeta' : 'Continuar'}</Button></span>
-      </div>
+      {!conCartera && <Button full type="submit" form="reserva-bio" loading={creando}>Reservar por {eurosCortos(plan!.precio)}</Button>}
     </div>
   ) : undefined;
 
@@ -209,41 +246,42 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
       {marco && (
         <Sheet open={abierta} onClose={cerrar} label="Reservar clase" completa={{ titulo: 'Reserva', pie, sinCerrar: confirmando }}>
           <div className="reserva">
-            {hecho ? (
+            {hecho && estado === 'confirmada' ? (
+              // La misma celebración que la app: sello, anillo y confeti. Solo cuando el servidor dice «confirmada».
+              <BookingStatus state="confirmed" titulo={FINAL.confirmada[0]} mensaje={FINAL.confirmada[1]} contexto="fila"
+                onClose={volver} onVerReservas={() => router.push(`/reservar/${slug}?ref=bio`)} />
+            ) : hecho ? (
               <section role="status" className="reserva__caja" style={{ textAlign: 'center' }}>
+                <Sello tono={estado === 'en_proceso' || estado === 'lista_espera' || estado === 'pendiente_aprobacion' ? 'warn' : 'error'} />
                 <h3>{estado === 'en_proceso' && hecho.enProceso ? 'Pago en proceso' : FINAL[estado][0]}</h3>
                 <p>{FINAL[estado][1]}</p>
                 <p className="t-meta">Para ver o cancelar tu reserva, entra en <a href={`/reservar/${slug}?ref=bio`} style={{ textDecoration: 'underline' }}>la página de reservas</a> con tu correo.</p>
                 <Button full onClick={volver}>Volver</Button>
               </section>
-            ) : !slot || !clase ? (
+            ) : !slot ? (
               cargando ? <p role="status" className="t-meta">Cargando las clases…</p>
               : error || !proximas.length ? (
                 <section className="reserva__caja">
                   <p>{error ?? 'No hay clases publicadas ahora mismo.'}</p>
                   <a href={enReservas} className="btn btn--secondary btn--full">Ver la página de reservas</a>
                 </section>
-              ) : dias.map((d) => (
-                <section key={d} className="reserva__caja" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <h3>{d.charAt(0).toUpperCase() + d.slice(1)}</h3>
-                  {proximas.filter((s) => dia(s.inicio) === d).map((s) => (
-                    <FilaQueAbre key={s.id} icono="calendario" onClick={() => elegir(s)}>
-                      <strong className="t-num">{horaEstudio(s.inicio)}</strong> {s.claseNombre}
-                      {s.abreEl ? ' · Aún no abierta' : s.ocupadas >= s.aforoMaximo ? ' · Completa' : ''}
-                    </FilaQueAbre>
-                  ))}
-                </section>
-              ))
+              ) : <ListaClases slots={proximas} t={T} onElegir={elegir} />
             ) : (
               <>
                 {/* Con el pago abierto, la clase ya la enseña el propio formulario. */}
                 {!pago?.abierto && (
                   <>
                     <button type="button" onClick={() => elegir(null)} className="t-meta" style={{ alignSelf: 'flex-start', minHeight: 44, textDecoration: 'underline' }}>Otra clase</button>
-                    <TarjetaClase clase={clase} />
+                    <section className="lista-clases__cabeza"><DatosClase slot={slot} lugar={estudio} conFecha /></section>
                   </>
                 )}
-                {!enPagina ? (
+                {porConfirmar ? (
+                  <section className="reserva__caja">
+                    <ConfirmarCorreoCuota planNombre={plan?.nombre} correoInicial={datos.email} radio="var(--r-control)"
+                      enviar={(c, captcha) => enviarEnlace(c, slot.id, captcha)}
+                      onConfirmado={(c) => void trasConfirmar(c)} />
+                  </section>
+                ) : !enPagina ? (
                   <section className="reserva__caja">
                     <p>Esta clase se reserva en la página de reservas del estudio.</p>
                     <a href={enReservas} className="btn btn--primary btn--full">Continuar</a>
@@ -255,12 +293,44 @@ export function ReservaBio({ slug, color, apariencia, aparienciaAplicada, abiert
                       <section className="reserva__caja" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                         <h3>Tus datos</h3>
                         <Input label="Nombre y apellidos" required autoComplete="name" value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} />
-                        <Input label="Correo" required type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} />
+                        <Input label="Correo" required readOnly={confirmado} type="email" autoComplete="email" value={datos.email} onChange={(e) => setDatos({ ...datos, email: e.target.value })} />
                         <Input label="Teléfono (opcional)" type="tel" autoComplete="tel" value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} />
                         {pideEdad && (
                           <label className="t-meta" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={mayor} onChange={(e) => setMayor(e.target.checked)} />Tengo 18 años o más</label>
                         )}
                       </section>
+                      {(opciones.length > 1 || hayCuotas) && (
+                        <section className="reserva__caja">
+                          <h3>Cómo reservas</h3>
+                          <div className="metodos">
+                            {enOrden.map((p) => (
+                              <button key={p.id} type="button" aria-pressed={p.id === plan!.id} onClick={() => { setElegidoId(p.id); setFallo(null); }}>
+                                <span className="metodos__plan">{p.nombre}
+                                  {p.tipo === 'BONO' && !!p.sesiones && p.sesiones > 1 && <small>{p.sesiones} clases · {eurosCortos(Math.round((p.precio / p.sesiones) * 100) / 100)} por clase</small>}
+                                </span>
+                                <b className="t-num">{eurosCortos(p.precio)}</b>
+                              </button>
+                            ))}
+                          </div>
+                          {hayCuotas && <a className="t-meta" href={`/reservar/${slug}?tab=planes&ref=bio`}>Ver cuotas mensuales</a>}
+                        </section>
+                      )}
+                      {CLAVE && (
+                        <section className="reserva__caja">
+                          <h3>Método de pago</h3>
+                          <div className="metodos">
+                            <button type="button" aria-pressed={!conCartera} onClick={() => setMetodo('tarjeta')}>
+                              <Icono nombre="tarjeta" tamano={22} aria-hidden />Tarjeta
+                              <span aria-hidden className="metodos__marcas">
+                                <span style={{ background: '#1a4f9c' }}>VISA</span>
+                                <span style={{ background: '#222' }}><svg width="22" height="14" viewBox="0 0 22 14"><circle cx="8" cy="7" r="6" fill="#eb001b" /><circle cx="14" cy="7" r="6" fill="#f79e1b" fillOpacity=".9" /></svg></span>
+                                <span style={{ background: '#1f8ecd' }}>AMEX</span>
+                              </span>
+                            </button>
+                            {cartera && <button type="button" aria-pressed={conCartera} onClick={() => setMetodo('cartera')}><Icono nombre="bono" tamano={22} aria-hidden />{cartera}</button>}
+                          </div>
+                        </section>
+                      )}
                       {horas > 0 && <p className="t-meta">Cancelación gratuita hasta {horas} h antes de la clase.</p>}
                       <CasillaLegal t={T} textos={{ politicaPrivacidad, terminosServicio }} acepta={acepta} onCambio={setAcepta} />
                       {fallo && <p role="alert" className="note note--warn" ref={(n) => n?.scrollIntoView({ block: 'nearest' })}>{fallo}</p>}
