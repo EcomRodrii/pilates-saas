@@ -137,7 +137,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                         : `Terminó: reservaba ${hastaElDia(p.vigenciaHasta)}. Ya no se le reserva; cambia sus fechas para retomarla.`}
                     </p>
                   )}
-                  {cobertura && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
+                  {cobertura && !(hoy && p.vigenciaHasta && p.vigenciaHasta < hoy) && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
                   {pausa !== 'sin_pausa' && (
                     <p className="text-[11px] font-semibold text-foreground mt-1 flex items-center gap-1">
                       <Pause size={11} className="shrink-0 text-muted-foreground" aria-hidden />

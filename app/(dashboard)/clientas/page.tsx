@@ -2950,7 +2950,7 @@ export default function Socios() {
                             <Link href={`/clientas/${s.id}`} onClick={(e) => { e.stopPropagation(); abrirClienta(s.id, e); }} className="truncate hover:underline underline-offset-2">
                               {s.nombre} {s.apellidos}
                             </Link>
-                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} hasta={finesFijas.get(s.id)} />}
                             {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
                               <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
                             )}
@@ -3051,7 +3051,7 @@ export default function Socios() {
                       <span className="mt-1 flex flex-wrap gap-1">
                         {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
                         {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
-                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} hasta={finesFijas.get(s.id)} />}
                             {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
                               <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
                             )}

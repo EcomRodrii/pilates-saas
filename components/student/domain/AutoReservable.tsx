@@ -1,5 +1,6 @@
 'use client';
 
+import { vigenciaHastaDeDuracion } from '@/lib/clases-fijas-reglas';
 import { avisoFinPlazaFija } from '@/lib/student/plaza-fija';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -122,7 +123,8 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   }
 
   const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
-  const cuerpo = e.visual === 'encendido' ? (e.plaza?.hasta ? `${T.autoTiene} ${avisoFinPlazaFija(e.plaza.hasta, 'alumna')}` : T.autoTiene) : e.visual === 'pendiente' ? T.autoPedida : T.autoPuede(dia, hora);
+  const fin = e.plaza?.hasta ?? e.finPedido;
+  const cuerpo = e.visual === 'encendido' ? (fin ? `${T.autoTiene} ${avisoFinPlazaFija(fin, 'alumna')}` : T.autoTiene) : e.visual === 'pendiente' ? T.autoPedida : T.autoPuede(dia, hora);
 
   function cambio(siguiente: EstadoAutoReservable) {
     setLocal(siguiente);
@@ -144,7 +146,8 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     setHoja(false);
     // Aprobación automática: el servidor ya la ha dado (`resuelta`) y lo que se dice es SU texto. Una petición con id que no viene
     // `resuelta` sigue pendiente, aunque el estudio sea automático (algo no pasó sus reglas).
-    const siguiente = trasPedirla(e, { solicitudId: r.solicitudId, resuelta: r.resuelta === true });
+    const siguiente = trasPedirla(e, { solicitudId: r.solicitudId, resuelta: r.resuelta === true },
+      meses === null ? null : vigenciaHastaDeDuracion(hoyEnEstudio(), meses));
     toast(siguiente.visual === 'encendido' ? (r.mensaje || T.dada) : T.pedida);
     cambio(siguiente);
   }

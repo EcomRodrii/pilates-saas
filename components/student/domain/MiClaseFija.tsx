@@ -341,7 +341,7 @@ export function MiClaseFija({ plazas, calendario, onCambio }: {
         {noVoy && avisoNoVoy && (
           <div data-testid="no-puedo-aviso" style={{ background: 'var(--accent-soft)', borderRadius: 'var(--radius-sm)', padding: '11px 14px', marginTop: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--accent-soft-foreground)' }}>
-              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana, calendario.conBolsa)}
+              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana, calendario.conBolsa, !!noVoy.plaza.vigenciaHasta)}
             </p>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--accent-soft-foreground)' }}>
               {avisoNoVoy.devolveriaCredito ? TEXTOS_PLAZA_FIJA.noPuedoATiempo : TEXTOS_PLAZA_FIJA.noPuedoTarde(avisoNoVoy.horasVentana)}
