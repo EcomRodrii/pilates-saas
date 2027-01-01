@@ -101,9 +101,9 @@ async function procesarEstudio(admin: AdminClient, studioId: string, periodo: Re
   const { data: studio, error } = await admin.from('studios').select('nombre, email, owner_auth_user_id').eq('id', studioId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!studio) return { skipped: 'estudio no encontrado' };
-  const email = studio.owner_auth_user_id
-    ? await emailDeLaPropietaria(admin, studio.owner_auth_user_id as string, studio.email as string | null)
-    : (studio.email as string | null) ?? null;
+  // Sin cuenta propietaria no hay a quién preguntar si lo quiere: no se envía.
+  if (!studio.owner_auth_user_id) return { skipped: 'sin cuenta propietaria' };
+  const email = await emailDeLaPropietaria(admin, studio.owner_auth_user_id as string, studio.email as string | null);
   if (!email) return { skipped: 'sin email de contacto' };
 
   const informe = await informeEstudio(admin, studioId, periodo.desde, periodo.hasta);
@@ -118,9 +118,11 @@ async function procesarEstudio(admin: AdminClient, studioId: string, periodo: Re
     to: email, estudioNombre: (studio.nombre as string | null) ?? 'tu estudio',
     periodoTexto: periodo.texto, clases: informe.clases, ingresos: informe.ingresos, ocupacion: informe.ocupacion, dias: informe.dias,
   });
-  // Sin poder leer la cuenta no salió nada: se suelta el mes para poder repetirlo.
+  // Sin poder leer la cuenta no salió nada. El cron es mensual y no repite solo: se suelta el mes (se puede
+  // relanzar a mano) y cuenta como fallo, para que llegue a Sentry en vez de perderse callado.
   if (envio.vetado === 'sin_saber') {
     await admin.from('resumen_mensual_envios').delete().eq('studio_id', studioId).eq('mes', periodo.desde);
+    return { ok: false, error: 'no se pudo leer la cuenta propietaria' };
   }
   return envio;
 }

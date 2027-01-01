@@ -3,7 +3,8 @@
 //   · informe mensual                         lib/emails/resumen-semanal-server.ts
 //   · recuperación de estudios atascados      lib/emails/recuperacion-server.ts
 //   · alta sin terminar, «primera clase», empuje y «ya puedes recibir reservas»   lib/emails/embudo-alta-server.ts
-//   · «sin clases programadas» y «sin primera reserva» (correo y push del motor)  lib/notifications/channels.ts
+//   · «sin clases programadas», «sin primera reserva», consejo del día y resumen de apertura (motor: correo y push)
+//                                              lib/notifications/channels.ts
 //   · prospección comercial por SMTP          lib/marketing/prospeccion-smtp.ts
 // Todo lo demás (reservas, cobros, facturas, seguridad, acceso, equipo, pausa, cierre, límites del plan) NO lee
 // la marca: lo fija el test de al lado. Un envío nuevo no esencial tiene que pasar por aquí. Los «broadcasts»
@@ -44,11 +45,21 @@ export async function permisoComercialPorCorreo(admin: SupabaseClient, correo: s
     const leads = await admin.from('plataforma_lead').select('baja_en').eq('email', buscado);
     if (leads.error) return 'sin_saber';
     if ((leads.data ?? []).some(l => l.baja_en)) return 'baja';
+    const marcadas: string[] = [];
     for (let page = 1; page <= 100; page++) {
       const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
       if (error || !data) return 'sin_saber';
-      if (data.users.some(u => u.email?.toLowerCase() === buscado && pideSoloEsenciales(u))) return 'baja';
-      if (data.users.length < 1000) return 'si';
+      for (const u of data.users.filter(pideSoloEsenciales)) {
+        if (u.email?.toLowerCase() === buscado) return 'baja';
+        marcadas.push(u.id);
+      }
+      if (data.users.length < 1000) {
+        if (marcadas.length === 0) return 'si';
+        // La dirección pública de un estudio suyo puede no ser la de acceso.
+        const suyos = await admin.from('studios').select('email').in('owner_auth_user_id', marcadas);
+        if (suyos.error) return 'sin_saber';
+        return (suyos.data ?? []).some(s => (s.email as string | null)?.trim().toLowerCase() === buscado) ? 'baja' : 'si';
+      }
     }
     return 'sin_saber';
   } catch {

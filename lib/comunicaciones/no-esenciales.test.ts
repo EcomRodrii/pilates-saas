@@ -125,7 +125,7 @@ const propietaria = (c: Cuenta | { id: string; email: string }) => ({ role: 'PRO
 
 test('motor, correo: los dos empujones de arranque se vetan; lo esencial sale aunque haya baja', async () => {
   const { db, consultas } = admin();
-  for (const tipo of [EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA]) {
+  for (const tipo of [EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA, EVENTOS.DECISION_MENSAJE_DIA, EVENTOS.OPENING_BRIEF]) {
     for (const c of [pide, { id: 'u-no-existe', email: pide.email }]) {
       const r = await CANALES.EMAIL!.enviar({ admin: db, notificacion: aviso(tipo), destinatario: propietaria(c) });
       assert.equal(r.status, 'SKIPPED');
@@ -143,14 +143,18 @@ test('motor, correo: los dos empujones de arranque se vetan; lo esencial sale au
 
 test('motor, push: el empujón no llega al móvil de quien pidió solo lo esencial', async () => {
   const { db } = admin({ push_subscription: [{ id: 's1', endpoint: 'https://push.invalid/1', p256dh: 'x', auth: 'y' }] });
-  const r = await CANALES.PUSH!.enviar({ admin: db, notificacion: aviso(EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA), destinatario: propietaria(pide) });
-  assert.deepEqual(r, { status: 'SKIPPED', error: 'no esencial: baja' });
+  for (const tipo of [EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA, EVENTOS.DECISION_MENSAJE_DIA, EVENTOS.OPENING_BRIEF]) {
+    const r = await CANALES.PUSH!.enviar({ admin: db, notificacion: aviso(tipo), destinatario: propietaria(pide) });
+    assert.deepEqual(r, { status: 'SKIPPED', error: 'no esencial: baja' }, tipo);
+  }
 });
 
 test('prospección comercial: ni cuenta con baja, ni interesado dado de baja, ni sin poder comprobarlo', async () => {
   const envia = (to: string, db: SupabaseClient) => enviarProspeccion({ to, asunto: 'a', cuerpo: 'b' }, d => permisoComercialPorCorreo(db, d));
   assert.equal((await envia(pide.email.toUpperCase(), admin().db)).ok, false);
   assert.equal((await envia(otra.email, admin({ plataforma_lead: [{ baja_en: '2027-01-01' }] }).db)).ok, false);
+  // La dirección pública de su estudio, distinta de la de acceso.
+  assert.equal((await envia('hola@estudio-ficticio.es', admin({ studios: [{ email: 'Hola@estudio-ficticio.es' }] }).db)).ok, false);
   const roto = { from: () => { throw new Error('caída'); } } as unknown as SupabaseClient;
   assert.equal((await envia(otra.email, roto)).ok, false);
   assert.deepEqual(enviados, []);

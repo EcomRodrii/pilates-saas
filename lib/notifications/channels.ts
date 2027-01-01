@@ -36,9 +36,13 @@ export interface Canal {
   }): Promise<ResultadoCanal>;
 }
 
-// Empujones de arranque: no son necesarios para el servicio, así que quien pidió solo lo esencial no los recibe
-// ni por correo ni en el móvil (dentro del panel sí se ven). Se pregunta justo antes de enviar, reintentos incluidos.
-const NO_ESENCIALES: ReadonlySet<string> = new Set([EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA]);
+// Empujones de arranque, el consejo del día y el resumen de la mañana de una apertura: no son necesarios para el
+// servicio, así que quien pidió solo lo esencial no los recibe ni por correo ni en el móvil (en el panel sí se ven).
+// Se pregunta justo antes de enviar, reintentos incluidos. Las ALERTAS (apertura, clases fijas) sí son esenciales.
+const NO_ESENCIALES: ReadonlySet<string> = new Set([
+  EVENTOS.EMBUDO_SIN_CLASES_PROGRAMADAS, EVENTOS.EMBUDO_SIN_PRIMERA_RESERVA,
+  EVENTOS.DECISION_MENSAJE_DIA, EVENTOS.OPENING_BRIEF,
+]);
 
 async function vetoNoEsencial(admin: SupabaseClient, n: NotificationRow, userId: string | null): Promise<ResultadoCanal | null> {
   if (!NO_ESENCIALES.has(n.eventType)) return null;
