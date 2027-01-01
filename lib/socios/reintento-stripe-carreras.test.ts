@@ -1,11 +1,11 @@
-// Guardado condicional, pasadas a la vez, revalidación y ruta apagada. Todo sintético: la base es un doble que
+// Guardado condicional, pasadas a la vez, revalidación y la puerta de la ruta. Todo sintético: la base es un doble que
 // compara la versión de la fila del filtro (no es PostgREST).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server';
 import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { reintentarSupresionStripe, type DepsReintento } from './reintento-stripe.ts';
+import { puertaReintento, reintentarSupresionStripe, type DepsReintento } from './reintento-stripe.ts';
 import { depsReintento } from './reintento-stripe-deps.ts';
 import type { TerceroPendiente } from './terceros-supresion.ts';
 import { POST } from '../../app/api/interno/supresiones/reintentar/route.ts';
@@ -103,18 +103,29 @@ test('la ficha, la cuenta o la fila cambian antes de borrar: no se borra', async
   }
 });
 
-test('apagada, la ruta contesta 404 a cualquier petición y no toca nada', async () => {
+test('la puerta: solo el ensayo está abierto, y pedir que borre se rechaza en vez de degradarse', () => {
+  assert.equal(puertaReintento(false), 'ensayo');
+  assert.equal(puertaReintento(true), 'borrado_apagado');
+  assert.equal(puertaReintento(false, false, false), 'apagada');
+  assert.equal(puertaReintento(true, false, false), 'apagada');
+  assert.equal(puertaReintento(true, true, true), 'borrado');
+});
+
+test('en la ruta, borrar da 403 sin salir a la red, y el ensayo exige permiso interno antes de tocar nada', async () => {
   const original = globalThis.fetch;
   let salidas = 0;
   globalThis.fetch = (async () => { salidas++; throw new Error('sin red'); }) as typeof fetch;
+  const pedir = (cabeceras: Record<string, string>, cuerpo: Record<string, unknown>) =>
+    POST(new NextRequest('http://localhost/api/interno/supresiones/reintentar', {
+      method: 'POST', headers: cabeceras, body: JSON.stringify({ supresionId: '00000000-0000-0000-0000-000000000000', ...cuerpo }),
+    }));
   try {
-    for (const cabeceras of [{}, { authorization: 'Bearer cualquiera' }]) {
-      const r = await POST(new NextRequest('http://localhost/api/interno/supresiones/reintentar', {
-        method: 'POST', headers: cabeceras as Record<string, string>,
-        body: JSON.stringify({ supresionId: '00000000-0000-0000-0000-000000000000', ejecutar: true }),
-      }));
-      assert.equal(r.status, 404);
+    for (const cabeceras of [{}, { authorization: 'Bearer cualquiera' }] as Record<string, string>[]) {
+      assert.equal((await pedir(cabeceras, { ejecutar: true })).status, 403);
     }
+    assert.equal(salidas, 0);
+    const sinSesion = await pedir({}, {});
+    assert.ok([401, 403, 503].includes(sinSesion.status), String(sinSesion.status));
     assert.equal(salidas, 0);
   } finally {
     globalThis.fetch = original;

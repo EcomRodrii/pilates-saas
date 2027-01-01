@@ -5,8 +5,20 @@ import {
   MOTIVO_COMPRA_SIN_PAGO, MOTIVO_EN_OTRA_FICHA, MOTIVO_NO_CONSTA_SUYO, stripeYaNoExiste, type TerceroPendiente,
 } from './terceros-supresion.ts';
 
-/** APAGADO: se enciende en código, con autorización, para pasar los casos de uno en uno. */
+/** BORRADO APAGADO: se enciende en código, con autorización, para pasar los casos de uno en uno. */
 export const REINTENTO_SUPRESION_ACTIVO = false;
+
+/** Ensayo: mira en Stripe y dice qué haría. No borra en Stripe ni cambia la supresión; queda anotado en la auditoría. */
+export const REINTENTO_SUPRESION_ENSAYO = true;
+
+/** Qué admite la ruta para una petición. Con el borrado apagado, `ejecutar` se rechaza: no se degrada a ensayo. */
+export function puertaReintento(
+  ejecutar: boolean, activo: boolean = REINTENTO_SUPRESION_ACTIVO, ensayo: boolean = REINTENTO_SUPRESION_ENSAYO,
+): 'ensayo' | 'borrado' | 'apagada' | 'borrado_apagado' {
+  if (!activo && !ensayo) return 'apagada';
+  if (!ejecutar) return 'ensayo';
+  return activo ? 'borrado' : 'borrado_apagado';
+}
 
 export type ResultadoReintento =
   | 'borrado' | 'borraria' | 'ya_borrado'
