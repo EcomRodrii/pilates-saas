@@ -8,6 +8,7 @@
 
 import { aCentimos, importeAdeudado, importeEnCurso, importeIngresado, mesAnterior } from '../billing/situacion-recibo.ts';
 import { agruparDeudas, estadoVisible, TEXTO_ESTADO, type EstadoVisible, type ReciboDeDeuda } from '../cobros/deudas.ts';
+import { fechaDelCiclo } from '../billing/fecha-del-ciclo.ts';
 import { altasDelMes, ingresosAlDia, ingresosPorDia, ingresosPorMes } from '../inicio/cifras.ts';
 
 /** Un recibo, con lo justo para contarlo y nombrarlo. */
@@ -145,7 +146,7 @@ export function construirCobros(
     teDeben: totalDeudas(grupos),
     deudas: grupos.map((g) => ({
       clave: g.clave, socioId: g.tipo === 'CLIENTA' ? g.socioId : null, nombre: de(g), total: g.total, desde: g.desde, estado: g.peor,
-      recibos: g.recibos.map((r) => deCobros(r, r.fechaVencimiento, importeAdeudado(r))),
+      recibos: g.recibos.map((r) => deCobros(r, fechaDelCiclo(r) ?? r.fechaVencimiento, importeAdeudado(r))),
     })),
     enElBanco: aCentimos(recibos.reduce((t, r) => t + importeEnCurso(r), 0)),
     ultimos: recibos

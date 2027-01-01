@@ -9,6 +9,7 @@ import { recibosCobradosEnTramo, recibosSinCobrar } from '@/lib/cobros/recibos-s
 import { dineroDelTramo, type ReciboDeInforme } from '@/lib/informes/dinero';
 import { ORDEN_MOTIVOS, TEXTO_MOTIVO, tipoDePlanPorSuscripcion } from '@/lib/informes/motivo-cobro';
 import { importeAdeudado, importeEnCurso, resumirRecibos, situacionRecibo } from '@/lib/billing/situacion-recibo';
+import { fechaDelCiclo } from '@/lib/billing/fecha-del-ciclo';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { todasLasFilas, type Pagina } from '@/lib/clientas/estado-servidor';
 import type { TipoPlan } from '@/lib/types';
@@ -102,7 +103,7 @@ export async function pagosPendientes(input: EntradaPendientes, ctx: ContextoHer
       ref: x.socioId ? ctx.refs.socia(x.socioId) : null,
       importe: euros(importeAdeudado(x) || importeEnCurso(x)),
       situacion: s,
-      vence: x.fechaVencimiento ? diaLargo(x.fechaVencimiento.slice(0, 10)) : 'sin fecha',
+      vence: x.fechaVencimiento ? diaLargo(fechaDelCiclo(x)!) : 'sin fecha',
     };
   });
   const pendiente = r.porCobrar + r.impagado;
