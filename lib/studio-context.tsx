@@ -1,5 +1,6 @@
 'use client';
 
+import { faltaDomicilioReceptor, MENSAJE_FALTA_DOMICILIO } from '@/lib/facturas/receptor';
 import { anadirSiFalta } from '@/lib/equipo';
 import { estadoDeRespuesta, RESERVA_SIN_COMPROBAR } from '@/lib/reservar/api-publica';
 import { idReciboDeAlta, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
@@ -1863,6 +1864,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         fechaOperacion: s.fechaOperacion !== undefined ? s.fechaOperacion : f.fechaOperacion,
         receptorNombre: s.receptorNombre ?? f.receptorNombre,
         receptorNIF: s.receptorNIF !== undefined ? s.receptorNIF : f.receptorNIF,
+        receptorDomicilio: s.receptorDomicilio !== undefined ? s.receptorDomicilio : f.receptorDomicilio,
         baseImponible: s.baseImponible ?? f.baseImponible,
         cuotaIVA: s.cuotaIVA ?? f.cuotaIVA,
         total: s.total ?? f.total,
@@ -1873,6 +1875,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // quitarla del estado local o el usuario la ve en pantalla hasta el
       // próximo refresco desde el servidor, sin saber que nunca se guardó.
       setFacturas(prev => prev.filter(f => f.id !== fac.id));
+      // El servidor ya la ha dejado pendiente: que la ficha la cuente sin recargar.
+      if (r.error === MENSAJE_FALTA_DOMICILIO) {
+        setRecibos(prev => prev.map(x => (x.id === fac.reciboId ? { ...x, facturaPendienteSellar: true } : x)));
+      }
       setDbError({ msg: r.error ?? 'No se ha podido generar la factura', key: Date.now() });
       return { ok: false, error: r.error ?? 'No se ha podido generar la factura' };
     }
@@ -4905,7 +4911,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const motivoRenovacion = motivoDeRenovacion(d);
     if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
     if (!d.selladoOk) {
-      return { ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
+      return { ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', error: faltaDomicilioReceptor(socios.find(s => s.id === fields.socioId)) ? MENSAJE_FALTA_DOMICILIO : 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
     return { ok: true };
   }
@@ -5059,7 +5065,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // (el servidor la dejó pendiente y la reintenta). Nunca «no pasó nada».
         : {
             ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
-            error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
+            error: faltaDomicilioDe(reciboId) ? MENSAJE_FALTA_DOMICILIO : 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }
     if (d && esCobroConfirmado(d)) return { ok: true, yaEstaba: true };
@@ -5096,7 +5102,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {
             ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
-            error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
+            error: faltaDomicilioDe(reciboId) ? MENSAJE_FALTA_DOMICILIO : 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }
     if (d && esCobroConfirmado(d)) return { ok: true, yaEstaba: true };
@@ -5108,6 +5114,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // aviso era un toast (`dbError`) que se autodescarta. `construirFacturaCobro`
   // ya dedupea por reciboId, así que reintentar aquí es seguro: si ya existe
   // factura no hace nada.
+  /** ¿La factura de este recibo espera por el domicilio del cliente? Solo lo sabe quien ve sus datos privados. */
+  function faltaDomicilioDe(reciboId: string): boolean {
+    const socioId = recibos.find(r => r.id === reciboId)?.socioId;
+    return faltaDomicilioReceptor(socios.find(s => s.id === socioId));
+  }
+
   async function reintentarSelladoFactura(reciboId: string): Promise<ResultadoEscritura> {
     const recibo = recibos.find(r => r.id === reciboId);
     if (!recibo || recibo.estado !== 'COBRADO') return { ok: false, error: 'Ese recibo no está cobrado.' };

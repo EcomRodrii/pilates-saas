@@ -1,5 +1,6 @@
 'use client';
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { Hoja, Renglon, Tarjeta } from '@/components/movil/piezas';
 import { usePanelMovil } from '@/lib/panel/panel-movil';
 import { useMemo, useState } from 'react';
@@ -351,6 +352,7 @@ export function AnadirAClase({
                               ))}
                             </span>
                           </div>
+                          <AvisoDatosFactura socioId={c.id} />
                           <button
                             type="button"
                             disabled={cobrando || !metodo}

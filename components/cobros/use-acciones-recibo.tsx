@@ -308,6 +308,7 @@ export function useAccionesRecibo(avisos: AvisosCobros): AccionesRecibo {
 
       <DialogoMetodoCobro
         abierto={!!cobrando}
+        reciboId={cobrando}
         detalle={enCobro ? <>{nombre(enCobro.socioId)} · <span className="font-semibold text-foreground">{formatEuro(enCobro.importe)}</span> · {enCobro.concepto}</> : null}
         onCerrar={() => setCobrando(null)}
         onElegir={(m, _ids, fecha) => {

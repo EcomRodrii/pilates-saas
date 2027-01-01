@@ -72,7 +72,7 @@ test('pago, tarjeta y SEPA tampoco se dan de alta desde el navegador', () => {
   for (const c of PAGO) assert.doesNotMatch(cuerpo, new RegExp(String.raw`\b${c}\s*:`), `socioToDb manda ${c} en el alta`);
 });
 
-test('el NIF lo escribe el servidor, con el permiso de datos privados y acotado al estudio de la sesión', () => {
+test('NIF y domicilio los escribe el servidor, con el permiso de datos privados y acotado al estudio de la sesión', () => {
   const ruta = sinComentarios(leer('app/api/socios/[id]/nif/route.ts'));
   assert.match(ruta, /verificarSesionStaff\(req\)/);
   assert.match(ruta, /puedeVerDatosPrivadosSocia\(sesion\.rol\)/);
@@ -89,5 +89,5 @@ test('dbUpdateSocio no manda columnas privadas con la sesión del navegador', ()
     assert.doesNotMatch(cuerpo, new RegExp(String.raw`db\.${c}\s*=`), `dbUpdateSocio escribe ${c} desde el navegador`);
   }
   assert.match(cuerpo, /CAMPOS_PRIVADOS_SOCIO\.filter/);
-  assert.match(cuerpo, /dbGuardarNifSocio\(/);
+  assert.match(cuerpo, /dbGuardarFiscalesSocio\(/);
 });

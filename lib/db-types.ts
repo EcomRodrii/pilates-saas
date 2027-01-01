@@ -332,6 +332,8 @@ export interface RowFacturas {
   concepto: string | null;
   // migr 20261231090000.
   fecha_operacion: string | null;
+  // migr 20270101120000.
+  receptor_domicilio: string | null;
 }
 
 export interface RowInstructores {
@@ -6107,6 +6109,7 @@ export type FacturasInsert = {
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
   fecha_operacion?: string | null | null;
+  receptor_domicilio?: string | null | null;
 }
 
 export type FacturasUpdate = {
@@ -6138,6 +6141,7 @@ export type FacturasUpdate = {
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
   fecha_operacion?: string | null | null;
+  receptor_domicilio?: string | null | null;
 }
 
 export type InstructoresInsert = {
