@@ -85,3 +85,69 @@ test('cambiar de horario: suelta el viejo, reserva el nuevo dentro del aforo y r
     await limpiarFixtures(admin, [studio]);
   }
 });
+
+// Soporte, 1-ene-2027: una plaza pedida «1 mes» deja de reservar al llegar su fecha. Se arregla desde el panel quitando
+// esa fecha; hacerlo no puede duplicar lo que el estudio haya apuntado a mano, ni resucitar cancelaciones, ni pasar del aforo.
+test('quitar la fecha de fin: reserva lo que faltaba sin duplicar, sin resucitar cancelaciones y sin tocar otro estudio', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  const ajeno = await crearStudioConPropietaria(admin);
+  const s = studio.studioId;
+  try {
+    const [tipo, sala, plan] = ['tc', 'sala', 'plan'].map(id);
+    await meter('tipos_clase', { id: tipo, studio_id: s, nombre: 'Reformer' });
+    await meter('salas', { id: sala, studio_id: s, nombre: 'Sala', capacidad: 10 });
+    const socio = await crearSocia(admin, s);
+    await meter('planes_tarifa', { id: plan, studio_id: s, nombre: 'Cuota', tipo: 'MENSUAL', precio: 60 });
+    await meter('suscripciones', { id: id('sus'), studio_id: s, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoyEnEstudio() });
+
+    // Cinco semanas de la misma franja; la cuarta tiene una sola plaza y es de otra persona.
+    const base = Math.floor(Date.now() / DIA) * DIA + 11 * 3_600_000;
+    const clases: string[] = [];
+    for (let semana = 0; semana < 5; semana++) {
+      const inicio = new Date(base + (14 + semana * 7) * DIA);
+      const ses = id('ses');
+      clases.push(ses);
+      await meter('sesiones', { id: ses, studio_id: s, tipo_clase_id: tipo, sala_id: sala, aforo_maximo: semana === 3 ? 1 : 10,
+        inicio: inicio.toISOString(), fin: new Date(inicio.getTime() + 50 * 60_000).toISOString() });
+    }
+    const otra = await crearSocia(admin, s);
+    await meter('reservas', { id: id('res'), studio_id: s, sesion_id: clases[3], socio_id: otra, estado: 'CONFIRMADA' });
+
+    const finCorto = hoyEnEstudio(new Date(base + 14 * DIA));
+    const datos = { socioId: socio, sesionId: clases[0], spotId: null, vigenciaDesde: hoyEnEstudio(), confirmarLimite: false };
+    const alta = await guardarPlazaFijaStaff(admin, { studioId: s, datos: { ...datos, vigenciaHasta: finCorto } });
+    assert.ok(alta.ok, JSON.stringify(alta));
+
+    const vivas = async () => {
+      const { data, error } = await admin.from('reservas').select('sesion_id, estado').eq('studio_id', s).eq('socio_id', socio).neq('estado', 'CANCELADA');
+      assert.ok(!error, error?.message);
+      return (data ?? []) as { sesion_id: string; estado: string }[];
+    };
+    const confirmadas = async () => (await vivas()).filter(r => r.estado === 'CONFIRMADA').map(r => r.sesion_id).sort();
+    // El fallo tal cual: pasada la fecha, ninguna semana más.
+    assert.deepEqual(await confirmadas(), [clases[0]]);
+
+    await meter('reservas', { id: id('res'), studio_id: s, sesion_id: clases[1], socio_id: socio, estado: 'CONFIRMADA' });
+    await meter('reservas', { id: id('res'), studio_id: s, sesion_id: clases[2], socio_id: socio, estado: 'CANCELADA' });
+
+    // Otro estudio no puede ampliar una plaza que no es suya.
+    const deFuera = await guardarPlazaFijaStaff(admin, { studioId: ajeno.studioId, plazaId: alta.plaza.id, datos: { ...datos, vigenciaHasta: null } });
+    assert.equal(deFuera.ok, false);
+
+    const ampliar = () => guardarPlazaFijaStaff(admin, { studioId: s, plazaId: alta.plaza.id, datos: { ...datos, vigenciaHasta: null } });
+    const ampliada = await ampliar();
+    assert.ok(ampliada.ok, JSON.stringify(ampliada));
+    const repetida = await ampliar();
+    assert.ok(repetida.ok, JSON.stringify(repetida));
+
+    assert.deepEqual(await confirmadas(), [clases[0], clases[1], clases[4]].sort());
+    const todas = await vivas();
+    assert.equal(new Set(todas.map(r => r.sesion_id)).size, todas.length, 'una reserva viva por clase');
+    const { count } = await admin.from('reservas').select('id', { count: 'exact', head: true }).eq('sesion_id', clases[3]).eq('estado', 'CONFIRMADA');
+    assert.equal(count, 1, 'no pasa del aforo');
+    const { data: plazas } = await admin.from('plazas_fijas').select('id, vigencia_hasta').eq('studio_id', s).eq('socio_id', socio);
+    assert.deepEqual(plazas, [{ id: alta.plaza.id, vigencia_hasta: null }]);
+  } finally {
+    await limpiarFixtures(admin, [studio, ajeno]);
+  }
+});

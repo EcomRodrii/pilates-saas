@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn, hoyEnEstudio } from '@/lib/utils';
+import { plazaFijaViva } from '@/lib/student/plaza-fija';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
 import { useEsAncho } from '@/lib/hooks/use-es-ancho';
 import { useEstadosClientas } from '@/lib/clientas/use-estados-clientas';
@@ -286,9 +287,9 @@ export default function Socios() {
 
   // Quién tiene una plaza fija (no dada de baja): la lista lo enseña junto al
   // nombre, para no tener que abrir la ficha una a una. Mismo criterio que
-  // `ofrecerPlazaFijaSiCuota`: una plaza en BAJA ya no cuenta.
+  // `ofrecerPlazaFijaSiCuota`: ni una plaza en BAJA ni una ya terminada cuentan.
   const idsFijas = useMemo(
-    () => new Set(plazasFijas.filter((p) => p.estado !== 'BAJA').map((p) => p.socioId)),
+    () => new Set(plazasFijas.filter((p) => plazaFijaViva(p, hoyEnEstudio())).map((p) => p.socioId)),
     [plazasFijas],
   );
   // El día y la hora de su clase fija, para ordenar por ellos y enseñarlos.

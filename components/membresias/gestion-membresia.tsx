@@ -45,6 +45,7 @@ import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
 import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { suscripcionesQueDaDeBajaElAlta } from '@/lib/billing/alta-bajas';
 import { fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
+import { plazaFijaViva } from '@/lib/student/plaza-fija';
 import { DialogoPausa, usePausas, type Pausas } from '@/components/clientas/ficha/pausa-membresia';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -125,7 +126,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const socio = socios.find(s => s.id === socioId);
   const nombre = socio?.nombre ?? 'Esta persona';
   const plan = suscripcion ? planesTarifa.find(p => p.id === suscripcion.planId) ?? null : null;
-  const tienePlazaFija = plazasFijas.some(p => p.socioId === socioId && p.estado !== 'BAJA');
+  const tienePlazaFija = plazasFijas.some(p => p.socioId === socioId && plazaFijaViva(p, hoyEnEstudio()));
   // La misma condición que cerrar_plazas_fijas_tras_baja: repartida con clase fija y sin otra cuota mensual.
   const claseFijaTerminaConLaCuota = !!plan?.repartoSesiones && !!plan.plazaFijaConReparto && !suscripciones.some(s =>
     s.socioId === socioId && s.id !== suscripcion?.id && (s.estado === 'ACTIVA' || s.estado === 'PAUSADA')
