@@ -43,7 +43,7 @@ export default function AccesoCliente() {
 
   // Los documentos del estudio: pedir la ficha es aceptarlos.
   const traerCondiciones = useCallback(async (forzar = false) => {
-    const d = await catalogo(slug, { forzar });
+    const d = await catalogo(slug, { forzar }).catch(() => null);
     if (!d?.studio) return null;
     const st = d.studio as { politicaPrivacidad?: string; terminosServicio?: string };
     return { privacidad: st.politicaPrivacidad ?? '', terminos: st.terminosServicio ?? '' };
@@ -53,17 +53,23 @@ export default function AccesoCliente() {
     void traerCondiciones().then((t) => { if (vivo && t) setLegal(t); });
     return () => { vivo = false; };
   }, [traerCondiciones]);
-  /** El servidor dice que ya no son las que ha leído: se traen las de ahora y se vuelven a aceptar. */
+  /** Se vuelven a pedir (porque han cambiado o no llegaron a cargar) y se aceptan otra vez. Mientras, la casilla espera. */
   const releerCondiciones = async () => {
+    const anterior = legal;
     setAcepto(false);
     setLegal(null);
-    setLegal(await traerCondiciones(true));
+    setLegal(await traerCondiciones(true) ?? anterior);
   };
   const textoLegal = legal ? textoLegalCompleto({ politicaPrivacidad: legal.privacidad, terminosServicio: legal.terminos }) : '';
   /** `false` (y se dice) si falta algo para poder pedir la ficha. */
   const puedePedir = () => {
     if (!nombre.trim()) { setError('Escribe tu nombre'); return false; }
-    if (!acepto || !textoLegal) { setError(`Acepta las condiciones de ${estudio.nombre} para continuar`); return false; }
+    if (!textoLegal) {
+      setError(`No se han podido cargar las condiciones de ${estudio.nombre}. Inténtalo otra vez.`);
+      void releerCondiciones();
+      return false;
+    }
+    if (!acepto) { setError(`Acepta las condiciones de ${estudio.nombre} para continuar`); return false; }
     return true;
   };
 

@@ -467,3 +467,61 @@ for (const altaMinima of [false, true]) {
     }
   });
 }
+
+test('«ya soy cliente» con las condiciones cambiadas: se traen las de ahora y se vuelven a aceptar', async ({ page, context, baseURL }) => {
+  const app = new URL(baseURL!).origin;
+  await enLaWebDelEstudio(page, context, app);
+  const cors = {
+    'access-control-allow-origin': ANFITRIONA, 'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type, authorization',
+  };
+  const contestar = (r: Route, cuerpo: unknown, status = 200) => r.request().method() === 'OPTIONS'
+    ? r.fulfill({ status: 204, headers: cors })
+    : r.fulfill({ status, contentType: 'application/json', headers: cors, body: JSON.stringify(cuerpo) });
+  // Cuenta sin ficha, y el estudio tiene fichas sin reclamar: el alta pregunta antes.
+  await page.route(`${app}/api/public/session**`, r => contestar(r, {}, 404));
+  await page.route(`${app}/api/public/socio**`, r => contestar(r, {
+    error: 'Antes de seguir, dinos si ya eres cliente del estudio.', codigo: 'ELIGE_SI_ERES_CLIENTE',
+  }, 409));
+  let vigentes = 'Condiciones de pruebas.';
+  await page.route(`${app}/api/public/studio-data**`, r => {
+    const datos = datosEstudio();
+    datos.studio.terminosServicio = vigentes;
+    return contestar(r, datos);
+  });
+  const enviados: string[] = [];
+  await page.route(`${app}/api/public/acceso-ficha**`, r => {
+    if (r.request().method() === 'OPTIONS') return contestar(r, {});
+    const texto = (r.request().postDataJSON() as { aceptacion: { versionTexto: string } }).aceptacion.versionTexto;
+    enviados.push(texto);
+    // Como el servidor: solo vale el vigente. El primer envío llega cuando el estudio acaba de cambiarlo.
+    if (enviados.length === 1) vigentes = 'Condiciones nuevas.';
+    return texto.includes(vigentes)
+      ? contestar(r, { ok: true, resultado: 'pendiente' })
+      : contestar(r, { error: 'Las condiciones del estudio han cambiado. Léelas y acéptalas de nuevo.', codigo: 'CONDICIONES_CAMBIADAS' }, 409);
+  });
+
+  await page.getByPlaceholder('Email').fill('socia@example.com');
+  await page.getByPlaceholder('Contraseña').fill('una-clave-de-pruebas');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page.getByText('solo un par de datos')).toBeVisible({ timeout: 60_000 });
+  await page.getByPlaceholder('Tu nombre').fill('Ana');
+  await page.getByPlaceholder('Tu teléfono').fill('600000000');
+  const casilla = page.getByRole('checkbox', { name: /He leído y acepto/ });
+  await casilla.check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  const pregunta = page.getByTestId('pregunta-cliente');
+  await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+  await expect(pregunta.getByRole('alert')).toContainText('han cambiado');
+  await expect(casilla).not.toBeChecked();
+
+  // Las nuevas llegan solas: al aceptarlas otra vez, la solicitud sale.
+  const enviada = page.getByTestId('solicitud-acceso-enviada');
+  await expect(async () => {
+    if (await enviada.isVisible()) return;
+    await casilla.check();
+    await pregunta.getByRole('button', { name: 'Sí, ya soy cliente' }).click();
+    await expect(enviada).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  expect(enviados.at(-1)).toContain('Condiciones nuevas.');
+});
