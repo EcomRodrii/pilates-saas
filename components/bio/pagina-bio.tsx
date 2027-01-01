@@ -148,7 +148,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </nav>
         )}
         <div className="flex w-full flex-col gap-3">
-          {!previa && vivos.autenticado && (
+          {!previa && datos.misReservas && vivos.autenticado && (
             <a href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
               <IconoBio nombre="reservar" />
               <span className="min-w-0 flex-1 text-[14px] font-semibold">Mis reservas</span>
@@ -252,10 +252,10 @@ function Precios({ slug, planes, tarjeta, cta }: { slug: string; planes: ReturnT
 
 function BloqueBio({ bloque: b, datos, urls, tarjeta, cta }: { bloque: Bloque; datos: DatosBio; urls: Record<string, string>; tarjeta: CSSProperties; cta: CSSProperties }) {
   if (b.tipo === 'enlace') return <EnlaceBio enlace={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
-  if (b.tipo === 'titulo') return b.titulo ? <h2 className="w-full pt-2 text-[17px] font-semibold">{b.titulo}</h2> : null;
-  if (b.tipo === 'texto') return b.texto ? <p className="w-full whitespace-pre-line text-[14px] leading-5">{b.texto}</p> : null;
+  if (b.tipo === 'titulo') return b.titulo ? <h2 className="w-full pt-2 text-[17px] font-semibold [overflow-wrap:anywhere]">{b.titulo}</h2> : null;
+  if (b.tipo === 'texto') return b.texto ? <p className="w-full whitespace-pre-line text-[14px] leading-5 [overflow-wrap:anywhere]">{b.texto}</p> : null;
   if (b.tipo === 'pregunta') return b.titulo && b.texto ? (
-    <details className="group w-full text-left" style={tarjeta}>
+    <details className="group w-full text-left [overflow-wrap:anywhere]" style={tarjeta}>
       <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 text-[14px] font-semibold">
         <span className="min-w-0 flex-1">{b.titulo}</span>
         <ChevronDown size={18} aria-hidden className="shrink-0 opacity-40 group-open:rotate-180" />

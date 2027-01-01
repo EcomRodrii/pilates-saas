@@ -8,6 +8,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { getStudioSeo } from '@/lib/studio-seo';
 import { getThemePublicado } from '@/lib/theme-data';
+import { getLayout } from '@/lib/layout-data';
+import { misReservasVisible } from './mis-reservas';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import {
   archivosDe, BUCKET_BIO, BUCKET_BORRADOR, conArchivos, leerDocumentoBio, paraPublicar, puedeOcultarMarca,
@@ -26,6 +28,7 @@ export interface DatosBio {
   valoraciones: { media: number; total: number } | null;
   verificado: boolean;
   puedeOcultarMarca: boolean;
+  misReservas: boolean;
 }
 
 export async function leerBio(admin: SupabaseClient, studioId: string): Promise<{ borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null }> {
@@ -149,8 +152,9 @@ const cobrosActivos = unstable_cache(async (cuenta: string) => {
 export async function datosBio(admin: SupabaseClient, slug: string): Promise<(DatosBio & { studioId: string; paginaOculta: boolean }) | null> {
   const seo = await getStudioSeo(slug);
   if (!seo) return null;
-  const [tema, fila, valoraciones] = await Promise.all([
+  const [tema, layout, fila, valoraciones] = await Promise.all([
     getThemePublicado(seo.id),
+    getLayout(seo.id),
     admin.from('studios').select('sitio_web, plan, subscription_status, subscription_id, stripe_account_id').eq('id', seo.id).single(),
     resumenEnCache(seo.id),
   ]);
@@ -173,5 +177,6 @@ export async function datosBio(admin: SupabaseClient, slug: string): Promise<(Da
     valoraciones,
     verificado: !!cuenta && verificado(suscripcion, await cobrosActivos(cuenta)),
     puedeOcultarMarca: puedeOcultarMarca(suscripcion),
+    misReservas: misReservasVisible(layout?.bloques.reservar.publicado ?? []),
   };
 }
