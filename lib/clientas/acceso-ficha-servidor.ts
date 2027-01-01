@@ -7,7 +7,7 @@ import { escaparLike } from '../escapar-like.ts';
 import { hashTextoLegal } from '../legal-hash.ts';
 import {
   DIAS_INVITACION, DIAS_SOLICITUD, CODIGO_DI_SI_ERES_CLIENTE, CODIGO_SOLICITUD_PENDIENTE,
-  MENSAJE_SOLICITUD_PENDIENTE, MENSAJE_INICIA_SESION_PARA_PAGAR, sinMigracion,
+  MENSAJE_SOLICITUD_PENDIENTE, sinMigracion,
 } from './acceso-ficha-reglas.ts';
 
 export function nuevoToken(): string {
@@ -86,37 +86,23 @@ export async function puertaDeAlta(admin: Admin, c: Cuenta, primeraVez: boolean)
   return e.preguntar && !primeraVez ? CODIGO_DI_SI_ERES_CLIENTE : null;
 }
 
-/** ¿Esta cuenta, o este correo, está esperando a que el estudio confirme su ficha? */
-async function haySolicitudPendiente(
-  admin: Admin, p: { studioId: string; authUserId: string | null; correos: readonly (string | null | undefined)[] },
-): Promise<boolean> {
-  const base = () => admin.from('accesos_ficha').select('id')
-    .eq('studio_id', p.studioId).eq('estado', 'PENDIENTE').gte('creada_en', desdeCuandoVale());
-  const correos = [...new Set(p.correos.map((c) => c?.trim().toLowerCase() ?? '').filter(Boolean))];
-  const consultas = [
-    ...(p.authUserId ? [base().eq('auth_user_id', p.authUserId).limit(1)] : []),
-    ...correos.map((c) => base().ilike('email', escaparLike(c)).limit(1)),
-  ];
-  for (const consulta of consultas) {
-    const { data, error } = await consulta;
-    if (sinMigracion(error)) return false;
-    if (error) throw error;
-    if (data?.length) return true;
-  }
-  return false;
-}
-
 /**
- * Antes de cobrar SIN ficha, en las dos puertas de pago: quien espera a que el estudio confirme la suya no paga como si
- * fuera nueva (acabaría en otra ficha). Con sesión se le dice; escribiendo solo el correo, se le pide que entre.
+ * Antes de cobrar SIN ficha, en las dos puertas de pago: la cuenta que espera a que el estudio confirme la suya no paga como
+ * si fuera nueva (acabaría en otra ficha).
+ *
+ * Se mira SOLO la cuenta de la sesión, nunca un correo escrito: responder distinto a un correo con solicitud dejaría
+ * averiguar desde fuera quién la tiene. Así quien paga sin sesión recibe siempre lo mismo, y si es esa persona puede nacer
+ * otra ficha (docs/acceso-clientes-retencion.md).
  */
 export async function bloqueoDeCobroPorSolicitud(
-  admin: Admin, p: { studioId: string; authUserId: string | null; correos: readonly (string | null | undefined)[] },
-): Promise<{ error: string; codigo?: string } | null> {
-  if (!await haySolicitudPendiente(admin, p)) return null;
-  return p.authUserId
-    ? { error: MENSAJE_SOLICITUD_PENDIENTE, codigo: CODIGO_SOLICITUD_PENDIENTE }
-    : { error: MENSAJE_INICIA_SESION_PARA_PAGAR };
+  admin: Admin, p: { studioId: string; authUserId: string | null | undefined },
+): Promise<{ error: string; codigo: string } | null> {
+  if (!p.authUserId) return null;
+  const { data, error } = await admin.from('accesos_ficha').select('id')
+    .eq('studio_id', p.studioId).eq('auth_user_id', p.authUserId).eq('estado', 'PENDIENTE').gte('creada_en', desdeCuandoVale()).limit(1);
+  if (sinMigracion(error)) return null;
+  if (error) throw error;
+  return data?.length ? { error: MENSAJE_SOLICITUD_PENDIENTE, codigo: CODIGO_SOLICITUD_PENDIENTE } : null;
 }
 
 export type ResultadoSolicitud =

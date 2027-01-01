@@ -290,12 +290,13 @@ begin
   update public.socios set auth_user_id = null where studio_id = p_studio and auth_user_id = a.auth_user_id;
   update public.socios set auth_user_id = a.auth_user_id, email = v_email where id = s.id;
 
-  -- Las condiciones que aceptó al pedir, en su ficha si aún no constaban. `a` es la foto de antes de minimizar.
-  if s.aceptacion_fecha is null and a.condiciones_hash is not null then
+  -- Las condiciones que aceptó al pedir. `a` es la foto de antes de minimizar. En la ficha solo si no constaba ninguna
+  -- (no se pisa la que firmó antes); en el historial, siempre: es la traza de lo que aceptó esta cuenta.
+  if a.condiciones_hash is not null then
     update public.socios
        set aceptacion_fecha = a.condiciones_en, aceptacion_firma = a.condiciones_firma, aceptacion_origen = 'PORTAL',
            aceptacion_version = (select texto from public.terminos_versiones where studio_id = p_studio and hash = a.condiciones_hash)
-     where id = s.id;
+     where id = s.id and aceptacion_fecha is null;
     insert into public.aceptaciones_contrato_eventos
       (studio_id, socio_id, en, origen, texto_hash, texto_cliente_coincide, firma, actor_uid, actor_rol, ip_hmac, user_agent)
     values

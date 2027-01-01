@@ -458,7 +458,7 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
   }
   // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva.
   if (!socioId) {
-    const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: cuentaDeSesion, correos: [socioEmail, emailDeSesion] });
+    const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: cuentaDeSesion });
     if (bloqueo) return conCorsWidget(req, NextResponse.json(bloqueo, { status: 409 }));
   }
   // Bono con identidad demostrada: su ficha, o el correo de su sesión.

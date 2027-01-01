@@ -618,11 +618,10 @@ async function cobrar(req: NextRequest, turno: { soltar: (() => Promise<void>) |
         return conCorsWidget(req, NextResponse.json(BONO_SIN_CORREO, { status: 409 }));
       }
     }
-    // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva, ni con sesión ni
-    // escribiendo ese correo como invitada.
+    // Ha dicho que ya es cliente y el estudio aún no ha confirmado su ficha: no paga como si fuera nueva.
     if (!socioId) {
       const sesion = req.headers.get('authorization') ? await verificarUsuarioSupabase(req) : null;
-      const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: sesion?.userId ?? null, correos: [socioEmail, sesion?.email] });
+      const bloqueo = await bloqueoDeCobroPorSolicitud(admin, { studioId: body.studioId, authUserId: sesion?.userId });
       if (bloqueo) return conCorsWidget(req, NextResponse.json(bloqueo, { status: 409 }));
     }
     // Sin ficha en la petición, la sesión puede demostrar que el correo con el que paga la clase es suyo: entonces manda en sus

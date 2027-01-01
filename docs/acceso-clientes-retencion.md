@@ -1,6 +1,21 @@
-# Acceso de clientes existentes: qué se guarda, cuánto y cómo deshacerlo
+# Acceso de clientes existentes: límites, qué se guarda, cuánto y cómo deshacerlo
 
 Tabla `accesos_ficha` (migración `20270101200000_accesos_ficha_clienta.sql`). Solo la toca el servidor.
+
+## Lo que esto no evita
+
+No promete cero fichas duplicadas. La compra sin cuenta se mantiene para quien llega por primera vez, y desde fuera no se
+puede saber quién es quien paga sin iniciar sesión:
+
+- Quien se declara nuevo, o no dice nada, y usa un correo que no está en su ficha: nace otra ficha. No es identificable
+  sin emparejar por nombre o móvil, que no se hace.
+- Quien tiene una solicitud pendiente y paga **sin iniciar sesión**: nace otra ficha, aunque escriba el mismo correo. El cobro
+  no consulta solicitudes por correo, porque responder distinto dejaría averiguar desde fuera quién tiene una. Al confirmar,
+  el panel avisa de que hay otra ficha con ese correo y no la mezcla. Con sesión iniciada no se llega ahí: la web lleva al alta a
+  quien tiene cuenta y no ficha, y el cobro que trae su sesión se corta.
+- La compra de un bono o cuota desde la lista de planes, sin sesión, va directa a Stripe: no hay paso donde declararlo.
+
+Quien dice «ya soy cliente» en «Tus datos» pasa a iniciar sesión antes de dar datos o pagar.
 
 | Fila | Datos de la persona | Hasta cuándo | Por qué |
 |---|---|---|---|

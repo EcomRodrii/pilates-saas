@@ -6,7 +6,8 @@
 //  · dos confirmaciones a la vez: solo pasa una;
 //  · carreras entre pedir, canjear y darse de alta; repetir tras perder la respuesta;
 //  · la aceptación de las condiciones queda en la ficha; correo cambiado o distinto al confirmar;
-//  · quien espera no paga como si fuera nueva; una pendiente caduca a los 30 días;
+//  · por las rutas de cobro: la cuenta que espera no paga como nueva, y sin sesión no se distingue quién espera;
+//  · una pendiente caduca a los 30 días;
 //  · el navegador no toca la tabla ni las funciones.
 //
 // Ver `supabase/tests/rls-invariantes.test.ts` para por qué este fichero vive en `supabase/tests/`.
@@ -21,6 +22,10 @@ import {
 process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_LOCAL_URL;
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_LOCAL_ANON_KEY;
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY;
+// Claves de ensayo para que las rutas de cobro arranquen. El estudio de prueba no tiene cuenta de Stripe: no se llega a llamarlo.
+process.env.STRIPE_SECRET_KEY = 'sk_test_ensayo_no_es_real';
+process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = 'pk_test_ensayo_no_es_real';
+process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3001';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -87,7 +92,7 @@ function peticion(url: string, token: string, cuerpo?: unknown): NextRequest {
   return new NextRequest(`http://localhost${url}`, {
     method: cuerpo === undefined ? 'GET' : 'POST',
     headers: {
-      Authorization: `Bearer ${token}`, 'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json',
       'x-forwarded-for': `10.${process.pid % 250}.${(contador >> 8) % 250}.${contador % 250}`,
     },
     ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
@@ -338,6 +343,19 @@ test('sin aceptar las condiciones no se pide ni se gasta el enlace', async () =>
   assert.equal((await pedir(p, a, { accion: 'canjear', token })).status, 200);
 });
 
+test('si la ficha ya tenía condiciones firmadas no se pisan, y lo que acepta la cuenta queda igualmente en el historial', async () => {
+  const suya = await ficha(a.studioId, 'Dora Firmada');
+  const antes = '2025-03-01T10:00:00+00:00';
+  await ok('firma anterior', admin.from('socios').update({ aceptacion_fecha: antes, aceptacion_firma: 'Dora Anterior', aceptacion_origen: 'MOSTRADOR' }).eq('id', suya));
+  const p = await persona();
+  await pedir(p, a, { accion: 'solicitar', nombre: 'Dora Firmada' });
+  assert.equal((await delEstudio(a, { accion: 'aprobar', id: (await solicitudDe(a, p)).id, socioId: suya })).status, 200);
+  const { data: f } = await admin.from('socios').select('aceptacion_fecha, aceptacion_firma, aceptacion_origen').eq('id', suya).single();
+  assert.deepEqual([new Date(f!.aceptacion_fecha as string).getTime(), f!.aceptacion_firma, f!.aceptacion_origen], [new Date(antes).getTime(), 'Dora Anterior', 'MOSTRADOR']);
+  const { data: eventos } = await admin.from('aceptaciones_contrato_eventos').select('actor_uid, firma').eq('socio_id', suya);
+  assert.deepEqual(eventos, [{ actor_uid: p.id, firma: 'Persona Prueba' }]);
+});
+
 test('al confirmar: un correo distinto en la ficha se confirma aparte y uno cambiado obliga a mirar otra vez', async () => {
   const conOtro = await ficha(a.studioId, 'Zaira Correo', { email: `${idUnico('viejo')}@rls-test.invalid` });
   const p = await persona();
@@ -376,18 +394,29 @@ test('si entretanto ha nacido otra ficha con su correo, no se mezcla sola', asyn
   assert.deepEqual(await fichasDe(a.studioId, p.id), []);
 });
 
-test('quien espera no paga como si fuera nueva, ni con sesión ni escribiendo su correo', async () => {
-  const { bloqueoDeCobroPorSolicitud } = await import('../../lib/clientas/acceso-ficha-servidor.ts');
+test('cobro: la cuenta que espera no paga como nueva, y sin sesión no se distingue quién tiene una solicitud', async () => {
+  const cobros = [
+    (await import('../../app/api/public/checkout-embebido/route.ts') as unknown as Pick<Ruta, 'POST'>).POST,
+    (await import('../../app/api/stripe/checkout/route.ts') as unknown as Pick<Ruta, 'POST'>).POST,
+  ];
+  const planId = idUnico('plan-suelta');
+  await ok('suelta', admin.from('planes_tarifa').insert({ id: planId, studio_id: a.studioId, nombre: 'Suelta', precio: 15, tipo: 'PUNTUAL', activo: true }));
   await ficha(a.studioId, 'Berta Paga');
   const p = await persona();
   await pedir(p, a, { accion: 'solicitar', nombre: 'Berta Paga' });
-  const mirar = (studioId: string, authUserId: string | null, correo: string) =>
-    bloqueoDeCobroPorSolicitud(admin, { studioId, authUserId, correos: [correo] });
-  assert.equal((await mirar(a.studioId, p.id, 'otro@rls-test.invalid'))?.codigo, 'SOLICITUD_PENDIENTE');
-  const soloCorreo = await mirar(a.studioId, null, p.email.toUpperCase());
-  assert.deepEqual([!!soloCorreo, soloCorreo?.codigo], [true, undefined], 'sin sesión no se dice por qué');
-  assert.equal(await mirar(b.studioId, p.id, p.email), null);
-  assert.equal(await mirar(a.studioId, null, 'nadie@rls-test.invalid'), null);
+  for (const cobrar of cobros) {
+    const pagar = async (socioEmail: string, token?: string) => leer(await cobrar(peticion('/api/cobro', token ?? '', {
+      studioId: a.studioId, planId, sesionId: 'clase-que-no-existe', socioEmail, socioNombre: 'Persona Prueba',
+    })));
+    // El intento de saltárselo escribiendo otro correo: manda la cuenta de la sesión.
+    const conSesion = await pagar(`${idUnico('otro')}@rls-test.invalid`, p.token);
+    assert.deepEqual([conSesion.status, conSesion.cuerpo.codigo], [409, 'SOLICITUD_PENDIENTE']);
+    // Sin sesión, el correo que espera y uno que nadie tiene reciben exactamente lo mismo.
+    const conPendiente = await pagar(p.email);
+    const desconocido = await pagar(`${idUnico('nadie')}@rls-test.invalid`);
+    assert.deepEqual(conPendiente, desconocido);
+    assert.notEqual(conPendiente.cuerpo.codigo, 'SOLICITUD_PENDIENTE');
+  }
 });
 
 test('una solicitud sin contestar deja de valer a los 30 días', async () => {

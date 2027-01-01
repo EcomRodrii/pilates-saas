@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { useEstudio } from '@/components/student/contexto';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { useSesionStudent } from '@/lib/student/sesion';
@@ -26,7 +26,9 @@ type Vista = 'cargando' | 'elegir' | 'invitacion' | 'enviada';
 export default function AccesoCliente() {
   const r = useRouter();
   const { estudio, slug } = useEstudio();
-  const href = usePortalHref();
+  // No `usePortalHref`: devuelve una función nueva en cada pintado y aquí es dependencia de un efecto, que volvía a
+  // consultar el estado a cada tecla y devolvía la pantalla a la pregunta.
+  const href = useCallback((ruta = '') => `/portal/${encodeURIComponent(slug)}${ruta}`, [slug]);
   const { socia, usuarioEmail, autenticado, isLoading, segundoPaso, refrescar } = useSesionStudent(slug);
   const { logout } = useAuthStudent(slug);
   const [vista, setVista] = useState<Vista>('cargando');

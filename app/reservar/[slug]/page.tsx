@@ -5234,6 +5234,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                 codigoDescuento={codigoDescuento}
                 onChangeCodigo={setCodigoDescuento}
                 onContinuar={() => { void handleDatosContinuar(); }}
+                onSoyCliente={autenticado ? undefined : () => { setDatosError(''); setBonoPorConfirmar(false); setPagoPorConfirmar(null); setLoginStep('login'); }}
                 confirmarCorreo={pagoPorConfirmar?.sesionId === bookingSesionId ? (
                   <ConfirmarPagoEmpezado
                     key={`${pagoPorConfirmar.sesionId}:${pagoPorConfirmar.correo}`}
