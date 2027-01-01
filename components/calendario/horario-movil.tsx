@@ -3,6 +3,7 @@
 // «Horario» en el teléfono (30-dic-2026): lo que se repite cada semana, visto por clase o por cliente. Los datos, los permisos y
 // las acciones son los del ordenador (`vista-horario.tsx`, `clases-fijas-por-alumna.tsx`): aquí solo cambia la forma.
 
+import { hastaElDia } from '@/lib/student/plaza-fija';
 import { useState, type ReactNode } from 'react';
 import { CalendarDays, Pin, RefreshCw, UserRound } from 'lucide-react';
 import {
@@ -75,7 +76,7 @@ export function HorarioMovil({ p, colorDe, finDe }: {
               const sinCuota = t.plazasFijas.filter(x => x.sinCuota).length;
               const activas = t.plazasFijas.filter(x => !x.enPausa && !x.sinCuota).length;
               const fin = finDe(t);
-              const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId));
+              const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId) + (x.hasta ? ` (${hastaElDia(x.hasta)})` : ''));
               return (
                 <li key={`${t.serieId}-${t.diaSemana}`} data-testid="tarjeta-horario" aria-label={nombreDe(t)}>
                   <FilaConBoton

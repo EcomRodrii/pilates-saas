@@ -1,4 +1,5 @@
 import { conservacionPermite } from '@/lib/socios/conservacion-acceso';
+import { faltaDomicilioReceptor, MENSAJE_FALTA_DOMICILIO } from '@/lib/facturas/receptor';
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { data: fila } = await admin.from('facturas')
-    .select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, fecha_operacion, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto')
+    .select('id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, fecha_operacion, receptor_nombre, receptor_nif, receptor_domicilio, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto')
     .eq('recibo_id', venta.recibo_id).eq('studio_id', sesion.studioId)
     .maybeSingle();
 
@@ -70,19 +71,25 @@ export async function GET(req: NextRequest) {
     // para que el conciliador lo reintente. Decirlo es mejor que un hueco: en
     // el mostrador hay que poder responder "en unos minutos la tienes".
     const [{ data: recibo }, { data: estudio }] = await Promise.all([
-      admin.from('recibos').select('factura_pendiente_sellar')
+      admin.from('recibos').select('factura_pendiente_sellar, socio_id')
         .eq('id', venta.recibo_id).eq('studio_id', sesion.studioId).maybeSingle(),
       admin.from('studios').select('nif').eq('id', sesion.studioId).maybeSingle(),
     ]);
     // Sin NIF del estudio no sale ninguna: «en unos minutos» sería mentira.
     const sinNif = !nifEmisorValido((estudio?.nif as string | null)?.trim() ?? '');
+    // Tampoco sale sola «en unos minutos» la que espera por el domicilio del cliente.
+    const { data: cliente } = recibo?.factura_pendiente_sellar && recibo.socio_id
+      ? await admin.from('socios').select('nif, direccion').eq('id', recibo.socio_id).eq('studio_id', sesion.studioId).maybeSingle()
+      : { data: null };
     return NextResponse.json({
       factura: null,
       motivo: !recibo?.factura_pendiente_sellar
         ? 'Esa venta todavía no tiene factura emitida.'
         : sinNif
           ? 'La factura saldrá cuando pongas el NIF del estudio (Configuración → Cobros y facturas).'
-          : 'La factura se está emitiendo. Estará lista en unos minutos.',
+          : faltaDomicilioReceptor(cliente)
+            ? MENSAJE_FALTA_DOMICILIO
+            : 'La factura se está emitiendo. Estará lista en unos minutos.',
     });
   }
 

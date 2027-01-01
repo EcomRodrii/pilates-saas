@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn, hoyEnEstudio } from '@/lib/utils';
+import { plazaFijaViva, finDeSusPlazas, hastaElDia } from '@/lib/student/plaza-fija';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
 import { useEsAncho } from '@/lib/hooks/use-es-ancho';
 import { useEstadosClientas } from '@/lib/clientas/use-estados-clientas';
@@ -286,11 +287,16 @@ export default function Socios() {
 
   // Quién tiene una plaza fija (no dada de baja): la lista lo enseña junto al
   // nombre, para no tener que abrir la ficha una a una. Mismo criterio que
-  // `ofrecerPlazaFijaSiCuota`: una plaza en BAJA ya no cuenta.
+  // `ofrecerPlazaFijaSiCuota`: ni una plaza en BAJA ni una ya terminada cuentan.
   const idsFijas = useMemo(
-    () => new Set(plazasFijas.filter((p) => p.estado !== 'BAJA').map((p) => p.socioId)),
+    () => new Set(plazasFijas.filter((p) => plazaFijaViva(p, hoyEnEstudio())).map((p) => p.socioId)),
     [plazasFijas],
   );
+  // Quien solo tiene plazas temporales: hasta cuándo.
+  const finesFijas = useMemo(() => {
+    const hoy = hoyEnEstudio();
+    return new Map([...idsFijas].map((id) => [id, finDeSusPlazas(plazasFijas.filter((p) => p.socioId === id), hoy)]));
+  }, [idsFijas, plazasFijas]);
   // El día y la hora de su clase fija, para ordenar por ellos y enseñarlos.
   const clasesFijas = useMemo(() => clasesFijasPorClienta(plazasFijas, hoyEnEstudio()), [plazasFijas]);
 
@@ -913,7 +919,7 @@ export default function Socios() {
   // pregunta al darla. Con bono, o si ya tiene plaza fija, no se pregunta.
   function ofrecerPlazaFijaSiCuota(socioId: string, planId: string, nombre: string) {
     const plan = planesTarifa.find(p => p.id === planId);
-    const yaTiene = plazasFijas.some(p => p.socioId === socioId && p.estado !== 'BAJA');
+    const yaTiene = plazasFijas.some(p => p.socioId === socioId && plazaFijaViva(p, hoyEnEstudio()));
     if (plan?.tipo === 'MENSUAL' && !yaTiene) {
       setUltimaOferta({ nombre, plan: plan.nombre });
       setOfrecerPlazaFija({ socioId, nombre, plan: plan.nombre });
@@ -2306,7 +2312,7 @@ export default function Socios() {
       sortKey === 'clase_fija' ? clasesFijas.get(s.id) && <span data-testid="clase-fija-horario">{clasesFijas.get(s.id)!.texto}</span> : null,
       getLastVisit(s.id) ? `Vino ${ultimaTexto(s.id).toLowerCase()}` : 'Nunca ha venido',
       proximaTexto(s.id) && `Próxima: ${proximaTexto(s.id)}`,
-      idsFijas.has(s.id) && <span data-testid="etiqueta-fija">{etiquetaFija(s.genero)}</span>,
+      idsFijas.has(s.id) && <span data-testid="etiqueta-fija">{etiquetaFija(s.genero)}{finesFijas.get(s.id) && ` ${hastaElDia(finesFijas.get(s.id)!)}`}</span>,
       f.seguimiento && hoyISO && <span data-mal={(f.seguimiento.venceEl ?? hoyISO) < hoyISO || undefined}>{f.seguimiento.titulo}</span>,
       ...columnasExtra.map((c) => celdaExtra(c, s)).filter((t) => t !== '—'),
     ];
@@ -2944,7 +2950,7 @@ export default function Socios() {
                             <Link href={`/clientas/${s.id}`} onClick={(e) => { e.stopPropagation(); abrirClienta(s.id, e); }} className="truncate hover:underline underline-offset-2">
                               {s.nombre} {s.apellidos}
                             </Link>
-                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                            {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} hasta={finesFijas.get(s.id)} />}
                             {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
                               <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
                             )}
@@ -3045,7 +3051,7 @@ export default function Socios() {
                       <span className="mt-1 flex flex-wrap gap-1">
                         {f.aviso ? <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} /> : f.estado && <PastillaEstado estado={f.estado.estado} />}
                         {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} className="ml-1" />}
-                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} />}
+                        {idsFijas.has(s.id) && <EtiquetaFija genero={s.genero} hasta={finesFijas.get(s.id)} />}
                             {sortKey === 'clase_fija' && clasesFijas.get(s.id) && (
                               <span data-testid="clase-fija-horario" className="shrink-0 text-[11.5px] font-medium text-muted-foreground">{clasesFijas.get(s.id)!.texto}</span>
                             )}

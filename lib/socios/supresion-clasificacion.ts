@@ -239,7 +239,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261218120100_mandatos_sepa_evidencia.sql',
   },
   recibos: { accion: 'CONSERVAR', detalle: 'Fiscal. Seudónimo por socio_id.' },
-  facturas: { accion: 'CONSERVAR', detalle: 'Fiscal (Veri*Factu). `receptor_nombre`/`receptor_nif` se conservan por obligación legal.' },
+  facturas: { accion: 'CONSERVAR', detalle: 'Fiscal (Veri*Factu). `receptor_nombre`/`receptor_nif`/`receptor_domicilio` se conservan por obligación legal.' },
   ventas_pos: { accion: 'CONSERVAR', detalle: 'Fiscal.' },
   devoluciones: { accion: 'CONSERVAR', detalle: 'Fiscal.' },
   pagos_historicos: { accion: 'CONSERVAR', detalle: 'Fiscal (histórico importado).' },

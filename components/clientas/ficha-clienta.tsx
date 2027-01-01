@@ -1,5 +1,7 @@
 'use client';
 
+import { FacturasPendientesFicha } from '@/components/clientas/datos-factura';
+import { nifValido } from '@/lib/nif';
 import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { CLAVE_AVISO_SUPRESION } from '@/lib/socios/resultado-supresion';
 import { useState, useEffect, useRef, useMemo } from 'react';
@@ -65,6 +67,7 @@ import {
   NotebookPen,
 } from 'lucide-react';
 import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
+import { plazaFijaViva, avisoFinPlazaFija, finDeSusPlazas, hastaElDia } from '@/lib/student/plaza-fija';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { cumpleMesDia } from '@/lib/socios/datos-privados';
@@ -393,9 +396,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [msgForm, setMsgForm] = useState({ asunto: '', cuerpo: '' });
   const [enviandoMsg, setEnviandoMsg] = useState(false);
   const [editForm, setEditForm] = useState<{
-    nombre: string; apellidos: string; email: string; telefono: string; nif: string; genero: Genero | '';
+    nombre: string; apellidos: string; email: string; telefono: string; nif: string; direccion: string; genero: Genero | '';
     camposExtra: Record<string, string | number | boolean | null>;
-  }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', genero: '', camposExtra: {} });
+  }>({ nombre: '', apellidos: '', email: '', telefono: '', nif: '', direccion: '', genero: '', camposExtra: {} });
   const sinCambios = useSinCambios(editForm, showEdit);
   // `esRenovacion` sin marcar por defecto: un cobro suelto es una venta, no una renovación del plan.
 
@@ -691,6 +694,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       email: socio!.email,
       telefono: socio!.telefono ?? '',
       nif: socio!.nif ?? '',
+      direccion: socio!.direccion ?? '',
       genero: generoDe(socio!.genero) ?? '',
       camposExtra: socio!.camposExtra ?? {},
     });
@@ -706,6 +710,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       email: editForm.email.trim(),
       telefono: editForm.telefono || null,
       nif: editForm.nif || null,
+      direccion: editForm.direccion.trim() || null,
       genero: editForm.genero || null,
       camposExtra: editForm.camposExtra,
     }, { puedeVerPrivados: veDatosPrivados, original: socio }));
@@ -904,7 +909,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const estrecha = modo === 'panel';
   const telefonoLimpio = socio.telefono ? socio.telefono.replace(/[^0-9+]/g, '') : '';
   const waHref = enlaceWhatsApp(socio.telefono, `¡Hola ${socio.nombre}!`);
-  const plazaFijaViva = plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA');
+  // Una plaza cuya fecha «hasta» ya pasó no reserva nada: no se la sigue llamando fija.
+  const tienePlazaViva = plazasFijas.some(p => p.socioId === id && plazaFijaViva(p, hoyTxt));
+  const finSuyo = finDeSusPlazas(plazasFijas.filter(p => p.socioId === id), hoyTxt);
+  const textoFija = tienePlazaViva ? `${etiquetaFija(socio.genero)}${finSuyo ? ` ${hastaElDia(finSuyo)}` : ''}` : '';
+  const tituloFija = finSuyo ? avisoFinPlazaFija(finSuyo, 'estudio') : 'Tiene clase fija: se le reserva sola cada semana';
   const reservaPermitida = puedeGestionarCalendario(rol);
 
   // «Recomendada por Laura Martín» / «Llegó por: instagram».
@@ -1190,7 +1199,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     .sort((a, b) => (a.diaSemana || 7) - (b.diaSemana || 7) || a.horaInicio.localeCompare(b.horaInicio))
     .map(p => {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
-      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
+      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}${p.vigenciaHasta ? ` ${hastaElDia(p.vigenciaHasta)}` : ''}` };
     });
   // Lo que le queda de cada actividad. De un bono combinado lo trae su suscripción, uno por bono vigente (pueden convivir
   // dos); el de una cuota repartida se cuenta en el servidor y lo ven quienes gestionan clientes.
@@ -1398,6 +1407,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // Los avisos de la ficha: arriba en el panel; en el teléfono, debajo del nombre y las acciones.
   const avisos = (
     <>
+        <FacturasPendientesFicha socioId={socio.id} onCompletar={gestionaClientas ? openEdit : undefined} />
         {reboteCorreo && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/[0.05] p-4">
               {reboteCorreo && (
@@ -1485,7 +1495,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       <NivelGlobal socioId={socio.id} />
       {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
       {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-      {plazaFijaViva && <span data-testid="etiqueta-clienta-fija" className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{etiquetaFija(socio.genero)}</span>}
+      {tienePlazaViva && <span data-testid="etiqueta-clienta-fija" title={tituloFija} className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{textoFija}</span>}
     </>
   );
 
@@ -1656,9 +1666,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             <NivelGlobal socioId={socio.id} />
             {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
             {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-            {plazaFijaViva && (
-              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
-                {etiquetaFija(socio.genero)}
+            {tienePlazaViva && (
+              <span data-testid="etiqueta-clienta-fija" title={tituloFija} className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {textoFija}
               </span>
             )}
           </div>
@@ -1727,14 +1737,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               <NivelGlobal socioId={socio.id} />
               {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} grande />}
               {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-              {plazaFijaViva && (
+              {tienePlazaViva && (
                 <span
                   data-testid="etiqueta-clienta-fija"
-                  title="Tiene clase fija: se le reserva sola cada semana"
+                  title={tituloFija}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[12.5px] font-medium text-foreground"
                 >
                   <CalendarClock size={13} aria-hidden />
-                  {etiquetaFija(socio.genero)}
+                  {textoFija}
                 </span>
               )}
             </>
@@ -3082,12 +3092,23 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               <FF label="Teléfono">
                 <input className={inputCls} value={editForm.telefono} onChange={e => setEditForm(f => ({ ...f, telefono: e.target.value }))} />
               </FF>
+              {/* El aviso va fuera del campo: con dos hijos, la etiqueta deja de estar asociada a la casilla. */}
               {veDatosPrivados && (
-                <FF label="NIF (opcional)">
-                  <input className={inputCls} value={editForm.nif} onChange={e => setEditForm(f => ({ ...f, nif: e.target.value }))} />
-                </FF>
+                <div>
+                  <FF label="NIF (opcional)">
+                    <input className={inputCls} value={editForm.nif} onChange={e => setEditForm(f => ({ ...f, nif: e.target.value }))} />
+                  </FF>
+                  {editForm.nif.trim() && !nifValido(editForm.nif) && (
+                    <p className="mt-1 text-[12px] text-muted-foreground">No parece un NIF o NIE español. Si es un pasaporte u otro documento, déjalo así.</p>
+                  )}
+                </div>
               )}
             </div>
+            {veDatosPrivados && (
+              <FF label="Dirección para facturas (opcional)">
+                <input className={inputCls} value={editForm.direccion} autoComplete="off" placeholder="Calle, número, código postal y ciudad" onChange={e => setEditForm(f => ({ ...f, direccion: e.target.value }))} />
+              </FF>
+            )}
             {camposPersonalizados.some(c => c.activo) && (
               <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
                 <CamposExtraFields

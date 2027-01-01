@@ -1292,3 +1292,38 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
   .student-app :is(.pantalla-completa, .pantalla-completa__velo, .pantalla-completa__cuerpo, .hoja-alta, .hoja-alta__velo, .va-detras, .reserva__chip, .reserva__pliegue) { transition: none; }
   .student-app:has(.pantalla-completa[data-abierta]) .va-detras { translate: none; }
 }
+
+/* ── Hoja de reserva de la web: la semana, las clases del día y el método de pago ── */
+.student-app .lista-clases { display: flex; flex-direction: column; gap: 12px; }
+.student-app .lista-clases__titulo { margin: 4px 4px 0; font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; }
+.student-app .lista-clases__semana { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.student-app .lista-clases__flecha { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: inherit; }
+.student-app .lista-clases__flecha:disabled { opacity: .35; }
+.student-app .lista-clases__dia { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted-foreground); font: inherit; font-size: 11px; }
+.student-app .lista-clases__dia b { font-size: 17px; font-weight: 500; color: var(--foreground); }
+.student-app .lista-clases__dia i { width: 4px; height: 4px; border-radius: 999px; }
+.student-app .lista-clases__dia i[data-hay] { background: var(--muted-foreground); }
+.student-app .lista-clases__dia--hoy, .student-app .lista-clases__dia--hoy b { color: var(--accent); }
+.student-app .lista-clases__dia--pasado { opacity: .45; }
+.student-app .lista-clases__dia[aria-pressed='true'] { border-bottom-color: var(--accent); }
+.student-app .lista-clases__cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 12px; background: var(--background); color: inherit; font: inherit; text-align: left; }
+.student-app .lista-clases__cabeza { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 14px; }
+.student-app .lista-clases__foto { flex: none; width: 76px; height: 76px; border-radius: 10px; object-fit: cover; background: var(--muted); }
+.student-app .lista-clases__datos { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: calc(13px * var(--escala-texto, 1)); }
+.student-app .lista-clases__datos strong { font-family: var(--font-display, var(--font-sans)); font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.student-app .lista-clases__fecha { font-weight: 600; font-size: calc(14px * var(--escala-texto, 1)); }
+.student-app .lista-clases__quien { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted-foreground); }
+.student-app .lista-clases__quien > span { display: inline-flex; align-items: center; gap: 4px; }
+/* En un móvil estrecho el botón baja a su propia línea: el nombre no se parte letra a letra. */
+@media (max-width: 420px) { .student-app .lista-clases__foto { width: 60px; height: 60px; } .student-app .lista-clases__datos strong { font-size: calc(16px * var(--escala-texto, 1)); } }
+.student-app .metodos { display: flex; flex-direction: column; gap: 8px; }
+.student-app .metodos button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--card); color: inherit; font: inherit; font-weight: 600; text-align: left; }
+.student-app .metodos button[aria-pressed='true'] { border: 2px solid var(--primary); }
+.student-app .metodos__marcas { display: flex; gap: 4px; margin-left: auto; }
+.student-app .metodos__marcas span { display: grid; place-items: center; width: 34px; height: 22px; border-radius: 4px; color: #fff; font-size: 9px; font-weight: 800; font-style: italic; }
+.student-app .metodos__plan { flex: 1; display: flex; flex-direction: column; padding: 6px 0; }
+.student-app .metodos__plan small { font-weight: 400; color: var(--muted-foreground); }
+.student-app .reserva__caja > a.t-meta { display: inline-block; margin-top: 10px; text-decoration: underline; }
+.student-app .metodos__plan { flex: 1; display: flex; flex-direction: column; padding: 6px 0; }
+.student-app .metodos__plan small { font-weight: 400; color: var(--muted-foreground); }
+.student-app .reserva__caja > a.t-meta { display: inline-block; margin-top: 10px; text-decoration: underline; }

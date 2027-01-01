@@ -13,6 +13,7 @@
 // sitios preguntan lo mismo y no pueden volver a divergir.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Banknote, CreditCard, Landmark, Smartphone } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -38,7 +39,10 @@ export function DialogoMetodoCobro({
   sinEspecificar = true,
   recibos,
   conFecha = true,
+  reciboId,
 }: {
+  /** El recibo que se cobra, cuando no se pasa `recibos`: para avisar si su factura va a esperar. */
+  reciboId?: string | null;
   abierto: boolean;
   /** Quién y cuánto, para que se vea qué se está marcando: «Laura — 120,00 €». Con `recibos`, solo quién. */
   detalle: ReactNode;
@@ -89,6 +93,7 @@ export function DialogoMetodoCobro({
             )}
           </div>
         )}
+        {conFecha && <AvisoDatosFactura reciboIds={recibos ? ids : reciboId ? [reciboId] : []} />}
         {conFecha && <CampoFechaCobro valor={fecha} onCambiar={setFecha} />}
         <div className="mt-2 grid grid-cols-2 gap-2">
           {METODOS.map(({ metodo, etiqueta, Icono }) => (

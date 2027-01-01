@@ -332,6 +332,8 @@ export interface RowFacturas {
   concepto: string | null;
   // migr 20261231090000.
   fecha_operacion: string | null;
+  // migr 20270101120000.
+  receptor_domicilio: string | null;
 }
 
 export interface RowInstructores {
@@ -4504,6 +4506,8 @@ export interface RowRegaloAjustes {
   caducidad_meses: number;
   terminos: string | null;
   actualizado_en: string;
+  // migr 20270101145452.
+  regala_planes: boolean | null;
 }
 
 export interface RowTarjetasRegalo {
@@ -4530,6 +4534,16 @@ export interface RowTarjetasRegalo {
   correo_enviado_en: string | null;
   creada_en: string;
   or: string;
+  // migr 20270101145452.
+  plan_id: string | null;
+  // migr 20270101145452.
+  plan_sesiones: number | null;
+  // migr 20270101145452.
+  plan_validez_dias: number | null;
+  // migr 20270101145452.
+  plan_nombre: string | null;
+  // migr 20270101145452.
+  suscripcion_id: string | null;
 }
 
 export interface RowMovimientosRegalo {
@@ -6107,6 +6121,7 @@ export type FacturasInsert = {
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
   fecha_operacion?: string | null | null;
+  receptor_domicilio?: string | null | null;
 }
 
 export type FacturasUpdate = {
@@ -6138,6 +6153,7 @@ export type FacturasUpdate = {
   venta_pos_id?: string | null | null;
   concepto?: string | null | null;
   fecha_operacion?: string | null | null;
+  receptor_domicilio?: string | null | null;
 }
 
 export type InstructoresInsert = {
@@ -13302,6 +13318,7 @@ export type RegaloAjustesInsert = {
   caducidad_meses?: number | null;
   terminos?: string | null | null;
   actualizado_en?: string | null;
+  regala_planes?: boolean | null | null;
 }
 
 export type RegaloAjustesUpdate = {
@@ -13314,6 +13331,7 @@ export type RegaloAjustesUpdate = {
   caducidad_meses?: number | null;
   terminos?: string | null | null;
   actualizado_en?: string | null;
+  regala_planes?: boolean | null | null;
 }
 
 export type TarjetasRegaloInsert = {
@@ -13340,6 +13358,11 @@ export type TarjetasRegaloInsert = {
   correo_enviado_en?: string | null | null;
   creada_en?: string | null;
   or?: string | null;
+  plan_id?: string | null | null;
+  plan_sesiones?: number | null | null;
+  plan_validez_dias?: number | null | null;
+  plan_nombre?: string | null | null;
+  suscripcion_id?: string | null | null;
 }
 
 export type TarjetasRegaloUpdate = {
@@ -13366,6 +13389,11 @@ export type TarjetasRegaloUpdate = {
   correo_enviado_en?: string | null | null;
   creada_en?: string | null;
   or?: string | null;
+  plan_id?: string | null | null;
+  plan_sesiones?: number | null | null;
+  plan_validez_dias?: number | null | null;
+  plan_nombre?: string | null | null;
+  suscripcion_id?: string | null | null;
 }
 
 export type MovimientosRegaloInsert = {

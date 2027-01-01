@@ -1,4 +1,5 @@
 import { etiquetaFija, type Genero } from '@/lib/genero';
+import { hastaElDia } from '@/lib/student/plaza-fija';
 
 /**
  * «Clienta fija» / «Cliente fijo»: al lado del nombre de quien tiene una plaza
@@ -12,13 +13,13 @@ import { etiquetaFija, type Genero } from '@/lib/genero';
  * son los mismos que ya usa la ficha para sus badges, y `--brand-secondary` se
  * deriva para ser legible sobre ese tinte.
  */
-export function EtiquetaFija({ genero }: { genero?: Genero | null }) {
+export function EtiquetaFija({ genero, hasta }: { genero?: Genero | null; /** Solo si todas sus plazas son temporales. */ hasta?: string | null }) {
   return (
     <span
       data-testid="etiqueta-fija"
       className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-[10.5px] font-semibold leading-none text-brand-secondary"
     >
-      {etiquetaFija(genero)}
+      {etiquetaFija(genero)}{hasta ? ` ${hastaElDia(hasta)}` : ''}
     </span>
   );
 }

@@ -138,7 +138,7 @@ export default function ReservasEnTuWebPage() {
 
         <h3>El widget de Tentare: sin código, en minutos</h3>
         <p><Link href="/">El widget de Tentare</Link> está diseñado específicamente para estudios de Pilates. Se instala copiando un único fragmento de código en cualquier web, sin plugins adicionales ni conocimientos técnicos. Con la sesión iniciada, el cliente reserva dentro de tu propia web; la primera vez, la reserva se termina en la página de tu estudio en Tentare, donde elige el reformer concreto, si la sala tiene sus puestos definidos, y paga.</p>
-        <p>El diseño del widget se adapta a los colores y la identidad visual de tu estudio, y en todos los planes la app de tus clientes lleva tu nombre, tu logo y tus colores; Tentare solo aparece en una línea discreta de «Reservas seguras con Tentare».</p>
+        <p>El diseño del widget se adapta a los colores y la identidad visual de tu estudio, y en todos los planes la app de tus clientes lleva tu nombre, tu logo y tus colores; Tentare solo aparece en una línea discreta de «Powered by Tentare».</p>
 
         <h2 id="s4">Pagos y RGPD: lo que debes resolver antes de activar las reservas</h2>
         <p>Integrar cobros en tu web no significa que vayas a almacenar datos de tarjeta. Lo correcto, y lo que exige la normativa <a href="https://www.pcisecuritystandards.org" target="_blank" rel="noopener noreferrer nofollow">PCI-DSS</a>, es que una pasarela certificada como Stripe o Redsys gestione ese proceso. El widget del proveedor suele incluir esta pasarela integrada; si no la incluye, conviene verificar qué solución complementaria requiere antes de activarlo en un entorno profesional. Nunca deberías gestionar datos de tarjeta en tu propia web directamente.</p>

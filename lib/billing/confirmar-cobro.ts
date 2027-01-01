@@ -332,7 +332,7 @@ export async function aplicarEfectosCobro(
   let renovacionFallida = false;
   let renovacionPendiente = false;
 
-  const marcarFacturaPendiente = async (detalle: unknown, opciones: { faltaNif?: boolean } = {}) => {
+  const marcarFacturaPendiente = async (detalle: unknown, opciones: { faltaNif?: boolean; faltaDomicilio?: boolean } = {}) => {
     selladoOk = false;
     // Sin la marca, el conciliador que reintenta los sellados no ve este recibo y
     // se queda COBRADO sin factura para siempre: ese fallo se avisa aparte. Y
@@ -353,7 +353,8 @@ export async function aplicarEfectosCobro(
     // Sin NIF del estudio no es una avería: la propietaria lo ve en «por decidir»
     // («Falta tu NIF») y la factura sale cuando lo pone. Avisar a Sentry por cada
     // cobro de un estudio sin NIF solo sería ruido.
-    if (opciones.faltaNif) return;
+    // Lo mismo si falta el domicilio del cliente: es un dato por completar, y se ve en su ficha.
+    if (opciones.faltaNif || opciones.faltaDomicilio) return;
     if (p.reparacion) {
       // El camino que ganó la transición ya lo reportó segundos antes: capturarlo
       // otra vez duplicaría el aviso en CADA cobro de un estudio sin NIF.
@@ -400,7 +401,7 @@ export async function aplicarEfectosCobro(
             // que reintentar ni que avisar. El cobro es el mismo.
             await limpiarFacturaPendiente();
           } else {
-            await marcarFacturaPendiente(r.error, { faltaNif: r.faltaNif });
+            await marcarFacturaPendiente(r.error, { faltaNif: r.faltaNif, faltaDomicilio: r.faltaDomicilio });
           }
           break;
         }
@@ -898,7 +899,7 @@ export async function reintentarFacturasPendientesDeSellar(
       await admin.from('recibos').update({ factura_pendiente_sellar: false })
         .eq('id', rec.id).eq('studio_id', rec.studio_id);
       if (res.ok) selladas++;
-    } else if (!res.faltaNif) {
+    } else if (!res.faltaNif && !res.faltaDomicilio) {
       // Sin NIF se queda marcada, sin avisar: sale sola en cuanto lo pongan (si
       // aún está dentro de la ventana) y la bandeja «por decidir» ya lo cuenta.
       Sentry.captureMessage('[reintentarFacturasPendientesDeSellar] sigue sin poder sellar', {

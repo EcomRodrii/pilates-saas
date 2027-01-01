@@ -362,7 +362,7 @@ export function FormularioContacto(p: Props) {
           {captcha}
           <button type="submit" disabled={enviando || p.vistaPrevia} className="contacto-enviar"
             style={{
-              width: '100%', minHeight: 52, padding: '0 24px', borderRadius: 999, border: 0,
+              width: '100%', minHeight: 52, padding: '0 24px', borderRadius: 8, border: 0,
               background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', fontSize: 15.5, fontWeight: 700,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
               cursor: enviando ? 'wait' : p.vistaPrevia ? 'not-allowed' : 'pointer', opacity: enviando || p.vistaPrevia ? 0.7 : 1,

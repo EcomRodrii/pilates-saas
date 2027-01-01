@@ -27,7 +27,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Menu, Phone, X } from 'lucide-react';
+import { ChevronDown, Menu, Phone } from 'lucide-react';
 import { cq, sans, serif } from '@/lib/reservar-publico-tokens';
 import { inicialDe } from '@/lib/monograma-estudio';
 import {
@@ -59,7 +59,7 @@ export interface NavegacionCabecera {
 }
 
 export function CabeceraReservar({
-  nombre, ciudad, logoUrl, logoHorizontal = false, sobreFoto, navegacion, socia, onAcceder, onCerrarSesion, titulo,
+  nombre, ciudad, logoUrl, logoHorizontal = false, sobreFoto, navegacion, socia, slug, onAcceder, onCerrarSesion, titulo,
 }: {
   nombre: string;
   ciudad: string | null | undefined;
@@ -75,7 +75,8 @@ export function CabeceraReservar({
    * la de antes, y lo que vigila e2e/reservar-p6-callejones-y-doble-alta.spec.ts.
    */
   navegacion: NavegacionCabecera | null;
-  socia: { nombre: string } | null;
+  socia: { nombre: string; email?: string; fotoUrl?: string | null } | null;
+  slug: string;
   onAcceder: () => void;
   onCerrarSesion: () => void;
 }) {
@@ -95,7 +96,7 @@ export function CabeceraReservar({
     ? secundario
     : { background: 'var(--portal-brand)', border: '1px solid var(--portal-brand)', color: 'var(--portal-brand-foreground)' };
   const pildora: CSSProperties = {
-    height: ALTO_CONTROL, padding: '0 16px', borderRadius: 999,
+    height: ALTO_CONTROL, padding: '0 16px', borderRadius: 8,
     display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0,
     fontFamily: sans, fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer',
   };
@@ -148,34 +149,7 @@ export function CabeceraReservar({
         )}
 
         {socia ? (
-          // Quién ha entrado: su inicial y, en escritorio, su nombre. En el
-          // móvil solo la inicial —con el nombre, el del estudio se quedaba en
-          // cuatro letras—; el lector de pantalla lo oye entero siempre.
-          <div style={{ ...pildora, ...secundario, padding: '0 4px 0 6px', gap: 8, cursor: 'default' }}>
-            <span aria-hidden="true" style={{
-              width: 30, height: 30, borderRadius: 999, flexShrink: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', fontSize: 12, fontWeight: 800,
-            }}>
-              {inicialDe(socia.nombre)}
-            </span>
-            <span aria-hidden="true" className="reservar-solo-ancho" style={{ fontWeight: 600, maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {socia.nombre.split(' ')[0]}
-            </span>
-            <span className="sr-only">Has entrado como {socia.nombre}</span>
-            <button
-              type="button"
-              onClick={onCerrarSesion}
-              aria-label="Cerrar sesión"
-              className="reservar-foco"
-              style={{
-                width: 32, height: 32, borderRadius: 999, border: 'none', background: 'transparent', color: tintaSuave,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0,
-              }}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
+          <MenuCuenta socia={socia} slug={slug} onCerrarSesion={onCerrarSesion} estiloBoton={{ ...pildora, ...secundario }} />
         ) : (
           <button type="button" onClick={onAcceder} className="reservar-boton reservar-foco" style={{ ...pildora, ...primario }}>
             Acceder
@@ -192,6 +166,72 @@ export function CabeceraReservar({
         )}
       </div>
     </header>
+  );
+}
+
+/** Quién ha entrado: foto o inicial y nombre; al tocar, su correo, su panel y cerrar sesión. */
+function MenuCuenta({ socia, slug, onCerrarSesion, estiloBoton }: {
+  socia: { nombre: string; email?: string; fotoUrl?: string | null }; slug: string; onCerrarSesion: () => void; estiloBoton: CSSProperties;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState({ top: 0, right: 0 });
+  // Fijo y colgado de `body`, como «Más secciones»: la portada recorta lo que se sale de ella.
+  function alternar() {
+    const r = boton.current?.getBoundingClientRect();
+    if (r) setRect({ top: r.bottom + 8, right: document.documentElement.clientWidth - r.right });
+    setAbierto((v) => !v);
+  }
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: PointerEvent) => { const t = e.target as Node; if (!caja.current?.contains(t) && !menu.current?.contains(t)) setAbierto(false); };
+    const alMoverse = () => setAbierto(false);
+    const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setAbierto(false); boton.current?.focus(); } };
+    document.addEventListener('pointerdown', fuera);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('resize', alMoverse);
+    window.addEventListener('scroll', alMoverse, { passive: true });
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', escape); window.removeEventListener('resize', alMoverse); window.removeEventListener('scroll', alMoverse); };
+  }, [abierto]);
+  const entrada: CSSProperties = {
+    display: 'block', width: '100%', padding: '10px 14px', border: 0, background: 'transparent', color: 'var(--portal-ink)',
+    fontFamily: sans, fontSize: 13, fontWeight: 600, textAlign: 'left', textDecoration: 'none', cursor: 'pointer',
+  };
+  return (
+    <div ref={caja} style={{ position: 'relative', flexShrink: 0 }}>
+      <button ref={boton} type="button" aria-expanded={abierto} aria-label={`Tu cuenta: ${socia.nombre}`} onClick={alternar}
+        className="reservar-foco" style={{ ...estiloBoton, minWidth: ALTO_CONTROL, padding: '0 5px', justifyContent: 'center', gap: 8, borderRadius: 999 }}>
+        {socia.fotoUrl
+          // eslint-disable-next-line @next/next/no-img-element -- su foto de perfil, de Storage
+          ? <img src={socia.fotoUrl} alt="" style={{ width: 30, height: 30, borderRadius: 999, objectFit: 'cover' }} />
+          : <span aria-hidden="true" style={{
+            width: 30, height: 30, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', fontSize: 12, fontWeight: 800,
+          }}>{inicialDe(socia.nombre)}</span>}
+        <span aria-hidden="true" className="reservar-solo-ancho" style={{ fontWeight: 600, maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {socia.nombre.split(' ')[0]}
+        </span>
+        <ChevronDown size={14} aria-hidden="true" className="reservar-solo-ancho" />
+        <span className="sr-only">Has entrado como {socia.nombre}</span>
+      </button>
+      {abierto && typeof document !== 'undefined' && createPortal(
+        <div ref={menu} className="reservar-menu" style={{
+          position: 'fixed', right: rect.right, top: rect.top, zIndex: 100, minWidth: 220, maxWidth: 'min(280px, 80vw)', padding: '6px 0',
+          background: 'var(--portal-surface)', color: 'var(--portal-ink)', border: '1px solid var(--portal-line)', borderRadius: 12,
+          boxShadow: '0 12px 32px rgba(0,0,0,.14)', fontFamily: sans,
+        }}>
+          <div style={{ padding: '6px 14px 10px', borderBottom: '1px solid var(--portal-line)', overflowWrap: 'anywhere' }}>
+            <strong style={{ display: 'block', fontSize: 13 }}>{socia.nombre}</strong>
+            {socia.email && <span style={{ fontSize: 12, color: 'var(--portal-muted)' }}>{socia.email}</span>}
+          </div>
+          <a href={`/portal/${slug}`} className="reservar-foco" style={entrada}>Ir a mi panel</a>
+          <button type="button" className="reservar-foco" style={entrada} onClick={() => { setAbierto(false); onCerrarSesion(); }}>Cerrar sesión</button>
+        </div>,
+        document.body,
+      )}
+    </div>
   );
 }
 

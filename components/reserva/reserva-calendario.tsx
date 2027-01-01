@@ -910,7 +910,7 @@ export function ReservaCalendario({
             tokens={{
               surface: t.surface, line: t.line, ink: t.ink, mutedText: t.muted,
               acento: 'var(--portal-brand)', acentoTexto: 'var(--portal-brand-foreground)',
-              fuenteDisplay: serif, fuenteUI: fontFamily, radioChip: 14,
+              fuenteDisplay: serif, fuenteUI: fontFamily, radioChip: 10,
             }}
           />
           {filtrosChips && filtrosChips.length > 0 && (() => {
@@ -935,7 +935,7 @@ export function ReservaCalendario({
                     // importante que igualar el matiz del mockup: se mantiene
                     // sólido, y del diseño solo se toma lo que no choca
                     // (padding/tamaño/peso, y `--sec` en el texto inactivo).
-                    padding: '7px 14px', borderRadius: 999, fontSize: 11.5, fontWeight: 800,
+                    padding: '7px 14px', borderRadius: 8, fontSize: 11.5, fontWeight: 800,
                     fontFamily, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
                     border: `1px solid ${chip.activo ? 'var(--portal-brand)' : t.line}`,
                     background: chip.activo ? 'var(--portal-brand)' : t.surface,
@@ -2436,7 +2436,7 @@ function EstadoVacio({ t, titulo, cuerpo, ctaLabel, onCta }: {
       <p style={{ fontSize: 13, color: t.muted, marginTop: 6, maxWidth: 300, marginInline: 'auto' }}>{cuerpo}</p>
       {ctaLabel && onCta && (
         <button type="button" onClick={onCta} style={{
-          marginTop: 18, height: 42, padding: '0 20px', borderRadius: 999, cursor: 'pointer',
+          marginTop: 18, height: 42, padding: '0 20px', borderRadius: 8, cursor: 'pointer',
           background: 'transparent', border: '1px solid color-mix(in oklab, var(--portal-brand) 40%, transparent)',
           color: MARCA_TEXTO, fontFamily: sans, fontWeight: 700, fontSize: 13,
         }}>
@@ -2462,7 +2462,7 @@ function EstadoErrorRed({ t, titulo = 'No hemos podido cargar el horario', onRei
         Parece un problema de conexión. Inténtalo de nuevo en unos segundos.
       </p>
       <button type="button" onClick={onReintentar} style={{
-        marginTop: 18, height: 42, padding: '0 20px', borderRadius: 999, cursor: 'pointer', border: 'none',
+        marginTop: 18, height: 42, padding: '0 20px', borderRadius: 8, cursor: 'pointer', border: 'none',
         background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', fontFamily: sans, fontWeight: 700, fontSize: 13,
       }}>
         Reintentar
@@ -2511,7 +2511,7 @@ function RejillaGridError({ t, titulo = 'No hemos podido cargar el horario', onR
         Parece un problema de conexión. Inténtalo de nuevo en unos segundos.
       </p>
       <button type="button" onClick={onReintentar} style={{
-        marginTop: 18, height: 42, padding: '0 20px', borderRadius: 999, cursor: 'pointer', border: 'none',
+        marginTop: 18, height: 42, padding: '0 20px', borderRadius: 8, cursor: 'pointer', border: 'none',
         background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)', fontFamily: GRID_FUENTE, fontWeight: 700, fontSize: 13,
       }}>
         Reintentar

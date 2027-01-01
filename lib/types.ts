@@ -1493,6 +1493,8 @@ export interface Factura {
   /** Solo si la operación es de un día anterior al de expedición. Manda en el IVA. */
   fechaOperacion?: string | null;
   receptorNombre: string;
+  /** Domicilio copiado al emitir una factura completa. `null` en simplificadas y en las anteriores. */
+  receptorDomicilio?: string | null;
   receptorNIF: string | null;
   baseImponible: number;
   tipoIVA: number;

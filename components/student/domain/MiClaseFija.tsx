@@ -10,7 +10,7 @@ import { etiquetaDia, euros, fechaCorta, fechaLarga, horaAhora } from '@/lib/stu
 import { nombreDia } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA, losDias } from '@/lib/student/plaza-fija-textos';
 import {
-  FRASE_ACTIVA, FRASE_CON_BOLSA, avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
+  FRASE_ACTIVA, FRASE_CON_BOLSA, FRASE_TEMPORAL, avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
   type EstadoSemana, type SemanaFija,
 } from '@/lib/student/clase-fija-vista';
 import { coberturaPlazaFija, fechasDeLaPlaza, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
@@ -199,9 +199,10 @@ export function MiClaseFija({ plazas, calendario, onCambio }: {
                   <TituloClase plaza={plaza} />
                 </Link>
               ) : <TituloClase plaza={plaza} />}
-              <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{plaza.sinCuota ? e.hasta : `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}`}</p>
+              <p data-testid="clase-fija-hasta" style={{ margin: '8px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{plaza.sinCuota || e.fin ? e.hasta : `${e.hasta} · ${TEXTOS_PLAZA_FIJA.vaConTuCuota}`}</p>
+              {e.fin && <p data-testid="clase-fija-fin" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--on-dark)' }}>{e.fin}</p>}
               <p data-testid="plaza-fija-reservada-sola" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
-                {plaza.sinCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: reserva cada semana desde el horario o pregunta a tu estudio.' : calendario.conBolsa && e.frase === FRASE_ACTIVA ? FRASE_CON_BOLSA : e.frase}
+                {plaza.sinCuota && e.tono === 'activa' ? 'Ahora no se reserva sola: reserva cada semana desde el horario o pregunta a tu estudio.' : calendario.conBolsa && (e.frase === FRASE_ACTIVA || e.frase === FRASE_TEMPORAL) ? FRASE_CON_BOLSA : e.frase}
               </p>
               {cobertura && e.tono !== 'sin-clase' && (
                 <p data-testid="clase-fija-cobertura" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, fontWeight: 700, color: 'var(--on-dark)' }}>
@@ -340,7 +341,7 @@ export function MiClaseFija({ plazas, calendario, onCambio }: {
         {noVoy && avisoNoVoy && (
           <div data-testid="no-puedo-aviso" style={{ background: 'var(--accent-soft)', borderRadius: 'var(--radius-sm)', padding: '11px 14px', marginTop: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--accent-soft-foreground)' }}>
-              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana, calendario.conBolsa)}
+              {TEXTOS_PLAZA_FIJA.noPuedoSolo(noVoy.plaza.diaSemana, calendario.conBolsa, !!noVoy.plaza.vigenciaHasta)}
             </p>
             <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--accent-soft-foreground)' }}>
               {avisoNoVoy.devolveriaCredito ? TEXTOS_PLAZA_FIJA.noPuedoATiempo : TEXTOS_PLAZA_FIJA.noPuedoTarde(avisoNoVoy.horasVentana)}

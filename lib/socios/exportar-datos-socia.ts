@@ -507,7 +507,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       })),
       facturas: porFecha(facturas, 'fecha_emision').map(f => ({
         numero: str(f.numero_completo), serie: str(f.serie), tipo: str(f.tipo), fecha: str(f.fecha_emision), concepto: str(f.concepto),
-        receptor: { nombre: str(f.receptor_nombre), nif: str(f.receptor_nif) },
+        receptor: { nombre: str(f.receptor_nombre), nif: str(f.receptor_nif), domicilio: str(f.receptor_domicilio) },
         base: num(f.base_imponible), tipoIva: num(f.tipo_iva), cuotaIva: num(f.cuota_iva), total: num(f.total),
         rectificaA: str(f.rectifica_a), verifactu: { estado: str(f.verifactu_estado), qr: str(f.verifactu_qr_url) },
       })),
@@ -716,7 +716,7 @@ async function conversacionesExportables(
   return conversaciones.filter(c => c.tipo === 'ALUMNA_MOSTRADOR').map(c => c.id);
 }
 
-const COLUMNAS_FACTURA = 'id, recibo_id, venta_pos_id, numero_completo, serie, tipo, fecha_emision, concepto, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, rectifica_a, verifactu_estado, verifactu_qr_url';
+const COLUMNAS_FACTURA = 'id, recibo_id, venta_pos_id, numero_completo, serie, tipo, fecha_emision, concepto, receptor_nombre, receptor_nif, receptor_domicilio, base_imponible, tipo_iva, cuota_iva, total, rectifica_a, verifactu_estado, verifactu_qr_url';
 
 function nombreDePregunta(m: Map<string, Fila>, id: unknown): string | null {
   return id == null ? null : str(m.get(String(id))?.pregunta);

@@ -6,6 +6,7 @@
 // deshace; el resultado cuenta lo que DIJO el servidor de cada uno, nunca «N
 // procesados» a secas.
 
+import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCheck, Loader2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -125,6 +126,7 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
               <ListaRecibosACobrar privada recibos={enLista} quitados={quitados} onAlternar={id => setQuitados(q => alternarQuitado(q, id))} />
               {enLista.length > 1 && <p className="text-[13px] text-muted-foreground" aria-live="polite">{marcados.length === 0 ? 'Marca al menos un recibo.' : 'Quita el que no hayas cobrado.'}</p>}
             </div>
+            <AvisoDatosFactura reciboIds={marcados} />
             <CampoFechaCobro valor={fecha} onCambiar={setFecha} />
             <div className="flex gap-3">
               <button onClick={cerrar} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-background">

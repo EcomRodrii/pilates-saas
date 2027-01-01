@@ -123,7 +123,7 @@ export function PortadaReservar({ foto, titular, subtitulo, cta, onCta, cabecera
               onClick={onCta}
               className="reservar-boton reservar-foco"
               style={{
-                marginTop: cq(14, 1.6, 20), height: 44, padding: '0 18px 0 20px', borderRadius: 999,
+                marginTop: cq(14, 1.6, 20), height: 44, padding: '0 18px 0 20px', borderRadius: 8,
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 border: 'none', background: TINTA_SOBRE_FOTO, color: TINTA_SOBRE_CREMA,
                 fontFamily: sans, fontSize: 13.5, fontWeight: 800, cursor: 'pointer',

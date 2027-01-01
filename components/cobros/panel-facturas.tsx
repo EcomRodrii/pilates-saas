@@ -308,7 +308,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 <Renglon texto="Total" fuerte valor={`${kpi(previewFactura.total)} €`} />
               </Tarjeta>
               <Tarjeta rayas>
-                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
+                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewFactura.receptorDomicilio, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
                 <Renglon texto={emisorNombre} nota={[emisorNif, emisorDireccion].filter(Boolean).join(' · ') || 'Emisor'} />
               </Tarjeta>
               {previewFactura.verifactuHash && (
@@ -619,6 +619,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                   <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Receptor</p>
                   <p className="font-bold text-foreground">{previewFactura.receptorNombre}</p>
                   {previewFactura.receptorNIF && <p className="text-muted-foreground">{previewFactura.receptorNIF}</p>}
+                  {previewFactura.receptorDomicilio && <p className="text-muted-foreground">{previewFactura.receptorDomicilio}</p>}
                   {previewSocio?.telefono && <p className="text-muted-foreground">{previewSocio.telefono}</p>}
                 </div>
               </div>

@@ -191,7 +191,7 @@ export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, fi
             Parece un problema de conexión. Inténtalo de nuevo en unos segundos.
           </p>
           <button type="button" className="reserva-semana-foco" onClick={error.onReintentar} style={{
-            marginTop: 18, minHeight: 44, padding: '0 22px', borderRadius: 999, border: 0, cursor: 'pointer',
+            marginTop: 18, minHeight: 44, padding: '0 22px', borderRadius: 8, border: 0, cursor: 'pointer',
             background: marca, color: 'var(--portal-brand-foreground)', fontFamily: sans, fontWeight: 700, fontSize: 13.5,
           }}>
             Reintentar
@@ -211,7 +211,7 @@ export function HorarioSemana({ slots, hoy, lunes, onCambiarSemana, onElegir, fi
           </p>
           {proxima ? (
             <button type="button" className="reserva-semana-foco" onClick={() => { enfocarAnterior.current = true; onCambiarSemana(proxima); }} style={{
-              marginTop: 18, minHeight: 44, padding: '0 22px', borderRadius: 999, cursor: 'pointer', background: 'transparent',
+              marginTop: 18, minHeight: 44, padding: '0 22px', borderRadius: 8, cursor: 'pointer', background: 'transparent',
               border: `1px solid color-mix(in srgb, ${marca} 45%, transparent)`, color: 'var(--portal-ink)',
               fontFamily: sans, fontWeight: 700, fontSize: 13.5,
             }}>
@@ -380,7 +380,7 @@ function ChipFiltro({ chip }: { chip: FiltroChip }) {
       onClick={chip.onClick}
       aria-pressed={chip.activo}
       style={{
-        minHeight: 44, padding: '0 16px', borderRadius: 999, fontSize: 12.5, fontWeight: 700,
+        minHeight: 44, padding: '0 16px', borderRadius: 8, fontSize: 12.5, fontWeight: 700,
         fontFamily: sans, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
         // Sólido con el color de marca, como en la lista: el `marca=` del
         // snippet tiene que verse tal cual, sin mezclar.

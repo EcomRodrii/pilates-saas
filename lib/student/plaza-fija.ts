@@ -8,6 +8,7 @@
 // servidor con su propia regla.
 
 import { esReservaPlazaFija } from '../reservas/plaza-fija-id.ts';
+import { fechaCorta } from './formato.ts';
 
 export interface PlazaFijaMin {
   /** Hace falta para pedir una pausa de ESTA plaza. */
@@ -364,4 +365,32 @@ export function plazaDeLaReserva<P extends { id: string | null; diaSemana: numbe
     && p.sala === clase.sala
     && (!p.tipoClaseId || p.tipoClaseId === clase.tipoClaseId));
   return casan.length === 1 ? casan[0] : null;
+}
+
+// ── Hasta cuándo llega una plaza temporal ────────────────────────────────────
+// Una sola regla y una sola redacción para la app y el panel: una plaza con fecha «hasta» reserva hasta ese día INCLUIDO y
+// después ninguna semana más. Se dice mientras sigue valiendo, no solo cuando ya ha dejado de reservar.
+
+/** La fecha de fin de una plaza temporal que aún vale hoy. `null`: sin fecha de fin, de baja o ya terminada. */
+export function finDePlazaFija(p: { estado: string; vigenciaHasta?: string | null }, hoyISO: string): string | null {
+  return plazaFijaViva(p, hoyISO) ? p.vigenciaHasta ?? null : null;
+}
+
+/** De las plazas de una persona: si alguna viva no tiene fin, no termina (`null`); si todas lo tienen, la última fecha. */
+export function finDeSusPlazas(plazas: readonly { estado: string; vigenciaHasta?: string | null }[], hoyISO: string): string | null {
+  const vivas = plazas.filter((p) => plazaFijaViva(p, hoyISO));
+  if (vivas.length === 0 || vivas.some((p) => !p.vigenciaHasta)) return null;
+  return vivas.map((p) => p.vigenciaHasta as string).sort().at(-1) ?? null;
+}
+
+/** «hasta el sáb 2 ene», para pegar a una etiqueta o a un nombre. */
+export function hastaElDia(hasta: string): string {
+  return `hasta el ${fechaCorta(hasta)}`;
+}
+
+export function avisoFinPlazaFija(hasta: string, para: 'alumna' | 'estudio'): string {
+  const dia = fechaCorta(hasta);
+  return para === 'alumna'
+    ? `Termina el ${dia}, incluido: después no se te reserva ninguna semana. Si quieres seguir, pídeselo a tu estudio.`
+    : `Termina el ${dia}, incluido: después no se le reserva ninguna semana. Si debe seguir, cambia su fecha «hasta».`;
 }

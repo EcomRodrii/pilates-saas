@@ -557,6 +557,7 @@ for (const caducada of [false, true]) test(`cerrar sesión${caducada ? ' ya cadu
   const guardada = () => page.evaluate(() => (JSON.parse(localStorage.getItem('sb-portal-auth') ?? 'null') as { user?: { id?: string } } | null)?.user?.id ?? null);
 
   await page.goto(`/reservar/${SLUG}?tab=clases`);
+  await page.getByRole('button', { name: /^Tu cuenta/ }).click();
   const salir = page.getByRole('button', { name: 'Cerrar sesión' });
   await expect(salir).toBeVisible({ timeout: 150_000 });
   if (caducada) await page.evaluate(() => {

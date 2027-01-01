@@ -9,6 +9,7 @@
 // dos pantallas no puedan decir cosas distintas de la misma clase fija.
 // Lógica pura: el tiempo entra por `ahoraMs`.
 
+import { plazaFijaViva } from './student/plaza-fija.ts';
 import { hoyEnEstudio } from './utils.ts';
 import { plazasFijasSinSesion } from './plazas-fijas-slot.ts';
 import { estadoPausa } from './plazas-fijas-pausa.ts';
@@ -49,7 +50,7 @@ export function estadoDeClaseFija(p: PlazaFija, hoy: string): EstadoClaseFija {
   return 'activa';
 }
 
-/** Las alumnas con alguna clase fija viva (no de baja), por nombre, y sus clases por día y hora. */
+/** Las alumnas con alguna clase fija viva (ni de baja ni terminada), por nombre, y sus clases por día y hora. */
 export function clasesFijasPorAlumna(entrada: {
   plazasFijas: PlazaFija[];
   sesiones: Sesion[];
@@ -59,7 +60,7 @@ export function clasesFijasPorAlumna(entrada: {
   ahoraMs: number;
 }): AlumnaConClasesFijas[] {
   const hoy = hoyEnEstudio(new Date(entrada.ahoraMs));
-  const vivas = entrada.plazasFijas.filter(p => p.estado !== 'BAJA');
+  const vivas = entrada.plazasFijas.filter(p => plazaFijaViva(p, hoy));
   const huerfanas = new Set(plazasFijasSinSesion(vivas, entrada.sesiones, entrada.ahoraMs).map(p => p.id));
   const porSocia = new Map<string, PlazaFija[]>();
   for (const p of vivas) {

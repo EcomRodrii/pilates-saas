@@ -152,6 +152,16 @@ test.describe('Mis clases → «Clase fija»', () => {
     // Las recuperaciones viven en Mi plan.
     await expect(page.getByText(/clase por recuperar/)).toHaveCount(0);
   });
+
+  test('con una plaza temporal aún vigente: dice hasta cuándo y que después no se le reserva', async ({ page }) => {
+    await montar(page, { bono: null, cuota: true, reservaFija: true, payload: (f) => {
+      socia(f).plazasFijas = [{ ...PLAZA, vigenciaHasta: '2099-01-02' }];
+    } });
+    await abrir(page, '/mis-reservas?tab=fijas');
+    await expect(page.getByTestId('clase-fija-hasta')).toHaveText('Hasta el vie 2 ene');
+    await expect(page.getByTestId('clase-fija-fin')).toContainText('Termina el vie 2 ene, incluido: después no se te reserva ninguna semana.');
+    await expect(page.getByTestId('mi-clase-fija')).not.toContainText('Se reserva sola cada semana. Tú solo');
+  });
 });
 
 // Desde la maqueta de oct-2026 (copia exacta, fundador 19-oct) Inicio no repite lo que tiene: la cuota, el bono, la clase
