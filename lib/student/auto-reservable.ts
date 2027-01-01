@@ -25,7 +25,7 @@ export interface EstadoAutoReservable {
   tipo: string | null;
   sala: string;
   /** Encendido: la plaza que se deja al apagarlo. `null` = aún no está en los datos (recién dada): se busca al tocar. */
-  plaza: { id: string; deClaseFija: boolean } | null;
+  plaza: { id: string; deClaseFija: boolean; hasta?: string } | null;
   /** Pendiente: la petición que se anula. */
   peticionId: string | null;
   /** Apagado: qué abre el toque. `null` = nada que hacer aquí. */
@@ -58,7 +58,7 @@ export function autoReservableDe(
   // Su plaza en esta franja manda (también la que salió de una clase fija con nombre, de antes de retirarlas).
   const plaza = (fijas.plazas ?? []).find((p) => !!p.id && plazaFijaViva(p, hoy)
     && p.diaSemana === dia && p.horaInicio.slice(0, 5) === hora && p.salaId === clase.salaId);
-  if (plaza?.id) return { ...base, visual: 'encendido', plaza: { id: plaza.id, deClaseFija: !!plaza.claseFijaId } };
+  if (plaza?.id) return { ...base, visual: 'encendido', plaza: { id: plaza.id, deClaseFija: !!plaza.claseFijaId, ...(plaza.vigenciaHasta ? { hasta: plaza.vigenciaHasta } : {}) } };
 
   switch (franja.estado.estado) {
     case 'TIENE_PLAZA': return { ...base, visual: 'encendido' };

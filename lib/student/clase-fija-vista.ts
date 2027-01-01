@@ -9,6 +9,7 @@
 
 import { marcasDelMes, nombreMes, type MarcaDiaFijo, type PlazaCalendario, type ReservaCalendario, type SesionCalendario } from '../plazas-fijas-calendario.ts';
 import { inicioEnEstudio } from './maquina-reserva.ts';
+import { avisoFinPlazaFija } from './plaza-fija.ts';
 
 // ── El estado de su clase, arriba a la derecha de la tarjeta ─────────────────
 
@@ -30,25 +31,30 @@ export function estadoTarjetaFija(
   plaza: PlazaParaEstado,
   pausaPedida: { desde: string; hasta: string } | null,
   fechaCorta: (iso: string) => string,
-): { texto: string; tono: TonoClaseFija; hasta: string; frase: string } {
+): { texto: string; tono: TonoClaseFija; hasta: string; frase: string; fin?: string } {
   const hasta = plaza.vigenciaHasta ? `Hasta el ${fechaCorta(plaza.vigenciaHasta)}` : 'Sin fecha de fin';
+  // Aviso de finalización de una plaza temporal: en cualquier estado, y sin prometer «cada semana» sin más.
+  const fin = plaza.vigenciaHasta ? { fin: avisoFinPlazaFija(plaza.vigenciaHasta, 'alumna') } : {};
+  const activa = plaza.vigenciaHasta ? FRASE_TEMPORAL : FRASE_ACTIVA;
   if (plaza.sinClase) {
-    return { texto: 'Sin clase', tono: 'sin-clase', hasta, frase: 'Ahora no hay clase en ese horario: pregúntale al estudio.' };
+    return { texto: 'Sin clase', tono: 'sin-clase', hasta, ...fin, frase: 'Ahora no hay clase en ese horario: pregúntale al estudio.' };
   }
   if (plaza.pausa?.enCurso || plaza.estado === 'PAUSADA') {
     return {
       texto: plaza.pausa?.enCurso ? `En pausa hasta el ${fechaCorta(plaza.pausa.hasta)}` : 'En pausa',
-      tono: 'pausa', hasta,
+      tono: 'pausa', hasta, ...fin,
       frase: 'Está en pausa: mientras dure no se te reserva la clase. Al terminar la pausa vuelve sola.',
     };
   }
   if (pausaPedida) {
-    return { texto: 'Pausa pedida', tono: 'pedida', hasta, frase: FRASE_ACTIVA };
+    return { texto: 'Pausa pedida', tono: 'pedida', hasta, ...fin, frase: activa };
   }
-  return { texto: 'Activa', tono: 'activa', hasta, frase: FRASE_ACTIVA };
+  return { texto: 'Activa', tono: 'activa', hasta, ...fin, frase: activa };
 }
 
 export const FRASE_ACTIVA = 'Se reserva sola cada semana. Tú solo avisa si un día no vas.';
+/** La de una plaza con fecha de fin: la semana a semana acaba. */
+export const FRASE_TEMPORAL = 'Se reserva sola cada semana hasta que termine. Tú solo avisa si un día no vas.';
 /** Con cuota repartida no se promete cada semana: depende de las sesiones de esa actividad. */
 export const FRASE_CON_BOLSA = 'Se reserva sola mientras te queden sesiones de esa actividad. Avisa si un día no vas.';
 

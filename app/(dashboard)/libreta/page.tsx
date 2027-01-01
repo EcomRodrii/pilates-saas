@@ -11,7 +11,7 @@ import { Printer, Notebook, UserPlus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { hoyEnEstudio } from '@/lib/utils';
-import { plazaFijaViva } from '@/lib/student/plaza-fija';
+import { plazaFijaViva, hastaElDia } from '@/lib/student/plaza-fija';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { PantallaVacia } from '@/components/dashboard/vivo';
 
@@ -136,7 +136,7 @@ export default function Libreta() {
                 <td className="py-2 pl-3 text-muted-foreground">
                   {plazas.length === 0 ? '—' : plazas.map(p => {
                     const sala = salas.find(s => s.id === p.salaId);
-                    return `${DIAS[p.diaSemana]} ${p.horaInicio.slice(0, 5)}${sala ? ` · ${sala.nombre}` : ''}`;
+                    return `${DIAS[p.diaSemana]} ${p.horaInicio.slice(0, 5)}${sala ? ` · ${sala.nombre}` : ''}${p.vigenciaHasta ? ` · ${hastaElDia(p.vigenciaHasta)}` : ''}`;
                   }).join(' / ')}
                 </td>
               </tr>

@@ -15,6 +15,7 @@
 // fila avisa cuando no hay ninguna clase en su horario (mismo criterio que la
 // bandeja «Para hoy», lib/plazas-fijas-slot.ts).
 
+import { avisoFinPlazaFija, finDePlazaFija, hastaElDia } from '@/lib/student/plaza-fija';
 import type { MostrarToast } from '@/components/ui/toast';
 import { useEffect, useMemo, useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
@@ -129,6 +130,13 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
             ), p.vigenciaHasta, fechaCorta, 'estudio') : null;
             const estado = (
               <>
+                  {hoy && p.vigenciaHasta && (
+                    <p role="status" data-testid="plaza-fija-fin" className="text-[11.5px] font-semibold text-warning mt-1">
+                      {finDePlazaFija(p, hoy)
+                        ? avisoFinPlazaFija(p.vigenciaHasta, 'estudio')
+                        : `Terminó: reservaba ${hastaElDia(p.vigenciaHasta)}. Ya no se le reserva; cambia sus fechas para retomarla.`}
+                    </p>
+                  )}
                   {cobertura && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
                   {pausa !== 'sin_pausa' && (
                     <p className="text-[11px] font-semibold text-foreground mt-1 flex items-center gap-1">
@@ -269,7 +277,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
   if (movil) return (
     <Apartado
       titulo="Clase fija" accion={{ texto: 'Añadir', etiqueta: 'Añadir clase fija', alPulsar: () => setDialogo({ plaza: null }) }}
-      nota="Viene siempre a la misma clase: se le reserva sola cada semana."
+      nota="Viene siempre a la misma clase: se le reserva sola cada semana, y si tiene fecha «hasta», solo hasta ese día."
     >
       <Tarjeta rayas>{mias.length === 0 ? <Vacio titulo="Aún no tiene clase fija">Elige la clase a la que viene cada semana.</Vacio> : filas}</Tarjeta>
       {hoy && mias.length > 0 && <div className="mv-adapta"><Tarjeta dentro><CalendarioPlazaFija socioId={socioId} plazas={mias} hoy={hoy} /></Tarjeta></div>}
@@ -285,7 +293,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
             <CalendarClock size={15} className="shrink-0 text-muted-foreground" aria-hidden />
             Clase fija
           </p>
-          <p className="text-xs text-muted-foreground">Viene siempre a la misma clase: se le reserva sola cada semana, sin que tengas que apuntarla clase a clase.</p>
+          <p className="text-xs text-muted-foreground">Viene siempre a la misma clase: se le reserva sola cada semana, sin que tengas que apuntarla clase a clase. Con fecha «hasta», solo hasta ese día.</p>
         </div>
         <button
           onClick={() => setDialogo({ plaza: null })}

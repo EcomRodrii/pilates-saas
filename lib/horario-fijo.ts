@@ -23,6 +23,8 @@ export interface PlazaEnTarjeta {
   /** Plaza activa pero la clienta no tiene cuota vigente que cubra la clase: su sitio ya se liberó
    *  (política «avisar y liberar») y no cuenta como ocupado hasta que renueve. Solo si se pasó `tieneCuota`. */
   sinCuota: boolean;
+  /** Fecha de fin de una plaza temporal (incluida). Ausente si no termina. */
+  hasta?: string;
 }
 
 export interface TarjetaHorario {
@@ -100,7 +102,7 @@ export function construirHorario(
         && (!pf.tipoClaseId || pf.tipoClaseId === ultima.tipoClaseId))
       .map(pf => {
         const enPausa = pf.estado === 'PAUSADA' || estadoPausa(pf, hoy) === 'en_curso';
-        return { id: pf.id, socioId: pf.socioId, enPausa, sinCuota: !enPausa && !!tieneCuota && !tieneCuota(pf.socioId, ultima.tipoClaseId) };
+        return { id: pf.id, socioId: pf.socioId, enPausa, sinCuota: !enPausa && !!tieneCuota && !tieneCuota(pf.socioId, ultima.tipoClaseId), ...(pf.vigenciaHasta ? { hasta: pf.vigenciaHasta } : {}) };
       });
 
     tarjetas.push({

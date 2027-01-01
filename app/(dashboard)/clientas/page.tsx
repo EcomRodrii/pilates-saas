@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { cn, hoyEnEstudio } from '@/lib/utils';
-import { plazaFijaViva } from '@/lib/student/plaza-fija';
+import { plazaFijaViva, finDeSusPlazas, hastaElDia } from '@/lib/student/plaza-fija';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
 import { useEsAncho } from '@/lib/hooks/use-es-ancho';
 import { useEstadosClientas } from '@/lib/clientas/use-estados-clientas';
@@ -292,6 +292,11 @@ export default function Socios() {
     () => new Set(plazasFijas.filter((p) => plazaFijaViva(p, hoyEnEstudio())).map((p) => p.socioId)),
     [plazasFijas],
   );
+  // Quien solo tiene plazas temporales: hasta cuándo.
+  const finesFijas = useMemo(() => {
+    const hoy = hoyEnEstudio();
+    return new Map([...idsFijas].map((id) => [id, finDeSusPlazas(plazasFijas.filter((p) => p.socioId === id), hoy)]));
+  }, [idsFijas, plazasFijas]);
   // El día y la hora de su clase fija, para ordenar por ellos y enseñarlos.
   const clasesFijas = useMemo(() => clasesFijasPorClienta(plazasFijas, hoyEnEstudio()), [plazasFijas]);
 
@@ -2307,7 +2312,7 @@ export default function Socios() {
       sortKey === 'clase_fija' ? clasesFijas.get(s.id) && <span data-testid="clase-fija-horario">{clasesFijas.get(s.id)!.texto}</span> : null,
       getLastVisit(s.id) ? `Vino ${ultimaTexto(s.id).toLowerCase()}` : 'Nunca ha venido',
       proximaTexto(s.id) && `Próxima: ${proximaTexto(s.id)}`,
-      idsFijas.has(s.id) && <span data-testid="etiqueta-fija">{etiquetaFija(s.genero)}</span>,
+      idsFijas.has(s.id) && <span data-testid="etiqueta-fija">{etiquetaFija(s.genero)}{finesFijas.get(s.id) && ` ${hastaElDia(finesFijas.get(s.id)!)}`}</span>,
       f.seguimiento && hoyISO && <span data-mal={(f.seguimiento.venceEl ?? hoyISO) < hoyISO || undefined}>{f.seguimiento.titulo}</span>,
       ...columnasExtra.map((c) => celdaExtra(c, s)).filter((t) => t !== '—'),
     ];

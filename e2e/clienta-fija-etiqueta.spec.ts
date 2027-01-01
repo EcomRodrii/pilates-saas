@@ -32,15 +32,18 @@ const plaza = (id: string, socioId: string, estado: string) => ({
 
 // Ana: fija, sin género indicado. Bruno: fijo, HOMBRE, plaza en pausa (sigue siendo fijo).
 // Carla: su plaza está de BAJA. Dani: sin plaza. Eva: su plaza sigue ACTIVA pero su fecha «hasta» ya pasó.
+// Fina: plaza temporal que aún vale: es fija, y la etiqueta dice hasta cuándo.
 const SOCIOS = [
   socio('soc-ana', 'Ana'),
   socio('soc-bruno', 'Bruno', { genero: 'HOMBRE' }),
   socio('soc-carla', 'Carla', { genero: 'MUJER' }),
   socio('soc-dani', 'Dani'),
   socio('soc-eva', 'Eva'),
+  socio('soc-fina', 'Fina'),
 ];
 const PLAZAS = [plaza('pf-1', 'soc-ana', 'ACTIVA'), plaza('pf-2', 'soc-bruno', 'PAUSADA'), plaza('pf-3', 'soc-carla', 'BAJA'),
-  { ...plaza('pf-4', 'soc-eva', 'ACTIVA'), vigencia_hasta: '2026-02-01' }];
+  { ...plaza('pf-4', 'soc-eva', 'ACTIVA'), vigencia_hasta: '2026-02-01' },
+  { ...plaza('pf-5', 'soc-fina', 'ACTIVA'), vigencia_hasta: '2099-01-02' }];
 
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -103,6 +106,7 @@ test.describe('Clientes: «Cliente fija» al lado del nombre', () => {
     // Terminó: ya no se le reserva nada, así que no es fija.
     await expect(page.getByText('Eva Prueba').first()).toBeVisible();
     await expect(etiquetaDe('Eva')).toHaveCount(0);
+    await expect(etiquetaDe('Fina').first()).toHaveText('Cliente fija hasta el vie 2 ene');
   });
 });
 

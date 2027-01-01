@@ -1,5 +1,6 @@
 'use client';
 
+import { avisoFinPlazaFija } from '@/lib/student/plaza-fija';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
@@ -121,7 +122,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   }
 
   const dia = new Date(`${fecha}T12:00:00Z`).getUTCDay();
-  const cuerpo = e.visual === 'encendido' ? T.autoTiene : e.visual === 'pendiente' ? T.autoPedida : T.autoPuede(dia, hora);
+  const cuerpo = e.visual === 'encendido' ? (e.plaza?.hasta ? `${T.autoTiene} ${avisoFinPlazaFija(e.plaza.hasta, 'alumna')}` : T.autoTiene) : e.visual === 'pendiente' ? T.autoPedida : T.autoPuede(dia, hora);
 
   function cambio(siguiente: EstadoAutoReservable) {
     setLocal(siguiente);

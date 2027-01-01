@@ -27,7 +27,7 @@ import Link from 'next/link';
 import { faltaParaCrearClase } from '@/lib/calendario/falta-para-crear-clase';
 import { avisoTrasCancelar } from '@/lib/calendario/aviso-tras-cancelar';
 import { cn, cuandoEstudio, fechaLargaEstudio, formatEuro, franjaLocalDe, horaEstudio, capitalizarPrimera, hoyEnEstudio, masDias, TZ_ESTUDIO } from '@/lib/utils';
-import { plazaFijaViva } from '@/lib/student/plaza-fija';
+import { plazaFijaViva, finDeSusPlazas } from '@/lib/student/plaza-fija';
 import { horaParedAInstante, fechaLocalDe } from '@/lib/citas/slots';
 import { calcularImpactoEdicionSerie, cambiosPorClase, type EdicionDeSerie, type ImpactoEdicionSerie } from '@/lib/series-impacto-edicion';
 import { DialogoImpactoEdicion, type CambioVisible } from '@/components/series/dialogo-impacto-edicion';
@@ -3488,6 +3488,7 @@ export default function Calendario() {
             onHacerPlazaFija={gestionaClientas ? hacerPlazaFija : undefined}
             plazaFijaExistePara={socioId => plazasFijas.some(p => p.socioId === socioId && plazaFijaViva(p, hoyEnEstudio())
               && !!sesionActual && sesionEncajaEnPlaza(p, sesionActual))}
+            finPlazaFijaDe={socioId => sesionActual ? finDeSusPlazas(plazasFijas.filter(p => p.socioId === socioId && sesionEncajaEnPlaza(p, sesionActual)), hoyEnEstudio()) : null}
             // Escribe en `notas_progreso` (detalle clínico): la misma puerta que
             // la ficha de salud, no solo el piloto (FICHA-CLINICA.md §11, #561).
             onNotaVoz={verFichaClinica && enPiloto && esPropiaClase ? setNotaVozSocioId : undefined}
