@@ -66,6 +66,8 @@ test('los textos llevan su día y su hora, en plural, y hablan de «clase fija»
   assert.match(TEXTOS_PLAZA_FIJA.ofrecer(2, '10:00'), /Con una clase fija se te reserva sola cada semana/);
   assert.equal(TEXTOS_PLAZA_FIJA.autoTitulo, 'Clase fija', 'el interruptor se llama como lo llaman ellas y la pestaña «Fijas»');
   assert.match(TEXTOS_PLAZA_FIJA.noPuedoSolo(2), /Tu clase fija de los martes sigue activa/);
+  // Con fecha de fin no se promete la semana siguiente.
+  assert.doesNotMatch(TEXTOS_PLAZA_FIJA.noPuedoSolo(2, false, true), /semana que viene/);
   assert.match(TEXTOS_PLAZA_FIJA.noPuedoTarde(12), /Quedan menos de 12 h/);
 });
 

@@ -11,6 +11,7 @@ import { Printer, Notebook, UserPlus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
 import { PageHeader } from '@/components/ui/page-header';
 import { hoyEnEstudio } from '@/lib/utils';
+import { plazaFijaViva, hastaElDia } from '@/lib/student/plaza-fija';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { PantallaVacia } from '@/components/dashboard/vivo';
 
@@ -39,7 +40,7 @@ export default function Libreta() {
         const sus = suscripciones.find(x => x.socioId === socia.id && x.estado === 'ACTIVA');
         const plan = sus ? planesTarifa.find(p => p.id === sus.planId) : null;
         const recups = recuperaciones.filter(r => r.socioId === socia.id && r.estado === 'DISPONIBLE' && r.caducaEl >= hoyISO);
-        const plazas = plazasFijas.filter(p => p.socioId === socia.id && p.estado === 'ACTIVA');
+        const plazas = plazasFijas.filter(p => p.socioId === socia.id && p.estado === 'ACTIVA' && plazaFijaViva(p, hoyISO));
         return { socia, sus, plan, recups, plazas };
       });
   }, [socios, suscripciones, planesTarifa, recuperaciones, plazasFijas, hoyISO]);
@@ -135,7 +136,7 @@ export default function Libreta() {
                 <td className="py-2 pl-3 text-muted-foreground">
                   {plazas.length === 0 ? '—' : plazas.map(p => {
                     const sala = salas.find(s => s.id === p.salaId);
-                    return `${DIAS[p.diaSemana]} ${p.horaInicio.slice(0, 5)}${sala ? ` · ${sala.nombre}` : ''}`;
+                    return `${DIAS[p.diaSemana]} ${p.horaInicio.slice(0, 5)}${sala ? ` · ${sala.nombre}` : ''}${p.vigenciaHasta ? ` · ${hastaElDia(p.vigenciaHasta)}` : ''}`;
                   }).join(' / ')}
                 </td>
               </tr>

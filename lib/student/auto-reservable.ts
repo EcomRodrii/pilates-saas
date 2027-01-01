@@ -25,7 +25,9 @@ export interface EstadoAutoReservable {
   tipo: string | null;
   sala: string;
   /** Encendido: la plaza que se deja al apagarlo. `null` = aún no está en los datos (recién dada): se busca al tocar. */
-  plaza: { id: string; deClaseFija: boolean } | null;
+  plaza: { id: string; deClaseFija: boolean; hasta?: string } | null;
+  /** Recién dada con duración y aún sin su plaza en los datos: hasta cuándo llega. */
+  finPedido?: string;
   /** Pendiente: la petición que se anula. */
   peticionId: string | null;
   /** Apagado: qué abre el toque. `null` = nada que hacer aquí. */
@@ -58,7 +60,7 @@ export function autoReservableDe(
   // Su plaza en esta franja manda (también la que salió de una clase fija con nombre, de antes de retirarlas).
   const plaza = (fijas.plazas ?? []).find((p) => !!p.id && plazaFijaViva(p, hoy)
     && p.diaSemana === dia && p.horaInicio.slice(0, 5) === hora && p.salaId === clase.salaId);
-  if (plaza?.id) return { ...base, visual: 'encendido', plaza: { id: plaza.id, deClaseFija: !!plaza.claseFijaId } };
+  if (plaza?.id) return { ...base, visual: 'encendido', plaza: { id: plaza.id, deClaseFija: !!plaza.claseFijaId, ...(plaza.vigenciaHasta ? { hasta: plaza.vigenciaHasta } : {}) } };
 
   switch (franja.estado.estado) {
     case 'TIENE_PLAZA': return { ...base, visual: 'encendido' };
@@ -78,8 +80,10 @@ function apagadoParaPedir(e: EstadoAutoReservable): EstadoAutoReservable {
  * Lo que contestó el servidor al pedirla. `resuelta` = la ha dado ya (aprobación automática): encendido. Si no, queda una petición
  * pendiente (con su id, para poder anularla). Una respuesta sin id ni `resuelta` es la de siempre de una plaza ya dada: encendido.
  */
-export function trasPedirla(e: EstadoAutoReservable, r: { solicitudId: string | null; resuelta?: boolean }): EstadoAutoReservable {
-  if (r.resuelta || !r.solicitudId) return { ...e, visual: 'encendido', plaza: null, peticionId: null, accion: null };
+export function trasPedirla(previo: EstadoAutoReservable, r: { solicitudId: string | null; resuelta?: boolean }, hasta?: string | null): EstadoAutoReservable {
+  const e = { ...previo };
+  delete e.finPedido;
+  if (r.resuelta || !r.solicitudId) return { ...e, visual: 'encendido', plaza: null, peticionId: null, accion: null, ...(hasta ? { finPedido: hasta } : {}) };
   return { ...e, visual: 'pendiente', plaza: null, peticionId: r.solicitudId, accion: null };
 }
 

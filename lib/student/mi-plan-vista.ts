@@ -11,7 +11,7 @@ import { primerDiaDeCobro } from '../billing/renovacion-adoptable.ts';
 import type { CobroDeReciboAlumna } from '../billing/cobro-recibo-alumna.ts';
 import type { FamiliaProducto } from './tienda.ts';
 import type { Bono, Pago, PlazaFijaVista } from './tipos.ts';
-import { nombreDia } from './plaza-fija.ts';
+import { avisoFinPlazaFija, nombreDia } from './plaza-fija.ts';
 import { pagosPendientes } from './pagos-agrupados.ts';
 import { textoTopes } from './saldo-bono.ts';
 import { enLista } from '../planes/reparto-texto.ts';
@@ -127,6 +127,13 @@ export function resumenClaseFija(fijas: readonly PlazaFijaVista[], hoy: string):
     const hasta = enPausa[0].pausa?.enCurso ? enPausa[0].pausa.hasta : null;
     sub = hasta ? `En pausa hasta el ${diaMes(hasta)}` : 'En pausa';
   } else if (fijas.every((p) => p.sinClase)) sub = 'Ahora no hay clase en ese horario';
+  // Temporales: la que antes termina. Se dice aunque ya haya una «Próxima».
+  const fines = fijas.map((p) => p.vigenciaHasta).filter((f): f is string => !!f).sort();
+  if (fines[0]) {
+    const aviso = avisoFinPlazaFija(fines[0], 'alumna');
+    const deCual = fijas.length > 1 ? `${nombreDia(fijas.find((p) => p.vigenciaHasta === fines[0])!.diaSemana)}: ` : '';
+    sub = [sub, deCual + aviso].filter(Boolean).join('. ');
+  }
   return { titulo, dias, sub };
 }
 

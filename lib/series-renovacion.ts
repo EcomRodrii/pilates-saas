@@ -192,7 +192,7 @@ export function resumenSimulacion(s: ResultadoRenovarSerie): FraseRenovacion[] {
   if (s.plazasFijas > 0) {
     frases.push({ texto: s.plazasFijas === 1
       ? 'La clase fija de este horario sigue: se le reserva cada semana como hasta ahora.'
-      : `Las ${s.plazasFijas} clases fijas de este horario siguen: se les reserva cada semana como hasta ahora.` });
+      : `Las ${s.plazasFijas} clases fijas de este horario siguen: se les reserva cada semana como hasta ahora (las que tengan fecha de fin, hasta ese día).` });
   }
   if (s.instructoraInactiva) frases.push({ tono: 'aviso', texto: 'El instructor de esta clase ya no está en el equipo: se renueva sin instructor.' });
   if (s.sinInstructora.length > 0) {

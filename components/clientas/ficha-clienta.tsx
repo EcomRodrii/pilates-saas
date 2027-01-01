@@ -65,6 +65,7 @@ import {
   NotebookPen,
 } from 'lucide-react';
 import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
+import { plazaFijaViva, avisoFinPlazaFija, finDeSusPlazas, hastaElDia } from '@/lib/student/plaza-fija';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { cumpleMesDia } from '@/lib/socios/datos-privados';
@@ -904,7 +905,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const estrecha = modo === 'panel';
   const telefonoLimpio = socio.telefono ? socio.telefono.replace(/[^0-9+]/g, '') : '';
   const waHref = enlaceWhatsApp(socio.telefono, `¡Hola ${socio.nombre}!`);
-  const plazaFijaViva = plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA');
+  // Una plaza cuya fecha «hasta» ya pasó no reserva nada: no se la sigue llamando fija.
+  const tienePlazaViva = plazasFijas.some(p => p.socioId === id && plazaFijaViva(p, hoyTxt));
+  const finSuyo = finDeSusPlazas(plazasFijas.filter(p => p.socioId === id), hoyTxt);
+  const textoFija = tienePlazaViva ? `${etiquetaFija(socio.genero)}${finSuyo ? ` ${hastaElDia(finSuyo)}` : ''}` : '';
+  const tituloFija = finSuyo ? avisoFinPlazaFija(finSuyo, 'estudio') : 'Tiene clase fija: se le reserva sola cada semana';
   const reservaPermitida = puedeGestionarCalendario(rol);
 
   // «Recomendada por Laura Martín» / «Llegó por: instagram».
@@ -1190,7 +1195,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     .sort((a, b) => (a.diaSemana || 7) - (b.diaSemana || 7) || a.horaInicio.localeCompare(b.horaInicio))
     .map(p => {
       const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
-      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
+      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}${p.vigenciaHasta ? ` ${hastaElDia(p.vigenciaHasta)}` : ''}` };
     });
   // Lo que le queda de cada actividad. De un bono combinado lo trae su suscripción, uno por bono vigente (pueden convivir
   // dos); el de una cuota repartida se cuenta en el servidor y lo ven quienes gestionan clientes.
@@ -1485,7 +1490,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       <NivelGlobal socioId={socio.id} />
       {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
       {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-      {plazaFijaViva && <span data-testid="etiqueta-clienta-fija" className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{etiquetaFija(socio.genero)}</span>}
+      {tienePlazaViva && <span data-testid="etiqueta-clienta-fija" title={tituloFija} className="rounded-full bg-muted px-2.5 py-1 text-[12px]">{textoFija}</span>}
     </>
   );
 
@@ -1656,9 +1661,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             <NivelGlobal socioId={socio.id} />
             {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
             {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-            {plazaFijaViva && (
-              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
-                {etiquetaFija(socio.genero)}
+            {tienePlazaViva && (
+              <span data-testid="etiqueta-clienta-fija" title={tituloFija} className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {textoFija}
               </span>
             )}
           </div>
@@ -1727,14 +1732,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               <NivelGlobal socioId={socio.id} />
               {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} grande />}
               {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
-              {plazaFijaViva && (
+              {tienePlazaViva && (
                 <span
                   data-testid="etiqueta-clienta-fija"
-                  title="Tiene clase fija: se le reserva sola cada semana"
+                  title={tituloFija}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[12.5px] font-medium text-foreground"
                 >
                   <CalendarClock size={13} aria-hidden />
-                  {etiquetaFija(socio.genero)}
+                  {textoFija}
                 </span>
               )}
             </>

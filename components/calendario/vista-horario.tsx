@@ -9,6 +9,7 @@
 // Solo pinta: los datos (`/api/calendario/horario`) y las acciones las pone el
 // calendario, que ya tiene los diálogos de renovar y de plaza fija.
 
+import { hastaElDia } from '@/lib/student/plaza-fija';
 import Link from 'next/link';
 import type { ElementType } from 'react';
 import { AlertTriangle, CalendarDays, Info, MapPin, Pin, Plus, RefreshCw, Repeat, UserRound, Users } from 'lucide-react';
@@ -69,7 +70,7 @@ function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
   const enPausa = t.plazasFijas.filter(x => x.enPausa).length;
   const fin = textoFin(t, p.hoy);
   const instructora = p.nombreInstructora(t.instructorId);
-  const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId));
+  const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId) + (x.hasta ? ` (${hastaElDia(x.hasta)})` : ''));
 
   return (
     <li data-testid="tarjeta-horario" aria-label={nombre}
@@ -299,7 +300,7 @@ function TarjetaNueva({ t, p, color }: { t: TarjetaHorario; p: VistaHorarioProps
   const enPausa = t.plazasFijas.filter(x => x.enPausa).length;
   const fin = textoFin(t, p.hoy);
   const instructora = p.nombreInstructora(t.instructorId);
-  const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId));
+  const nombres = t.plazasFijas.map(x => p.nombreClienta(x.socioId) + (x.hasta ? ` (${hastaElDia(x.hasta)})` : ''));
   const tipo = p.nombreTipo(t.tipoClaseId) ?? 'Clase';
 
   return (

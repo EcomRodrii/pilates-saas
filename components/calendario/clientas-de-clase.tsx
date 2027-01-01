@@ -1,5 +1,6 @@
 'use client';
 
+import { avisoFinPlazaFija, hastaElDia } from '@/lib/student/plaza-fija';
 import { esReservaPorWhatsapp } from '@/lib/reservas-canal';
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -56,6 +57,8 @@ export interface ClientasDeClaseProps {
   onRepetirSemanaSiguiente?: (reservaId: string) => void;
   onHacerPlazaFija?: (reservaId: string) => void;
   plazaFijaExistePara?: (socioId: string) => boolean;
+  /** Fecha de fin de la plaza temporal por la que viene a este hueco; `null` si no termina. */
+  finPlazaFijaDe?: (socioId: string) => string | null;
   onNotaVoz?: (socioId: string) => void;
   marcaDe?: (r: Reserva) => MarcaReserva;
   semaforoPorSocio?: (socioId: string) => { color: string; label: string } | undefined;
@@ -180,8 +183,8 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
             sitio && <span key="sitio">{sitio}</span>,
             esReservaPorWhatsapp(r.id) && <span key="canal">Por WhatsApp</span>,
             etiqueta && (
-              <span key="marca" data-marca={clave} title={etiqueta.titulo} className={clave === 'fija' ? 'font-medium text-foreground' : undefined}>
-                {etiqueta.texto}
+              <span key="marca" data-marca={clave} title={clave === 'fija' && p.finPlazaFijaDe?.(r.socioId) ? avisoFinPlazaFija(p.finPlazaFijaDe(r.socioId)!, 'estudio') : etiqueta.titulo} className={clave === 'fija' ? 'font-medium text-foreground' : undefined}>
+                {etiqueta.texto}{clave === 'fija' && p.finPlazaFijaDe?.(r.socioId) ? ` ${hastaElDia(p.finPlazaFijaDe(r.socioId)!)}` : ''}
               </span>
             ),
             estadoTexto && <span key="estado">{estadoTexto}</span>,
