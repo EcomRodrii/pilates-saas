@@ -1,5 +1,6 @@
 'use client';
 
+import { MENSAJE_FALTA_DOMICILIO } from '@/lib/facturas/receptor';
 import { AvisoDatosFactura } from '@/components/clientas/datos-factura';
 import { useEffect, useMemo, useRef, useState, useId, isValidElement, cloneElement, type ReactElement, type ReactNode } from 'react';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
@@ -550,7 +551,7 @@ export default function CitasPage() {
     if (!res.ok) {
       setAvisoDineroMovido(true);
       setErrorLista(rCita.ok
-        ? 'El cobro se registró, pero hubo un problema al sellar la factura. Revísalo en Cobros.'
+        ? res.error === MENSAJE_FALTA_DOMICILIO ? `El cobro se registró. ${res.error}` : 'El cobro se registró, pero hubo un problema al sellar la factura. Revísalo en Cobros.'
         : `El cobro se registró, pero hubo un problema al sellar la factura Y al guardar el estado de la cita. Revísalo en Cobros y no vuelvas a pulsar "Confirmar cobro" para esta cita. (${rCita.error})`);
       return;
     }

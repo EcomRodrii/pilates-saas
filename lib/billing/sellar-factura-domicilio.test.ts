@@ -13,7 +13,7 @@ const NIF = '12345678Z';
 const DOMICILIO = 'Calle Inventada 1, 00000 Ciudad';
 
 /** Base de mentira que aplica los `.eq()` de verdad: una consulta sin acotar vería la fila del otro estudio. */
-function falsa(tablas: Record<string, Fila[]>, { verifactu = false } = {}) {
+function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '' } = {}) {
   const reservas: Fila[] = [];
   const admin = {
     async rpcDatos(args: Fila) {
@@ -35,6 +35,7 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false } = {}) {
       let cambios: Fila | null = null;
       const filas = () => (tablas[tabla] ?? []).filter(f => filtros.every(([k, v]) => f[k] === v));
       const una = async () => {
+        if (tabla === falla) return { data: null, error: { message: 'corte' } };
         const f = filas()[0] ?? null;
         if (f && cambios) Object.assign(f, cambios);
         return { data: f, error: null };
@@ -125,4 +126,20 @@ test('rectificativa de una completa: pide el domicilio, salvo que lo traiga la o
     assert.equal(ok.ok, true, ok.error);
     assert.equal(reservas.length, 1);
   }
+});
+
+test('si la ficha no se puede leer, no sale una simplificada en su lugar', async () => {
+  const { admin, reservas } = falsa(datos({ nif: NIF, direccion: DOMICILIO }), { falla: 'socios' });
+  assert.equal((await sellarFacturaDeRecibo(admin, P)).ok, false);
+  const rect = falsa(datos({ nif: NIF, direccion: null }, [original()]), { falla: 'socios' });
+  assert.equal((await rectificar(rect.admin)).ok, false);
+  assert.deepEqual([reservas.length, rect.reservas.length], [0, 0]);
+});
+
+test('datos suprimidos con la factura pendiente: no se emite como simplificada', async () => {
+  const tablas = datos({ nif: null, direccion: null, borrado_en: '2027-01-01' });
+  (tablas.recibos[0] as Fila).factura_pendiente_sellar = true;
+  const { admin, reservas } = falsa(tablas);
+  assert.equal((await sellarFacturaDeRecibo(admin, P)).ok, false);
+  assert.equal(reservas.length, 0);
 });

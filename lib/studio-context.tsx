@@ -1875,6 +1875,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // quitarla del estado local o el usuario la ve en pantalla hasta el
       // próximo refresco desde el servidor, sin saber que nunca se guardó.
       setFacturas(prev => prev.filter(f => f.id !== fac.id));
+      // El servidor ya la ha dejado pendiente: que la ficha la cuente sin recargar.
+      if (r.error === MENSAJE_FALTA_DOMICILIO) {
+        setRecibos(prev => prev.map(x => (x.id === fac.reciboId ? { ...x, facturaPendienteSellar: true } : x)));
+      }
       setDbError({ msg: r.error ?? 'No se ha podido generar la factura', key: Date.now() });
       return { ok: false, error: r.error ?? 'No se ha podido generar la factura' };
     }
@@ -5122,8 +5126,6 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (!emiteFacturas(studio?.modoFacturacion)) return { ok: false, error: MENSAJE_SIN_FACTURAS };
     const fac = construirFacturaCobro(recibo, facturas);
     if (!fac) return { ok: true }; // ya tenía factura
-    // El servidor lo comprueba igual; aquí evita enseñar una factura que no va a salir.
-    if (faltaDomicilioDe(reciboId)) return { ok: false, error: MENSAJE_FALTA_DOMICILIO };
     setFacturas(prev => [...prev, fac]);
     return sellarFacturaYActualizar(fac);
   }

@@ -243,7 +243,7 @@ export async function sellarFacturaDeRecibo(
     const { data: recibo } = await admin
       // `concepto` viaja a la factura y se queda ahí: es lo que verá la clienta
       // en su PDF dentro de tres años, aunque el recibo se edite mañana.
-      .from('recibos').select('importe, socio_id, concepto, fecha_cobro')
+      .from('recibos').select('importe, socio_id, concepto, fecha_cobro, factura_pendiente_sellar')
       .eq('id', reciboId).eq('studio_id', studioId).maybeSingle();
     if (!recibo) {
       return { ok: false, error: 'Recibo no encontrado' };
@@ -259,8 +259,14 @@ export async function sellarFacturaDeRecibo(
     let receptorNombreCalc = 'Cliente de mostrador';
     let receptorNIFCalc: string | null = null;
     if (recibo.socio_id) {
-      const { data: socio } = await admin
-        .from('socios').select('nombre, apellidos, nif, direccion').eq('id', recibo.socio_id).eq('studio_id', studioId).maybeSingle();
+      const { data: socio, error: errSocio } = await admin
+        .from('socios').select('nombre, apellidos, nif, direccion, borrado_en').eq('id', recibo.socio_id).eq('studio_id', studioId).maybeSingle();
+      // Sin leer la ficha no se sabe si es completa: emitir ahora sería una simplificada numerada e irreversible.
+      if (errSocio) return { ok: false, error: 'No se han podido leer los datos del cliente; la factura queda pendiente.' };
+      // Datos suprimidos con la factura esperando: ya no hay NIF para saber si era completa. Lo decide una persona.
+      if (socio?.borrado_en && recibo.factura_pendiente_sellar) {
+        return { ok: false, error: 'Los datos de este cliente se suprimieron con la factura pendiente. Consulta con tu gestoría cómo emitirla.' };
+      }
       if (socio) {
         receptorNombreCalc = `${socio.nombre ?? ''} ${socio.apellidos ?? ''}`.trim() || 'Cliente';
         // Antes de reservar número: una completa sin domicilio no se emite, ni se rebaja a simplificada.
@@ -549,14 +555,18 @@ export async function sellarRectificativaDeFactura(
   // emite. Si el cliente ya no existe o se ha borrado no hay ficha que completar, y no se bloquea.
   const o = original as { recibo_id?: string | null; receptor_nif?: string | null; numero_completo?: string | null };
   if (!existente && o.receptor_nif && o.recibo_id) {
-    const { data: rec } = await admin.from('recibos').select('socio_id')
+    const ilegible = { ok: false, error: 'No se han podido leer los datos del cliente. Vuelve a intentarlo.' };
+    const { data: rec, error: errRec } = await admin.from('recibos').select('socio_id')
       .eq('id', o.recibo_id).eq('studio_id', studioId).maybeSingle();
+    if (errRec) return ilegible;
     if (rec?.socio_id) {
-      const { data: socio } = await admin.from('socios').select('direccion, borrado_en')
+      const { data: socio, error: errSocio } = await admin.from('socios').select('direccion, borrado_en')
         .eq('id', rec.socio_id).eq('studio_id', studioId).maybeSingle();
+      if (errSocio) return ilegible;
       if (socio && !socio.borrado_en && !socio.direccion?.trim()) {
-        const { data: previa } = await admin.from('facturas').select('receptor_domicilio')
+        const { data: previa, error: errPrevia } = await admin.from('facturas').select('receptor_domicilio')
           .eq('id', facturaOriginalId).eq('studio_id', studioId).maybeSingle();
+        if (errPrevia) return ilegible;
         if (!previa?.receptor_domicilio) {
           return { ok: false, faltaDomicilio: true, error: 'Falta la dirección del cliente. Complétala en su ficha y vuelve a rectificar.' };
         }

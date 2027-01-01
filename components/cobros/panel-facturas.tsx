@@ -308,7 +308,7 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
                 <Renglon texto="Total" fuerte valor={`${kpi(previewFactura.total)} €`} />
               </Tarjeta>
               <Tarjeta rayas>
-                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
+                <Renglon texto={previewFactura.receptorNombre} nota={[previewFactura.receptorNIF, previewFactura.receptorDomicilio, previewSocio?.telefono].filter(Boolean).join(' · ') || 'Receptor'} href={previewSocio ? `/clientas/${previewSocio.id}` : undefined} />
                 <Renglon texto={emisorNombre} nota={[emisorNif, emisorDireccion].filter(Boolean).join(' · ') || 'Emisor'} />
               </Tarjeta>
               {previewFactura.verifactuHash && (
