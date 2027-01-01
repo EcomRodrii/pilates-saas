@@ -562,6 +562,11 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
         assert.deepEqual([enCurso.status, enCurso.codigo, vivos()], [409, 'pago-a-medias', [conDesafio.id]], JSON.stringify(enCurso));
         if (nombre === 'Mix 4') {
           // Abandonado (pasados los 10 minutos): se cancela y se abre uno solo.
+          // La app cuenta desde el apunte de la compra; envejecen él y el cobro.
+          const { data: apuntes, error: sinEnvejecer } = await admin.from('compras_plan_abiertas')
+            .update({ actualizado_en: new Date(Date.now() - 11 * 60_000).toISOString() })
+            .eq('studio_id', c.e.id).eq('estado', 'ABIERTA').select('id');
+          assert.deepEqual([sinEnvejecer, apuntes?.length], [null, 1], 'un solo apunte de compra abierto');
           conDesafio.created -= 11 * 60;
           const tras = await pulsar();
           assert.equal(tras.status, 200, JSON.stringify(tras));
