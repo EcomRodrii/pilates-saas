@@ -32,21 +32,12 @@ export interface AjustesRegalo {
   importeMaxEur: number;
   caducidadMeses: number;
   terminos: string | null;
-  /** Se pueden regalar bonos, no solo saldo. */
-  regalaPlanes: boolean;
 }
 
 export const AJUSTES_POR_DEFECTO: AjustesRegalo = {
   activo: false, importesEur: [25, 50, 100], permiteImporteLibre: true,
-  importeMinEur: 10, importeMaxEur: 300, caducidadMeses: 12, terminos: null, regalaPlanes: false,
+  importeMinEur: 10, importeMaxEur: 300, caducidadMeses: 12, terminos: null,
 };
-
-/** Bonos y clases sueltas que se pueden regalar. Las cuotas no: se renuevan y cobran a quien las tiene. */
-export function planRegalable(p: { activo?: boolean | null; tipo?: string | null; precio?: number | null; esPrueba?: boolean | null; matricula?: number | null }): boolean {
-  const precio = Number(p.precio);
-  return p.activo !== false && (p.tipo === 'BONO' || p.tipo === 'PUNTUAL') && !p.esPrueba && !Number(p.matricula)
-    && precio > 0 && precio <= 2000;
-}
 
 /**
  * Importe aceptado, en CÉNTIMOS enteros, o el motivo del rechazo. Euros enteros
@@ -106,8 +97,6 @@ export const MENSAJE_MOTIVO_REGALO: Record<string, string> = {
   'saldo-insuficiente': 'No hay saldo suficiente en esa tarjeta.',
   'motivo-obligatorio': 'Escribe el motivo de la anulación.',
   'peticion-invalida': 'La petición no es válida.',
-  'es-un-bono': 'Esa tarjeta es de un bono: se entrega al canjearla, no se gasta aquí.',
-  'bono-retirado': 'Ese bono ya no existe en el estudio. Habla con ellos.',
   'clave-reutilizada': 'Esa operación ya se registró con otro importe.',
 };
 

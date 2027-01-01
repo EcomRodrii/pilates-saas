@@ -14,7 +14,7 @@ import { queImparten } from '@/lib/equipo';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import dynamic from 'next/dynamic';
-import { EnlaceRegalo, useBonosRegalables } from '@/components/regalo/enlace-regalo';
+import { EnlaceRegalo } from '@/components/regalo/enlace-regalo';
 import { useSearchParams, useParams, useRouter } from 'next/navigation';
 import { useStudio, type ResultadoReserva } from '@/lib/studio-context';
 import { supabase } from '@/lib/db/supabase';
@@ -472,7 +472,6 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   const estudioTelefono = studio?.telefono ?? '';
   const params = useParams();
   const slug = String(params?.slug ?? '');
-  const bonosRegalables = useBonosRegalables(slug);
   const leerSaldos = useCallback((ids: string[]) => leerSaldosPorActividad('', slug, '', ids), [slug]);
   // La foto de portada: `imagenBienvenidaUrl`, la misma que la app de la
   // alumna (lib/student/estudio.ts). ⚠️ NUNCA `fotoUrl`: es la foto de perfil
@@ -3287,8 +3286,6 @@ function PaginaReservar({ epoca }: { epoca: number }) {
         planes={planesEnVenta}
         nombresTipo={Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre]))}
         destacadoId={planDestacadoId}
-        regalables={bonosRegalables}
-        slug={slug}
         precioClaseSuelta={precioClaseSuelta}
         cargandoId={stripeLoading}
         onContratar={handleContratarPlan}

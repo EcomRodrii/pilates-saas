@@ -8,12 +8,11 @@ import { captchaDeServidorListo, verificarCaptcha } from '@/lib/auth/captcha-ser
 import { CAMPO_TRAMPA, cayoEnLaTrampa } from '@/lib/auth/trampa-bots';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
-import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
 import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { errorInterno } from '@/lib/errores-servidor';
 import { estudioDeSlug } from '@/lib/regalo/estudio-publico';
-import { planRegalable, validarDatosRegalo, validarImporte } from '@/lib/regalo/reglas';
+import { validarDatosRegalo, validarImporte } from '@/lib/regalo/reglas';
 import { metadataDeRegalo, ORIGEN_REGALO } from '@/lib/regalo/sesion';
 import { bloqueoPorModoPrueba } from '@/lib/payments/modo-prueba';
 
@@ -58,20 +57,7 @@ export async function POST(req: NextRequest) {
   const bloqueo = await bloqueoCobroAClienta(estudio.id);
   if (bloqueo) return bloqueo;
 
-  // Bono regalado: el precio y el nombre los pone el servidor, nunca el navegador.
-  let bono: { id: string; nombre: string; precio: number } | null = null;
-  if (typeof body.planId === 'string' && body.planId) {
-    if (!estudio.ajustes.regalaPlanes) return NextResponse.json({ error: 'Este estudio no vende bonos de regalo.' }, { status: 409 });
-    const { data: p, error: errPlan } = await admin.from('planes_tarifa').select('id, nombre, precio, tipo, activo, es_prueba, matricula')
-      .eq('id', body.planId).eq('studio_id', estudio.id).maybeSingle();
-    if (errPlan) return errorInterno('public/regalo/comprar:plan', errPlan, 'No hemos podido abrir el pago. Inténtalo de nuevo en un rato.');
-    if (!p || !planRegalable({ ...p, esPrueba: p.es_prueba })) return NextResponse.json({ error: 'Ese bono no se puede regalar.' }, { status: 400 });
-    // La misma regla que los dos checkouts (bonos combinados con la venta cerrada).
-    const sinVenta = await rechazoDeVenta(admin, estudio.id, String(p.id));
-    if (sinVenta) return NextResponse.json({ error: sinVenta.error }, { status: sinVenta.status });
-    bono = { id: String(p.id), nombre: String(p.nombre), precio: Number(p.precio) };
-  }
-  const importe = bono ? { ok: true as const, centimos: Math.round(bono.precio * 100) } : validarImporte(estudio.ajustes, body.importeEur);
+  const importe = validarImporte(estudio.ajustes, body.importeEur);
   if (!importe.ok) return NextResponse.json({ error: importe.motivo }, { status: 400 });
   const datos = validarDatosRegalo(body);
   if (!datos.ok) return NextResponse.json({ error: datos.motivo }, { status: 400 });
@@ -98,7 +84,7 @@ export async function POST(req: NextRequest) {
       payment_method_types: ['card'],
       line_items: [{
         quantity: 1,
-        price_data: { currency: 'eur', unit_amount: importe.centimos, product_data: { name: bono ? `Regalo: ${bono.nombre} — ${estudio.nombre}` : `Tarjeta regalo — ${estudio.nombre}` } },
+        price_data: { currency: 'eur', unit_amount: importe.centimos, product_data: { name: `Tarjeta regalo — ${estudio.nombre}` } },
       }],
       customer_email: datos.datos.compradorEmail,
       payment_intent_data: {
@@ -108,7 +94,6 @@ export async function POST(req: NextRequest) {
       },
       metadata: metadataDeRegalo({
         studioId: estudio.id, importeEur, caducidadMeses: estudio.ajustes.caducidadMeses, ...datos.datos,
-        ...(bono ? { planId: bono.id, planNombre: bono.nombre } : {}),
       }),
       success_url: `${ruta}?gracias=1&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: ruta,

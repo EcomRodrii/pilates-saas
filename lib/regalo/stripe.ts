@@ -48,7 +48,7 @@ export async function activarRegaloDesdeSesion(
     studioId: d.studioId, origen: 'ONLINE', sessionId: session.id, paymentIntentId: piId,
     importeEur: d.importeEur, compradorNombre: d.compradorNombre, compradorEmail: d.compradorEmail,
     destinatarioNombre: d.destinatarioNombre, destinatarioEmail: d.destinatarioEmail, mensaje: d.mensaje || null,
-    caducidadMeses: d.caducidadMeses, metodoManual: null, actorTipo: 'webhook', actorId: session.id, planId: d.planId, planNombre: d.planNombre,
+    caducidadMeses: d.caducidadMeses, metodoManual: null, actorTipo: 'webhook', actorId: session.id,
   });
   if (!r.ok) return { ok: false, motivo: 'bd', detalle: r.error };
 
@@ -57,27 +57,10 @@ export async function activarRegaloDesdeSesion(
     if (revertido !== 'no') {
       // Devuelto o sin poder comprobarlo: sin saldo vivo hasta saberlo. Si no se pudo consultar, se anula igual
       // (fail-closed) con un motivo que lo dice; el estudio puede volver a emitirla a mano si el cobro era bueno.
-      const anulada = await anularTarjeta(admin, d.studioId, r.tarjetaId,
+      await anularTarjeta(admin, d.studioId, r.tarjetaId,
         revertido === 'si' ? 'Cobro devuelto o en disputa antes de entregarse' : 'No se pudo comprobar el cobro al entregarla',
         'webhook', piId);
-      if (!anulada.ok) return { ok: false, motivo: 'bd', detalle: 'no se pudo anular' };
       return { ok: true, tarjetaId: r.tarjetaId, creada: true, anuladaAlNacer: true };
-    }
-  }
-
-  // Reintento con el correo sin enviar: la anulación al nacer pudo fallar, así que se vuelve a mirar el cargo antes
-  // de mandar el código. Si no se puede consultar, no se envía ni se anula: lo reintenta el conciliador.
-  if (!r.creada) {
-    const { data: previa } = await admin.from('tarjetas_regalo').select('estado, correo_enviado_en')
-      .eq('id', r.tarjetaId).eq('studio_id', d.studioId).maybeSingle();
-    if (previa && previa.estado === 'ACTIVA' && !previa.correo_enviado_en) {
-      const revertido = await cobroRevertido(stripe, piId, cuentaConnect);
-      if (revertido === null) return { ok: false, motivo: 'stripe' };
-      if (revertido === 'si') {
-        const anulada = await anularTarjeta(admin, d.studioId, r.tarjetaId, 'Cobro devuelto o en disputa antes de entregarse', 'webhook', piId);
-        if (!anulada.ok) return { ok: false, motivo: 'bd', detalle: 'no se pudo anular' };
-        return { ok: true, tarjetaId: r.tarjetaId, creada: false, anuladaAlNacer: true };
-      }
     }
   }
 
@@ -104,10 +87,8 @@ export async function activarRegaloDesdeSesion(
 export async function anularRegaloPorPago(
   admin: SupabaseClient, studioId: string, paymentIntentId: string, motivo: string,
 ): Promise<{ ok: boolean; encontrada: boolean }> {
-  const { data: t, error } = await admin.from('tarjetas_regalo').select('id')
+  const { data: t } = await admin.from('tarjetas_regalo').select('id')
     .eq('studio_id', studioId).eq('payment_intent_id', paymentIntentId).maybeSingle();
-  // Un fallo de base no es «no existe»: sin esto el reembolso se daba por tratado y el regalo seguía vivo.
-  if (error) return { ok: false, encontrada: false };
   if (!t) return { ok: true, encontrada: false };
   const r = await anularTarjeta(admin, studioId, t.id as string, motivo, 'webhook', paymentIntentId);
   return { ok: r.ok, encontrada: true };

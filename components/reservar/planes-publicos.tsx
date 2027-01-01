@@ -13,7 +13,7 @@
 // que dicen la app de la alumna y las pruebas.
 
 import { useSyncExternalStore, type CSSProperties } from 'react';
-import { Layers, Repeat, Ticket, Gift } from 'lucide-react';
+import { Layers, Repeat, Ticket } from 'lucide-react';
 import type { PlanTarifa } from '@/lib/types';
 import { maquetaPlanes, precioEnEuros, resumenPlan, type TipoTarjetaPlan } from '@/lib/reservar/tarjeta-plan';
 import { ahorroPorcentaje } from '@/lib/reservar/ahorro-plan';
@@ -32,18 +32,6 @@ interface Props {
   onAvisar?: (p: PlanTarifa) => Promise<ResultadoEspera>;
   /** Foto del estudio para la cabecera de la maqueta de lista (opcional). */
   fotoCabecera?: string | null;
-  /** Bonos que se pueden regalar: pintan «Regalar a un amigo». */
-  regalables?: ReadonlySet<string>;
-  slug?: string;
-}
-
-function Regalar({ slug, planId }: { slug: string; planId: string }) {
-  return (
-    <a href={`/reservar/${encodeURIComponent(slug)}/regalo?plan=${encodeURIComponent(planId)}`} data-testid="regalar-bono"
-      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, fontSize: 13, fontWeight: 600, color: 'var(--portal-ink)', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-      <Gift size={15} aria-hidden /> Regalar a un amigo
-    </a>
-  );
 }
 
 // Estrecho (móvil, o el iframe metido en una columna): las columnas se apilan
@@ -84,7 +72,7 @@ const pastilla: CSSProperties = {
   letterSpacing: '.08em', padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
 };
 
-export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, onAvisar, fotoCabecera, nombresTipo, regalables, slug }: Props) {
+export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, onAvisar, fotoCabecera, nombresTipo }: Props) {
   const estrecho = useSyncExternalStore(suscribirEstrecho, esEstrecho, () => false);
   const maqueta = estrecho ? 'lista' : maquetaPlanes([...new Set(planes.map(p => p.tipo))]);
 
@@ -103,7 +91,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
             const detalle = [r.incluye, r.porClase, r.vigencia].filter(Boolean).join(' · ');
             return (
               <li key={p.id} style={{
-                display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, padding: '14px 12px', borderRadius: 'var(--reservar-radio-tarjeta, 16px)',
+                display: 'flex', alignItems: 'center', gap: 14, padding: '14px 12px', borderRadius: 'var(--reservar-radio-tarjeta, 16px)',
                 background: destacado ? `color-mix(in srgb, ${marca} 7%, var(--portal-surface))` : 'transparent',
               }}>
                 <Icono tipo={r.tipo} />
@@ -130,7 +118,6 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                   </button>
                   )}
                 </div>
-                {slug && regalables?.has(p.id) && <div style={{ flexBasis: '100%', marginBlock: -10 }}><Regalar slug={slug} planId={p.id} /></div>}
               </li>
             );
           })}
@@ -181,7 +168,6 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
               {cargandoId === p.id ? <Girando /> : 'Contratar'}
             </button>
             )}
-            {slug && regalables?.has(p.id) && <div style={{ display: 'flex', justifyContent: 'center', marginBlock: -8 }}><Regalar slug={slug} planId={p.id} /></div>}
           </div>
         );
       })}

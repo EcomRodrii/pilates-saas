@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { rechazoDeVenta } from '@/lib/billing/venta-tarifa';
-import { planRegalable } from '@/lib/regalo/reglas';
 import { estudioDeSlug } from '@/lib/regalo/estudio-publico';
 import { comprobarModoStripe } from '@/lib/billing/modo-stripe';
 import { captchaDeServidorListo } from '@/lib/auth/captcha-servidor';
@@ -25,17 +23,7 @@ export async function GET(req: NextRequest) {
   if (cerrada) return cerrada;
   const { ajustes: a } = estudio;
   const aLaVenta = a.activo && !!estudio.stripeAccountId && comprobarModoStripe().puedeCobrar && captchaDeServidorListo();
-  // Bonos que se pueden regalar (solo con el interruptor del estudio).
-  let planes: { id: string; nombre: string; precio: number }[] = [];
-  if (aLaVenta && a.regalaPlanes) {
-    const { data } = await admin.from('planes_tarifa').select('id, nombre, precio, tipo, activo, es_prueba, matricula').eq('studio_id', estudio.id);
-    const candidatos = (data ?? []).filter(p => planRegalable({ ...p, esPrueba: p.es_prueba }));
-    const rechazos = await Promise.all(candidatos.map(p => rechazoDeVenta(admin, estudio.id, String(p.id))));
-    planes = candidatos.filter((_, i) => !rechazos[i])
-      .map(p => ({ id: String(p.id), nombre: String(p.nombre), precio: Number(p.precio) }));
-  }
   return NextResponse.json({
-    planes,
     nombreEstudio: estudio.nombre, aLaVenta,
     importesEur: a.importesEur, permiteImporteLibre: a.permiteImporteLibre,
     importeMinEur: a.importeMinEur, importeMaxEur: a.importeMaxEur, caducidadMeses: a.caducidadMeses, terminos: a.terminos,

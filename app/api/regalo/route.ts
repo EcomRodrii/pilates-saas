@@ -55,7 +55,7 @@ export async function PUT(req: NextRequest) {
   const terminos = typeof b.terminos === 'string' && b.terminos.trim() ? b.terminos.trim().slice(0, 4000) : null;
   const ajustes: AjustesRegalo = {
     activo: b.activo === true, importesEur: importes, permiteImporteLibre: b.permiteImporteLibre !== false,
-    importeMinEur: min, importeMaxEur: max, caducidadMeses: meses, terminos, regalaPlanes: b.regalaPlanes === true,
+    importeMinEur: min, importeMaxEur: max, caducidadMeses: meses, terminos,
   };
   const bloqueo = await bloqueoPorSuscripcion(sesion.studioId);
   if (bloqueo) return bloqueo;

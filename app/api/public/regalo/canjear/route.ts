@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     if (!r.ok) {
       return NextResponse.json({ error: MENSAJE_MOTIVO_REGALO[r.motivo] ?? 'No hemos podido canjear la tarjeta.' }, { status: r.motivo === 'error' ? 500 : 400 });
     }
-    return NextResponse.json({ ok: true, saldo: r.saldo, caducaEn: r.caducaEn, ...(r.bono ? { bono: r.bono } : {}) });
+    return NextResponse.json({ ok: true, saldo: r.saldo, caducaEn: r.caducaEn });
   } catch (err) {
     return errorInterno('public/regalo/canjear:POST', err, 'No hemos podido canjear la tarjeta.');
   }

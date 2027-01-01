@@ -272,15 +272,9 @@ export function PanelRegalo({ onVendiendo, vistas = [] }: {
                 <Renglon texto={vista.estado_efectivo === 'CADUCADA' ? 'Caducó' : 'Caduca'} valor={fecha(vista.caduca_en)} />
                 {vista.estado_efectivo === 'ANULADA' && vista.anulada_motivo && <Renglon texto="Motivo" nota={vista.anulada_motivo} />}
               </Tarjeta>
-              {vista.bono && <p className="mv-nota">Regalo de bono: {vista.bono}{vista.entregado ? ' (ya entregado; anular lo cancela)' : ''}</p>}
-              {mueveDinero && vista.entregado && vista.estado_efectivo !== 'ANULADA' && (
-                <div className="mv-botones mv-hueco">
-                  <Boton tono="rojo" onClick={() => { setVerTarjeta(null); abrir({ t: 'anular', tarjeta: vista }); }}>Anular</Boton>
-                </div>
-              )}
               {mueveDinero && vista.estado_efectivo === 'ACTIVA' && (
                 <div className="mv-botones mv-hueco">
-                  {!vista.bono && <Boton tono="negro" onClick={() => { setVerTarjeta(null); abrir({ t: 'gastar', tarjeta: vista }); }}>Gastar</Boton>}
+                  <Boton tono="negro" onClick={() => { setVerTarjeta(null); abrir({ t: 'gastar', tarjeta: vista }); }}>Gastar</Boton>
                   <Boton disabled={!!reenviando || !vista.destinatario_email} onClick={() => void reenviar(vista)}>{reenviando === vista.id ? 'Enviando…' : 'Reenviar'}</Boton>
                   {!vista.destinatario_email && <p className="mv-nota">No tiene email guardado: no se le puede reenviar.</p>}
                   <Boton tono="rojo" onClick={() => { setVerTarjeta(null); abrir({ t: 'anular', tarjeta: vista }); }}>Anular</Boton>
@@ -363,7 +357,7 @@ export function PanelRegalo({ onVendiendo, vistas = [] }: {
                         <Badge variant={VARIANTE_ESTADO[estado] ?? 'outline'} title={t.anulada_motivo ?? undefined}>{NOMBRE_ESTADO_REGALO[estado] ?? estado}</Badge>
                       </div>
                       <p className="text-[13px] text-muted-foreground mt-0.5 truncate">
-                        De {t.comprador_nombre ?? '—'} · {t.origen === 'MANUAL' ? 'mostrador' : 'online'}{t.bono ? ` · Bono: ${t.bono}` : ''}
+                        De {t.comprador_nombre ?? '—'} · {t.origen === 'MANUAL' ? 'mostrador' : 'online'}
                       </p>
                       {estado === 'ANULADA' && t.anulada_motivo && <p className="text-[12px] text-muted-foreground mt-0.5 truncate">Motivo: {t.anulada_motivo}</p>}
                     </div>
@@ -382,12 +376,9 @@ export function PanelRegalo({ onVendiendo, vistas = [] }: {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                      {mueveDinero && t.entregado && estado !== 'ANULADA' && (
-                        <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => abrir({ t: 'anular', tarjeta: t })}>Anular</Button>
-                      )}
                       {mueveDinero && estado === 'ACTIVA' && (
                         <>
-                          {!t.bono && <Button variant="brand" onClick={() => abrir({ t: 'gastar', tarjeta: t })}><CircleDollarSign aria-hidden /> Gastar</Button>}
+                          <Button variant="brand" onClick={() => abrir({ t: 'gastar', tarjeta: t })}><CircleDollarSign aria-hidden /> Gastar</Button>
                           <Button variant="outline" disabled={!!reenviando || !t.destinatario_email} onClick={() => void reenviar(t)}
                             title={t.destinatario_email ? undefined : 'No tiene email guardado'}>
                             <Mail aria-hidden /> {reenviando === t.id ? 'Enviando…' : 'Reenviar'}
@@ -847,7 +838,6 @@ function FormAjustes({ datos, onCerrar, onGuardado }: { datos: Datos; onCerrar: 
   const [activo, setActivo] = useState(a.activo);
   const [importes, setImportes] = useState(a.importesEur.join(', '));
   const [libre, setLibre] = useState(a.permiteImporteLibre);
-  const [regalaPlanes, setRegalaPlanes] = useState(a.regalaPlanes === true);
   const [min, setMin] = useState(String(a.importeMinEur));
   const [max, setMax] = useState(String(a.importeMaxEur));
   const [meses, setMeses] = useState(String(a.caducidadMeses));
@@ -863,7 +853,7 @@ function FormAjustes({ datos, onCerrar, onGuardado }: { datos: Datos; onCerrar: 
     if (guardando || !editable) return;
     setGuardando(true); setError(null);
     const r = await llamar('/api/regalo', 'PUT', {
-      activo, regalaPlanes, importesEur: lista, permiteImporteLibre: libre,
+      activo, importesEur: lista, permiteImporteLibre: libre,
       importeMinEur: Number(min), importeMaxEur: Number(max), caducidadMeses: Number(meses), terminos,
     });
     setGuardando(false);
@@ -881,14 +871,6 @@ function FormAjustes({ datos, onCerrar, onGuardado }: { datos: Datos; onCerrar: 
             <p className="text-[13px] text-muted-foreground mt-0.5">Aparece «Regala una tarjeta» al pie de tu web de reservas.</p>
           </div>
           <Interruptor on={activo} onChange={setActivo} ariaLabel="Vender tarjetas regalo en mi página de reservas" disabled={!editable} />
-        </div>
-
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-[13.5px] font-semibold text-foreground">Permitir regalar bonos</p>
-            <p className="text-[12px] text-muted-foreground mt-0.5">«Regalar a un amigo» en tus bonos y clases sueltas. Confirma antes con tu gestoría cómo facturarlo.</p>
-          </div>
-          <Interruptor on={regalaPlanes} onChange={setRegalaPlanes} ariaLabel="Permitir regalar bonos" disabled={!editable} />
         </div>
 
         <div>
