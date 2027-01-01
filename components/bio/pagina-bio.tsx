@@ -144,7 +144,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           <a href="https://www.streamlinehq.com" target="_blank" rel="noopener" className="underline">Iconos de Streamline</a>
         </p>
       </main>
-      {reserva !== null && <ReservaBio slug={s.slug} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva.abierta} pedido={reserva.pedido} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
+      {reserva !== null && <ReservaBio slug={s.slug} estudio={datos.nombre} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva.abierta} pedido={reserva.pedido} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
     </div>
   );
 }
