@@ -17,6 +17,8 @@
 // Puro y sin alias `@/`, para fijarlo con `node --test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { primerDiaDeCobro } from './renovacion-adoptable.ts';
+
 /** El id con el que nace el recibo de alta de ESA cuota. Es su marca de origen. */
 export const idReciboDeAlta = (suscripcionId: string) => `rec-alta-${suscripcionId}`;
 
@@ -47,7 +49,10 @@ export function yaRenovadaDebiendoElAlta(
     const nacioEn = r.id.slice(-SUFIJO_SIN_COBRO_AUTOMATICO.length - 7, -SUFIJO_SIN_COBRO_AUTOMATICO.length);
     if (nacioEn === mes) return true;
     if (!fechaFin) return false;
-    return fechaFin.slice(0, 7) < nacioEn || r.fechaVencimiento?.slice(0, 10) === fechaFin.slice(0, 10);
+    // De este periodo: vence al día siguiente del fin (las anteriores a ene-2027, el mismo día del fin).
+    const fin = fechaFin.slice(0, 10);
+    const vence = r.fechaVencimiento?.slice(0, 10);
+    return fin.slice(0, 7) < nacioEn || vence === fin || vence === primerDiaDeCobro(fin);
   });
 }
 

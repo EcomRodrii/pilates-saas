@@ -69,6 +69,13 @@ export const PREFIJO_RECIBO_CAMBIO_PLAN = 'rec-camb-';
 /** Prefijo del id del recibo parcial de alinear al día 1 a una alumna existente (alineacion-dia1.ts). */
 export const PREFIJO_RECIBO_ALINEACION = 'rec-aline-';
 
+/**
+ * El `fecha_fin` que tenía la cuota cuando nació su recibo parcial: va en el id. El vencimiento no sirve de
+ * ancla, porque es el día siguiente (y en los recibos anteriores a ene-2027, ese mismo día).
+ */
+export const finAnteriorDeAlineacion = (reciboId: string, fechaVencimiento: string | null): string | null =>
+  /\d{4}-\d{2}-\d{2}$/.exec(reciboId)?.[0] ?? fechaVencimiento;
+
 /** ¿Es un recibo de importe parcial (no representa el precio de la cuota)? */
 export function esReciboParcialDeCuota(reciboId: string): boolean {
   return reciboId.startsWith(PREFIJO_RECIBO_PRORRATEO) || reciboId.startsWith(PREFIJO_RECIBO_CAMBIO_PLAN)

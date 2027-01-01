@@ -472,7 +472,8 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
       importe: parcial ? parcial.importe : plan.precio, estado: 'PENDIENTE',
       // Renueva un ciclo ya entregado: al cobrarlo hay que recargar/extender.
       es_renovacion: true,
-      fecha_vencimiento: sus.fecha_fin, fecha_cobro: null, fecha_devolucion: null,
+      // Vence el primer día del ciclo NUEVO; `fecha_fin` es el último día (incluido) del anterior.
+      fecha_vencimiento: primerDiaDeCobro(sus.fecha_fin as string), fecha_cobro: null, fecha_devolucion: null,
       intentos_reintento: 0, proximo_reintento: proximoReintento,
     });
     if (insErr) {
