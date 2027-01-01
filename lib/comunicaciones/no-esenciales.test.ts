@@ -180,6 +180,7 @@ test('prospección comercial: ni cuenta con baja, ni interesado dado de baja, ni
   assert.equal((await envia(otra.email, admin({ plataforma_lead: [{ baja_en: '2027-01-01' }] }).db)).ok, false);
   // La dirección pública de su estudio, distinta de la de acceso.
   assert.equal((await envia('hola@estudio-ficticio.es', admin({ studios: [{ email: 'Hola@estudio-ficticio.es ', owner_auth_user_id: pide.id }] }).db)).ok, false);
+  assert.equal((await envia('a*b@correo-ficticio.es', admin().db)).ok, false);
   const roto = { from: () => { throw new Error('caída'); } } as unknown as SupabaseClient;
   assert.equal((await envia(otra.email, roto)).ok, false);
   assert.deepEqual(enviados, []);

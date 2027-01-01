@@ -13,6 +13,7 @@
 // La comprobación la hace cada emisor JUSTO ANTES de enviar (también en reintentos y colas).
 // La marca vive en `app_metadata` de la cuenta: solo la escribe soporte. Sin imports de la app: `node --test`.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { escaparLike } from '../escapar-like.ts';
 
 export const CLAVE_SOLO_ESENCIALES = 'sin_correos_no_esenciales';
 
@@ -40,7 +41,8 @@ export async function permisoNoEsencial(admin: SupabaseClient, cuentaId: string 
  */
 export async function permisoComercialPorCorreo(admin: SupabaseClient, correo: string): Promise<Permiso> {
   const buscado = correo.trim().toLowerCase();
-  if (!buscado) return 'sin_saber';
+  // Con `*` no se puede buscar (`escaparLike` lo borra): no se sabe, no se envía.
+  if (!buscado || buscado.includes('*')) return 'sin_saber';
   try {
     const leads = await admin.from('plataforma_lead').select('baja_en').eq('email', buscado);
     if (leads.error) return 'sin_saber';
@@ -49,9 +51,7 @@ export async function permisoComercialPorCorreo(admin: SupabaseClient, correo: s
     // estudios que la publican (puede no ser la de acceso).
     const deAcceso = await admin.rpc('plataforma_uid_por_email', { p_email: buscado });
     if (deAcceso.error) return 'sin_saber';
-    // PostgREST lee `*` como `%`: se cambia por el comodín de un carácter; la igualdad exacta se comprueba abajo.
-    const patron = buscado.replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_');
-    const estudios = await admin.from('studios').select('email, owner_auth_user_id').ilike('email', `%${patron}%`);
+    const estudios = await admin.from('studios').select('email, owner_auth_user_id').ilike('email', `%${escaparLike(buscado)}%`);
     if (estudios.error) return 'sin_saber';
     const cuentas = new Set<string>(deAcceso.data ? [deAcceso.data as string] : []);
     for (const s of estudios.data ?? []) {
