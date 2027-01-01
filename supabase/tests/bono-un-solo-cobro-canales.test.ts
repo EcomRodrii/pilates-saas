@@ -526,7 +526,7 @@ async function combinado(nombre: keyof typeof COMBINADOS) {
 
 for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
   for (const canal of ['app', 'web'] as const) {
-    test(`combinado · ${nombre} por la ${canal}: cerrado no cobra; ${canal === 'app' ? 'tarjeta rechazada, 3DS' : 'reintento'} y aviso repetido dejan un cobro, un recibo, una factura y dos saldos`, async () => {
+    test(`combinado · ${nombre} por la ${canal}: cerrado no cobra; ${canal === 'web' ? 'reintento' : `tarjeta rechazada, 3DS ${nombre === 'Mix 4' ? 'abandonado' : 'superado'}`} y aviso repetido dejan un cobro, un recibo, una factura y dos saldos`, async () => {
       const c = await combinado(nombre);
       const socio = await nacerFicha(c.e);
       const sinModelarAntes = sinModelar.length;
@@ -551,18 +551,26 @@ for (const nombre of ['Mix 4', 'Fusión 4'] as const) {
       assert.equal(reintento.status, 200, JSON.stringify(reintento));
       assert.deepEqual(pagables(c.e.cuenta).map((p) => p.id), [reintento.id], 'al reintentar sigue habiendo un solo cobro que pagar, y es el que se enseña');
 
-      // 3DS a medias y abandonado: nada entregado, y volver a pulsar no deja dos cobros vivos.
+      // 3DS a medias: nada entregado y no se abre un segundo cobro.
       if (canal === 'app') {
         const [conDesafio] = pagables(c.e.cuenta);
         conDesafio.status = 'requires_action';
         await llegaWebhook(conDesafio, undefined, 'payment_intent.requires_action');
         await nadaEntregado(c.e, '3DS a medias');
-        const tras = await pulsar();
-        assert.equal(tras.status, 200, JSON.stringify(tras));
-        const vivos = [...cobros.values()].filter((p) => p.cuenta === c.e.cuenta && ['requires_payment_method', 'requires_action'].includes(p.status));
-        assert.equal(vivos.length, 1, `un solo cobro vivo tras el 3DS: ${JSON.stringify(vivos.map((p) => p.status))}`);
-        assert.equal(tras.id, vivos[0].id, 'la app enseña el cobro que sigue vivo');
-        vivos[0].status = 'requires_payment_method';
+        const vivos = () => [...cobros.values()].filter((p) => p.cuenta === c.e.cuenta && ['requires_payment_method', 'requires_action'].includes(p.status)).map((p) => p.id);
+        const enCurso = await pulsar();
+        assert.deepEqual([enCurso.status, enCurso.codigo, vivos()], [409, 'pago-a-medias', [conDesafio.id]], JSON.stringify(enCurso));
+        if (nombre === 'Mix 4') {
+          // Abandonado (pasados los 10 minutos): se cancela y se abre uno solo.
+          conDesafio.created -= 11 * 60;
+          const tras = await pulsar();
+          assert.equal(tras.status, 200, JSON.stringify(tras));
+          assert.equal(conDesafio.status, 'canceled', 'el abandonado se cancela');
+          assert.deepEqual(vivos(), [tras.id], 'un solo cobro vivo, y es el que se enseña');
+        } else {
+          // Supera el desafío del banco: es ese mismo cobro el que termina pagado.
+          conDesafio.status = 'requires_payment_method';
+        }
       }
 
       const [cobro, ...otros] = pagables(c.e.cuenta);
