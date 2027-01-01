@@ -176,13 +176,24 @@ function MenuCuenta({ socia, slug, onCerrarSesion, estiloBoton }: {
   const [abierto, setAbierto] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState({ top: 0, right: 0 });
+  // Fijo y colgado de `body`, como «Más secciones»: la portada recorta lo que se sale de ella.
+  function alternar() {
+    const r = boton.current?.getBoundingClientRect();
+    if (r) setRect({ top: r.bottom + 8, right: document.documentElement.clientWidth - r.right });
+    setAbierto((v) => !v);
+  }
   useEffect(() => {
     if (!abierto) return;
-    const fuera = (e: PointerEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false); };
+    const fuera = (e: PointerEvent) => { const t = e.target as Node; if (!caja.current?.contains(t) && !menu.current?.contains(t)) setAbierto(false); };
+    const alMoverse = () => setAbierto(false);
     const escape = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { setAbierto(false); boton.current?.focus(); } };
     document.addEventListener('pointerdown', fuera);
     document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', escape); };
+    window.addEventListener('resize', alMoverse);
+    window.addEventListener('scroll', alMoverse, { passive: true });
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', escape); window.removeEventListener('resize', alMoverse); window.removeEventListener('scroll', alMoverse); };
   }, [abierto]);
   const entrada: CSSProperties = {
     display: 'block', width: '100%', padding: '10px 14px', border: 0, background: 'transparent', color: 'var(--portal-ink)',
@@ -190,8 +201,8 @@ function MenuCuenta({ socia, slug, onCerrarSesion, estiloBoton }: {
   };
   return (
     <div ref={caja} style={{ position: 'relative', flexShrink: 0 }}>
-      <button ref={boton} type="button" aria-expanded={abierto} aria-label={`Tu cuenta: ${socia.nombre}`} onClick={() => setAbierto((v) => !v)}
-        className="reservar-foco" style={{ ...estiloBoton, padding: '0 10px 0 6px', gap: 8 }}>
+      <button ref={boton} type="button" aria-expanded={abierto} aria-label={`Tu cuenta: ${socia.nombre}`} onClick={alternar}
+        className="reservar-foco" style={{ ...estiloBoton, minWidth: ALTO_CONTROL, padding: '0 5px', justifyContent: 'center', gap: 8, borderRadius: 999 }}>
         {socia.fotoUrl
           // eslint-disable-next-line @next/next/no-img-element -- su foto de perfil, de Storage
           ? <img src={socia.fotoUrl} alt="" style={{ width: 30, height: 30, borderRadius: 999, objectFit: 'cover' }} />
@@ -202,12 +213,12 @@ function MenuCuenta({ socia, slug, onCerrarSesion, estiloBoton }: {
         <span aria-hidden="true" className="reservar-solo-ancho" style={{ fontWeight: 600, maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {socia.nombre.split(' ')[0]}
         </span>
-        <ChevronDown size={14} aria-hidden="true" />
+        <ChevronDown size={14} aria-hidden="true" className="reservar-solo-ancho" />
         <span className="sr-only">Has entrado como {socia.nombre}</span>
       </button>
-      {abierto && (
-        <div style={{
-          position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 40, minWidth: 220, maxWidth: 'min(280px, 80vw)', padding: '6px 0',
+      {abierto && typeof document !== 'undefined' && createPortal(
+        <div ref={menu} className="reservar-menu" style={{
+          position: 'fixed', right: rect.right, top: rect.top, zIndex: 100, minWidth: 220, maxWidth: 'min(280px, 80vw)', padding: '6px 0',
           background: 'var(--portal-surface)', color: 'var(--portal-ink)', border: '1px solid var(--portal-line)', borderRadius: 12,
           boxShadow: '0 12px 32px rgba(0,0,0,.14)', fontFamily: sans,
         }}>
@@ -217,7 +228,8 @@ function MenuCuenta({ socia, slug, onCerrarSesion, estiloBoton }: {
           </div>
           <a href={`/portal/${slug}`} className="reservar-foco" style={entrada}>Ir a mi panel</a>
           <button type="button" className="reservar-foco" style={entrada} onClick={() => { setAbierto(false); onCerrarSesion(); }}>Cerrar sesión</button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

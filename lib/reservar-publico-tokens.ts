@@ -130,11 +130,11 @@ export const radius = {
   chipCard: 16,  // mini-tarjetas de tipo de clase
   hour: 14,      // botón de hora (citas)
   spot: 9,       // celda del selector de sitio ("cama") — igual que el diseño
-  pillBtnLg: 999,
-  pillBtnCta: 999,
-  pillBtnMd: 999,
-  pillBtnSm: 999,
-  pillBtnXs: 999,
+  pillBtnLg: 8,
+  pillBtnCta: 8,
+  pillBtnMd: 8,
+  pillBtnSm: 8,
+  pillBtnXs: 8,
   navCircle: 999,
   pill: 999,
 } as const;

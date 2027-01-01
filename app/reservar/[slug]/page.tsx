@@ -530,7 +530,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // siempre eran los de por defecto, y los del servidor solo pintaban el primer
   // fotograma. Ignorarlos es como ya se veía.
   const temaApp = useTemaAppReservar();
-  const radiosBase = temaApp.kit ? RADIOS_KIT : { tarjeta: R.card, boton: R.pill, input: R.spot };
+  const radiosBase = temaApp.kit ? RADIOS_KIT : { tarjeta: R.card, boton: R.pillBtnMd, input: R.spot };
   const disenoPropio = embedMode && urlTraeDisenoPropio(searchParams);
   const contextoWeb: ContextoEstiloWeb = searchParams.get('ventana') === '1' ? 'ventana' : 'dentro';
   const estiloWeb = useMemo(() => {
