@@ -3,9 +3,12 @@
 // La lista de clases de la hoja de reserva: la semana arriba y, del día elegido, una tarjeta por clase.
 // Estilos en `student.css` (`.lista-clases`), dentro de `.student-app`.
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { Icono } from '@/components/student/ui/Icono';
 import type { ReservaSlot } from '@/components/reserva/reserva-calendario';
+import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
+import type { ModoTokens } from '@/lib/portal-modo';
+import { sans } from '@/lib/reservar-publico-tokens';
 import { cn, horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 
 const FOTO_DE_SERIE = '/por-defecto/clase-reformer.webp';
@@ -39,7 +42,7 @@ export function DatosClase({ slot, lugar, conFecha }: { slot: ReservaSlot; lugar
   );
 }
 
-export function ListaClases({ slots, lugar, onElegir }: { slots: ReservaSlot[]; lugar: string; onElegir: (s: ReservaSlot) => void }) {
+export function ListaClases({ slots, t, onElegir }: { slots: ReservaSlot[]; t: ModoTokens; onElegir: (s: ReservaSlot) => void }) {
   const hoy = clave(new Date().toISOString());
   const conClase = new Set(slots.map((s) => clave(s.inicio)));
   const [elegido, setElegido] = useState<string | null>(null);
@@ -70,19 +73,13 @@ export function ListaClases({ slots, lugar, onElegir }: { slots: ReservaSlot[]; 
         })}
         <button type="button" className="lista-clases__flecha" aria-label="Semana siguiente" disabled={semana >= ultima} onClick={() => cambiarSemana(1)}><Icono nombre="chevron-derecha" tamano={18} aria-hidden /></button>
       </nav>
-      <section className="reserva__caja lista-clases__caja">
-        <h3>{mayuscula(en(dia, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h3>
-        {!delDia.length && <p className="t-meta">No hay clases este día.</p>}
-        {delDia.map((s) => {
-          const completa = s.ocupadas >= s.aforoMaximo;
-          return (
-            <button key={s.id} type="button" className="lista-clases__fila" onClick={() => onElegir(s)}>
-              <DatosClase slot={s} lugar={lugar} />
-              <span className="lista-clases__boton" data-apagado={completa || !!s.abreEl || undefined}>{s.abreEl ? 'Ver' : completa ? 'Lista de espera' : 'Reservar'}</span>
-            </button>
-          );
-        })}
-      </section>
+      <h3 className="lista-clases__titulo">{mayuscula(en(dia, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h3>
+      {!delDia.length && <p className="t-meta">No hay clases este día.</p>}
+      {/* La misma tarjeta que `/reservar` (fundador, 1-ene-2027). */}
+      {/* Con la letra de `/reservar` (Jakarta), que es quien define estas variables allí. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontFamily: sans, '--font-ui': 'var(--font-jakarta)', '--portal-heading-font': 'var(--font-jakarta)' } as CSSProperties}>
+        {delDia.map((s) => <TarjetaClaseLista key={s.id} t={t} slot={s} onOpen={() => onElegir(s)} ocultarPrecio />)}
+      </div>
     </div>
   );
 }

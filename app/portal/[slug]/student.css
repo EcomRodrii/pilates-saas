@@ -1295,6 +1295,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 
 /* ── Hoja de reserva de la web: la semana, las clases del día y el método de pago ── */
 .student-app .lista-clases { display: flex; flex-direction: column; gap: 12px; }
+.student-app .lista-clases__titulo { margin: 4px 4px 0; font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; }
 .student-app .lista-clases__semana { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 .student-app .lista-clases__flecha { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: inherit; }
 .student-app .lista-clases__flecha:disabled { opacity: .35; }
@@ -1305,9 +1306,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .lista-clases__dia--hoy, .student-app .lista-clases__dia--hoy b { color: var(--accent); }
 .student-app .lista-clases__dia--pasado { opacity: .45; }
 .student-app .lista-clases__dia[aria-pressed='true'] { border-bottom-color: var(--accent); }
-.student-app .lista-clases__caja { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
-.student-app[data-capa='nueva'] .lista-clases__caja > h3 { margin: 4px 4px 2px; font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600 !important; }
-.student-app .lista-clases__fila, .student-app .lista-clases__cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 12px; background: var(--background); color: inherit; font: inherit; text-align: left; }
+.student-app .lista-clases__cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 12px; background: var(--background); color: inherit; font: inherit; text-align: left; }
 .student-app .lista-clases__cabeza { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 14px; }
 .student-app .lista-clases__foto { flex: none; width: 76px; height: 76px; border-radius: 10px; object-fit: cover; background: var(--muted); }
 .student-app .lista-clases__datos { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: calc(13px * var(--escala-texto, 1)); }
@@ -1315,10 +1314,8 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .lista-clases__fecha { font-weight: 600; font-size: calc(14px * var(--escala-texto, 1)); }
 .student-app .lista-clases__quien { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted-foreground); }
 .student-app .lista-clases__quien > span { display: inline-flex; align-items: center; gap: 4px; }
-.student-app .lista-clases__boton { flex: none; display: grid; place-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--r-control); background: var(--primary); color: var(--primary-foreground); font-weight: 600; font-size: calc(14px * var(--escala-texto, 1)); }
-.student-app .lista-clases__boton[data-apagado] { background: var(--card); color: inherit; border: 1px solid var(--border-strong); }
 /* En un móvil estrecho el botón baja a su propia línea: el nombre no se parte letra a letra. */
-@media (max-width: 420px) { .student-app .lista-clases__foto { width: 60px; height: 60px; } .student-app .lista-clases__fila { gap: 10px; flex-wrap: nowrap; } .student-app .lista-clases__boton { padding: 0 10px; max-width: 84px; text-align: center; font-size: calc(13px * var(--escala-texto, 1)); } .student-app .lista-clases__datos strong { font-size: calc(16px * var(--escala-texto, 1)); } }
+@media (max-width: 420px) { .student-app .lista-clases__foto { width: 60px; height: 60px; } .student-app .lista-clases__datos strong { font-size: calc(16px * var(--escala-texto, 1)); } }
 .student-app .metodos { display: flex; flex-direction: column; gap: 8px; }
 .student-app .metodos button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--r-control); background: var(--card); color: inherit; font: inherit; font-weight: 600; text-align: left; }
 .student-app .metodos button[aria-pressed='true'] { border: 2px solid var(--primary); }

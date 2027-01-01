@@ -265,7 +265,7 @@ export function ReservaBio({ slug, estudio, color, apariencia, aparienciaAplicad
                   <p>{error ?? 'No hay clases publicadas ahora mismo.'}</p>
                   <a href={enReservas} className="btn btn--secondary btn--full">Ver la página de reservas</a>
                 </section>
-              ) : <ListaClases slots={proximas} lugar={estudio} onElegir={elegir} />
+              ) : <ListaClases slots={proximas} t={T} onElegir={elegir} />
             ) : (
               <>
                 {/* Con el pago abierto, la clase ya la enseña el propio formulario. */}
