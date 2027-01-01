@@ -17,23 +17,22 @@ export interface DepsVerificacion {
 const sinAccesoALaCuenta = (e: unknown) => (e as { code?: string } | null)?.code === 'account_invalid';
 
 /**
- * `sinAcceso` (excepción aprobada) solo perdona una cosa: un pago que no se encuentra porque alguna cuenta ya no nos
- * deja mirar. A las cuentas que sí contestan se les sigue preguntando, y un cliente vivo lo para igual.
+ * `sinAcceso` (excepción aprobada) solo perdona lo que no se puede mirar: un pago que no aparece porque la cuenta ya
+ * no nos deja, o porque se cobró en una cuenta que ya no consta (sin ninguna guardada, o anterior a la anterior). A las cuentas que sí contestan se les sigue preguntando, y un cliente vivo lo para igual.
  */
 export async function stripeSigueBorrado(deps: DepsVerificacion, sinAcceso = false): Promise<boolean> {
   try {
     const pagos = [...new Set((await deps.pagos()).filter(Boolean))];
     if (!pagos.length) return true;
     const cuentas = await deps.cuentas();
-    if (!cuentas.length) return false;
+    if (!cuentas.length) return sinAcceso;
     for (const pago of pagos) {
       let encontrado = false;
-      let inaccesible = false;
       for (const cuenta of cuentas) {
         let cliente: string | null;
         try { cliente = await deps.clienteDelPago(pago, cuenta); } catch (e) {
           if (stripeYaNoExiste(e)) continue;
-          if (sinAcceso && sinAccesoALaCuenta(e)) { inaccesible = true; continue; }
+          if (sinAcceso && sinAccesoALaCuenta(e)) continue;
           return false;
         }
         encontrado = true;
@@ -41,7 +40,7 @@ export async function stripeSigueBorrado(deps: DepsVerificacion, sinAcceso = fal
         break;
       }
       // Un pago que ninguna cuenta del estudio conoce no se puede dar por mirado.
-      if (!encontrado && !inaccesible) return false;
+      if (!encontrado && !sinAcceso) return false;
     }
     return true;
   } catch {

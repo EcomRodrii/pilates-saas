@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { conApiPublica, error } from '@/lib/api-publica/servidor';
 import { leerLimite } from '@/lib/api-publica/cursor';
+import { eventosRetenidos } from '@/lib/api-publica/webhooks/retenidos';
 import { esTipoEvento, tiposPermitidos, type TipoEvento } from '@/lib/api-publica/webhooks/catalogo';
 import {
   codificarCursorEventos, decodificarCursorEventos, eventoPublico, type FilaEvento,
@@ -55,6 +56,8 @@ export async function GET(req: NextRequest) {
     const siguiente = ultima ? ultima.publicado : despues;
     const headers: Record<string, string> = { 'X-Hay-Mas': String(hayMas) };
     if (siguiente !== null) headers['X-Siguiente-Cursor'] = codificarCursorEventos(siguiente);
-    return { status: 200, body: pagina.map(eventoPublico), headers };
+    // El cursor avanza sobre la página entera: lo retenido se quita, no se vuelve a pedir.
+    const retenidos = await eventosRetenidos(admin, pagina);
+    return { status: 200, body: pagina.filter((e) => !retenidos.has(e.id)).map(eventoPublico), headers };
   });
 }

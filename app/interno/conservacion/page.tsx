@@ -29,6 +29,7 @@ export default function PaginaConservacion() {
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
   const [autorizaciones, setAutorizaciones] = useState<Autorizacion[]>([]);
   const [excepciones, setExcepciones] = useState<Excepcion[]>([]);
+  const [incidencias, setIncidencias] = useState(0);
   const [alta, setAlta] = useState({ studioId: '', recibida: '' });
   const [cierre, setCierre] = useState<Record<string, Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export default function PaginaConservacion() {
     setSolicitudes(r.json.resultado?.solicitudes ?? []);
     setAutorizaciones(r.json.resultado?.autorizaciones ?? []);
     setExcepciones(r.json.resultado?.excepciones ?? []);
+    setIncidencias(Number(r.json.resultado?.incidencias ?? 0));
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { void cargar(); }, [cargar]);
@@ -72,6 +74,12 @@ export default function PaginaConservacion() {
         ))}
       </section>
 
+      {incidencias > 0 && (
+        <p>
+          {incidencias} dato(s) sin segregar tras un fallo. El cobro siguió su curso.{' '}
+          <Button disabled={ocupado} onClick={() => void enviar({ accion: 'reparar' })}>Segregar ahora</Button>
+        </p>
+      )}
       <section className="space-y-2">
         <h2 className="font-bold">Excepciones de terceros por aprobar</h2>
         {excepciones.length === 0 && <p className="text-muted-foreground">Ninguna.</p>}

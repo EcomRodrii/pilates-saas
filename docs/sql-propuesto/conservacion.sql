@@ -257,6 +257,7 @@ declare
   v_sup public.supresiones;
   v_cierre date;
   v_terceros timestamptz;
+  v_incidencias uuid[];
 begin
   if not exists (select 1 from public.studios s where s.id = p_studio_id and s.owner_auth_user_id = p_actor) then
     raise exception 'SOLO_PROPIETARIA' using errcode = '42501';
@@ -280,6 +281,13 @@ begin
       raise exception 'TERCEROS_PENDIENTES' using errcode = 'P0001';
     end if;
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(73510, public.conservacion_casilla(p_studio_id, v.socio_id));
+  select array_agg(x.id) into v_incidencias from public.conservacion_incidencias x
+   where x.studio_id = p_studio_id and x.socio_id = v.socio_id and x.resuelta_en is null;
+  perform public.conservacion_bloquear_de(p_studio_id, v.socio_id, coalesce(
+    (select p.roles_fiscales from public.conservacion_politicas p where p.studio_id = p_studio_id and p.circuito = 'B2C_ESTUDIO' and p.activa),
+    array['PROPIETARIO']), p_actor);
+  update public.conservacion_incidencias set resuelta_en = now() where id = any (v_incidencias);
   update public.solicitudes_derechos set respuesta_final_enviada_en = p_respuesta_el, respuesta_final_ref = p_respuesta_ref, cierre_nota = btrim(p_nota)
    where id = v.id;
   -- El cierre es la última de las actuaciones, no el momento de anotarlo.
@@ -302,7 +310,7 @@ grant execute on function public.registrar_cierre_solicitud(text, text, uuid, te
 -- APAGADO: sin política B2C activa y aprobada no se segrega nada. No borra ni mueve datos.
 create table public.conservacion_bloqueos (
   tabla text not null check (tabla in ('facturas', 'recibos', 'consentimientos_salud_eventos', 'aceptaciones_contrato_eventos',
-    'consentimientos_marketing_eventos', 'firmas_acuerdos', 'mandatos_sepa', 'mandatos_sepa_historial')),
+    'consentimientos_marketing_eventos', 'firmas_acuerdos', 'mandatos_sepa', 'mandatos_sepa_historial', 'ventas_pos')),
   fila_id text not null,
   studio_id text not null,
   clase text not null check (clase in ('fiscal', 'bloqueado')),
@@ -314,16 +322,34 @@ create table public.conservacion_bloqueos (
   abierto_hasta timestamptz,
   -- Soltado mientras vuelve a haber algo por cobrar. La fila queda; vuelve a bloquear sola.
   suelto boolean not null default false,
+  -- Retirado para siempre por ser un bloqueo erróneo (dos personas). La fila queda; no vuelve a bloquear.
+  anulado_en timestamptz,
+  anulado_por uuid,
   primary key (tabla, fila_id)
 );
 create index conservacion_bloqueos_estudio on public.conservacion_bloqueos (studio_id, tabla, fila_id);
+-- Lo que un disparador no pudo segregar. El cobro sigue adelante; esto se repara después.
+create table public.conservacion_incidencias (
+  id uuid primary key default gen_random_uuid(),
+  studio_id text not null,
+  socio_id text,
+  tabla text not null,
+  codigo text not null,
+  en timestamptz not null default now(),
+  resuelta_en timestamptz
+);
+alter table public.conservacion_incidencias enable row level security;
+revoke all on public.conservacion_incidencias from public, anon, authenticated, service_role;
+grant select on public.conservacion_incidencias to service_role;
+create policy exige_doble_factor on public.conservacion_incidencias as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 -- Acceso excepcional. Lo bloqueado solo se pone a disposición de las tres finalidades del art. 32.2 LOPDGDD, para un
 -- organismo y expediente concretos, unas filas concretas y hasta una fecha; lo pide la propietaria y lo aprueba OTRA
 -- persona (equipo de Tentare). `correccion` es para un bloqueo puesto por error: mismo circuito, sin finalidad legal.
 create table public.conservacion_autorizaciones (
   id uuid primary key default gen_random_uuid(),
   studio_id text not null,
-  tipo text not null check (tipo in ('consulta', 'correccion')),
+  tipo text not null check (tipo in ('consulta', 'correccion', 'retirada')),
   finalidad text check (finalidad in ('juzgados_tribunales', 'ministerio_fiscal', 'administracion_competente')),
   organismo text check (length(btrim(organismo)) between 3 and 120),
   expediente text not null check (expediente ~ '^[A-Za-z0-9._/-]{3,80}$'),
@@ -344,7 +370,7 @@ create table public.conservacion_accesos (
   autorizacion_id uuid not null,
   tabla text not null,
   fila_id text not null,
-  accion text not null check (accion in ('consulta', 'levantamiento')),
+  accion text not null check (accion in ('consulta', 'levantamiento', 'retirada')),
   actor uuid not null,
   en timestamptz not null default now()
 );
@@ -364,11 +390,39 @@ create policy exige_doble_factor on public.conservacion_accesos as restrictive f
 
 -- Las políticas de RLS se evalúan con los permisos de quien lee: la consulta a la tabla va por aquí, y solo
 -- responde del estudio de la sesión.
+create function public.conservacion_cobro_activo(p_estado text, p_importe numeric, p_devuelto numeric)
+returns boolean language sql immutable set search_path = '' as $$
+  select p_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') or (p_estado = 'DEVUELTO' and coalesce(p_devuelto, 0) < p_importe);
+$$;
+revoke all on function public.conservacion_cobro_activo(text, numeric, numeric) from public, anon, authenticated;
+grant execute on function public.conservacion_cobro_activo(text, numeric, numeric) to service_role;
+
+-- La única regla de lectura, para la RLS y para las rutas de servidor. Lo ligado a un cobro vivo no se oculta nunca,
+-- aunque el disparador que debía soltarlo haya fallado.
+create view public.conservacion_vigentes with (security_invoker = true) as
+  select b.studio_id, b.tabla, b.fila_id, b.clase, b.roles
+    from public.conservacion_bloqueos b
+   where b.anulado_en is null and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now())
+     and not case b.tabla
+       when 'recibos' then exists (select 1 from public.recibos r where r.studio_id = b.studio_id and r.id::text = b.fila_id
+         and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'facturas' then exists (select 1 from public.facturas f join public.recibos r on r.id = f.recibo_id and r.studio_id = f.studio_id
+         where f.studio_id = b.studio_id and f.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'ventas_pos' then exists (select 1 from public.ventas_pos v join public.recibos r on r.id = v.recibo_id and r.studio_id = v.studio_id
+         where v.studio_id = b.studio_id and v.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'mandatos_sepa' then exists (select 1 from public.mandatos_sepa m join public.recibos r on r.socio_id = m.socio_id and r.studio_id = m.studio_id
+         where m.studio_id = b.studio_id and m.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       when 'mandatos_sepa_historial' then exists (select 1 from public.mandatos_sepa_historial h join public.recibos r on r.socio_id = h.socio_id and r.studio_id = h.studio_id
+         where h.studio_id = b.studio_id and h.id::text = b.fila_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
+       else false
+     end;
+revoke all on public.conservacion_vigentes from public, anon, authenticated, service_role;
+grant select on public.conservacion_vigentes to service_role;
+
 create function public.conservacion_ocultas(p_tabla text)
 returns setof text language sql stable security definer set search_path = '' as $$
-  select b.fila_id from public.conservacion_bloqueos b
-   where b.studio_id = public.current_studio_id() and b.tabla = p_tabla and not b.suelto
-     and (b.abierto_hasta is null or b.abierto_hasta <= now())
+  select b.fila_id from public.conservacion_vigentes b
+   where b.studio_id = public.current_studio_id() and b.tabla = p_tabla
      and (b.clase = 'bloqueado' or not coalesce(public.current_rol() = any (b.roles), false));
 $$;
 revoke all on function public.conservacion_ocultas(text) from public, anon;
@@ -392,13 +446,10 @@ create policy conservacion_bloqueo on public.mandatos_sepa as restrictive for se
   using (id::text not in (select public.conservacion_ocultas('mandatos_sepa')));
 create policy conservacion_bloqueo on public.mandatos_sepa_historial as restrictive for select to authenticated
   using (id::text not in (select public.conservacion_ocultas('mandatos_sepa_historial')));
+create policy conservacion_bloqueo on public.ventas_pos as restrictive for select to authenticated
+  using (id::text not in (select public.conservacion_ocultas('ventas_pos')));
 
 -- Obligación viva: aún puede cobrarse. Un DEVUELTO con todo el importe devuelto (reembolso) ya no lo es.
-create function public.conservacion_cobro_activo(p_estado text, p_importe numeric, p_devuelto numeric)
-returns boolean language sql immutable set search_path = '' as $$
-  select p_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') or (p_estado = 'DEVUELTO' and coalesce(p_devuelto, 0) < p_importe);
-$$;
-revoke all on function public.conservacion_cobro_activo(text, numeric, numeric) from public, anon, authenticated;
 
 -- De quién es una factura: por su recibo, por su venta de Caja o, si rectifica a otra, por la original.
 create function public.conservacion_socio_de_factura(p_studio_id text, p_factura_id text)
@@ -444,11 +495,24 @@ declare
 begin
   v_en_uso := exists (select 1 from public.recibos r where r.studio_id = p_studio_id and r.socio_id = p_socio_id
                         and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto));
+  -- Lo vivo se suelta (obligación activa): el cobro, su factura, su venta y los mandatos.
+  update public.conservacion_bloqueos b set suelto = true
+   where b.studio_id = p_studio_id and not b.suelto and (
+        (b.tabla = 'recibos' and b.fila_id in (select r.id::text from public.recibos r where r.studio_id = p_studio_id
+           and r.socio_id = p_socio_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto)))
+     or (b.tabla = 'facturas' and b.fila_id in (select x.factura_id from public.conservacion_facturas_de(p_studio_id, p_socio_id) x where x.viva))
+     or (b.tabla = 'ventas_pos' and b.fila_id in (select v.id::text from public.ventas_pos v join public.recibos r on r.id = v.recibo_id and r.studio_id = v.studio_id
+           where v.studio_id = p_studio_id and v.socio_id = p_socio_id and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto)))
+     or (v_en_uso and b.tabla = 'mandatos_sepa' and b.fila_id in (select m.id::text from public.mandatos_sepa m where m.studio_id = p_studio_id and m.socio_id = p_socio_id))
+     or (v_en_uso and b.tabla = 'mandatos_sepa_historial' and b.fila_id in (select h.id::text from public.mandatos_sepa_historial h where h.studio_id = p_studio_id and h.socio_id = p_socio_id)));
   update public.conservacion_bloqueos b set suelto = false
    where b.studio_id = p_studio_id and b.suelto and (
         (b.tabla = 'recibos' and b.fila_id in (select r.id::text from public.recibos r where r.studio_id = p_studio_id
            and r.socio_id = p_socio_id and not public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto)))
      or (b.tabla = 'facturas' and b.fila_id in (select x.factura_id from public.conservacion_facturas_de(p_studio_id, p_socio_id) x where not x.viva))
+     or (b.tabla = 'ventas_pos' and b.fila_id in (select v.id::text from public.ventas_pos v where v.studio_id = p_studio_id and v.socio_id = p_socio_id
+           and not exists (select 1 from public.recibos r where r.id = v.recibo_id and r.studio_id = p_studio_id
+                             and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))))
      or (not v_en_uso and b.tabla = 'mandatos_sepa' and b.fila_id in (select m.id::text from public.mandatos_sepa m where m.studio_id = p_studio_id and m.socio_id = p_socio_id))
      or (not v_en_uso and b.tabla = 'mandatos_sepa_historial' and b.fila_id in (select h.id::text from public.mandatos_sepa_historial h where h.studio_id = p_studio_id and h.socio_id = p_socio_id)));
   -- Fiscal: lo cobrado (también lo cobrado y reembolsado entero) y sus facturas, incluidas las rectificativas.
@@ -457,10 +521,23 @@ begin
     from public.conservacion_facturas_de(p_studio_id, p_socio_id) x where not x.viva
   on conflict do nothing;
   get diagnostics v_n = row_count; v_total := v_total + v_n;
+  -- Un ANULADO sin factura no tiene nada fiscal: bloqueado, no lo lee nadie.
   insert into public.conservacion_bloqueos (tabla, fila_id, studio_id, clase, roles, bloqueado_por)
-  select 'recibos', r.id::text, p_studio_id, 'fiscal', p_roles, p_actor from public.recibos r
+  select 'recibos', r.id::text, p_studio_id,
+         case when r.estado = 'ANULADO' and not exists (select 1 from public.facturas f where f.recibo_id = r.id) then 'bloqueado' else 'fiscal' end,
+         p_roles, p_actor
+    from public.recibos r
    where r.studio_id = p_studio_id and r.socio_id = p_socio_id
-     and (r.estado = 'COBRADO' or (r.estado = 'DEVUELTO' and not public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto)))
+     and not public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto)
+  on conflict do nothing;
+  get diagnostics v_n = row_count; v_total := v_total + v_n;
+  -- Ventas de la Caja: la pagada es fiscal; la anulada, bloqueada. Sin tocar la que espera pago o su cobro sigue vivo.
+  insert into public.conservacion_bloqueos (tabla, fila_id, studio_id, clase, roles, bloqueado_por)
+  select 'ventas_pos', v.id::text, p_studio_id, case when v.estado = 'ANULADA' then 'bloqueado' else 'fiscal' end, p_roles, p_actor
+    from public.ventas_pos v
+   where v.studio_id = p_studio_id and v.socio_id = p_socio_id and v.estado <> 'PENDIENTE_PAGO'
+     and not exists (select 1 from public.recibos r where r.id = v.recibo_id and r.studio_id = p_studio_id
+                       and public.conservacion_cobro_activo(r.estado, r.importe, r.importe_devuelto))
   on conflict do nothing;
   get diagnostics v_n = row_count; v_total := v_total + v_n;
   foreach v_tabla in array array['consentimientos_salud_eventos', 'aceptaciones_contrato_eventos',
@@ -477,33 +554,46 @@ end $$;
 revoke all on function public.conservacion_bloquear_de(text, text, text[], uuid) from public, anon, authenticated;
 
 -- Cobros, facturas, pruebas y mandatos que lleguen DESPUÉS de segregar. Solo actúa en fichas ya segregadas.
+-- Cerrojo por persona (128 casillas, para no agotar la tabla de cerrojos en una carga grande). La segregación lo pide
+-- entero y los disparadores compartido: o la fila nueva ya está confirmada cuando se busca, o su disparador ve la
+-- ficha ya segregada.
+create function public.conservacion_casilla(p_studio_id text, p_socio_id text)
+returns integer language sql immutable set search_path = '' as $$
+  select pg_catalog.hashtext(p_studio_id || '/' || p_socio_id) & 127;
+$$;
+revoke all on function public.conservacion_casilla(text, text) from public, anon, authenticated;
+
+-- `lock_timeout` propio y captura de todo error: un fallo aquí NUNCA deshace ni detiene un cobro. Queda anotado.
 create function public.conservacion_segregar_posterior() returns trigger
-language plpgsql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' set lock_timeout = '200ms' as $$
 declare
   v_fila jsonb := to_jsonb(new);
   v_studio text := v_fila ->> 'studio_id';
   v_socio text := v_fila ->> 'socio_id';
   v_roles text[];
 begin
-  if tg_table_name = 'facturas' then
-    v_socio := public.conservacion_socio_de_factura(v_studio, v_fila ->> 'id');
-  end if;
-  if v_socio is null or not exists (select 1 from public.solicitudes_derechos d where d.studio_id = v_studio
-       and d.socio_id = v_socio and d.tipo = 'supresion' and d.retenciones_segregadas_en is not null) then
-    return null;
-  end if;
-  -- Un cobro que vuelve a estar vivo es una obligación activa: se suelta, con su factura y los mandatos.
-  if tg_table_name = 'recibos' and public.conservacion_cobro_activo(v_fila ->> 'estado', (v_fila ->> 'importe')::numeric, (v_fila ->> 'importe_devuelto')::numeric) then
-    update public.conservacion_bloqueos b set suelto = true where b.studio_id = v_studio and (
-         (b.tabla = 'recibos' and b.fila_id = v_fila ->> 'id')
-      or (b.tabla = 'facturas' and b.fila_id in (select f.id::text from public.facturas f where f.recibo_id::text = v_fila ->> 'id'))
-      or (b.tabla = 'mandatos_sepa' and b.fila_id in (select m.id::text from public.mandatos_sepa m where m.studio_id = v_studio and m.socio_id = v_socio))
-      or (b.tabla = 'mandatos_sepa_historial' and b.fila_id in (select h.id::text from public.mandatos_sepa_historial h where h.studio_id = v_studio and h.socio_id = v_socio)));
-  end if;
-  -- Sin política activa (desactivada después), lo fiscal queda solo para la propietaria.
-  select p.roles_fiscales into v_roles from public.conservacion_politicas p
-   where p.studio_id = v_studio and p.circuito = 'B2C_ESTUDIO' and p.activa;
-  perform public.conservacion_bloquear_de(v_studio, v_socio, coalesce(v_roles, array['PROPIETARIO']), null);
+  begin
+    if tg_table_name = 'facturas' then
+      v_socio := public.conservacion_socio_de_factura(v_studio, v_fila ->> 'id');
+    end if;
+    if v_socio is null then return null; end if;
+    perform pg_catalog.pg_advisory_xact_lock_shared(73510, public.conservacion_casilla(v_studio, v_socio));
+    if not exists (select 1 from public.solicitudes_derechos d where d.studio_id = v_studio
+         and d.socio_id = v_socio and d.tipo = 'supresion' and d.retenciones_segregadas_en is not null) then
+      return null;
+    end if;
+    -- Sin política activa (desactivada después), lo fiscal queda solo para la propietaria.
+    select p.roles_fiscales into v_roles from public.conservacion_politicas p
+     where p.studio_id = v_studio and p.circuito = 'B2C_ESTUDIO' and p.activa;
+    perform public.conservacion_bloquear_de(v_studio, v_socio, coalesce(v_roles, array['PROPIETARIO']), null);
+  exception when others then
+    raise warning 'conservacion: sin segregar en % (%)', tg_table_name, sqlstate;
+    begin
+      insert into public.conservacion_incidencias (studio_id, socio_id, tabla, codigo) values (v_studio, v_socio, tg_table_name, sqlstate);
+    exception when others then
+      raise warning 'conservacion: incidencia sin anotar (%)', sqlstate;
+    end;
+  end;
   return null;
 end $$;
 revoke all on function public.conservacion_segregar_posterior() from public, anon, authenticated;
@@ -523,6 +613,38 @@ create trigger trg_conservacion_posterior after insert on public.mandatos_sepa
   for each row execute function public.conservacion_segregar_posterior();
 create trigger trg_conservacion_posterior after insert on public.mandatos_sepa_historial
   for each row execute function public.conservacion_segregar_posterior();
+create trigger trg_conservacion_posterior after insert or update of estado, socio_id, recibo_id on public.ventas_pos
+  for each row execute function public.conservacion_segregar_posterior();
+
+-- Vuelve a segregar lo que un disparador no pudo. La llama el equipo de Tentare; repetirla no cambia nada.
+create function public.conservacion_reparar_incidencias(p_actor uuid)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  i record;
+  v_roles text[];
+  v_ids uuid[];
+  v_n integer := 0;
+begin
+  if not public.es_equipo_tentare(p_actor) then raise exception 'SOLO_EQUIPO' using errcode = '42501'; end if;
+  for i in select distinct x.studio_id, x.socio_id from public.conservacion_incidencias x
+            where x.resuelta_en is null and x.socio_id is not null loop
+    perform pg_catalog.pg_advisory_xact_lock(73510, public.conservacion_casilla(i.studio_id, i.socio_id));
+    -- Las que había ANTES: una anotada mientras tanto se queda abierta para la siguiente pasada.
+    select array_agg(x.id) into v_ids from public.conservacion_incidencias x
+     where x.studio_id = i.studio_id and x.socio_id = i.socio_id and x.resuelta_en is null;
+    if exists (select 1 from public.solicitudes_derechos d where d.studio_id = i.studio_id and d.socio_id = i.socio_id
+                 and d.tipo = 'supresion' and d.retenciones_segregadas_en is not null) then
+      select p.roles_fiscales into v_roles from public.conservacion_politicas p
+       where p.studio_id = i.studio_id and p.circuito = 'B2C_ESTUDIO' and p.activa;
+      perform public.conservacion_bloquear_de(i.studio_id, i.socio_id, coalesce(v_roles, array['PROPIETARIO']), p_actor);
+    end if;
+    update public.conservacion_incidencias set resuelta_en = now() where id = any (v_ids);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function public.conservacion_reparar_incidencias(uuid) from public, anon, authenticated;
+grant execute on function public.conservacion_reparar_incidencias(uuid) to service_role;
 
 create function public.registrar_segregacion_solicitud(p_studio_id text, p_solicitud_id text, p_actor uuid)
 returns integer language plpgsql security definer set search_path = '' as $$
@@ -545,6 +667,7 @@ begin
       where sp.studio_id = p_studio_id and sp.socio_id = v.socio_id and sp.ejecutada_en is not null) then
     raise exception 'SIN_SUPRESION' using errcode = 'P0001';
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(73510, public.conservacion_casilla(p_studio_id, v.socio_id));
   v_total := public.conservacion_bloquear_de(p_studio_id, v.socio_id, v_roles, p_actor);
   update public.solicitudes_derechos set retenciones_segregadas_en = now() where id = v.id;
   return v_total;
@@ -561,7 +684,7 @@ begin
     raise exception 'SOLO_PROPIETARIA' using errcode = '42501';
   end if;
   if exists (select 1 from unnest(p_filas) f where not exists (select 1 from public.conservacion_bloqueos b
-       where b.studio_id = p_studio_id and b.tabla = p_tabla and b.fila_id = f and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now()))) then
+       where b.studio_id = p_studio_id and b.tabla = p_tabla and b.fila_id = f and b.anulado_en is null and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now()))) then
     raise exception 'NO_ENCONTRADA' using errcode = 'P0001';
   end if;
   insert into public.conservacion_autorizaciones (studio_id, tipo, finalidad, organismo, expediente, tabla, filas, solicitada_por)
@@ -609,11 +732,15 @@ begin
     raise exception 'SIN_AUTORIZACION' using errcode = '42501';
   end if;
   if not exists (select 1 from public.conservacion_bloqueos b where b.studio_id = p_studio_id and b.tabla = a.tabla
-                   and b.fila_id = p_fila and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now())) then
+                   and b.fila_id = p_fila and b.anulado_en is null and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now())) then
     raise exception 'NO_ENCONTRADA' using errcode = 'P0001';
   end if;
   insert into public.conservacion_accesos (studio_id, autorizacion_id, tabla, fila_id, accion, actor)
-  values (p_studio_id, a.id, a.tabla, p_fila, case a.tipo when 'consulta' then 'consulta' else 'levantamiento' end, p_actor);
+  values (p_studio_id, a.id, a.tabla, p_fila, case a.tipo when 'consulta' then 'consulta' when 'retirada' then 'retirada' else 'levantamiento' end, p_actor);
+  if a.tipo = 'retirada' then
+    update public.conservacion_bloqueos set anulado_en = now(), anulado_por = a.id where studio_id = p_studio_id and tabla = a.tabla and fila_id = p_fila;
+    return '{}'::jsonb;
+  end if;
   if a.tipo = 'correccion' then
     update public.conservacion_bloqueos set abierto_hasta = a.caduca_en where studio_id = p_studio_id and tabla = a.tabla and fila_id = p_fila;
     return '{}'::jsonb;
@@ -776,6 +903,7 @@ grant execute on function public.registrar_alta_saas(text, uuid, date) to servic
 create function public.panel_conservacion_interno()
 returns jsonb language sql security definer set search_path = '' as $$
   select jsonb_build_object(
+    'incidencias', (select count(*) from public.conservacion_incidencias i where i.resuelta_en is null),
     'solicitudes', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'studio_id', s.studio_id, 'recibida', s.recibida, 'propuesta', s.propuesto_por is not null, 'nota', s.nota,
        'stripe_resultado', s.stripe_resultado, 'stripe_detalle', s.stripe_detalle,
        'sin_referencia', s.stripe_customer_id is null and s.stripe_subscription_id is null,
@@ -804,7 +932,7 @@ begin
   end if;
   return jsonb_build_object(
     'bloqueadas', coalesce((select jsonb_agg(jsonb_build_object('tabla', b.tabla, 'fila_id', b.fila_id, 'bloqueado_en', b.bloqueado_en) order by b.tabla, b.bloqueado_en)
-       from public.conservacion_bloqueos b where b.studio_id = p_studio_id and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now()) and b.clase = 'bloqueado'), '[]'::jsonb),
+       from public.conservacion_bloqueos b where b.studio_id = p_studio_id and b.anulado_en is null and not b.suelto and (b.abierto_hasta is null or b.abierto_hasta <= now()) and b.clase = 'bloqueado'), '[]'::jsonb),
     'autorizaciones', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'tipo', a.tipo, 'expediente', a.expediente, 'tabla', a.tabla,
        'filas', a.filas, 'caduca_en', a.caduca_en) order by a.solicitada_en desc)
        from public.conservacion_autorizaciones a where a.studio_id = p_studio_id and a.solicitada_por = p_actor
@@ -823,7 +951,9 @@ commit;
 -- drop function public.registrar_segregacion_solicitud(text, text, uuid);
 -- drop trigger trg_conservacion_posterior on recibos, facturas, las tres de consentimientos/aceptaciones, firmas_acuerdos,
 --   mandatos_sepa y mandatos_sepa_historial; drop function conservacion_segregar_posterior, conservacion_bloquear_de, conservacion_version;
+-- drop view public.conservacion_vigentes;
 -- drop function conservacion_cobro_activo, conservacion_socio_de_factura, conservacion_facturas_de;
+-- ventas_pos: su política y su disparador; drop function conservacion_reparar_incidencias, conservacion_casilla; drop table conservacion_incidencias;
 -- drop function public.proponer_excepcion_terceros(text, text, uuid, text, text, date), public.aprobar_excepcion_terceros(uuid, uuid, text), public.excepcion_terceros_vigente(text, text, boolean);
 -- drop table public.conservacion_excepciones_terceros;
 -- drop function public.registrar_cierre_saas(uuid, uuid, text);

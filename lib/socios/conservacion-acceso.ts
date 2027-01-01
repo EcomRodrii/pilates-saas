@@ -7,7 +7,7 @@ export const CONSERVACION_ACTIVA = false;
 
 export type TablaConservada =
   | 'facturas' | 'recibos' | 'consentimientos_salud_eventos' | 'aceptaciones_contrato_eventos'
-  | 'consentimientos_marketing_eventos' | 'firmas_acuerdos' | 'mandatos_sepa' | 'mandatos_sepa_historial';
+  | 'consentimientos_marketing_eventos' | 'firmas_acuerdos' | 'mandatos_sepa' | 'mandatos_sepa_historial' | 'ventas_pos';
 
 /** Quita lo bloqueado (para todos) y lo fiscal retenido que no le toca a ese rol. Si no puede saberlo, falla. */
 export async function filtrarConservacion<T extends { id: string | number }>(
@@ -17,10 +17,9 @@ export async function filtrarConservacion<T extends { id: string | number }>(
   if (!activa || !filas.length) return filas;
   const ocultas = new Set<string>();
   for (let i = 0; i < filas.length; i += 200) {
-    const { data, error } = await admin.from('conservacion_bloqueos').select('fila_id, clase, roles')
-      .eq('studio_id', studioId).eq('tabla', tabla).eq('suelto', false)
-      // Una corrección abre el bloqueo hasta una hora; pasada, vuelve.
-      .or(`abierto_hasta.is.null,abierto_hasta.lte.${new Date().toISOString()}`)
+    // La vista ya descarta lo retirado, lo suelto, lo abierto por una corrección y lo ligado a un cobro vivo.
+    const { data, error } = await admin.from('conservacion_vigentes').select('fila_id, clase, roles')
+      .eq('studio_id', studioId).eq('tabla', tabla)
       .in('fila_id', filas.slice(i, i + 200).map((f) => String(f.id)));
     if (error || !data) throw new Error('No se pudo comprobar la conservación');
     for (const b of data as { fila_id: string; clase: string; roles: string[] }[]) {

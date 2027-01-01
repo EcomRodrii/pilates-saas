@@ -8,7 +8,7 @@ import { CONSERVACION_ACTIVA } from '@/lib/socios/conservacion-acceso';
 import { FINALIDADES } from '@/lib/socios/conservacion-servidor';
 
 interface Bloqueada { tabla: string; fila_id: string; bloqueado_en: string }
-interface Autorizacion { id: string; tipo: 'consulta' | 'correccion'; expediente: string; tabla: string; filas: string[]; caduca_en: string | null }
+interface Autorizacion { id: string; tipo: 'consulta' | 'correccion' | 'retirada'; expediente: string; tabla: string; filas: string[]; caduca_en: string | null }
 
 const FINALIDAD: Record<string, string> = {
   juzgados_tribunales: 'Juzgado o tribunal', ministerio_fiscal: 'Ministerio Fiscal', administracion_competente: 'Administración competente',
@@ -63,7 +63,7 @@ export function ConservacionAccesos() {
       {error && <p className="text-destructive mb-2">{error}</p>}
       <div className="flex flex-wrap gap-2 mb-2">
         <select aria-label="Qué pides" value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value })} className={CAMPO}>
-          <option value="consulta">Consultar</option><option value="correccion">Corregir un bloqueo</option>
+          <option value="consulta">Consultar</option><option value="correccion">Corregir un bloqueo</option><option value="retirada">Retirar un bloqueo erróneo (definitivo)</option>
         </select>
         {consulta && (
           <>
@@ -96,7 +96,7 @@ export function ConservacionAccesos() {
             <span>{a.expediente} · {a.caduca_en ? 'aprobada' : 'pendiente de aprobación'}</span>
             {a.caduca_en && a.filas.map((f) => (
               <button key={f} onClick={() => void enviar({ accion: 'usar-acceso', autorizacionId: a.id, filaId: f })} className={BOTON}>
-                {a.tipo === 'consulta' ? 'Consultar' : 'Levantar'} {f.slice(0, 8)}
+                {a.tipo === 'consulta' ? 'Consultar' : a.tipo === 'retirada' ? 'Retirar para siempre' : 'Levantar'} {f.slice(0, 8)}
               </button>
             ))}
           </li>

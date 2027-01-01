@@ -1,5 +1,6 @@
 import 'server-only';
 import { filtrarConservacion } from '@/lib/socios/conservacion-acceso';
+import { eventosRetenidos } from '@/lib/api-publica/webhooks/retenidos';
 import type { NextRequest } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inicioDelDiaEstudio, finDelDiaEstudio } from '@/lib/utils';
@@ -70,9 +71,14 @@ export async function listar<T>(
   return { status: 200, body: (await sinRetenidas(admin, ctx.studioId, o.tabla, pagina)).map(o.serializar), headers };
 }
 
-/** Recibos y facturas retenidos tras una supresión no salen por la API (una clave no tiene rol fiscal). */
+/** Lo retenido tras una supresión no sale por la API (una clave no tiene rol fiscal). Una devolución sigue a su cobro. */
 async function sinRetenidas(admin: SupabaseClient, studioId: string, tabla: string, filas: Record<string, unknown>[]) {
-  if (tabla !== 'recibos' && tabla !== 'facturas') return filas;
+  if (tabla === 'devoluciones') {
+    const eventos = filas.map((f) => ({ id: f.id as string, studio_id: studioId, recurso: 'devolucion', recurso_id: f.id as string, datos: { reciboId: f.recibo_id, ventaId: f.venta_pos_id } }));
+    const retenidas = await eventosRetenidos(admin, eventos);
+    return filas.filter((f) => !retenidas.has(f.id as string));
+  }
+  if (tabla !== 'recibos' && tabla !== 'facturas' && tabla !== 'ventas_pos') return filas;
   return filtrarConservacion(admin, studioId, tabla, filas as (Record<string, unknown> & { id: string })[], null);
 }
 
