@@ -205,6 +205,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/desarrolladores', label: 'API y desarrolladores' },
       { href: '/sobre-tentare', label: 'Sobre Tentare' },
       { href: '/blog', label: 'Blog del fundador' },
+      { href: '/prensa', label: 'Prensa' },
       { href: '/seguridad', label: 'Seguridad y datos' },
       { href: '/soporte', label: 'Soporte' },
     ],
