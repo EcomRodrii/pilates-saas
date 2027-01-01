@@ -5,11 +5,12 @@
 
 import dynamic from 'next/dynamic';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { BadgeCheck, ChevronRight, Globe, MessageCircle, Share } from 'lucide-react';
+import { BadgeCheck, CalendarDays, ChevronDown, ChevronRight, Clock, Globe, Image as Foto, Link2, Mail, MapPin, MessageCircle, Music, Phone, Share, Sparkles, Store, Ticket, Users } from 'lucide-react';
+import { LogoTentare } from '@/components/marca/logo-tentare';
 import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
 import { tipografiaPorId, type TipografiaId } from '@/lib/student/apariencia';
 import {
-  embebidoDe, hrefEnlace, redesVisibles, tituloEnlace,
+  embebidoDe, hrefEnlace, redesVisibles, tituloEnlace, vigente,
   type Bloque, type Destino, type DocumentoBio, type Enlace,
 } from '@/lib/bio/documento';
 import type { DatosBio } from '@/lib/bio/servidor';
@@ -19,15 +20,26 @@ import type { CanalId } from '@/lib/canales-estudio';
 // Clases, Stripe y el formulario solo se descargan si alguien va a reservar.
 const ReservaBio = dynamic(() => import('./reserva-bio').then((m) => m.ReservaBio), { ssr: false });
 
-// Iconos Plump de Streamline (solo los gratuitos): la página lleva su enlace de crédito.
 export const ICONOS: Record<Destino, string> = {
   reservar: 'reservar', horario: 'horario', bonos: 'bonos', equipo: 'contacto', estudio: 'estudio', app: 'enlace',
-  whatsapp: 'llamar', llamar: 'llamar', correo: 'correo', 'como-llegar': 'mapa',
+  whatsapp: 'whatsapp', llamar: 'llamar', correo: 'correo', 'como-llegar': 'mapa',
 };
-export const IconoBio = ({ nombre, className }: { nombre: string; className?: string }) => (
-  // eslint-disable-next-line @next/next/no-img-element
-  <img src={`/bio/iconos/${nombre}.png`} alt="" aria-hidden className={cn('size-7 shrink-0', className)} />
-);
+// Iconos propios al estilo de los de una app: dibujo blanco sobre un color.
+const ICONO = {
+  reservar: [CalendarDays, '#ff7a59', '#f0456b'], horario: [Clock, '#5aa9ff', '#3b6ef5'], bonos: [Ticket, '#ffb648', '#f5862e'],
+  contacto: [Users, '#a78bfa', '#7c5cf0'], estudio: [Store, '#3ccfcf', '#1a9bb0'], enlace: [Link2, '#8b95a7', '#5b6478'],
+  whatsapp: [MessageCircle, '#4ade80', '#16a34a'], llamar: [Phone, '#4ade80', '#16a34a'], correo: [Mail, '#60a5fa', '#2563eb'],
+  mapa: [MapPin, '#fb7185', '#e11d48'], galeria: [Foto, '#f472b6', '#c026d3'], musica: [Music, '#34d399', '#059669'],
+  prueba: [Sparkles, '#facc15', '#eab308'],
+} as const;
+export const IconoBio = ({ nombre, className }: { nombre: string; className?: string }) => {
+  const [Dibujo, de, a] = ICONO[nombre as keyof typeof ICONO] ?? ICONO.enlace;
+  return (
+    <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-[10px] text-white', className)} style={{ background: `linear-gradient(160deg, ${de}, ${a})` }}>
+      <Dibujo className="size-[62%]" strokeWidth={2.2} />
+    </span>
+  );
+};
 /** Texto legible encima del color de marca. */
 const sobre = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -77,8 +89,8 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
   );
   return (
     <div
-      className={cn('relative w-full overflow-hidden', className)}
-      style={{ ...fondo, color: d.texto, fontFamily: fuente.texto }}
+      className={cn('relative w-full overflow-hidden', previa && 'flex flex-col', className)}
+      style={{ ...(previa ? fondo : null), color: d.texto, fontFamily: fuente.texto }}
       // En la vista previa nada navega. En la página, «reservar» se abre aquí mismo.
       onClickCapture={(e) => {
         const enlace = (e.target as Element).closest('a');
@@ -88,8 +100,11 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         abrir(null);
       }}
     >
+      {/* En la página, el fondo va fijo detrás y el documento no rebota: así no asoma otro color arriba ni abajo. */}
+      {!previa && <style>{`html,body{background:${d.fondoColor}!important;overscroll-behavior-y:none}`}</style>}
+      {!previa && <div aria-hidden className="fixed inset-x-0 top-0 h-lvh" style={fondo} />}
       {d.fondo === 'video' && fondoUrl && (
-        <video src={fondoUrl} autoPlay muted loop playsInline aria-hidden className="absolute inset-0 size-full object-cover motion-reduce:hidden" />
+        <video src={fondoUrl} autoPlay muted loop playsInline aria-hidden className={cn('inset-x-0 top-0 w-full object-cover motion-reduce:hidden', previa ? 'absolute h-full' : 'fixed h-lvh')} />
       )}
       <main className="relative mx-auto flex w-full max-w-[460px] flex-col items-center gap-3 px-4 pb-8 pt-8 text-center">
         {d.cabecera === 'portada' ? (
@@ -132,17 +147,25 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </nav>
         )}
         <div className="flex w-full flex-col gap-3">
+          {!previa && vivos.autenticado && (
+            <a href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
+              <IconoBio nombre="reservar" />
+              <span className="min-w-0 flex-1 text-[14px] font-semibold">Mis reservas</span>
+              <ChevronRight size={18} aria-hidden className="shrink-0 opacity-40" />
+            </a>
+          )}
           {doc.bloques.map((b) => {
-            if (!b.visible) return null;
+            if (!b.visible || !vigente(b)) return null;
             if (b.tipo === 'proximas') return <Proximas key={b.id} slug={s.slug} slots={vivos.slots} tarjeta={tarjeta} cta={cta} abrir={(id) => { if (!previa) abrir(id); }} />;
             if (b.tipo === 'precios') return <Precios key={b.id} slug={s.slug} planes={vivos.planesTarifa} tarjeta={tarjeta} cta={cta} />;
             return <BloqueBio key={b.id} bloque={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
           })}
         </div>
-        <p className="mt-2 text-[11px] opacity-55">
-          {(d.verMarca || !datos.puedeOcultarMarca) && 'Hecho con Tentare · '}
-          <a href="https://www.streamlinehq.com" target="_blank" rel="noopener" className="underline">Iconos de Streamline</a>
-        </p>
+        {(d.verMarca || !datos.puedeOcultarMarca) && (
+          <a href="https://tentare.app" target="_blank" rel="noopener" className="mt-3 flex min-h-11 items-center gap-1.5 text-[12px] font-medium opacity-70">
+            Powered by <LogoTentare formato="horizontal" tinta={sobre(d.fondoColor) === '#ffffff' ? 'blanco' : 'tinta'} alto={16} decorativo /><span className="sr-only">Tentare</span>
+          </a>
+        )}
       </main>
       {reserva !== null && <ReservaBio slug={s.slug} estudio={datos.nombre} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva.abierta} pedido={reserva.pedido} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
     </div>
@@ -228,6 +251,17 @@ function Precios({ slug, planes, tarjeta, cta }: { slug: string; planes: ReturnT
 
 function BloqueBio({ bloque: b, datos, urls, tarjeta, cta }: { bloque: Bloque; datos: DatosBio; urls: Record<string, string>; tarjeta: CSSProperties; cta: CSSProperties }) {
   if (b.tipo === 'enlace') return <EnlaceBio enlace={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
+  if (b.tipo === 'titulo') return b.titulo ? <h2 className="w-full pt-2 text-[17px] font-semibold">{b.titulo}</h2> : null;
+  if (b.tipo === 'texto') return b.texto ? <p className="w-full whitespace-pre-line text-[14px] leading-5">{b.texto}</p> : null;
+  if (b.tipo === 'pregunta') return b.titulo && b.texto ? (
+    <details className="group w-full text-left" style={tarjeta}>
+      <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-4 py-2.5 text-[14px] font-semibold">
+        <span className="min-w-0 flex-1">{b.titulo}</span>
+        <ChevronDown size={18} aria-hidden className="shrink-0 opacity-40 group-open:rotate-180" />
+      </summary>
+      <p className="whitespace-pre-line px-4 pb-4 text-[13.5px] leading-5 opacity-80">{b.texto}</p>
+    </details>
+  ) : null;
   if (!('url' in b) && !('fotos' in b)) return null;
   if (!('fotos' in b)) return <Reproductor url={b.url} />;
   const fotos = b.fotos.filter((f) => urls[f]);
