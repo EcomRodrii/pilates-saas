@@ -14,6 +14,8 @@ export interface DatosCorreoRegalo {
   /** Enlace a la app del estudio donde se canjea. */
   urlCanje?: string | null;
   terminos?: string | null;
+  /** Nombre del bono regalado; sin él es una tarjeta con saldo. */
+  bono?: string | null;
 }
 
 /** Para quien recibe el regalo. */
@@ -21,9 +23,12 @@ export function correoRegaloDestinataria(p: DatosCorreoRegalo): string {
   const estudio = p.marca.estudioNombre;
   return correoEstudio({
     marca: p.marca,
-    preheader: `${p.compradorNombre} te regala una tarjeta de ${p.importeTexto} para ${estudio}.`,
+    preheader: p.bono ? `${p.compradorNombre} te regala ${p.bono} en ${estudio}.` : `${p.compradorNombre} te regala una tarjeta de ${p.importeTexto} para ${estudio}.`,
     titular: `${p.compradorNombre} te ha hecho un regalo`,
-    parrafos: [
+    parrafos: p.bono ? [
+      `Hola ${p.destinatarioNombre}, ${p.compradorNombre} te regala ${p.bono} en ${estudio}.`,
+      'Para tenerlo, entra en la app del estudio con este correo, abre tu perfil y canjea el código. El bono aparece en tu cuenta, listo para reservar.',
+    ] : [
       `Hola ${p.destinatarioNombre}, ${p.compradorNombre} te regala una tarjeta de ${p.importeTexto} para usar en ${estudio}.`,
       'Para canjearla, entra en la app del estudio, abre tu perfil y escribe el código. También puedes dárselo al equipo en recepción. El saldo se puede gastar en varias veces.',
     ],
@@ -31,7 +36,7 @@ export function correoRegaloDestinataria(p: DatosCorreoRegalo): string {
     cita: p.mensaje?.trim() ? { texto: p.mensaje, autor: p.compradorNombre } : null,
     detalle: { filas: [
       { label: 'Tu código', value: p.codigo, destacado: true, codigo: true },
-      { label: 'Saldo', value: p.importeTexto },
+      p.bono ? { label: 'Regalo', value: p.bono } : { label: 'Saldo', value: p.importeTexto },
       { label: 'Válida hasta', value: p.caducaTexto },
     ] },
     boton: p.urlCanje ? { href: p.urlCanje, texto: 'Canjear mi regalo' } : null,
@@ -49,7 +54,7 @@ export function correoRegaloJustificante(p: Omit<DatosCorreoRegalo, 'mensaje' | 
     preheader: `Hemos enviado tu regalo a ${p.destinatarioNombre}.`,
     titular: 'Tu regalo está en camino',
     parrafos: [
-      `Gracias por tu compra. Hemos enviado la tarjeta regalo de ${p.importeTexto} a ${p.destinatarioNombre} (${p.destinatarioEmail}).`,
+      `Gracias por tu compra. Hemos enviado ${p.bono ? p.bono : `la tarjeta regalo de ${p.importeTexto}`} a ${p.destinatarioNombre} (${p.destinatarioEmail}).`,
       'Te dejamos aquí el código por si prefieres dárselo en mano o imprimir este correo.',
     ],
     detalle: { filas: [

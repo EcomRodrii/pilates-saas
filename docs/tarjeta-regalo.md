@@ -21,6 +21,13 @@ Saldo en euros que una persona regala a otra para gastar en el estudio, en varia
 - **Anular** con motivo obligatorio: retira el saldo que quede. Reembolso total o disputa perdida en Stripe anulan
   la tarjeta solos (lo ya gastado no vuelve). Un reembolso parcial solo avisa.
 
+## Regalar un bono
+
+Apagado de serie (*Permitir regalar bonos*). Es una tarjeta con `plan_id`: al canjearla, el bono entra entero en la
+ficha (`regalo_entregar_plan`, una sola vez, sin recibo) y su saldo queda a cero; no se gasta en el mostrador. Anularla
+(reembolso, disputa perdida o a mano) cancela también el bono. Igual que el saldo, **no genera factura al comprarse**:
+cuándo se factura está pendiente de la gestoría.
+
 ## Garantías (en la base de datos, no en la pantalla)
 
 `movimientos_regalo` es solo de inserción (COMPRA suma; USO y ANULACION restan; saldo = suma). Las RPC

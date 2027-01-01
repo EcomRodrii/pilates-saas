@@ -12,11 +12,12 @@ import './comprar-regalo-app.css';
 interface Info {
   nombreEstudio: string; aLaVenta: boolean; importesEur: number[]; permiteImporteLibre: boolean;
   importeMinEur: number; importeMaxEur: number; caducidadMeses: number; terminos: string | null;
+  planes?: { id: string; nombre: string; precio: number }[];
 }
 
-type Campo = 'libre' | 'destinatarioNombre' | 'destinatarioEmail' | 'compradorNombre' | 'compradorEmail';
+type Campo = 'libre' | 'destinatarioNombre' | 'apellido' | 'destinatarioEmail' | 'destinatarioEmail2' | 'compradorNombre' | 'compradorEmail';
 const ID_CAMPO: Record<Campo, string> = {
-  libre: 'rg-libre', destinatarioNombre: 'rg-para', destinatarioEmail: 'rg-para-mail',
+  libre: 'rg-libre', destinatarioNombre: 'rg-para', apellido: 'rg-para-ape', destinatarioEmail: 'rg-para-mail', destinatarioEmail2: 'rg-para-mail2',
   compradorNombre: 'rg-de', compradorEmail: 'rg-de-mail',
 };
 
@@ -124,6 +125,10 @@ export function ComprarRegalo({ slug }: { slug: string }) {
   const [intentado, setIntentado] = useState(false);
   const [tocados, setTocados] = useState<Partial<Record<Campo, boolean>>>({});
   const [vuelta, setVuelta] = useState<{ estado: 'comprobando' | 'pagado' | 'pendiente' | 'revisar'; para?: string | null } | null>(null);
+  const [apellido, setApellido] = useState('');
+  const [email2, setEmail2] = useState('');
+  // `?plan=`: se regala ese bono (el precio lo pone el servidor), no un importe.
+  const [planId, setPlanId] = useState<string | null>(null);
   const libreRef = useRef<HTMLInputElement>(null);
   // Se ha entrado desde la app (`?app=1`): misma compra, vestida como la app y con vuelta a ella.
   // Se recuerda en la pestaña porque la vuelta de Stripe ya no trae el parámetro.
@@ -145,6 +150,8 @@ export function ComprarRegalo({ slug }: { slug: string }) {
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((j: Info) => {
         setInfo(j);
+        const q = new URLSearchParams(window.location.search).get('plan');
+        setPlanId(j.planes?.some(p => p.id === q) ? q : null);
         // `?importe=` solo PRESELECCIONA (la lista de importes de la app); lo valida y fija el servidor al cobrar.
         const pedido = Number(new URLSearchParams(window.location.search).get('importe'));
         setImporte(j.importesEur.includes(pedido) ? pedido : (j.importesEur[1] ?? j.importesEur[0] ?? null));
@@ -177,8 +184,9 @@ export function ComprarRegalo({ slug }: { slug: string }) {
     return () => { vivo = false; };
   }, [slug]);
 
-  const libreActivo = libre.trim() !== '';
-  const importeFinal = libreActivo ? Number(libre) : importe;
+  const bono = info?.planes?.find(p => p.id === planId) ?? null;
+  const libreActivo = !bono && libre.trim() !== '';
+  const importeFinal = bono ? bono.precio : libreActivo ? Number(libre) : importe;
 
   // Errores de campo, derivados: se enseñan al salir del campo o al intentar pagar.
   const errores: Partial<Record<Campo, string>> = {};
@@ -188,21 +196,23 @@ export function ComprarRegalo({ slug }: { slug: string }) {
       errores.libre = `Elige un importe entre ${info.importeMinEur} € y ${info.importeMaxEur} €.`;
     }
     if (!f.destinatarioNombre.trim()) errores.destinatarioNombre = 'Escribe el nombre de quien recibe el regalo.';
+    if (!apellido.trim()) errores.apellido = 'Escribe sus apellidos.';
     if (!EMAIL_VALIDO.test(f.destinatarioEmail.trim())) errores.destinatarioEmail = 'Escribe un email válido para enviarle el regalo.';
+    else if (email2.trim().toLowerCase() !== f.destinatarioEmail.trim().toLowerCase()) errores.destinatarioEmail2 = 'Los dos correos no coinciden.';
     if (!f.compradorNombre.trim()) errores.compradorNombre = 'Escribe tu nombre.';
     if (!EMAIL_VALIDO.test(f.compradorEmail.trim())) errores.compradorEmail = 'Escribe tu email para enviarte el justificante.';
   }
   const verError = (c: Campo) => ((intentado || tocados[c]) ? errores[c] : undefined);
   const tocar = (c: Campo) => () => setTocados(t => ({ ...t, [c]: true }));
   const paso1 = !!importeFinal && !errores.libre;
-  const paso2 = !errores.destinatarioNombre && !errores.destinatarioEmail;
+  const paso2 = !errores.destinatarioNombre && !errores.apellido && !errores.destinatarioEmail && !errores.destinatarioEmail2;
   const paso3 = !errores.compradorNombre && !errores.compradorEmail;
 
   async function pagar(e: React.FormEvent) {
     e.preventDefault();
     if (enviando) return;
     setIntentado(true); setError(null);
-    const primero = (['libre', 'destinatarioNombre', 'destinatarioEmail', 'compradorNombre', 'compradorEmail'] as Campo[]).find(c => errores[c]);
+    const primero = (['libre', 'destinatarioNombre', 'apellido', 'destinatarioEmail', 'destinatarioEmail2', 'compradorNombre', 'compradorEmail'] as Campo[]).find(c => errores[c]);
     if (primero || !importeFinal) {
       if (!importeFinal) { setVerLibre(true); setError('Elige un importe para el regalo.'); return; }
       document.getElementById(ID_CAMPO[primero!])?.focus();
@@ -216,7 +226,9 @@ export function ComprarRegalo({ slug }: { slug: string }) {
       if (token === null) { setError(ERROR_CAPTCHA); return; }
       const r = await fetch('/api/public/regalo/comprar', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, importeEur: importeFinal, ...f, captchaToken: token, [CAMPO_TRAMPA]: trampa }),
+        body: JSON.stringify({
+          slug, ...(bono ? { planId: bono.id } : { importeEur: importeFinal }), ...f,
+          destinatarioNombre: `${f.destinatarioNombre.trim()} ${apellido.trim()}`, captchaToken: token, [CAMPO_TRAMPA]: trampa }),
       });
       const j = (await r.json().catch(() => ({}))) as { url?: string | null; error?: string };
       if (!r.ok || !j.url) { setError(j.error ?? 'No hemos podido abrir el pago. Inténtalo de nuevo.'); return; }
@@ -293,7 +305,7 @@ export function ComprarRegalo({ slug }: { slug: string }) {
 
   const meses = `${info.caducidadMeses} ${info.caducidadMeses === 1 ? 'mes' : 'meses'}`;
   const montoValido = !!importeFinal && !errores.libre;
-  const para = f.destinatarioNombre.trim();
+  const para = `${f.destinatarioNombre.trim()} ${apellido.trim()}`.trim();
   const de = f.compradorNombre.trim();
   const mensaje = f.mensaje.trim();
 
@@ -317,13 +329,15 @@ export function ComprarRegalo({ slug }: { slug: string }) {
       {enApp && (
         <div className="rg-resumen">
           <span aria-hidden><Gift size={20} /></span>
-          <div><b>Tarjeta regalo · {info.nombreEstudio}</b><small>Válida {meses} desde la compra</small></div>
+          <div><b>{bono ? bono.nombre : 'Tarjeta regalo'} · {info.nombreEstudio}</b><small>Válida {meses} desde la compra</small></div>
         </div>
       )}
       <aside className="rg-aside">
-        <h1 className="rg-h1">Regala una tarjeta de {info.nombreEstudio}</h1>
+        <h1 className="rg-h1">{bono ? `Regala ${bono.nombre}` : `Regala una tarjeta de ${info.nombreEstudio}`}</h1>
         <p className="rg-lead" style={{ marginBottom: 20 }}>
-          La persona que elijas recibe un código por correo y gasta el saldo en varias veces. Válida {meses} desde la compra.
+          {bono
+            ? <>La persona que elijas recibe un código por correo. Al canjearlo con su email, el bono aparece en su cuenta, listo para reservar. Tiene {meses} para canjearlo.</>
+            : <>La persona que elijas recibe un código por correo y gasta el saldo en varias veces. Válida {meses} desde la compra.</>}
         </p>
         {/* Vista previa viva: lo que se escribe a la derecha aparece aquí. Solo decoración para quien
             lee con lector de pantalla (los campos ya dicen lo mismo). */}
@@ -331,7 +345,7 @@ export function ComprarRegalo({ slug }: { slug: string }) {
           <div className="rg-card">
             <div className="rg-card-top"><span>{info.nombreEstudio}</span><Gift size={20} /></div>
             <div style={{ position: 'relative', zIndex: 1 }}>
-              <span className="rg-eti">Tarjeta regalo</span>
+              <span className="rg-eti">{bono ? bono.nombre : 'Tarjeta regalo'}</span>
               <span className="rg-monto" key={montoValido ? importeFinal : 'x'}>{montoValido ? formatearEuros(importeFinal!) : '— €'}</span>
             </div>
             <div className="rg-card-pie">
@@ -352,6 +366,7 @@ export function ComprarRegalo({ slug }: { slug: string }) {
       </aside>
 
       <form onSubmit={pagar} noValidate>
+        {!bono && (
         <fieldset className="rg-paso">
           <legend className="rg-h2"><span className="rg-n" data-ok={paso1} aria-hidden>{paso1 ? <Check size={14} strokeWidth={3} /> : 1}</span>Importe</legend>
           <div className="rg-chips" role="group" aria-label="Importes disponibles">
@@ -378,24 +393,31 @@ export function ComprarRegalo({ slug }: { slug: string }) {
             </div>
           )}
         </fieldset>
+        )}
 
         <fieldset className="rg-paso">
-          <legend className="rg-h2"><span className="rg-n" data-ok={paso2} aria-hidden>{paso2 ? <Check size={14} strokeWidth={3} /> : 2}</span>Para quién y mensaje</legend>
+          <legend className="rg-h2"><span className="rg-n" data-ok={paso2} aria-hidden>{paso2 ? <Check size={14} strokeWidth={3} /> : bono ? 1 : 2}</span>Para quién y mensaje</legend>
           <div className="rg-dos">
-            <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para">Para (nombre)</label>
-              <input {...props('destinatarioNombre')} required maxLength={120} value={f.destinatarioNombre} onChange={e => setF({ ...f, destinatarioNombre: e.target.value })} autoComplete="off" placeholder="Por ejemplo, Bea" />
+            <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para">Nombre</label>
+              <input {...props('destinatarioNombre')} required maxLength={60} value={f.destinatarioNombre} onChange={e => setF({ ...f, destinatarioNombre: e.target.value })} autoComplete="off" placeholder="Bea" />
               {campoErr('destinatarioNombre')}</div>
-            <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para-mail">Email de quien lo recibe</label>
-              <input {...props('destinatarioEmail')} required type="email" maxLength={200} value={f.destinatarioEmail} onChange={e => setF({ ...f, destinatarioEmail: e.target.value })} autoComplete="off" placeholder="bea@correo.com" />
-              {campoErr('destinatarioEmail')}</div>
+            <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para-ape">Apellidos</label>
+              <input {...props('apellido')} required maxLength={58} value={apellido} onChange={e => setApellido(e.target.value)} autoComplete="off" />
+              {campoErr('apellido')}</div>
           </div>
+          <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para-mail">Email de quien lo recibe</label>
+            <input {...props('destinatarioEmail')} required type="email" maxLength={200} value={f.destinatarioEmail} onChange={e => setF({ ...f, destinatarioEmail: e.target.value })} autoComplete="off" placeholder="bea@correo.com" />
+            {campoErr('destinatarioEmail')}</div>
+          <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-para-mail2">Repite su email</label>
+            <input {...props('destinatarioEmail2')} required type="email" maxLength={200} value={email2} onChange={e => setEmail2(e.target.value)} autoComplete="off" />
+            {campoErr('destinatarioEmail2')}</div>
           <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-msg">Mensaje (opcional)<em aria-live="off">{f.mensaje.length}/{MAX_MENSAJE}</em></label>
             <textarea id="rg-msg" className="rg-in" maxLength={MAX_MENSAJE} rows={3} value={f.mensaje} onChange={e => setF({ ...f, mensaje: e.target.value })} placeholder="Unas palabras para acompañar el regalo" /></div>
           <p className="rg-ayuda">Le enviaremos la tarjeta por correo en cuanto se confirme el pago.</p>
         </fieldset>
 
         <fieldset className="rg-paso">
-          <legend className="rg-h2"><span className="rg-n" data-ok={paso3} aria-hidden>{paso3 ? <Check size={14} strokeWidth={3} /> : 3}</span>Tus datos</legend>
+          <legend className="rg-h2"><span className="rg-n" data-ok={paso3} aria-hidden>{paso3 ? <Check size={14} strokeWidth={3} /> : bono ? 2 : 3}</span>Tus datos</legend>
           <div className="rg-dos">
             <div className="rg-f"><label className="rg-eti-f" htmlFor="rg-de">De (tu nombre)</label>
               <input {...props('compradorNombre')} required maxLength={120} value={f.compradorNombre} onChange={e => setF({ ...f, compradorNombre: e.target.value })} autoComplete="name" />
@@ -412,7 +434,7 @@ export function ComprarRegalo({ slug }: { slug: string }) {
         </div>
         {enApp && montoValido && (
           <dl className="rg-desglose">
-            <div><dt>Tarjeta regalo × 1</dt><dd>{formatearEuros(importeFinal!)}</dd></div>
+            <div><dt>{bono ? bono.nombre : 'Tarjeta regalo'} × 1</dt><dd>{formatearEuros(importeFinal!)}</dd></div>
             <div><dt>Total</dt><dd>{formatearEuros(importeFinal!)}</dd></div>
           </dl>
         )}

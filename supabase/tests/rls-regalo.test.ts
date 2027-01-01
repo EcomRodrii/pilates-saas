@@ -161,3 +161,38 @@ test('el navegador no escribe, no ejecuta las RPC y no lee el código', async ()
     assert.equal(await saldo(t.tarjeta_id), 50);
   } finally { await limpiarFixtures(admin, [s]); }
 });
+
+test('regalar un bono: se entrega una vez, con lo comprado, no se gasta como saldo y anular lo cancela', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  try {
+    const plan = `plan-regalo-${process.pid}-${Date.now()}`;
+    const socia = `soc-regalo-${process.pid}-${Date.now()}`;
+    await sql`insert into public.planes_tarifa (id, studio_id, nombre, precio, tipo, sesiones, validez_dias) values (${plan}, ${s.studioId}, 'Bono 5', 80, 'BONO', 5, 90)`;
+    await sql`insert into public.socios (id, studio_id, nombre, email) values (${socia}, ${s.studioId}, 'Bea', ${socia + '@example.com'})`;
+    const { data, error } = await admin.rpc('regalo_crear_plan', {
+      p_studio_id: s.studioId, p_session_id: sesion(), p_payment_intent: 'pi_bono', p_importe: 80,
+      p_comprador_nombre: 'Ana', p_comprador_email: 'ana@example.com', p_destinatario_nombre: 'Bea',
+      p_destinatario_email: 'bea@example.com', p_mensaje: null, p_caducidad_meses: 12, p_actor_id: 'evt', p_plan_id: plan, p_plan_nombre: 'Bono 5',
+    });
+    assert.ok(!error, error?.message);
+    const t = (data as { tarjeta_id: string }[])[0];
+    await sql`update public.tarjetas_regalo set socio_id = ${socia} where id = ${t.tarjeta_id}`;
+
+    const gasto = await admin.rpc('regalo_usar', { p_studio_id: s.studioId, p_tarjeta_id: t.tarjeta_id, p_importe: 5, p_idem_key: 'clave-bono-1', p_actor_id: 'u', p_nota: null, p_recibo_id: null });
+    assert.equal((gasto.data as { motivo: string }[])[0].motivo, 'es-un-bono');
+
+    const entregar = () => admin.rpc('regalo_entregar_plan', {
+      p_studio_id: s.studioId, p_tarjeta_id: t.tarjeta_id, p_socio_id: socia, p_suscripcion_id: `sus-regalo-${t.tarjeta_id}`,
+      p_fecha_inicio: '2027-01-01', p_fecha_fin: '2027-04-01', p_derechos_desde: null, p_sesiones: 5,
+    }).then(r => { assert.ok(!r.error, r.error?.message); return (r.data as { ok: boolean }[])[0].ok; });
+    assert.deepEqual(await Promise.all([entregar(), entregar()]), [true, true]);
+    const [{ n: cuantas }] = await sql`select count(*)::int as n from public.suscripciones where studio_id = ${s.studioId} and socio_id = ${socia}`;
+    assert.equal(cuantas, 1, 'dos canjes a la vez entregan un solo bono');
+    assert.equal(await saldo(t.tarjeta_id), 0);
+
+    const anulada = await admin.rpc('regalo_anular', { p_studio_id: s.studioId, p_tarjeta_id: t.tarjeta_id, p_motivo: 'Reembolso', p_actor_tipo: 'webhook', p_actor_id: 'evt' });
+    assert.ok(!anulada.error, anulada.error?.message);
+    const [sus] = await sql`select estado, sesiones_restantes from public.suscripciones where id = ${'sus-regalo-' + t.tarjeta_id}`;
+    assert.deepEqual({ estado: sus.estado, sesiones: sus.sesiones_restantes }, { estado: 'CANCELADA', sesiones: 0 });
+  } finally { await limpiarFixtures(admin, [s]); }
+});

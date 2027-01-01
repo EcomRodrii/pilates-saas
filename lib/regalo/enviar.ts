@@ -20,7 +20,7 @@ export async function enviarCorreosRegalo(
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
   try {
     const { data: t } = await admin.from('tarjetas_regalo')
-      .select('codigo, importe_inicial, caduca_en, comprador_nombre, comprador_email, destinatario_nombre, destinatario_email, mensaje, estado')
+      .select('*')
       .eq('id', tarjetaId).eq('studio_id', studioId).maybeSingle();
     if (!t || t.estado === 'ANULADA' || !t.destinatario_email) return { ok: false };
     const [marcaBase, { data: ajustes }] = await Promise.all([
@@ -33,7 +33,7 @@ export async function enviarCorreosRegalo(
       marca, codigo: String(t.codigo), importeTexto: formatearEuros(Number(t.importe_inicial)),
       caducaTexto: fechaEs(String(t.caduca_en)), compradorNombre: String(t.comprador_nombre ?? 'Alguien'),
       destinatarioNombre: String(t.destinatario_nombre ?? ''), mensaje: (t.mensaje as string | null) ?? null,
-      urlCanje: urlAppSocia(marcaBase.slug), terminos: (ajustes?.terminos as string | null) ?? null,
+      urlCanje: urlAppSocia(marcaBase.slug), bono: (t.plan_nombre as string | null) ?? null, terminos: (ajustes?.terminos as string | null) ?? null,
     };
     const resend = new Resend(apiKey);
     const from = remitentePorMarca(nombre);
@@ -41,7 +41,7 @@ export async function enviarCorreosRegalo(
     const envios = [
       resend.emails.send({
         from, to: [String(t.destinatario_email)], ...replyTo,
-        subject: `${datos.compradorNombre} te regala una tarjeta de ${nombre}`, html: correoRegaloDestinataria(datos),
+        subject: datos.bono ? `${datos.compradorNombre} te regala ${datos.bono} en ${nombre}` : `${datos.compradorNombre} te regala una tarjeta de ${nombre}`, html: correoRegaloDestinataria(datos),
       }),
     ];
     if (!opciones.soloDestinataria && t.comprador_email) {
