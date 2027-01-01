@@ -31,8 +31,8 @@ import { Marco, campo, icono, type PropsPagina } from './marco';
 
 type Respuesta = { borrador: DocumentoBio; publicado: DocumentoBio | null; version: string | null; datos: DatosBio; urls: Record<string, string> };
 
-const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify', titulo: 'Título de sección', texto: 'Texto', pregunta: 'Pregunta frecuente', proximas: 'Próximas clases', precios: 'Bonos y tarifas' } as const;
-const iconoDe = (b: Bloque) => (b.tipo === 'enlace' ? (b.destino ? ICONOS[b.destino] : 'enlace') : ({ cuadricula: 'galeria', carrusel: 'galeria', video: 'galeria', spotify: 'musica', proximas: 'horario', precios: 'bonos', titulo: 'enlace', texto: 'enlace', pregunta: 'enlace' } as const)[b.tipo]);
+const NOMBRE_TIPO = { cuadricula: 'Cuadrícula de fotos', carrusel: 'Carrusel', video: 'Vídeo', spotify: 'Spotify', titulo: 'Título de sección', texto: 'Texto', pregunta: 'Pregunta frecuente', proximas: 'Próximas clases', precios: 'Bonos y tarifas', prueba: 'Clase de prueba' } as const;
+const iconoDe = (b: Bloque) => (b.tipo === 'enlace' ? (b.destino ? ICONOS[b.destino] : 'enlace') : ({ cuadricula: 'galeria', carrusel: 'galeria', video: 'galeria', spotify: 'musica', proximas: 'horario', precios: 'bonos', prueba: 'prueba', titulo: 'enlace', texto: 'enlace', pregunta: 'enlace' } as const)[b.tipo]);
 const MARCAS = ['#6b7f5e', '#b5634a', '#8a5a83', '#2f5d8a', '#1c1c1c'];
 const nombreDe = (b: Bloque) => (b.tipo === 'enlace' ? tituloEnlace(b) || 'Enlace' : NOMBRE_TIPO[b.tipo]);
 
@@ -135,12 +135,12 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
     } finally { setOcupado(false); }
   }
 
-  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify' | 'proximas' | 'precios' | 'titulo' | 'texto' | 'pregunta') {
+  function anadir(tipo: 'enlace' | 'destacado' | 'cuadricula' | 'carrusel' | 'video' | 'spotify' | 'proximas' | 'precios' | 'prueba' | 'titulo' | 'texto' | 'pregunta') {
     const id = uid();
     const nuevo: Bloque =
       tipo === 'enlace' || tipo === 'destacado' ? { ...enlaceNuevo(id, 'reservar'), vista: tipo === 'destacado' ? 'foto' : 'normal' }
       : tipo === 'cuadricula' || tipo === 'carrusel' ? { id, tipo, visible: true, fotos: [] }
-      : tipo === 'proximas' || tipo === 'precios' ? { id, tipo, visible: true }
+      : tipo === 'proximas' || tipo === 'precios' || tipo === 'prueba' ? { id, tipo, visible: true }
       : tipo === 'titulo' || tipo === 'texto' || tipo === 'pregunta' ? { id, tipo, visible: true, titulo: '', texto: '' }
       : { id, tipo, visible: true, url: '' };
     cambiar((d) => ({ ...d, bloques: [...d.bloques, nuevo] }));
@@ -198,7 +198,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
           </button>
           {menu && (
             <div className="mx-3 rounded-xl border border-border bg-background p-1">
-              {([['proximas', 'Próximas clases'], ['precios', 'Bonos y tarifas'], ['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify'], ['titulo', 'Título de sección'], ['texto', 'Texto'], ['pregunta', 'Pregunta frecuente']] as const).map(([t, n]) => (
+              {([['proximas', 'Próximas clases'], ['precios', 'Bonos y tarifas'], ['prueba', 'Clase de prueba'], ['enlace', 'Enlace'], ['destacado', 'Enlace destacado'], ['cuadricula', 'Cuadrícula de fotos'], ['carrusel', 'Carrusel'], ['video', 'Vídeo de YouTube o TikTok'], ['spotify', 'Spotify'], ['titulo', 'Título de sección'], ['texto', 'Texto'], ['pregunta', 'Pregunta frecuente']] as const).map(([t, n]) => (
                 <button key={t} type="button" onClick={() => anadir(t)} className="block min-h-9 w-full rounded-lg px-3 text-left text-[13px] hover:bg-muted">{n}</button>
               ))}
             </div>
@@ -236,7 +236,7 @@ export function PaginaBioEditor({ slug, onPagina }: PropsPagina) {
           </Grupo>
           <p className="border-t border-border px-4 pb-1 pt-3 text-[13px] font-semibold">Personalizar</p>
           <Plegable titulo="Cabecera">
-            <Opciones valor={doc.diseno.cabecera} opciones={[['portada', 'Portada'], ['foto', 'Foto circular'], ['banner', 'Logo o banner']]} elegir={(cabecera) => diseno({ cabecera })} />
+            <Opciones valor={doc.diseno.cabecera} opciones={[['inmersiva', 'Inmersiva'], ['banner', 'Panorámica'], ['foto', 'Clásica'], ['portada', 'Portada']]} elegir={(cabecera) => diseno({ cabecera })} />
             <Archivo tipo="image/png,image/jpeg,image/webp" url={doc.diseno.cabeceraArchivo} texto="Subir otra imagen" ocupado={ocupado}
               subir={(f) => void subir(f, (u) => diseno({ cabeceraArchivo: u }))} quitar={() => diseno({ cabeceraArchivo: null })} />
             <Opciones etiqueta="Título" valor={doc.diseno.titulo} opciones={[['s', 'Pequeño'], ['m', 'Mediano'], ['l', 'Grande']]} elegir={(titulo) => diseno({ titulo })} />
@@ -372,8 +372,8 @@ function Ajustes({ bloque: b, datos, urls, poner, subir }: {
         placeholder={b.tipo === 'pregunta' ? 'Respuesta' : 'Escribe aquí'} onChange={(e) => poner({ texto: e.target.value }, `${b.id}-texto`)} />}
     </>
   );
-  if (b.tipo === 'proximas' || b.tipo === 'precios') return (
-    <p className="text-[12px] text-muted-foreground">{b.tipo === 'proximas' ? 'Sale solo con tus tres próximas clases publicadas.' : 'Sale solo con tus tarifas activas, hasta tres.'}</p>
+  if (b.tipo === 'proximas' || b.tipo === 'precios' || b.tipo === 'prueba') return (
+    <p className="text-[12px] text-muted-foreground">{b.tipo === 'proximas' ? 'Sale solo con tus tres próximas clases publicadas.' : b.tipo === 'prueba' ? 'Sale solo si tienes una tarifa de prueba activa.' : 'Sale solo con tus tarifas activas, hasta tres.'}</p>
   );
   if (b.tipo !== 'enlace') {
     const e = embebidoDe(b.url);
@@ -401,7 +401,7 @@ function Ajustes({ bloque: b, datos, urls, poner, subir }: {
       )}
       <input className={campo} value={b.etiqueta} maxLength={BIO_ETIQUETA_MAX} aria-label="Título" placeholder={b.destino ? ETIQUETA_DESTINO[b.destino] : 'Título'} onChange={(e) => poner({ etiqueta: e.target.value }, `etiqueta:${b.id}`)} />
       <input className={campo} value={b.subtitulo} maxLength={BIO_SUBTITULO_MAX} aria-label="Subtítulo" placeholder="Subtítulo (opcional)" onChange={(e) => poner({ subtitulo: e.target.value }, `subtitulo:${b.id}`)} />
-      <Opciones etiqueta="Formato" valor={b.vista} opciones={[['normal', 'Normal'], ['miniatura', 'Miniatura'], ['foto', 'Foto grande']]} elegir={(vista) => poner({ vista })} />
+      <Opciones etiqueta="Formato" valor={b.vista} opciones={[['normal', 'Normal'], ['miniatura', 'Miniatura'], ['foto', 'Foto grande'], ['mosaico', 'Mosaico']]} elegir={(vista) => poner({ vista })} />
       {b.vista !== 'normal' && <Archivo tipo="image/png,image/jpeg,image/webp" url={b.imagen} texto="Subir foto" ocupado={false}
         subir={(f) => void subir(f, (u) => poner({ imagen: u }))} quitar={() => poner({ imagen: null })} />}
     </>
