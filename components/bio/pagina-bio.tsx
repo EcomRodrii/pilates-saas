@@ -13,6 +13,7 @@ import {
   embebidoDe, hrefEnlace, redesVisibles, tituloEnlace, vigente,
   type Bloque, type Destino, type DocumentoBio, type Enlace,
 } from '@/lib/bio/documento';
+import { LEGAL } from '@/lib/legal-info';
 import type { DatosBio } from '@/lib/bio/servidor';
 import { cn, horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import type { CanalId } from '@/lib/canales-estudio';
@@ -162,7 +163,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           })}
         </div>
         {(d.verMarca || !datos.puedeOcultarMarca) && (
-          <a href="https://tentare.app" target="_blank" rel="noopener" className="mt-3 flex min-h-11 items-center gap-1.5 text-[12px] font-medium opacity-70">
+          <a href={LEGAL.url} target="_blank" rel="noopener" className="mt-3 flex min-h-11 items-center gap-1.5 text-[12px] font-medium opacity-70">
             Powered by <LogoTentare formato="horizontal" tinta={sobre(d.fondoColor) === '#ffffff' ? 'blanco' : 'tinta'} alto={16} decorativo /><span className="sr-only">Tentare</span>
           </a>
         )}
