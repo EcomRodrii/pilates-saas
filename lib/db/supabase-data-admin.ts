@@ -1,4 +1,6 @@
 import 'server-only';
+import { reservasSinCobroRegistrado } from './reservas-cobro-lectura';
+export { reservasSinCobroRegistrado } from './reservas-cobro-lectura';
 import { CLAVES_DEL_SERVIDOR } from '@/lib/whatsapp-plantillas';
 import { saldoDeClaseFija } from '@/lib/db/clase-fija-saldo';
 import { avisoDeListaDeEspera, OFERTA_POR_ACEPTAR } from '@/lib/reservar/aviso-lista-espera';
@@ -45,7 +47,7 @@ import { mensajeParaLaApp } from '@/lib/student/mensaje-destacado';
 import { MENSAJE_CLASE_YA_EMPEZADA } from '@/lib/calendario-estado';
 import { esCodigoReserva, mensajeDeErrorReserva, MENSAJE_RESERVA_RPC } from '@/lib/reservas/errores-rpc';
 import {
-  comoDecisionPropia, conReintentoPorInterbloqueo, consumoYaDecidido, descontarSesionDeReserva, devolucionPermitida, efectosTrasConsumo, esColumnaInexistente,
+  comoDecisionPropia, conReintentoPorInterbloqueo, consumoYaDecidido, descontarSesionDeReserva, efectosTrasConsumo, esColumnaInexistente,
   ocupaPlaza, interpretarBonoDeReservarPlaza, sesionDescontada, type ConsumoBono,
 } from '@/lib/reservas/consumo-bono-reserva';
 import { desenlacesDeSusCanceladas } from '@/lib/reservas/desenlaces-de-la-socia';
@@ -2242,30 +2244,6 @@ export async function completarConfirmacionTrasReintento(admin: SupabaseClient, 
     studioId: p.studioId, socioId: res.socio_id as string, sesionId: res.sesion_id as string,
     reservaId: p.reservaId, reintento: true,
   });
-}
-
-// Al cancelar: reservas RASTREADAS cuyo cobro nunca salió de un bono (sin bono,
-// o canceladas con el cobro aún en vuelo — ver `devolucionPermitida`). A esas no
-// se les devuelve sesión: regalaría saldo. Hay que leerlo DESPUÉS de cancelar:
-// un cobro que aún no hubiera terminado ya ve la reserva cancelada y no descuenta.
-// Sin la migración aplicada (columnas inexistentes) devuelve vacío y todo sigue
-// como siempre; un error de lectura también, pero se reporta.
-export async function reservasSinCobroRegistrado(
-  admin: SupabaseClient, studioId: string, reservaIds: string[],
-): Promise<Set<string>> {
-  const sinCobro = new Set<string>();
-  if (reservaIds.length === 0) return sinCobro;
-  const { data, error } = await admin.from('reservas')
-    .select('id, bono_consumo_rastreado, bono_suscripcion_id')
-    .eq('studio_id', studioId).in('id', reservaIds);
-  if (error) {
-    if (!esColumnaInexistente(error)) reportDbError('[reservasSinCobroRegistrado]', error);
-    return sinCobro;
-  }
-  for (const r of data ?? []) {
-    if (!devolucionPermitida(r)) sinCobro.add(r.id as string);
-  }
-  return sinCobro;
 }
 
 // Recordatorios de revisión de ficha clínica (FICHA-CLINICA.md §10). Recorre las
