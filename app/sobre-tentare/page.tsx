@@ -96,6 +96,7 @@ export default function SobreTentarePage() {
           <p className="st-entrada">
             Tentare es una plataforma española de gestión integral para centros y estudios boutique de Pilates (Reformer, Mat o suelo), yoga y barre. Centraliza las reservas, las plazas fijas, las recuperaciones, las membresías, los cobros, la facturación y el equipo en un solo panel, con una app con la marca de cada estudio para sus clientes.
           </p>
+          <p><Link href="/marca">Consultar los recursos de marca</Link> · <Link href="/prensa">Sala de prensa</Link></p>
         </div>
       </header>
 

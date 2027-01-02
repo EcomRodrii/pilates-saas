@@ -880,6 +880,18 @@ export const PAGINAS: PaginaSeo[] = [
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {
+    path: '/marca',
+    titulo: 'Recursos de marca y logos | Tentare',
+    descripcion: 'Descarga los logos de Tentare en SVG y PNG, consulta los colores del logo y accede a capturas y a la ficha de la empresa.',
+    grupo: 'software',
+    etiqueta: 'Marca',
+    resumen: 'Logos, capturas y recursos de marca.',
+    prioridad: 0.4,
+    changeFrequency: 'monthly',
+    actualizado: '2027-01-02',
+    relacionadas: ['/prensa', '/sobre-tentare'],
+  },
+  {
     path: '/prensa',
     titulo: 'Prensa: datos, logos y contacto | Tentare',
     descripcion:
@@ -890,7 +902,7 @@ export const PAGINAS: PaginaSeo[] = [
     prioridad: 0.3,
     changeFrequency: 'monthly',
     actualizado: '2026-12-31',
-    relacionadas: ['/sobre-tentare', '/blog', '/recursos'],
+    relacionadas: ['/sobre-tentare', '/marca', '/blog', '/recursos'],
   },
   {
     path: '/seguridad',

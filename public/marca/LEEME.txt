@@ -1,0 +1,4 @@
+Tentare
+Logos horizontales en SVG y PNG de 2400 px. Avatares de 1024 px.
+Usa blanco sobre fondo oscuro y tinta sobre fondo claro. Conserva las proporciones.
+Marca y recursos: https://www.tentare.app/marca
