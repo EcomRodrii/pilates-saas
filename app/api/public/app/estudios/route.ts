@@ -30,6 +30,8 @@ export async function GET(req: NextRequest) {
       .ilike('nombre', `%${vocalesComodin(escaparLike(texto))}%`)
       .not('slug', 'is', null)
       .not('pagina_publica_oculta', 'is', true)
+      .not('es_demo', 'is', true)
+      .not('excluir_de_metricas', 'is', true)
       .order('nombre', { ascending: true })
       .limit(40);
     if (error) throw error;

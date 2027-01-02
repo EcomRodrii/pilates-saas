@@ -133,6 +133,8 @@ export async function buscarEstudiosPublicos(
     .from('studios')
     .select(SELECT_COLUMNAS_LISTADO_ESTUDIO)
     .eq('visible_en_network', true)
+    .not('es_demo', 'is', true)
+    .not('excluir_de_metricas', 'is', true)
     .order('nombre', { ascending: true })
     .limit(LIMITE_RESULTADOS_ESTUDIOS);
 
@@ -201,6 +203,8 @@ export async function obtenerEstudioPublicoPorSlug(
     .select(SELECT_COLUMNAS_PUBLICAS_ESTUDIO)
     .eq('slug', slug)
     .eq('visible_en_network', true)
+    .not('es_demo', 'is', true)
+    .not('excluir_de_metricas', 'is', true)
     .maybeSingle();
   if (error || !data) return null;
 

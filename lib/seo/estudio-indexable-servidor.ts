@@ -43,6 +43,7 @@ export const estudioIndexable = cache(async (studioId: string): Promise<boolean>
     const [estudio, actividad] = await Promise.all([
       admin.from('studios')
         .select('pagina_publica_oculta, suspendido_en, subscription_status, es_demo')
+        .not('excluir_de_metricas', 'is', true)
         .eq('id', studioId).maybeSingle(),
       contarActividad(admin, studioId),
     ]);
@@ -76,6 +77,7 @@ export const estudioIndexable = cache(async (studioId: string): Promise<boolean>
 export async function slugsEstudiosIndexables(admin: SupabaseClient): Promise<string[]> {
   const { data, error } = await admin.from('studios')
     .select('id, slug, pagina_publica_oculta, suspendido_en, subscription_status, es_demo')
+    .not('excluir_de_metricas', 'is', true)
     .not('slug', 'is', null);
   if (error || !data) return [];
   // Candidatos: todo menos la actividad. Con actividad «infinita» la regla solo

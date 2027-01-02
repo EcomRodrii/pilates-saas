@@ -11,7 +11,7 @@ export function sinLosOcultos<Q>(consulta: Q): Q {
   // El tipo del constructor de supabase-js es demasiado hondo para un genérico: se estrecha a lo que se usa.
   const q = consulta as unknown as { not(col: string, op: string, v: unknown): typeof q };
   return q.not('slug', 'is', null).not('pagina_publica_oculta', 'is', true)
-    .not('es_demo', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
+    .not('es_demo', 'is', true).not('excluir_de_metricas', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
 }
 
 /**
