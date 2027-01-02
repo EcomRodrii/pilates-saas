@@ -14,6 +14,7 @@
 // (mismo principio que ya aplica lib/network/publico.ts a la ficha de
 // instructora, que tampoco expone email_contacto/telefono_contacto ahí).
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { pausadosParaDescubrir, sinPausados } from '../descubrir/pausa-publica.ts';
 import { escaparLike } from '../escapar-like.ts'; // `.ts` explícita: ver nota en publico.ts
 
 const SELECT_COLUMNAS_PUBLICAS_ESTUDIO = 'id, nombre, ciudad, slug, descripcion, logo_url, foto_url, sitio_web, lat, lng';
@@ -129,9 +130,11 @@ export async function buscarEstudiosPublicos(
 ): Promise<{ estudios: EstudioListadoPublico[] } | { error: unknown }> {
   // order() antes de limit(), mismo motivo que buscarPerfilesPublico: sin
   // orden explícito el recorte no es determinista.
-  let query = admin
+  let pausados: ReadonlySet<string>;
+  try { pausados = await pausadosParaDescubrir(admin); } catch (error) { return { error }; }
+  let query = sinPausados(admin
     .from('studios')
-    .select(SELECT_COLUMNAS_LISTADO_ESTUDIO)
+    .select(SELECT_COLUMNAS_LISTADO_ESTUDIO), pausados)
     .eq('visible_en_network', true)
     .not('es_demo', 'is', true)
     .not('excluir_de_metricas', 'is', true)
@@ -152,7 +155,7 @@ export async function buscarEstudiosPublicos(
     // Sin slug no hay a dónde enlazar (ficha en /network/estudios/[slug]) —
     // no debería pasar para un estudio visible, pero se filtra por seguridad
     // igual que mapFilaAPerfilEstudio resuelve el mismo caso en la ficha.
-    .filter((f): f is FilaEstudioListado & { slug: string } => !!f.slug)
+    .filter((f): f is FilaEstudioListado & { slug: string } => !!f.slug && !pausados.has(f.id))
     .map(f => ({
       id: f.id,
       nombre: f.nombre,
@@ -193,7 +196,8 @@ export interface DetalleEstudioPublico {
 /**
  * Ficha pública de estudio para el directorio de Network. `null` si el
  * estudio no existe o no ha activado `visible_en_network` — nunca lanza,
- * la página hace `notFound()` con el `null`.
+ * la página hace `notFound()` con el `null`. Una lectura incierta de pausa se propaga
+ * como error: no se convierte una incidencia temporal en un 404.
  */
 export async function obtenerEstudioPublicoPorSlug(
   admin: SupabaseClient, slug: string,
@@ -209,6 +213,7 @@ export async function obtenerEstudioPublicoPorSlug(
   if (error || !data) return null;
 
   const fila = data as unknown as FilaEstudioPublico;
+  if ((await pausadosParaDescubrir(admin, fila.id)).has(fila.id)) return null;
   const estudio = mapFilaAPerfilEstudio(fila);
 
   // Dos consultas, no un join — mismo criterio que lib/network/publico.ts

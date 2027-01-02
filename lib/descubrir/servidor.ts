@@ -5,6 +5,7 @@ import 'server-only';
 // montar (sin dirección, equipo o clases por delante: `faltaParaSalir`). Tampoco uno en pausa por abandono.
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { estudiosEnPausa } from '@/lib/publico/estudio-en-pausa';
+import { pausadosParaDescubrir, sinPausados } from './pausa-publica.ts';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
@@ -47,7 +48,8 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
 }
 
 /** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
-async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados = false): Promise<FilaEstudio[]> {
+async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados = false, pausadosLeidos?: ReadonlySet<string>): Promise<FilaEstudio[]> {
+  const pausados = conPausados ? new Set<string>() : pausadosLeidos ?? await pausadosParaDescubrir(admin());
   // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
   let q = sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`))
     .eq('instructores.activo', true)
@@ -56,10 +58,10 @@ async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados =
     .limit(1, { referencedTable: 'instructores' })
     .limit(1, { referencedTable: 'sesiones' })
     .order('id').limit(1000);
+  if (!conPausados) q = sinPausados(q, pausados);
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
-  const pausados = conPausados ? new Set<string>() : await estudiosEnPausa(admin());
   const conClases = ((data ?? []) as unknown as FilaEstudio[])
     .filter((e) => fichaWebVisible({ id: e.id, conClases: true }, pausados, conPausados))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
@@ -190,8 +192,8 @@ async function tiposQueSeDan(ids: string[], ahora: Date) {
 }
 
 /** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
-export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
-  const estudios = await estudiosPublicos(undefined, ahora);
+export async function directorioDeEstudios(ahora = new Date(), pausadosLeidos?: ReadonlySet<string>): Promise<EstudioEnDirectorio[]> {
+  const estudios = await estudiosPublicos(undefined, ahora, false, pausadosLeidos);
   const tipos = await tiposQueSeDan(estudios.map((e) => e.id), ahora);
   const lista = await Promise.all(estudios.map(async (e) => {
     const suyos = tipos?.filter((t) => t.studio_id === e.id) ?? [];
