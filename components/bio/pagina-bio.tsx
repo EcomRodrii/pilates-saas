@@ -5,7 +5,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BadgeCheck, CalendarDays, ChevronDown, ChevronRight, Clock, Globe, Image as Foto, Link2, Mail, MapPin, MessageCircle, Music, Phone, Share, Sparkles, Store, Ticket, Users } from 'lucide-react';
-import { HojaReserva } from './reserva-bio';
+import { HojaReserva, useHojaReserva } from './reserva-bio';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
 import { tipografiaPorId, type TipografiaId } from '@/lib/student/apariencia';
@@ -55,14 +55,9 @@ async function compartir(titulo: string) {
 
 export function PaginaBio({ doc, datos, urls, previa, className }: { doc: DocumentoBio; datos: DatosBio; urls: Record<string, string>; previa?: boolean; className?: string }) {
   const d = doc.diseno;
-  // Una hoja por enlace pedido, y ninguna se desmonta: abrir otra no corta un cobro a medias ni borra lo escrito.
-  const [hojas, setHojas] = useState<string[]>([]);
-  const [abierta, setAbierta] = useState<string | null>(null);
-  const abrir = (enlace: string) => {
-    const href = `${enlace}&embed=1`;
-    setHojas((h) => (h.includes(href) ? h : [...h, href]));
-    setAbierta(href);
-  };
+  // Una sola hoja, que se queda montada al cerrarla para no perder lo escrito.
+  const { hoja, abrir: abrirHoja, cerrar, cobrando } = useHojaReserva();
+  const abrir = (enlace: string) => abrirHoja(`${enlace}&embed=1`);
   const vivos = useDatosWidget(datos.estudio.slug, '');
   const marca = d.marca ?? (/^#[0-9a-f]{6}$/i.test(datos.color) ? datos.color : '#1c1c1c');
   const cta: CSSProperties = { background: marca, color: sobre(marca) };
@@ -100,7 +95,8 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         if (previa) { if (enlace) e.preventDefault(); return; }
         const href = enlace?.getAttribute('href') ?? '';
         // Comprar un bono o cuota (sale a Stripe) y «Mis reservas» (necesita la cabecera de la cuenta) van a la página entera.
-        if (!href.startsWith('/reservar/') || enlace!.hasAttribute('data-pagina') || e.metaKey || e.ctrlKey) return;
+        // Con un cobro en marcha, cualquier enlace de reservas vuelve a él en vez de salir de la Bio o abrir otro.
+        if (!href.startsWith('/reservar/') || (enlace!.hasAttribute('data-pagina') && !cobrando()) || e.metaKey || e.ctrlKey) return;
         e.preventDefault();
         abrir(href);
       }}
@@ -191,7 +187,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </a>
         )}
       </main>
-      {hojas.map((href) => <HojaReserva key={href} href={href} abierta={abierta === href} onCerrar={() => setAbierta(null)} />)}
+      {hoja && <HojaReserva key={hoja.href} href={hoja.href} abierta={hoja.abierta} onCerrar={() => cerrar(hoja.href)} />}
     </div>
   );
 }

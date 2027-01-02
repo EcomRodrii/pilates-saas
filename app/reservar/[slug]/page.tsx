@@ -1,4 +1,5 @@
 'use client';
+import { AVISO_COBRO } from '@/lib/bio/hoja';
 import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
@@ -5315,7 +5316,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
                   // `resolverTokensReservar`.
                   radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
-                  onProcesando: marcarPagoEnMarcha,
+                  onProcesando: (enVuelo: boolean, incierto?: boolean) => {
+                    marcarPagoEnMarcha(enVuelo, incierto);
+                    // Dentro de la hoja de Bio: que no la cambie por otra mientras se cobra.
+                    if (embedMode) window.parent.postMessage({ tipo: AVISO_COBRO, enVuelo }, window.location.origin);
+                  },
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
                   // tarjeta para la renovación. Ver lib/billing/bizum-permitido.ts.

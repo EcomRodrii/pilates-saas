@@ -2,8 +2,27 @@
 
 // La reserva de Bio es el widget de /reservar en una hoja: un solo camino de reserva y de cobro que mantener.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { enlaceDeLaHoja, leeAvisoDeCobro } from '@/lib/bio/hoja';
+
+/** La única hoja de la Bio: qué enlace enseña y si su marco está cobrando. */
+export function useHojaReserva() {
+  const [hoja, setHoja] = useState<{ href: string; abierta: boolean } | null>(null);
+  const cobrando = useRef(false);
+  useEffect(() => {
+    const oye = (e: MessageEvent) => {
+      const v = leeAvisoDeCobro(e.origin, e.data, window.location.origin);
+      if (v !== null) cobrando.current = v;
+    };
+    window.addEventListener('message', oye);
+    return () => window.removeEventListener('message', oye);
+  }, []);
+  const abrir = (href: string) => setHoja((h) => ({ href: enlaceDeLaHoja(h?.href ?? null, href, cobrando.current), abierta: true }));
+  // Solo se cierra la hoja que avisa: el `close` del navegador llega tarde y no debe tocar a la siguiente.
+  const cerrar = (href: string) => setHoja((h) => (h?.href === href ? { href, abierta: false } : h));
+  return { hoja, abrir, cerrar, cobrando: () => cobrando.current };
+}
 
 export function HojaReserva({ href, abierta, onCerrar }: { href: string; abierta: boolean; onCerrar: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
