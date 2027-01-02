@@ -50,7 +50,7 @@ import * as SentryNext from '@sentry/nextjs';
 import { aplicarRenovacionServidor } from './renovacion-server.ts';
 import { reevaluarSinRomper } from '../lista-espera/reevaluar-sin-romper.ts';
 import { sellarFacturaDeRecibo, type ResultadoSellado } from './sellar-factura-server.ts';
-import { esperaGestoria, type CandidatoSupresion } from './supresion-factura-pendiente.ts';
+import { esperaGestoria, leerPendientesSellado } from './supresion-factura-pendiente.ts';
 import { evaluarFeature } from './billing-rules.ts';
 import { hoyEnEstudio } from '../utils.ts';
 import { nifEmisorValido } from '../nif.ts';
@@ -867,16 +867,8 @@ export async function reintentarFacturasPendientesDeSellar(
   horas: number,
 ): Promise<number> {
   const desde = desdeReintentoFactura(new Date(), horas);
-  const { data: pendientes } = await admin
-    .from('recibos')
-    .select('id, studio_id, metodo_cobro, conciliado_por, socios!recibos_socio_id_fkey(studio_id,borrado_en)')
-    .eq('factura_pendiente_sellar', true)
-    .eq('estado', 'COBRADO')
-    // `conciliado_en`: un cobro fechado antes pero registrado dentro de la ventana (su factura, si
-    // falló al registrarlo, tiene que salir igual).
-    .or(`fecha_cobro.gte.${desde},conciliado_en.gte.${desde}`)
-    .order('fecha_cobro', { ascending: true })
-    .limit(500);
+  // `conciliado_en` incluye cobros fechados antes y registrados en la ventana.
+  const pendientes = await leerPendientesSellado(admin, desde);
   if (!pendientes?.length) return 0;
 
   const idsEstudio = [...new Set((pendientes as { studio_id: string }[]).map(r => r.studio_id))];
@@ -885,7 +877,7 @@ export async function reintentarFacturasPendientesDeSellar(
     .filter(e => nifEmisorValido(e.nif?.trim() ?? '')).map(e => e.id));
 
   let selladas = 0;
-  for (const rec of pendientes as unknown as CandidatoSupresion[]) {
+  for (const rec of pendientes) {
     if (!conNif.has(rec.studio_id)) continue;
     // Sin número reservado, la supresión requiere una decisión de gestoría.
     // La marca sigue puesta. Una reserva existente se termina por el camino habitual.

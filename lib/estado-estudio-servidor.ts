@@ -174,7 +174,9 @@ export async function contarConteosEstudio(
         .then((r): number | null | undefined => (r === null ? null : r.disponible ? r.festivos.length : undefined))
       : Promise.resolve(undefined),
     leerMargenGratisDias(admin, studioId, rol, ahora),
-    rol === 'PROPIETARIO' ? leerSupresionesPendientes(admin, studioId) : Promise.resolve(undefined),
+    rol === 'PROPIETARIO'
+      ? leerSupresionesPendientes(admin, studioId).then(v => v === null ? null : v ? 1 : 0)
+      : Promise.resolve(undefined),
   ]);
 
   if (rpc.error) console.error('[estado-estudio:conteos]', rpc.error);
