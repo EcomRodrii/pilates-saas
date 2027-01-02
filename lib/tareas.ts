@@ -86,7 +86,9 @@ export const TAREAS: Tarea[] = [
     id: 'enlace-app',
     label: 'Copiar el enlace de la app de mis clientes',
     href: '/configuracion?tab=marca',
-    claves: ['enlace', 'link', 'compartir', 'whatsapp', 'codigo', 'codigo del estudio', 'qr', 'invitar clientes', 'instalar la app'],
+    // «código» solo si hay código que enseñar: sin la app Tentare encendida, la fila no se pinta.
+    claves: ['enlace', 'link', 'compartir', 'whatsapp', 'qr', 'invitar clientes', 'instalar la app',
+      ...(process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL === 'on' ? ['codigo', 'codigo del estudio'] : [])],
     pista: 'Para quien ya viene a tu estudio',
   },
   {

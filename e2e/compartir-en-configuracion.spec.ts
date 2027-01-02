@@ -16,4 +16,9 @@ test('Mi app y Mi web empiezan por lo que se comparte', async ({ page }) => {
   await expect(page.getByTestId('compartir-reservas')).toContainText('/reservar/', { timeout: 90_000 });
   await expect(page.getByTestId('compartir-widget').getByRole('link', { name: 'Elegir widget y copiar' }))
     .toHaveAttribute('href', /pagina=widgets/);
+
+  // Con la página oculta, el bloque no promete que vayan a poder reservar.
+  await page.route(u => u.pathname === '/api/pagina-publica', r => r.fulfill({ json: { oculta: true, tieneClave: false } }));
+  await page.reload();
+  await expect(page.getByTestId('compartir-oculta')).toContainText('solo verá un aviso', { timeout: 90_000 });
 });

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Code2, Copy, Link2 } from 'lucide-react';
 import { useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
+import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
+import type { EstadoPaginaPublica } from '@/lib/configuracion/pagina-publica';
 import { codigoDeEstudio } from '@/lib/app-nativa/codigo-estudio';
 import { cn, copiarAlPortapapeles } from '@/lib/utils';
 
@@ -33,8 +35,9 @@ function Copiar({ texto, que }: { texto: string; que: string }) {
           : <Copy size={14} aria-hidden="true" />}
         {estado === 'copiado' ? 'Copiado' : 'Copiar'}
       </button>
-      <span role="status" className="text-[12px] text-muted-foreground">
-        {estado === 'fallo' ? 'No se ha podido copiar: selecciona el texto y cópialo a mano.' : ''}
+      {/* «Copiado» también se anuncia: el `aria-label` del botón no cambia. */}
+      <span role="status" className={estado === 'fallo' ? 'text-[12px] text-muted-foreground' : 'sr-only'}>
+        {estado === 'fallo' ? 'No se ha podido copiar: selecciona el texto y cópialo a mano.' : estado === 'copiado' ? `Copiado ${que}` : ''}
       </span>
     </>
   );
@@ -56,12 +59,26 @@ function Fila({ titulo, paraQue, valor, children, testid }: { titulo: string; pa
 export function ParaCompartir({ canal, slug, studioId, estudio }: { canal: 'app' | 'web'; slug: string; studioId: string; estudio: string }) {
   const origen = useOrigen();
   const bio = useInterruptor('bio', studioId);
+  // Con la página oculta estos enlaces no hacen lo que dicen: se avisa. Sin respuesta, no se dice nada.
+  const [pagina, setPagina] = useState<EstadoPaginaPublica | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void leerPaginaPublica().then((p) => { if (vivo) setPagina(p); });
+    return () => { vivo = false; };
+  }, [studioId]);
   if (!origen) return null;
   const url = `${origen}/${canal === 'app' ? 'portal' : 'reservar'}/${encodeURIComponent(slug)}`;
   const visible = url.replace(/^https?:\/\/(www\.)?/, '');
   const codigo = codigoDeEstudio(studioId);
   return (
     <section aria-label="Para compartir" className="divide-y divide-border rounded-2xl border border-border bg-card motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
+      {pagina?.oculta && (
+        <p className="px-4 py-3 text-[12.5px] font-medium leading-relaxed text-foreground" data-testid="compartir-oculta">
+          Tu página está oculta: {pagina.tieneClave ? 'quien abra estos enlaces tendrá que escribir tu clave' : 'quien abra estos enlaces solo verá un aviso'}.
+          {canal === 'app' && ' El código del estudio tampoco funciona mientras tanto.'}{' '}
+          <Link href="/configuracion?tab=web#pagina-publica" className="underline underline-offset-2">Cambiarlo</Link>
+        </p>
+      )}
       {canal === 'app' ? (
         <>
           <Fila testid="compartir-app" titulo="Enlace para tus clientes" paraQue="Envíalo por WhatsApp a quien ya viene a tu estudio: entra en su cuenta y reserva." valor={visible}>
