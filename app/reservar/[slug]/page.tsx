@@ -76,6 +76,7 @@ import { semantic } from '@/lib/portal-tokens';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { FormularioContacto } from '@/components/reservar/formulario-contacto';
 import { PlanesPublicos } from '@/components/reservar/planes-publicos';
+import { AvisoRegistroCompra } from '@/components/reservar/aviso-registro-compra';
 import { EquipoPublico } from '@/components/reservar/equipo-publico';
 import { horarioPublico } from '@/lib/estudio-publico';
 import { trackEventoWidget, fijarOrigenWidget, fijarPegadoWidget, silenciarEventosWidget, sessionIdWidget, visitaYaContada } from '@/lib/reservar/eventos';
@@ -3243,12 +3244,12 @@ function PaginaReservar({ epoca }: { epoca: number }) {
             border: `1px solid ${esNoche ? semantic.danger.textNoche : semantic.danger.text}33`,
           }}
         >
-          {stripeError}
-          {faltaRegistro && !socia && (
-            <button type="button" onClick={() => openBooking('')} style={{ display: 'block', marginTop: 8, height: 44, padding: '0 18px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}>
-              Registrarme
-            </button>
-          )}
+          <AvisoRegistroCompra
+            mensaje={stripeError}
+            mostrarRegistro={faltaRegistro && !socia}
+            onRegistro={() => openBooking('')}
+            estiloBoton={{ display: 'block', marginTop: 8, height: 44, padding: '0 18px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}
+          />
         </div>
       )}
       {edadPorDeclarar && !socia && (
