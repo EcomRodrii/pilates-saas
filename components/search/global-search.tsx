@@ -28,6 +28,8 @@ function miraHaciaElTexto(consulta: string): number {
   return consulta ? Math.min(0.85, 0.3 + consulta.length * 0.03) : 0;
 }
 
+const DE_COMPARTIR = new Set(['enlace-app', 'enlace-reservas', 'codigo-widget']);
+
 export function GlobalSearch({
   collapsed,
   variant = 'dark',
@@ -265,6 +267,29 @@ export function GlobalSearch({
     </div>
   );
 
+  const bloqueTareas = (titulo: string, lista: typeof tareasSinRepetir) => lista.length > 0 && (
+                <div className="mb-1">
+                  <p className="text-[10px] font-bold uppercase tracking-widest px-3 py-2" style={{ color: 'var(--muted-foreground)' }}>
+                    {titulo}
+                  </p>
+                  {lista.map(t => (
+                    <button key={t.id} onClick={() => go(t.href)}
+                      data-resultado className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted data-[activo]:bg-muted transition-colors text-left group">
+                      <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-brand/10">
+                        <Zap size={14} className="text-brand-medio" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">{t.label}</p>
+                        {t.pista && (
+                          <p className="text-xs truncate" style={{ color: 'var(--muted-foreground)' }}>{t.pista}</p>
+                        )}
+                      </div>
+                      <ArrowRight size={14} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: 'var(--muted-foreground)' }} />
+                    </button>
+                  ))}
+                </div>
+  );
+
   // Estando en Configuración, una tarea de Configuración («Datos fiscales») la
   // abre el shell: con el router la dirección se quedaba pegada (#2030).
   function go(href: string) { if (!irEnConfiguracion(href)) router.push(href, { transitionTypes: TRANSICION_SECCION }); setOpen(false); }
@@ -364,6 +389,9 @@ export function GlobalSearch({
                 </div>
               )}
 
+              {/* Copiar un enlace o el widget va antes que los ajustes: es lo que se viene a buscar. */}
+              {q && bloqueTareas('Compartir', tareasSinRepetir.filter(t => DE_COMPARTIR.has(t.id)))}
+
               {/* Ajustes de Configuración — «IVA» lleva a su tarjeta, no a la puerta */}
               {ajustesRes.length > 0 && (
                 <div className="mb-1">
@@ -386,29 +414,7 @@ export function GlobalSearch({
                 </div>
               )}
 
-              {/* Tareas — primero: responde a "¿qué quiero hacer?" */}
-              {tareasSinRepetir.length > 0 && (
-                <div className="mb-1">
-                  <p className="text-[10px] font-bold uppercase tracking-widest px-3 py-2" style={{ color: 'var(--muted-foreground)' }}>
-                    {q ? 'Acciones' : '¿Qué quieres hacer?'}
-                  </p>
-                  {tareasSinRepetir.map(t => (
-                    <button key={t.id} onClick={() => go(t.href)}
-                      data-resultado className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-muted data-[activo]:bg-muted transition-colors text-left group">
-                      <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-brand/10">
-                        <Zap size={14} className="text-brand-medio" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-foreground truncate">{t.label}</p>
-                        {t.pista && (
-                          <p className="text-xs truncate" style={{ color: 'var(--muted-foreground)' }}>{t.pista}</p>
-                        )}
-                      </div>
-                      <ArrowRight size={14} className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" style={{ color: 'var(--muted-foreground)' }} />
-                    </button>
-                  ))}
-                </div>
-              )}
+              {bloqueTareas(q ? 'Acciones' : '¿Qué quieres hacer?', q ? tareasSinRepetir.filter(t => !DE_COMPARTIR.has(t.id)) : tareasSinRepetir)}
 
               {/* Preguntas de ejemplo para Tentare, con la caja vacía */}
               {puertaAsistente && !q && (

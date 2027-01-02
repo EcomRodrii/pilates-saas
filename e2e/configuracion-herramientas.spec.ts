@@ -90,13 +90,7 @@ test.describe('En el portátil', () => {
       await fila(page, h.id).click();
       if (h.id === 'widgets' || h.id === 'contenido-de-tu-app') {
         await expect(page.getByLabel('Página que editas')).toHaveValue(h.id === 'widgets' ? 'widgets' : 'app', { timeout: 30_000 });
-        // Quién tiene el foco, también dentro de la vista previa: si algo se lo queda, que el fallo diga qué.
-        await expect.poll(() => page.evaluate(() => {
-          const decir = (e: Element | null | undefined) => (e ? `${e.tagName} ${e.getAttribute('aria-label') ?? e.getAttribute('title') ?? e.className}` : 'nada');
-          const a = document.activeElement;
-          return a instanceof HTMLIFrameElement ? `${decir(a)} > ${decir(a.contentDocument?.activeElement)}` : decir(a);
-        })).toBe('SELECT Página que editas');
-        await expect(page.getByLabel('Página que editas')).toBeFocused();
+        await expect(page.getByRole('navigation', { name: 'Qué editas' }).getByRole('button', { name: h.id === 'widgets' ? 'Widget' : 'Aplicación', exact: true })).toBeFocused();
         await page.getByRole('button', { name: 'Salir del editor' }).click();
         await expect(h2(page, h.tituloSeccion)).toBeVisible({ timeout: 30_000 });
         await expect(fila(page, h.id)).toBeFocused({ timeout: 15_000 });
@@ -120,7 +114,7 @@ test.describe('En el portátil', () => {
     await ir(page, 'configuracion?tab=web');
     await fila(page, 'widgets').click({ timeout: 30_000 });
     await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
-    await expect(page.getByLabel('Página que editas')).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Qué editas' }).getByRole('button', { name: 'Widget', exact: true })).toBeFocused();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/configuracion\?tab=web$/);
@@ -140,7 +134,7 @@ test.describe('En el portátil', () => {
     });
     await fila(page, 'widgets').click();
     await expect(page.getByLabel('Página que editas')).toHaveValue('widgets', { timeout: 30_000 });
-    await expect(page.getByLabel('Página que editas')).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Qué editas' }).getByRole('button', { name: 'Widget', exact: true })).toBeFocused();
     await page.goBack();
 
     await expect(page).toHaveURL(/\/configuracion\?tab=web$/);

@@ -81,6 +81,31 @@ export const TAREAS: Tarea[] = [
     claves: ['baja', 'sustitucion', 'cubrir', 'no puede venir', 'enferma', 'reemplazo'],
   },
 
+  // ── Compartir ──────────────────────────────────────────────────────────────
+  {
+    id: 'enlace-app',
+    label: 'Copiar el enlace de la app de mis clientes',
+    href: '/configuracion?tab=marca',
+    // «código» solo si hay código que enseñar: sin la app Tentare encendida, la fila no se pinta.
+    claves: ['enlace', 'link', 'compartir', 'whatsapp', 'qr', 'invitar clientes', 'instalar la app',
+      ...(process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL === 'on' ? ['codigo', 'codigo del estudio'] : [])],
+    pista: 'Para quien ya viene a tu estudio',
+  },
+  {
+    id: 'enlace-reservas',
+    label: 'Copiar el enlace de reservas',
+    href: '/configuracion?tab=web',
+    claves: ['enlace', 'link', 'compartir', 'instagram', 'qr', 'pagina de reservas'],
+    pista: 'Para Instagram o a quien aún no te conoce',
+  },
+  {
+    id: 'codigo-widget',
+    label: 'Poner las reservas en mi web',
+    href: '/configuracion/editor-web?pagina=widgets&volver=web',
+    claves: ['widget', 'codigo', 'incrustar', 'insertar', 'wordpress', 'wix', 'squarespace', 'web propia'],
+    pista: 'Copiar el código y pegarlo',
+  },
+
   // ── Montar el estudio ──────────────────────────────────────────────────────
   {
     id: 'nuevo-instructor',

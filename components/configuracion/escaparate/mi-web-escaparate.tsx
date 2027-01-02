@@ -13,6 +13,7 @@ import { conVistaPrevia } from '@/lib/widgets/integracion';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { useConstructorWidgets } from '@/components/widgets/usar-constructor';
 import { usePublicarEnMiWeb } from '@/components/widgets/v2/usar-publicar-en-mi-web';
+import { ParaCompartir } from '@/components/canales/para-compartir';
 import { Barra, BotonAccion, Etiqueta, Marco, Telefono, Tema, type Accion } from './piezas';
 import e from './escaparate.module.css';
 
@@ -98,6 +99,8 @@ function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, aviso
         {/* La acción principal de «Mi web»: instalar un widget. El código se elige, se ve y se copia en el constructor. */}
         <Link href={widgetsHref} className={e.boton}><Copy size={14} aria-hidden />Copiar código</Link>
       </Barra>
+
+      {studio?.slug && studio && <ParaCompartir canal="web" slug={studio.slug} studioId={studio.id} estudio={studio.nombre} />}
 
       <div className={e.escaparate}>
         {url ? (
