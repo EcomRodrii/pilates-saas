@@ -203,6 +203,6 @@ test('la confirmación se guarda antes de retirar y sin identificadores de Strip
   assert.notEqual(ids[0], ids[1]);
 });
 
-test('sigue apagado: encenderlo es un cambio aparte y autorizado', () => {
+test('el borrado sigue apagado: encenderlo es un cambio aparte y autorizado', () => {
   assert.equal(REINTENTO_SUPRESION_ACTIVO, false);
 });
