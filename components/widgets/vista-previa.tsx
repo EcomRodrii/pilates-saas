@@ -76,7 +76,7 @@ export type FormaPrevia =
   | { tipo: 'boton'; boton: ReactNode; pista: string; alPulsar: string; abrePagina: boolean }
   | { tipo: 'enlace' };
 
-export function VistaPrevia({ contenido, falta, forma, web, paginaDeReservas, anchoWidget, abrirEn, dispositivo, onDispositivo, noSigueElEstilo = null, alSeguirElEstilo = null, nota = null, variante = 'v1', enHoja = false }: {
+export function VistaPrevia({ contenido, falta, forma, web, paginaDeReservas, anchoWidget, abrirEn, dispositivo, onDispositivo, noSigueElEstilo = null, alSeguirElEstilo = null, nota = null, variante = 'v1', altoEncima = 0, enHoja = false }: {
   /** `null` cuando falta algo para poder enseñarlo (`falta`). */
   contenido: Contenido | null;
   falta: string | null;
@@ -115,6 +115,8 @@ export function VistaPrevia({ contenido, falta, forma, web, paginaDeReservas, an
   variante?: 'v1' | 'v2';
   /** v2: va en la hoja «Ver cómo queda» (menos cosas alrededor que reservar a lo alto para el iPhone). */
   enHoja?: boolean;
+  /** Lo que la pantalla pone encima en la misma columna (el botón de copiar): el iPhone encoge para caber. */
+  altoEncima?: number;
 }) {
   const v2 = variante === 'v2';
   const movil = dispositivo === 'movil';
@@ -124,7 +126,7 @@ export function VistaPrevia({ contenido, falta, forma, web, paginaDeReservas, an
   // v2 en «Móvil»: el iPhone del panel (`MarcoIphone`), a tamaño real si cabe a lo alto de la
   // ventana y a lo ancho de la columna, y si no, a la escala que quepa sin cortar nada.
   const [seccion, anchoSeccion] = useAnchoDe<HTMLElement>();
-  const escalaIphone = useEscalaIphoneEn(anchoSeccion, { max: 1, reservado: enHoja ? 250 : 280 });
+  const escalaIphone = useEscalaIphoneEn(anchoSeccion, { max: 1, reservado: enHoja ? 250 : 280 + altoEncima });
   const [grande, setGrande] = useState(false);
   // «Ver a tamaño real» (v2, en «Ordenador»): la web de 1200 en una hoja.
   const [real, setReal] = useState(false);

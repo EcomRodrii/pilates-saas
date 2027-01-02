@@ -15,7 +15,6 @@ import type { AccionAviso } from '@/lib/widgets/fila-portada';
 import { EtiquetasDeCambio, FOCO, PUBLICAR_V2, PUBLICAR_V2_EN_EDITOR, TextosDePublicar } from '../piezas';
 import { useConstructorWidgets } from '../usar-constructor';
 import { llevarAlTitulo } from '../lleva-al-titulo';
-import { CopiarRapido } from '../copiar-rapido';
 import { AsistenteWidgets, type PasoV2 } from './asistente';
 import { BarraPublicarEnMiWeb } from './barra-publicar';
 import { PortadaTusWidgets } from './portada';
@@ -40,7 +39,7 @@ import { usePublicarEnMiWeb, type BarraPublicar } from './usar-publicar-en-mi-we
 // sesión lo pliega a su píldora (decisión 8), y esa clase deja de hacer nada.
 
 type Vista = 'widgets' | 'crecimiento';
-type Modo = { tipo: 'portada' } | { tipo: 'asistente'; paso: PasoV2 };
+type Modo = { tipo: 'portada' } | { tipo: 'asistente'; paso: PasoV2; alEntrar?: boolean };
 
 export function TuWebWidgets({ showToast }: { showToast: (m: string) => void }) {
   const { studio } = useStudio();
@@ -70,6 +69,12 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
 export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }: { s: ReturnType<typeof useConstructorWidgets>; barra: BarraPublicar; showToast: (m: string) => void; enEditor?: boolean }) {
   const [vista, setVista] = useState<Vista>('widgets');
   const router = useRouter();
+  const [enfoque, setEnfoque] = useState<string | null>(null);
+  // Dentro del editor, «Widget» abre la pantalla de copiar; la lista queda en «Volver a tus widgets».
+  const [modo, setModo] = useState<Modo>(enEditor ? { tipo: 'asistente', paso: 'que', alEntrar: true } : { tipo: 'portada' });
+  const [verDominios, setVerDominios] = useState(false);
+  const arriba = useRef<HTMLDivElement | null>(null);
+
   // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`: se entra ya ahí. Se lee una
   // vez al montar y sin `useSearchParams` (que, sin un <Suspense> encima, cambia cómo se monta la pantalla
   // en el build de producción). Cambiar de píldora no toca la URL.
@@ -81,11 +86,8 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
     if (pedida !== 'resultados') return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- La URL solo se lee en el navegador, tras montar: en render daría otra cosa que el servidor.
     setVista('crecimiento');
+    setModo({ tipo: 'portada' });
   }, [s.veResultados, router]);
-  const [enfoque, setEnfoque] = useState<string | null>(null);
-  const [modo, setModo] = useState<Modo>({ tipo: 'portada' });
-  const [verDominios, setVerDominios] = useState(false);
-  const arriba = useRef<HTMLDivElement | null>(null);
 
   function abrir(p: PasoV2) {
     setModo({ tipo: 'asistente', paso: p });
@@ -140,7 +142,6 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
 
             {modo.tipo === 'portada' ? (
               <>
-                {enEditor && vista === 'widgets' && <CopiarRapido s={s} />}
                 <Pildoras
                   opciones={[
                     { valor: 'widgets' as Vista, label: 'Tus widgets' },
@@ -178,6 +179,7 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
                 enEditor={enEditor}
                 s={s}
                 paso={modo.paso}
+                alEntrar={modo.alEntrar}
                 onSalir={() => {
                   setVista('widgets');
                   setModo({ tipo: 'portada' });

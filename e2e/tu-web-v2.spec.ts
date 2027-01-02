@@ -177,6 +177,8 @@ async function montar(page: Page, opts: {
   });
 
   await page.goto('/configuracion?tab=web&abrir=widgets');
+  // «Widget» abre directamente la pantalla de copiar (2-ene-2027); estas pruebas parten de la lista.
+  await page.getByRole('button', { name: 'Volver a tus widgets' }).click({ timeout: 90_000 });
   return { c, soltar: () => soltar() };
 }
 
@@ -647,7 +649,8 @@ for (const [ancho, alto] of [[390, 844], [1440, 900]] as const) {
     // La captura, con los interruptores de producción (el panel nuevo entero). Después de `montar`: gana la suya.
     await page.route(u => u.pathname === '/api/estudio/interruptores', route => json(route, { panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true }));
     await page.reload();
-    await empezar(page);
+    // Al entrar ya se está en la pantalla única.
+    await expect(page.getByRole('heading', { name: TITULO })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole('button', { name: 'Crear mi código' })).toBeVisible({ timeout: 30_000 });
     // En el móvil la vista previa va en una hoja; en escritorio, al lado.
     if (ancho > 1000) await expect(previa(page)).toBeVisible({ timeout: 45_000 });
