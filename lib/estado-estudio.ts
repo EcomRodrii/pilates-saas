@@ -100,6 +100,8 @@ export interface ConteosEstudio {
    * ninguno (el NIF falta igual). Solo la propietaria, que es quien lo pone.
    */
   facturasSinNif?: number | null;
+  /** Factura pendiente cuya ficha se suprimió. Solo la propietaria recibe el aviso. */
+  facturasPorResolverSupresion?: number | null;
   /**
    * Founding Studio gratis: los DÍAS que quedan del margen tras pasarse de 150
    * reservas al mes, solo si toca recordarlo (quedan 15 o menos). NO es un
@@ -240,6 +242,9 @@ const LINEAS: DefLinea[] = [
   { id: 'facturasSinNif', bandeja: 'decidir', href: '/configuracion?tab=cobros#datos-fiscales',
     uno: 'Falta el NIF del estudio: sin él tus cobros no sacan factura',
     varios: n => `Falta el NIF del estudio: ${n} cobros sin su factura` },
+  { id: 'facturasPorResolverSupresion', bandeja: 'decidir', href: '/cobros?tab=facturas',
+    uno: 'Hay una factura pendiente con datos suprimidos. Consulta con tu gestoría cómo emitirla',
+    varios: () => 'Hay facturas pendientes con datos suprimidos. Consulta con tu gestoría cómo emitirlas' },
   // Se pasó de 150 reservas al mes: el diálogo de felicitación sale una sola vez y se
   // puede cerrar con «Ahora no», así que esto es lo que queda a la vista hasta que
   // elija plan o vuelva a estar por debajo. Su `n` es 1; el texto lleva los días.

@@ -76,6 +76,8 @@ export interface ResultadoSellado {
    * `faltaNif`: el cobro no se toca, queda pendiente y sale cuando se completa la ficha.
    */
   faltaDomicilio?: boolean;
+  /** La ficha se suprimió con una factura pendiente. Requiere decisión humana. */
+  requiereResolucionHumana?: boolean;
   /** Emitida sin Veri*Factu (`modo_facturacion = 'facturas'`): numerada, sin huella ni cola. */
   sinVerifactu?: boolean;
   yaExistia?: boolean;
@@ -263,7 +265,7 @@ export async function sellarFacturaDeRecibo(
       if (errSocio) return { ok: false, error: 'No se han podido leer los datos del cliente; la factura queda pendiente.' };
       // Datos suprimidos con la factura esperando: ya no hay NIF para saber si era completa. Lo decide una persona.
       if (socio?.borrado_en && recibo.factura_pendiente_sellar) {
-        return { ok: false, error: 'Los datos de este cliente se suprimieron con la factura pendiente. Consulta con tu gestoría cómo emitirla.' };
+        return { ok: false, requiereResolucionHumana: true, error: 'Los datos de este cliente se suprimieron con la factura pendiente. Consulta con tu gestoría cómo emitirla.' };
       }
       if (socio) {
         receptorNombreCalc = `${socio.nombre ?? ''} ${socio.apellidos ?? ''}`.trim() || 'Cliente';
