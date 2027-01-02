@@ -3,9 +3,9 @@
 // La página de Tentare Bio. La misma pieza para la vista previa del editor y la
 // página pública, así la vista previa no puede mentir.
 
-import dynamic from 'next/dynamic';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { BadgeCheck, CalendarDays, ChevronDown, ChevronRight, Clock, Globe, Image as Foto, Link2, Mail, MapPin, MessageCircle, Music, Phone, Share, Sparkles, Store, Ticket, Users } from 'lucide-react';
+import { HojaReserva, useHojaReserva } from './reserva-bio';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import { useDatosWidget } from '@/lib/widget/usar-datos-widget';
 import { tipografiaPorId, type TipografiaId } from '@/lib/student/apariencia';
@@ -17,9 +17,6 @@ import { LEGAL } from '@/lib/legal-info';
 import type { DatosBio } from '@/lib/bio/servidor';
 import { cn, horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import type { CanalId } from '@/lib/canales-estudio';
-
-// Clases, Stripe y el formulario solo se descargan si alguien va a reservar.
-const ReservaBio = dynamic(() => import('./reserva-bio').then((m) => m.ReservaBio), { ssr: false });
 
 export const ICONOS: Record<Destino, string> = {
   reservar: 'reservar', horario: 'horario', bonos: 'bonos', equipo: 'contacto', estudio: 'estudio', app: 'enlace',
@@ -58,9 +55,9 @@ async function compartir(titulo: string) {
 
 export function PaginaBio({ doc, datos, urls, previa, className }: { doc: DocumentoBio; datos: DatosBio; urls: Record<string, string>; previa?: boolean; className?: string }) {
   const d = doc.diseno;
-  // `null` = aún no se ha pedido; después se queda montada para no perder lo escrito.
-  const [reserva, setReserva] = useState<{ abierta: boolean; pedido: { id: string | null } } | null>(null);
-  const abrir = (id: string | null) => setReserva({ abierta: true, pedido: { id } });
+  // Una sola hoja, que se queda montada al cerrarla para no perder lo escrito.
+  const { hoja, abrir: abrirHoja, cerrar, cobrando } = useHojaReserva();
+  const abrir = (enlace: string) => abrirHoja(`${enlace}&embed=1`);
   const vivos = useDatosWidget(datos.estudio.slug, '');
   const marca = d.marca ?? (/^#[0-9a-f]{6}$/i.test(datos.color) ? datos.color : '#1c1c1c');
   const cta: CSSProperties = { background: marca, color: sobre(marca) };
@@ -92,13 +89,16 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
     <div
       className={cn('relative w-full overflow-hidden', previa && 'flex flex-col', className)}
       style={{ ...(previa ? fondo : null), color: d.texto, fontFamily: fuente.texto }}
-      // En la vista previa nada navega. En la página, «reservar» se abre aquí mismo.
+      // En la vista previa nada navega. En la página, todo lo de reservar se abre aquí mismo, en el widget.
       onClickCapture={(e) => {
         const enlace = (e.target as Element).closest('a');
         if (previa) { if (enlace) e.preventDefault(); return; }
-        if (!enlace?.hasAttribute('data-reservar') || e.metaKey || e.ctrlKey) return;
+        const href = enlace?.getAttribute('href') ?? '';
+        // Comprar un bono o cuota (sale a Stripe) y «Mis reservas» (necesita la cabecera de la cuenta) van a la página entera.
+        // Con un cobro en marcha, cualquier enlace de reservas vuelve a él en vez de salir de la Bio o abrir otro.
+        if (!href.startsWith('/reservar/') || (enlace!.hasAttribute('data-pagina') && !cobrando()) || e.metaKey || e.ctrlKey) return;
         e.preventDefault();
-        abrir(null);
+        abrir(href);
       }}
     >
       {/* En la página, el fondo va fijo detrás y el documento no rebota: así no asoma otro color arriba ni abajo. */}
@@ -125,13 +125,31 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </div>
         ) : (
           <>
-            {d.cabecera === 'banner' && cabecera
+            {d.cabecera === 'inmersiva' ? (
+              <div className="-mt-8 flex h-[360px] w-[calc(100%+32px)] max-w-none shrink-0 items-center justify-center self-center [mask-image:linear-gradient(black_60%,transparent)]" style={{ background: marca }}>
+                {url(d.cabeceraArchivo)
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={url(d.cabeceraArchivo)} alt="" className="size-full object-cover" />
+                  : datos.logoUrl
+                    // eslint-disable-next-line @next/next/no-img-element
+                    && <img src={datos.logoUrl} alt="" className="size-28 rounded-3xl bg-white object-contain p-2" />}
+              </div>
+            ) : d.cabecera === 'banner' ? (
+              <>
+                <div className="-mt-8 h-40 w-[calc(100%+32px)] max-w-none shrink-0 self-center" style={{ background: marca }}>
+                  {url(d.cabeceraArchivo)
+                    // eslint-disable-next-line @next/next/no-img-element
+                    && <img src={url(d.cabeceraArchivo)} alt="" className="size-full object-cover" />}
+                </div>
+                {datos.logoUrl
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={datos.logoUrl} alt="" className="relative -mt-14 size-24 rounded-full border-4 border-white bg-white object-contain" />
+                  : <span aria-hidden className="relative -mt-14 grid size-24 place-items-center rounded-full border-4 border-white text-[34px] font-semibold" style={cta}>{datos.nombre.slice(0, 1)}</span>}
+              </>
+            ) : cabecera
               // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={cabecera} alt="" className="-mt-8 h-36 w-[calc(100%+32px)] max-w-none object-cover" />
-              : cabecera
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={cabecera} alt="" className="size-24 rounded-full object-cover" />
-                : <span aria-hidden className="grid size-24 place-items-center rounded-full text-[34px] font-semibold" style={cta}>{datos.nombre.slice(0, 1)}</span>}
+              ? <img src={cabecera} alt="" className="size-24 rounded-full object-cover" />
+              : <span aria-hidden className="grid size-24 place-items-center rounded-full text-[34px] font-semibold" style={cta}>{datos.nombre.slice(0, 1)}</span>}
             {usuario && !usuario.includes('/') && <p className="text-[13px] opacity-65">@{usuario}</p>}
             {nombre}
             {(datos.valoraciones || s.ciudad) && <p className="text-[13px] opacity-75">{[datos.valoraciones && `★ ${nota(datos.valoraciones.media)} (${datos.valoraciones.total} valoraciones)`, s.ciudad].filter(Boolean).join(' · ')}</p>}
@@ -147,9 +165,9 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
             {redes.map((r) => <a key={r.id} href={r.href} target="_blank" rel="noopener noreferrer" aria-label={r.label} title={r.label} className="grid size-11 place-items-center rounded-full bg-white text-[#111] shadow-sm"><IconoRed id={r.id} /></a>)}
           </nav>
         )}
-        <div className="flex w-full flex-col gap-3">
+        <div className="flex w-full flex-row flex-wrap gap-3">
           {!previa && datos.misReservas && vivos.autenticado && (
-            <a href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
+            <a data-pagina="" href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
               <IconoBio nombre="reservar" />
               <span className="min-w-0 flex-1 text-[14px] font-semibold">Mis reservas</span>
               <ChevronRight size={18} aria-hidden className="shrink-0 opacity-40" />
@@ -157,8 +175,9 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           )}
           {doc.bloques.map((b) => {
             if (!b.visible || !vigente(b)) return null;
-            if (b.tipo === 'proximas') return <Proximas key={b.id} slug={s.slug} slots={vivos.slots} tarjeta={tarjeta} cta={cta} abrir={(id) => { if (!previa) abrir(id); }} />;
+            if (b.tipo === 'proximas') return <Proximas key={b.id} slug={s.slug} slots={vivos.slots} tarjeta={tarjeta} cta={cta} abrir={(id) => { if (!previa) abrir(`/reservar/${encodeURIComponent(s.slug)}?tab=clases&paso=ficha&clase=${encodeURIComponent(id)}&ref=bio`); }} />;
             if (b.tipo === 'precios') return <Precios key={b.id} slug={s.slug} planes={vivos.planesTarifa} tarjeta={tarjeta} cta={cta} />;
+            if (b.tipo === 'prueba') return <Precios key={b.id} soloPrueba slug={s.slug} planes={vivos.planesTarifa} tarjeta={tarjeta} cta={cta} />;
             return <BloqueBio key={b.id} bloque={b} datos={datos} urls={urls} tarjeta={tarjeta} cta={cta} />;
           })}
         </div>
@@ -168,7 +187,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </a>
         )}
       </main>
-      {reserva !== null && <ReservaBio slug={s.slug} estudio={datos.nombre} color={datos.color} apariencia={datos.apariencia} aparienciaAplicada={datos.aparienciaAplicada} abierta={reserva.abierta} pedido={reserva.pedido} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
+      {hoja && <HojaReserva key={hoja.href} href={hoja.href} abierta={hoja.abierta} onCerrar={() => cerrar(hoja.href)} />}
     </div>
   );
 }
@@ -197,14 +216,14 @@ const Titular = ({ texto, children }: { texto: string; children: ReactNode }) =>
 );
 
 // Sin clases publicadas (o mientras cargan) el bloque no se pinta.
-function Proximas({ slug, slots, tarjeta, cta, abrir }: { slug: string; slots: ReturnType<typeof useDatosWidget>['slots']; tarjeta: CSSProperties; cta: CSSProperties; abrir: (id: string | null) => void }) {
+function Proximas({ slug, slots, tarjeta, cta, abrir }: { slug: string; slots: ReturnType<typeof useDatosWidget>['slots']; tarjeta: CSSProperties; cta: CSSProperties; abrir: (id: string) => void }) {
   const ahora = new Date().toISOString();
   const tres = slots.filter((s) => s.inicio > ahora).sort((a, b) => a.inicio.localeCompare(b.inicio)).slice(0, 3);
   if (!tres.length) return null;
   const enlace = `/reservar/${encodeURIComponent(slug)}?tab=clases&ref=bio`;
   return (
     <section aria-label="Próximas clases" className="flex w-full flex-col gap-2 text-left">
-      <Titular texto="Próximas clases"><a href={enlace} data-reservar="" className="min-h-9 content-center text-[13px] underline opacity-70">Ver horario</a></Titular>
+      <Titular texto="Próximas clases"><a href={enlace} className="min-h-9 content-center text-[13px] underline opacity-70">Ver horario</a></Titular>
       {tres.map((s) => {
         const libres = s.aforoMaximo - s.ocupadas;
         return (
@@ -227,15 +246,16 @@ function Proximas({ slug, slots, tarjeta, cta, abrir }: { slug: string; slots: R
   );
 }
 
-function Precios({ slug, planes, tarjeta, cta }: { slug: string; planes: ReturnType<typeof useDatosWidget>['planesTarifa']; tarjeta: CSSProperties; cta: CSSProperties }) {
-  const venta = planes.filter((p) => p.activo && p.precio > 0).sort((a, b) => Number(!!b.esPrueba) - Number(!!a.esPrueba) || a.precio - b.precio).slice(0, 3);
+function Precios({ slug, planes, tarjeta, cta, soloPrueba }: { soloPrueba?: boolean; slug: string; planes: ReturnType<typeof useDatosWidget>['planesTarifa']; tarjeta: CSSProperties; cta: CSSProperties }) {
+  const venta = planes.filter((p) => p.activo && (soloPrueba ? p.esPrueba === true : p.precio > 0)).sort((a, b) => Number(!!b.esPrueba) - Number(!!a.esPrueba) || a.precio - b.precio).slice(0, 3);
   if (!venta.length) return null;
-  const href = `/reservar/${encodeURIComponent(slug)}?tab=planes&ref=bio`;
+  const href = `/reservar/${encodeURIComponent(slug)}?${soloPrueba ? 'tab=clases&prueba=1' : 'tab=planes'}&ref=bio`;
+  const fuera = soloPrueba ? {} : { 'data-pagina': '', target: '_blank', rel: 'noopener noreferrer' };
   return (
-    <section aria-label="Bonos y tarifas" className="flex w-full flex-col gap-2 text-left">
-      <Titular texto="Bonos y tarifas"><a href={href} target="_blank" rel="noopener noreferrer" className="min-h-9 content-center text-[13px] underline opacity-70">Ver todos</a></Titular>
+    <section aria-label={soloPrueba ? 'Clase de prueba' : 'Bonos y tarifas'} className="flex w-full flex-col gap-2 text-left">
+      <Titular texto={soloPrueba ? 'Clase de prueba' : 'Bonos y tarifas'}><a {...fuera} href={href} className="min-h-9 content-center text-[13px] underline opacity-70">Ver todos</a></Titular>
       {venta.map((p) => (
-        <a key={p.id} href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-16 items-center gap-3 px-4 py-2.5" style={tarjeta}>
+        <a key={p.id} {...fuera} href={href} className="flex min-h-16 items-center gap-3 px-4 py-2.5" style={tarjeta}>
           <IconoBio nombre={p.esPrueba ? 'prueba' : 'bonos'} />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-semibold leading-5">{p.nombre}</span>
@@ -290,18 +310,31 @@ function EnlaceBio({ enlace: e, datos, urls, tarjeta, cta }: { enlace: Enlace; d
   const fin = accion
     ? <span className="shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold" style={cta}>{accion}</span>
     : <ChevronRight size={18} aria-hidden className="shrink-0 opacity-40" />;
+  const externo = href.startsWith('https:');
+  const imagen = e.imagen ? urls[e.imagen] : undefined;
+  if (e.vista === 'mosaico') return (
+    <a href={href} target={externo ? '_blank' : undefined} rel="noopener noreferrer" className="relative flex aspect-square w-[calc(50%-6px)] flex-col justify-end overflow-hidden text-left"
+      style={imagen ? { ...tarjeta, color: '#fff' } : { ...cta, borderRadius: tarjeta.borderRadius, boxShadow: tarjeta.boxShadow }}>
+      {imagen ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imagen} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+        </>
+      ) : <IconoBio nombre={icono} className="absolute left-3 top-3" />}
+      <span className="relative p-3 text-[14px] font-semibold leading-5 [overflow-wrap:anywhere]">{tituloEnlace(e)}</span>
+    </a>
+  );
   // Reservar es lo primero que se quiere hacer: botón grande con el color de marca.
   if (e.destino === 'reservar' && e.vista === 'normal') return (
-    <a href={href} data-reservar="" className="flex min-h-16 w-full flex-col items-center justify-center px-4 py-2" style={{ ...cta, borderRadius: tarjeta.borderRadius, boxShadow: tarjeta.boxShadow }}>
+    <a href={href} className="flex min-h-16 w-full flex-col items-center justify-center px-4 py-2" style={{ ...cta, borderRadius: tarjeta.borderRadius, boxShadow: tarjeta.boxShadow }}>
       <span className="text-[17px] font-semibold">{e.etiqueta || 'Reservar clase'}</span>
       <span className="text-[12.5px] opacity-80">{e.subtitulo || 'Elige día y hora'}</span>
     </a>
   );
-  const externo = href.startsWith('https:');
-  const imagen = e.imagen ? urls[e.imagen] : undefined;
   const grande = e.vista === 'foto' && imagen;
   return (
-    <a href={href} data-reservar={e.destino === 'reservar' || e.destino === 'horario' ? '' : undefined} target={externo ? '_blank' : undefined} rel="noopener noreferrer" className={cn('block w-full overflow-hidden text-left', grande && '!rounded-[22px]')} style={tarjeta}>
+    <a href={href} target={externo ? '_blank' : undefined} rel="noopener noreferrer" className={cn('block w-full overflow-hidden text-left', grande && '!rounded-[22px]')} style={tarjeta}>
       {grande && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imagen} alt="" className="h-36 w-full object-cover" />

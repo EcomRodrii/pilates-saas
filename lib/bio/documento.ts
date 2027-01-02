@@ -25,9 +25,9 @@ export const ETIQUETA_DESTINO: Record<Destino, string> = {
 export const FONDOS = ['plano', 'degradado', 'imagen', 'video'] as const;
 export const FORMAS = ['recto', 'redondo', 'contorno'] as const;
 export const SOMBRAS = ['ninguna', 'suave', 'solida'] as const;
-export const CABECERAS = ['portada', 'foto', 'banner'] as const;
+export const CABECERAS = ['portada', 'foto', 'banner', 'inmersiva'] as const;
 export const TAMANOS = ['s', 'm', 'l'] as const;
-export const VISTAS = ['normal', 'foto', 'miniatura'] as const;
+export const VISTAS = ['normal', 'foto', 'miniatura', 'mosaico'] as const;
 
 export interface DisenoBio {
   fondo: (typeof FONDOS)[number];
@@ -66,7 +66,7 @@ export interface Enlace extends Base {
 export interface Fotos extends Base { tipo: 'cuadricula' | 'carrusel'; fotos: string[] }
 export interface Incrustado extends Base { tipo: 'video' | 'spotify'; url: string }
 /** Se rellenan solos con las clases y las tarifas del estudio. */
-export type Vivo = (Base & { tipo: 'proximas' }) | (Base & { tipo: 'precios' });
+export type Vivo = (Base & { tipo: 'proximas' }) | (Base & { tipo: 'precios' }) | (Base & { tipo: 'prueba' });
 /** Un título de sección, un párrafo o una pregunta frecuente. */
 interface Letras extends Base { titulo: string; texto: string }
 export type Escrito = (Letras & { tipo: 'titulo' }) | (Letras & { tipo: 'texto' }) | (Letras & { tipo: 'pregunta' });
@@ -99,7 +99,7 @@ export const TEMAS = [
   { id: 'luz', nombre: 'Luz', diseno: { fondo: 'plano', fondoColor: '#f6f5f4', texto: '#1c1c1c', botonFondo: '#ffffff', botonTexto: '#1c1c1c', forma: 'redondo', sombra: 'suave', fuente: 'moderna', cabecera: 'portada' } },
   { id: 'noche', nombre: 'Noche', diseno: { fondo: 'plano', fondoColor: '#111214', texto: '#f5f5f5', botonFondo: '#1e2024', botonTexto: '#f5f5f5', forma: 'redondo', sombra: 'ninguna', fuente: 'moderna', cabecera: 'portada' } },
   { id: 'editorial', nombre: 'Editorial', diseno: { fondo: 'plano', fondoColor: '#fbf8f3', texto: '#22201c', botonFondo: '#ffffff', botonTexto: '#22201c', forma: 'recto', sombra: 'ninguna', fuente: 'editorial', cabecera: 'portada' } },
-  { id: 'foto', nombre: 'Foto', diseno: { fondo: 'degradado', fondoColor: '#3a2d27', fondoColor2: '#15110f', texto: '#ffffff', botonFondo: '#ffffff', botonTexto: '#1c1c1c', forma: 'redondo', sombra: 'suave', fuente: 'elegante', cabecera: 'portada' } },
+  { id: 'foto', nombre: 'Foto', diseno: { fondo: 'degradado', fondoColor: '#3a2d27', fondoColor2: '#15110f', texto: '#ffffff', botonFondo: '#ffffff', botonTexto: '#1c1c1c', forma: 'redondo', sombra: 'suave', fuente: 'elegante', cabecera: 'inmersiva' } },
   { id: 'arena', nombre: 'Arena', diseno: { fondo: 'plano', fondoColor: '#efe6da', texto: '#3a2e22', botonFondo: '#fbf7f1', botonTexto: '#3a2e22', forma: 'redondo', sombra: 'suave', fuente: 'redonda', cabecera: 'foto' } },
   { id: 'minimo', nombre: 'Mínimo', diseno: { fondo: 'plano', fondoColor: '#ffffff', texto: '#111111', botonFondo: '#ffffff', botonTexto: '#111111', forma: 'contorno', sombra: 'ninguna', fuente: 'nitida', cabecera: 'foto' } },
 ] as const satisfies readonly { id: string; nombre: string; diseno: Partial<DisenoBio> }[];
@@ -165,7 +165,7 @@ function leerBloque(v: unknown): Bloque | null {
   if (!b || !id) return null;
   const hasta = typeof b.hasta === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.hasta) ? { hasta: b.hasta } : null;
   const comun = { id, visible: b.visible !== false, ...hasta };
-  if (b.tipo === 'proximas' || b.tipo === 'precios') return { ...comun, tipo: b.tipo } as Vivo;
+  if (b.tipo === 'proximas' || b.tipo === 'precios' || b.tipo === 'prueba') return { ...comun, tipo: b.tipo } as Vivo;
   if (b.tipo === 'titulo' || b.tipo === 'texto' || b.tipo === 'pregunta') {
     return { ...comun, tipo: b.tipo, titulo: recortar(b.titulo, BIO_ETIQUETA_MAX), texto: recortar(b.texto, BIO_TEXTO_MAX) } as Escrito;
   }
