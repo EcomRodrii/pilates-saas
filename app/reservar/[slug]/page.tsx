@@ -59,6 +59,7 @@ import { apartadasPorSesion } from '@/lib/booking-logic';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { frasePlazoCancelacion, fraseAntelacionMinima, fraseAntelacionMaxima } from '@/lib/reservar/promesas';
 import { mensajeTodaviaNoSeAbre } from '@/lib/reservar/apertura-texto';
+import '@/lib/reservar/aguantar-traductor';
 import { PublicSheet } from '@/components/ui/public-sheet';
 import { IndicadorPasos } from '@/components/reserva/indicador-pasos';
 import { recorridoDe } from '@/lib/reservar/pasos-flujo';
