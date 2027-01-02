@@ -87,6 +87,7 @@ async function resolverSesionStaffRapida(
   // Un token válido que no es de una persona (clave anónima o de servicio): lo
   // mismo que respondía `getUser`, que lo rechazaba.
   if (!identidad) return undefined;
+  if (!esLaCuentaPrevista(req.headers.get(CABECERA_CUENTA_PREVISTA), identidad.id)) return null;
   const factoresPromesa = (async () => {
     const { data, error } = await admin.rpc('factores_mfa_de', { p_user: identidad.id });
     // Forma comprobada: un elemento raro contaría como «sin factores», y eso abriría.
