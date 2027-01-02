@@ -1,6 +1,6 @@
 // El reintento de supresión en Stripe, de extremo a extremo por la ruta REAL (2-ene-2027): sesión de Supabase Auth de
 // verdad (con segundo factor), permisos y base del Supabase desechable del job `calidad-rls`, y Stripe sustituido por
-// un doble en memoria. Cualquier petición a otro host revienta: aquí no se puede tocar Stripe ni nada de producción.
+// un doble en memoria. Aquí no se puede tocar Stripe ni nada de producción.
 // Datos inventados.
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +50,13 @@ delete process.env.VERCEL_ENV;
 delete process.env.INTERNO_EXIGIR_MFA;
 delete process.env.STRIPE_PERMITIR_MODO_CRUZADO;
 
-// Todo lo que sale por red queda apuntado, y solo puede ir al Supabase local.
+// Esta prueba escribe: solo contra una base en esta máquina.
+for (const v of [process.env.SUPABASE_LOCAL_URL, process.env.SUPABASE_LOCAL_DB_URL]) {
+  assert.ok(v && ['127.0.0.1', 'localhost'].includes(new URL(v).hostname), 'solo contra un Supabase local');
+}
+
+// Todo lo que sale por `fetch` queda apuntado, y solo puede ir al Supabase local. Stripe no usa `fetch`: a él lo
+// aísla el doble de arriba (y la clave inventada).
 const peticiones: string[] = [];
 const fetchReal = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -157,7 +163,10 @@ beforeEach(() => { peticiones.length = 0; llamadasStripe.length = 0; });
 test('1. sin sesión, sesión ajena al equipo o sin segundo factor: 401, sin Stripe ni escrituras', async () => {
   const antes = await foto();
   for (const token of [null, 'no-es-un-token', tokens.ajena, tokens.completoAal1]) {
-    assert.equal((await llamar(token, { supresionId })).status, 401);
+    const r = await llamar(token, { supresionId });
+    assert.equal(r.status, 401);
+    // Cada 401 por su motivo: a quien es del equipo sin segundo factor se le pide, al resto no.
+    assert.equal(r.json.codigo, token === tokens.completoAal1 ? 'MFA_REQUERIDO' : undefined);
   }
   assert.deepEqual(llamadasStripe, []);
   assert.deepEqual(escrituras(), []);
