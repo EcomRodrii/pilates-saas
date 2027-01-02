@@ -625,8 +625,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Subir reporte parcial si falla
-        if: failure()
+      - name: Detectar pruebas flaky
+        id: flaky
+        if: always()
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          let conservar = true;
+          try {
+            const { stats } = JSON.parse(fs.readFileSync('timings-${{ matrix.shard }}.json', 'utf8'));
+            if (!Number.isInteger(stats?.flaky) || stats.flaky < 0) throw new Error('Recuento flaky inválido');
+            conservar = stats.flaky > 0;
+          } catch {
+            console.log('::warning::Sin recuento flaky fiable; se conservará el blob disponible.');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `conservar=${conservar}\n`);
+          NODE
+
+      - name: Subir reporte parcial si falla o hay flaky
+        if: failure() || steps.flaky.outputs.conservar == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: blob-report-${{ matrix.shard }}
