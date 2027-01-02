@@ -81,6 +81,29 @@ export const TAREAS: Tarea[] = [
     claves: ['baja', 'sustitucion', 'cubrir', 'no puede venir', 'enferma', 'reemplazo'],
   },
 
+  // ── Compartir ──────────────────────────────────────────────────────────────
+  {
+    id: 'enlace-app',
+    label: 'Copiar el enlace de la app de mis clientes',
+    href: '/configuracion?tab=marca',
+    claves: ['enlace', 'link', 'compartir', 'whatsapp', 'codigo', 'codigo del estudio', 'qr', 'invitar clientes', 'instalar la app'],
+    pista: 'Para quien ya viene a tu estudio',
+  },
+  {
+    id: 'enlace-reservas',
+    label: 'Copiar el enlace de reservas',
+    href: '/configuracion?tab=web',
+    claves: ['enlace', 'link', 'compartir', 'instagram', 'qr', 'pagina de reservas'],
+    pista: 'Para Instagram o a quien aún no te conoce',
+  },
+  {
+    id: 'codigo-widget',
+    label: 'Poner las reservas en mi web',
+    href: '/configuracion/editor-web?pagina=widgets&volver=web',
+    claves: ['widget', 'codigo', 'incrustar', 'insertar', 'wordpress', 'wix', 'squarespace', 'web propia'],
+    pista: 'Copiar el código y pegarlo',
+  },
+
   // ── Montar el estudio ──────────────────────────────────────────────────────
   {
     id: 'nuevo-instructor',

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { TRANSICION_SECCION } from '@/lib/panel/transiciones';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  X, Menu, LogOut, Eye, EyeOff, Check, PanelLeft, ExternalLink, ChevronDown, ChevronLeft, Search, Smartphone,
+  X, Menu, LogOut, Eye, EyeOff, Check, PanelLeft, ExternalLink, ChevronDown, ChevronLeft, Search,
 } from 'lucide-react';
 import { Suspense, memo, useMemo, useState, useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
@@ -1210,18 +1210,6 @@ export function Sidebar() {
             </div>
             {sangre && (
               <nav aria-label="Ajustes del panel" data-menu-anclado className={cn('shrink-0', collapsed ? 'px-0' : 'pl-3 pr-4')}>
-                {/* App y widget (2-ene-2027, petición del fundador): dentro de Configuración no se encontraba el código
-                    para la web. Es un atajo al editor de siempre, no un módulo nuevo: por eso no está en `nav-config`. */}
-                {!collapsed && puedeVer('/configuracion') && (
-                  <Link
-                    href="/configuracion/editor-web?pagina=widgets&volver=web"
-                    data-menu-fila
-                    className="group zona-tactil flex h-[30px] items-center gap-2.5 rounded-[13px] pl-2 pr-1 text-[13px] leading-5 text-[#dcdcdc] transition-colors hover:bg-white/[0.06] hover:text-white tactil:min-h-11"
-                  >
-                    <Smartphone size={16} strokeWidth={1.7} aria-hidden="true" className="shrink-0 text-[#8a8a8a] group-hover:text-white" />
-                    <span>App y widget</span>
-                  </Link>
-                )}
                 {studioSlug && !collapsed && (
                   <Link
                     href={`/portal/${studioSlug}/acceso/login`}

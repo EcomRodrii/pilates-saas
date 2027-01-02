@@ -9,6 +9,7 @@ import {
 import { useStudio } from '@/lib/studio-context';
 import { pasosMiApp, type DatosMiApp, type IdPasoMiApp, type PasoMiApp } from '@/lib/configuracion/mi-app-pasos';
 import { hrefDeLugar } from '@/lib/configuracion/destino';
+import { ParaCompartir } from '@/components/canales/para-compartir';
 import { Barra, BotonAccion, Etiqueta, Fila, Telefono, Tema, type Accion, type Tono } from './piezas';
 import e from './escaparate.module.css';
 import { queImparten } from '@/lib/equipo';
@@ -50,11 +51,14 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
           <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Vista previa</a>
         )}
         <Link href="/configuracion/editor-web?pagina=app&volver=app" className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
-        {acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Compartir enlace" />}
+        {/* Con dirección, compartir está justo debajo («Para compartir»). */}
+        {!slug && acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Ponerle dirección" />}
         {datos.appEnTienda && (
           <Link href="/configuracion/editor-web?pagina=app&seccion=instalar&volver=app" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
         )}
       </Barra>
+
+      {slug && studio && <ParaCompartir canal="app" slug={slug} studioId={studio.id} estudio={studio.nombre} />}
 
       <div className={e.escaparate}>
         <img src={studio?.imagenBienvenidaUrl || '/por-defecto/estudio-hero.webp'} alt="" className={e.fondo} />

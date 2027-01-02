@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
-import { ChevronRight, Eye, Lock, X } from 'lucide-react';
+import { Share2, ChevronRight, Eye, Lock, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { escucharAncla } from '@/lib/estado-estudio-cliente';
 import { pantallaDeAncla } from '@/lib/estado-estudio';
@@ -192,7 +192,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
       <header className={'flex flex-col items-center gap-7 pb-6 pt-6 text-center sm:pt-10'}>
         {momento && studio?.slug && (
           <div className="flex w-[320px] max-w-full flex-col gap-3">
-            <VistaDeTuApp oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={abierta} />
+            <VistaDeTuApp oculta={paginaOculta} conClave={puedeReservar?.estado === 'NO' && puedeReservar.conClave === true} abierta={abierta} onCompartir={() => setCompartir(true)} />
             {principal}
           </div>
         )}
@@ -243,7 +243,7 @@ export function InicioAdaptativo(p: InicioAdaptativoProps) {
  * La app del estudio tal y como la ve un cliente (no una captura): el portal de verdad en un marco de
  * «solo mirar», recortado a su parte de arriba. Cambia con la marca porque se vuelve a cargar con ella.
  */
-function VistaDeTuApp({ oculta, conClave, abierta }: { oculta: boolean; conClave: boolean; abierta: boolean }) {
+function VistaDeTuApp({ oculta, conClave, abierta, onCompartir }: { oculta: boolean; conClave: boolean; abierta: boolean; onCompartir?: () => void }) {
   const { studio } = useStudio();
   if (!studio?.slug) return null;
   const marca = [studio.logoUrl, studio.colorPrimario, studio.temaPortal, studio.nombre].join('|');
@@ -266,6 +266,11 @@ function VistaDeTuApp({ oculta, conClave, abierta }: { oculta: boolean; conClave
         <span className="pointer-events-none absolute bottom-3 left-3 inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[#303030]/85 px-3 text-[13px] font-medium text-white backdrop-blur-[6px]">
           {abierta ? <Eye size={14} aria-hidden /> : <Lock size={14} aria-hidden />}{estado}
         </span>
+        {onCompartir && (
+          <button type="button" onClick={onCompartir} className="zona-tactil absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-white px-3 text-[13px] font-medium text-[#1f1f1f] shadow-sm transition-transform duration-150 hover:bg-white/90 active:scale-[0.97]">
+            <Share2 size={14} aria-hidden />Compartir
+          </button>
+        )}
       </div>
     </figure>
   );
