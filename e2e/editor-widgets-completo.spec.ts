@@ -20,7 +20,6 @@ for (const variante of ['anterior', 'nueva']) test(`constructor ${variante} real
   await expect(page.getByLabel('Página que editas')).toHaveValue('widgets');
   await expect(page.locator('#widgets')).toBeVisible();
   if (variante === 'nueva') {
-    await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
     // Una sola pantalla: el código se crea con un clic y después se copia.
     await page.getByRole('button', { name: 'Crear mi código', exact: true }).click();
   } else {
@@ -40,7 +39,6 @@ for (const variante of ['anterior', 'nueva']) test(`constructor ${variante} real
 test('la publicación real confirma encima del editor y solo cambia el estilo de widgets', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('http://editor.local/configuracion/editor-web?pagina=widgets&variante=nueva');
-  await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
   await abrirPliegue(page, 'Cómo se ve');
   await page.getByRole('radiogroup', { name: 'Cómo se ven tus widgets' }).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   await page.getByRole('radiogroup', { name: 'Estilo de tus widgets' }).getByRole('radio', { name: 'Arena', exact: true }).click();
@@ -146,7 +144,6 @@ test('entrar y salir del editor conserva el destino web y devuelve el foco a su 
 
 test('la UI completa retira la confirmación y bloquea publicar al perder el rol', async ({ page }) => {
   await page.goto('http://editor.local/configuracion/editor-web?pagina=widgets&variante=nueva');
-  await page.getByRole('button', { name: 'Poner mi horario en mi web', exact: true }).click();
   await abrirPliegue(page, 'Cómo se ve');
   await page.getByRole('radiogroup', { name: 'Cómo se ven tus widgets' }).getByRole('radio', { name: /Un estilo solo para tu web/ }).click();
   await page.getByRole('radiogroup', { name: 'Estilo de tus widgets' }).getByRole('radio', { name: 'Arena', exact: true }).click();

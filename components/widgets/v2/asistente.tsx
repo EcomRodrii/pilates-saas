@@ -24,9 +24,11 @@ import { TuWebHechaCon } from './tu-web-hecha-con';
 
 export type PasoV2 = 'que' | 'donde' | 'como' | 'ponlo';
 
-export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVistos, enEditor = false }: {
+export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVistos, enEditor = false, alEntrar = false }: {
   s: ConstructorWidgets;
   enEditor?: boolean;
+  /** Es la pantalla con la que se abre «Widget»: sin mover el foco ni el scroll. */
+  alEntrar?: boolean;
   /** A qué se venía desde la portada: decide qué sección se abre y se enseña. */
   paso: PasoV2;
   /** «Volver a tus widgets», sin descartar nada. */
@@ -53,6 +55,7 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
         onDominiosVistos();
         return;
       }
+      if (alEntrar) return;
       const destino = paso === 'como' ? estiloRef.current : paso === 'ponlo' ? copiarRef.current : titulo.current;
       destino?.focus({ preventScroll: true });
       if (destino) llevarAlTitulo(destino);
@@ -97,9 +100,12 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
     return () => obs.disconnect();
   }, []);
 
+  const [ranuraCopiar, setRanuraCopiar] = useState<HTMLDivElement | null>(null);
+
   const vistaPrevia = (enHoja: boolean) => (
     <VistaPrevia
       enHoja={enHoja}
+      altoEncima={enHoja ? 0 : 90}
       // Tras publicar o deshacer, otra vez desde cero: lo publicado cambió en el servidor.
       key={`${w.id}-${metodo}-${estiloWeb.version}`}
       variante="v2"
@@ -187,6 +193,7 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
               showToast={s.showToast}
               variante="v2"
               soloCopiar
+              ranuraCopiar={columnas ? ranuraCopiar : null}
               onCrear={porCrear ? () => s.prepararCodigo(w.id) : undefined}
               antesDeLosPasos={<TuWebHechaCon web={s.web} sitioWeb={studio?.sitioWeb ?? null} direccion={s.direccionWeb} onContestar={s.guardarWeb} />}
               avisoSolo={s.filasTienes.find(f => f.id === w.id)?.soloHorario ?? null}
@@ -233,6 +240,7 @@ export function AsistenteWidgets({ s, paso, onSalir, verDominios, onDominiosVist
         {columnas && (
           <div className={cn('min-w-0 @4xl/config:sticky', enEditor ? '@4xl/config:top-4 @4xl/config:max-h-[calc(var(--editor-alto-contenido,100dvh)-2rem)] @4xl/config:overflow-y-auto' : '@4xl/config:top-[calc(var(--panel-sticky-top,0px)+4rem)]')}>
             {/* Como Apariencia (Bonsai b-30…): el widget real, directamente sobre un panel de color, pegado debajo de la barra de arriba. */}
+            <div ref={setRanuraCopiar} className="mb-3 empty:hidden" />
             <PanelDeColor>{vistaPrevia(false)}</PanelDeColor>
           </div>
         )}

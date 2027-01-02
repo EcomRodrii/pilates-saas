@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, BookOpen, Check, Code2, Copy, Info, Loader2, Mail, Send } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { cn, copiarAlPortapapeles } from '@/lib/utils';
 import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import { METODOS, type MetodoIntegracion } from '@/lib/widgets/catalogo';
@@ -39,7 +40,7 @@ import type { MostrarToast } from '@/components/ui/toast';
 export function PasoPonlo({
   entrada, metodo, plataforma, receta, estudio, origen, copiado, desfase, estiloSinAplicar, estiloAplicado, onCopiado, onMetodo, cambiar,
   proximasClases, dominiosAutorizados, dominios, verDominios, showToast, preparando = false,
-  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo, soloCopiar = false, antesDeLosPasos, onCrear,
+  variante = 'v1', colores, onCambiarWeb, avisoSolo = null, onActivarSolo, soloCopiar = false, antesDeLosPasos, onCrear, ranuraCopiar,
 }: {
   entrada: EntradaIntegracion;
   metodo: MetodoIntegracion;
@@ -104,6 +105,8 @@ export function PasoPonlo({
   antesDeLosPasos?: ReactNode;
   /** Aún no tiene código por id: el botón lo crea (escribe) antes de ofrecer copiarlo. */
   onCrear?: () => void;
+  /** En dos columnas: el botón de copiar sube encima de la vista previa, siempre a la vista. */
+  ranuraCopiar?: HTMLElement | null;
 }) {
   const v2 = variante === 'v2';
   const w = entrada.widget;
@@ -291,6 +294,24 @@ export function PasoPonlo({
     </>
   );
 
+  const botonCopiar = (
+    <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => (onCrear ? onCrear() : void copiar())}
+              disabled={preparando}
+              className={cn(yaPegado ? btnSecondary : btnPrimary, 'min-h-12 w-full justify-center text-[14.5px] font-semibold [@media(pointer:fine)]:min-h-12')}
+            >
+              {preparando ? <Loader2 size={17} className="animate-spin" aria-hidden /> : recienCopiado === 'codigo' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
+              {preparando ? 'Preparando tu código…' : onCrear ? (esEnlace ? 'Crear mi enlace' : 'Crear mi código') : etiquetaCopiar}
+            </button>
+            <p className="text-center text-[12px] text-muted-foreground">
+              {copiado && !desfase ? `Lo copiaste aquí el ${fechaCorta(copiado.en)}.` : !copiado ? 'Aún no lo has copiado desde aquí.' : 'Lo que copiaste antes ya no es lo de ahora.'}
+              {yaPegado && ` No hace falta pegarlo otra vez: lo que enseña llega con «${textosPublicar.boton}».`}
+            </p>
+    </div>
+  );
+
   const paraQuienHaceLaWeb = (
     <ParaQuienHaceLaWeb
       entrada={entrada}
@@ -350,19 +371,7 @@ export function PasoPonlo({
               </p>
             )}
             {!soloCopiar && bloque}
-            <button
-              type="button"
-              onClick={() => (onCrear ? onCrear() : void copiar())}
-              disabled={preparando}
-              className={cn(yaPegado ? btnSecondary : btnPrimary, 'min-h-12 w-full justify-center text-[14.5px] font-semibold [@media(pointer:fine)]:min-h-12')}
-            >
-              {preparando ? <Loader2 size={17} className="animate-spin" aria-hidden /> : recienCopiado === 'codigo' ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
-              {preparando ? 'Preparando tu código…' : onCrear ? (esEnlace ? 'Crear mi enlace' : 'Crear mi código') : etiquetaCopiar}
-            </button>
-            <p className="text-center text-[12px] text-muted-foreground">
-              {copiado && !desfase ? `Lo copiaste aquí el ${fechaCorta(copiado.en)}.` : !copiado ? 'Aún no lo has copiado desde aquí.' : 'Lo que copiaste antes ya no es lo de ahora.'}
-              {yaPegado && ` No hace falta pegarlo otra vez: lo que enseña llega con «${textosPublicar.boton}».`}
-            </p>
+            {ranuraCopiar ? createPortal(botonCopiar, ranuraCopiar) : botonCopiar}
             {botonDeAntes && !codigoAntiguo && (
               <p className="text-center text-[12px] leading-relaxed text-muted-foreground">
                 El botón que ya tienes pegado es de un código anterior y no cambia con el estilo de tus widgets. Si copias este y lo pegas en lugar del de antes, cambiará solo.
