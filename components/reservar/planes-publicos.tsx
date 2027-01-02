@@ -114,7 +114,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                       fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
                       opacity: cargandoId === p.id ? 0.7 : 1,
                     }}>
-                    {cargandoId === p.id ? <Girando /> : 'Contratar'}
+                    {cargandoId === p.id ? <Girando /> : <span>Contratar</span>}
                   </button>
                   )}
                 </div>
@@ -165,7 +165,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
                 cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                 opacity: cargandoId === p.id ? 0.7 : 1,
               }}>
-              {cargandoId === p.id ? <Girando /> : 'Contratar'}
+              {cargandoId === p.id ? <Girando /> : <span>Contratar</span>}
             </button>
             )}
           </div>
