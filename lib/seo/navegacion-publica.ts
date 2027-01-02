@@ -206,6 +206,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/sobre-tentare', label: 'Sobre Tentare' },
       { href: '/blog', label: 'Blog del fundador' },
       { href: '/prensa', label: 'Prensa' },
+      { href: '/marca', label: 'Marca' },
       { href: '/seguridad', label: 'Seguridad y datos' },
       { href: '/soporte', label: 'Soporte' },
     ],
@@ -233,5 +234,5 @@ export const PIE_RESUMIDO: { titulo: string; hrefs: string[] }[] = [
   { titulo: 'Producto', hrefs: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/app-para-alumnas', '/funcionalidades', '/precios'] },
   { titulo: 'Soluciones', hrefs: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-yoga', '/soluciones/estudio-de-barre', '/soluciones/cambiar-de-software', '/soluciones'] },
   { titulo: 'Recursos', hrefs: ['/recursos', '/comparativa', '/glosario', '/academy', '/ayuda'] },
-  { titulo: 'Empresa', hrefs: ['/sobre-tentare', '/blog', '/seguridad', '/soporte'] },
+  { titulo: 'Empresa', hrefs: ['/sobre-tentare', '/marca', '/blog', '/seguridad', '/soporte'] },
 ];

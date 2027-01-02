@@ -1,0 +1,41 @@
+.marca-hub .marca-indice, .marca-hub .marca-links, .marca-hub .marca-colores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+}
+.marca-hub .marca-indice { margin-bottom: 32px; }
+.marca-hub a { text-decoration: underline; text-underline-offset: 3px; }
+.marca-hub a:focus-visible { outline: 3px solid #e6007e; outline-offset: 4px; }
+.marca-hub .marca-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.marca-card { border: 1px solid #dcdedc; border-radius: 18px; overflow: hidden; }
+.marca-preview {
+  background: #f0f5f2;
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.marca-preview.marca-oscuro { background: #0b0b1f; }
+.marca-preview img { max-width: 100%; height: auto; object-fit: contain; }
+.marca-info { padding: 16px; }
+.marca-info h3 { margin: 0 0 6px; font-size: 1.1rem; }
+.marca-info p { margin: 0 0 12px; }
+.marca-descarga { display: inline-block; padding: 12px 18px; border: 1px solid currentColor; border-radius: 999px; }
+.marca-colores { margin: 24px 0 12px; }
+.marca-colores > div { display: flex; align-items: center; gap: 8px; }
+.marca-muestra { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #aaa; }
+.marca-seccion { padding: 32px 0; border-top: 1px solid #dcdedc; }
+.marca-seccion h2 { font-size: clamp(1.7rem, 3vw, 2.5rem); margin: 0 0 12px; }
+.marca-seccion > p { margin: 0 0 16px; }
+.marca-hub .marca-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .marca-hub .marca-grid { grid-template-columns: 1fr; }
+  .marca-seccion { padding: 24px 0; }
+}

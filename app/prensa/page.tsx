@@ -23,14 +23,6 @@ export const metadata: Metadata = {
   openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
 };
 
-const DESCARGAS = [
-  { href: '/logo-horizontal.png', texto: 'Logo horizontal', detalle: 'PNG, 1200 × 318' },
-  { href: '/icon-512.png', texto: 'Símbolo', detalle: 'PNG, 512 × 512' },
-  { href: '/landing-nueva/panel-software-gestion-estudio-pilates-1800.webp', texto: 'Captura del inicio del panel', detalle: 'WebP, datos de ejemplo' },
-  { href: '/landing-nueva/calendario-clases-software-estudio-pilates-1800.webp', texto: 'Captura del calendario', detalle: 'WebP, datos de ejemplo' },
-  { href: '/landing-nueva/cobros-cuotas-software-estudio-pilates-1800.webp', texto: 'Captura de cobros y cuotas', detalle: 'WebP, datos de ejemplo' },
-];
-
 export default function PrensaPage() {
   return (
     <HubShell fija="otra">
@@ -81,16 +73,9 @@ export default function PrensaPage() {
         </section>
 
         <section id="descargas" className="ft-sec">
-          <h2>Logos y capturas</h2>
+          <h2>Recursos de marca</h2>
           <div className="ft-sec-c">
-            <p>Puedes usarlos para ilustrar una información sobre Tentare.</p>
-            <ul>
-              {DESCARGAS.map((d) => (
-                <li key={d.href}>
-                  <a href={d.href} download>{d.texto}</a> ({d.detalle})
-                </li>
-              ))}
-            </ul>
+            <p><Link href="/marca">Descarga logos, avatares, capturas y la ficha de Tentare</Link> sin registro.</p>
           </div>
         </section>
 
