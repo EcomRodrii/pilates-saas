@@ -55,9 +55,14 @@ async function compartir(titulo: string) {
 
 export function PaginaBio({ doc, datos, urls, previa, className }: { doc: DocumentoBio; datos: DatosBio; urls: Record<string, string>; previa?: boolean; className?: string }) {
   const d = doc.diseno;
-  // `null` = aún no se ha pedido; después se queda montada para no perder lo escrito.
-  const [reserva, setReserva] = useState<{ href: string; abierta: boolean } | null>(null);
-  const abrir = (href: string) => setReserva({ href: `${href}&embed=1`, abierta: true });
+  // Una hoja por enlace pedido, y ninguna se desmonta: abrir otra no corta un cobro a medias ni borra lo escrito.
+  const [hojas, setHojas] = useState<string[]>([]);
+  const [abierta, setAbierta] = useState<string | null>(null);
+  const abrir = (enlace: string) => {
+    const href = `${enlace}&embed=1`;
+    setHojas((h) => (h.includes(href) ? h : [...h, href]));
+    setAbierta(href);
+  };
   const vivos = useDatosWidget(datos.estudio.slug, '');
   const marca = d.marca ?? (/^#[0-9a-f]{6}$/i.test(datos.color) ? datos.color : '#1c1c1c');
   const cta: CSSProperties = { background: marca, color: sobre(marca) };
@@ -94,7 +99,8 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         const enlace = (e.target as Element).closest('a');
         if (previa) { if (enlace) e.preventDefault(); return; }
         const href = enlace?.getAttribute('href') ?? '';
-        if (!href.startsWith('/reservar/') || e.metaKey || e.ctrlKey) return;
+        // Comprar un bono o cuota (sale a Stripe) y «Mis reservas» (necesita la cabecera de la cuenta) van a la página entera.
+        if (!href.startsWith('/reservar/') || enlace!.hasAttribute('data-pagina') || e.metaKey || e.ctrlKey) return;
         e.preventDefault();
         abrir(href);
       }}
@@ -165,7 +171,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
         )}
         <div className="flex w-full flex-row flex-wrap gap-3">
           {!previa && datos.misReservas && vivos.autenticado && (
-            <a href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
+            <a data-pagina="" href={`/reservar/${encodeURIComponent(s.slug)}?tab=misreservas&ref=bio`} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left" style={tarjeta}>
               <IconoBio nombre="reservar" />
               <span className="min-w-0 flex-1 text-[14px] font-semibold">Mis reservas</span>
               <ChevronRight size={18} aria-hidden className="shrink-0 opacity-40" />
@@ -185,7 +191,7 @@ export function PaginaBio({ doc, datos, urls, previa, className }: { doc: Docume
           </a>
         )}
       </main>
-      {reserva !== null && <HojaReserva key={reserva.href} href={reserva.href} abierta={reserva.abierta} onCerrar={() => setReserva((r) => r && { ...r, abierta: false })} />}
+      {hojas.map((href) => <HojaReserva key={href} href={href} abierta={abierta === href} onCerrar={() => setAbierta(null)} />)}
     </div>
   );
 }
@@ -248,11 +254,12 @@ function Precios({ slug, planes, tarjeta, cta, soloPrueba }: { soloPrueba?: bool
   const venta = planes.filter((p) => p.activo && (soloPrueba ? p.esPrueba === true : p.precio > 0)).sort((a, b) => Number(!!b.esPrueba) - Number(!!a.esPrueba) || a.precio - b.precio).slice(0, 3);
   if (!venta.length) return null;
   const href = `/reservar/${encodeURIComponent(slug)}?${soloPrueba ? 'tab=clases&prueba=1' : 'tab=planes'}&ref=bio`;
+  const fuera = soloPrueba ? {} : { 'data-pagina': '', target: '_blank', rel: 'noopener noreferrer' };
   return (
     <section aria-label={soloPrueba ? 'Clase de prueba' : 'Bonos y tarifas'} className="flex w-full flex-col gap-2 text-left">
-      <Titular texto={soloPrueba ? 'Clase de prueba' : 'Bonos y tarifas'}><a href={href} className="min-h-9 content-center text-[13px] underline opacity-70">Ver todos</a></Titular>
+      <Titular texto={soloPrueba ? 'Clase de prueba' : 'Bonos y tarifas'}><a {...fuera} href={href} className="min-h-9 content-center text-[13px] underline opacity-70">Ver todos</a></Titular>
       {venta.map((p) => (
-        <a key={p.id} href={href} className="flex min-h-16 items-center gap-3 px-4 py-2.5" style={tarjeta}>
+        <a key={p.id} {...fuera} href={href} className="flex min-h-16 items-center gap-3 px-4 py-2.5" style={tarjeta}>
           <IconoBio nombre={p.esPrueba ? 'prueba' : 'bonos'} />
           <span className="min-w-0 flex-1">
             <span className="block text-[14px] font-semibold leading-5">{p.nombre}</span>

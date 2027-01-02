@@ -1201,6 +1201,8 @@ function PaginaReservar({ epoca }: { epoca: number }) {
   // Stripe
   const [stripeLoading, setStripeLoading] = useState<string | null>(null);
   const [stripeError, setStripeError] = useState<string | null>(null);
+  // El estudio pide registro antes de vender un bono: el aviso tiene que ofrecerlo, dentro de un marco no hay cabecera.
+  const [faltaRegistro, setFaltaRegistro] = useState(false);
   // Auditoría vs Momence (#canje-codigos-descuento-checkout): plegado por
   // defecto — la mayoría de visitas no traen código, no hace falta ruido
   // visual permanente por un campo que casi nadie usa. El servidor valida y
@@ -2779,6 +2781,7 @@ function PaginaReservar({ epoca }: { epoca: number }) {
 
   async function handleContratarPlan(plan: PlanTarifa, correoConfirmado?: string) {
     setStripeError(null);
+    setFaltaRegistro(false);
     // La vista previa del panel no vende: sin esto, `window.top` sacaba el PANEL
     // entero a Stripe (lib/reservar/vista-previa-sin-escrituras.ts).
     if (enVistaPreviaDelPanel()) { setStripeError(ESCRITURA_EN_VISTA_PREVIA); return; }
@@ -2854,8 +2857,9 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           paginaDeStripeAnterior: paginaDeStripeAnterior(plan.id),
         }),
       });
-      const data = await res.json() as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; totalCentimos?: number };
+      const data = await res.json() as { url?: string; paginaDeStripe?: string; error?: string; codigo?: string; totalCentimos?: number; necesitaRegistro?: boolean };
       if (!vivaRef.current) return;
+      if (data.necesitaRegistro) setFaltaRegistro(true);
       if (data.codigo === 'total-cambiado' && typeof data.totalCentimos === 'number') {
         totalPorConfirmar.current = { clave: claveTotal, centimos: data.totalCentimos };
         campoCodigoRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -3222,6 +3226,11 @@ function PaginaReservar({ epoca }: { epoca: number }) {
           }}
         >
           {stripeError}
+          {faltaRegistro && !socia && (
+            <button type="button" onClick={() => openBooking('')} style={{ display: 'block', marginTop: 8, height: 44, padding: '0 18px', borderRadius: R.pillBtnXs, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--portal-line)', background: 'var(--portal-surface)', color: 'var(--portal-ink)' }}>
+              Registrarme
+            </button>
+          )}
         </div>
       )}
       {edadPorDeclarar && !socia && (
