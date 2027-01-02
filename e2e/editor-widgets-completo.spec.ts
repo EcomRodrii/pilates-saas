@@ -137,7 +137,7 @@ test('entrar y salir del editor conserva el destino web y devuelve el foco a su 
     await page.goto(`http://editor.local/configuracion/editor-web?pagina=${modo}&volver=web&seccion=inicio`);
     const selector = page.getByLabel('Página que editas');
     await expect(selector).toHaveValue(modo);
-    await expect(selector).toBeFocused();
+    await expect(page.getByRole('navigation', { name: 'Qué editas' }).getByRole('button', { name: modo === 'widgets' ? 'Widget' : 'Aplicación', exact: true })).toBeFocused();
     await page.getByRole('button', { name: 'Salir del editor' }).click();
     await expect(page).toHaveURL('http://editor.local/configuracion?tab=web');
     await expect(page.locator(modo === 'widgets' ? '#fila-herramienta-widgets' : '#fila-herramienta-contenido-de-tu-app')).toBeFocused();

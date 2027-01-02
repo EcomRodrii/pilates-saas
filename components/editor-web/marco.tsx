@@ -77,7 +77,7 @@ function CabeceraEditor() {
             {PESTANAS.filter((p) => p.id !== 'bio' || editor.disponibles.includes('bio')).map((p) => {
               const aqui = p.paginas.includes(editor.activa);
               const destino = p.paginas.find((x) => editor.disponibles.includes(x));
-              return <button key={p.id} type="button" aria-current={aqui ? 'page' : undefined} disabled={!destino}
+              return <button key={p.id} type="button" autoFocus={aqui} aria-current={aqui ? 'page' : undefined} disabled={!destino}
                 onClick={() => { if (!aqui && destino) editor.cambiar(destino); }}
                 className={cn('h-11 shrink-0 rounded-lg px-4 text-[13px] font-semibold md:h-8', aqui ? 'bg-foreground !text-background' : 'text-muted-foreground hover:bg-muted')}>
                 {p.nombre}
@@ -96,7 +96,7 @@ function CabeceraEditor() {
           )}
         </nav>
         <select
-          autoFocus tabIndex={-1}
+          tabIndex={-1}
           aria-label="Página que editas" value={editor.activa}
           onChange={(e) => editor.cambiar(e.target.value as PaginaEditor)}
           className="sr-only"
