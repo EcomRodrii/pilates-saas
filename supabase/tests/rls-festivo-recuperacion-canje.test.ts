@@ -116,8 +116,9 @@ const LUNES_DEL_BARRIDO = () => new Date(lunesDeW() + 7 * DIA + 6 * 3_600_000);
 const sinAvisos = async () => {};
 
 /** Última fecha del mes siguiente, en hora de Madrid (la política de serie del estudio: «al final del mes siguiente»). */
-function finDelMesSiguiente(): string {
-  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()).split('-').map(Number);
+function finDelMesSiguiente(clase: Date): string {
+  const desde = new Date(Math.max(Date.now(), clase.getTime()));
+  const [y, m] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(desde).split('-').map(Number);
   return new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
 }
 
@@ -158,8 +159,9 @@ test('festivo: la recuperación aparece, se canjea en otra clase con plaza libre
     assert.equal(deAna[0].estado, 'DISPONIBLE');
     assert.equal(deAna[0].origen_reserva_id, anaMartes, 'nace de la reserva que quitó el cierre');
     assert.match(deAna[0].motivo, /cerró/);
-    // Dura según la política del estudio (de serie, hasta el final del mes siguiente) y se cuenta desde que se concede.
-    assert.equal(deAna[0].caduca_el, finDelMesSiguiente());
+    // Dura según la política del estudio (de serie, hasta el final del mes siguiente), contado desde la clase perdida
+    // porque en esta prueba todavía no ha llegado.
+    assert.equal(deAna[0].caduca_el, finDelMesSiguiente(diaDe(0, 1)));
     assert.deepEqual(await recuperacionesDe(s, bea), [], 'plan sin límite semanal: puede volver a reservar cuando quiera');
     assert.deepEqual(await recuperacionesDe(s, dina), [], 'con bono la compensación es la sesión devuelta, no una recuperación');
 

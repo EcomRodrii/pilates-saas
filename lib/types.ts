@@ -218,7 +218,7 @@ export interface Studio {
   /** Caducidad de las recuperaciones que concede el estudio (migr 0086). La
    *  resuelve `calcular_caduca_recuperacion` dentro de `crear_recuperacion`:
    *  DIAS suma `recuperacionCaducidadDias`; FIN_MES y FIN_MES_SIGUIENTE la
-   *  calculan solos. Las columnas existían desde 0086 pero no llegaban al
+   *  calculan solos. Se cuenta desde la clase que se pierde, o desde hoy si ya pasó. Las columnas existían desde 0086 pero no llegaban al
    *  panel: solo se podían cambiar por SQL. */
   recuperacionCaducidadTipo: 'DIAS' | 'FIN_MES' | 'FIN_MES_SIGUIENTE';
   /** Solo se usa con tipo DIAS. null = 30 (el default de la propia RPC). */

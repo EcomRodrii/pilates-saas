@@ -28,13 +28,12 @@ export default function Contenido() {
       <h2 style={h2}>Cuánto duran</h2>
       <p>
         Lo decides tú en <strong>Configuración → Cómo reservan mis clientes</strong>, en la fila «Cancelar y
-        recuperar». Tres opciones: al final del mes siguiente (lo que viene puesto), al final del mes en
-        curso, o un número de días que elijas.
+        recuperar». Tres opciones: al final del mes siguiente (lo que viene puesto), al final de ese mes, o un número de días que elijas.
       </p>
       <p>
-        Ese plazo se cuenta desde el día en que concedes la recuperación, <strong>no</strong> desde la clase que
-        se perdió. Es una diferencia pequeña que se nota cuando concedes una recuperación de una clase de hace
-        dos semanas.
+        Ese plazo se cuenta desde el <strong>día de la clase que se pierde</strong>: quien cancela en diciembre una
+        clase de enero tiene el plazo de enero. Si la clase ya ha pasado, o concedes la recuperación sin clase,
+        cuenta desde el día en que la concedes.
       </p>
 
       <h2 style={h2}>Cuando un caso concreto necesita otra fecha</h2>

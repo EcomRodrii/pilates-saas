@@ -61,7 +61,7 @@ export function consecuenciasDelCierre(p: {
     : ' (sin devolver la sesión)';
   const dias = p.dias === 1 ? '1 día' : `${p.dias} días`;
   return `${p.cuando} nadie podrá reservar. Se cancelan ${clases} avisando a quien tenía reserva${sesion}. `
-    + `No se crean clases de recuperación nuevas: los bonos y las recuperaciones que ya tengan tus clientes les duran ${dias} más.`
+    + `No se crean clases de recuperación nuevas: los bonos y las recuperaciones de tus clientes que sigan en vigor al empezar el cierre les duran ${dias} más.`
     + (p.notaSolapes ? ' Si alguno de esos días ya lo habías cerrado antes, no se suma dos veces.' : '');
 }
 

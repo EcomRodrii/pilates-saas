@@ -45,8 +45,9 @@ export default function Contenido() {
         </li>
         <li>
           <strong>Los bonos y las recuperaciones duran esos días más</strong>. Y no solo los de quien tenía clase
-          reservada: los de <strong>todas</strong> tus clientes. Si cierras siete días, cualquier bono pierde siete
-          días de vigencia, hubiera reservado o no.
+          reservada: los de <strong>todas</strong> tus clientes que sigan en vigor cuando empiece el cierre. Si
+          cierras siete días, ganan siete días, hubieran reservado o no. Lo que caduca antes de que empiece no
+          cambia.
         </li>
       </ul>
       <p>

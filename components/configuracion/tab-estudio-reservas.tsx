@@ -478,7 +478,7 @@ export function FormRecuperaciones(props: PropsCajonRegla) {
           )}
         </Campo>
         {/* Migr 0086: la política la aplica `calcular_caduca_recuperacion` dentro de `crear_recuperacion`. */}
-        <Campo label="Cuándo caduca una recuperación" ayuda="Se cuenta desde que se concede, no desde la clase perdida.">
+        <Campo label="Cuándo caduca una recuperación" ayuda="Se cuenta desde el día de la clase que pierde. Si esa clase ya pasó, desde que se concede.">
           {id => (
             <select
               id={id} className={inputCls}
@@ -486,7 +486,7 @@ export function FormRecuperaciones(props: PropsCajonRegla) {
               onChange={e => cambiar('recuperacionCaducidadTipo', e.target.value as ReglasReservaForm['recuperacionCaducidadTipo'])}
             >
               <option value="FIN_MES_SIGUIENTE">Al final del mes siguiente</option>
-              <option value="FIN_MES">Al final del mes en curso</option>
+              <option value="FIN_MES">Al final de ese mes</option>
               <option value="DIAS">Pasados unos días</option>
             </select>
           )}

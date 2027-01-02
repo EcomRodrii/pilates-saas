@@ -502,7 +502,7 @@ function useFilasDeConfiguracion(datos: ListaDelEstudio | null, rol: string, dev
       valor: correo === null ? '…' : correo ? 'Encendido' : 'Apagado', tono: correo === null ? undefined : correo ? 'si' : 'no',
       href: enlace('correos-automaticos'),
     },
-    { titulo: 'Sus bonos y recuperaciones duran un día más', texto: 'A todas tus clientes, una vez por día cerrado.', valor: 'Siempre', href: null },
+    { titulo: 'Sus bonos y recuperaciones duran un día más', texto: 'A quien los tenga en vigor ese día, una vez por día cerrado.', valor: 'Siempre', href: null },
     { titulo: 'Las clases que se repiten se saltan los festivos', texto: 'Al repetir un mes en el Calendario, los días de tu lista vienen sin marcar.', valor: 'Siempre', href: null },
   ];
 }

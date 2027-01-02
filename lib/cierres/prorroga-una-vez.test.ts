@@ -44,6 +44,12 @@ function migracionVigente(): { fichero: string; sql: string; cuerpo: string } {
 
 const { fichero, sql: SQL, cuerpo: CUERPO } = migracionVigente();
 
+/** La tabla del apunte, su RLS y sus permisos viven en la migración que la creó, no en cada redefinición de la función. */
+const SQL_TABLA = sinComentariosSql(readFileSync(
+  join(MIGRACIONES, readdirSync(MIGRACIONES).filter(f => f.endsWith('.sql')).sort()
+    .find(f => /create table if not exists public\.cierres_prorrogas/.test(readFileSync(join(MIGRACIONES, f), 'utf8')))!),
+  'utf8'));
+
 // ─── (a) Reintento del mismo cierre ─────────────────────────────────────────
 
 test('aplicar-cierre no llama nunca a ampliar_caducidades: ni en el camino del duplicado ni en ningún otro', () => {
@@ -74,7 +80,7 @@ test('reintentar el mismo cierre (23505) no prorroga otra vez', () => {
 // ─── (b) Quitar y volver a poner ────────────────────────────────────────────
 
 test('quitar y volver a poner el mismo rango no prorroga otra vez: el apunte sobrevive al cierre', () => {
-  const tabla = SQL.match(/create table if not exists public\.cierres_prorrogas \(([\s\S]*?)\n\);/);
+  const tabla = SQL_TABLA.match(/create table if not exists public\.cierres_prorrogas \(([\s\S]*?)\n\);/);
   assert.ok(tabla, `${fichero}: falta la tabla cierres_prorrogas`);
   assert.doesNotMatch(tabla![1], /references\s+public\.cierres_estudio/,
     'Con FK (y on delete cascade) quitar el cierre borraría el apunte, y volver a ponerlo sumaría otra vez.');
@@ -90,7 +96,7 @@ test('quitar y volver a poner el mismo rango no prorroga otra vez: el apunte sob
 
 test('un rango distinto sí prorroga, y solo los días que no se habían sumado', () => {
   assert.match(CUERPO, /from generate_series\(0, v_hasta - v_desde\) as g\(n\)/, 'se cuenta día a día');
-  assert.match(CUERPO, /if v_dias >= 1 then[\s\S]*?public\.ampliar_caducidades\(p_studio_id, v_socios, v_dias\)/,
+  assert.match(CUERPO, /if v_dias >= 1 then[\s\S]*?public\.ampliar_caducidades\(p_studio_id, v_socios, v_dias, v_desde\)/,
     `${fichero}: se suman los días libres (v_dias), nunca el total del cierre`);
   assert.doesNotMatch(CUERPO, /ampliar_caducidades\([^)]*v_total/);
   assert.match(CUERPO, /values\s*\(p_cierre_id, p_studio_id, v_desde, v_hasta, v_dias,/, 'se apunta lo que se sumó');
@@ -114,9 +120,9 @@ test('prorrogar_por_cierre y su tabla son solo de servidor', () => {
   }
   assert.match(SQL, /grant execute on function public\.prorrogar_por_cierre\(text, text\) to service_role;/);
   assert.doesNotMatch(SQL, /grant [^;]*prorrogar_por_cierre[^;]*to [^;]*\b(anon|authenticated)\b/);
-  assert.match(SQL, /alter table public\.cierres_prorrogas enable row level security;/);
-  assert.match(SQL, /revoke all on table public\.cierres_prorrogas from anon;/);
-  assert.match(SQL, /revoke all on table public\.cierres_prorrogas from authenticated;/);
+  assert.match(SQL_TABLA, /alter table public\.cierres_prorrogas enable row level security;/);
+  assert.match(SQL_TABLA, /revoke all on table public\.cierres_prorrogas from anon;/);
+  assert.match(SQL_TABLA, /revoke all on table public\.cierres_prorrogas from authenticated;/);
 });
 
 // ─── Lo que ve la propietaria ───────────────────────────────────────────────
