@@ -179,7 +179,7 @@ export const CAPITULOS: CapituloGuia[] = [
       },
       {
         titulo: 'Cerrar por vacaciones',
-        texto: 'Si cierras unos días, dilo en «Cerrar el centro», dentro de Mi estudio. Tentare cancela las clases de esas fechas, avisa a quien tuviera reserva, devuelve las sesiones de bono y, esto es lo que nadie hace a mano, alarga la caducidad de los bonos y las recuperaciones de todas tus clientes tantos días como dure el cierre.',
+        texto: 'Si cierras unos días, dilo en «Cerrar el centro», dentro de Mi estudio. Tentare cancela las clases de esas fechas, avisa a quien tuviera reserva, devuelve las sesiones de bono y, esto es lo que nadie hace a mano, alarga tantos días como dure el cierre los bonos y las recuperaciones que sigan en vigor cuando empiece.',
       },
     ],
     acciones: [

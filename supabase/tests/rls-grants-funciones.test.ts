@@ -40,6 +40,8 @@ const CASOS: Caso[] = [
   // queda ningún llamador fuera de `admin.rpc(...)` — solo service_role.
   // Mover hora/sala de una clase puntual desde Manager (migr 20261222130000): toma el cerrojo de la clase como reservar_plaza; solo servidor.
   // Importador de reservas: cada lote revalida el aforo bajo el cerrojo de la clase (migr 20261222131000); solo servidor.
+  // Firma con fecha de `ampliar_caducidades` (migr 20270102193000): solo la usa la prórroga de un cierre; solo servidor.
+  { firma: 'ampliar_caducidades(text, text[], integer, date)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'importar_reservas_lote(text, jsonb, jsonb)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'mover_clase_gestion(text, text, timestamp with time zone, timestamp with time zone, text, boolean)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'cancelar_reserva_plaza(text, text, text, boolean)', anon: false, authenticated: false, serviceRole: true },

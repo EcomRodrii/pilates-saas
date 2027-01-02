@@ -150,7 +150,7 @@ test('crear_recuperacion calcula la caducidad desde el «hoy» de Madrid, no des
   const c = cuerpoVigente('crear_recuperacion').replace(/\s+/g, ' ');
   assert.match(c, /v_hoy date := public\.hoy_estudio\(\)/);
   assert.doesNotMatch(c, /current_date/, 'ni en la caducidad, ni en el tope de vivas, ni en la comprobación de pasado');
-  assert.match(c, /calcular_caduca_recuperacion\(v_hoy,/);
+  assert.match(c, /calcular_caduca_recuperacion\(greatest\(v_hoy, v_clase\),/);
   const h = cuerpoVigente('hoy_estudio').replace(/\s+/g, ' ');
   assert.match(h, /now\(\) at time zone 'Europe\/Madrid'/);
 });
