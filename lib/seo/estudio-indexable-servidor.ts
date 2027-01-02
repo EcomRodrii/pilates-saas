@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { pausadosParaDescubrir, sinPausados } from '@/lib/descubrir/pausa-publica';
 import { DIAS_ACTIVIDAD_INDEXABLE, paginaEstudioIndexable, type SenalesEstudio } from '@/lib/seo/estudio-indexable';
 
 // Las señales de lib/seo/estudio-indexable.ts, leídas de la base de datos.
@@ -40,9 +41,11 @@ export const estudioIndexable = cache(async (studioId: string): Promise<boolean>
   const admin = getSupabaseAdmin();
   if (!admin) return false;
   try {
+    if ((await pausadosParaDescubrir(admin, studioId)).has(studioId)) return false;
     const [estudio, actividad] = await Promise.all([
       admin.from('studios')
         .select('pagina_publica_oculta, suspendido_en, subscription_status, es_demo')
+        .not('excluir_de_metricas', 'is', true)
         .eq('id', studioId).maybeSingle(),
       contarActividad(admin, studioId),
     ]);
@@ -73,14 +76,17 @@ export const estudioIndexable = cache(async (studioId: string): Promise<boolean>
  * candidatos se les cuenta la actividad. Si una lectura falla, ese estudio no
  * entra (mejor un sitemap sin un estudio que uno con demos).
  */
-export async function slugsEstudiosIndexables(admin: SupabaseClient): Promise<string[]> {
-  const { data, error } = await admin.from('studios')
-    .select('id, slug, pagina_publica_oculta, suspendido_en, subscription_status, es_demo')
+export async function slugsEstudiosIndexables(admin: SupabaseClient, pausadosLeidos?: ReadonlySet<string>): Promise<string[]> {
+  let pausados: ReadonlySet<string>;
+  try { pausados = pausadosLeidos ?? await pausadosParaDescubrir(admin); } catch { return []; }
+  const { data, error } = await sinPausados(admin.from('studios')
+    .select('id, slug, pagina_publica_oculta, suspendido_en, subscription_status, es_demo'), pausados)
+    .not('excluir_de_metricas', 'is', true)
     .not('slug', 'is', null);
   if (error || !data) return [];
   // Candidatos: todo menos la actividad. Con actividad «infinita» la regla solo
   // mira la fila, así que no se duplica ningún criterio aquí.
-  const candidatos = data.filter((e) => paginaEstudioIndexable({
+  const candidatos = data.filter((e) => !pausados.has(e.id) && paginaEstudioIndexable({
     oculta: e.pagina_publica_oculta === true,
     suspendido: e.suspendido_en != null,
     esDemo: e.es_demo === true,

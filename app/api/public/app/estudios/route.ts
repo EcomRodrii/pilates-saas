@@ -5,6 +5,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { coincideEstudio, textoBusquedaEstudio, vocalesComodin } from '@/lib/app-nativa/buscar-estudio';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
 import { escaparLike } from '@/lib/escapar-like';
+import { pausadosParaDescubrir, sinPausados } from '@/lib/descubrir/pausa-publica';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,15 +26,18 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'sin service-role' }, { status: 500 });
 
   try {
-    const { data, error } = await admin.from('studios')
-      .select('id, slug, nombre, ciudad, logo_url, color_primario')
+    const pausados = await pausadosParaDescubrir(admin);
+    const { data, error } = await sinPausados(admin.from('studios')
+      .select('id, slug, nombre, ciudad, logo_url, color_primario'), pausados)
       .ilike('nombre', `%${vocalesComodin(escaparLike(texto))}%`)
       .not('slug', 'is', null)
       .not('pagina_publica_oculta', 'is', true)
+      .not('es_demo', 'is', true)
+      .not('excluir_de_metricas', 'is', true)
       .order('nombre', { ascending: true })
       .limit(40);
     if (error) throw error;
-    const filas = (data ?? []).filter((s) => coincideEstudio((s.nombre as string | null) ?? '', texto)).slice(0, 8);
+    const filas = (data ?? []).filter((s) => !pausados.has(s.id) && coincideEstudio((s.nombre as string | null) ?? '', texto)).slice(0, 8);
     const estudios = await Promise.all(filas.map(async (s) => ({
       slug: s.slug as string,
       nombre: (s.nombre as string | null) ?? (s.slug as string),

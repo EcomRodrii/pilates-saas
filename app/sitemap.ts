@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { ciudadesIndexables, slugCiudadUrl } from '@/lib/network/publico';
 import { slugsEstudiosIndexables } from '@/lib/seo/estudio-indexable-servidor';
 import { directorioDeEstudios } from '@/lib/descubrir/servidor';
+import { pausadosParaDescubrir } from '@/lib/descubrir/pausa-publica';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
 import { imagenesDePagina } from '@/lib/seo/imagenes-web';
@@ -111,9 +112,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // la página (lib/seo/estudio-indexable.ts). Hasta el 25-sep-2026 bastaba con
   // tener una clase futura, y eso metía en el sitemap la demo del equipo y
   // pruebas caducadas con cientos de clases y ninguna alumna.
-  const indexables = await slugsEstudiosIndexables(admin);
+  const pausados = await pausadosParaDescubrir(admin).catch(() => null);
+  const indexables = pausados ? await slugsEstudiosIndexables(admin, pausados) : [];
   // La ficha de cada uno (/estudios/<slug>): solo la de quien está en el buscador. Si no se puede leer, el sitemap sale sin ellas.
-  const directorio = await directorioDeEstudios().catch(() => []);
+  const directorio = pausados ? await directorioDeEstudios(new Date(), pausados).catch(() => []) : [];
   const enBuscador = new Set(directorio.map((e) => e.slug));
   const recomendados = new Set(directorio.filter((e) => e.recomendado).map((e) => e.slug));
   const fichasEstudio: MetadataRoute.Sitemap = indexables.filter((s) => enBuscador.has(s)).map((slug) => ({
