@@ -19,6 +19,7 @@ import { conceptoDeFactura } from '@/lib/facturas/concepto';
 import { qrSvgMarkup } from '@/lib/qr-svg';
 import { abrirFacturaPDF } from '@/lib/factura-pdf';
 import { selloParaCliente } from '@/lib/factura-sello-cliente';
+import { useConteoDecidir } from '@/lib/estado-estudio-cliente';
 
 function fecha(iso: string) {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -40,6 +41,7 @@ export function PanelFacturas() {
   const { facturas, recibos, socios, studio } = useStudio();
   const rol = useRol();
   const esPropietaria = rol === 'PROPIETARIO';
+  const supresionPendiente = useConteoDecidir('facturasPorResolverSupresion');
   const negocio = puedeVerCifrasDelNegocio(rol);
   // ¿Emite facturas este estudio? (`Studio.modoFacturacion`). Mientras carga,
   // como si sí: la pantalla de siempre, sin un aviso que parpadee.
@@ -230,6 +232,9 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
     const nombreMes = MESES[Number(hoy.slice(5, 7)) - 1];
     return (
       <>
+        {esPropietaria && !!supresionPendiente && (
+          <Aviso tono="amarillo"><b>Hay facturas pendientes con datos suprimidos.</b> Consulta con tu gestoría cómo emitirlas.</Aviso>
+        )}
         {emite && negocio && (
           <div data-testid="facturado-mes" role="group" aria-label={`Facturado en ${nombreMes}`}>
             <Cifras>
@@ -334,6 +339,11 @@ function EstadoAeat({ estado, csv }: { estado?: string | null; csv?: string | nu
 
   return (
     <div className="space-y-6">
+      {esPropietaria && !!supresionPendiente && (
+        <div role="alert" className="rounded-xl border border-border p-4 text-sm">
+          <b>Hay facturas pendientes con datos suprimidos.</b> Consulta con tu gestoría cómo emitirlas.
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2">
           <button

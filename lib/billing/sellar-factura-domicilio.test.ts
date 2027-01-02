@@ -10,12 +10,13 @@ import { faltaDomicilioReceptor } from '../facturas/receptor.ts';
 import { nifValido } from '../nif.ts';
 
 type Fila = Record<string, unknown>;
-const NIF = '12345678Z';
+const NIF = '48273615L';
 const DOMICILIO = 'Calle Inventada 1, 00000 Ciudad';
 
 /** Base de mentira que aplica los `.eq()` de verdad: una consulta sin acotar vería la fila del otro estudio. */
 function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '', antesDeNumerar = () => {} } = {}) {
   const reservas: Fila[] = [];
+  let lecturasSocio = 0;
   const admin = {
     async rpcDatos(args: Fila) {
       reservas.push(args);
@@ -31,8 +32,10 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '', 
     },
     rpc(_n: string, args: Fila) { return { single: async () => ({ data: await this.rpcDatos(args), error: null }) }; },
     from(tabla: string) {
+      if (tabla === 'socios') lecturasSocio++;
       const filtros: [string, unknown][] = [];
       let cambios: Fila | null = null;
+      let columnas = '';
       const dentro: [string, unknown[]][] = [];
       const filas = () => (tablas[tabla] ?? []).filter(f => filtros.every(([k, v]) => f[k] === v) && dentro.every(([k, v]) => v.includes(f[k])));
       const una = async () => {
@@ -42,7 +45,7 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '', 
         return { data: f, error: null };
       };
       const q = {
-        select() { return q; }, limit() { return q; }, or() { return q; }, order() { return q; },
+        select(c = '') { columnas = c; return q; }, limit() { return q; }, or() { return q; }, order() { return q; },
         in(k: string, v: unknown[]) { dentro.push([k, v]); return q; },
         eq(k: string, v: unknown) { filtros.push([k, v]); return q; },
         is(k: string, v: unknown) { filtros.push([k, v]); return q; },
@@ -51,13 +54,16 @@ function falsa(tablas: Record<string, Fila[]>, { verifactu = false, falla = '', 
         then(ok: (r: unknown) => unknown) {
           const vistas = filas();
           if (cambios) for (const f of vistas) Object.assign(f, cambios);
-          return Promise.resolve({ data: vistas, count: vistas.length, error: null }).then(ok);
+          const datos = tabla === 'recibos' && columnas.includes('socios!')
+            ? vistas.map(r => ({ ...r, socios: (tablas.socios ?? []).find(s => s.id === r.socio_id && s.studio_id === r.studio_id) ?? null }))
+            : vistas;
+          return Promise.resolve({ data: datos, count: vistas.length, error: null }).then(ok);
         },
       };
       return q;
     },
   };
-  return { admin: admin as unknown as SupabaseClient, reservas };
+  return { admin: admin as unknown as SupabaseClient, reservas, lecturasSocio: () => lecturasSocio };
 }
 
 const datos = (socio: Fila, facturas: Fila[] = []) => ({
@@ -146,8 +152,24 @@ test('datos suprimidos con la factura pendiente: no se emite como simplificada',
   const tablas = datos({ nif: null, direccion: null, borrado_en: '2027-01-01' });
   (tablas.recibos[0] as Fila).factura_pendiente_sellar = true;
   const { admin, reservas } = falsa(tablas);
-  assert.equal((await sellarFacturaDeRecibo(admin, P)).ok, false);
+  const res = await sellarFacturaDeRecibo(admin, P);
+  assert.deepEqual([res.ok, res.requiereResolucionHumana], [false, true]);
   assert.equal(reservas.length, 0);
+});
+
+test('el barrido conserva la marca suprimida y sigue intentando otros pendientes', async () => {
+  const tablas = datos({ nif: null, direccion: null, borrado_en: '2027-01-01' });
+  Object.assign(tablas.recibos[0], { estado: 'COBRADO', factura_pendiente_sellar: true, metodo_cobro: 'TARJETA' });
+  const { admin, reservas, lecturasSocio } = falsa(tablas);
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.deepEqual([reservas.length, lecturasSocio(), tablas.recibos[0].factura_pendiente_sellar], [0, 0, true]);
+
+  // Una ficha activa incompleta sigue pasando por el sellador en cada barrido.
+  Object.assign(tablas.socios[1], { borrado_en: null, nif: NIF, direccion: null });
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.equal(await reintentarFacturasPendientesDeSellar(admin, 72), 0);
+  assert.deepEqual([reservas.length, lecturasSocio(), tablas.recibos[0].factura_pendiente_sellar], [0, 2, true]);
 });
 
 test('retorno de un pendiente: el barrido la deja marcada sin domicilio, la emite una vez al completarlo y no repite', async () => {
@@ -199,7 +221,7 @@ test('rectificativa: si la ficha ya es de otro NIF y la original no tenía direc
   const r = await rectificar(otra.admin);
   assert.deepEqual([r.ok, r.faltaDomicilio, otra.reservas.length], [false, true, 0]);
   // El mismo NIF escrito con guion, o una ficha sin NIF, sí valen.
-  for (const nif of ['12345678-z', null]) {
+  for (const nif of [`${NIF.slice(0, 8)}-${NIF[8].toLowerCase()}`, null]) {
     const { admin, reservas } = falsa(datos({ nif, direccion: 'Corregida 3' }, [original({ receptor_domicilio: DOMICILIO })]));
     assert.equal((await rectificar(admin)).ok, true);
     assert.equal(reservas[0].p_receptor_domicilio, 'Corregida 3');

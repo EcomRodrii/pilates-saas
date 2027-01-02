@@ -15,6 +15,7 @@ import { ESTADO_GRATIS } from '@/lib/billing/plan-gratis';
 import { leerVinculadosGratis } from '@/lib/billing/vinculos-gratis-servidor';
 import { grupoDeLaDuena, leerUsoGratis } from '@/lib/billing/uso-gratis-servidor';
 import { DIAS_PARA_AVISAR } from '@/lib/billing/aviso-cierre-vinculo';
+import { leerSupresionesPendientes } from '@/lib/billing/supresion-factura-pendiente';
 
 // Los recuentos de la bandeja única (lib/estado-estudio.ts), sacados tal cual
 // de GET /api/estado-estudio para que el asistente («¿qué debería revisar
@@ -161,7 +162,7 @@ export async function contarConteosEstudio(
   const visibles = fuentesVisibles(rol);
   const args = argumentosConteos({ studioId, rol, userId, ahora });
 
-  const [rpc, festivosPorDecidir, margenGratisDias] = await Promise.all([
+  const [rpc, festivosPorDecidir, margenGratisDias, facturasPorResolverSupresion] = await Promise.all([
     args.p_fuentes.length === 0
       ? Promise.resolve({ data: {} as Record<string, unknown>, error: null })
       : admin.rpc('estado_estudio_conteos', args),
@@ -173,6 +174,9 @@ export async function contarConteosEstudio(
         .then((r): number | null | undefined => (r === null ? null : r.disponible ? r.festivos.length : undefined))
       : Promise.resolve(undefined),
     leerMargenGratisDias(admin, studioId, rol, ahora),
+    rol === 'PROPIETARIO'
+      ? leerSupresionesPendientes(admin, studioId).then(v => v === null ? null : v ? 1 : 0)
+      : Promise.resolve(undefined),
   ]);
 
   if (rpc.error) console.error('[estado-estudio:conteos]', rpc.error);
@@ -200,7 +204,7 @@ export async function contarConteosEstudio(
   const plazas = (visibles.plazasPorDar ? datos?.plazasPorDar : null) as { clases?: unknown; sesionId?: unknown } | null | undefined;
 
   const conteos: ConteosEstudio = {
-    festivosPorDecidir, facturasSinNif, margenGratisDias,
+    festivosPorDecidir, facturasSinNif, facturasPorResolverSupresion, margenGratisDias,
     plazasPorDar: !visibles.plazasPorDar ? undefined : typeof plazas?.clases === 'number' ? plazas.clases : null,
     plazasPorDarSesionId: typeof plazas?.sesionId === 'string' ? plazas.sesionId : null,
   };

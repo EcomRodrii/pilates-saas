@@ -50,6 +50,7 @@ import * as SentryNext from '@sentry/nextjs';
 import { aplicarRenovacionServidor } from './renovacion-server.ts';
 import { reevaluarSinRomper } from '../lista-espera/reevaluar-sin-romper.ts';
 import { sellarFacturaDeRecibo, type ResultadoSellado } from './sellar-factura-server.ts';
+import { esperaGestoria, leerPendientesSellado } from './supresion-factura-pendiente.ts';
 import { evaluarFeature } from './billing-rules.ts';
 import { hoyEnEstudio } from '../utils.ts';
 import { nifEmisorValido } from '../nif.ts';
@@ -332,7 +333,7 @@ export async function aplicarEfectosCobro(
   let renovacionFallida = false;
   let renovacionPendiente = false;
 
-  const marcarFacturaPendiente = async (detalle: unknown, opciones: { faltaNif?: boolean; faltaDomicilio?: boolean } = {}) => {
+  const marcarFacturaPendiente = async (detalle: unknown, opciones: { faltaNif?: boolean; faltaDomicilio?: boolean; requiereResolucionHumana?: boolean } = {}) => {
     selladoOk = false;
     // Sin la marca, el conciliador que reintenta los sellados no ve este recibo y
     // se queda COBRADO sin factura para siempre: ese fallo se avisa aparte. Y
@@ -354,7 +355,7 @@ export async function aplicarEfectosCobro(
     // («Falta tu NIF») y la factura sale cuando lo pone. Avisar a Sentry por cada
     // cobro de un estudio sin NIF solo sería ruido.
     // Lo mismo si falta el domicilio del cliente: es un dato por completar, y se ve en su ficha.
-    if (opciones.faltaNif || opciones.faltaDomicilio) return;
+    if (opciones.faltaNif || opciones.faltaDomicilio || opciones.requiereResolucionHumana) return;
     if (p.reparacion) {
       // El camino que ganó la transición ya lo reportó segundos antes: capturarlo
       // otra vez duplicaría el aviso en CADA cobro de un estudio sin NIF.
@@ -401,7 +402,7 @@ export async function aplicarEfectosCobro(
             // que reintentar ni que avisar. El cobro es el mismo.
             await limpiarFacturaPendiente();
           } else {
-            await marcarFacturaPendiente(r.error, { faltaNif: r.faltaNif, faltaDomicilio: r.faltaDomicilio });
+            await marcarFacturaPendiente(r.error, { faltaNif: r.faltaNif, faltaDomicilio: r.faltaDomicilio, requiereResolucionHumana: r.requiereResolucionHumana });
           }
           break;
         }
@@ -866,16 +867,8 @@ export async function reintentarFacturasPendientesDeSellar(
   horas: number,
 ): Promise<number> {
   const desde = desdeReintentoFactura(new Date(), horas);
-  const { data: pendientes } = await admin
-    .from('recibos')
-    .select('id, studio_id, metodo_cobro, conciliado_por')
-    .eq('factura_pendiente_sellar', true)
-    .eq('estado', 'COBRADO')
-    // `conciliado_en`: un cobro fechado antes pero registrado dentro de la ventana (su factura, si
-    // falló al registrarlo, tiene que salir igual).
-    .or(`fecha_cobro.gte.${desde},conciliado_en.gte.${desde}`)
-    .order('fecha_cobro', { ascending: true })
-    .limit(500);
+  // `conciliado_en` incluye cobros fechados antes y registrados en la ventana.
+  const pendientes = await leerPendientesSellado(admin, desde);
   if (!pendientes?.length) return 0;
 
   const idsEstudio = [...new Set((pendientes as { studio_id: string }[]).map(r => r.studio_id))];
@@ -884,8 +877,11 @@ export async function reintentarFacturasPendientesDeSellar(
     .filter(e => nifEmisorValido(e.nif?.trim() ?? '')).map(e => e.id));
 
   let selladas = 0;
-  for (const rec of pendientes as { id: string; studio_id: string; metodo_cobro: string | null; conciliado_por: string | null }[]) {
+  for (const rec of pendientes) {
     if (!conNif.has(rec.studio_id)) continue;
+    // Sin número reservado, la supresión requiere una decisión de gestoría.
+    // La marca sigue puesta. Una reserva existente se termina por el camino habitual.
+    if (await esperaGestoria(admin, rec)) continue;
     // El id del canal que lo intentó primero, no `fac-checkout-` para todos.
     const res = await sellarFacturaDeRecibo(admin, {
       studioId: rec.studio_id, reciboId: rec.id, facturaId: facturaIdParaReintento(rec),
@@ -899,7 +895,7 @@ export async function reintentarFacturasPendientesDeSellar(
       await admin.from('recibos').update({ factura_pendiente_sellar: false })
         .eq('id', rec.id).eq('studio_id', rec.studio_id);
       if (res.ok) selladas++;
-    } else if (!res.faltaNif && !res.faltaDomicilio) {
+    } else if (!res.faltaNif && !res.faltaDomicilio && !res.requiereResolucionHumana) {
       // Sin NIF se queda marcada, sin avisar: sale sola en cuanto lo pongan (si
       // aún está dentro de la ventana) y la bandeja «por decidir» ya lo cuenta.
       Sentry.captureMessage('[reintentarFacturasPendientesDeSellar] sigue sin poder sellar', {
