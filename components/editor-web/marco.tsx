@@ -58,19 +58,48 @@ export function MarcoRaiz({ children }: { children: ReactNode }) {
     </div>
   </Cabeceras.Provider>, anfitrionPortal());
 }
+const PESTANAS: readonly { id: string; nombre: string; paginas: readonly PaginaEditor[] }[] = [
+  { id: 'app', nombre: 'Aplicación', paginas: ['app'] },
+  { id: 'widget', nombre: 'Widget', paginas: ['widgets', 'reservas'] },
+  { id: 'bio', nombre: 'Bio', paginas: ['bio'] },
+];
 function CabeceraEditor() {
   const editor = useEditorComun();
   const cabeceras = useContext(Cabeceras)!;
   const datos = useSyncExternalStore(cabeceras.suscribir, () => cabeceras.leer(editor.activa), () => undefined);
   return (
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-border bg-background px-3 py-2 md:flex-nowrap">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-2 border-b border-border bg-background px-3 py-2 md:flex-nowrap">
         <button type="button" onClick={editor.salir} className={icono} aria-label="Salir del editor"><ArrowLeft size={18} /></button>
         {datos?.modos}
+        {/* Tres entradas a la vista: nadie encontraba el widget dentro de un desplegable. */}
+        <nav aria-label="Qué editas" className="order-last flex w-full min-w-0 flex-col items-center gap-1 md:order-none md:mx-auto md:w-auto md:flex-1">
+          <div className="flex gap-1">
+            {PESTANAS.filter((p) => p.id !== 'bio' || editor.disponibles.includes('bio')).map((p) => {
+              const aqui = p.paginas.includes(editor.activa);
+              const destino = p.paginas.find((x) => editor.disponibles.includes(x));
+              return <button key={p.id} type="button" aria-current={aqui ? 'page' : undefined} disabled={!destino}
+                onClick={() => { if (!aqui && destino) editor.cambiar(destino); }}
+                className={cn('h-11 shrink-0 rounded-lg px-4 text-[13px] font-semibold md:h-8', aqui ? 'bg-foreground !text-background' : 'text-muted-foreground hover:bg-muted')}>
+                {p.nombre}
+              </button>;
+            })}
+          </div>
+          {(editor.activa === 'widgets' || editor.activa === 'reservas') && (
+            <div role="group" aria-label="Widget" className="flex gap-1 rounded-lg bg-muted p-0.5">
+              {([['widgets', 'Poner en mi web'], ['reservas', 'Diseñar las reservas']] as const).map(([id, nombre]) => (
+                <button key={id} type="button" aria-pressed={editor.activa === id} disabled={!editor.disponibles.includes(id)} onClick={() => editor.cambiar(id)}
+                  className={cn('h-9 shrink-0 rounded-md px-3 text-[12.5px] font-medium md:h-7', editor.activa === id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground')}>
+                  {nombre}
+                </button>
+              ))}
+            </div>
+          )}
+        </nav>
         <select
-          autoFocus
+          autoFocus tabIndex={-1}
           aria-label="Página que editas" value={editor.activa}
           onChange={(e) => editor.cambiar(e.target.value as PaginaEditor)}
-          className="mx-auto h-11 min-w-[140px] max-w-full flex-1 rounded-lg border border-border bg-background px-2 text-[13px] font-semibold md:h-8"
+          className="sr-only"
         >
           {PAGINAS.filter((p) => p.id !== 'bio' || editor.disponibles.includes('bio')).map((p) => <option key={p.id} value={p.id} disabled={!editor.disponibles.includes(p.id)}>{p.nombre}</option>)}
         </select>

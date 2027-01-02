@@ -15,6 +15,7 @@ import type { AccionAviso } from '@/lib/widgets/fila-portada';
 import { EtiquetasDeCambio, FOCO, PUBLICAR_V2, PUBLICAR_V2_EN_EDITOR, TextosDePublicar } from '../piezas';
 import { useConstructorWidgets } from '../usar-constructor';
 import { llevarAlTitulo } from '../lleva-al-titulo';
+import { CopiarRapido } from '../copiar-rapido';
 import { AsistenteWidgets, type PasoV2 } from './asistente';
 import { BarraPublicarEnMiWeb } from './barra-publicar';
 import { PortadaTusWidgets } from './portada';
@@ -139,6 +140,7 @@ export function ContenidoTuWebWidgets({ s, barra, showToast, enEditor = false }:
 
             {modo.tipo === 'portada' ? (
               <>
+                {enEditor && vista === 'widgets' && <CopiarRapido s={s} />}
                 <Pildoras
                   opciones={[
                     { valor: 'widgets' as Vista, label: 'Tus widgets' },
